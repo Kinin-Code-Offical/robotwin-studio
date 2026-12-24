@@ -212,15 +212,11 @@ namespace RobotTwin.CoreSim.Automation
             JsonObject recorded;
             try
             {
-                using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+                using var zip = Formats.PackedEntry.Open(path);
                 byte[]? Get(string name)
                 {
                     var e = zip.GetEntry(name);
-                    if (e == null) return null;
-                    using var s = e.Open();
-                    using var ms = new System.IO.MemoryStream();
-                    s.CopyTo(ms);
-                    return ms.ToArray();
+                    return e == null ? null : Formats.PackedEntry.Bytes(e);
                 }
 
                 manifest = JsonNode.Parse(Get("manifest.json") ?? throw new System.IO.InvalidDataException("no manifest.json"))!.AsObject();

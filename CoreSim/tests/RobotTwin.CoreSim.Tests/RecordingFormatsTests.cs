@@ -95,7 +95,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>An MCAP file: a header, its schemas and channels, the messages (in one chunk when compressed), a footer.</summary>
-        private static byte[] Mcap(IEnumerable<(string Topic, string Type, double Time, byte[] Data)> messages, string compression)
+        private static byte[] Mcap(IEnumerable<(string Topic, string Type, double Time, byte[] Data)> messages, string compression, uint crc = 0)
         {
             var records = new MemoryStream();
             void Record(Stream s, byte op, byte[] body)
@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Tests
                     packed = o.ToArray();
                 }
 
-                var chunk = BitConverter.GetBytes(0L).Concat(BitConverter.GetBytes(0L)).Concat(BitConverter.GetBytes((long)plain.Length)).Concat(BitConverter.GetBytes(0))
+                var chunk = BitConverter.GetBytes(0L).Concat(BitConverter.GetBytes(0L)).Concat(BitConverter.GetBytes((long)plain.Length)).Concat(BitConverter.GetBytes(crc))
                     .Concat(Str(compression)).Concat(BitConverter.GetBytes((long)packed.Length)).Concat(packed).ToArray();
                 Record(file, 0x06, chunk);
             }
@@ -230,7 +230,110 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.1, own["time"][1], 9);   // the line's own time wins over the stamp
             var micro = RecordingFormats.Read(Write("us.log", "t_us=2000000 x=1\nt_us=2100000 x=2\n"));
             Assert.Equal(0.1, micro["time"][1], 9);
-            Assert.Throws<ArgumentException>(() => RecordingFormats.Read(Write("none.log", "x=1\nx=2\n")));
+            Assert.Contains("without a time", Assert.Throws<ArgumentException>(() => RecordingFormats.Read(Write("none.log", "x=1\nx=2\n"))).Message);
+            Assert.Contains("without values", Assert.Throws<ArgumentException>(() => RecordingFormats.Read(Write("words.log", "12:00:01.000 -> ready\n"))).Message);
+        }
+
+        private static List<(string, string, double, byte[])> Twenty() => Enumerable.Range(0, 20)
+            .Select(i => ("/pose", "geometry_msgs/msg/PoseStamped", 10 + i * 0.01, PoseStamped(10 + i * 0.01, i, 1, 2, 0.3))).ToList();
+
+        private static int Index(byte[] all, byte[] part) => Enumerable.Range(0, all.Length - part.Length).First(i => part.AsSpan().SequenceEqual(all.AsSpan(i, part.Length)));
+
+        /// <summary>[bozuk-kayit] A robot that lost its power, a card with a bad sector: the rest is used, and what is missing is said.</summary>
+        [Fact]
+        public void WhatOfARecordingIsDamagedIsLeftOutAndTold()
+        {
+            (int Rows, string Notes) Read(string name, byte[] bytes)
+            {
+                string p = Path.Combine(_dir, name);
+                File.WriteAllBytes(p, bytes);
+                var notes = new List<string>();
+                int n = RecordingFormats.Read(p, null, null, notes)["time"].Length;
+                return (n, string.Join("; ", notes));
+            }
+
+            var whole = Mcap(Twenty(), "");
+            Assert.Equal((20, ""), Read("whole.mcap", whole));
+            int last = whole.Length - 8 - 29 - 20;   // in the middle of the last message
+            Assert.Matches("^the recording breaks off at byte [0-9]+ of " + last + ": what is before it is used$", Read("cut.mcap", whole.Take(last).ToArray()).Notes);
+            Assert.Equal(19, Read("cut.mcap", whole.Take(last).ToArray()).Rows);
+            Assert.Equal((20, "the recording has no end (its recorder was stopped, or the file is cut off): what is there is used"), Read("stopped.mcap", whole.Take(whole.Length - 8 - 29).ToArray()));
+
+            // a message whose frame name says it is two thousand million letters long
+            var bad = (byte[])whole.Clone();
+            BitConverter.GetBytes(0x7F7F7F7F).CopyTo(bad, Index(bad, PoseStamped(10.05, 5, 1, 2, 0.3)) + 4 + 8);
+            Assert.Equal((19, "1 damaged message(s) or record(s) left out"), Read("message.mcap", bad));
+
+            // a chunk with a wrong bit unpacks as well as a right one: only its checksum knows
+            Assert.Equal((20, ""), Read("crc.mcap", Mcap(Twenty(), "lz4", Crc(whole))));
+            Assert.Equal("nothing in the recording can be read: 1 damaged chunk(s) of messages left out", Assert.Throws<ArgumentException>(() => Read("crc.mcap", Mcap(Twenty(), "lz4", Crc(whole) ^ 1))).Message);
+
+            Assert.Equal((2, "1 line(s) with values but no time left out"), Read("boot.log", Encoding.UTF8.GetBytes("12:00:01.000 -> a=1\n12:0\u0001:01.250 -> a=2\n12:00:01.500 -> a=3\n")));
+
+            string db = Path.Combine(_dir, "null.db3");
+            Db3(db, Twenty());
+            using (var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + db))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "UPDATE messages SET data = NULL WHERE id = 3; UPDATE messages SET data = x'00010000' WHERE id = 4;";
+                cmd.ExecuteNonQuery();
+            }
+
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Assert.Equal((18, "2 damaged message(s) left out"), Read("null2.db3", File.ReadAllBytes(db)));
+        }
+
+        /// <summary>The checksum of the records between the first two records of a plain file and its footer, bit by bit.</summary>
+        private static uint Crc(byte[] plainFile)
+        {
+            int start = 8 + 9 + (int)BitConverter.ToInt64(plainFile, 9);
+            uint c = 0xFFFFFFFFu;
+            foreach (byte b in plainFile.AsSpan(start, plainFile.Length - 8 - 29 - start))
+            {
+                c ^= b;
+                for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+
+            return ~c;
+        }
+
+        /// <summary>[bozuk-kayit] Whatever the damage, a recording of a few kilobytes is read or refused, and never asks for the computer's memory.</summary>
+        [Theory]
+        [InlineData("")]
+        [InlineData("zstd")]
+        [InlineData("lz4")]
+        [InlineData("db3")]
+        public void ADamagedRecordingDoesNotTakeTheProgramDown(string form)
+        {
+            string path = Path.Combine(_dir, form == "db3" ? "d.db3" : "d.mcap");
+            var messages = Twenty().Concat(Enumerable.Range(0, 20).Select(i => ("/joint_states", "sensor_msgs/msg/JointState", 10 + i * 0.01, JointState(10 + i * 0.01, new[] { "a", "b" }, new[] { 0.5, i })))).ToList();
+            if (form == "db3") Db3(path, messages);
+            else File.WriteAllBytes(path, Mcap(messages, form));
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var whole = File.ReadAllBytes(path);
+            var rnd = new Random(7);
+            for (int k = 0; k < 400; k++)
+            {
+                var d = (byte[])whole.Clone();
+                int at = rnd.Next(d.Length - 4);
+                if (k % 4 == 0) d = d.Take(at + 1).ToArray();
+                else
+                    for (int i = 0; i < (k % 4 == 1 ? 1 : 4); i++) d[at + i] = k % 4 == 3 ? (byte)0x7F : (byte)rnd.Next(256);
+                File.WriteAllBytes(path, d);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                try
+                {
+                    RecordingFormats.Read(path);
+                }
+                catch (ArgumentException)
+                {
+                }
+
+                long took = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.True(took < 200_000_000, $"{form} {k}: {took / 1e6:0} MB for a file of {d.Length} bytes");
+                if (form == "db3") Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            }
         }
 
         private string Write(string name, string text)
@@ -306,11 +409,20 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.True((long)row["samples"]! >= 50, path + ": " + r.ToJsonString());
                 Assert.Equal(-0.003, (double)row["bias"]!, 4);
                 Assert.True((bool)r["passed"]!);
+                Assert.Empty(r["notes"]!.AsArray());
                 string html = File.ReadAllText(Path.Combine(outDir, "report.html"));
                 Assert.Equal(2, html.Split("<svg").Length - 1);   // the two runs over each other, their difference below
                 Assert.Contains("#0969da", html);
                 Assert.Contains("#bc4c00", html);
             }
+
+            // [bozuk-kayit] the robot lost its power: what it recorded before is compared, and the answer says the recording breaks off
+            var whole = File.ReadAllBytes(files[0].Path);
+            string broken = Write2("fall-broken.mcap", whole.Take(whole.Length * 6 / 10).ToArray());
+            var part = Ok(s, "analysis.compare", "{\"path\":" + Q(broken) + ",\"offset_s\":0.03,\"channels\":{\"/box.pose.z\":\"" + z + "\"},\"tolerance\":{\"/box.pose.z\":0.005}}");
+            Assert.True((bool)part["passed"]!);
+            Assert.InRange((long)part["channels"]![0]!["samples"]!, 15, 45);
+            Assert.Contains("breaks off", part["notes"]!.ToJsonString());
 
             Assert.Equal("invalid_param", (string)Request(s, "analysis.compare", "{\"path\":" + Q(files[0].Path) + ",\"format\":\"bag1\",\"channels\":{\"a\":\"" + z + "\"}}")["error"]!["data"]!["reason"]!);
         }

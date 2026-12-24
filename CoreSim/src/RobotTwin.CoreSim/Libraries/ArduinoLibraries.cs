@@ -171,7 +171,7 @@ namespace RobotTwin.CoreSim.Libraries
             {
                 string full = Norm(props.FullName);
                 rootPrefix = full.Substring(0, full.Length - "library.properties".Length);
-                using var r = new StreamReader(props.Open(), Encoding.UTF8);
+                using var r = new StringReader(Formats.PackedEntry.Text(props));
                 Fill(info, ParseProperties(r.ReadToEnd()));
             }
             else
@@ -271,6 +271,7 @@ namespace RobotTwin.CoreSim.Libraries
                         }
 
                         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                        Formats.PackedEntry.Bytes(e);   // [bozuk-kayit]
                         e.ExtractToFile(dest, true);
                     }
                 }

@@ -1,6 +1,6 @@
 {
  "analysis.calibrate": {
-  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
+  "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, notes[] (what of the recording could not be read), history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -243,7 +243,7 @@
   }
  },
  "analysis.overlay": {
-  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
+  "help": "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, notes[] (what of the measurement could not be read), figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1843,7 +1843,7 @@
   }
  },
  "material.calibrate": {
-  "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
+  "help": "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, converged, notes[], model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses",
   "params": {
    "additionalProperties": false,
    "properties": {

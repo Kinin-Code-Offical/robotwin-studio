@@ -108,6 +108,12 @@ namespace RobotTwin.CoreSim.Tests
             var bar = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"material.calibrate\",\"params\":{\"test\":\"tensile\",\"stress_unit\":\"stone\",\"data\":{\"path\":" + file + ",\"x\":\"strain\",\"y\":\"stress\"}}}")!)!;
             Assert.NotNull(bar["error"]);
 
+            // [bozuk-kayit] a file that is no recording is the caller's mistake, not a fault in the program
+            string none = Path.Combine(Path.GetDirectoryName(Csv("tensile.csv", "strain,stress", eps, sig))!, "none.mcap");
+            File.WriteAllBytes(none, new byte[400]);
+            var refused = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"material.calibrate\",\"params\":{\"test\":\"tensile\",\"data\":{\"path\":" + Q(none) + ",\"x\":\"strain\",\"y\":\"stress\"}}}")!)!;
+            Assert.Equal("invalid_param", (string)refused["error"]!["data"]!["reason"]!);
+
             // heating: from 80 °C to a 22 °C room with τ = 120 s
             var time = Enumerable.Range(0, 200).Select(i => i * 3.0).ToArray();
             var temp = time.Select(x => 22 + 58 * Math.Exp(-x / 120) + Noise(0.1)).ToArray();

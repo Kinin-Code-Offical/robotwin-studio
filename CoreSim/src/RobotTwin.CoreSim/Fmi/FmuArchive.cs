@@ -189,6 +189,7 @@ namespace RobotTwin.CoreSim.Fmi
                         }
 
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        Formats.PackedEntry.Bytes(entry);   // [bozuk-kayit] a library with a wrong bit is not to be run
                         entry.ExtractToFile(target, true);
                     }
                 }

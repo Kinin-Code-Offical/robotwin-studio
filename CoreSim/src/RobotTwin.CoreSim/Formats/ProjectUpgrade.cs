@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Formats
             try
             {
                 if (!RobotWinFormats.IsZip(path)) return "0.0.0";
-                using var zip = ZipFile.OpenRead(path);
+                using var zip = PackedEntry.Open(path);
                 var text = RobotWinFormats.ReadText(zip, "manifest.json");
                 if (text == null) return null;
                 return JsonSerializer.Deserialize<Manifest>(text, RobotWinFormats.Json)?.AppVersion;
@@ -140,7 +140,7 @@ namespace RobotTwin.CoreSim.Formats
         private static Dictionary<string, string> Leaves(string path, string main)
         {
             var all = new Dictionary<string, string>(StringComparer.Ordinal);
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             foreach (var e in zip.Entries)
             {
                 if (!e.FullName.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || e.FullName == "manifest.json") continue;

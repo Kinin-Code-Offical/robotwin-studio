@@ -841,7 +841,7 @@ namespace RobotTwin.CoreSim.Modeling
 
         public static ModelDocument Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             var info = RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var doc = FromJson(RobotWinFormats.ReadText(zip, "model.json") ?? throw new InvalidDataException("Model dosyasında model.json yok."));
             if (string.IsNullOrWhiteSpace(doc.Title)) doc.Title = info.Title;

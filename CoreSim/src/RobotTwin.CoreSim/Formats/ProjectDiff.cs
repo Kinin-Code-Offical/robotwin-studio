@@ -33,19 +33,12 @@ namespace RobotTwin.CoreSim.Formats
         {
             if (!IsZip(data)) return Json(Encoding.UTF8.GetString(data), false);   // a project saved before packages: JSON
             using var ms = new MemoryStream(data, writable: false);
-            using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+            using var zip = PackedEntry.Open(ms);
             var sb = new StringBuilder();
             foreach (var entry in zip.Entries.Where(e => e.FullName.Length > 0 && !e.FullName.EndsWith("/", StringComparison.Ordinal))
                          .OrderBy(e => e.FullName, StringComparer.Ordinal))
             {
-                byte[] bytes;
-                using (var s = entry.Open())
-                using (var copy = new MemoryStream())
-                {
-                    s.CopyTo(copy);
-                    bytes = copy.ToArray();
-                }
-
+                byte[] bytes = PackedEntry.Bytes(entry);
                 sb.Append("=== ").Append(entry.FullName).Append(" ===\n");
                 string ext = Path.GetExtension(entry.FullName).ToLowerInvariant();
                 if (IsZip(bytes))

@@ -1148,7 +1148,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldDocument FromBytes(byte[] data)
         {
             using var ms = new MemoryStream(data, writable: false);
-            using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+            using var zip = PackedEntry.Open(ms);
             return ReadFrom(zip);
         }
 
@@ -1175,7 +1175,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static WorldDocument Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             return ReadFrom(zip);
         }
 

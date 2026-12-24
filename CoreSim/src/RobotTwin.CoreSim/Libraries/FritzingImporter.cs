@@ -86,11 +86,7 @@ namespace RobotTwin.CoreSim.Libraries
                 return;
             }
 
-            string Text(ZipArchiveEntry e)
-            {
-                using var r = new StreamReader(e.Open(), Encoding.UTF8);
-                return r.ReadToEnd();
-            }
+            static string Text(ZipArchiveEntry e) => Formats.PackedEntry.Text(e);
 
             ReadFzp(Text(fzp), part, image =>
             {

@@ -31,22 +31,25 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             };
         }
 
-        public static Dictionary<string, double[]> Read(string path, string? format = null, IReadOnlyCollection<string>? topics = null)
+        /// <param name="notes">[bozuk-kayit] What of the file could not be read and was left out.</param>
+        public static Dictionary<string, double[]> Read(string path, string? format = null, IReadOnlyCollection<string>? topics = null, ICollection<string>? notes = null)
         {
             string f = FormatOf(path, format);
+            notes ??= new List<string>();
             return f switch
             {
                 "csv" => RecordingComparison.ReadCsv(File.ReadAllText(path)),
-                "mcap" => Columns(Mcap.Read(File.ReadAllBytes(path), topics)),
-                "db3" => Columns(Rosbag2Sqlite.Read(path, topics)),
-                "serial" => SerialLog.Read(File.ReadAllText(path)),
+                "mcap" => Columns(Mcap.Read(File.ReadAllBytes(path), topics, notes), notes),
+                "db3" => Columns(Rosbag2Sqlite.Read(path, topics, notes), notes),
+                "serial" => SerialLog.Read(File.ReadAllText(path), notes),
                 _ => throw new ArgumentException("format: one of csv | mcap | db3 | serial")
             };
         }
 
         /// <summary>Decoded messages (time in s, the message's numbers by name) to columns on the merged time axis.</summary>
-        public static Dictionary<string, double[]> Columns(IReadOnlyList<(double Time, Dictionary<string, double> Values)> messages)
+        public static Dictionary<string, double[]> Columns(IReadOnlyList<(double Time, Dictionary<string, double> Values)> messages, ICollection<string>? lost = null)
         {
+            if (messages.Count == 0 && lost?.Count > 0) throw new ArgumentException("nothing in the recording can be read: " + string.Join("; ", lost));
             if (messages.Count == 0) throw new ArgumentException("the recording has no message the comparison can read (JointState, Odometry, PoseStamped, Twist, Imu, Float64, Int32, Bool …)");
             var ordered = messages.OrderBy(m => m.Time).ToList();
             double t0 = ordered[0].Time;
@@ -72,6 +75,22 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             "geometry_msgs/msg/Twist", "geometry_msgs/msg/TwistStamped", "sensor_msgs/msg/Imu", "std_msgs/msg/Float64",
             "std_msgs/msg/Float32", "std_msgs/msg/Int32", "std_msgs/msg/Int64", "std_msgs/msg/Bool"
         };
+
+        /// <summary>[bozuk-kayit] As <see cref="Decode"/>; false when the message ends before its fields do.</summary>
+        public static bool TryDecode(string type, string topic, byte[] data, out Dictionary<string, double>? values, out double? stamp)
+        {
+            try
+            {
+                values = Decode(type, topic, data, out stamp);
+                return true;
+            }
+            catch (EndOfStreamException)
+            {
+                values = null;
+                stamp = null;
+                return false;
+            }
+        }
 
         /// <summary>The message's numbers by field name (prefixed with the topic) and its header's time when it has one.</summary>
         public static Dictionary<string, double>? Decode(string type, string topic, byte[] data, out double? stamp)
@@ -222,11 +241,17 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             public float Float() => BitConverter.ToSingle(Take(4, 4), 0);
             public double Double() => BitConverter.ToDouble(Take(8, 8), 0);
 
+            /// <summary>How many items follow, each of at least so many bytes: more than the message has room for is damage, not an array to make.</summary>
+            private int Count(int bytes)
+            {
+                uint n = UInt32();
+                return n <= (uint)(_b.Length - _p) / (uint)bytes ? (int)n : throw new EndOfStreamException("the message ends early");
+            }
+
             public string String()
             {
-                int n = (int)UInt32();
-                if (n <= 0) return string.Empty;
-                if (_p + n > _b.Length) throw new EndOfStreamException("the message ends early");
+                int n = Count(1);
+                if (n == 0) return string.Empty;
                 string s = Encoding.UTF8.GetString(_b, _p, Math.Max(0, n - 1));   // the length counts the terminating NUL
                 _p += n;
                 return s;
@@ -234,17 +259,15 @@ namespace RobotTwin.CoreSim.Analysis.Reports
 
             public string[] Strings()
             {
-                int n = (int)UInt32();
-                var a = new string[n];
-                for (int i = 0; i < n; i++) a[i] = String();
+                var a = new string[Count(4)];
+                for (int i = 0; i < a.Length; i++) a[i] = String();
                 return a;
             }
 
             public double[] Doubles()
             {
-                int n = (int)UInt32();
-                var a = new double[n];
-                for (int i = 0; i < n; i++) a[i] = Double();
+                var a = new double[Count(8)];
+                for (int i = 0; i < a.Length; i++) a[i] = Double();
                 return a;
             }
 
@@ -259,124 +282,210 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         }
     }
 
-    /// <summary>[ikiz-kayit] An MCAP file (rosbag2's default store): its channels and messages, chunks unpacked (none, zstd, lz4).</summary>
+    /// <summary>
+    /// [ikiz-kayit] An MCAP file (rosbag2's default store): its channels and messages, chunks unpacked (none, zstd, lz4).
+    /// [bozuk-kayit] A robot that loses its power leaves a recording without its end, and a card with bad sectors one with holes: what
+    /// cannot be read, or fails its chunk's checksum, is left out and told, and the rest is used. No length in the file is believed
+    /// before the bytes are there.
+    /// </summary>
     public static class Mcap
     {
         private static readonly byte[] Magic = { 0x89, (byte)'M', (byte)'C', (byte)'A', (byte)'P', (byte)'0', (byte)'\r', (byte)'\n' };
 
-        public static List<(double Time, Dictionary<string, double> Values)> Read(byte[] file, IReadOnlyCollection<string>? topics)
+        public static List<(double Time, Dictionary<string, double> Values)> Read(byte[] file, IReadOnlyCollection<string>? topics, ICollection<string>? notes = null)
         {
             if (file.Length < 8 || !Magic.SequenceEqual(file.Take(8))) throw new ArgumentException("not an MCAP file (its first bytes are not the MCAP magic)");
-            var schemas = new Dictionary<ushort, string>();
-            var channels = new Dictionary<ushort, (string Topic, ushort Schema, string Encoding)>();
-            var messages = new List<(double, Dictionary<string, double>)>();
-            Records(file, 8, file.Length, schemas, channels, messages, topics);
-            return messages;
+            var bag = new Bag(topics);
+            int at = bag.Records(file, 8, false);
+            if (notes == null) return bag.Messages;
+            if (!bag.Ended)
+                notes.Add(at < file.Length ? "the recording breaks off at byte " + N(at) + " of " + N(file.Length) + ": what is before it is used"
+                    : "the recording has no end (its recorder was stopped, or the file is cut off): what is there is used");
+            if (bag.LostChunks > 0) notes.Add(N(bag.LostChunks) + " damaged chunk(s) of messages left out");
+            if (bag.LostRecords > 0) notes.Add(N(bag.LostRecords) + " damaged message(s) or record(s) left out");
+            return bag.Messages;
         }
 
-        private static void Records(byte[] b, int start, int end, Dictionary<ushort, string> schemas, Dictionary<ushort, (string, ushort, string)> channels,
-            List<(double, Dictionary<string, double>)> messages, IReadOnlyCollection<string>? topics)
+        private static string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+
+        private sealed class Bag
         {
-            int p = start;
-            while (p + 9 <= end)
+            private readonly Dictionary<ushort, string> _schemas = new Dictionary<ushort, string>();
+            private readonly Dictionary<ushort, (string Topic, ushort Schema, string Encoding)> _channels = new Dictionary<ushort, (string, ushort, string)>();
+            private readonly IReadOnlyCollection<string>? _topics;
+
+            public Bag(IReadOnlyCollection<string>? topics) => _topics = topics != null && topics.Count > 0 ? topics : null;
+
+            public List<(double, Dictionary<string, double>)> Messages { get; } = new List<(double, Dictionary<string, double>)>();
+            public int LostChunks { get; private set; }
+            public int LostRecords { get; private set; }
+
+            /// <summary>The footer was reached: the recorder closed the file.</summary>
+            public bool Ended { get; private set; }
+
+            /// <summary>Reads the records from <paramref name="p"/> on; the place where they can no longer be followed, or the end.</summary>
+            public int Records(byte[] b, int p, bool inChunk)
             {
-                byte op = b[p];
-                long len = BitConverter.ToInt64(b, p + 1);
-                int body = p + 9;
-                if (len < 0 || body + len > end) break;   // the footer's magic, or a torn file's end
-                switch (op)
+                while (b.Length - p >= 9)
                 {
-                    case 0x03:   // Schema: id, name, encoding, data
+                    ulong len = BitConverter.ToUInt64(b, p + 1);
+                    if (len > (ulong)(b.Length - p - 9)) return p;
+                    var c = new Cursor(b, p + 9, p + 9 + (int)len);
+                    bool whole = true;
+                    switch (b[p])
                     {
-                        int q = body;
-                        ushort id = BitConverter.ToUInt16(b, q);
-                        q += 2;
-                        string name = Str(b, ref q);
-                        schemas[id] = name;
-                        break;
+                        case 0x02 when !inChunk:   // Footer: only the magic comes after it
+                            Ended = true;
+                            return b.Length;
+                        case 0x03:   // Schema: id, name, encoding, data
+                        {
+                            ushort id = c.U16();
+                            string name = c.Str();
+                            whole = c.Ok;
+                            if (whole) _schemas[id] = name;
+                            break;
+                        }
+                        case 0x04:   // Channel: id, schema id, topic, message encoding, metadata
+                        {
+                            ushort id = c.U16(), schema = c.U16();
+                            string topic = c.Str(), encoding = c.Str();
+                            whole = c.Ok;
+                            if (whole) _channels[id] = (topic, schema, encoding);
+                            break;
+                        }
+                        case 0x05:   // Message: channel id, sequence, log time, publish time, data
+                            whole = Message(ref c);
+                            break;
+                        case 0x06 when !inChunk:   // Chunk: start, end, uncompressed size, crc, compression, records
+                        {
+                            c.U64();
+                            c.U64();
+                            ulong size = c.U64();
+                            uint crc = c.U32();
+                            string compression = c.Str();
+                            var packed = c.Bytes(c.U64());
+                            var records = c.Ok ? Unpack(packed, compression, size) : null;
+                            if (records == null || crc != 0 && Formats.Crc32.Of(records) != crc) LostChunks++;
+                            else if (Records(records, 0, true) < records.Length) LostRecords++;
+                            break;
+                        }
                     }
-                    case 0x04:   // Channel: id, schema id, topic, message encoding, metadata
-                    {
-                        int q = body;
-                        ushort id = BitConverter.ToUInt16(b, q);
-                        ushort schema = BitConverter.ToUInt16(b, q + 2);
-                        q += 4;
-                        string topic = Str(b, ref q);
-                        string encoding = Str(b, ref q);
-                        channels[id] = (topic, schema, encoding);
-                        break;
-                    }
-                    case 0x05:   // Message: channel id, sequence, log time, publish time, data
-                    {
-                        ushort id = BitConverter.ToUInt16(b, body);
-                        ulong logTime = BitConverter.ToUInt64(b, body + 6);
-                        int dataStart = body + 22;
-                        if (!channels.TryGetValue(id, out var ch) || !schemas.TryGetValue(ch.Item2, out var type)) break;
-                        if (topics != null && topics.Count > 0 && !topics.Contains(ch.Item1)) break;
-                        if (ch.Item3 != "cdr") break;
-                        var data = new byte[(int)(body + len - dataStart)];
-                        Array.Copy(b, dataStart, data, 0, data.Length);
-                        var values = RosCdr.Decode(type, ch.Item1, data, out double? stamp);
-                        if (values != null) messages.Add((stamp is double s && s > 0 ? s : logTime * 1e-9, values));
-                        break;
-                    }
-                    case 0x06:   // Chunk: start, end, uncompressed size, crc, compression, records
-                    {
-                        int q = body + 8 + 8;
-                        long size = BitConverter.ToInt64(b, q);
-                        q += 8 + 4;
-                        string compression = Str(b, ref q);
-                        long n = BitConverter.ToInt64(b, q);
-                        q += 8;
-                        var packed = new byte[n];
-                        Array.Copy(b, q, packed, 0, n);
-                        var records = Unpack(packed, compression, (int)size);
-                        Records(records, 0, records.Length, schemas, channels, messages, topics);
-                        break;
-                    }
+
+                    if (!whole) LostRecords++;
+                    p += 9 + (int)len;
                 }
 
-                p = (int)(body + len);
+                return p;
+            }
+
+            private bool Message(ref Cursor c)
+            {
+                ushort id = c.U16();
+                c.U32();
+                ulong logTime = c.U64();
+                c.U64();
+                if (!c.Ok) return false;
+                if (!_channels.TryGetValue(id, out var ch) || !_schemas.TryGetValue(ch.Schema, out var type)) return true;
+                if (_topics != null && !_topics.Contains(ch.Topic) || ch.Encoding != "cdr") return true;
+                if (!RosCdr.TryDecode(type, ch.Topic, c.Rest(), out var values, out double? stamp)) return false;
+                if (values != null) Messages.Add((stamp is double s && s > 0 ? s : logTime * 1e-9, values));
+                return true;
             }
         }
 
-        private static byte[] Unpack(byte[] data, string compression, int size)
+        /// <summary>A record's fields one after another; past its end every one is empty and <see cref="Ok"/> is false.</summary>
+        private struct Cursor
         {
-            switch (compression)
+            private readonly byte[] _b;
+            private readonly int _end;
+            private int _p;
+
+            public Cursor(byte[] b, int start, int end)
             {
-                case "":
-                    return data;
-                case "zstd":
-                    using (var z = new ZstdSharp.Decompressor()) return z.Unwrap(data).ToArray();
-                case "lz4":
-                {
-                    using var src = new MemoryStream(data);
-                    using var lz = K4os.Compression.LZ4.Streams.LZ4Stream.Decode(src);
-                    using var dst = new MemoryStream(size);
-                    lz.CopyTo(dst);
-                    return dst.ToArray();
-                }
-                default:
-                    throw new ArgumentException("an MCAP chunk compressed with '" + compression + "' (none, zstd and lz4 are read)");
+                _b = b;
+                _p = start;
+                _end = end;
+                Ok = true;
             }
+
+            public bool Ok { get; private set; }
+
+            private bool Has(ulong n) => Ok = Ok && n <= (ulong)(_end - _p);
+
+            private int Past(int n) => (_p += n) - n;
+
+            public ushort U16() => Has(2) ? BitConverter.ToUInt16(_b, Past(2)) : (ushort)0;
+            public uint U32() => Has(4) ? BitConverter.ToUInt32(_b, Past(4)) : 0;
+            public ulong U64() => Has(8) ? BitConverter.ToUInt64(_b, Past(8)) : 0;
+
+            public string Str()
+            {
+                uint n = U32();
+                return Has(n) ? Encoding.UTF8.GetString(_b, Past((int)n), (int)n) : string.Empty;
+            }
+
+            public byte[] Bytes(ulong n)
+            {
+                if (!Has(n)) return Array.Empty<byte>();
+                var a = new byte[(int)n];
+                Array.Copy(_b, Past((int)n), a, 0, a.Length);
+                return a;
+            }
+
+            public byte[] Rest() => Bytes((ulong)(_end - _p));
         }
 
-        private static string Str(byte[] b, ref int p)
+        /// <summary>A chunk's records, or null when they do not unpack to the size it names.</summary>
+        private static byte[]? Unpack(byte[] data, string compression, ulong size)
         {
-            int n = BitConverter.ToInt32(b, p);
-            string s = Encoding.UTF8.GetString(b, p + 4, n);
-            p += 4 + n;
-            return s;
+            if (compression.Length == 0) return (ulong)data.Length == size ? data : null;
+            if (compression != "zstd" && compression != "lz4") throw new ArgumentException("an MCAP chunk compressed with '" + compression + "' (none, zstd and lz4 are read)");
+            try
+            {
+                using var packed = new MemoryStream(data);
+                using Stream from = compression == "zstd" ? new ZstdSharp.DecompressionStream(packed) : K4os.Compression.LZ4.Streams.LZ4Stream.Decode(packed);
+                using var records = new MemoryStream();   // grows with what comes out, not with what the file says will
+                var part = new byte[1 << 16];
+                for (int n; (n = from.Read(part, 0, part.Length)) > 0;)
+                {
+                    if ((ulong)(records.Length + n) > size) return null;
+                    records.Write(part, 0, n);
+                }
+
+                return (ulong)records.Length == size ? records.ToArray() : null;
+            }
+            catch (Exception ex) when (ex is ZstdSharp.ZstdException || ex is IOException || ex is InvalidDataException || ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException)
+            {
+                return null;
+            }
         }
     }
 
     /// <summary>[ikiz-kayit] rosbag2's sqlite3 store (.db3): its topics table and its messages, CDR decoded.</summary>
     public static class Rosbag2Sqlite
     {
-        public static List<(double Time, Dictionary<string, double> Values)> Read(string path, IReadOnlyCollection<string>? topics)
+        public static List<(double Time, Dictionary<string, double> Values)> Read(string path, IReadOnlyCollection<string>? topics, ICollection<string>? notes = null)
         {
             SQLitePCL.Batteries_V2.Init();
             var result = new List<(double, Dictionary<string, double>)>();
+            int lost = 0;
+            try
+            {
+                Rows(path, topics, result, ref lost);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex)
+            {
+                // [bozuk-kayit] what was read before the damaged page is there
+                if (result.Count == 0) throw new ArgumentException("the bag's database cannot be read: " + ex.Message);
+                notes?.Add("the bag's database is damaged after " + result.Count.ToString(CultureInfo.InvariantCulture) + " messages, which are used: " + ex.Message);
+            }
+
+            if (lost > 0) notes?.Add(lost.ToString(CultureInfo.InvariantCulture) + " damaged message(s) left out");
+            return result;
+        }
+
+        private static void Rows(string path, IReadOnlyCollection<string>? topics, List<(double, Dictionary<string, double>)> result, ref int lost)
+        {
             var builder = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = path, Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly };
             using var db = new Microsoft.Data.Sqlite.SqliteConnection(builder.ToString());
             db.Open();
@@ -385,24 +494,28 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             {
                 cmd.CommandText = "SELECT id, name, type, serialization_format FROM topics";
                 using var r = cmd.ExecuteReader();
-                while (r.Read()) types[r.GetInt64(0)] = (r.GetString(1), r.GetString(2), r.GetString(3));
+                while (r.Read())
+                    if (r.GetValue(0) is long id && r.GetValue(1) is string name && r.GetValue(2) is string type && r.GetValue(3) is string form) types[id] = (name, type, form);
             }
 
             using (var cmd = db.CreateCommand())
             {
-                cmd.CommandText = "SELECT topic_id, timestamp, data FROM messages ORDER BY timestamp";
+                cmd.CommandText = "SELECT topic_id, timestamp, data FROM messages";
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
                 {
-                    if (!types.TryGetValue(r.GetInt64(0), out var t) || t.Format != "cdr") continue;
+                    if (!(r.GetValue(0) is long id && r.GetValue(1) is long at && r.GetValue(2) is byte[] data))
+                    {
+                        lost++;
+                        continue;
+                    }
+
+                    if (!types.TryGetValue(id, out var t) || t.Format != "cdr") continue;
                     if (topics != null && topics.Count > 0 && !topics.Contains(t.Name)) continue;
-                    var data = (byte[])r.GetValue(2);
-                    var values = RosCdr.Decode(t.Type, t.Name, data, out double? stamp);
-                    if (values != null) result.Add((stamp is double s && s > 0 ? s : r.GetInt64(1) * 1e-9, values));
+                    if (!RosCdr.TryDecode(t.Type, t.Name, data, out var values, out double? stamp)) lost++;
+                    else if (values != null) result.Add((stamp is double s && s > 0 ? s : at * 1e-9, values));
                 }
             }
-
-            return result;
         }
     }
 
@@ -419,9 +532,10 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         /// <summary>A time that names its unit: t_ms, time_s, timeMs, t_us, micros.</summary>
         private static readonly Regex Clock = new Regex(@"^(?:(?:t|time|timestamp|zaman)(?:_(?:s|sec|ms|us|min)|[mu]s|Ms|Us)|micros)$", RegexOptions.Compiled);
 
-        public static Dictionary<string, double[]> Read(string text)
+        public static Dictionary<string, double[]> Read(string text, ICollection<string>? notes = null)
         {
             var rows = new List<(double Time, Dictionary<string, double> Values)>();
+            int untimed = 0;
             double? lastStamp = null;
             double dayOffset = 0;
             foreach (var raw in text.Replace("\r\n", "\n").Split('\n'))
@@ -447,9 +561,14 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     : values.TryGetValue("t", out double tm) ? tm / 1000 : values.TryGetValue("ms", out double ms) ? ms / 1000 : values.TryGetValue("millis", out double ml) ? ml / 1000
                     : values.Keys.FirstOrDefault(k => Clock.IsMatch(k)) is { } clock ? values[clock] * Formats.NumberTable.Clock(clock) : null;
                 double? time = own ?? stamp;
-                if (time == null) throw new ArgumentException("a serial log line without a time: print t=<millis> or turn on the serial monitor's time stamps");
-                rows.Add((time.Value, values));
+                if (time == null) untimed++;
+                else rows.Add((time.Value, values));
             }
+
+            // [bozuk-kayit] a board's reset garbles a line now and then: that line is left out, a log with no time at all refused
+            if (rows.Count == 0 && untimed > 0) throw new ArgumentException("a serial log without a time: print t=<millis> or turn on the serial monitor's time stamps");
+            if (rows.Count == 0) throw new ArgumentException("a serial log without values: print them as name=value or name:value");
+            if (untimed > 0) notes?.Add(untimed.ToString(CultureInfo.InvariantCulture) + " line(s) with values but no time left out");
 
             return RecordingFormats.Columns(rows);
         }

@@ -24,8 +24,21 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddCalibrateMethods()
         {
-            Add("analysis.calibrate", "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)", AnalysisCalibrate);
-            Add("material.calibrate", "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses", MaterialCalibrate);
+            Add("analysis.calibrate", "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, notes[] (what of the recording could not be read), history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)", AnalysisCalibrate);
+            Add("material.calibrate", "{test: tensile|heating|damping, data: {path, x: name, y: name, format?} (tensile: strain, stress; heating: time, temperature; damping: time, displacement), stress_unit?: MPa|Pa|kPa|GPa|psi|ksi, mass_kg?, area_m2?, specific_heat?} → {test, params{…}, sigma{…}, rms, samples, converged, notes[], model} — a material's or model's numbers from a laboratory curve, fitted to the law the simulation uses", MaterialCalibrate);
+        }
+
+        /// <summary>[bozuk-kayit] A recording's columns; a file that is none is the caller's mistake at <paramref name="at"/>, and what of it could not be read goes to the answer's notes.</summary>
+        private static Dictionary<string, double[]> Recorded(string at, string path, string? format, List<string>? topics, List<string> notes)
+        {
+            try
+            {
+                return RecordingFormats.Read(path, format, topics?.Count > 0 ? topics : null, notes);
+            }
+            catch (ArgumentException ex)
+            {
+                throw ApiException.BadParam(at, Told.Of(ex).English);
+            }
         }
 
         private JsonNode AnalysisCalibrate(JsonObject? p)
@@ -35,16 +48,8 @@ namespace RobotTwin.CoreSim.Automation
             var rec = J.Get(p, "recording") as JsonObject ?? throw ApiException.BadParam("recording", "{path, format?, time?, offset_s?}");
             string path = SafePath(J.ReqStr(rec, "path"), RecordingFormats.Extensions);
             if (!File.Exists(path)) throw ApiException.Missing("file", path);
-            Dictionary<string, double[]> recording;
-            try
-            {
-                var topics = J.StrList(rec, "topics");
-                recording = RecordingFormats.Read(path, J.Str(rec, "format"), topics.Count > 0 ? topics : null);
-            }
-            catch (ArgumentException ex)
-            {
-                throw ApiException.BadParam("recording.path", Told.Of(ex).English);
-            }
+            var notes = new List<string>();
+            var recording = Recorded("recording.path", path, J.Str(rec, "format"), J.StrList(rec, "topics"), notes);
 
             string timeCol = J.Str(rec, "time") ?? "time";
             double offset = J.Num(rec, "offset_s", -1e6, 1e6) ?? 0;
@@ -122,6 +127,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["rms"] = new JsonArray(lastRms.Select(kv => (JsonNode)new JsonObject { ["column"] = kv.Key, ["rms"] = J.N(kv.Value) }).ToArray()),
                 ["runs"] = fit.Evaluations + 1,
                 ["converged"] = fit.Converged,
+                ["notes"] = J.Strs(notes),
                 ["history"] = new JsonArray(fit.History.Select(h => (JsonNode)new JsonObject { ["x"] = new JsonArray(h.X.Select(v => (JsonNode)J.N(v)!).ToArray()), ["cost"] = J.N(h.Cost) }).ToArray())
             };
             if (J.Str(p, "out") is { } outPath)
@@ -152,7 +158,8 @@ namespace RobotTwin.CoreSim.Automation
             var data = J.Get(p, "data") as JsonObject ?? throw ApiException.BadParam("data", "{path, x, y}");
             string path = SafePath(J.ReqStr(data, "path"), RecordingFormats.Extensions);
             if (!File.Exists(path)) throw ApiException.Missing("file", path);
-            var cols = RecordingFormats.Read(path, J.Str(data, "format"));
+            var notes = new List<string>();
+            var cols = Recorded("data.path", path, J.Str(data, "format"), null, notes);
             string xn = J.ReqStr(data, "x"), yn = J.ReqStr(data, "y");
             if (!cols.TryGetValue(xn, out var xs)) throw ApiException.Missing("column", xn, cols.Keys);
             if (!cols.TryGetValue(yn, out var ys)) throw ApiException.Missing("column", yn, cols.Keys);
@@ -249,6 +256,7 @@ namespace RobotTwin.CoreSim.Automation
             result["sigma"] = sobj;
             result["rms"] = J.N(Math.Sqrt(fit.Cost / x.Length) * yRange);
             result["converged"] = fit.Converged;
+            result["notes"] = J.Strs(notes);
             return result;
         }
     }

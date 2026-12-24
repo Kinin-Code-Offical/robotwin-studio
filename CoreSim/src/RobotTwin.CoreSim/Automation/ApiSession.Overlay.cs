@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddOverlayMethods()
         {
-            Add("analysis.overlay", "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)", AnalysisOverlay);
+            Add("analysis.overlay", "{channel, measured?: {path, column, time=time, offset_s=0}, formula?: text (in t: 0.8 - 0.5*g0*t^2), vars?: {<name>: value}, runs?: integer (2–50: the band of runs with other seeds), path? (.svg | .png)} → {channel, unit, samples, vs_measured{samples, rms, bias, max_abs, at}, vs_formula{rms, max_abs, at}, band{runs, method, mean_width, measured_inside}, notes[] (what of the measurement could not be read), figure} — the last analysis's channel with a measurement, a formula and its runs' spread on one chart (errors: unknown_channel, invalid_formula, invalid_param)", AnalysisOverlay);
         }
 
         private JsonNode AnalysisOverlay(JsonObject? p)
@@ -118,15 +118,9 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string path = SafePath(J.ReqStr(m, "path"), RecordingFormats.Extensions);
                 if (!File.Exists(path)) throw ApiException.Missing("file", path);
-                Dictionary<string, double[]> rec;
-                try
-                {
-                    rec = RecordingFormats.Read(path);
-                }
-                catch (ArgumentException ex)
-                {
-                    throw ApiException.BadParam("measured.path", Told.Of(ex).English);
-                }
+                var notes = new List<string>();
+                var rec = Recorded("measured.path", path, null, null, notes);
+                result["notes"] = J.Strs(notes);
 
                 string timeCol = J.Str(m, "time") ?? "time", col = J.ReqStr(m, "column");
                 if (!rec.TryGetValue(timeCol, out var mt)) throw ApiException.Missing("column", timeCol, rec.Keys);

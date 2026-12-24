@@ -76,11 +76,7 @@ namespace RobotTwin.CoreSim.Pcb
         {
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
             using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
-            foreach (var entry in zip.Entries)
-            {
-                using var reader = new System.IO.StreamReader(entry.Open());
-                files[entry.FullName] = reader.ReadToEnd();
-            }
+            foreach (var entry in zip.Entries) files[entry.FullName] = Formats.PackedEntry.Text(entry);
 
             return files;
         }

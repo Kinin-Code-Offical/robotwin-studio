@@ -3,10 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Aero;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Firmware;
+using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Pcb;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -106,6 +110,83 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { "T1C0.8.0", "T99999999999C1", "X1.0Y", "X", "X1.2.3Y4" }.Select(l => "anlaşılmayan satır: " + l), warnings);
             foreach (string head in new[] { "element", "element vertex", "element vertex many", "element vertex 3\nproperty", "element vertex 3\nproperty float", "element vertex 3\nproperty list uchar int" })
                 Assert.StartsWith("PLY: başlık satırı anlaşılmadı", Assert.Throws<FormatException>(() => Triangles(Encoding.ASCII.GetBytes("ply\nformat ascii 1.0\n" + head + "\nend_header\n"), MeshFileFormat.Ply)).Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>[bozuk-kayit] The published check value of the sum, and the same for every length and place to begin.</summary>
+        [Fact]
+        public void TheChecksumIsTheOneZipsKeep()
+        {
+            Assert.Equal(0xCBF43926u, Crc32.Of(Encoding.ASCII.GetBytes("123456789")));
+            var b = new byte[70];
+            new Random(3).NextBytes(b);
+            for (int n = 0; n < b.Length; n++)
+            {
+                uint one = 0xFFFFFFFFu;
+                for (int i = 0; i < n; i++) one = Crc32.Continue(one, b.AsSpan(i, 1));
+                Assert.Equal(~one, Crc32.Of(b.AsSpan(0, n)));
+            }
+        }
+
+        /// <summary>[bozuk-kayit] A wrong bit on the disk: the world, the project or the saved analysis opens as it was saved, or not at all.</summary>
+        [Fact]
+        public void AWrongBitDoesNotOpenAsAnotherWorld()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "rw-bit-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                using var s = new ApiSession();
+                JsonNode Ask(string method, string p) => JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + p + "}")!)!;
+                string At(string name) => JsonValue.Create(Path.Combine(dir, name))!.ToJsonString();
+                Assert.Null(Ask("world.load", "{\"example\":\"shell-box\"}")["error"]);
+                Assert.Null(Ask("world.save", "{\"path\":" + At("a.rwworld") + "}")["error"]);
+                Assert.Null(Ask("analysis.run", "{\"seconds\":0.05}")["error"]);
+                Assert.Null(Ask("analysis.save", "{\"path\":" + At("a.rwanalysis") + "}")["error"]);
+                var package = new ProjectPackage();
+                package.Schematic.Title = "Bits";
+                package.Save(Path.Combine(dir, "a.rwproj"));
+                var kinds = new (string Name, int Trials, Func<byte[], string> Open)[]
+                {
+                    ("a.rwworld", 1500, b => WorldDocument.FromBytes(b).ToJson()),
+                    ("a.rwproj", 1500, b => ProjectPackage.FromBytes(b).Schematic.ToJson()),
+                    ("a.rwanalysis", 120, b =>
+                    {
+                        File.WriteAllBytes(Path.Combine(dir, "b.rwanalysis"), b);
+                        var r = Ask("analysis.open", "{\"path\":" + At("b.rwanalysis") + "}");
+                        if (r["error"] is not { } e) return r["result"]!.ToJsonString().Replace("b.rwanalysis", "a.rwanalysis");
+                        Assert.True((int)e["code"]! != ApiException.InternalError, e.ToJsonString());
+                        throw new InvalidDataException((string)e["message"]!);
+                    }),
+                };
+                var rnd = new Random(11);
+                foreach (var (name, trials, open) in kinds)
+                {
+                    var whole = File.ReadAllBytes(Path.Combine(dir, name));
+                    string asSaved = open(whole);
+                    int same = 0;
+                    for (int k = 0; k < trials; k++)
+                    {
+                        var d = (byte[])whole.Clone();
+                        int at = rnd.Next(d.Length - 4);
+                        if (k % 2 == 0) d[at] ^= (byte)(1 << rnd.Next(8));
+                        else for (int i = 0; i < 4; i++) d[at + i] = (byte)rnd.Next(256);
+                        try
+                        {
+                            Assert.Equal(asSaved, open(d));
+                            same++;
+                        }
+                        catch (Exception ex) when (ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is NotSupportedException)
+                        {
+                        }
+                    }
+
+                    _out.WriteLine($"{name}: {whole.Length} bytes, {trials - same} of {trials} refused, {same} as saved");
+                }
+            }
+            finally
+            {
+                Directory.Delete(dir, true);
+            }
         }
 
         /// <summary>A stream that cannot say its length, as one from a network or a zip.</summary>

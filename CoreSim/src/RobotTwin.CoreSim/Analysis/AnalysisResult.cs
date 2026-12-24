@@ -1502,14 +1502,12 @@ namespace RobotTwin.CoreSim.Analysis
         private static string? ReadText(ZipArchive zip, string name)
         {
             var e = zip.GetEntry(name);
-            if (e == null) return null;
-            using var r = new StreamReader(e.Open(), Encoding.UTF8);
-            return r.ReadToEnd();
+            return e == null ? null : Formats.PackedEntry.Text(e);
         }
 
         public static AnalysisResult Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = Formats.PackedEntry.Open(path);
             var manifest = JsonNode.Parse(ReadText(zip, "manifest.json") ?? throw new InvalidDataException("manifest.json yok")) as JsonObject
                 ?? throw new InvalidDataException("manifest");
             if ((string?)manifest["format"] != Format) throw new InvalidDataException("RobotWin analiz dosyası değil");
@@ -1573,22 +1571,10 @@ namespace RobotTwin.CoreSim.Analysis
             }
             var ch = zip.GetEntry("channels.bin");
             if (ch != null)
-            {
-                using var s = ch.Open();
-                using var ms = new MemoryStream();
-                s.CopyTo(ms);
-                ms.Position = 0;
-                r.Channels = ChannelStore.Read(ms);
-            }
+                r.Channels = ChannelStore.Read(new MemoryStream(Formats.PackedEntry.Bytes(ch)));
 
             if (zip.GetEntry("dense.bin") is { } dn)   // [r-simulasyon]
-            {
-                using var s = dn.Open();
-                using var ms = new MemoryStream();
-                s.CopyTo(ms);
-                ms.Position = 0;
-                r.Dense = ChannelStore.Read(ms);
-            }
+                r.Dense = ChannelStore.Read(new MemoryStream(Formats.PackedEntry.Bytes(dn)));
 
             if (JsonNode.Parse(ReadText(zip, "serial.json") ?? "[]") is JsonArray serial)
                 foreach (var x in serial.OfType<JsonObject>())
@@ -1693,11 +1679,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             var e = zip.GetEntry(name);
             if (e == null) return;
-            using var s = e.Open();
-            using var ms = new MemoryStream();
-            s.CopyTo(ms);
-            ms.Position = 0;
-            using var r = new BinaryReader(ms, Encoding.UTF8);
+            using var r = new BinaryReader(new MemoryStream(Formats.PackedEntry.Bytes(e)), Encoding.UTF8);
             read(r);
         }
 

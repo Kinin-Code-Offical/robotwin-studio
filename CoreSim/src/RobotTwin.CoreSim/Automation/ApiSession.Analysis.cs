@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             Add("analysis.run", "{seconds=2, accuracy: auto|fast|standard|fine|reference = standard (auto: as fine as the world needs, the step, the meshes of the parts that work hard, the flexible bodies' pieces and the steaming air's cells; the answer's step says which, and what it leaves), refine=1 (0.5 to 4: so many times finer flexible bodies and steaming air; auto sets its own), rate=200, stress?: bool | [id], thermal?: bool | [id], firmware?, fem?{method: auto|tet|beam, element_mm, cells, instants, mesh_check, modal}, heat?{cell_mm, convection_h, extend_s, frames}, cfd?: bool | {object, speed_m_s, axis, three_d, tunnel, direction_deg, elevation_deg, resolution, passes, smagorinsky, follow}, record?{bodies, joints, circuit, nodes, liquid_hz=60, heat_hz=60, cable_hz=60, memory_mb=1024, dense_window_s=0.05 (after an impact or a failure, recorded at every sub-step; 0 = none), dense_factor=10}, uncertainty_runs?, time_step_check?, order_check?, cores? (the stress instants' cores, 0 = all; the result is the same on any), device?: auto|cpu|gpu (where the airflow runs), checkpoint?{path, every_s} (the record written there as it goes, for analysis.resume), inputs?: \"session\" | path (replayed at their instants: the session's own gamepad.set, serial.write and switch.set since the world was loaded, or an input journal's .json; the answer's inputs {events, kinds, last_s, after_end})} → {run_id, samples, simulated_s, took_s, step, events, groups[], channels, halted, cancelled?, stress?, thermal?, provenance, …}", RunAnalysis);
             Add("analysis.resume", "{path, inputs?: session|path} → analysis.run's answer — a render cut short carried on from its checkpoint (analysis.run's checkpoint): the world run again unrecorded to it, then recorded on; the same record bit for bit as an uncut one (errors: bad_param when the checkpoint is of another world or other settings; a run that replayed inputs is carried on with its own inputs)", ResumeAnalysis);
-            Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {<column>: channel}, tolerance?: {<column>: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files}", CompareRecording);
+            Add("analysis.compare", "{path (.csv, .mcap, .db3, .log), format?: csv|mcap|db3|serial, topics?[], time_column=time, channels: {<column>: channel}, tolerance?: {<column>: rms}, offset_s?, max_lag_s=0.5, out?} → {passed, channels:[{column, channel, samples, bias, rms, max_error, max_error_time, nrms, correlation, lag_s, tolerance, passed}], files, notes[] (what of the recording could not be read)}", CompareRecording);
             Add("analysis.channels", "{prefix?, group?, max?} → [{name, label, label_en, unit, group, group_en, count}] — all of them, or the first max; group is a part of either name", p =>
             {
                 var r = AnalysisOrThrow();
@@ -309,12 +309,13 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var kv in tol)
                     tolerances[kv.Key] = J.TryNumber(kv.Value, out double d) && d >= 0 ? d : throw ApiException.BadParam("tolerance." + kv.Key, "an RMS (≥ 0) in the channel's unit");
             List<ChannelComparison> rows;
+            var notes = new List<string>();
             try
             {
                 string? format = J.Str(p, "format");
                 if (format != null && format != "csv" && format != "mcap" && format != "db3" && format != "serial") throw ApiException.BadParam("format", "one of csv | mcap | db3 | serial");
                 var topics = J.StrList(p, "topics");
-                var recording = RecordingFormats.Read(path, format, topics.Count > 0 ? topics : null);
+                var recording = RecordingFormats.Read(path, format, topics.Count > 0 ? topics : null, notes);
                 rows = RecordingComparison.Compare(r.Channels, recording, J.Str(p, "time_column") ?? "time", channels, tolerances,
                     J.Num(p, "offset_s", -1e6, 1e6) ?? 0, J.Num(p, "max_lag_s", 0, 600) ?? 0.5);
             }
@@ -339,6 +340,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["tolerance"] = J.N(x.Tolerance), ["passed"] = x.Passed,
                 }).ToArray()),
                 ["files"] = files != null ? J.Strs(files) : null,
+                ["notes"] = J.Strs(notes),   // [bozuk-kayit] what of the recording could not be read
             };
         }
 

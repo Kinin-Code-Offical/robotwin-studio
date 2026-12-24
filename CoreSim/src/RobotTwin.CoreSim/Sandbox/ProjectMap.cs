@@ -146,10 +146,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (e.Kind == "world" || e.Kind == "analysis" || e.Kind == "model")
                 {
-                    using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+                    using var zip = PackedEntry.Open(path);
                     if (zip.GetEntry("manifest.json") is { } m)
                     {
-                        using var reader = new StreamReader(m.Open());
+                        using var reader = new StringReader(PackedEntry.Text(m));
                         var info = JsonSerializer.Deserialize<Manifest>(reader.ReadToEnd(), RobotWinFormats.Json);
                         if (!string.IsNullOrWhiteSpace(info?.Title)) e.Title = info!.Title;
                     }

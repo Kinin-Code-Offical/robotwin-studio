@@ -99,19 +99,13 @@ namespace RobotTwin.CoreSim.Formats
         internal static string? ReadText(ZipArchive zip, string name)
         {
             var entry = zip.GetEntry(name);
-            if (entry == null) return null;
-            using var r = new StreamReader(entry.Open(), Encoding.UTF8);
-            return r.ReadToEnd();
+            return entry == null ? null : PackedEntry.Text(entry);
         }
 
         internal static byte[]? ReadBytes(ZipArchive zip, string name)
         {
             var entry = zip.GetEntry(name);
-            if (entry == null) return null;
-            using var s = entry.Open();
-            using var ms = new MemoryStream();
-            s.CopyTo(ms);
-            return ms.ToArray();
+            return entry == null ? null : PackedEntry.Bytes(entry);
         }
 
         /// <summary>Writes through a temporary file so a crash never leaves a half-written document.</summary>
@@ -373,7 +367,7 @@ namespace RobotTwin.CoreSim.Formats
         public static ProjectPackage FromBytes(byte[] data)
         {
             using var ms = new MemoryStream(data, writable: false);
-            using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
+            using var zip = PackedEntry.Open(ms);
             return ReadFrom(zip);
         }
 
@@ -459,7 +453,7 @@ namespace RobotTwin.CoreSim.Formats
                 return p;
             }
 
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             return ReadFrom(zip);
         }
 
@@ -508,7 +502,7 @@ namespace RobotTwin.CoreSim.Formats
                 return (new Manifest { Format = Format, FormatVersion = 1, Title = legacy.Title, Modified = File.GetLastWriteTimeUtc(path) }, null);
             }
 
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             return (RobotWinFormats.ReadManifest(zip, Format, int.MaxValue), RobotWinFormats.ReadBytes(zip, "preview.png"));
         }
 
@@ -665,7 +659,7 @@ namespace RobotTwin.CoreSim.Formats
 
         public static CustomFootprint Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var json = RobotWinFormats.ReadText(zip, "footprint.json") ?? throw new InvalidDataException("Footprint dosyasında footprint.json yok.");
             var fp = JsonSerializer.Deserialize<CustomFootprint>(json, RobotWinFormats.Json) ?? throw new InvalidDataException("Footprint okunamadı.");
@@ -800,7 +794,7 @@ namespace RobotTwin.CoreSim.Formats
 
         public static CustomPart Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             return JsonSerializer.Deserialize<CustomPart>(RobotWinFormats.ReadText(zip, "part.json") ?? "{}", RobotWinFormats.Json)
                    ?? throw new InvalidDataException("part.json okunamadı.");
@@ -835,7 +829,7 @@ namespace RobotTwin.CoreSim.Formats
 
         public static PartLibraryFile Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             var m = RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var lib = new PartLibraryFile { Name = m.Title, Author = m.Author, Description = m.Description };
             if (m.Summary.TryGetValue("version", out var version)) lib.Version = version; // [libs]
@@ -948,7 +942,7 @@ namespace RobotTwin.CoreSim.Formats
 
         public static SimulationRecording Load(string path)
         {
-            using var zip = ZipFile.OpenRead(path);
+            using var zip = PackedEntry.Open(path);
             var m = RobotWinFormats.ReadManifest(zip, Format, FormatVersion);
             var rec = new SimulationRecording { Title = m.Title, Recorded = m.Created };
             if (m.Summary.TryGetValue("duration", out var d))
