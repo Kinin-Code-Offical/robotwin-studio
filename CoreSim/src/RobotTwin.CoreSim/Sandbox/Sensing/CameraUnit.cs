@@ -144,27 +144,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return r;
         }
 
-        /// <summary>The latest frame in the driver's pixel format (JPEG via <see cref="WorldSensing.JpegEncoder"/> when the host gave one, else <see cref="Formats.JpegImage"/>).</summary>
-        public byte[]? Encode(CameraReading r)
-        {
-            if (Format == CameraPixelFormat.Jpeg)
-            {
-                if (WorldSensing.JpegEncoder is { } enc)
-                {
-                    try
-                    {
-                        return enc(r.Bgra, r.Width, r.Height, JpegQuality);
-                    }
-                    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException)
-                    {
-                    }
-                }
-
-                return Formats.JpegImage.Encode(r.Bgra, r.Width, r.Height, Formats.JpegImage.QualityOf(JpegQuality));   // [esp-kamera] a host without an encoder of its own
-            }
-
-            return CameraPipeline.Convert(r.Bgra, r.Width, r.Height, Format);
-        }
+        /// <summary>The latest frame in the driver's pixel format (<see cref="Formats.JpegImage"/>).</summary>
+        public byte[]? Encode(CameraReading r) => Format == CameraPixelFormat.Jpeg
+            ? Formats.JpegImage.Encode(r.Bgra, r.Width, r.Height, Formats.JpegImage.QualityOf(JpegQuality))
+            : CameraPipeline.Convert(r.Bgra, r.Width, r.Height, Format);
     }
 
     /// <summary>Camera requests from the ESP32 HAL (esp_camera.h), carried on the radio_request channel.</summary>

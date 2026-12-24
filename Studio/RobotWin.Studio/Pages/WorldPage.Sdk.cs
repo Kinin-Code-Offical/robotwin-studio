@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sdk;
@@ -505,7 +506,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>Live air and SDK readouts of the selected object; status table of the Betikler tab.</summary>
         private void UpdateSdkLive()
         {
-            var rt = _session.State != SimState.Stopped ? _session.Sdk : null;
+            var rt = _session.State != SimState.Stopped ? _session.Engine?.Scripts : null;
             if (_sdkLive != null)
             {
                 var o = World?.Find(Scene.Selected);
@@ -513,7 +514,7 @@ namespace RobotWin.Studio.Pages
                 {
                     _sdkLive.Text = "Simülasyon durdu";
                 }
-                else if (rt.Readout(o.Id) is { } r)
+                else if (rt.AirOn(o.Id) is { } r)
                 {
                     var sb = new StringBuilder();
                     string C(Vec3 v, string fmt) => $"{v.X.ToString(fmt, Inv)}, {v.Y.ToString(fmt, Inv)}, {v.Z.ToString(fmt, Inv)}";
@@ -524,10 +525,7 @@ namespace RobotWin.Studio.Pages
                     if (r.SdkForce.LengthSquared > 0) sb.AppendLine($"Betik F   {C(r.SdkForce, "0.000")} N");
                     sb.AppendLine($"Cd·A      {C(r.DragArea * 1e4, "0.#")} cm²");
                     string prefix = o.Name + ".";
-                    foreach (var kv in rt.Published.Where(kv => kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Take(12))
-                    {
-                        sb.AppendLine($"{Shorten(kv.Key.Substring(prefix.Length), 9),-9} {F(kv.Value, "0.####")}");
-                    }
+                    foreach (var (name, value) in rt.Published(prefix, 12)) sb.AppendLine($"{Shorten(name.Substring(prefix.Length), 9),-9} {F(value, "0.####")}");
 
                     _sdkLive.Text = sb.ToString().TrimEnd();
                 }
@@ -536,22 +534,22 @@ namespace RobotWin.Studio.Pages
             if (_sdkStatus != null && TabSdk.IsChecked == true) _sdkStatus.Text = StatusText(rt);
         }
 
-        private string StatusText(WorldSdkRuntime? rt)
+        private string StatusText(IEngineScripts? rt)
         {
             if (rt == null) return "Dünya çalışmıyor. Çalıştırınca her davranış ve alanın durumu, hataları ve adım başına süresi burada görünür.";
             var sb = new StringBuilder();
-            sb.AppendLine($"ρ = {F(rt.AirDensity, "0.000")} kg/m³ · rüzgâr (0,0,1 m) {V(rt.WindAt(new Vec3(0, 0, 1)), "0.0")} m/s");
+            sb.AppendLine($"ρ = {F(rt.AirDensity, "0.000")} kg/m³ · rüzgâr (0,0,1 m) {V(rt.WindAt(new[] { new Vec3(0, 0, 1) })[0], "0.0")} m/s");
             foreach (var st in rt.Status)
             {
                 sb.AppendLine($"{(st.Active ? "●" : "○")} {Shorten(st.Name, 22),-22} {F(st.AverageMs, "0.000")} ms" + (st.Errors > 0 ? $"  {st.Errors} hata" : string.Empty));
                 if (st.LastError != null) sb.AppendLine("   " + Shorten(st.LastError, 120));
             }
 
-            var published = rt.Published.Take(16).ToList();
+            var published = rt.Published(string.Empty, 16);
             if (published.Count > 0)
             {
                 sb.AppendLine("Yayımlanan değerler:");
-                foreach (var kv in published) sb.AppendLine($"  {Shorten(kv.Key, 24),-24} {F(kv.Value, "0.####")}");
+                foreach (var (name, value) in published) sb.AppendLine($"  {Shorten(name, 24),-24} {F(value, "0.####")}");
             }
 
             return sb.ToString().TrimEnd();
@@ -566,7 +564,7 @@ namespace RobotWin.Studio.Pages
 
             Palette.Children.Add(Caption("Çalışma durumu", 4));
             _sdkStatus = new TextBlock { FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("B.TextSecondary") };
-            _sdkStatus.Text = StatusText(_session.State != SimState.Stopped ? _session.Sdk : null);
+            _sdkStatus.Text = StatusText(_session.State != SimState.Stopped ? _session.Engine?.Scripts : null);
             Palette.Children.Add(_sdkStatus);
 
             if (world != null)

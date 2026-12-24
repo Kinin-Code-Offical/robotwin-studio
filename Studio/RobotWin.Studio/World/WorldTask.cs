@@ -80,26 +80,14 @@ namespace RobotWin.Studio.World
 
             if (name.StartsWith("pin:", StringComparison.Ordinal))
             {
-                var circuit = s.Circuit;
-                if (circuit == null) return null;
                 string rest = name.Substring(4);
                 int dot = rest.LastIndexOf('.');
-                string? board = dot > 0 ? rest.Substring(0, dot) : null;
-                string pin = dot > 0 ? rest.Substring(dot + 1) : rest;
-                var boards = circuit.Programmables;
-                var b = board == null
-                    ? (boards.Count == 1 ? boards[0] : null)
-                    : boards.FirstOrDefault(p => string.Equals(p.RefDes, board, StringComparison.OrdinalIgnoreCase) || string.Equals(p.ObjectId, board, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(world.Find(p.ObjectId)?.Name, board, StringComparison.OrdinalIgnoreCase) || p.RefDes.EndsWith("/" + board, StringComparison.OrdinalIgnoreCase));
-                if (b == null) return null;
-                var dev = circuit.Compiled.Device<DigitalPin>(b.RefDes + "." + pin) ?? circuit.Compiled.Device<DigitalPin>(b.RefDes + "." + pin.ToUpperInvariant());
-                return dev == null ? null : Observations.Pin(dev);
+                return s.Engine?.Circuit.PinOf(dot > 0 ? rest.Substring(0, dot) : null, dot > 0 ? rest.Substring(dot + 1) : rest) is { } pin ? Observations.Pin(pin) : null;
             }
 
             // a world sensor by its object's name or id
-            var sensors = s.Sensing?.Sensors;
-            if (sensors == null) return null;
-            var reading = sensors[name] ?? sensors.All.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)
+            if (s.Engine?.Sensing is not { } sensing) return null;
+            var reading = sensing.Of(name) ?? sensing.Readings.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase)
                                                                           || string.Equals(world.Find(r.ObjectId)?.Name, name, StringComparison.OrdinalIgnoreCase));
             return reading == null ? null : Observations.Reading(reading);
         }

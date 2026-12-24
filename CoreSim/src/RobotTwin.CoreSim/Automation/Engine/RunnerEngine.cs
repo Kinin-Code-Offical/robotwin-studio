@@ -21,10 +21,18 @@ namespace RobotTwin.CoreSim.Automation
             _world = run.Physics ?? throw new InvalidOperationException("the run has no world");
             View = new PhysicsView(_world);
             Telemetry = new RunnerTelemetry(run, _world);
+            Circuit = new RunnerCircuit(run);
+            Radio = run.Radio is { } air ? new RunnerRadio(air) : null;
+            Sensing = run.Sensing is { } sensing ? new RunnerSensing(run, sensing) : null;
+            Scripts = _world.Sdk is { } sdk ? new RunnerScripts(sdk) : null;
         }
 
         public IEngineView View { get; }
         public IEngineTelemetry Telemetry { get; }
+        public IEngineCircuit Circuit { get; }
+        public IEngineRadio? Radio { get; }
+        public IEngineSensing? Sensing { get; }
+        public IEngineScripts? Scripts { get; }
 
         // ---------------------------------------------------------------- where things stand
 

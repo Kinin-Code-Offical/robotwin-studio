@@ -152,7 +152,7 @@ namespace RobotWin.Studio.Pages
         }
 
         private string RunningStatus(WorldDocument world) =>
-            $"Dünya çalışıyor: {world.Objects.Count} nesne, {world.Cables.Count} kablo, {_session.Circuit?.Programmables.Count ?? 0} programlı kart";
+            $"Dünya çalışıyor: {world.Objects.Count} nesne, {world.Cables.Count} kablo, {_session.Engine?.Circuit.ProgrammedBoards ?? 0} programlı kart";
 
         private void OnStep(object sender, RoutedEventArgs e)
         {

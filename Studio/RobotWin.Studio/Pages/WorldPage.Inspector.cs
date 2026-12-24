@@ -971,7 +971,7 @@ namespace RobotWin.Studio.Pages
             if (_live == null) return;
             var world = World;
             var o = world?.Find(Scene.Selected);
-            if (o == null || _session.State == SimState.Stopped || _session.Circuit == null)
+            if (o == null || _session.State == SimState.Stopped || _session.Engine is not { } run)
             {
                 _live.Text = "Simülasyon durdu";
                 return;
@@ -980,7 +980,7 @@ namespace RobotWin.Studio.Pages
             var lines = new List<string>();
             double t = _session.Temperature(o);
             if (!double.IsNaN(t)) lines.Add($"En sıcak parça : {t:0.0} °C");
-            if (_session.Engine?.HeatOf(o.Id) is { } heat)   // [thermal]
+            if (run.HeatOf(o.Id) is { } heat)   // [thermal]
             {
                 // Two shapes, not one with an optional tail: a pattern with two holes side by side cut "%100" into "10" and "0".
                 double stiff = heat.Stiffness * 100;
@@ -992,20 +992,16 @@ namespace RobotWin.Studio.Pages
             if (_session.FaultOf(o.Id) is { } fault) lines.Add($"DURUM          : ARIZALI · {fault.AreaName}: {fault.Message}");   // [u8]
             if (o.Kind == WorldObjectKind.Component)
             {
-                var r = _session.Circuit.ComponentRef(o.Id);
-                foreach (var d in r != null ? _session.Circuit.Compiled.DevicesOf(r) : Array.Empty<RobotTwin.CoreSim.Analog.AnalogDevice>())
+                if (run.Circuit.ServoOf(o.Id) is { } s)
                 {
-                    switch (d)
-                    {
-                        case Servo s:
-                            lines.Add($"Servo açısı    : {s.AngleDeg:0.0}° (hedef {(double.IsNaN(s.TargetAngleDeg) ? "—" : s.TargetAngleDeg.ToString("0.0", CultureInfo.CurrentCulture) + "°")})");
-                            lines.Add($"Darbe          : {s.PulseWidth * 1e6:0} µs · akım {s.SupplyCurrent * 1000:0} mA");
-                            break;
-                        case DcMotor m:
-                            lines.Add($"Motor          : {m.OutputRpm:0} rpm · {m.Current * 1000:0} mA · {m.Voltage:0.00} V");
-                            lines.Add($"Tork (çıkış)   : {m.OutputTorque * 100:0.00} N·cm · sargı {m.Thermal.TemperatureC:0} °C");
-                            break;
-                    }
+                    lines.Add($"Servo açısı    : {s.AngleDeg:0.0}° (hedef {(double.IsNaN(s.TargetDeg) ? "—" : s.TargetDeg.ToString("0.0", CultureInfo.CurrentCulture) + "°")})");
+                    lines.Add($"Darbe          : {s.PulseWidth * 1e6:0} µs · akım {s.Current * 1000:0} mA");
+                }
+
+                if (run.Circuit.MotorOf(o.Id) is { } m)
+                {
+                    lines.Add($"Motor          : {m.Rpm:0} rpm · {m.Current * 1000:0} mA · {m.Voltage:0.00} V");
+                    lines.Add($"Tork (çıkış)   : {m.Torque * 100:0.00} N·cm · sargı {m.WindingC:0} °C");
                 }
             }
 

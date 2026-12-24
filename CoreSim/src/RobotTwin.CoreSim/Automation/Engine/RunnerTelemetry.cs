@@ -34,6 +34,7 @@ namespace RobotTwin.CoreSim.Automation
         public (int All, int InPart) ViewCasts => (_world.ViewCasts, _world.ViewCastsInPart);
         public IReadOnlyList<long> BodiesTicksByProcessor() => (long[])_world.BodiesTicksByProcessor.Clone();
         public bool StepUnderWay => _world.BodiesRunning;
+        public (int Parts, int Rejoins) CircuitParts => _run.Simulator is { } s ? (s.PartCount, s.Rejoins) : (0, 0);
         public double TopSpeed => _world.Scene.Bodies.Select(b => b.Velocity.Length).DefaultIfEmpty().Max();
 
         public SortedDictionary<string, long> Digest()

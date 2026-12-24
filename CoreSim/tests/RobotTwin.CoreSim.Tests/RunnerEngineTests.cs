@@ -4,11 +4,14 @@ using System.Linq;
 using System.Reflection;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Firmware.Devices;
 using RobotTwin.CoreSim.Fluids;
+using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Industrial;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 using Xunit;
 
 namespace RobotTwin.CoreSim.Tests
@@ -109,12 +112,114 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>A rover's sensors, its camera's pictures (asked for, drawn elsewhere, handed in), its motors and its sound.</summary>
+        [Fact]
+        public void SensorsAndCamerasAreReadThroughTheBoundary()
+        {
+            var world = WorldCatalog.Build("sensor-rover", Lib)!;
+            using var run = new WorldRunner(world, new RunnerOptions { Firmware = false, DrawsCameras = false });
+            IEngine engine = new RunnerEngine(run);
+            var sensing = engine.Sensing!;
+            string camera = world.Objects.Single(o => o.Name == "Ön kamera").Id, motor = world.Objects.First(o => o.Name == "Sol enkoderli motor").Id;
+            sensing.Keeps = true;
+            run.Step(0.3);
+
+            var kept = sensing.TakeKept();
+            Assert.Contains(kept, r => r is ImuReading);
+            Assert.Contains(kept, r => r is LidarReading);
+            Assert.Contains(kept, r => r is EncoderReading);
+            Assert.DoesNotContain(kept, r => r is CameraReading);
+            foreach (var one in kept.GroupBy(r => r.ObjectId)) Assert.True(one.Zip(one.Skip(1), (a, b) => a.Time <= b.Time).All(ordered => ordered), one.First().Name);
+            Assert.Same(kept.Last(r => r is ImuReading), sensing.Readings.Single(r => r is ImuReading));
+            Assert.Empty(sensing.TakeKept());
+
+            Assert.True(sensing.PictureDue);
+            var shot = Assert.Single(sensing.DuePictures());
+            var view = Assert.Single(sensing.Cameras);
+            Assert.Equal((camera, 320, 240), (view.Id, view.Width, view.Height));
+            Assert.Equal(view, shot.View);
+            Assert.InRange((view.Eye - engine.PoseOf(camera)!.Value.Position).Length, 0.001, 0.05);
+            sensing.Submit(shot, Enumerable.Repeat((byte)90, 320 * 240 * 4).ToArray());
+            var picture = Assert.IsType<CameraReading>(sensing.Of(camera));
+            Assert.Equal((1L, shot.Time), (picture.FrameIndex, picture.Time));
+            Assert.False(sensing.PictureDue);
+            Assert.Empty(sensing.DuePictures());
+            Assert.Single(sensing.DuePictures(all: true));
+
+            var drive = engine.Circuit.MotorOf(motor)!;
+            Assert.True(Math.Abs(drive.Rpm) > 20 && drive.Current != 0 && drive.WindingC > 0, drive.ToString());
+            Assert.Contains(sensing.Sounds, s => s.ObjectId == motor && s.Pascal > 0 && s.Tones.Count > 0);
+            Assert.All(sensing.RingsAfter(0.2), r => Assert.True(r.Time > 0.2));
+
+            sensing.Keeps = false;
+            run.Step(0.05);
+            Assert.Empty(sensing.TakeKept());
+        }
+
+        /// <summary>A part's own display and one on a board show the same sketch's picture, told once each time it changes.</summary>
+        [Fact]
+        public void DisplaysPinsAndLampsAreReadThroughTheBoundary()
+        {
+            var design = new Schematic();
+            var onBoard = new Dictionary<string, string>();
+            foreach (var (preset, x) in new[] { ("arduino-uno", 0), ("lcd1602-i2c", 60), ("oled-128x64", 120) })
+            {
+                var part = design.AddPart(Lib, preset, new GridPoint(x, 0));
+                onBoard[preset] = part.RefDes;
+                if (preset == "arduino-uno") part.Parameters["firmware"] = "builtin:i2c-displays.hex";
+                foreach (var pin in Lib.Find(part.PartId)!.Pins)
+                {
+                    string? net = preset == "arduino-uno"
+                        ? pin.Name switch { "5V" => "VCC", "GND2" => "GND", "A4" => "SDA", "A5" => "SCL", _ => null }
+                        : pin.Name is "VCC" or "GND" or "SDA" or "SCL" ? pin.Name : null;
+                    if (net != null) design.Labels.Add(new NetLabel { Name = net, Position = part.Transform(pin.X, pin.Y) });
+                }
+            }
+
+            var world = WorldCatalog.Build("displays", Lib)!;
+            var board = world.AddBoard(world.AddDesign(new ProjectPackage { Schematic = design }), new WorldPose { X = 0.4 });
+            var options = new RunnerOptions();
+            options.FirmwareSearchPath.Add(AvrHeadlessBuildTests.FirmwareFolder());
+            using var run = new WorldRunner(world, options);
+            var circuit = new RunnerEngine(run).Circuit;
+            string lcd = world.Objects.Single(o => o.PresetId == "lcd1602-i2c").Id, oled = world.Objects.Single(o => o.PresetId == "oled-128x64").Id, uno = world.Objects.Single(o => o.PresetId == "arduino-uno").Id;
+            Assert.Equal(2, circuit.ProgrammedBoards);
+            run.Step(1.0);
+
+            var text = circuit.DisplayOf(lcd, string.Empty, -1)!;
+            Assert.Equal((DisplayKind.Character, 16 * DisplayFrame.CellWidth, 2 * DisplayFrame.CellHeight, 1.0), (text.Kind, text.Width, text.Height, text.Light));
+            Assert.InRange(text.Dots.Count(d => d != 0), 40, text.Dots.Length / 2);
+            var pixels = circuit.DisplayOf(oled, string.Empty, -1)!;
+            Assert.Equal((DisplayKind.Graphic, 128, 64), (pixels.Kind, pixels.Width, pixels.Height));
+            Assert.Contains((byte)1, pixels.Dots);
+            Assert.Null(circuit.DisplayOf(lcd, string.Empty, text.Version));
+            Assert.Null(circuit.DisplayOf(uno, string.Empty, -1));
+            Assert.Null(circuit.DisplayOf(board.Id, "YOK", -1));
+
+            var boardText = circuit.DisplayOf(board.Id, onBoard["lcd1602-i2c"], -1)!;
+            Assert.Equal(text.Dots.Take(16 * DisplayFrame.CellWidth), boardText.Dots.Take(16 * DisplayFrame.CellWidth));   // (its first line stands still, the second counts)
+            Assert.Equal(DisplayKind.Graphic, circuit.DisplayOf(board.Id, onBoard["oled-128x64"], -1)!.Kind);
+
+            var clock = circuit.PinOf(uno, "A5")!;
+            Assert.InRange(clock.Voltage, 0, 5.5);
+            Assert.False(clock.Overridden);
+            Assert.Null(circuit.PinOf(null, "A5"));   // two boards: which one is asked
+            Assert.Null(circuit.PinOf(uno, "Z9"));
+            Assert.Null(circuit.ServoOf(uno));
+            var colours = new[] { ((byte)1, (byte)2, (byte)3) };
+            Assert.False(circuit.LampsOf("yok", new[] { "power" }, colours));
+            Assert.Equal(((byte)0, (byte)0, (byte)0), colours[0]);
+            Assert.NotNull(circuit.SupplyReport());
+        }
+
         /// <summary>Parts of the design that cross as they are, and plain structures of the engine's (nothing in them follows a run).</summary>
         private static readonly HashSet<Type> Plain = new HashSet<Type>
         {
             typeof(string), typeof(Vec3), typeof(Quat), typeof(Transform3), typeof(FlexReading), typeof(ArmModel), typeof(StError),
             typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram), typeof(MeshModel), typeof(PhysicsTimes),
             typeof(CellState),               // a machine at one moment, never written again
+            typeof(SensorReading),           // published whole, a new one in its place (IEngineSensing)
+            typeof(CameraMotion), typeof(SoundTone), typeof(ToleranceDraw), typeof(Sdk.SdkRunnerStatus),
             typeof(WaterBody),               // a copy (WaterBody.Snapshot)
             typeof(WorldPhysics.SteamView)   // written again four heat steps later (IEngineView.Steam says so): too big to copy each time
         };
@@ -205,7 +310,9 @@ namespace RobotTwin.CoreSim.Tests
                 if (type.IsPrimitive || type.IsEnum || type == typeof(void) || Plain.Contains(type) || !seen.Add(type)) return;
                 if (type.IsArray)
                 {
-                    if (!type.GetElementType()!.IsPrimitive) wrong.Add($"{where}: {type}");
+                    var each = type.GetElementType()!;
+                    if (!each.IsPrimitive && !each.FullName!.StartsWith("System.ValueTuple", StringComparison.Ordinal)) wrong.Add($"{where}: {type}");
+                    Look(each, where);
                     return;
                 }
 
@@ -223,7 +330,8 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) Look(p.PropertyType, type.Name + "." + p.Name);
             }
 
-            var faces = new[] { typeof(IWorldState), typeof(IEngine), typeof(IEngineArms), typeof(IEnginePlcs), typeof(IEngineView), typeof(IEngineTelemetry) };
+            var faces = new[] { typeof(IWorldState), typeof(IEngine), typeof(IEngineArms), typeof(IEnginePlcs), typeof(IEngineView), typeof(IEngineTelemetry),
+                typeof(IEngineCircuit), typeof(IEngineRadio), typeof(IEngineScripts), typeof(IEngineSensing) };
             foreach (var face in faces)
                 foreach (var m in face.GetMethods().Where(m => !faces.Contains(m.ReturnType)))
                     Cross(m);

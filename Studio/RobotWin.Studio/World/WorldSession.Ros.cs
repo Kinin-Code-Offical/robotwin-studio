@@ -17,7 +17,8 @@ namespace RobotWin.Studio.World
         /// <summary>The rosbridge connection, when there is one (open or dropped).</summary>
         public RosBridgeClient? Ros => _ros;
 
-        public RosWorldLink? RosLink => _rosLink;
+        /// <summary>What the running world's link to ROS carries (null: no run, or no connection).</summary>
+        public RosLinkReading? RosReading => _rosLink?.Read();
 
         /// <summary>[ikiz-golge] A core event (the real twin's twin_diverged, twin_back) in the run's events.</summary>
         public void AddRunnerEvent(RobotTwin.CoreSim.Automation.RunnerEvent e) =>
@@ -62,7 +63,7 @@ namespace RobotWin.Studio.World
         private void AttachRos()
         {
             _rosLink = _ros != null && _ros.Connected && Physics != null && World != null ? new RosWorldLink(_ros, World, Physics) : null;
-            _rosLink?.AttachSensors(Sensing?.Sensors);   // [ros-sense] the world's LiDARs, IMUs, cameras …
+            _rosLink?.AttachSensors(_run?.Sensing?.Sensors);   // [ros-sense] the world's LiDARs, IMUs, cameras …
         }
     }
 }

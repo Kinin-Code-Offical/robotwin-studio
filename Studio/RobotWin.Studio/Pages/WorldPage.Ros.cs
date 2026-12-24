@@ -60,29 +60,29 @@ namespace RobotWin.Studio.Pages
             if (ros == null) return string.Empty;
             string state = ros.Connected ? "Bağlı: " + ros.Address : "Koptu: " + (ros.Error ?? ros.Address.ToString());
             string traffic = $"{ros.Sent} mesaj gitti, {ros.Received} geldi";
-            var link = _session.RosLink;
+            var link = _session.RosReading;
             string joints = link == null
                 ? "Simülasyon durdu"
-                : $"{link.JointNames.Count} eklem: {string.Join(", ", link.JointNames)}" + (link.UnknownNames.Count > 0 ? $" · bilinmeyen adlar: {string.Join(", ", link.UnknownNames)}" : string.Empty);
+                : $"{link.Joints.Count} eklem: {string.Join(", ", link.Joints)}" + (link.UnknownNames.Count > 0 ? $" · bilinmeyen adlar: {string.Join(", ", link.UnknownNames)}" : string.Empty);
             string bases = string.Empty;
             if (link != null)
             {
                 foreach (var b in link.Bases)
                 {
                     bases += "\n" + $"Gezgin {b.Frame}: {b.OdomTopic}, /tf";
-                    if (!b.WheelNames.Any())
+                    if (b.Wheels.Count == 0)
                     {
                         bases += " (sürüş tekerleği yok, /cmd_vel dinlenmiyor)";
                         continue;
                     }
 
-                    bases += $" · {b.CmdVelTopic}: {string.Join(", ", b.WheelNames)}" + $" (iz {b.WheelSeparation:0.000} m, yarıçap {b.WheelRadius:0.000} m)";
+                    bases += $" · {b.CmdVelTopic}: {string.Join(", ", b.Wheels)}" + $" (iz {b.WheelSeparation:0.000} m, yarıçap {b.WheelRadius:0.000} m)";
                     if (b.Twists > 0) bases += $" · son komut {b.Speed:0.00} m/s, {b.TurnRate:0.00} rad/s";
                 }
             }
 
-            if (link != null && link.SensorTopics.Any())
-                bases += "\n" + "Algılayıcılar: " + string.Join(" · ", link.SensorTopics.Select(t => $"{t.Topic} ({(t.Kind == "imu" ? "IMU" : "lazer tarayıcı")}, {t.Sent} mesaj)"));
+            if (link != null && link.Sensors.Count > 0)
+                bases += "\n" + "Algılayıcılar: " + string.Join(" · ", link.Sensors.Select(t => $"{t.Topic} ({(t.Kind == "imu" ? "IMU" : "lazer tarayıcı")}, {t.Sent} mesaj)"));
             return state + " · " + traffic + "\n" + joints + bases;
         }
     }

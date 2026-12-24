@@ -1,5 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace RobotTwin.CoreSim.Formats
 {
@@ -42,8 +45,9 @@ namespace RobotTwin.CoreSim.Formats
             + "c7c8c9cad2d3d4d5d6d7d8d9dae2e3e4e5e6e7e8e9eaf2f3f4f5f6f7f8f9fa");
 
         private static readonly float[] Cos = BuildCos();
+        private static readonly float[] CosAcross = Enumerable.Range(0, 64).Select(i => Cos[i % 8 * 8 + i / 8]).ToArray();
 
-        /// <summary>The quality (1–100) an OV2640's quality number (0–63, lower is better) stands for, as the app's own encoder takes it.</summary>
+        /// <summary>The quality (1–100) an OV2640's quality number (0–63, lower is better) stands for.</summary>
         public static int QualityOf(int sensorQuality) => Math.Max(5, Math.Min(100, (int)(100 - sensorQuality * 1.4)));
 
         /// <summary>A camera's frame (BGRA, 4 bytes a pixel) as a JPEG file of a <paramref name="quality"/> from 1 to 100.</summary>
@@ -58,46 +62,38 @@ namespace RobotTwin.CoreSim.Formats
             using var ms = new MemoryStream(width * height / 4 + 1024);
             Header(ms, width, height, luma, chroma);
 
+            // eight rows at a time as brightness and as the colour of each two pixels side by side; past the edge its last pixel again
+            int across = (width + 15) / 16 * 16, half = across / 2;
+            var lines = new float[across * 8];
+            var blue = new float[half * 8];
+            var red = new float[half * 8];
+            float[] stepY = Steps(luma), stepC = Steps(chroma);
             var bits = new BitWriter(ms);
-            var block = new float[64];
-            var levels = new int[64];
+            Span<Vector4> block = stackalloc Vector4[16];
             int dcY = 0, dcB = 0, dcR = 0;
             for (int y = 0; y < height; y += 8)
             {
-                for (int x = 0; x < width; x += 16)
+                for (int v = 0; v < 8; v++)
                 {
-                    for (int half = 0; half < 2; half++)
+                    int row = Math.Min(height - 1, y + v) * width * 4;
+                    for (int x = 0, at = v * half; x < across; x += 2, at++)
                     {
-                        for (int v = 0; v < 8; v++)
-                        {
-                            int row = Math.Min(height - 1, y + v) * width;
-                            for (int u = 0; u < 8; u++)
-                            {
-                                int p = (row + Math.Min(width - 1, x + half * 8 + u)) * 4;
-                                block[v * 8 + u] = 0.299f * bgra[p + 2] + 0.587f * bgra[p + 1] + 0.114f * bgra[p] - 128;
-                            }
-                        }
-
-                        dcY = Block(bits, block, levels, luma, dcY, LumaDc, LumaAc);
+                        int p = row + Math.Min(width - 1, x) * 4, n = row + Math.Min(width - 1, x + 1) * 4;
+                        int r = bgra[p + 2], g = bgra[p + 1], u = bgra[p], r2 = bgra[n + 2], g2 = bgra[n + 1], u2 = bgra[n];
+                        lines[v * across + x] = 0.299f * r + 0.587f * g + 0.114f * u - 128;
+                        lines[v * across + x + 1] = 0.299f * r2 + 0.587f * g2 + 0.114f * u2 - 128;
+                        (r, g, u) = (r + r2, g + g2, u + u2);
+                        blue[at] = 0.5f * (-0.168736f * r - 0.331264f * g + 0.5f * u);
+                        red[at] = 0.5f * (0.5f * r - 0.418688f * g - 0.081312f * u);
                     }
+                }
 
-                    for (int part = 0; part < 2; part++)
-                    {
-                        // the colour of each two pixels side by side, as one
-                        float r = part == 0 ? -0.168736f : 0.5f, g = part == 0 ? -0.331264f : -0.418688f, b = part == 0 ? 0.5f : -0.081312f;
-                        for (int v = 0; v < 8; v++)
-                        {
-                            int row = Math.Min(height - 1, y + v) * width;
-                            for (int u = 0; u < 8; u++)
-                            {
-                                int p = (row + Math.Min(width - 1, x + u * 2)) * 4, n = (row + Math.Min(width - 1, x + u * 2 + 1)) * 4;
-                                block[v * 8 + u] = 0.5f * (r * (bgra[p + 2] + bgra[n + 2]) + g * (bgra[p + 1] + bgra[n + 1]) + b * (bgra[p] + bgra[n]));
-                            }
-                        }
-
-                        if (part == 0) dcB = Block(bits, block, levels, chroma, dcB, ChromaDc, ChromaAc);
-                        else dcR = Block(bits, block, levels, chroma, dcR, ChromaDc, ChromaAc);
-                    }
+                for (int x = 0; x < across; x += 16)
+                {
+                    dcY = Block(bits, block, lines, x, across, stepY, dcY, LumaDc, LumaAc);
+                    dcY = Block(bits, block, lines, x + 8, across, stepY, dcY, LumaDc, LumaAc);
+                    dcB = Block(bits, block, blue, x / 2, half, stepC, dcB, ChromaDc, ChromaAc);
+                    dcR = Block(bits, block, red, x / 2, half, stepC, dcR, ChromaDc, ChromaAc);
                 }
             }
 
@@ -105,6 +101,14 @@ namespace RobotTwin.CoreSim.Formats
             ms.WriteByte(0xFF);
             ms.WriteByte(0xD9);
             return ms.ToArray();
+        }
+
+        /// <summary>A quantising table in the zigzag order.</summary>
+        private static float[] Steps(int[] table)
+        {
+            var t = new float[64];
+            for (int i = 0; i < 64; i++) t[i] = table[ZigZag[i]];
+            return t;
         }
 
         private static int[] Scaled(byte[] table, int scale)
@@ -147,22 +151,18 @@ namespace RobotTwin.CoreSim.Formats
         }
 
         /// <summary>One 8 × 8 block: its cosine transform, quantised, in the zigzag order, its zeros as runs. Returns its mean's level.</summary>
-        private static int Block(BitWriter bits, float[] block, int[] levels, int[] table, int before, Huffman dc, Huffman ac)
+        private static int Block(BitWriter bits, Span<Vector4> block, float[] plane, int at, int stride, float[] steps, int before, Huffman dc, Huffman ac)
         {
+            for (int v = 0; v < 8; v++) MemoryMarshal.Cast<float, Vector4>(plane.AsSpan(at + v * stride, 8)).CopyTo(block.Slice(v * 2, 2));
             Transform(block);
-            for (int i = 0; i < 64; i++)
-            {
-                int k = ZigZag[i];
-                levels[i] = (int)Math.Round(block[k] / table[k]);
-            }
-
-            int step = levels[0] - before, size = Size(step);
+            var waves = MemoryMarshal.Cast<Vector4, float>(block);
+            int mean = (int)MathF.Round(waves[0] / steps[0]), step = mean - before, size = Size(step);
             bits.Put(dc.Code[size], dc.Length[size]);
             if (size > 0) bits.Put(step < 0 ? step + (1 << size) - 1 : step, size);
             int zeros = 0;
             for (int i = 1; i < 64; i++)
             {
-                int level = levels[i];
+                int level = (int)MathF.Round(waves[ZigZag[i]] / steps[i]);
                 if (level == 0)
                 {
                     zeros++;
@@ -178,7 +178,7 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             if (zeros > 0) bits.Put(ac.Code[0], ac.Length[0]);
-            return levels[0];
+            return mean;
         }
 
         private static int Size(int level)
@@ -196,24 +196,38 @@ namespace RobotTwin.CoreSim.Formats
             return c;
         }
 
-        private static void Transform(float[] b)
+        /// <summary>The cosine transform of eight rows of eight, along them and then across: four values at once.</summary>
+        private static void Transform(Span<Vector4> b)
         {
-            Span<float> t = stackalloc float[64];
+            var along = MemoryMarshal.Cast<float, Vector4>(CosAcross.AsSpan());
+            var across = Cos.AsSpan();
+            var values = MemoryMarshal.Cast<Vector4, float>(b);
+            Span<Vector4> t = stackalloc Vector4[16];
             for (int row = 0; row < 8; row++)
-                for (int k = 0; k < 8; k++)
+            {
+                Vector4 left = default, right = default;
+                for (int n = 0; n < 8; n++)
                 {
-                    float sum = 0;
-                    for (int n = 0; n < 8; n++) sum += b[row * 8 + n] * Cos[k * 8 + n];
-                    t[row * 8 + k] = sum;
+                    float value = values[row * 8 + n];
+                    left += value * along[n * 2];
+                    right += value * along[n * 2 + 1];
                 }
 
-            for (int col = 0; col < 8; col++)
-                for (int k = 0; k < 8; k++)
+                (t[row * 2], t[row * 2 + 1]) = (left, right);
+            }
+
+            for (int k = 0; k < 8; k++)
+            {
+                Vector4 left = default, right = default;
+                for (int n = 0; n < 8; n++)
                 {
-                    float sum = 0;
-                    for (int n = 0; n < 8; n++) sum += t[n * 8 + col] * Cos[k * 8 + n];
-                    b[k * 8 + col] = sum;
+                    float wave = across[k * 8 + n];
+                    left += wave * t[n * 2];
+                    right += wave * t[n * 2 + 1];
                 }
+
+                (b[k * 2], b[k * 2 + 1]) = (left, right);
+            }
         }
 
         private sealed class Huffman
@@ -243,6 +257,8 @@ namespace RobotTwin.CoreSim.Formats
         private sealed class BitWriter
         {
             private readonly Stream _to;
+            private readonly byte[] _buffer = new byte[4096];
+            private int _filled;
             private ulong _held;
             private int _count;
 
@@ -256,8 +272,9 @@ namespace RobotTwin.CoreSim.Formats
                 {
                     _count -= 8;
                     byte b = (byte)(_held >> _count);
-                    _to.WriteByte(b);
-                    if (b == 0xFF) _to.WriteByte(0);   // a data byte that looks like a marker
+                    _buffer[_filled++] = b;
+                    if (b == 0xFF) _buffer[_filled++] = 0;   // a data byte that looks like a marker
+                    if (_filled > _buffer.Length - 2) Empty();
                 }
             }
 
@@ -265,6 +282,13 @@ namespace RobotTwin.CoreSim.Formats
             public void Flush()
             {
                 if (_count > 0) Put((1 << 8 - _count) - 1, 8 - _count);
+                Empty();
+            }
+
+            private void Empty()
+            {
+                _to.Write(_buffer, 0, _filled);
+                _filled = 0;
             }
         }
     }

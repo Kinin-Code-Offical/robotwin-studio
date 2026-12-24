@@ -70,14 +70,15 @@ namespace RobotWin.Studio.World
             if (e.Kind == RunnerEventKind.Impact)
             {
                 // Knocks are information; only something that actually breaks or comes off is a failure.
-                if (Sensing == null) AfterGate(() => _sounds.Impact(e.Value, e.ObjectId));   // [objs] heard where it hit; [ses] a world rings instead
+                if (Engine?.Sensing == null) AfterGate(() => _sounds.Impact(e.Value, e.ObjectId));   // [objs] heard where it hit; [ses] a world rings instead
                 if (!Logged("impact", KnocksLogged)) return;
             }
             else if (e.Kind == RunnerEventKind.Info && e.ObjectId.Length > 0 && !Logged(e.Code, NoticesLogged)) return;   // [arm] pallet changes, a curtain clear again
 
             AddLog(new SimLogEntry(e.Time, name, text, e.Kind == RunnerEventKind.Warning ? AnalogEventKind.Warning : AnalogEventKind.StateChange), e);
-            if (e.Code == EventCodes.RadioConnected && Radio?.Find(e.ObjectId) is GamepadNode { Host: { } host } pad && e.Message.StartsWith("Eşleştirildi", StringComparison.Ordinal))
-                GamepadPaired?.Invoke(pad.Id, host);
+            if (e.Code == EventCodes.RadioConnected && Radio?.Find(e.ObjectId) is GamepadNode { Host: { } host } pad && e.Message.StartsWith("Eşleştirildi", StringComparison.Ordinal)
+                && Engine?.Radio?.BoardOf(host.Id) is { } board)
+                GamepadPaired?.Invoke(pad.Id, board);
         }
 
         /// <summary>What an event is about, as the page names it: the object's id (empty when it is none's) and its name.</summary>

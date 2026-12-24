@@ -14,9 +14,6 @@ namespace RobotWin.Studio.World
     /// </summary>
     public sealed partial class WorldSession
     {
-        /// <summary>Wind, drag, fields and behaviours of the running world (null when stopped or physics-less).</summary>
-        public WorldSdkRuntime? Sdk => Physics?.Sdk;
-
         private void PrepareSdk(WorldDocument world)
         {
             SdkServices.Init();

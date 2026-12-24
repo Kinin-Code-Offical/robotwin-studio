@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A display on a board of your own is live in the World.** An OLED or a character LCD that stands on a designed board shows what the board's sketch draws on it, as one placed by itself does.
 - **A project of several boards is worked on as such.** On the PCB page a board is made, renamed and removed (the toolbar's … list, the board picker's right-click menu, the command palette), and the selected parts go to another board with **Move to board**. A project put into a world by itself brings every board with the harness between them, linked to its file; it showed the main board only. The project check, the counts in the status bar and "show on the PCB" no longer look at the main board alone. Test: `ProjectBoardsTests`. [b48-ikinci-kart]
 - **The small editors have a right-click menu and copying.** The ladder, function block, measurement graph, HMI panel, footprint and sketch editors open the selected item's actions on a right-click and take the pages' keys (Ctrl+X, C, V, D, A, Delete, the menu key). A whole rung is copied by its name, and its timers get names of their own; HMI elements are aligned, spaced evenly, stacked and copied to another screen; pads are resized together; a sketch is pasted with its relations and dimensions. Several items are selected with Ctrl or a frame. Test: `EditorPartsTests`, `--selftest` `editor-menus` [b50-kucuk-duzenleyiciler]
 - **A behaviour's part is chosen from a list.** A magnet's target, a spring's other end and a turbine's hinge were typed as text; they are the world's parts and joints now, kept by their ids. A plugin or a script says what its setting names with `[Parameter(Means = ParameterMeaning.Part)]` (`Joint`, `Point`, `Direction`), and a copy carries it. Test: `WorldBelongingsTests` [b40-davranis-izlesin]
@@ -36,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The app asks the running world for its circuit, sensors, cameras, radio, power report and scripts through the engine's boundary too.** Nothing outside the session that drives a run holds a part of it any more: the ground for running the engine in its own process.
+- **An ESP32 camera gets the same JPEG bytes in the app and in a run without a window.** The app encoded them with Windows' own encoder. The engine's encoder now serves both, and it is four times faster than it was (320 × 240: 1.0 ms).
 - **One name and one form for one thing.** A net was called by three names in the Turkish interface and an outdated board by three, the World and the Part page asked for a position each its own way, and the Part and Code pages had a status line above the window's. There is one of each now, and a test holds every text to the list of terms. Test: `TermTests` [b55-tek-ad]
 - **Two versions of a circuit are compared as drawings.** The comparison laid the file's lines side by side. Both schematics are drawn now, what was taken out, added or changed marked on them, with one zoom for the two; the text is on a second tab. What a change says is in the interface's language too. Tests: `ProjectDiffTests`, self-test `version-drawing` [b56-arayuz-kucukler]
 - **A circuit template's cover is its drawing.** Sixteen of the eighteen showed small parts and cables strewn on a dark floor, one like another; now the start page, New project and the site's gallery show the schematic, in the theme's colours, so the filter, the NAND gate and the relay are told apart at a glance. The two vehicles and the worlds stay in 3D. Test: self-test `covers`. [b54-devre-kapaklari]
@@ -64,6 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A display goes dark when the run stops.** It kept its last picture on the glass until the next run. A character LCD with its display switched off no longer shows its cursor either.
 - **A command run without a window ends when it meets an error.** `RobotWinStudio.exe --run-parity`, `--perf-check`, `--render-test` and the other windowless commands stood open for good after an unexpected error, and whoever waited for them waited too; now they end with exit code 1 and write the error to standard error. [komut-biter]
 - **The collision shapes shown in the World follow the run.** A part that broke kept the shape it had at the start, and what a run brought in had none. The pieces show theirs as they come apart, and cartons show theirs.
 - **The jog keys of a robot arm fit the panel.** The "+" keys of the joints were cut off at the right edge of the narrow panel. [per-surec]

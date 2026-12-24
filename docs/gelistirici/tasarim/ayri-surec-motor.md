@@ -96,8 +96,9 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
    Yan bulgu: dünyanın internet sunucusu bilgisayarın saatini veriyordu, aynı koşu iki kez aynı çıkmıyordu; saat artık koşunun
    girdisi (`clock`).
 2. **Arayüz sınırı.** `IEngine`: komut, kare, olay. Uygulamanın motora dokunan 96 + 56 üyesi buradan geçer; uygulama aynı süreçtedir.
-   Sınama: `Studio` içinde çalışan bir koşunun parçalarına dokunan yer kalmaz (`EngineBoundaryTests` kalanları dosya dosya sayar, sayı
-   yalnız azalır). Fizik bitti: `WorldSession.Physics` artık oturumun kendisinindir, dışarıdan derlenmez. `WorldPhysics`'in sabitleri ve belgeye sorulan durağan soruları (bir gövdenin hacmi, bir kabuğun kapağı) kalabilir:
+   Sınama: `Studio` içinde çalışan bir koşunun parçalarına dokunan yer kalmaz. **Yapıldı (24 Aralık):** koşunun fiziği, devresi,
+   algılayıcıları, radyosu ve beslemesi yalnız onu yürüten oturumundur (`WorldSession`), başka yerden derlenmez; `EngineBoundaryTests`
+   bunu tutar. `WorldPhysics`'in sabitleri ve belgeye sorulan durağan soruları (bir gövdenin hacmi, bir kabuğun kapağı) kalabilir:
    koşan bir nesne taşımazlar.
    - **Yer.** Arayüz çekirdektedir (`CoreSim/src/RobotTwin.CoreSim/Automation/Engine/IEngine.cs`), çünkü ayrı süreçteki motor da aynı arayüzü karşılayacak.
      Aynı süreçteki karşılığı `RunnerEngine`'dir ve `WorldRunner`'ın üstünde durur. Uygulamada `WorldSession.Engine`: koşu yokken boş.
@@ -111,7 +112,14 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
      Yayımlanan duruş karesi (`RenderState`) 3. adıma kaldı.
    - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**); 2b sahnenin çizdikleri (**yapıldı, 24 Aralık**:
      on dört dünyanın resmi önce ve sonra aynı); 2c görevler, gerçek robot ikizi, sesler, komutlar ve sınama raporları (**yapıldı,
-     24 Aralık**); 2d koşunun öbür parçaları: devre, algılayıcılar, radyo, besleme, betikler (38 yer).
+     24 Aralık**); 2d koşunun öbür parçaları: devre, algılayıcılar, radyo, besleme, betikler (**yapıldı, 24 Aralık**: 38 yer; sekiz
+     dünyanın resmi önce ve sonra aynı).
+   - **Devre, radyo, betikler** (`IEngineCircuit`, `IEngineRadio`, `IEngineScripts`) dünyanın nesnesiyle sorulur: servo, motor, bacak,
+     ekran, lamba. Bir ekran `DisplayFrame` olarak, yalnız resmi değiştiğinde verilir; bir kartın üstündeki ekran da öyledir.
+   - **Algılayıcılar** (`IEngineSensing`): her okuma bir kez, bütün olarak yayımlanır. Kayıt tutan (CSV, füzyon) okumaları adım adım
+     toplu alır (`TakeKept`), motora bağlanmaz. Kamera resmi iki adımdır: motor o an çekilecek resimleri söyler (`DuePictures`: mercek,
+     yön, boy, dönüş), sahne çizip geri verir (`Submit`). Adım 5'teki kare isteği bunun süreçler arası hâlidir. JPEG'i yalnız çekirdek
+     yazar: kart, uygulamada da pencere olmadan da aynı baytları okur.
    - **Koşunun kendi işi** `IEngineTelemetry`'dedir (`IEngine.Telemetry`): süreler, adım boyu, durum özeti (`Digest`) ve geliştirici
      dökümü (`Report`). Sormak koşuyu değiştirmez.
    - **İkiz** eklem zincirini tek okumada alır (`IWorldState.ChainOf`): gövdeler, aralarındaki eklemler ve taban. Gerçek robotun

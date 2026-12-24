@@ -6,7 +6,6 @@ using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Devices;
-using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox.Radio;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -19,10 +18,10 @@ namespace RobotTwin.CoreSim.Sandbox
     public static class PartLamps
     {
         /// <summary>
-        /// Writes the colours of <paramref name="lamps"/> into <paramref name="colours"/> (as long, black for dark; sRGB); false when
+        /// Writes the colours of <paramref name="lamps"/> (their names in the part's model) into <paramref name="colours"/> (as long, black for dark; sRGB); false when
         /// all are dark. <paramref name="devices"/>: the part's own in the circuit; <paramref name="radio"/>: it on the air.
         /// </summary>
-        public static bool Read(string? partId, IReadOnlyList<PartLamp> lamps, IEnumerable<AnalogDevice>? devices, RadioNode? radio, double time, (byte R, byte G, byte B)[] colours)
+        public static bool Read(string? partId, IReadOnlyList<string> lamps, IEnumerable<AnalogDevice>? devices, RadioNode? radio, double time, (byte R, byte G, byte B)[] colours)
         {
             Array.Clear(colours, 0, colours.Length);
             if (lamps.Count == 0) return false;
@@ -46,7 +45,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         if (d is not Led led || led.IsFailed) continue;
                         for (int i = 0; i < lamps.Count; i++)
-                            if (Of(lamps[i].Name) is { } own && d.Id.EndsWith(own.Device, StringComparison.OrdinalIgnoreCase)) colours[i] = Shone(own.Colour, led.Brightness);
+                            if (Of(lamps[i]) is { } own && d.Id.EndsWith(own.Device, StringComparison.OrdinalIgnoreCase)) colours[i] = Shone(own.Colour, led.Brightness);
                     }
 
                     break;

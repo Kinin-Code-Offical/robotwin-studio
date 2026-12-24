@@ -19,16 +19,7 @@ namespace RobotWin.Studio.World
         private volatile bool _cameraHold;
         private long _cameraHoldSince;
 
-        private bool CameraDue()
-        {
-            var sensing = Sensing;
-            var sim = Simulator;
-            if (Windowless || sensing == null || sim == null || sensing.Cameras.Count == 0) return false;
-            double t = sim.Time;
-            foreach (var cam in sensing.Cameras)
-                if (cam.Due(t)) return true;
-            return false;
-        }
+        private bool CameraDue() => !Windowless && Engine?.Sensing is { PictureDue: true };
 
         /// <summary>On the simulation thread: holds the world when a frame is due.</summary>
         private bool HoldForCamera()
@@ -54,16 +45,28 @@ namespace RobotWin.Studio.World
             SimThread.Kick();
         }
 
-        /// <summary>Raised when sensing (re)starts with a new world.</summary>
-        public event Action<WorldSensing>? SensingStarted;
+        /// <summary>A run with sensors begins, before its first step.</summary>
+        public event Action? SensingStarted;
+
+        /// <summary>[sensorlog] Every reading of the run's sensors but its cameras' pictures, after the step that made it, on the thread that steps the world.</summary>
+        public event Action<SensorReading>? SensorRead;
+
+        private void TellReadings()
+        {
+            if (Engine?.Sensing is not { } sensing) return;
+            sensing.Keeps = SensorRead != null;
+            if (!sensing.Keeps) return;
+            foreach (var reading in sensing.TakeKept()) SensorRead?.Invoke(reading);
+        }
 
         /// <summary>The run's sensors stand: the page's views of them, the connection to ROS.</summary>
         private void SensingBegins()
         {
-            if (Sensing is not { } sensing) return;
+            if (Engine?.Sensing is not { } sensing) return;
             int n = sensing.Cameras.Count;
             if (n > 0) AddLog(new SimLogEntry(0, "kamera", $"{n} kamera: dünya kendi çözünürlük ve kare hızlarıyla çiziliyor", AnalogEventKind.StateChange));
-            SensingStarted?.Invoke(sensing);
+            SensingStarted?.Invoke();
+            TellReadings();   // a log begun just now has the first step too
         }
     }
 }

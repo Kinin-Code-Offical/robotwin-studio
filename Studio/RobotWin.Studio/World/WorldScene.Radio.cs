@@ -51,8 +51,9 @@ namespace RobotWin.Studio.World
 
         private void RadioFrame()
         {
-            var medium = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Radio : null;
-            _radioOverlay?.Update(medium, LivePosition);
+            // [per-kilit] taken while the scene's frame holds the simulation back; the layer draws from it with no hold of its own
+            var air = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Engine?.Radio : null;
+            _radioOverlay?.Update(air?.Waves(_radioOverlay.ShowRings, _radioOverlay.ShowLinks), LivePosition);
         }
 
         /// <summary>Where the USB cable leaves the PC (object frame, m).</summary>

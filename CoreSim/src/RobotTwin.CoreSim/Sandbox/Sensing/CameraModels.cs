@@ -340,15 +340,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     }
 
     /// <summary>Motion of a camera during a frame (rad/s about its own axes, m/s), for blur and rolling shutter.</summary>
-    public struct CameraMotion
+    public readonly struct CameraMotion
     {
         /// <summary>Turn rate seen as horizontal image motion (yaw about the camera's up axis).</summary>
-        public double Yaw;
+        public double Yaw { get; init; }
 
         /// <summary>Turn rate seen as vertical image motion (pitch).</summary>
-        public double Pitch;
+        public double Pitch { get; init; }
 
-        public double Roll;
+        public double Roll { get; init; }
     }
 
     /// <summary>

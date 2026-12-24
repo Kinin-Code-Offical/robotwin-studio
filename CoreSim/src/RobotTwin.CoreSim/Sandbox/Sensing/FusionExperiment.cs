@@ -17,7 +17,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     public sealed class FusionExperiment
     {
         private readonly WorldDocument _world;
-        private WorldSensors? _source;
         private double _last = double.NaN;
         private Vec3? _mag;
         private Quat _compassToImu = Quat.Identity;
@@ -73,19 +72,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public bool HasCompass => _mag != null;
 
-        public void Attach(WorldSensors sensors)
-        {
-            Detach();
-            _source = sensors;
-            sensors.Published += OnPublished;
-        }
-
-        public void Detach()
-        {
-            if (_source != null) _source.Published -= OnPublished;
-            _source = null;
-        }
-
         private static string Key(AttitudeFilter f) => f switch
         {
             GyroIntegration => "gyro",
@@ -97,7 +83,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private static double Deg(double rad) => rad * 180 / Math.PI;
 
-        private void OnPublished(SensorReading r)
+        /// <summary>A reading of the world: a sample when it is the IMU's, the field to go on with when the compass's.</summary>
+        public void Take(SensorReading r)
         {
             if (r is CompassReading c && string.Equals(c.ObjectId, CompassObjectId, StringComparison.Ordinal))
             {

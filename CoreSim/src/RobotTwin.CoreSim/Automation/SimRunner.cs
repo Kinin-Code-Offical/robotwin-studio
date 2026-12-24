@@ -1884,8 +1884,11 @@ namespace RobotTwin.CoreSim.Automation
         public JsonObject ReadPin(string? board, string pin)
         {
             var dev = PinDevice(board, pin);
-            return Observations.Pin(dev, _pinOverrides.ContainsKey(dev));   // [ai-gorev-kalan] shared with the app
+            return Observations.Pin(Observations.PinState(dev, PinOverridden(dev)));   // [ai-gorev-kalan] shared with the app
         }
+
+        /// <summary>Whether a hand holds a pin in its firmware's place.</summary>
+        public bool PinOverridden(DigitalPin pin) => _pinOverrides.ContainsKey(pin);
 
         /// <summary>Holds a PWM switch (motor driver channel, ESC, FC MOSFET) at a duty, ignoring its logic input.</summary>
         public void SetDriverDuty(AveragedPwmDriver driver, double duty)

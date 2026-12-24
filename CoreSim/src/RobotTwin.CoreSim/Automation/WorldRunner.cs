@@ -1162,9 +1162,12 @@ namespace RobotTwin.CoreSim.Automation
             if (lamps.Count == 0) return null;
             if (cell != null) return cell.Lamp == (0, 0, 0) ? null : lamps.Select(_ => cell.Lamp).ToArray();
             var colours = new (byte, byte, byte)[lamps.Count];
-            var devices = Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null;
-            return PartLamps.Read(o.PartId, lamps, devices, Radio?.Find(o.Id), Radio?.Time ?? 0, colours) ? colours : null;
+            return LampsOf(o, lamps.Select(l => l.Name).ToList(), colours) ? colours : null;
         }
+
+        /// <summary>Writes the colours of the named lamps of a part's model into <paramref name="colours"/>; false while all are dark.</summary>
+        internal bool LampsOf(WorldObject o, IReadOnlyList<string> lamps, (byte R, byte G, byte B)[] colours) =>
+            PartLamps.Read(o.PartId, lamps, Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null, Radio?.Find(o.Id), Radio?.Time ?? 0, colours);
 
         /// <summary>[bas-isik] A piece of a part's model: what it looks like, what it turns about and what lamps are on it.</summary>
         private sealed class LookPart

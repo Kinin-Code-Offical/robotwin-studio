@@ -36,8 +36,8 @@ namespace RobotWin.Studio.Pages
             _logSwitch.Click += (_, _) =>
             {
                 // Switched on during a run: from now; switched off: what was taken is still written when the run stops.
-                if (_logSwitch.IsChecked == true && _log == null && _session.Sensing is { } s) StartLog(s);
-                if (_logSwitch.IsChecked != true) _log?.Detach();
+                if (_logSwitch.IsChecked == true && _log == null && _session.Engine?.Sensing != null) StartLog();
+                if (_logSwitch.IsChecked != true && _log != null) _session.SensorRead -= _log.Take;
                 UpdateLogNote();
             };
             DockPanel.SetDock(_logSwitch, Dock.Left);
@@ -50,12 +50,8 @@ namespace RobotWin.Studio.Pages
             };
             _fusionSwitch.Click += (_, _) =>
             {
-                if (_fusionSwitch.IsChecked == true && _session.Sensing is { } s) StartFusion(s);
-                if (_fusionSwitch.IsChecked != true)
-                {
-                    _fusion?.Detach();
-                    _fusion = null;
-                }
+                if (_fusionSwitch.IsChecked == true && _session.Engine?.Sensing != null) StartFusion();
+                if (_fusionSwitch.IsChecked != true) EndFusion();
             };
             DockPanel.SetDock(_fusionSwitch, Dock.Left);
             bar.Children.Add(_fusionSwitch);
@@ -74,20 +70,20 @@ namespace RobotWin.Studio.Pages
                 _logHooked = true;
                 // The sensing is built as the run starts, before its first step: the log attaches there and then, so the
                 // first readings are in it (a deferred attach would miss what the simulation thread did meanwhile).
-                _session.SensingStarted += s =>
+                _session.SensingStarted += () =>
                 {
-                    if (Dispatcher.CheckAccess()) OnLogSensingStarted(s);
-                    else Dispatcher.BeginInvoke(new Action(() => OnLogSensingStarted(s)));
+                    if (Dispatcher.CheckAccess()) OnLogSensingStarted();
+                    else Dispatcher.BeginInvoke(new Action(OnLogSensingStarted));
                 };
                 // The run's log is taken as it stops (a restart's new log is not the one written), written on the UI thread.
                 _session.StateChanged += (_, _) =>
                 {
                     if (_session.State != SimState.Stopped) return;
                     var fusion = _fusion;
-                    fusion?.Detach();   // its scores stay on the card until the next run
+                    if (fusion != null) _session.SensorRead -= fusion.Take;   // its scores stay on the card until the next run
                     if (_log is not { } done) return;
                     _log = null;
-                    done.Detach();
+                    _session.SensorRead -= done.Take;
                     Dispatcher.BeginInvoke(new Action(() => SaveLog(done, null, fusion)));
                 };
             }
@@ -95,17 +91,22 @@ namespace RobotWin.Studio.Pages
             return bar;
         }
 
-        private void OnLogSensingStarted(WorldSensing sensing)
+        private void OnLogSensingStarted()
         {
-            if (_logSwitch?.IsChecked == true) StartLog(sensing);
-            if (_fusionSwitch?.IsChecked == true) StartFusion(sensing);
+            if (_logSwitch?.IsChecked == true) StartLog();
+            if (_fusionSwitch?.IsChecked == true) StartFusion();
+        }
+
+        private void EndFusion()
+        {
+            if (_fusion != null) _session.SensorRead -= _fusion.Take;
+            _fusion = null;
         }
 
         /// <summary>[fusion] The filters on the world's first IMU, with the first compass when there is one.</summary>
-        private void StartFusion(WorldSensing sensing)
+        private void StartFusion()
         {
-            _fusion?.Detach();
-            _fusion = null;
+            EndFusion();
             if (World == null) return;
             var imu = World.Objects.FirstOrDefault(o => o.PartId == "mpu6050");
             if (imu == null)
@@ -116,15 +117,15 @@ namespace RobotWin.Studio.Pages
 
             var compass = World.Objects.FirstOrDefault(o => o.PartId == RobotTwin.CoreSim.Design.SensingParts.CompassId);
             _fusion = new FusionExperiment(World, imu.Id, compass?.Id);
-            _fusion.Attach(sensing.Sensors);
+            _session.SensorRead += _fusion.Take;
         }
 
-        private void StartLog(WorldSensing sensing)
+        private void StartLog()
         {
             if (World == null) return;
-            _log?.Detach();
+            if (_log != null) _session.SensorRead -= _log.Take;
             _log = new SensorLog(World);
-            _log.Attach(sensing.Sensors);
+            _session.SensorRead += _log.Take;
             UpdateLogNote();
         }
 
@@ -189,7 +190,7 @@ namespace RobotWin.Studio.Pages
         {
             if (!_snapshotModes.Contains("csv") || _log is not { } log) return;
             _log = null;
-            log.Detach();
+            _session.SensorRead -= log.Take;
             SaveLog(log, Path.Combine(Path.GetTempPath(), "robotwin-sensorlog-snapshot"), _fusion);
         }
     }

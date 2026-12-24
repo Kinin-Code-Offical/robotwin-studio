@@ -133,16 +133,5 @@ namespace RobotWin.Studio.World
             rtb.CopyPixels(px, width * 4, 0);
             return px;
         }
-
-        /// <summary>JPEG encoder for the ESP32 camera driver (esp32-camera quality 0–63, lower is better).</summary>
-        public static byte[] EncodeJpeg(byte[] bgra, int width, int height, int quality)
-        {
-            var src = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgr32, null, bgra, width * 4);
-            var enc = new JpegBitmapEncoder { QualityLevel = Math.Max(5, Math.Min(100, 100 - quality * 1.4 > 0 ? (int)(100 - quality * 1.4) : 5)) };
-            enc.Frames.Add(BitmapFrame.Create(src));
-            using var ms = new System.IO.MemoryStream();
-            enc.Save(ms);
-            return ms.ToArray();
-        }
     }
 }

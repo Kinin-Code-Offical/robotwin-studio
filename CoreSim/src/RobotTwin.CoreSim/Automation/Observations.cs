@@ -57,16 +57,19 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A board pin's state: voltage, level, mode, current, PWM.</summary>
-        public static JsonObject Pin(DigitalPin dev, bool overridden = false) => new JsonObject
+        public static JsonObject Pin(PinReading pin) => new JsonObject
         {
-            ["voltage"] = J.N(dev.Voltage),
-            ["level"] = dev.DigitalValue,
-            ["mode"] = dev.Mode.ToString().ToLowerInvariant(),
-            ["current"] = J.N(dev.Current),
-            ["pwm_frequency"] = J.N(dev.PwmFrequency),
-            ["pwm_duty"] = J.N(dev.PwmActive ? dev.PwmDuty : double.NaN),
-            ["overridden"] = overridden
+            ["voltage"] = J.N(pin.Voltage),
+            ["level"] = pin.Level,
+            ["mode"] = pin.Mode,
+            ["current"] = J.N(pin.Current),
+            ["pwm_frequency"] = J.N(pin.PwmFrequency),
+            ["pwm_duty"] = J.N(pin.PwmDuty),
+            ["overridden"] = pin.Overridden
         };
+
+        public static PinReading PinState(DigitalPin dev, bool overridden) =>
+            new PinReading(dev.Voltage, dev.DigitalValue, dev.Mode.ToString().ToLowerInvariant(), dev.Current, dev.PwmFrequency, dev.PwmActive ? dev.PwmDuty : double.NaN, overridden);
 
         /// <summary>
         /// A world sensor's reading (Sandbox/Sensing) by its public fields and properties, named in snake_case

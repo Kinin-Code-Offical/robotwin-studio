@@ -103,9 +103,9 @@ namespace RobotTwin.CoreSim.Tests
             sensing.BindMpu6050(part.Id, chip);
             Give(part, "imu_vibration", 0.1, 4);
             var log = new SensorLog(w);
-            log.Attach(sensing.Sensors);
+            sensing.Sensors.Published += log.Take;
             Run(sensing, sim, 0.2, 1e-3);
-            log.Detach();
+            sensing.Sensors.Published -= log.Take;
             string csv = log.Csv(part.Id)!;
             var lines = csv.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
             _out.WriteLine(lines[0]);

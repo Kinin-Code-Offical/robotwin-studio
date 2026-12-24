@@ -70,9 +70,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return free;
         }
 
-        /// <summary>Encodes processed BGRA pixels to JPEG (set by a host with an encoder of its own; null: <see cref="Formats.JpegImage"/>).</summary>
-        public static Func<byte[], int, int, int, byte[]>? JpegEncoder { get; set; }
-
         public static WorldSensing Build(WorldDocument world, WorldCircuit circuit, WorldPhysics? physics)
         {
             var s = new WorldSensing(world, circuit, physics);
@@ -872,6 +869,17 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var (pos, q) = PoseOf(cam.Object);
             return (pos + q.Rotate(cam.Lens), q.Rotate(Vec3.UnitX), q.Rotate(Vec3.UnitZ), q);
         }
+
+        /// <summary>How a camera turns now, about its own axes (rad/s).</summary>
+        public CameraMotion TurnOf(CameraUnit cam)
+        {
+            var turn = PoseOf(cam.Object).Orientation.InverseRotate(MotionOf(cam.Object).AngularVelocity);
+            return new CameraMotion { Yaw = turn.Z, Pitch = turn.Y, Roll = turn.X };
+        }
+
+        /// <summary>Gives a camera a drawn picture: in the room's light, with what it sees at its distance, among the world's readings.</summary>
+        public CameraReading Submit(CameraUnit cam, byte[] bgra, int width, int height, double time, CameraMotion motion) =>
+            cam.Submit(bgra, width, height, time, motion, RoomLux, Sensors, CameraDepth(cam, width, height));
 
         /// <summary>
         /// [d15-9] What a camera's frame sees and how far along its optical axis (m), at a coarse grid of rays through the

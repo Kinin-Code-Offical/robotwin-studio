@@ -34,7 +34,8 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private static string FirmwareFolder()
+        /// <summary>The app's own sketches and their builds.</summary>
+        internal static string FirmwareFolder()
         {
             for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
             {

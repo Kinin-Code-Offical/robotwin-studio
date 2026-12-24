@@ -98,8 +98,8 @@ namespace RobotWin.Studio.World
         }
 
         public WorldDocument? World { get; private set; }
-        public WorldCircuit? Circuit => _run?.Circuit;
-        public AnalogSimulator? Simulator => _run?.Simulator;
+        private WorldCircuit? Circuit => _run?.Circuit;
+        private AnalogSimulator? Simulator => _run?.Simulator;
 
         // [per-surec] the world itself, for what drives the run and publishes its frames; the app asks through Engine
         private WorldPhysics? Physics => _run?.Physics;
@@ -109,20 +109,8 @@ namespace RobotWin.Studio.World
         /// <summary>[per-surec] The running world as the app sees it (null when stopped): values and commands, none of its objects.</summary>
         public IEngine? Engine => _run == null ? null : _engine ??= new RunnerEngine(_run);
 
-        /// <summary>Sensor sampling of the running world (null when stopped). <c>Sensing.Sensors</c> is the read API for bridges.</summary>
-        public RobotTwin.CoreSim.Sandbox.Sensing.WorldSensing? Sensing => _run?.Sensing;
-
-        /// <summary>The world's radio environment while simulating (null when stopped).</summary>
-        public RobotTwin.CoreSim.Sandbox.Radio.RadioMedium? Radio => _run?.Radio;
-
-        /// <summary>[supply] The run's power report (CoreSim Sandbox/SupplyMonitor.cs).</summary>
-        public SupplyMonitor? Supply => _run?.Supply;
-
-        /// <summary>[modbus] The open Modbus servers of this run, when it has modules.</summary>
-        public RobotTwin.CoreSim.Industrial.ModbusHost? Modbus => _run?.Modbus;
-
-        /// <summary>[opcua] The open OPC UA servers of this run, when a PLC serves its variables.</summary>
-        public RobotTwin.CoreSim.Industrial.OpcUa.OpcUaHost? OpcUa => _run?.OpcUa;
+        private RobotTwin.CoreSim.Sandbox.Radio.RadioMedium? Radio => _run?.Radio;
+        private SupplyMonitor? Supply => _run?.Supply;
 
         public SimState State { get; private set; } = SimState.Stopped;
         public double Speed { get; set; } = 1.0;
@@ -773,8 +761,9 @@ namespace RobotWin.Studio.World
                     if (!double.IsNaN(t) && (double.IsNaN(hot) || t > hot)) hot = t;
                 }
 
-                _sounds.Update(Simulator.Circuit.Devices, Speed, hot, Sensing != null);
-                _sounds.UpdateWorld(Sensing, Speed);   // [ses] the world's own sound (Sandbox/Sensing/WorldSensing.Sound.cs)
+                var sensing = Engine?.Sensing;
+                _sounds.Update(Simulator.Circuit.Devices, Speed, hot, sensing != null);
+                _sounds.UpdateWorld(sensing, Speed);   // [ses] the world's own sound (Sandbox/Sensing/WorldSensing.Sound.cs)
             }
         }
 
@@ -920,6 +909,7 @@ namespace RobotWin.Studio.World
         /// <summary>[ros] [unified-timeline] After each slice, on the thread that steps the run.</summary>
         private void OnSliced(double dt)
         {
+            TellReadings();   // [sensorlog] World/WorldSession.Sense.cs
             if (_rosLink == null && Sliced == null) return;
             Physics?.WaitBodies();   // [yan-yana] what samples here reads the bodies
             _rosLink?.Step(Time);
@@ -956,9 +946,6 @@ namespace RobotWin.Studio.World
             foreach (var board in run.Boards)
                 if (SerialRouted(board.ObjectId)) board.Send(text);   // [radio] USB-connected boards only
         }
-
-        /// <summary>Protocol model of an I²C module (display, IMU) by world designator ("O4/DS1", or the component object's part).</summary>
-        public II2cDevice? I2cDeviceOf(string fullRefDes) => _run?.I2cDevice(fullRefDes);
 
         // ================================================================ readouts for the scene
 
@@ -1075,21 +1062,5 @@ namespace RobotWin.Studio.World
 
         public double Voltage(CableEnd end) => Circuit == null || Simulator == null ? double.NaN : Circuit.Voltage(Simulator, end);
 
-        /// <summary>The devices a component object is in the circuit, while the world runs (null otherwise).</summary>
-        public IReadOnlyList<RobotTwin.CoreSim.Analog.AnalogDevice>? DevicesOf(WorldObject o) =>
-            o.Kind == WorldObjectKind.Component && Circuit?.ComponentRef(o.Id) is { } r ? Circuit.Compiled.DevicesOf(r) : null;
-
-        /// <summary>Live screen of a display object (OLED framebuffer / LCD text), if any.</summary>
-        public II2cDevice? DisplayOf(WorldObject o)
-        {
-            if (Circuit == null) return null;
-            if (o.Kind == WorldObjectKind.Component)
-            {
-                var r = Circuit.ComponentRef(o.Id);
-                return r == null ? null : I2cDeviceOf(r);
-            }
-
-            return null;
-        }
     }
 }

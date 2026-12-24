@@ -310,7 +310,8 @@ namespace RobotWin.Studio.World
             if (cam != null && CameraInfo(cam) is { } info)
             {
                 var m = items.FirstOrDefault(x => x.Id == cam.Id).Matrix;
-                var unit = Session?.Sensing?.Cameras.FirstOrDefault(c => c.Object.Id == cam.Id);
+                var sensing = Session?.Engine?.Sensing;
+                var frame = sensing?.Of(cam.Id) as CameraReading;
                 var lens = SensingParts.CameraLens(info.Spec.Id);
                 var p = m.Transform(new Point3D(lens.X, lens.Y, lens.Z));
                 var fwd = m.Transform(new Vector3D(1, 0, 0));
@@ -318,8 +319,8 @@ namespace RobotWin.Studio.World
                 _camera.Position = p + fwd * 0.001;
                 _camera.LookDirection = fwd;
                 _camera.UpDirection = up;
-                _camera.FieldOfView = unit?.HorizontalFovDeg ?? info.Fov;
-                if (unit?.Latest is { } frame)
+                _camera.FieldOfView = frame?.HorizontalFovDeg ?? info.Fov;
+                if (frame != null)
                 {
                     cameraLine = $"\n{info.Spec.Name} · {frame.Width}×{frame.Height} {frame.Format} · {frame.AchievedFps:0.#}/{frame.TargetFps:0.#} fps · {Shell.Lang.T("pozlama")} {frame.ExposureMs:0.##} ms · {Shell.Lang.T("kazanç")} {frame.Gain:0.0}×";
                     if (_sensorMode.IsChecked == true && frame.FrameIndex != _shownFrame) ShowFrame(frame);
@@ -327,7 +328,7 @@ namespace RobotWin.Studio.World
                 else
                 {
                     cameraLine = $"\n{info.Spec.Name} · {info.Size.Width}×{info.Size.Height} · {info.Spec.SensorFps(info.Size.Width, info.Size.Height):0} fps" +
-                                 (Session?.Sensing == null ? " · simülasyon çalışınca sensör görüntüsü gelir" : string.Empty);
+                                 (sensing == null ? " · simülasyon çalışınca sensör görüntüsü gelir" : string.Empty);
                 }
             }
             else if (src?.PilotId != null && world.Find(src.PilotId) is { } pilot)

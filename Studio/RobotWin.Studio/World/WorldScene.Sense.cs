@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
@@ -246,13 +247,12 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            bool live = Session != null && Session.State != Simulation.SimState.Stopped && Session.Sensing != null;
-            if (live)
+            if (Session is { State: not Simulation.SimState.Stopped, Engine: { Sensing: { } sensing } run })
             {
                 double now = Environment.TickCount64 / 1000.0;
                 if (now - _lastOverlay < 1.0 / 30) return;
                 _lastOverlay = now;
-                TakeSensing(Session!.Sensing!);   // [per-kilit] the overlay is built from it after the gate is given back (SenseBuild)
+                TakeSensing(run, sensing);   // [per-kilit] the overlay is built from it after the gate is given back (SenseBuild)
                 _gizmoGeneration = -1;
             }
             else if (_gizmoGeneration != _senseGeneration || _gizmoSelection != Selected)
@@ -373,20 +373,15 @@ namespace RobotWin.Studio.World
         // changed after), where each GPS receiver and camera is. The overlay is built from it after the gate is given back.
         private IReadOnlyList<SensorReading>? _senseReadings;
         private readonly Dictionary<string, Vec3> _senseGps = new Dictionary<string, Vec3>(StringComparer.OrdinalIgnoreCase);
-        private readonly List<(Vec3 Pos, Vec3 Fwd, Vec3 Up, double HFov, double VFov)> _senseCams = new List<(Vec3, Vec3, Vec3, double, double)>();
+        private IReadOnlyList<CameraView> _senseCams = Array.Empty<CameraView>();
 
-        private void TakeSensing(WorldSensing sensing)
+        private void TakeSensing(IEngine run, IEngineSensing sensing)
         {
-            _senseReadings = sensing.Sensors.All;
+            _senseReadings = sensing.Readings;
             _senseGps.Clear();
             foreach (var r in _senseReadings)
-                if (r is GpsReading gps && gps.Fix.Valid && World?.Find(gps.ObjectId) is { } go) _senseGps[gps.ObjectId] = sensing.PoseOf(go).Position;
-            _senseCams.Clear();
-            foreach (var cam in sensing.Cameras)
-            {
-                var (pos, fwd, up, _) = sensing.CameraFrame(cam);
-                _senseCams.Add((pos, fwd, up, cam.HorizontalFovDeg, cam.VerticalFovDeg));
-            }
+                if (r is GpsReading gps && gps.Fix.Valid && World?.Find(gps.ObjectId) is { } go) _senseGps[gps.ObjectId] = run.PoseOf(go.Id)?.Position ?? go.Pose.Position;
+            _senseCams = sensing.Cameras;
         }
 
         /// <summary>[per-kilit] Builds the overlay the frame took (no gate held: it reads only what was taken).</summary>
@@ -447,8 +442,8 @@ namespace RobotWin.Studio.World
                 }
             }
 
-            foreach (var (pos, fwd, up, hfov, vfov) in _senseCams)
-                Frustum(g, new Point3D(pos.X, pos.Y, pos.Z), new Vector3D(fwd.X, fwd.Y, fwd.Z), new Vector3D(up.X, up.Y, up.Z), hfov, vfov, 0.12);
+            foreach (var cam in _senseCams)
+                Frustum(g, new Point3D(cam.Eye.X, cam.Eye.Y, cam.Eye.Z), new Vector3D(cam.Forward.X, cam.Forward.Y, cam.Forward.Z), new Vector3D(cam.Up.X, cam.Up.Y, cam.Up.Z), cam.HorizontalFovDeg, cam.VerticalFovDeg, 0.12);
 
             return g;
         }
@@ -469,17 +464,26 @@ namespace RobotWin.Studio.World
         /// </summary>
         public byte[] RenderView(int width, int height, Vec3 eye, Vec3 forward, Vec3 up, double hfovDeg)
         {
+            SyncOffscreen();
+            return DrawOffscreen(width, height, eye, forward, up, hfovDeg);
+        }
+
+        private void SyncOffscreen()
+        {
             _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
             _offscreen.Media = SteamMedia;   // [buhar-hacim]
+        }
+
+        private byte[] DrawOffscreen(int width, int height, Vec3 eye, Vec3 forward, Vec3 up, double hfovDeg)
+        {
             return _offscreen.Render(width, height, new Point3D(eye.X, eye.Y, eye.Z), new Vector3D(forward.X, forward.Y, forward.Z), new Vector3D(up.X, up.Y, up.Z), hfovDeg);
         }
 
         // [per-kilit] The due camera frames the frame found with the gate held: where each lens is and how it turns. They are
         // drawn in FrameBuild with no gate held (the simulation holds for them meanwhile, World/WorldSession.Sense.cs) and
         // handed to the cameras under the gate.
-        private readonly List<(CameraUnit Cam, Vec3 Eye, Vec3 Fwd, Vec3 Up, CameraMotion Motion)> _dueCams = new List<(CameraUnit, Vec3, Vec3, Vec3, CameraMotion)>();
+        private IReadOnlyList<CameraShot> _dueShots = Array.Empty<CameraShot>();
         private WorldSession? _dueSession;
-        private double _dueTime;
 
         /// <summary>
         /// Finds the cameras whose next frame is due (simulated time); they are drawn after the gate is given back
@@ -489,24 +493,9 @@ namespace RobotWin.Studio.World
         {
             DrawDueCameras();   // one still waiting (no frame came between): drawn first
             var session = Session;
-            var sensing = session?.Sensing;
-            if (sensing == null || session!.Simulator == null || World == null || sensing.Cameras.Count == 0) return;
-            if (WorldSensing.JpegEncoder == null) WorldSensing.JpegEncoder = OffscreenWorld.EncodeJpeg;
-            double time = session.Time;
-            _dueCams.Clear();
-            foreach (var cam in sensing.Cameras)
-            {
-                if (!force && !cam.Due(time)) continue;
-                if (!cam.Powered) continue;
-                var (pos, fwd, up, q) = sensing.CameraFrame(cam);
-                // Start just in front of the lens so the camera's own body is not in the picture.
-                var eye = pos + fwd * 0.001;
-                var (_, w) = sensing.Motion(cam.Object);
-                var local = q.InverseRotate(w);
-                _dueCams.Add((cam, eye, fwd, up, new CameraMotion { Yaw = local.Z, Pitch = local.Y, Roll = local.X }));
-            }
-
-            if (_dueCams.Count == 0)
+            if (session?.Engine?.Sensing is not { } sensing || World == null) return;
+            _dueShots = sensing.DuePictures(force);
+            if (_dueShots.Count == 0)
             {
                 CameraRenderMs = 0;
                 session.CamerasDrawn();
@@ -514,7 +503,6 @@ namespace RobotWin.Studio.World
             }
 
             _dueSession = session;
-            _dueTime = time;
             if (!_inFrame) DrawDueCameras();   // stepped outside a frame (a step, a snapshot's run): drawn at once, as the step waits for it
         }
 
@@ -523,31 +511,24 @@ namespace RobotWin.Studio.World
         {
             if (_dueSession is not { } session) return;
             _dueSession = null;
-            var sensing = session.Sensing;
             var sw = Stopwatch.StartNew();
-            var drawn = new List<(CameraUnit Cam, byte[] Pixels, CameraMotion Motion)>(_dueCams.Count);
-            bool synced = false;
-            foreach (var (cam, eye, fwd, up, motion) in _dueCams)
+            var drawn = new List<(CameraShot Shot, byte[] Pixels)>(_dueShots.Count);
+            foreach (var shot in _dueShots)
             {
                 // [d15-2] every due frame is drawn: the simulation waits for it (World/WorldSession.Sense.cs); only a frame
                 // that would freeze the window for half a second is left for the next one
                 if (sw.Elapsed.TotalMilliseconds > 500) break;
-                if (!synced)
-                {
-                    _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
-                    _offscreen.Media = SteamMedia;   // [buhar-hacim]
-                    synced = true;
-                }
-
-                drawn.Add((cam, _offscreen.Render(cam.Width, cam.Height, new Point3D(eye.X, eye.Y, eye.Z), new Vector3D(fwd.X, fwd.Y, fwd.Z), new Vector3D(up.X, up.Y, up.Z), cam.HorizontalFovDeg), motion));
+                if (drawn.Count == 0) SyncOffscreen();
+                // from just in front of the lens: the camera's own body is not in the picture
+                var cam = shot.View;
+                drawn.Add((shot, DrawOffscreen(cam.Width, cam.Height, cam.Eye + cam.Forward * 0.001, cam.Forward, cam.Up, cam.HorizontalFovDeg)));
             }
 
-            _dueCams.Clear();
+            _dueShots = Array.Empty<CameraShot>();
             using (Simulation.SimThread.Hold())
             {
-                if (sensing != null)
-                    foreach (var (cam, px, motion) in drawn)
-                        cam.Submit(px, cam.Width, cam.Height, _dueTime, motion, sensing.RoomLux, sensing.Sensors, sensing.CameraDepth(cam, cam.Width, cam.Height));   // [ambient] the room as dimmed; [d15-9] its depth of field
+                if (session.Engine?.Sensing is { } sensing)
+                    foreach (var (shot, pixels) in drawn) sensing.Submit(shot, pixels);
                 CameraRenderMs = sw.Elapsed.TotalMilliseconds;
                 session.CamerasDrawn();
             }

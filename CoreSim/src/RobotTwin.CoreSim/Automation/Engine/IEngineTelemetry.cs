@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Whether a step of the bodies is under way beside the circuit.</summary>
         bool StepUnderWay { get; }
 
+        /// <summary>[split] In how many parts the circuit is solved, and how often two had to be joined again; none: no circuit.</summary>
+        (int Parts, int Rejoins) CircuitParts { get; }
+
         /// <summary>The fastest body's speed (m/s).</summary>
         double TopSpeed { get; }
 

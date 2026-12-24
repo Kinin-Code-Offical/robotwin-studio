@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Esp32;
@@ -20,8 +21,8 @@ namespace RobotWin.Studio.World
         /// <summary>[surus-olcum] The bench's driving: a controller's report by the run's time (--bench with ROBOTWIN_BENCH_DRIVE=1).</summary>
         internal static Action<double, GamepadState>? BenchDrive;
 
-        /// <summary>A controller paired with an ESP32 (controller object id, ESP32 node) — the page stores the bond.</summary>
-        public event Action<string, Esp32RadioNode>? GamepadPaired;
+        /// <summary>A controller paired with an ESP32 (its object's id, the board's radio) — the page stores the bond.</summary>
+        public event Action<string, RadioNodeReading>? GamepadPaired;
 
         /// <summary>The run is over: the controllers' lights and rumble as they were.</summary>
         private void ReleasePads()
@@ -87,11 +88,7 @@ namespace RobotWin.Studio.World
         /// <summary>Name of the input feeding a controller object right now.</summary>
         public string? GamepadSourceName(string objectId) => _padSources.TryGetValue(objectId, out var s) ? s.Name : null;
 
-        public GamepadNode? GamepadNodeOf(string objectId) => Radio?.Find(objectId) as GamepadNode;
-
-        /// <summary>The ESP32 radio node of a board object (free-standing or the first ESP32 on a designed board).</summary>
-        public Esp32RadioNode? Esp32NodeOf(string objectId) =>
-            Radio?.Nodes.OfType<Esp32RadioNode>().FirstOrDefault(n => string.Equals(n.Id, objectId, StringComparison.OrdinalIgnoreCase) || n.Id.StartsWith(objectId + "/", StringComparison.OrdinalIgnoreCase));
+        private GamepadNode? GamepadNodeOf(string objectId) => Radio?.Find(objectId) as GamepadNode;
 
         /// <summary>Puts a controller into pairing mode (like holding PS + Create on a DualSense).</summary>
         public bool StartPairing(string objectId)

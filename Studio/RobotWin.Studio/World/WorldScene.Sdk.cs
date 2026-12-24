@@ -56,15 +56,17 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            var runtime = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Sdk : null;
+            var air = Session != null && Session.State != Simulation.SimState.Stopped ? Session.Engine?.Scripts : null;
             Func<Vec3, Vec3> wind;
-            if (runtime != null)
+            if (air != null)
             {
                 _sdkNext = now.AddMilliseconds(100);
                 _sdkSignature = string.Empty;
                 // [per-kilit] the live wind read at the points the model shows it, the model built after the frame's gate
                 var taken = new Dictionary<(double, double, double), Vec3>();
-                foreach (var p in WindPoints(world)) taken[(p.X, p.Y, p.Z)] = runtime.WindAt(p);
+                var points = WindPoints(world).ToList();
+                var winds = air.WindAt(points);
+                for (int i = 0; i < points.Count; i++) taken[(points[i].X, points[i].Y, points[i].Z)] = winds[i];
                 _windTaken = (world, taken);
                 if (!_inFrame) BuildWind();
                 return;

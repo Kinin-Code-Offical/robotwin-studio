@@ -56,6 +56,12 @@ namespace RobotTwin.CoreSim.Ros
 
         public HashSet<string> UnknownNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>[per-surec] What the link carries, as it is now.</summary>
+        public RosLinkReading Read() => new RosLinkReading(
+            JointNames.ToList(), UnknownNames.ToList(),
+            _bases.Select(b => new RosBaseReading(b.Frame, b.OdomTopic, b.CmdVelTopic, b.WheelNames.ToList(), b.WheelSeparation, b.WheelRadius, b.Twists, b.Speed, b.TurnRate)).ToList(),
+            SensorTopics.ToList());
+
         /// <summary>Publishes what is due at simulated <paramref name="time"/> (s) and applies the commands that came.</summary>
         public void Step(double time)
         {

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox.Radio;
 
@@ -20,7 +21,7 @@ namespace RobotWin.Studio.World
         /// <summary>Visual expansion speed of the rings (m/s of simulated time; real radio waves are ~10⁸× faster).</summary>
         public const double RingSpeed = 0.9;
 
-        private RadioMedium? _medium;
+        private RadioWaves? _waves;
         private Func<string, Point3D?>? _position;
 
         public RadioOverlay()
@@ -33,42 +34,12 @@ namespace RobotWin.Studio.World
         public bool ShowRings { get; set; } = true;
         public bool ShowLinks { get; set; } = true;
 
-        /// <summary>
-        /// Called every frame with the medium (null clears) and a live position lookup by node id. [per-kilit] It comes from
-        /// the scene's frame while that holds the simulation back: what the layer shows is taken here, and the drawing
-        /// (OnRender) needs no hold of its own (one hand-over a frame less).
-        /// </summary>
-        public void Update(RadioMedium? medium, Func<string, Point3D?> position)
+        /// <summary>Called every frame with what is on the air (null clears) and a live position lookup by node id.</summary>
+        public void Update(RadioWaves? waves, Func<string, Point3D?> position)
         {
-            _medium = medium;
+            _waves = waves;
             _position = position;
-            Take(medium);
             InvalidateVisual();
-        }
-
-        private double _now;
-
-        private void Take(RadioMedium? m)
-        {
-            _rings.Clear();
-            _links.Clear();
-            _beams.Clear();
-            if (m == null) return;
-            using (Simulation.SimThread.HoldToRead())   // [perf] the radio medium advances on the simulation thread (the frame holds it already: free; [halat-yaninda] it only looks)
-            {
-                _now = m.Time;
-                if (ShowRings)
-                    foreach (var e in m.Emissions(_now - 2.2)) _rings.Add((e.Tech, e.Time, e.PowerDbm, e.NodeId, e.Position));
-                if (ShowLinks)
-                {
-                    foreach (var link in m.Links()) _links.Add((link.A.Id, link.A.Position(), link.B.Id, link.B.Position(), link.RssiDbm, link.Label));
-                    foreach (var e in m.Ir.Emitters)
-                    {
-                        if (e.LastActivity < _now - 0.25) continue;
-                        foreach (var r in m.Ir.Receivers) _beams.Add((e.Id, e.Position(), r.Id, r.Position(), m.Ir.LineOfSight(e, r)));
-                    }
-                }
-            }
         }
 
         public static Color TechColor(RadioTech tech) => tech switch
@@ -89,20 +60,14 @@ namespace RobotWin.Studio.World
             return p ?? new Point3D(fallback.X, fallback.Y, fallback.Z);
         }
 
-        // [per-kilit] What the layer shows of the medium, taken with the gate held (the medium advances on the simulation
-        // thread); the rings, lines and labels are drawn from it after the gate is given back.
-        private readonly List<(RadioTech Tech, double Time, double PowerDbm, string NodeId, Vec3 Position)> _rings = new List<(RadioTech, double, double, string, Vec3)>();
-        private readonly List<(string A, Vec3 PosA, string B, Vec3 PosB, double RssiDbm, string Label)> _links = new List<(string, Vec3, string, Vec3, double, string)>();
-        private readonly List<(string E, Vec3 PosE, string R, Vec3 PosR, bool Seen)> _beams = new List<(string, Vec3, string, Vec3, bool)>();
-
         protected override void OnRender(DrawingContext dc)
         {
-            if (_medium == null || Project == null) return;
-            double now = _now;   // [per-kilit] as the frame took it (Update)
+            if (_waves is not { } waves || Project == null) return;
+            double now = waves.Time;
 
             if (ShowRings)
             {
-                foreach (var e in _rings)
+                foreach (var e in waves.Transmissions)
                 {
                     double age = now - e.Time;
                     if (age < 0) continue;
@@ -120,10 +85,10 @@ namespace RobotWin.Studio.World
 
             if (ShowLinks)
             {
-                foreach (var link in _links)
+                foreach (var link in waves.Links)
                 {
-                    var a = Where(link.A, link.PosA);
-                    var b = Where(link.B, link.PosB);
+                    var a = Where(link.A, link.PlaceA);
+                    var b = Where(link.B, link.PlaceB);
                     if (a == null || b == null) continue;
                     var pa = Project(a.Value);
                     var pb = Project(b.Value);
@@ -141,7 +106,7 @@ namespace RobotWin.Studio.World
                 }
 
                 // IR: a dashed red beam from an active emitter to every receiver in its line of sight.
-                foreach (var (eId, ePos, rId, rPos, seen) in _beams)
+                foreach (var (eId, ePos, rId, rPos, seen) in waves.Beams)
                 {
                     var pe = Project(Where(eId, ePos) ?? default);
                     var pr = Project(Where(rId, rPos) ?? default);

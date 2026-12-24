@@ -14,6 +14,16 @@ namespace RobotTwin.CoreSim.Automation
     {
         IEngineArms Arms { get; }
         IEnginePlcs Plcs { get; }
+        IEngineCircuit Circuit { get; }
+
+        /// <summary>Null: nothing in the world is on the air.</summary>
+        IEngineRadio? Radio { get; }
+
+        /// <summary>Its sensors, cameras and sound.</summary>
+        IEngineSensing? Sensing { get; }
+
+        /// <summary>Its behaviours, scripts and force fields, and the air.</summary>
+        IEngineScripts? Scripts { get; }
 
         /// <summary>What a scene draws of it.</summary>
         IEngineView View { get; }

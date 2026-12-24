@@ -122,8 +122,8 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void AControllersLightBarTellsItsLink()
         {
-            var lamps = Model(Lib.Presets.First(p => p.PartId == WirelessParts.GamepadId)).Lamps;
-            Assert.Equal("bar", Assert.Single(lamps).Name);
+            var lamps = Model(Lib.Presets.First(p => p.PartId == WirelessParts.GamepadId)).Lamps.Select(l => l.Name).ToList();
+            Assert.Equal("bar", Assert.Single(lamps));
             var pad = new GamepadNode("G", "pad", new byte[6], GamepadModel.DualSense);
             var colours = new (byte R, byte G, byte B)[1];
             bool Lit(double t) => PartLamps.Read(WirelessParts.GamepadId, lamps, null, pad, t, colours);

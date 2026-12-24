@@ -297,6 +297,11 @@ namespace RobotWin.Studio.Models3D
         /// <summary>[bas-isik] Lamps lit in a colour of their own as the part runs (<see cref="PartModel.Lamps"/>), set with <see cref="ShowLamps"/>.</summary>
         public IReadOnlyList<PartLamp> Lamps { get; internal init; } = Array.Empty<PartLamp>();
 
+        private string[]? _lampNames;
+
+        /// <summary>The names of <see cref="Lamps"/>, in their order.</summary>
+        public IReadOnlyList<string> LampNames => _lampNames ??= Lamps.Select(l => l.Name).ToArray();
+
         internal SolidColorBrush[] LampShine { get; init; } = Array.Empty<SolidColorBrush>();
 
         private (byte R, byte G, byte B)[]? _shown;

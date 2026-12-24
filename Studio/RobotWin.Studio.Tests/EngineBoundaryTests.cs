@@ -10,64 +10,43 @@ namespace RobotWin.Studio.Tests;
 
 /// <summary>
 /// [per-surec] The app asks a running world through IEngine (WorldSession.Engine; docs/gelistirici/tasarim/ayri-surec-motor.md,
-/// step 2), so that the engine can one day run in its own process. The places that still take a part of the run itself (its
-/// circuit, its sensors, its radio …) are counted here: the numbers only go down. The world's physics is the session's own.
+/// step 2), so that the engine can one day run in its own process. Only the session, which drives the run, holds its parts (its
+/// physics, its circuit, its sensors, its radio …).
 /// </summary>
 public class EngineBoundaryTests
 {
-    private const string Parts = "Physics|Circuit|Simulator|Sensing|Radio|Supply|Modbus|OpcUa|Sdk|RosLink";
+    private static readonly string[] Parts = { "Physics", "Circuit", "Simulator", "Sensing", "Radio", "Supply", "Modbus", "OpcUa", "Sdk" };
 
-    private static readonly Dictionary<string, int> Left = new()
-    {
-        ["Pages/WorldPage.Cables.cs"] = 2,
-        ["Pages/WorldPage.Inspector.cs"] = 3,
-        ["Pages/WorldPage.Radio.cs"] = 2,
-        ["Pages/WorldPage.Ros.cs"] = 1,
-        ["Pages/WorldPage.Sdk.cs"] = 2,
-        ["Pages/WorldPage.Sense.cs"] = 2,
-        ["Pages/WorldPage.SensorLog.cs"] = 2,
-        ["Pages/WorldPage.Simulation.cs"] = 1,
-        ["Pages/WorldPage.xaml.cs"] = 2,
-        ["World/GameView.cs"] = 2,
-        ["World/WorldScene.Radio.cs"] = 1,
-        ["World/WorldScene.Sdk.cs"] = 1,
-        ["World/WorldScene.Sense.cs"] = 5,
-        ["World/WorldScene.cs"] = 2,
-        ["World/WorldSession.cs"] = 8,
-        ["World/WorldTask.cs"] = 2,
-    };
+    /// <summary>The files that drive the run itself: the session and what it is a recording's source with.</summary>
+    private static bool SessionsOwn(string name) => name.StartsWith("World/WorldSession.", StringComparison.Ordinal);
 
     [Fact]
-    public void ARunsPartsAreTakenInNoNewPlace()
+    public void ARunsPartsAreTakenOnlyByItsSession()
     {
-        string app = Path.GetFullPath(Path.Combine(Here(), "..", "..", "RobotWin.Studio"));
-        var found = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        string app = App();
+        var wrong = new List<string>();
         foreach (string file in Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories))
         {
             string name = Path.GetRelativePath(app, file).Replace('\\', '/');
-            if (name.StartsWith("obj/", StringComparison.Ordinal) || name.StartsWith("bin/", StringComparison.Ordinal)) continue;
-            int n = Regex.Matches(File.ReadAllText(file), @"\b(?:_session|[Ss]ession|_run|run|runner|s)[!?]?\.(?:" + Parts + @")\b").Count;
-            if (n > 0) found[name] = n;
-        }
-
-        var wrong = new List<string>();
-        foreach (string name in found.Keys.Union(Left.Keys).OrderBy(n => n, StringComparer.Ordinal))
-        {
-            int now = found.GetValueOrDefault(name), was = Left.GetValueOrDefault(name);
-            if (now > was) wrong.Add($"{name}: {now} uses of a run's own parts, {was} known: ask through WorldSession.Engine (CoreSim Automation/Engine/IEngine.cs)");
-            else if (now < was) wrong.Add($"{name}: {now} uses left, {was} listed here: write the new number");
+            if (name.StartsWith("obj/", StringComparison.Ordinal) || name.StartsWith("bin/", StringComparison.Ordinal) || SessionsOwn(name)) continue;
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+                if (Regex.IsMatch(lines[i], @"\b(?:_session|[Ss]ession|s)[!?]?\.(?:" + string.Join("|", Parts) + @")\b"))
+                    wrong.Add($"{name}:{i + 1}: a run's own part; ask through WorldSession.Engine (CoreSim Automation/Engine/IEngine.cs)");
         }
 
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong));
     }
 
     [Fact]
-    public void TheRunningPhysicsIsTheSessionsOwn()
+    public void ARunsPartsAreTheSessionsOwn()
     {
-        string session = File.ReadAllText(Path.GetFullPath(Path.Combine(Here(), "..", "..", "RobotWin.Studio", "World", "WorldSession.cs")));
-        Assert.Contains("private WorldPhysics? Physics =>", session);
-        Assert.DoesNotMatch(@"(?:public|internal) WorldPhysics\?? ", session);
+        var shown = Directory.EnumerateFiles(Path.Combine(App(), "World"), "WorldSession*.cs").SelectMany(File.ReadLines)
+            .Where(line => Regex.IsMatch(line, @"\b(?:public|internal|protected)\s+[\w.?<>]+\s+(?:" + string.Join("|", Parts) + @")\s*(?:=>|\{|$)")).ToList();
+        Assert.True(shown.Count == 0, string.Join(Environment.NewLine, shown));
     }
+
+    private static string App() => Path.GetFullPath(Path.Combine(Here(), "..", "..", "RobotWin.Studio"));
 
     private static string Here([CallerFilePath] string here = "") => here;
 }

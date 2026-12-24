@@ -88,7 +88,7 @@ namespace RobotWin.Studio.Pages
 
             double total = costs.Sum(c => c.Seconds);
             if (sim <= 0 || total <= 0) return "—";
-            string parts = _session.Simulator is { } circuit ? $" · devre {circuit.PartCount} parçada" + (circuit.Rejoins > 0 ? $", {circuit.Rejoins} birleşme" : string.Empty) : string.Empty;   // [split]
+            string parts = _session.Engine?.Telemetry.CircuitParts is { Parts: > 0 } circuit ? $" · devre {circuit.Parts} parçada" + (circuit.Rejoins > 0 ? $", {circuit.Rejoins} birleşme" : string.Empty) : string.Empty;   // [split]
             return string.Join(" · ", costs.Where(c => c.Seconds > 0).OrderByDescending(c => c.Seconds)
                 .Select(c => string.Format(CultureInfo.InvariantCulture, "{0} {1:0} ms/s ({2:0}%)", c.Name, c.Seconds * 1000 / sim, 100 * c.Seconds / total))) + parts;
         }
@@ -925,12 +925,8 @@ namespace RobotWin.Studio.Pages
                 {
                     var sb = new System.Text.StringBuilder();
                     foreach (var e in _session.Log) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "[{0:0.000}] {1}: {2}", e.Time, e.Device, e.Message));
-                    if (_session.Supply is { } supply)   // [supply] the power report as it stands (the run is not stopped)
-                    {
-                        supply.Finish(_session.Time);
-                        sb.AppendLine("---- besleme ----");
-                        foreach (var line in supply.Report()) sb.AppendLine(line);
-                    }
+                    sb.AppendLine("---- besleme ----");   // [supply] the power report as it stands (the run is not stopped)
+                    foreach (var line in _session.Engine?.Circuit.SupplyReport() ?? Array.Empty<string>()) sb.AppendLine(line);
 
                     sb.AppendLine("---- seri ----").Append(_session.SerialText).Append(_session.Engine?.Telemetry.Report());
                     sb.AppendLine("---- geometri ----");

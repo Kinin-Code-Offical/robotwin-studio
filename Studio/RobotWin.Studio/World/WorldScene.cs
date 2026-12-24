@@ -1960,25 +1960,10 @@ namespace RobotWin.Studio.World
                     ((SolidColorBrush)kv.Value.Brush).Color = Color.FromRgb((byte)(255 * b), (byte)(90 * b), (byte)(70 * b));
                 }
 
-                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, Session);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
+                if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, run);   // [bas-isik] a strip's LEDs, a light bar, a module's own LEDs
 
-                if (it.Model.Screen != null)
-                {
-                    switch (Session.DisplayOf(it.Object))
-                    {
-                        case RobotTwin.CoreSim.Firmware.Devices.Ssd1306 oled:
-                            it.Model.Screen.ImageSource = Editor.DisplayRenderer.Oled(oled, it.Model.ScreenStyle);
-                            break;
-                        case RobotTwin.CoreSim.Firmware.Devices.Pcf8574Lcd lcd:
-                            it.Model.Screen.ImageSource = Editor.DisplayRenderer.Lcd(lcd, it.Model.ScreenStyle);
-                            break;
-                    }
-
-                    if (it.Model.ScreenMaterial != null && it.Model.Screen.ImageSource != null && it.Model.ScreenMaterial.Brush != it.Model.Screen)
-                    {
-                        it.Model.ScreenMaterial.Brush = it.Model.Screen;
-                    }
-                }
+                if (run != null)
+                    foreach (var screen in it.Model.Screens) screen.Show(run, it.Object.Id);
 
                 // [buhar-hacim] a plain body smokes only if it chars (plastic, wood): a red-hot steel block does not, and under water
                 // its painted smoke covered the steam and whatever stood before it
@@ -2013,6 +1998,7 @@ namespace RobotWin.Studio.World
                 if (it.Model.Instance is { Lamps.Count: > 0 } lit && !CellParts.IsCellPart(it.Object.PartId)) ShowLamps(it.Object, lit, null);
                 it.Model.Instance?.SetCharred(false);
                 it.Model.Instance?.SetBrightness(0);
+                foreach (var screen in it.Model.Screens) screen.Dark();
                 foreach (var (_, part) in it.Model.Parts)
                 {
                     part.SetHeat(Colors.Black);
@@ -2027,10 +2013,11 @@ namespace RobotWin.Studio.World
         private (byte R, byte G, byte B)[] _lampColours = Array.Empty<(byte, byte, byte)>();
 
         /// <summary>[bas-isik] A part's own lamps in the colours the run gives them (PartLamps); dark without one.</summary>
-        private void ShowLamps(WorldObject o, Models3D.ComponentInstance inst, WorldSession? session)
+        private void ShowLamps(WorldObject o, Models3D.ComponentInstance inst, IEngine? run)
         {
             if (_lampColours.Length != inst.Lamps.Count) _lampColours = new (byte, byte, byte)[inst.Lamps.Count];
-            RobotTwin.CoreSim.Sandbox.PartLamps.Read(o.PartId, inst.Lamps, session?.DevicesOf(o), session?.Radio?.Find(o.Id), session?.Radio?.Time ?? 0, _lampColours);
+            if (run == null) Array.Clear(_lampColours);
+            else run.Circuit.LampsOf(o.Id, inst.LampNames, _lampColours);
             inst.ShowLamps(_lampColours);
         }
 

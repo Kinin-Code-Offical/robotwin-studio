@@ -105,8 +105,8 @@ namespace RobotWin.Studio.Pages
         private void UpdateSensorsPanel()
         {
             if (_sensorCards == null) return;
-            var sensing = _session.Sensing;
-            var readings = sensing?.Sensors.All.OrderBy(r => r.Kind == "camera" ? 0 : r.Kind == "lidar" ? 1 : r.Kind == "line" ? 2 : 3).ThenBy(r => r.Name, StringComparer.CurrentCulture).ToList()
+            var sensing = _session.Engine?.Sensing;
+            var readings = sensing?.Readings.OrderBy(r => r.Kind == "camera" ? 0 : r.Kind == "lidar" ? 1 : r.Kind == "line" ? 2 : 3).ThenBy(r => r.Name, StringComparer.CurrentCulture).ToList()
                            ?? new List<SensorReading>();
             if (readings.Count == 0)
             {
@@ -129,9 +129,10 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
+            double lux = sensing!.RoomLux;
             foreach (var r in readings)
             {
-                if (_cards.TryGetValue(r.ObjectId, out var c)) c.Update(r, sensing!);
+                if (_cards.TryGetValue(r.ObjectId, out var c)) c.Update(r, lux);
             }
         }
 
@@ -187,7 +188,7 @@ namespace RobotWin.Studio.Pages
 
             public Border Root { get; }
 
-            public void Update(SensorReading r, WorldSensing sensing)
+            public void Update(SensorReading r, double roomLux)
             {
                 var c = CultureInfo.InvariantCulture;
                 _title.Text = r.Name + (r.Powered ? string.Empty : " · güç yok");
@@ -209,7 +210,7 @@ namespace RobotWin.Studio.Pages
                         }
 
                         _text.Text = string.Format(c, Shell.Lang.T("{0} · {1}×{2} {3}\nkare hızı {4:0.#} / {5:0.#} fps (üretilen / sensör)\npozlama {6:0.###} ms · kazanç {7:0.0}× · ışık {8:0} lx\nkare {9} · {10:0.#} kB/kare"),
-                            cam.Model, cam.Width, cam.Height, cam.Format, cam.AchievedFps, cam.TargetFps, cam.ExposureMs, cam.Gain, sensing.RoomLux, cam.FrameIndex, cam.FrameBytes / 1024.0);
+                            cam.Model, cam.Width, cam.Height, cam.Format, cam.AchievedFps, cam.TargetFps, cam.ExposureMs, cam.Gain, roomLux, cam.FrameIndex, cam.FrameBytes / 1024.0);
                         break;
                     case LidarReading lidar:
                         _image.Source = Polar(lidar);
@@ -341,7 +342,7 @@ namespace RobotWin.Studio.Pages
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
             timer.Tick += (_, _) =>
             {
-                var r = _session.Sensing?.Sensors.Get<CameraReading>(cameraId);
+                var r = _session.Engine?.Sensing?.Of(cameraId) as CameraReading;
                 if (r == null)
                 {
                     info.Text = "Simülasyon çalışmıyor";

@@ -17,7 +17,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     {
         private readonly WorldDocument _world;
         private readonly Dictionary<string, Table> _tables = new Dictionary<string, Table>(StringComparer.Ordinal);
-        private WorldSensors? _source;
 
         private sealed class Table
         {
@@ -28,20 +27,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         }
 
         public SensorLog(WorldDocument world) => _world = world ?? throw new ArgumentNullException(nameof(world));
-
-        /// <summary>Starts taking what <paramref name="sensors"/> publish.</summary>
-        public void Attach(WorldSensors sensors)
-        {
-            Detach();
-            _source = sensors;
-            sensors.Published += OnPublished;
-        }
-
-        public void Detach()
-        {
-            if (_source != null) _source.Published -= OnPublished;
-            _source = null;
-        }
 
         /// <summary>Rows taken so far, over every sensor.</summary>
         public int Rows => _tables.Values.Sum(t => t.Rows);
@@ -61,7 +46,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return o != null && MachineFaults.Of(o) is { } f && time >= f.At ? f.Fault.Id : "normal";
         }
 
-        private void OnPublished(SensorReading r)
+        /// <summary>A reading as a row of its sensor's table.</summary>
+        public void Take(SensorReading r)
         {
             string? header = null, row = null;
             string t = T(r.Time), label = Label(r.ObjectId, r.Time);

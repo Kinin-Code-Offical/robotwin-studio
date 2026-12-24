@@ -5,6 +5,7 @@ using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Sandbox.Sensing;
 using RobotWin.Studio.Shell;
 
@@ -84,7 +85,7 @@ namespace RobotWin.Studio.Audio
         /// their pressure, heard from where they are, and the rings of impacts since the last frame. Called once a frame, after
         /// <see cref="Update"/> with <c>world: true</c> (the circuit's motors and buzzers are among these sources then).
         /// </summary>
-        public void UpdateWorld(WorldSensing? sensing, double speed)
+        public void UpdateWorld(IEngineSensing? sensing, double speed)
         {
             if (!On || sensing == null)
             {
@@ -94,7 +95,7 @@ namespace RobotWin.Studio.Audio
 
             double pitch = Math.Max(0.25, Math.Min(2.0, speed));
             _worldActive.Clear();
-            foreach (var s in sensing.SoundSources().OrderByDescending(x => x.Pascal).Take(MostSources))
+            foreach (var s in sensing.Sounds.OrderByDescending(x => x.Pascal).Take(MostSources))
             {
                 if (s.Tones.Count == 0) continue;
                 string key = _prefix + "src:" + s.Key;
@@ -102,16 +103,15 @@ namespace RobotWin.Studio.Audio
                 var weights = s.Tones.Select(t => t.Pascal).ToArray();
                 var timbre = s.Kind is "propeller" or "fan" ? Timbre.Blade : Timbre.Tones;
                 Engine.SetTones(key, timbre, s.Tones[0].Hz * pitch, gain, weights);
-                if (Listener is { } ear) Engine.SetSpatial(key, SpatialAudio.Compute(ear, s.At, Locate?.Invoke(s.Object.Id)?.Velocity ?? default));
+                if (Listener is { } ear) Engine.SetSpatial(key, SpatialAudio.Compute(ear, s.At, Locate?.Invoke(s.ObjectId)?.Velocity ?? default));
                 _worldActive.Add(key);
             }
 
             Engine.Silence(_prefix + "src:", _worldActive);
 
             double newest = _ringsHeardTo;
-            foreach (var ring in sensing.ImpactRings)
+            foreach (var ring in sensing.RingsAfter(_ringsHeardTo))
             {
-                if (ring.Time <= _ringsHeardTo) continue;
                 newest = Math.Max(newest, ring.Time);
                 double gain = ring.Pascal / SpatialAudio.ReferenceDistance / FullScale;
                 if (gain < 1e-3) continue;

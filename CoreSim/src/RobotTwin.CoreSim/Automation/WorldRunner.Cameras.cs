@@ -64,11 +64,9 @@ namespace RobotTwin.CoreSim.Automation
                 if (!cam.DriverActive || !cam.Wanted || !cam.Due(time)) continue;
                 Physics?.WaitBodies();   // [yan-yana] the picture is of this moment
                 var (eye, forward, _, q) = sensing.CameraFrame(cam);
-                var turn = q.InverseRotate(sensing.Motion(cam.Object).Item2);
                 // (just in front of the lens: the camera's own body is not in the picture)
                 var picture = RayCamera.Render(this, eye + forward * 0.001, q, cam.Width, cam.Height, cam.HorizontalFovDeg, CameraReach, CameraOutput.Rgb, null, cam.Object.Name, shadows: true);
-                cam.Submit(Bgra(Convert.FromBase64String(picture["data"]!.GetValue<string>())), cam.Width, cam.Height, time,
-                    new CameraMotion { Yaw = turn.Z, Pitch = turn.Y, Roll = turn.X }, sensing.RoomLux, sensing.Sensors, sensing.CameraDepth(cam, cam.Width, cam.Height));
+                sensing.Submit(cam, Bgra(Convert.FromBase64String(picture["data"]!.GetValue<string>())), cam.Width, cam.Height, time, sensing.TurnOf(cam));
                 CameraFrames++;
             }
         }

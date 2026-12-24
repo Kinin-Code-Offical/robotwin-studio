@@ -75,11 +75,8 @@ namespace RobotWin.Studio.World
         /// <summary>Emissive layer of LEDs/lamps on the object (lit by the simulation), by inner refdes.</summary>
         public Dictionary<string, EmissiveMaterial> Lights { get; } = new Dictionary<string, EmissiveMaterial>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Live screen of an OLED/LCD module (texture refreshed from the display model while simulating).</summary>
-        public ImageBrush? Screen { get; set; }
-
-        /// <summary>Pixel colour (OLED) or backlight (LCD) parameter of the screen.</summary>
-        public string ScreenStyle { get; set; } = string.Empty;
+        /// <summary>The displays on it: a module's own, or a designed board's.</summary>
+        internal List<LiveScreen> Screens { get; } = new List<LiveScreen>();
 
         /// <summary>Emissive glow used for heat / burn tint of the whole object.</summary>
         public EmissiveMaterial Heat { get; set; } = new EmissiveMaterial(new SolidColorBrush(Colors.Black));
@@ -87,10 +84,10 @@ namespace RobotWin.Studio.World
         /// <summary>Detailed model of a free-standing part (live hooks: heat, charring, light, screen).</summary>
         public Models3D.ComponentInstance? Instance { get; set; }
 
-        /// <summary>Detailed models of the parts on a board, by inner refdes.</summary>
         /// <summary>[kirilma-kart] A designed board's own group (mm): its laminate first, then a group a part, its solder last.</summary>
         public Model3DGroup? Board { get; set; }
 
+        /// <summary>Detailed models of the parts on a board, by inner refdes.</summary>
         public List<(string RefDes, Models3D.ComponentInstance Instance)> Parts { get; } = new List<(string, Models3D.ComponentInstance)>();
 
         /// <summary>Rotation of the detailed model's own moving part (used instead of <see cref="Moving"/>).</summary>
@@ -98,9 +95,6 @@ namespace RobotWin.Studio.World
 
         /// <summary>+1, or -1 when the port axis was flipped to point out of the attachment side.</summary>
         public double PortSign { get; set; } = 1;
-
-        /// <summary>Display surface whose brush becomes <see cref="Screen"/> once a picture is shown.</summary>
-        public DiffuseMaterial? ScreenMaterial { get; set; }
 
         /// <summary>Ultrasonic sensor: where the beam leaves the part and its direction (object frame, metres).</summary>
         public (Point3D Origin, Vector3D Axis)? Sensor { get; set; }
@@ -501,12 +495,7 @@ namespace RobotWin.Studio.World
 
                 // A model without cable anchors cannot be wired: fall back to the simple one.
                 if (m.Pins.Count == 0 && def.Pins.Count > 0) return null;
-                if (inst.Screen != null)
-                {
-                    m.ScreenMaterial = inst.Screen;
-                    m.Screen = new ImageBrush { Stretch = Stretch.Fill };
-                    m.ScreenStyle = inst.ScreenStyle;
-                }
+                if (inst.Screen != null) m.Screens.Add(new LiveScreen(string.Empty, inst));
 
                 return m;
             }
@@ -562,7 +551,11 @@ namespace RobotWin.Studio.World
                 root.Children.Add(scene.Root);
                 m.Body.Children.Add(root);
                 m.Board = scene.Root;
-                foreach (var part in scene.Parts) m.Parts.Add((part.RefDes, part.Instance));
+                foreach (var part in scene.Parts)
+                {
+                    m.Parts.Add((part.RefDes, part.Instance));
+                    if (part.Instance.Screen != null) m.Screens.Add(new LiveScreen(part.RefDes, part.Instance));
+                }
                 foreach (var (refDes, pin, pos, _) in Models3D.BoardModels.ConnectorAnchors(board, sch, library))
                 {
                     m.Pins.Add(new PinAnchor(refDes + "." + pin, refDes + "." + pin, new Point3D(pos.X * Mm, pos.Y * Mm, pos.Z * Mm)));
@@ -880,8 +873,7 @@ namespace RobotWin.Studio.World
                     screen.Children.Add(new EmissiveMaterial(brush));
                     double aw = lcd ? sx * 0.81 : sx * 0.8, ah = lcd ? sy * 0.45 : sy * 0.4;
                     m.Body.Children.Add(new GeometryModel3D(M.TexturedTop(cx * Mm, gy * Mm, (lcd ? 7.65 : 3.25) * Mm, aw * Mm, ah * Mm), screen));
-                    m.Screen = brush;
-                    m.ScreenStyle = lcd ? (p.TryGetValue("backlight", out var bl) ? bl : "blue") : (p.TryGetValue("color", out var col) ? col : "white");
+                    m.Screens.Add(new LiveScreen(brush, lcd ? (p.TryGetValue("backlight", out var bl) ? bl : "blue") : (p.TryGetValue("color", out var col) ? col : "white")));
                 }
                 else if (def.Id is "rpi-pico" or "rpi-pico-w")
                 {

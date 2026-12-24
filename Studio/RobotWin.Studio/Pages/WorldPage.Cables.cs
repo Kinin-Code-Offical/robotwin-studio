@@ -105,50 +105,21 @@ namespace RobotWin.Studio.Pages
         /// </summary>
         private (double Fraction, string Reason) CableSpread(WorldCable c)
         {
-            var circuit = _session.Circuit;
-            double best = 0;
-            string reason = string.Empty;
-            if (circuit == null) return (0, reason);
-            foreach (var id in new[] { c.A.ObjectId, c.B.ObjectId })
-            {
-                string prefix = RobotTwin.CoreSim.Sandbox.WorldCircuit.Prefix(id);
-                foreach (var kv in circuit.PartDefinitions)
-                {
-                    if (!kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                    var def = Scene.Library.Find(kv.Value);
-                    if (def == null || !circuit.PartParameters.TryGetValue(kv.Key, out var p)) continue;
-                    var (f, r) = RobotTwin.CoreSim.Design.ToleranceModel.CurrentSpread(def, p);
-                    if (f > best)
-                    {
-                        best = f;
-                        reason = r;
-                    }
-                }
-            }
-
-            return (best, reason);
+            if (_session.Engine?.Circuit is not { } circuit) return (0, string.Empty);
+            var a = circuit.CurrentSpreadOf(c.A.ObjectId);
+            var b = circuit.CurrentSpreadOf(c.B.ObjectId);
+            return b.Fraction > a.Fraction ? b : a;
         }
 
         /// <summary>What this physical part really is when it differs from the datasheet (clone variants).</summary>
         private void RealValuesSection(WorldObject o)
         {
-            var circuit = _session.Circuit;
             bool clone = o.Parameters.TryGetValue("variant", out var v) && RobotTwin.CoreSim.Design.ToleranceModel.IsClone(v);
             if (!clone) return;
             Inspector.Children.Add(Caption("Bu parçanın gerçek değerleri"));
-            if (circuit == null)
-            {
-                return;
-            }
-
-            string prefix = RobotTwin.CoreSim.Sandbox.WorldCircuit.Prefix(o.Id);
-            foreach (var kv in circuit.Draws)
-            {
-                if (!kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (var d in kv.Value)
-                    Inspector.Children.Add(Note($"{d.Label}: {SiValue.Shown(d.Actual, d.Unit)}  (datasheet {SiValue.Shown(d.Nominal, d.Unit)}, {d.DeviationPercent:+0;-0} %, {d.Note})"));
-            }
-
+            if (_session.Engine?.Circuit is not { } circuit) return;
+            foreach (var d in circuit.DrawsOf(o.Id))
+                Inspector.Children.Add(Note($"{d.Label}: {SiValue.Shown(d.Actual, d.Unit)}  (datasheet {SiValue.Shown(d.Nominal, d.Unit)}, {d.DeviationPercent:+0;-0} %, {d.Note})"));
         }
 
         // ================================================================ history

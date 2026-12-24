@@ -38,7 +38,7 @@ namespace RobotWin.Studio.Pages
                 var o = W.ActiveWorld?.Find(padId);
                 string hostObject = host.Id.Split('/')[0];
                 if (o != null) o.Parameters["pairedWith"] = hostObject;
-                W.Status = $"Eşleştirildi: {o?.Name ?? padId} ⇄ {host.Name} ({host.BluetoothMacText})";
+                W.Status = $"Eşleştirildi: {o?.Name ?? padId} ⇄ {host.Name} ({host.BluetoothMac})";
                 if (Scene.Selected == padId) BuildInspector();
             }));
         }
@@ -178,7 +178,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(Action("Eşleşmeyi unut", () =>
                 {
                     o.Parameters.Remove("pairedWith");
-                    if (_session.GamepadNodeOf(o.Id) is { } node) node.BondedHost = null;
+                    _session.Engine?.Radio?.ForgetHost(o.Id);
                     BuildInspector();
                 }));
 
@@ -331,12 +331,8 @@ namespace RobotWin.Studio.Pages
 
         private void UpdateRadioLive()
         {
-            var radio = _session.Radio;
-            if (radio != null)
-            {
-                radio.Propagation.PathLossExponent = _pathLossExponent;
-                radio.Propagation.ShadowingSigmaDb = _fadingSigma;
-            }
+            var radio = _session.Engine?.Radio;
+            radio?.SetAir(_pathLossExponent, _fadingSigma);
 
             // built while the world was stopped, the distance slider and the stopped line follow the run as it starts and ends
             bool runs = _session.State != SimState.Stopped;
@@ -352,29 +348,29 @@ namespace RobotWin.Studio.Pages
                 {
                     _radioLive.Text = "Simülasyon durdu";
                 }
-                else if (_session.GamepadNodeOf(o.Id) is { } pad)
+                else if (radio.GamepadOf(o.Id) is { } pad)
                 {
                     var sb = new StringBuilder();
-                    sb.AppendLine("Durum   : " + pad.Status);
-                    sb.AppendLine("Adres   : " + pad.MacText + " (" + pad.ModelName + ")");
-                    if (pad.Host != null) sb.AppendLine($"RSSI    : {radio.Rssi(pad, pad.Host, RadioTech.Bluetooth, radio.Time):0} dBm · {pad.Stats.TxRate(radio.Time):0} rapor/s");
+                    sb.AppendLine("Durum   : " + pad.Radio.Status);
+                    sb.AppendLine("Adres   : " + pad.Radio.Mac + " (" + pad.Model + ")");
+                    if (pad.RssiDbm is { } level) sb.AppendLine($"RSSI    : {level:0} dBm · {pad.Radio.TxRate:0} rapor/s");
                     sb.AppendLine("Kaynak  : " + (_session.GamepadSourceName(o.Id) ?? "—"));
                     sb.Append("Giriş   : " + pad.Input);
                     _radioLive.Text = sb.ToString();
                 }
-                else if (_session.Esp32NodeOf(o.Id) is { } esp)
+                else if (radio.BoardOf(o.Id) is { } esp)
                 {
-                    _radioLive.Text = $"Durum   : {esp.Status}\nWi-Fi MAC: {esp.MacText}\nBT MAC  : {esp.BluetoothMacText}\nPaket   : TX {esp.Stats.TxRate(radio.Time):0}/s · RX {esp.Stats.RxRate(radio.Time):0}/s · kayıp {esp.Stats.LostPackets}";
+                    _radioLive.Text = $"Durum   : {esp.Status}\nWi-Fi MAC: {esp.Mac}\nBT MAC  : {esp.BluetoothMac}\nPaket   : TX {esp.TxRate:0}/s · RX {esp.RxRate:0}/s · kayıp {esp.Lost}";
                 }
-                else if (radio.Servers.FirstOrDefault(s => s.Id == o.Id) is { } srv)   // [netsrv]
+                else if (radio.ServerOf(o.Id) is { } srv)   // [netsrv]
                 {
                     var sb = new StringBuilder();
-                    sb.AppendLine($"Adres   : {RadioMedium.FormatIp(srv.Ip)} · {(srv.AnyName ? "her ad bu sunucuya" : string.Join(", ", srv.Hostnames))}");
-                    var clients = srv.Broker.Clients;
-                    sb.AppendLine($"MQTT    : {clients.Count} istemci · {srv.Broker.Published} yayın · {srv.Broker.RetainedCount} saklanan ileti");
+                    sb.AppendLine($"Adres   : {srv.Ip} · {(srv.AnyName ? "her ad bu sunucuya" : string.Join(", ", srv.Hostnames))}");
+                    var clients = srv.MqttClients;
+                    sb.AppendLine($"MQTT    : {clients.Count} istemci · {srv.MqttPublished} yayın · {srv.MqttRetained} saklanan ileti");
                     if (clients.Count > 0) sb.AppendLine($"İstemci : {string.Join(", ", clients)}");
                     sb.AppendLine($"HTTP    : {srv.HttpRequests} istek · NTP: {srv.NtpRequests} istek");
-                    foreach (var line in srv.LogTail(8)) sb.AppendLine(line);
+                    foreach (var line in radio.ServerLog(o.Id, 8)) sb.AppendLine(line);
                     _radioLive.Text = sb.ToString().TrimEnd();
                 }
             }
@@ -419,30 +415,23 @@ namespace RobotWin.Studio.Pages
             bar.Children.Add(links);
             RfTable.Children.Add(bar);
 
-            var radio = _session.Radio;
-            if (radio == null)
-            {
-                return;
-            }
-
-            double t = radio.Time;
+            if (_session.Engine?.Radio?.Read() is not { } radio) return;
             RfTable.Children.Add(MonoLine($"{"Cihaz",-22} {"Tür",-11} {"Adres",-18} {"Kanal",5} {"TX/s",6} {"RX/s",6} {"Kayıp",6}  Durum", true));
             foreach (var n in radio.Nodes)
             {
                 string kind = n.Kind switch { RadioNodeKind.Esp32 => "ESP32", RadioNodeKind.PicoW => "Pico W", RadioNodeKind.Gamepad => "Kumanda", RadioNodeKind.AccessPoint => "Wi-Fi AP", RadioNodeKind.BtModule => "BT modül", _ => "BLE beacon" };
-                string addr = n.Kind is RadioNodeKind.Gamepad or RadioNodeKind.Beacon or RadioNodeKind.BtModule ? n.BluetoothMacText : n.MacText;
-                RfTable.Children.Add(MonoLine($"{Trim(n.Name, 22),-22} {kind,-11} {addr,-18} {n.Channel,5} {n.Stats.TxRate(t),6:0} {n.Stats.RxRate(t),6:0} {n.Stats.LostPackets,6}  {n.Status}"));
+                string addr = n.Kind is RadioNodeKind.Gamepad or RadioNodeKind.Beacon or RadioNodeKind.BtModule ? n.BluetoothMac : n.Mac;
+                RfTable.Children.Add(MonoLine($"{Trim(n.Name, 22),-22} {kind,-11} {addr,-18} {n.Channel,5} {n.TxRate,6:0} {n.RxRate,6:0} {n.Lost,6}  {n.Status}"));
             }
 
-            var list = radio.Links();
-            if (list.Count > 0)
+            if (radio.Links.Count > 0)
             {
                 RfTable.Children.Add(MonoLine(" ", false));
                 RfTable.Children.Add(MonoLine("Bağlantılar", true));
-                foreach (var l in list)
+                foreach (var l in radio.Links)
                 {
-                    double d = (l.A.Position() - l.B.Position()).Length;
-                    var line = MonoLine($"{Trim(l.A.Name, 20)} ⇄ {Trim(l.B.Name, 20)}  {l.Label,-14} {l.RssiDbm,6:0} dBm  {d,6:0.00} m");
+                    double d = (l.PlaceA - l.PlaceB).Length;
+                    var line = MonoLine($"{Trim(l.NameA, 20)} ⇄ {Trim(l.NameB, 20)}  {l.Label,-14} {l.RssiDbm,6:0} dBm  {d,6:0.00} m");
                     line.Foreground = new SolidColorBrush(RobotWin.Studio.World.RadioOverlay.RssiColor(l.RssiDbm));
                     RfTable.Children.Add(line);
                 }
@@ -453,18 +442,15 @@ namespace RobotWin.Studio.Pages
                 RfTable.Children.Add(MonoLine(" ", false));
                 RfTable.Children.Add(MonoLine("İnternet sunucuları", true));
                 foreach (var s in radio.Servers)
-                    RfTable.Children.Add(MonoLine($"{Trim(s.Name, 22),-22} {RadioMedium.FormatIp(s.Ip),-15} MQTT: {s.Broker.Clients.Count} istemci, {s.Broker.Published} yayın · HTTP: {s.HttpRequests} · NTP: {s.NtpRequests}"));
+                    RfTable.Children.Add(MonoLine($"{Trim(s.Name, 22),-22} {s.Ip,-15} MQTT: {s.MqttClients.Count} istemci, {s.MqttPublished} yayın · HTTP: {s.HttpRequests} · NTP: {s.NtpRequests}"));
             }
 
-            if (radio.Ir.Emitters.Count + radio.Ir.Receivers.Count > 0)
+            if (radio.IrEmitters + radio.IrReceivers.Count > 0)
             {
                 RfTable.Children.Add(MonoLine(" ", false));
-                RfTable.Children.Add(MonoLine($"Kızılötesi (38 kHz): {radio.Ir.Emitters.Count} verici, {radio.Ir.Receivers.Count} alıcı", true));
-                foreach (var r in radio.Ir.Receivers)
-                {
-                    var seen = radio.Ir.Emitters.Where(e => radio.Ir.LineOfSight(e, r)).Select(e => e.Name).ToList();
-                    RfTable.Children.Add(MonoLine($"{Trim(r.Name, 22),-22} görüş hattında: {(seen.Count == 0 ? "—" : string.Join(", ", seen))}{(r.Active ? "  · taşıyıcı var" : string.Empty)}"));
-                }
+                RfTable.Children.Add(MonoLine($"Kızılötesi (38 kHz): {radio.IrEmitters} verici, {radio.IrReceivers.Count} alıcı", true));
+                foreach (var r in radio.IrReceivers)
+                    RfTable.Children.Add(MonoLine($"{Trim(r.Name, 22),-22} görüş hattında: {(r.InSight.Count == 0 ? "—" : string.Join(", ", r.InSight))}{(r.Carrier ? "  · taşıyıcı var" : string.Empty)}"));
             }
         }
 
