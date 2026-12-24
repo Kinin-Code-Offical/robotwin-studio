@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Industrial
     /// [plc] A Structured Text program (IEC 61131-3) for the world's PLC: compiled once into a tree, run once per scan.
     /// Variables of BOOL, INT/DINT/UINT/WORD, REAL/LREAL and TIME, the standard function blocks (TON, TOF, TP, R_TRIG,
     /// F_TRIG, CTU, CTD, CTUD, SR, RS), IF/ELSIF/ELSE, CASE (a station's state machine), FOR, WHILE, REPEAT, EXIT, and
-    /// directly addressed inputs and outputs (<c>%IX0.0</c>, <c>%QX0.3</c>, <c>%MW2</c>) or names bound to them with AT.
+    /// directly addressed inputs, outputs and memory (<c>%IX0.0</c>, <c>%QX0.3</c>, <c>%MW2</c>, <c>%MD1</c>: StAddresses.cs) or names bound to them with AT.
     /// [plc-pou] Arrays (<c>ARRAY[1..8] OF INT</c>, of timers and blocks too), the program's own FUNCTION_BLOCKs (each
     /// instance keeps its own variables between scans) and FUNCTIONs (no state; named or positional arguments).
     /// Integer types wrap as the PLC's do (INT is 16-bit signed) and REAL is single precision ([st-tur], StNumbers.cs); division
@@ -60,8 +60,9 @@ namespace RobotTwin.CoreSim.Industrial
         private readonly Dictionary<string, Var> _vars;
         private long _loopBudget;
 
-        private StProgram(string name, Dictionary<string, Var> vars, List<Stmt> body)
+        private StProgram(string name, Dictionary<string, Var> vars, List<Stmt> body, ProcessImage image)
         {
+            _image = image;
             Name = name;
             _vars = vars;
             _body = body;
@@ -69,12 +70,17 @@ namespace RobotTwin.CoreSim.Industrial
 
         public string Name { get; }
 
+        private readonly ProcessImage _image;   // [plc-adres] StAddresses.cs
+
         /// <summary>The process image: inputs (%IX byte.bit), outputs (%QX), and memory words (%MW).</summary>
-        public bool[] Inputs { get; } = new bool[64];
+        public bool[] Inputs => _image.Inputs;
 
-        public bool[] Outputs { get; } = new bool[64];
+        public bool[] Outputs => _image.Outputs;
 
-        public short[] Memory { get; } = new short[256];
+        public short[] Memory => _image.Memory;
+
+        private readonly bool[] _outputsBefore = new bool[64];
+        private readonly short[] _memoryBefore = new short[256];
 
         /// <summary>
         /// [mbclient] The plant network the program's MB_READ and MB_WRITE blocks reach: a Modbus device's data table by its unit
@@ -121,7 +127,7 @@ namespace RobotTwin.CoreSim.Industrial
             int dot = key.IndexOf('.');
             if (dot > 0 && !key.StartsWith("%", StringComparison.Ordinal))
                 return _vars.TryGetValue(key.Substring(0, dot), out var b) && b.Block != null ? b.Block[key.Substring(dot + 1)] : double.NaN;   // a block's member: T1.Q
-            return _vars.TryGetValue(key, out var v) && !v.IsArray && v.Type != StType.String ? v.Value : double.NaN;
+            return _vars.TryGetValue(key, out var v) ? !v.IsArray && v.Type != StType.String ? v.Value : double.NaN : Placed(key)?.Value ?? double.NaN;
         }
 
         /// <summary>[plc-string] A STRING variable's (or element's, or a block member's) text; null when the name is not one.</summary>
@@ -176,10 +182,10 @@ namespace RobotTwin.CoreSim.Industrial
                 return true;
             }
 
-            if (!_vars.TryGetValue(name.Trim().ToUpperInvariant(), out var v) || v.Type is StType.Block or StType.String || v.IsArray || v.Area == 'I') return false;
+            string key = name.Trim().ToUpperInvariant();
+            var v = _vars.TryGetValue(key, out var named) ? named : Placed(key);
+            if (v == null || v.Type is StType.Block or StType.String or StType.Struct || v.IsArray || v.Area == 'I') return false;
             v.Set(value);
-            if (v.Area == 'Q') Outputs[v.Address] = v.Value != 0;
-            else if (v.Area == 'M') Memory[v.Address] = (short)Wrap("INT", v.Value);
             return true;
         }
 
@@ -258,15 +264,17 @@ namespace RobotTwin.CoreSim.Industrial
             _loopBudget = 1_000_000;
             try
             {
-                foreach (var v in _vars.Values) v.Load(this);
+                Array.Copy(Outputs, _outputsBefore, Outputs.Length);
+                Array.Copy(Memory, _memoryBefore, Memory.Length);
                 Run(_body);
-                foreach (var v in _vars.Values) v.Store(this);
                 return true;
             }
             catch (StRunException ex)
             {
                 Fault = ex.Message;
                 FaultEnglish = ex.English;
+                Array.Copy(_outputsBefore, Outputs, Outputs.Length);
+                Array.Copy(_memoryBefore, Memory, Memory.Length);
                 return false;
             }
         }
@@ -278,8 +286,9 @@ namespace RobotTwin.CoreSim.Industrial
             FaultEnglish = null;
             Clock = 0;
             Scans = 0;
-            foreach (var v in _vars.Values) v.Reset();
             Array.Clear(Outputs, 0, Outputs.Length);
+            Array.Clear(Memory, 0, Memory.Length);
+            foreach (var v in _vars.Values) v.Reset();
         }
 
         // ================================================================ running
@@ -317,15 +326,13 @@ namespace RobotTwin.CoreSim.Industrial
 
         // ================================================================ variables
 
-        private sealed class Var
+        private sealed partial class Var
         {
             public string Name = string.Empty;
             public StType Type;
             public string TypeName = string.Empty;   // INT, UINT, WORD … for wrapping; TON … for blocks
             public Num? Register;   // [fbd-tur] a link's: what it carries keeps its register, as if it stood where it is read
-            public double Value, Initial;
-            public char Area;   // 'I', 'Q', 'M' or '\0'
-            public int Address;   // bit index for I/Q, word index for M
+            public double Initial;   // (its value: StAddresses.cs)
             public Block? Block;
             public char Section;   // [plc-pou] 'I' VAR_INPUT, 'O' VAR_OUTPUT, '\0' the others
             public int Lo;   // [plc-pou] an array's first index
@@ -388,38 +395,9 @@ namespace RobotTwin.CoreSim.Industrial
                 return (int)(i - Lo);
             }
 
-            public void Load(StProgram p)
-            {
-                switch (Area)
-                {
-                    case 'I':
-                        Value = p.Inputs[Address] ? 1 : 0;
-                        break;
-                    case 'Q':
-                        Value = p.Outputs[Address] ? 1 : 0;
-                        break;
-                    case 'M':
-                        Value = p.Memory[Address];
-                        break;
-                }
-            }
-
-            public void Store(StProgram p)
-            {
-                switch (Area)
-                {
-                    case 'Q':
-                        p.Outputs[Address] = Value != 0;
-                        break;
-                    case 'M':
-                        p.Memory[Address] = (short)Wrap("INT", Value);
-                        break;
-                }
-            }
-
             public void Reset()
             {
-                Value = Initial;
+                if (Image == null || Initial != 0) Value = Initial;   // (the image is clear already; another name of the place may have its first value)
                 Text = InitialText;
                 Block?.Reset();
                 if (Elements != null && InitialElements != null) Array.Copy(InitialElements, Elements, Elements.Length);
@@ -2659,7 +2637,8 @@ namespace RobotTwin.CoreSim.Industrial
                 Accept(";");
                 if (Peek.Kind != Tok.End) throw new StCompileException(Peek.Line, $"'{Shown(Peek)}' fazla.",
                     $"'{ShownEnglish(Peek)}' is one too many.");
-                return new StProgram(name, _vars, body);
+                Overlaps();
+                return new StProgram(name, _vars, body, _image);
             }
 
             private void Declarations()
@@ -2748,7 +2727,7 @@ namespace RobotTwin.CoreSim.Industrial
                     }
 
                     bool enumType = _enums.ContainsKey(type);
-                    if (enumType) type = "DINT";   // [plc-struct] an enumeration is kept as its value
+                    if (enumType) type = at == null ? "DINT" : "INT";   // [plc-struct] an enumeration is kept as its value, in a word of the image when it is bound to one
                     if (Accept(":="))
                     {
                         if (array) inits = ArrayInits();
@@ -2831,35 +2810,38 @@ namespace RobotTwin.CoreSim.Industrial
                 return negative ? -v : v;
             }
 
-            private static void Bind(Var v, string address, int line)
+            private readonly ProcessImage _image = new ProcessImage();
+            private readonly List<(Var Var, string Address, int Bits, int Line)> _placed = new List<(Var, string, int, int)>();
+
+            /// <summary>[plc-adres] A variable wider than its address takes the words after it; they must be nobody else's.</summary>
+            private void Overlaps()
             {
-                var (area, index) = Address(address, line);
-                if (v.Type == StType.String) throw new StCompileException(line, $"{v.Name} bir metin: AT ile adrese bağlanmaz.",
-                    $"{v.Name} is a text: it cannot be bound to an address with AT.");
-                if ((area == 'I' || area == 'Q') && v.Type != StType.Bool) throw new StCompileException(line, $"{address} bir bit: {v.Name} BOOL olmalı.",
-                    $"{address} is a bit: {v.Name} must be BOOL.");
-                if (area == 'M' && v.Type == StType.Bool) throw new StCompileException(line, $"{address} bir sözcük: {v.Name} INT olmalı.",
-                    $"{address} is a word: {v.Name} must be INT.");
-                v.Area = area;
-                v.Address = index;
+                foreach (var (v, address, bits, line) in _placed)
+                {
+                    if (v.Bits <= bits) continue;
+                    var other = _placed.FirstOrDefault(o => o.Var.Area == v.Area && o.Var.First != v.First && o.Var.First < v.First + v.Bits && v.First < o.Var.First + o.Var.Bits);
+                    if (other.Var == null) continue;
+                    string wide = "%" + v.Area + (v.Bits == 64 ? "L" : v.Bits == 32 ? "D" : "W");
+                    throw new StCompileException(line, $"{v.Name} {v.TypeName}: {address} adresinden sonrasını da alır, orada {other.Var.Name} var ({other.Address}). Birini taşıyın; bilerek üst üsteyse {wide} ile bağlayın.",
+                        $"{v.Name} is {v.TypeName}: it takes what follows {address} too, and {other.Var.Name} is there ({other.Address}). Move one of them, or bind it with {wide} if they are meant to share it.");
+                }
             }
 
-            /// <summary>%IX1.3 → ('I', 11); %QX0.0 → ('Q', 0); %MW4 → ('M', 4).</summary>
-            private static (char Area, int Index) Address(string a, int line)
+            private void Bind(Var v, string address, int line)
             {
-                if (a.Length >= 4 && (a[1] == 'I' || a[1] == 'Q') && a[2] == 'X')
-                {
-                    var parts = a.Substring(3).Split('.');
-                    if (parts.Length == 2 && int.TryParse(parts[0], out int by) && int.TryParse(parts[1], out int bit) && bit is >= 0 and < 8 && by is >= 0 and < 8)
-                        return (a[1], by * 8 + bit);
-                }
-                else if (a.Length >= 4 && a[1] == 'M' && a[2] == 'W' && int.TryParse(a.Substring(3), out int w) && w is >= 0 and < 256)
-                {
-                    return ('M', w);
-                }
-
-                throw new StCompileException(line, $"{a} adresi tanınmadı (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255).",
-                    $"The address {a} is not known (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255).");
+                if (!(Address(address) is { } at)) throw new StCompileException(line, $"{address} adresi tanınmadı (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MX0.0–%MX511.7, %MB0–%MB511, %MW0–%MW255, %MD0–%MD127, %ML0–%ML63).",
+                    $"The address {address} is not known (%IX0.0–%IX7.7, %QX0.0–%QX7.7, %MX0.0–%MX511.7, %MB0–%MB511, %MW0–%MW255, %MD0–%MD127, %ML0–%ML63).");
+                if (v.Type == StType.String) throw new StCompileException(line, $"{v.Name} bir metin: AT ile adrese bağlanmaz.",
+                    $"{v.Name} is a text: it cannot be bound to an address with AT.");
+                if (at.Bits == 1 && v.Type != StType.Bool) throw new StCompileException(line, $"{address} bir bit: {v.Name} BOOL olmalı.",
+                    $"{address} is a bit: {v.Name} must be BOOL.");
+                if (at.Bits > 1 && v.Type == StType.Bool) throw new StCompileException(line, $"{address} bir sözcük: {v.Name} INT olmalı.",
+                    $"{address} is a word: {v.Name} must be INT.");
+                v.Bits = BitsOf(v.TypeName);
+                if (at.First + v.Bits > _image.Size(at.Area)) throw new StCompileException(line, $"{v.Name} {v.TypeName}: {address} adresinden başlayınca belleğin sonunu aşıyor.",
+                    $"{v.Name} is {v.TypeName}: from {address} on it goes past the end of the memory.");
+                (v.Image, v.Area, v.First) = (_image, at.Area, at.First);
+                _placed.Add((v, address, at.Bits, line));
             }
 
             private Token Ident(string what, string english)
@@ -2882,8 +2864,8 @@ namespace RobotTwin.CoreSim.Industrial
                 if (_inside != null) throw new StCompileException(a.Line, $"{_inside} içinde doğrudan adres ({a.Text}) kullanılmaz; programda okuyup girişle geçirin.",
                     $"A direct address ({a.Text}) cannot be used in a {_inside}; read it in the program and pass it as an input.");
                 if (_vars.TryGetValue(a.Text, out var v)) return v;
-                var (area, _) = Address(a.Text, a.Line);
-                v = new Var { Name = a.Text, Type = area == 'M' ? StType.Int : StType.Bool, TypeName = area == 'M' ? "INT" : "BOOL" };
+                var (type, name) = TypeOfAddress(Address(a.Text)?.Bits ?? 1);
+                v = new Var { Name = a.Text, Type = type, TypeName = name };
                 Bind(v, a.Text, a.Line);
                 _vars[a.Text] = v;
                 return v;

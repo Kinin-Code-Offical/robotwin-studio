@@ -204,8 +204,6 @@ namespace RobotTwin.CoreSim.Industrial
         public FbdType TypeOfVariable(string name)
         {
             string n = name.Trim();
-            if (n.StartsWith("%IX", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QX", StringComparison.OrdinalIgnoreCase)) return FbdType.Bool;
-            if (n.StartsWith("%MW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%IW", StringComparison.OrdinalIgnoreCase) || n.StartsWith("%QW", StringComparison.OrdinalIgnoreCase)) return FbdType.Num;
             if (n.Length == 0) return FbdType.Any;
             // [fbd-tur] what the language itself makes of it, an array's element, a structure's field or T1.Q too
             if (_typesOf != Declarations)

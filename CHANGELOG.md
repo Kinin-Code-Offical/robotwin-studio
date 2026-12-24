@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Every size of address in a PLC program.** Bits of the memory (`%MX4.7`), bytes (`%MB3`), double and long words (`%MD1`, `%ML0`), and the inputs and outputs by the byte (`%QB0`). A REAL or a DINT bound to `%MW0` takes two words, so a Modbus client reads it whole; it had been cut to 16 bits without a word.
 - **More blocks in a function block diagram.** MOD, ABS, SQRT, EXPT, LN, LOG, EXP, the trigonometric functions, TRUNC, MUX, the shifts SHL, SHR, ROL and ROR, and the up and down counter CTUD.
 - **More of IEC 61131-3's functions in a PLC program.** SHL, SHR, ROL, ROR, LOG, ASIN, ACOS, ATAN2, EXPT, MUX, MOVE, the operators as functions (ADD, GT …) and `TO_INT`; every function takes its inputs by name too, and `WORD#16#FF` keeps the type it names.
 - **The operator panel through the API.** `world.edit` builds and changes a world's panel (`panel`, `screen`, `widget`, `alarm`), `panel.get` reads it with its variables' values and names what does not answer, `alarm.list` and `alarm.acknowledge` are its alarm list. The run itself checks the alarms, after every scan of their PLC: without a window there were none. Tests: `PanelApiTests`.
@@ -30,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A PLC variable with an address starts at its first value.** `Speed AT %MW3 : INT := 50` was 0 from the first scan on, a restart left the memory as it was, two names of one address did not see each other's writes within a scan, and an unsigned word above 32,767 read as a negative number. A panel reads a word that no line of the program names too.
 - **Water drags a ball the same whichever way it has turned.** The drag of a body in the environment's water was added up along its own axes, right for a box alone: a ball turned to 45° felt 1.4 times its drag, turned corner on 1.7 times, and a cylinder across the stream swung with its turning. A round section shows the stream one width now.
 - **The operator panel's alarm list misses none.** The window looked at the PLC's variables ten times a second itself: an alarm that lasted one scan was not in its list. It now shows the alarms the run keeps after every scan, and an alarm added, changed or taken out while the world runs keeps or loses what came of it.
 - **A link of a function block diagram carries its value whole.** Variables declared several to a line (`Speed, Gain : REAL;`), elements of an array and fields of a structure were taken for an INT, so a REAL lost its fraction on the way, and a timer declared that way was refused as declared twice. The compiler finds each link's type now, and an error names its network and block.

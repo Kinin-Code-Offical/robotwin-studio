@@ -15,8 +15,6 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public static class HmiCheck
     {
-        private static readonly Regex Bit = new Regex(@"^%(?<a>[IQ])X(?<byte>\d+)\.(?<bit>[0-7])$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
-        private static readonly Regex Word = new Regex(@"^%MW(?<n>\d+)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         /// <summary>A PLC object's program compiled as the run compiles it (its ladder, its Structured Text or the example).</summary>
         public static StProgram? Compile(WorldObject plc, out List<StError> errors)
@@ -30,15 +28,8 @@ namespace RobotTwin.CoreSim.Sandbox
             return StProgram.Compile(source, out errors);
         }
 
-        /// <summary>A process-image address the PLC has: %IX0.0–%IX7.7, %QX0.0–%QX7.7, %MW0–%MW255.</summary>
-        public static bool IsAddress(string variable)
-        {
-            string v = variable.Trim();
-            var m = Bit.Match(v);
-            if (m.Success) return int.Parse(m.Groups["byte"].Value, System.Globalization.CultureInfo.InvariantCulture) * 8 + int.Parse(m.Groups["bit"].Value, System.Globalization.CultureInfo.InvariantCulture) < 64;
-            m = Word.Match(v);
-            return m.Success && int.TryParse(m.Groups["n"].Value, out int n) && n < 256;
-        }
+        /// <summary>A process-image address the PLC has: %IX0.0, %QB0, %MW255, %MD1 …</summary>
+        public static bool IsAddress(string variable) => StProgram.IsAddress(variable.Trim().ToUpperInvariant());
 
         /// <summary>Whether the program has the variable (a name, an element, a block's member) or it is an address.</summary>
         public static bool Knows(StProgram program, string variable)
