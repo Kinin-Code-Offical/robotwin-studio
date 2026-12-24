@@ -97,7 +97,8 @@ namespace RobotTwin.CoreSim.Industrial
     /// [plc] A ladder diagram (IEC 61131-3 LD): declarations as in Structured Text, then rungs. It runs by turning into
     /// Structured Text (<see cref="ToStructuredText"/>) that the same compiler and interpreter run: each rung's power flows
     /// from the left rail column by column; a cell passes it on according to its kind, vertical links join the power of the
-    /// rows they connect (a parallel branch), and the coils at a row's end take what reaches them. Rungs run top to bottom.
+    /// rows they connect (a parallel branch), and the coils take what reaches them. [ld-guc] A rung's power is looked at once:
+    /// every coil takes what reached it before any of them wrote. Rungs run top to bottom.
     /// </summary>
     public sealed partial class LdProgram
     {
@@ -152,24 +153,53 @@ namespace RobotTwin.CoreSim.Industrial
                 if (rung.Comment.Length > 0) body.Append(": ").Append(rung.Comment.Replace("*)", "* )"));
                 body.AppendLine(" *)");
                 int rows = rung.Rows, cols = rung.Columns;
-                var coils = rung.Cells.Where(c => IsCoil(c.Kind)).ToList();
-                int last = coils.Count == 0 ? cols : coils.Min(c => c.Col);   // the coils' column: the rung's logic ends before it
+                var coils = new List<(LdCell Cell, string Power)>();   // what reaches each coil; it writes when the rung is through
                 // node[r] = the power at the right side of the current column, row r ("TRUE" at the rail for the rows that start).
                 var node = new string?[rows];
                 for (int r = 0; r < rows; r++) node[r] = "TRUE";
-                for (int c = 0; c < last; c++)
+                for (int c = 0; c < cols; c++)
                 {
                     var outs = new string?[rows];
-                    for (int r = 0; r < rows; r++)
+
+                    // A block writes its Q in the middle of the rung: what the contacts before it have read of it is kept first.
+                    string? Kept(string? power, int r, string what)
                     {
-                        var cell = rung.At(r, c);
-                        string? input = node[r];
-                        if (cell == null || cell.Kind == LdKind.Empty || input == null)
+                        if (power == null || !rung.Cells.Any(b => b.Col == c && IsBlock(b.Kind) && b.Operand.Trim().Length > 0 && Mentions(power, b.Operand.Trim()))) return power;
+                        string name = $"_{what}{line}_{r}_{c}";
+                        hidden.Add(name);
+                        body.AppendLine($"{name} := {power};");
+                        return name;
+                    }
+
+                    var order = Enumerable.Range(0, rows).Select(r => (Row: r, Cell: rung.At(r, c))).Where(x => x.Cell != null && x.Cell.Kind != LdKind.Empty)
+                        .OrderBy(x => IsBlock(x.Cell!.Kind)).ToList();
+                    if (order.Any(x => IsBlock(x.Cell!.Kind)))
+                    {
+                        for (int r = 0; r < rows; r++) node[r] = Kept(node[r], r, "I");
+                        for (int i = 0; i < coils.Count; i++) coils[i] = (coils[i].Cell, Kept(coils[i].Power, i, "C")!);
+                    }
+
+                    bool kept = false;
+                    foreach (var (r, found1) in order)
+                    {
+                        var cell = found1!;
+                        if (IsBlock(cell.Kind) && !kept)
                         {
-                            outs[r] = null;
+                            kept = true;
+                            for (int i = 0; i < rows; i++) outs[i] = Kept(outs[i], i, "O");
+                        }
+
+                        string? input = node[r];
+                        if (IsCoil(cell.Kind))
+                        {
+                            coils.Add((cell, input ?? "FALSE"));
+                            outs[r] = input;   // the wire goes on past it
                             continue;
                         }
 
+                        // a block without a wire to it stands unpowered; it is still there for the contacts that read it
+                        if (input == null && IsBlock(cell.Kind)) input = "FALSE";
+                        if (input == null) continue;
                         string op = cell.Operand.Trim();
                         string? Need(string what, string english)
                         {
@@ -261,9 +291,28 @@ namespace RobotTwin.CoreSim.Industrial
                     node = outs;
                 }
 
-                foreach (var coil in coils.OrderBy(x => x.Row))
+                coils = coils.OrderBy(x => x.Cell.Row).ThenBy(x => x.Cell.Col).ToList();
+                if (coils.Count > 1)
                 {
-                    string? power = coil.Row < node.Length ? node[coil.Row] : null;
+                    // One coil may write what another's condition reads (a step chain's R Step1 beside S Step2): all take the power first.
+                    var names = new Dictionary<string, string>(StringComparer.Ordinal);
+                    for (int i = 0; i < coils.Count; i++)
+                    {
+                        string power = coils[i].Power;
+                        if (power is "TRUE" or "FALSE" || hidden.Contains(power)) continue;
+                        if (!names.TryGetValue(power, out string? name))
+                        {
+                            names[power] = name = $"_P{line}_{names.Count}";
+                            hidden.Add(name);
+                            body.AppendLine($"{name} := {power};");
+                        }
+
+                        coils[i] = (coils[i].Cell, name);
+                    }
+                }
+
+                foreach (var (coil, p) in coils)
+                {
                     string target = coil.Operand.Trim();
                     if (target.Length == 0)
                     {
@@ -272,7 +321,6 @@ namespace RobotTwin.CoreSim.Industrial
                         continue;
                     }
 
-                    string p = power ?? "FALSE";
                     body.AppendLine(coil.Kind switch
                     {
                         LdKind.Coil => $"{target} := {p};",
@@ -311,6 +359,14 @@ namespace RobotTwin.CoreSim.Industrial
             }
 
             return StProgram.Compile(st, out errors);
+        }
+
+        /// <summary>Whether a condition reads a block's outputs (T1.Q).</summary>
+        private static bool Mentions(string power, string block)
+        {
+            for (int at = power.IndexOf(block + ".", StringComparison.OrdinalIgnoreCase); at >= 0; at = power.IndexOf(block + ".", at + 1, StringComparison.OrdinalIgnoreCase))
+                if (at == 0 || !(char.IsLetterOrDigit(power[at - 1]) || power[at - 1] is '_' or '.')) return true;
+            return false;
         }
 
         private static string And(string power, string term) => power == "TRUE" ? term : power + " AND " + term;
