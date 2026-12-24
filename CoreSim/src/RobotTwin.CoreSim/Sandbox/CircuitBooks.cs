@@ -89,6 +89,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private readonly ConcurrentDictionary<AnalogDevice, Entry> _entries = new ConcurrentDictionary<AnalogDevice, Entry>();
 
+        private readonly List<Entry> _all = new List<Entry>();   // the same, to go through at every close
+
         /// <summary>By the solver's own list of a part's devices (parts may be solved side by side: each touches its own entries).</summary>
         private readonly ConcurrentDictionary<AnalogDevice[], Entry[]> _parts = new ConcurrentDictionary<AnalogDevice[], Entry[]>();
 
@@ -106,7 +108,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return false;
             }
 
-            foreach (var e in _entries.Values) e.Close();
+            foreach (var e in _all) e.Close();
             return true;
         }
 
@@ -116,14 +118,24 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_sim != null && _sim.StepTaken == Took) _sim.StepTaken = null;
             _sim = sim;
             _entries.Clear();
+            _all.Clear();
             _parts.Clear();
             sim.StepTaken = Took;
+        }
+
+        private Entry EntryOf(AnalogDevice d)
+        {
+            if (_entries.TryGetValue(d, out var e)) return e;
+            e = new Entry(d);
+            if (!_entries.TryAdd(d, e)) return _entries[d];
+            lock (_all) _all.Add(e);
+            return e;
         }
 
         private void Took(AnalogDevice[] devices, double dt)
         {
             if (_parts.Count > 256) _parts.Clear();   // the solver's parts changed over and over
-            var list = _parts.GetOrAdd(devices, ds => ds.Where(d => d.ReportsHeat).Select(d => _entries.GetOrAdd(d, x => new Entry(x))).ToArray());
+            var list = _parts.GetOrAdd(devices, ds => ds.Where(d => d.ReportsHeat).Select(d => EntryOf(d)).ToArray());
             foreach (var e in list) e.Took(dt);
         }
 

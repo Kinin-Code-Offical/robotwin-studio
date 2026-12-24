@@ -31,7 +31,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public CableLink Link = null!;
             public double Current;
-            public Vec3 Lo, Hi;      // the box round its points
+            public Vec3 Lo, Hi;      // the box round its points, once one has asked for it in this step
+            public bool Boxed;
             public double Length;
             public double Weight;    // its whole weight (N)
             public double Core;      // its copper's radius (m)
@@ -226,19 +227,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 if (!_wireOf.TryGetValue(c, out var w)) _wireOf[c] = w = new FieldWire { Link = c };
-                var pts = rope.Points;
-                var lo = pts[0];
-                var hi = pts[0];
-                foreach (var q in pts)
-                {
-                    lo = new Vec3(Math.Min(lo.X, q.X), Math.Min(lo.Y, q.Y), Math.Min(lo.Z, q.Z));
-                    hi = new Vec3(Math.Max(hi.X, q.X), Math.Max(hi.Y, q.Y), Math.Max(hi.Z, q.Z));
-                }
-
                 w.Current = i;
                 w.Order = _fieldWires.Count;
-                w.Lo = lo;
-                w.Hi = hi;
+                w.Boxed = false;
                 w.Length = rope.Length;
                 w.Weight = 9.81 * rope.LinearDensity * rope.Length;
                 w.Core = Math.Sqrt(rope.ConductorArea / Math.PI);
@@ -270,9 +261,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var o in _fieldWires)
                 {
                     if (ReferenceEquals(o, w)) continue;
+                    // [seri-kisim] with their cores touching all along: under it (a signal wire's milliamperes) where they lie does not matter
+                    double least = FieldFloor * Math.Min(w.Weight, o.Weight);
+                    if (Math.Abs(w.Current) * w.Length * (2e-7 * Math.Abs(o.Current) / (w.Core + o.Core)) < least) continue;
+                    Box(w);
+                    Box(o);
                     double d = Math.Max(w.Core + o.Core, Gap(w.Lo, w.Hi, o.Lo, o.Hi));
                     double bound = Math.Abs(w.Current) * w.Length * Math.Min(1e-7 * Math.Abs(o.Current) * o.Length / (d * d), 2e-7 * Math.Abs(o.Current) / d);
-                    if (bound >= FieldFloor * Math.Min(w.Weight, o.Weight)) _nearBound.Add((bound, o));
+                    if (bound >= least) _nearBound.Add((bound, o));
                 }
 
                 _nearBound.Sort((x, y) => x.Bound.CompareTo(y.Bound));
@@ -291,6 +287,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var kv in _magnetNow)
                 {
                     var m = kv.Key;
+                    if (Math.Abs(w.Current) * w.Length * (MagneticField.Mu0 * Math.Abs(kv.Value.Sheet)) < floor) continue;
+                    Box(w);
                     double size = Math.Sqrt(m.FieldRadius * m.FieldRadius + m.FieldHalf * m.FieldHalf);
                     double d = Math.Max(w.Core, Gap(w.Lo, w.Hi, kv.Value.Centre - new Vec3(size, size, size), kv.Value.Centre + new Vec3(size, size, size)));
                     double sheet = Math.Abs(kv.Value.Sheet);
@@ -547,6 +545,23 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>How many parts a piece <paramref name="len"/> long is split into for a source <paramref name="gap"/> away: none past its length, at most 64.</summary>
         private static int Parts(double len, double gap) => gap >= len ? 1 : (int)Math.Min(64, Math.Ceiling(len / gap));
+
+        private static void Box(FieldWire w)
+        {
+            if (w.Boxed) return;
+            w.Boxed = true;
+            var pts = w.Link.Rope.Points;
+            var lo = pts[0];
+            var hi = pts[0];
+            foreach (var q in pts)
+            {
+                lo = new Vec3(Math.Min(lo.X, q.X), Math.Min(lo.Y, q.Y), Math.Min(lo.Z, q.Z));
+                hi = new Vec3(Math.Max(hi.X, q.X), Math.Max(hi.Y, q.Y), Math.Max(hi.Z, q.Z));
+            }
+
+            w.Lo = lo;
+            w.Hi = hi;
+        }
 
         /// <summary>The gap (m) between two boxes, zero where they overlap.</summary>
         private static double Gap(Vec3 aLo, Vec3 aHi, Vec3 bLo, Vec3 bHi)

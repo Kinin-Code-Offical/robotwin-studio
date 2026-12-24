@@ -93,6 +93,9 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private readonly Dictionary<Battery, double> _cellHealth = new Dictionary<Battery, double>();
+        private readonly List<AnalogDevice> _sources = new List<AnalogDevice>();
+        private object? _sourcesOf;
+        private int _sourcesIn;
 
         /// <summary>The cells in the world's circuit.</summary>
         private IEnumerable<Battery> Cells()
@@ -140,23 +143,33 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (_circuit == null) return;
-            foreach (var kv in _circuit.Compiled.DevicesByPart)
-                foreach (var d in kv.Value)
+            var parts = _circuit.Compiled.DevicesByPart;
+            if (!ReferenceEquals(_sourcesOf, parts) || _sourcesIn != parts.Count)
+            {
+                // [seri-kisim] what gives the circuit energy, in the parts' order: a few of a car's hundred devices
+                (_sourcesOf, _sourcesIn) = (parts, parts.Count);
+                _sources.Clear();
+                foreach (var kv in parts)
+                    foreach (var d in kv.Value)
+                        if (d is Battery || d is VoltageSource && !(d is Ammeter) || d is CurrentSource || d is BenchSupply) _sources.Add(d);
+            }
+
+            foreach (var d in _sources)
+            {
+                if (d is Battery b)
                 {
-                    if (d is Battery b)
-                    {
-                        Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.OpenCircuitVoltage * b.Current * dt, "hücre");
-                        // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
-                        // with it (side reactions), its share of the cell's chemical energy since the last step
-                        double health = b.Ageing.Health;
-                        if (_cellHealth.TryGetValue(b, out double was) && was > health && health > 0)
-                            Energy.Book(EnergyAccount.Chemical, EnergyAccount.Room, ChemicalEnergy(b) * (was / health - 1), "pil yaşlanması");
-                        _cellHealth[b] = health;
-                    }
-                    else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(v) : v.Voltage * v.Current * dt, "besleme");
-                    else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(i) : i.Voltage * i.Current * dt, "besleme");
-                    else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(bench) : bench.Power * dt, "besleme");
+                    Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.OpenCircuitVoltage * b.Current * dt, "hücre");
+                    // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
+                    // with it (side reactions), its share of the cell's chemical energy since the last step
+                    double health = b.Ageing.Health;
+                    if (_cellHealth.TryGetValue(b, out double was) && was > health && health > 0)
+                        Energy.Book(EnergyAccount.Chemical, EnergyAccount.Room, ChemicalEnergy(b) * (was / health - 1), "pil yaşlanması");
+                    _cellHealth[b] = health;
                 }
+                else if (d is VoltageSource v && !(d is Ammeter)) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(v) : v.Voltage * v.Current * dt, "besleme");
+                else if (d is CurrentSource i) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(i) : i.Voltage * i.Current * dt, "besleme");
+                else if (d is BenchSupply bench) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(bench) : bench.Power * dt, "besleme");
+            }
 
             // the cables' copper and plug contacts: their heat goes to the room's air (they keep their own temperature)
             double wires = 0;

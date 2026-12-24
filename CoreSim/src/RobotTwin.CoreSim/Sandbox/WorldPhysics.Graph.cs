@@ -87,6 +87,10 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly HashSet<SceneBody> _asleep = new HashSet<SceneBody>();
         private readonly List<ContactSample> _contactScratch = new List<ContactSample>();
 
+        /// <summary>[seri-kisim] What the last step's gathering heard, one after the other (<see cref="_live"/> is made of it).</summary>
+        private readonly List<(string? A, string? B, InteractionKind Kind, PhysicsOperator Operator)> _said =
+            new List<(string?, string?, InteractionKind, PhysicsOperator)>();
+
         /// <summary>After the bodies' step: a body that fell asleep in it keeps its contacts; one that woke lets them go.</summary>
         private void KeepRestingContacts()
         {
@@ -206,16 +210,51 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var now = _gathering;
             now.Clear();
-            void Live(string? a, string? b, InteractionKind kind, PhysicsOperator op)
+            int said = 0;
+            if (!record) _said.Clear();
+            bool same = record;   // [seri-kisim] so far word for word what was said after the last step: then so are the edges
+
+            void Enter(string? a, string? b, InteractionKind kind, PhysicsOperator op)
             {
                 if (a == null || b == null || string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return;
                 int na = EndNumber(a), nb = EndNumber(b);
                 now.Add(na < nb ? (na, nb, kind, op) : (nb, na, kind, op));
             }
 
+            void Differ()
+            {
+                same = false;
+                _said.RemoveRange(said, _said.Count - said);
+                foreach (var (a, b, kind, op) in _said) Enter(a, b, kind, op);
+            }
+
+            void Live(string? a, string? b, InteractionKind kind, PhysicsOperator op)
+            {
+                if (same)
+                {
+                    if (said < _said.Count && _said[said] is var was && ReferenceEquals(was.A, a) && ReferenceEquals(was.B, b) && was.Kind == kind && ReferenceEquals(was.Operator, op))
+                    {
+                        said++;
+                        return;
+                    }
+
+                    Differ();
+                }
+
+                _said.Add((a, b, kind, op));
+                Enter(a, b, kind, op);
+            }
+
             _contactScratch.Clear();
             Scene.CopyContacts(_contactScratch);
-            foreach (var c in _contactScratch) Live(IdOfBody(c.A), IdOfBody(c.B), InteractionKind.Contact, PhysicsOperator.Bodies);
+            SceneBody? lastA = null, lastB = null;
+            foreach (var c in _contactScratch)
+            {
+                if (ReferenceEquals(c.A, lastA) && ReferenceEquals(c.B, lastB) && lastA != null) continue;   // another point of the same pair
+                (lastA, lastB) = (c.A, c.B);
+                Live(IdOfBody(c.A), IdOfBody(c.B), InteractionKind.Contact, PhysicsOperator.Bodies);
+            }
+
             foreach (var k in _resting.Keys) Live(IdOfBody(k.A), IdOfBody(k.B), InteractionKind.Contact, PhysicsOperator.Bodies);
             foreach (var b in Scene.Bodies)   // a blow begun and done inside the step's substeps
                 if (b.PeakImpactForce > 0) Live(IdOfBody(b), IdOfBody(b.PeakImpactWith), InteractionKind.Contact, PhysicsOperator.Bodies);
@@ -231,6 +270,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var (a, b, _) in Couplings()) Live(a, b, InteractionKind.Induction, PhysicsOperator.Induction);
             foreach (var source in _outsideSources)
                 foreach (var e in source()) Live(e.A, e.B, e.Kind, e.Operator);
+
+            if (same)
+            {
+                if (said == _said.Count) return;
+                Differ();
+            }
 
             if (record)
             {

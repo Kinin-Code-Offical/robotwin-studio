@@ -41,11 +41,14 @@ namespace RobotTwin.CoreSim.Sandbox
         private bool RopesOnTheirOwn => _cables.Count > 0 && _terrainRun == null;
 
         /// <summary>
-        /// [uc-serit] The bodies' own team and the ropes', apart from the circuit's (the shared one): together half the cores. On a car of 53
-        /// bodies and 25 wires teams of 4 to 12 and 2 to 6 differed by less than the runs did.
+        /// [uc-serit] The bodies' own team and the ropes', apart from the circuit's (the shared one): a third of the cores each. On a car of 53
+        /// bodies and 25 wires (24 cores, in turns) the bodies' step took the same with 3, 4 and 8, the ropes' a sixth less with 8 than
+        /// with 4 and a third less than with 2: the drive ran at 1.66, 1.77 and 1.54 of real time.
         /// </summary>
-        private static readonly int BodyCores = Math.Max(2, Environment.ProcessorCount / 3);
-        private static readonly int RopeCores = Math.Max(2, Environment.ProcessorCount / 6);
+        private static readonly int LaneCores = Math.Max(2, Environment.ProcessorCount / 3);
+
+        /// <summary>The ropes' team when they alone are beside the circuit.</summary>
+        private static readonly int RopesAloneCores = Math.Max(4, Environment.ProcessorCount / 2);
 
         private bool _flight;                                  // a step has been handed over, and Finish has not met it yet
         private StepLane? _bodiesRun, _ropesRun, _lateRun;     // the threads it is on; none: the caller did it itself, at once
@@ -243,7 +246,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double step = Step;
             HoldRopes();
             Scene.SeeBodies();
-            if (Worth(ref _ropesApart, Math.Min(_ropesWork, _meanwhile))) _ropesRun = Apart(BodyCores + RopeCores, () => _besideTicks = RopesAhead(_cables, step));
+            if (Worth(ref _ropesApart, Math.Min(_ropesWork, _meanwhile))) _ropesRun = Apart(RopesAloneCores, () => _besideTicks = RopesAhead(_cables, step));
             else _besideTicks = RopesAhead(_cables, step);
             _flight = true;
             _handedOver = Stopwatch.GetTimestamp();
@@ -276,12 +279,12 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 bool some = _ropesBeside.Count > 0, late = _ropesAfter.Count > 0;
                 bool ropesApart = some && Worth(ref _ropesApart, Math.Min(_ropesWork, _bodiesWork + _meanwhile));
-                var ropes = ropesApart ? _ropesRun = Apart(RopeCores, () => _besideTicks = RopesAhead(_ropesBeside, step)) : null;
+                var ropes = ropesApart ? _ropesRun = Apart(LaneCores, () => _besideTicks = RopesAhead(_ropesBeside, step)) : null;
                 bool mine = some && !ropesApart;
                 if (mine && late) _besideTicks = RopesAhead(_ropesBeside, step);   // before the later ones renew the view these read
                 bool bodiesApart = Worth(ref _bodiesApart, Math.Min(_bodiesWork + _lateWork, _meanwhile + (mine ? _ropesWork : 0)));
                 if (bodiesApart)
-                    _bodiesRun = Apart(BodyCores, () =>
+                    _bodiesRun = Apart(LaneCores, () =>
                     {
                         StepBodies(step);
                         if (!late) return;
@@ -296,7 +299,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         // the bodies stand, and these wires read a view of them: beside whatever the caller goes on with
                         ropes?.Join();
-                        if (Worth(ref _lateApart, Math.Min(_lateWork, _meanwhile))) _lateRun = Apart(RopeCores, () => LateRopes(step));
+                        if (Worth(ref _lateApart, Math.Min(_lateWork, _meanwhile))) _lateRun = Apart(LaneCores, () => LateRopes(step));
                         else LateRopes(step);
                     }
                 }

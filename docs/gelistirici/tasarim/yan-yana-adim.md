@@ -328,3 +328,47 @@ Başka işlerle meşgul makinede aynı sürüş 0,79–0,85 yerine 0,96–0,99, 
 aynı (gürültü içinde); servo kol ×1,43, toprak alanı ×1,55, kapalı gezgin ×1,21. Sırayla koşuya uzaklık 1,5 s
 sonunda arabada 0,39 mm, planörde 0,22 mm, servo kolda 0,13 mm, çizgi izleyende 0,03 mm, kalanlarda 0,01 mm'nin altında.
 Kaotik dünyalar (pervanesi bir engele çarpan su altı aracı) sırayla koşarken bir nanometrelik itmeyle de aynı ölçüde ayrılıyor.
+
+## Üç şeritten sonra sürüşün kalan maliyeti (24 Aralık 2026)
+
+Arabanın bir saniyesi, şeritlerin zaman çizelgesiyle (1000 adım/s, sürücü yüksek öncelikte, ms):
+
+| | Duvar | Gövdeler | Halatlar | Devre + yazılım | Sırayla kalan |
+|---|---|---|---|---|---|
+| Tam gaz | ~530 | 415–425 | ~220 | ~220 | 90–150 |
+| Yarım gaz, dönüş | ~465 (önce ~550) | ~325 | ~225 | ~320 (önce ~440) | ~90 |
+| Duran | ~390 | 205–235 | ~185 | ~215 | ~65 |
+
+**Darbe payı ayağın kendisinden okunur ([darbe-payi]).** Ortalamalı sürücü girişindeki PWM'in kenarlarını 2 ms'lik süzgeçten
+geçiriyordu: 1 kHz'de pay her darbede beslemenin onda biri kadar inip çıkıyor, motorun akımı da onunla. Bu salınım ne ortalamanın
+(ortalamada darbe yoktur) ne gerçeğin; devre de onu izlemek için adımını kısaltıyor ve geri alıyordu. Pay artık girişi süren
+ayağın görev oranı × yüksekken okunan + kalanı × alçakken okunan (`AveragedPwmDriver.ShareHigh`; ayak, 1 kΩ'a kadar seri
+dirençlerin ardından da bulunur: `DigitalPin.Driving`). Girişi başka bir şey sürüyorsa süzgeç eskisi gibi çalışır.
+
+| Araba, devrenin adımı (1/s) | Önce | Sonra |
+|---|---|---|
+| Tam gaz | 11 633 | 11 633 |
+| Yarım gaz | 30 575 | 19 592 |
+| Çeyrek gaz | 36 416 | 19 664 |
+
+Geri alınan adım 6343 ve 7723'ten sıfıra indi. Tutuk rotorda (4 Ω, 1 mH) akımın salınımı %2,5–6,3'ten %0,03'ün altına.
+
+**Sırayla kalan kısım ([seri-kisim]).** Etkileşim çizgesi adımın bağlarını bir öncekiyle söz sözüne aynıysa yeniden kümelemez
+(11–12 → 4 µs); enerji defteri, elindeki aynı ad nesnesinin yerini hatırlar ve metni her kayıtta özetlemez; kaynaklar bir kez
+ayrılır (8 → 2,5 µs); telin manyetik alanında, birbirine değse bile eşiğin altında kalacak çiftin yeri hesaplanmaz. Sonuç aynıdır:
+49 hazır dünyada enerji defteri, çizge, bağlar ve parça duruşları önceki kodla harf harf aynı.
+
+**Çekirdekler.** Halatların takımı 4 yerine 8 çekirdekle altıda bir, 2'ye göre üçte bir kısalıyor; gövdelerin takımı 3, 4 ve 8'de
+aynı. İkisine de çekirdeklerin üçte biri verilir (`LaneCores`), halatlar devrenin yanında yalnızsa yarısı.
+
+| Araba (sırayla üçer tur, aynı anda ölçülen üç yapı) | Önce | Sonra |
+|---|---|---|
+| Üç şerit (gerçek zamanın katı) | 1,89 | 2,15 |
+| Halatlar yanında | 1,03 | 1,15 |
+| Sırayla | 0,79 | 0,89 |
+
+**Sıradaki en uzun şerit gövdelerin kendi çözücüsü.** Devre tarafında kalan fikir: her PWM kenarı bütün devrenin adımını yeniden
+başlatıyor (0,5, 1,9, 7,4, 30 µs). Hiçbir bobin, kapasite ya da motor durumunun fark etmediği bir kenar adımı baştan başlatmayabilir;
+yarım gazda ~20 bin adım ~12 bine iner. Üç şeritli arabada duvar süresini değiştirmez (gövdeler daha uzun), sırayla koşan
+işlerde ve çok motorlu dünyalarda değer. Bir de: kayıt, sanal IMU ve ROS bağı açıkken adımlar sırayla atılıyor; onlar her
+dilimde değil gövdelerin adımı bitince örneklerse şeritler onlarla da çalışır (gövdeler zaten yalnız o anda değişiyor).

@@ -44,8 +44,13 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly double[,] _flow = new double[Count, Count];
         // [defter-anahtar] a site's bookings by its name and its two accounts. The key was a text put together at every booking
         // (the name and the accounts' names): a car of 364 joints made 13 KB of them a step.
-        private readonly Dictionary<(string Site, EnergyAccount From, EnergyAccount To), double> _sites =
-            new Dictionary<(string, EnergyAccount, EnergyAccount), double>(SiteKeys.Instance);
+        private readonly Dictionary<(string Site, EnergyAccount From, EnergyAccount To), int> _sites =
+            new Dictionary<(string, EnergyAccount, EnergyAccount), int>(SiteKeys.Instance);
+        private double[] _joules = new double[64];   // by the sites' numbers, in the order they first booked
+
+        // [seri-kisim] where a site's name as it is handed in (the same text object at every booking) has its number: hashing the names
+        // themselves, a car's 150 bookings a step took 8 µs
+        private readonly (string? Site, int Accounts, int At)[] _near = new (string?, int, int)[256];
 
         private sealed class SiteKeys : IEqualityComparer<(string Site, EnergyAccount From, EnergyAccount To)>
         {
@@ -69,7 +74,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Books <paramref name="joules"/> moved from one account to another by <paramref name="site"/> (a negative amount the other way).</summary>
         public void Book(EnergyAccount from, EnergyAccount to, double joules, string site)
         {
-            if (joules == 0 || !double.IsFinite(joules) || from == to || Muted.Contains(site)) return;
+            if (joules == 0 || !double.IsFinite(joules) || from == to || Muted.Count > 0 && Muted.Contains(site)) return;
             if (joules < 0)
             {
                 (from, to) = (to, from);
@@ -77,8 +82,23 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             _flow[(int)from, (int)to] += joules;
-            var key = (site, from, to);
-            _sites[key] = _sites.TryGetValue(key, out double s) ? s + joules : joules;
+            int accounts = (int)from * Count + (int)to;
+            ref var near = ref _near[unchecked((uint)(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(site) * 31 + accounts)) % (uint)_near.Length];
+            if (!ReferenceEquals(near.Site, site) || near.Accounts != accounts)
+            {
+                var key = (site, from, to);
+                if (!_sites.TryGetValue(key, out int at))
+                {
+                    at = _sites.Count;
+                    _sites[key] = at;
+                    if (at == _joules.Length) Array.Resize(ref _joules, 2 * at);
+                    _joules[at] = 0;
+                }
+
+                near = (site, accounts, at);
+            }
+
+            _joules[near.At] += joules;
         }
 
         /// <summary>What has moved from one account to another so far (J).</summary>
@@ -110,7 +130,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     string site = kv.Key.Site;
                     int bar = site.IndexOf('|');   // (a name is given to its first bar, as when the key was one text)
-                    list.Add((bar >= 0 ? site.Substring(0, bar) : site, kv.Key.From, kv.Key.To, kv.Value));
+                    list.Add((bar >= 0 ? site.Substring(0, bar) : site, kv.Key.From, kv.Key.To, _joules[kv.Value]));
                 }
 
                 list.Sort((a, b) => b.Item4.CompareTo(a.Item4));
@@ -158,6 +178,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             Array.Clear(_flow, 0, _flow.Length);
             _sites.Clear();
+            Array.Clear(_near, 0, _near.Length);
             _start = new double[Count];
             _started = false;
         }

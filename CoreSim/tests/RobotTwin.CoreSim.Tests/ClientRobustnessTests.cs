@@ -594,6 +594,7 @@ namespace RobotTwin.CoreSim.Tests
             var link = s.Runner!.HilLinks[0];
             var w = Stopwatch.StartNew();
             for (int k = 0; k < 200; k++) s.Runner.Step(0.001);
+            while (kind == "never stops" && link.FramesIn <= 5000 && w.Elapsed.TotalSeconds < 25) s.Runner.Step(0.001);   // on a busy machine the steps are over before the flood begins
 
             Assert.True(w.Elapsed.TotalSeconds < 25, "the steps took " + w.Elapsed.TotalSeconds.ToString("0.0") + " s");
             Assert.Equal(kind == "closes", link.Failure != null);

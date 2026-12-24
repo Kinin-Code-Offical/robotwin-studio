@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Driving at part throttle costs less.** The circuit of a machine whose motors are driven by PWM takes a third to a half fewer steps, and who touches whom and what the sources give is booked in under half the time between two steps, with the same results. A driven car with 25 cables runs at 2.15 times real time without a window, where it ran at 1.9.
 - **Cables cost less while a machine drives.** The solid's faces and the panel's triangles near a piece of cable are kept while it hardly moves, and a cable that did not swing in one start, turn or stop is not let go in the next. A driven car with 25 cables, against the build before at the same time: 300 → 235 ms of computing in a second of driving. Tests: `CableRestTests`.
 - **The wheel and the camera's button do not wait for a long step.** Nearing the World's view and taking hold of it to turn or pan it had stood still until the step under way was over; they act at once now, also while a heavy world runs.
 - **The DRV8833 heats up as a real one does:** its four outputs are one die, its switches' resistance grows with the temperature, and its board carries 1.5 A in each motor for about a minute and 1.2–1.3 A for good, as a maker of such boards measured.
