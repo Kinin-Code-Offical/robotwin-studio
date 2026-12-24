@@ -33,6 +33,8 @@ namespace RobotWin.Studio
         protected override void OnExit(ExitEventArgs e)
         {
             Shell.Backups.EndSession();   // [backup] a normal exit
+            Render.GpuRenderer.ReleaseAll();   // [cikis-karti] or the graphics driver keeps the process for 15 to 20 s
+            Render.GpuComputeDevice.ReleaseAll();
             base.OnExit(e);
         }
 

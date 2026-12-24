@@ -333,11 +333,50 @@ namespace RobotWin.Studio.Render
                 Width = Height = 0;
             }
 
-            public void Dispose() => Release();
+            public void Dispose()
+            {
+                Release();
+                _r._targets.Remove(this);
+            }
         }
 
+        private readonly HashSet<Target> _targets = new HashSet<Target>();   // the UI thread's
+
         /// <summary>A new place for a view to draw into.</summary>
-        public Target CreateTarget() => new Target(this);
+        public Target CreateTarget()
+        {
+            var target = new Target(this);
+            _targets.Add(target);
+            return target;
+        }
+
+        // ================================================================ [cikis-karti] the end
+
+        private static readonly List<GpuRenderer> Living = new List<GpuRenderer>();   // the UI thread's
+        private bool _disposed;
+
+        /// <summary>[cikis-karti] What still held the last renderer's Direct3D 11 device when it was let go (0: nothing).</summary>
+        internal static int LeftOnDevice { get; private set; }
+
+        /// <summary>
+        /// [cikis-karti] Lets every renderer's device go, as the program ends. A graphics card's driver kept a process that ended with
+        /// its device open for 15 to 20 s: out of sight, but its files in use for all that time.
+        /// </summary>
+        public static void ReleaseAll()
+        {
+            _shared1 = null;
+            foreach (var r in Living.ToArray())
+            {
+                try
+                {
+                    r.Dispose();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // a device already lost: the process ends without it
+                }
+            }
+        }
 
         // ================================================================ [per-render] the render thread
 
@@ -601,6 +640,7 @@ namespace RobotWin.Studio.Render
             }
 
             _samples = SupportedSamples(_wantSamples);
+            Living.Add(this);
         }
 
         /// <summary>[quality] The profile's numbers ("low", "medium", "high"; anything else is high).</summary>
@@ -2191,6 +2231,9 @@ namespace RobotWin.Studio.Render
 
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
+            Living.Remove(this);
             if (_thread != null)
             {
                 // [per-render] the render thread finishes its frame and ends
@@ -2199,6 +2242,7 @@ namespace RobotWin.Studio.Render
                 _thread.Join(2000);
             }
 
+            foreach (var target in _targets.ToArray()) target.Dispose();
             foreach (var gm in _meshes.Values)
             {
                 gm.Vertices?.Dispose();
@@ -2251,11 +2295,22 @@ namespace RobotWin.Studio.Render
             _frameCb.Dispose();
             _layout.Dispose();
             _ps.Dispose();
+            _psAo.Dispose();
+            _psOit.Dispose();
+            _psOitComposite.Dispose();
+            _oitBlend.Dispose();
+            _noCull.Dispose();
+            _linearClamp.Dispose();
+            _vsFull.Dispose();
             _vsDepth.Dispose();
             _vs.Dispose();
             _d9?.Dispose();
             _d3d9?.Dispose();
+            _ctx.ClearState();
+            _ctx.Flush();
             _ctx.Dispose();
+            Marshal.AddRef(_device.NativePointer);
+            LeftOnDevice = Marshal.Release(_device.NativePointer) - 1;
             _device.Dispose();
         }
     }

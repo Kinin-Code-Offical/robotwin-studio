@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The app ends at once.** With the 3D views drawn on the graphics card the program's process stayed for another 15 to 20 seconds after its window had closed, held by the card's driver, and kept its files in use meanwhile. Test: `--render-test` [cikis-karti]
 - **A liquid's surface pulls as hard as it does, and no harder.** The surface tension of every liquid was 5.7 % too high and a wall's pull on it 2.7 % too weak: a puddle on PLA stood 6 to 7 % too deep and a drop swung too fast. Puddles are within 3 % of Young and Laplace now, the edge of a drying one within 15 %. Test: `SurfaceTensionValidationTests` [sivi-gerilim]
 - **A render's liquid does not depend on which thread was first.** What more walls than a particle has room for push on it was added up in the order the threads came. Test: `SpilledPushesAddUpTheSameWhicheverCameFirst` [tasan-sira]
 - **UA_READ and UA_WRITE always show BUSY.** An answer that came back within the scan that asked went straight to DONE, so a program waiting for BUSY to fall waited for ever, on a busy computer now and then.

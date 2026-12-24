@@ -121,7 +121,10 @@ void Saxpy(uint3 id : SV_DispatchThreadID) { if (id.x < N) Y[id.x] = A * X[id.x]
                 {
                     DrawChecks(renderer, Check);
                     GroundChecks(renderer, Check);   // [sonsuz-taban] Render/RenderSelfTest.Ground.cs
+                    renderer.CreateTarget().Resize(64, 64);   // a view's own, left with it
                 }
+
+                Check("aygıt bırakıldı", GpuRenderer.LeftOnDevice == 0, $"{GpuRenderer.LeftOnDevice} şey aygıtı tutuyor");   // [cikis-karti]
             }
 
             ThreadChecks(Check);   // [per-render]

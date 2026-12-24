@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using RobotTwin.CoreSim.Compute;
 using Vortice.D3DCompiler;
@@ -25,6 +26,46 @@ namespace RobotWin.Studio.Render
         private int _stagingSize;
         private bool _disposed;
 
+        // [cikis-karti] what was made on it goes with it, and it does not go while a solver's thread uses it
+        private readonly object _gate = new object();
+        private readonly HashSet<IDisposable> _made = new HashSet<IDisposable>();
+        private static readonly List<GpuComputeDevice> Living = new List<GpuComputeDevice>();
+
+        /// <summary>[cikis-karti] Lets every device go, as the program ends (see <see cref="GpuRenderer.ReleaseAll"/>).</summary>
+        public static void ReleaseAll()
+        {
+            GpuComputeDevice[] all;
+            lock (Living) all = Living.ToArray();
+            foreach (var d in all)
+            {
+                try
+                {
+                    d.Dispose();
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // a device already lost: the process ends without it
+                }
+            }
+        }
+
+        private void Alive()
+        {
+            if (_disposed) throw new GpuException("the GPU's device was let go");
+        }
+
+        private T Made<T>(T thing) where T : IDisposable
+        {
+            _made.Add(thing);
+            return thing;
+        }
+
+        private void LetGo(IDisposable thing, Action free)
+        {
+            lock (_gate)
+                if (_made.Remove(thing)) free();
+        }
+
         public string Name { get; }
 
         private GpuComputeDevice(ID3D11Device device, ID3D11DeviceContext ctx, string name)
@@ -32,6 +73,7 @@ namespace RobotWin.Studio.Render
             _device = device;
             _ctx = ctx;
             Name = name;
+            lock (Living) Living.Add(this);
         }
 
         /// <summary>[per-gpu] The setting's text ("auto", "cpu", "gpu") as the core's preference.</summary>
@@ -65,12 +107,13 @@ namespace RobotWin.Studio.Render
         public IGpuBuffer CreateBuffer(int count, int stride)
         {
             if (count <= 0 || stride <= 0 || stride % 4 != 0) throw new GpuException($"a buffer of {count} × {stride} bytes");
-            try
+            lock (_gate) try
             {
+                Alive();
                 var buffer = _device.CreateBuffer((uint)((long)count * stride), BindFlags.UnorderedAccess | BindFlags.ShaderResource, ResourceUsage.Default,
                     CpuAccessFlags.None, ResourceOptionFlags.BufferStructured, (uint)stride);
                 var view = _device.CreateUnorderedAccessView(buffer, null);
-                return new Buffer(buffer, view, count, stride);
+                return Made(new Buffer(this, buffer, view, count, stride));
             }
             catch (Exception ex) when (ex is not GpuException)
             {
@@ -82,13 +125,13 @@ namespace RobotWin.Studio.Render
         {
             try
             {
-                if (Compiled.TryGetValue((source, entry), out var known)) return new Kernel(_device.CreateComputeShader(known), entry);
+                if (Compiled.TryGetValue((source, entry), out var known)) return Shader(known, entry);
                 string? file = KernelCache.PathOf(source, entry, "cs_5_0 " + ShaderFlags.OptimizationLevel3);
                 if (KernelCache.Read(file) is { } kept)
                 {
                     try
                     {
-                        var made = new Kernel(_device.CreateComputeShader(kept), entry);
+                        var made = Shader(kept, entry);
                         Compiled[(source, entry)] = kept;
                         return made;
                     }
@@ -99,7 +142,7 @@ namespace RobotWin.Studio.Render
                 }
 
                 var code = Compiler.Compile(source, entry, "kernel", "cs_5_0", ShaderFlags.OptimizationLevel3, EffectFlags.None).ToArray();
-                var kernel = new Kernel(_device.CreateComputeShader(code), entry);
+                var kernel = Shader(code, entry);
                 Compiled[(source, entry)] = code;
                 KernelCache.Write(file, code);
                 return kernel;
@@ -110,30 +153,43 @@ namespace RobotWin.Studio.Render
             }
         }
 
+        private Kernel Shader(byte[] code, string entry)
+        {
+            lock (_gate)
+            {
+                Alive();
+                return Made(new Kernel(this, _device.CreateComputeShader(code), entry));
+            }
+        }
+
         public void Dispatch(IGpuKernel kernel, int groupsX, int groupsY, int groupsZ, ReadOnlySpan<byte> constants, params IGpuBuffer[] buffers)
         {
-            var views = new ID3D11UnorderedAccessView[buffers.Length];
-            for (int i = 0; i < buffers.Length; i++) views[i] = ((Buffer)buffers[i]).View;
-            _ctx.CSSetShader(((Kernel)kernel).Shader);
-            if (constants.Length > 0)
+            lock (_gate)
             {
-                int size = (constants.Length + 15) / 16 * 16;
-                if (!_constants.TryGetValue(size, out var cb))
+                Alive();
+                var views = new ID3D11UnorderedAccessView[buffers.Length];
+                for (int i = 0; i < buffers.Length; i++) views[i] = ((Buffer)buffers[i]).View;
+                _ctx.CSSetShader(((Kernel)kernel).Shader);
+                if (constants.Length > 0)
                 {
-                    cb = _device.CreateBuffer((uint)size, BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
-                    _constants[size] = cb;
+                    int size = (constants.Length + 15) / 16 * 16;
+                    if (!_constants.TryGetValue(size, out var cb))
+                    {
+                        cb = _device.CreateBuffer((uint)size, BindFlags.ConstantBuffer, ResourceUsage.Default, CpuAccessFlags.None, ResourceOptionFlags.None, 0);
+                        _constants[size] = cb;
+                    }
+
+                    var padded = new byte[size];
+                    constants.CopyTo(padded);
+                    _ctx.UpdateSubresource(padded, cb);
+                    _ctx.CSSetConstantBuffer(0, cb);
                 }
 
-                var padded = new byte[size];
-                constants.CopyTo(padded);
-                _ctx.UpdateSubresource(padded, cb);
-                _ctx.CSSetConstantBuffer(0, cb);
+                _ctx.CSSetUnorderedAccessViews(0, views);
+                _ctx.Dispatch((uint)groupsX, (uint)groupsY, (uint)groupsZ);
+                // unbound, so a buffer can be read back or bound elsewhere
+                _ctx.CSSetUnorderedAccessViews(0, new ID3D11UnorderedAccessView[views.Length]);
             }
-
-            _ctx.CSSetUnorderedAccessViews(0, views);
-            _ctx.Dispatch((uint)groupsX, (uint)groupsY, (uint)groupsZ);
-            // unbound, so a buffer can be read back or bound elsewhere
-            _ctx.CSSetUnorderedAccessViews(0, new ID3D11UnorderedAccessView[views.Length]);
         }
 
         public void Upload<T>(IGpuBuffer buffer, ReadOnlySpan<T> data, int start = 0) where T : unmanaged
@@ -143,12 +199,16 @@ namespace RobotWin.Studio.Render
             long at = (long)start * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
             if (start < 0 || at + bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data than the buffer holds");
             if (bytes.Length == 0) return;
-            unsafe
+            lock (_gate)
             {
-                fixed (byte* p = bytes)
+                Alive();
+                unsafe
                 {
-                    var box = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
-                    _ctx.UpdateSubresource(b.Resource, 0, box, (IntPtr)p, 0, 0);
+                    fixed (byte* p = bytes)
+                    {
+                        var box = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
+                        _ctx.UpdateSubresource(b.Resource, 0, box, (IntPtr)p, 0, 0);
+                    }
                 }
             }
         }
@@ -160,54 +220,67 @@ namespace RobotWin.Studio.Render
             long at = (long)start * System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
             if (start < 0 || at + bytes.Length > (long)b.Count * b.Stride) throw new GpuException("more data asked than the buffer holds");
             if (bytes.Length == 0) return;
-            try
+            lock (_gate)
             {
-                if (_staging == null || _stagingSize < bytes.Length)
-                {
-                    _staging?.Dispose();
-                    _stagingSize = Math.Max(bytes.Length, _stagingSize + _stagingSize / 2);
-                    _staging = _device.CreateBuffer((uint)_stagingSize, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read, ResourceOptionFlags.None, 0);
-                }
-
-                var region = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
-                _ctx.CopySubresourceRegion(_staging, 0, 0, 0, 0, b.Resource, 0, region);
-                var map = _ctx.Map(_staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                Alive();
                 try
                 {
-                    unsafe
+                    if (_staging == null || _stagingSize < bytes.Length)
                     {
-                        new ReadOnlySpan<byte>((void*)map.DataPointer, bytes.Length).CopyTo(bytes);
+                        _staging?.Dispose();
+                        _stagingSize = Math.Max(bytes.Length, _stagingSize + _stagingSize / 2);
+                        _staging = _device.CreateBuffer((uint)_stagingSize, BindFlags.None, ResourceUsage.Staging, CpuAccessFlags.Read, ResourceOptionFlags.None, 0);
+                    }
+
+                    var region = new Vortice.Mathematics.Box((int)at, 0, 0, (int)at + bytes.Length, 1, 1);
+                    _ctx.CopySubresourceRegion(_staging, 0, 0, 0, 0, b.Resource, 0, region);
+                    var map = _ctx.Map(_staging, 0, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
+                    try
+                    {
+                        unsafe
+                        {
+                            new ReadOnlySpan<byte>((void*)map.DataPointer, bytes.Length).CopyTo(bytes);
+                        }
+                    }
+                    finally
+                    {
+                        _ctx.Unmap(_staging, 0);
                     }
                 }
-                finally
+                catch (Exception ex) when (ex is not GpuException)
                 {
-                    _ctx.Unmap(_staging, 0);
+                    // the device was lost (a driver reset, the card removed): what it held is gone
+                    throw new GpuException("the GPU stopped: " + ex.Message, ex);
                 }
-            }
-            catch (Exception ex) when (ex is not GpuException)
-            {
-                // the device was lost (a driver reset, the card removed): what it held is gone
-                throw new GpuException("the GPU stopped: " + ex.Message, ex);
             }
         }
 
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
-            foreach (var cb in _constants.Values) cb.Dispose();
-            _constants.Clear();
-            _staging?.Dispose();
-            _staging = null;
-            _ctx.ClearState();
-            _ctx.Dispose();
-            _device.Dispose();
+            lock (Living) Living.Remove(this);
+            lock (_gate)
+            {
+                if (_disposed) return;
+                foreach (var thing in _made.ToArray()) thing.Dispose();
+                _disposed = true;
+                foreach (var cb in _constants.Values) cb.Dispose();
+                _constants.Clear();
+                _staging?.Dispose();
+                _staging = null;
+                _ctx.ClearState();
+                _ctx.Flush();
+                _ctx.Dispose();
+                _device.Dispose();
+            }
         }
 
         private sealed class Buffer : IGpuBuffer
         {
-            public Buffer(ID3D11Buffer resource, ID3D11UnorderedAccessView view, int count, int stride)
+            private readonly GpuComputeDevice _on;
+
+            public Buffer(GpuComputeDevice on, ID3D11Buffer resource, ID3D11UnorderedAccessView view, int count, int stride)
             {
+                _on = on;
                 Resource = resource;
                 View = view;
                 Count = count;
@@ -219,17 +292,20 @@ namespace RobotWin.Studio.Render
             public int Count { get; }
             public int Stride { get; }
 
-            public void Dispose()
+            public void Dispose() => _on.LetGo(this, () =>
             {
                 View.Dispose();
                 Resource.Dispose();
-            }
+            });
         }
 
         private sealed class Kernel : IGpuKernel
         {
-            public Kernel(ID3D11ComputeShader shader, string entry)
+            private readonly GpuComputeDevice _on;
+
+            public Kernel(GpuComputeDevice on, ID3D11ComputeShader shader, string entry)
             {
+                _on = on;
                 Shader = shader;
                 Entry = entry;
             }
@@ -237,7 +313,7 @@ namespace RobotWin.Studio.Render
             public ID3D11ComputeShader Shader { get; }
             public string Entry { get; }
 
-            public void Dispose() => Shader.Dispose();
+            public void Dispose() => _on.LetGo(this, Shader.Dispose);
         }
     }
 }
