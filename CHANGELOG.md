@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The DRV8833 heats up as a real one does:** its four outputs are one die, its switches' resistance grows with the temperature, and its board carries 1.5 A in each motor for about a minute and 1.2–1.3 A for good, as a maker of such boards measured.
+
 ### Fixed
 
 - **A run file from somebody else cannot run code.** A `.rwstate` file names the types and methods the run is put back together from, and a file made by hand had any method it named called when it was opened. The file is now signed with a key of the user's own, and the state of a file that somebody else wrote, or that was changed since, is not read (`checkpoint_foreign`); `replay: true` makes its calls again, without the ones that would connect to a port or an address (`left_out`). Test: `CheckpointSafetyTests`.
