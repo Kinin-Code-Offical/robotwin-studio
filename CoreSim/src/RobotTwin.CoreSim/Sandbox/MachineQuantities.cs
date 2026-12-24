@@ -9,7 +9,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// API (<c>machine.list</c>, <c>machine.get</c>, observe <c>machine:&lt;object&gt;</c>). Pneumatic and hydraulic cylinders
     /// (position, speed, chamber pressures, force, air or oil flow, valve), compressors and hydraulic units (pressure, pump and
     /// relief flow, motor, oil temperature), grippers and vacuum cups, conveyors, light curtains (and each beam's reach),
-    /// photoelectric sensors, limit switches, PLCs (step, scan time), robot arms (axis angles, controller state), emergency stops, safety relays, pressure vessels and wings.
+    /// photoelectric sensors, limit switches, PLCs (step, scan time), robot arms (axis angles, controller state), emergency stops, safety relays, pressure vessels, wings,
+    /// propellers, fans, pumps, magnets and the tubes that brake them.
     /// Pressures are gauge, in bar.
     /// </summary>
     public static class MachineQuantities
@@ -106,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(t.Object, "cmd", "komut", "", () => B(t.Command));
                 if (t.IsVacuum)
                 {
-                    Add(t.Object, "vac", "vakum", "kPa", () => t.Pressure / 1e3);
+                    Add(t.Object, "vac", "vakum", "kPa", () => t.Pressure);
                     Add(t.Object, "fhold", "tutma kuvveti", "N", () => t.HoldForce);
                 }
             }
@@ -162,7 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int i = 0; i < arm.Model.Dof; i++)
                 {
                     int axis = i;
-                    Add(arm.Object, "q" + (i + 1), $"eksen {i + 1}", "rad", () => arm.Measured[axis]);
+                    Add(arm.Object, "q" + (i + 1), $"eksen {i + 1}", arm.Model.Joints[i].IsPrismatic ? "m" : "rad", () => arm.Measured[axis]);
                 }
 
                 Add(arm.Object, "state", "kontrolör durumu", "", () => (int)arm.Controller.State);   // [hucre-model] ArmState
@@ -196,6 +197,46 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(o, "force", "aerodinamik kuvvet", "N", () => ph.WingLoads(id)?.Force.Length ?? 0);
                 Add(o, "stall", "perdövites payı", "", () => ph.WingLoads(id)?.StalledFraction ?? 0);
                 Add(o, "deflection", "kumanda yüzeyi", "°", () => ph.WingDeflection(id));
+            }
+
+            // [makine-okuma] what else the world works out for a part (Sandbox/WorldPhysics.Readouts.cs)
+            foreach (string id in ph.PropellerObjectIds)
+            {
+                if (world.Find(id) is not { } o) continue;
+                Add(o, "rpm", "devir", "rpm", () => ph.PropReadout(id)?.Rpm ?? 0);
+                Add(o, "thrust", "itki", "N", () => ph.PropReadout(id)?.Thrust ?? 0);
+                Add(o, "torque", "pervane torku", "N·m", () => ph.PropReadout(id)?.Torque ?? 0);
+                Add(o, "power", "mil gücü", "W", () => ph.PropReadout(id)?.Power ?? 0);
+            }
+
+            foreach (string id in ph.FanObjectIds)
+            {
+                if (world.Find(id) is not { } o) continue;
+                Add(o, "rpm", "devir", "rpm", () => ph.FanReadout(id)?.Rpm ?? 0);
+                Add(o, "air", "hava debisi", "m³/h", () => ph.FanReadout(id)?.Airflow ?? 0);
+                Add(o, "thrust", "itki", "N", () => ph.FanReadout(id)?.Thrust ?? 0);
+            }
+
+            foreach (string id in ph.PumpObjectIds)
+            {
+                if (world.Find(id) is not { } o) continue;
+                Add(o, "q", "debi", "L/dk", () => ph.PumpReadout(id)?.Flow ?? 0);
+                Add(o, "head", "basma yüksekliği", "m", () => ph.PumpReadout(id)?.Head ?? 0);
+                Add(o, "given", "verilen sıvı", "L", () => ph.PumpReadout(id)?.Delivered ?? 0);
+            }
+
+            foreach (string id in ph.MagnetObjectIds)
+            {
+                if (world.Find(id) is not { } o) continue;
+                Add(o, "pull", "mıknatıs çekimi", "N", () => ph.MagneticPull(id)?.Pull ?? 0);
+                Add(o, "gap", "çekilen parçaya aralık", "m", () => ph.MagneticPull(id)?.Gap ?? 0);
+            }
+
+            foreach (string id in ph.EddyTubeObjectIds)
+            {
+                if (world.Find(id) is not { } o) continue;
+                Add(o, "brake", "girdap akımı frenlemesi", "N", () => ph.EddyState(id)?.Force ?? 0);
+                Add(o, "heat", "girdap akımı ısısı", "W", () => ph.EddyState(id)?.Heat ?? 0);
             }
 
             return list;

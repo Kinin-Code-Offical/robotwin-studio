@@ -313,8 +313,8 @@ The same quantities a render records for the world's machines (its *Machines* ch
 
 | Method | Params | Result |
 |---|---|---|
-| `machine.list` | – | `[{id, name, part, quantities: [{key, label, unit}]}]` — pneumatic and hydraulic cylinders, compressors, hydraulic units, grippers and vacuum cups, conveyors, light curtains (with each beam's reach), photoelectric sensors, limit switches, PLCs, robot arms, pressure vessels, wings |
-| `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m, within its stroke), `over` (m past an end stop, 0 within the stroke), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad) |
+| `machine.list` | – | `[{id, name, part, quantities: [{key, label, unit}]}]` — pneumatic and hydraulic cylinders, compressors, hydraulic units, grippers and vacuum cups, conveyors, light curtains (with each beam's reach), photoelectric sensors, limit switches, PLCs, robot arms, pressure vessels, wings, propellers, fans, pumps, magnets and the conductive tubes that brake them |
+| `machine.get` | `id` (id or name) | `{key: value}` now: e.g. a hydraulic cylinder's `x` (m, within its stroke), `over` (m past an end stop, 0 within the stroke), `v` (m/s), `pa`, `pb` (bar gauge), `f` (N), `q` (L/min), `spool`; a hydraulic unit's `p`, `qp`, `qr`, `power`, `oil`, `run`; a vacuum cup's `vac` (kPa under the air), `fhold` (N); a PLC's `run`, `step`, `scan` (µs); an arm's `q1`…`qN` (rad, m for a linear axis); a propeller's `rpm`, `thrust` (N), `torque` (N·m), `power` (W); a fan's `rpm`, `air` (m³/h), `thrust`; a pump's `q` (L/min), `head` (m), `given` (L); a magnet's or a cored coil's `pull` (N, on the part it pulls hardest) and `gap` (m, 0 with nothing in reach); a conductive tube's `brake` (N) and `heat` (W) |
 
 In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=["machine:Silindir"]`.
 

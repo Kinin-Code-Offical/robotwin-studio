@@ -598,7 +598,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("object.get_pose", "{id} → {position, orientation[x,y,z,w], rpy, linear_velocity, angular_velocity, state_time}", p => Pose(ObjectId(J.ReqStr(p, "id"))));
 
             // ---------------------------------------------------------------- machines [api] (Sandbox/MachineQuantities.cs)
-            Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, vessels, blades", p =>
+            Add("machine.list", "→ [{id, name, part, quantities:[{key, label, unit}]}] — cylinders, hydraulic and pneumatic units, grippers, conveyors, light curtains, sensors, PLCs, arms, vessels, blades, propellers, fans, pumps, magnets", p =>
             {
                 var a = new JsonArray();
                 foreach (var g in Machines().GroupBy(q => q.Object))
@@ -610,7 +610,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 return a;
             });
-            Add("machine.get", "{id} → {key: value} — the machine's state now (pressure bar, position m, flow L/min …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
+            Add("machine.get", "{id} → {key: value} — the machine's state now (pressure bar, vacuum kPa, position m, flow L/min, thrust N …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
             // [d9-6] a world's button, switch or emergency stop worked by hand, as a click in the world does (and kept so)
             Add("switch.set", "{id, closed: bool} → {id, closed} — a button, switch or emergency stop of the world (an emergency stop pressed: closed=false)", p =>
             {

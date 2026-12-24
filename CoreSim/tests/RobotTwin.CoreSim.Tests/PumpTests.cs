@@ -85,6 +85,8 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             var r = p.PumpReadout(pump.Id)!.Value;
+            var told = MachineQuantities.Of(p, w).Where(q => q.Object.Id == pump.Id).ToDictionary(q => q.Key, q => q.Read());   // [makine-okuma] what the API reads
+            Assert.Equal((r.Flow, r.Head, r.Delivered), (told["q"], told["head"], told["given"]));
             double left = 0, surface = double.NaN;
             if (water)
             {
