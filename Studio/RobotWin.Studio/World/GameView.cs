@@ -234,6 +234,8 @@ namespace RobotWin.Studio.World
         private readonly Render.GpuHost _gpu;
         private TimeSpan _lastRendering = TimeSpan.MinValue;
 
+        private Action? _frameRead;
+
         private void OnRendering(object? sender, EventArgs e)
         {
             // Once per frame shown; drawn on the GPU after the frame moved everything.
@@ -245,7 +247,7 @@ namespace RobotWin.Studio.World
 
             try
             {
-                using (Simulation.SimThread.Hold()) Frame();   // [perf] reads the run: the simulation thread waits meanwhile
+                Simulation.SimThread.WhenFree(_frameRead ??= Frame);   // [perf] reads the run: the simulation thread waits meanwhile
             }
             finally
             {

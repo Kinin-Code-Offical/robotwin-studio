@@ -62,10 +62,10 @@ namespace RobotWin.Studio.Pages
             };
             Canvas.LeadPlaced += (_, _) => BuildMeterPanel();
             W.Simulation.InstrumentsChanged += (_, _) => UpdateMeterPanel();
-            _diagTimer.Tick += (_, _) =>
+            SimThread.OnTick(_diagTimer, () =>
             {
                 if (W.Simulation.State == SimState.Running && DiagAuto.IsChecked == true && DockShowing(2)) RunDiagnosis();
-            };
+            });
             _diagTimer.Start();
             BuildAcDock();   // [ac] Pages/SchematicPage.Ac.cs
             BuildDcDock();   // [d7-8] Pages/SchematicPage.Dc.cs

@@ -232,3 +232,35 @@ Telin biçimi takılı olduğu parçanın çerçevesinde karşılaştırılıp t
 
 Testler: `SideBySideTests.APublishedWireGoesWithItsPartAsThatIsDrawn` (19 tel, parçaları durdukları yerden 0,68 mm geride
 çiziliyor: parçalarından görülen sapma 0; değişiklik olmadan 685 µm).
+
+## Uzun adım kimseyi bekletmez (24 Aralık 2026, `[kare-beklemez]`)
+
+Simülasyon iş parçacığı kilidi adımların arasında bırakır, tek bir adımın içinde bırakamaz. Ağır bir dünyada (su, çok
+temaslı bir an) bir adım 10–150 ms sürebiliyor; kare, panellerin zamanlayıcıları ve fare o adımın bitmesini bekliyordu.
+
+- **Kare en çok 3 ms bekler** (`SimThread.TryHold`, `CountedGate.TryEnter`). Alamazsa borç yazılır (`SimThread.Owe`): okuma,
+  adım biter bitmez bir kez yapılır (`OwedTurns`, `GiveTurns`), sonraki kare onu gösterir.
+- **Kilitsiz kare de ilerler** (`WorldScene.DrawPublished`). Parçalar, miller, kanatlar, teller, seçimin çerçevesi ve takip
+  kamerası koşunun yayımladığı durumlardan, karenin kendi saatiyle çizilir. Sıcaklık, sıvı, kırılan ve bükülen parçalar son
+  okunduğu gibi, bir adım geriden kalır.
+- **Zamanlayıcılar** `SimThread.OnTick` ile çalışır: kilit yoksa borç yazılır, pencere durmaz.
+- **Kamera sürüklenirken** farenin hareketi kilit istemez (`SimThread.TurnsCamera`): kamerayı zaten kare döndürüyor. Öteki
+  girdiler (tıklama, tuş, tekerlek, parça sürükleme) kilidi eskisi gibi alır.
+
+Ölçüm, makine doluyken (hazır dünya, 8 s; önce → sonra):
+
+| | Bardakta su | Arabayı sürmek |
+|---|---|---|
+| Kare hızı | 120 → 212 | 163 (sonra) |
+| Geç kare | 20 → 2 | 47–52 → 16 |
+| En kötü kare | 27 → 21 ms | 70–194 → 27 ms |
+| Arayüzün kilidi en uzun bekleyişi | 25,9 → 0,0 ms | 0,7 ms (sonra) |
+| Kumandadan harekete | 9,3 → 11,1 ms | 10 ms (sonra) |
+
+Yalnız borçla (yayımlanan durum çizilmeden) su sahnesinde karelerin %43'ü duruyor, kumandadan harekete 23,5 ms geçiyordu;
+yayımlanan durumla %13 ve 11,1 ms. Kalan duran kareler, koşu gerçek zamanın %15'inde yürürken yeni durum gelmeyen anlar.
+
+Sınamalar: `OwedTurnsTests`, öz sınamada `gate-long-step` (400 ms'lik adımlar koşarken kare, kamera ve zamanlayıcı beklemiyor;
+borçlu okuma bir kez, adımın dışında ve kilitle yapılıyor).
+
+Kalan: öteki girdiler. Bunun için motora kilitsiz soru sorulmadığını gösteren bir denetim gerekiyor.

@@ -75,8 +75,14 @@ namespace RobotWin.Studio.Shell
             _lastFrame = now;
             if (now - _windowStart < 500) return;
             _windowStart = now;
-            using var gate = Simulation.SimThread.Hold();   // [perf] the solver costs are read from the running simulation
+            Simulation.SimThread.WhenFree(_figures);   // [perf] the solver costs are read from the running simulation
+        }
 
+        private static readonly Action _figures = Figures;
+
+        /// <summary>The half second's figures, with the simulation held off.</summary>
+        private static void Figures()
+        {
             // Keep about one second of frames.
             double total = 0;
             var recent = _frames.Reverse().TakeWhile(f => (total += f) <= 1000).ToList();

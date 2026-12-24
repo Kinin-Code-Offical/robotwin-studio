@@ -63,6 +63,7 @@ namespace RobotWin.Studio
             CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo("tr-TR");
             DispatcherUnhandledException += OnUnhandled;
             Shell.WindowTitle.Install();   // every window's title bar in the theme's lightness (the render window's stood white)
+            Simulation.SimThread.TurnsCamera = () => System.Windows.Input.Mouse.Captured is World.WorldScene { TurnsCamera: true };   // [kare-beklemez]
             Simulation.SimThread.Install(Dispatcher);   // [perf] the UI thread holds the simulation gate while it handles anything
 
             var args = e.Args;
@@ -931,7 +932,7 @@ namespace RobotWin.Studio
             bool panEvents = Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_PAN") == "event";   // [kamera-akis]
             var panTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };   // a mouse's moves, faster than frames
             panTimer.Tick += (_, _) => window.PanWorldForBench(++panStep % 240 < 120 ? 6 : -6);
-            timer.Tick += (_, _) =>
+            Simulation.SimThread.OnTick(timer, () =>
             {
                 double elapsed = (DateTime.Now - phaseStart).TotalSeconds;
                 switch (phase)
@@ -1077,7 +1078,7 @@ namespace RobotWin.Studio
                         phase = 0;
                         break;
                 }
-            };
+            });
             timer.Start();
         }
 
@@ -1591,6 +1592,83 @@ namespace RobotWin.Studio
             catch (Exception exn)
             {
                 log.AppendLine("menu-gate       EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                failures++;
+            }
+
+            // [kare-beklemez] A simulation in the middle of a long step holds nobody up: a frame goes on without the gate, what it
+            // did not read is read when the step is over, a panel's timer and a camera's drag do not wait either.
+            try
+            {
+                var slow = new Simulation.LongStep(0.4);
+                var camera = Simulation.SimThread.TurnsCamera;
+                Simulation.SimThread.Add(slow);
+                try
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    void Until(Func<bool> done)
+                    {
+                        // drawing's priority: any other work of the window's waits for the gate
+                        while (!done() && clock.Elapsed.TotalSeconds < 20) Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Render);
+                    }
+
+                    Until(() => slow.Steps > 0 && slow.InStep);
+                    double from = clock.Elapsed.TotalMilliseconds;
+                    bool had = Simulation.SimThread.TryHold(true, out var hold);
+                    if (had) hold.Dispose();
+                    double frame = clock.Elapsed.TotalMilliseconds - from;
+
+                    Simulation.SimThread.TurnsCamera = () => true;
+                    from = clock.Elapsed.TotalMilliseconds;
+                    System.Windows.Input.InputManager.Current.ProcessInput(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount)
+                    { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseMoveEvent });
+                    double drag = clock.Elapsed.TotalMilliseconds - from;
+                    Simulation.SimThread.TurnsCamera = camera;
+
+                    int read = 0, inStep = 0, without = 0;
+                    void Read()
+                    {
+                        read++;
+                        if (slow.InStep) inStep++;
+                        if (!System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate)) without++;
+                    }
+
+                    Action owed = Read;
+                    for (int k = 0; k < 3; k++) Simulation.SimThread.Owe(owed, true);
+                    Until(() => read > 0);
+                    int once = read;
+
+                    Until(() => slow.InStep);
+                    var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(5) };
+                    int ticks = 0;
+                    Simulation.SimThread.OnTick(timer, () =>
+                    {
+                        ticks++;
+                        Read();
+                        timer.Stop();
+                    });
+                    timer.Start();
+                    double longest = 0;
+                    while (ticks == 0 && clock.Elapsed.TotalSeconds < 20)
+                    {
+                        from = clock.Elapsed.TotalMilliseconds;
+                        Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Render);
+                        if (ticks == 0) longest = Math.Max(longest, clock.Elapsed.TotalMilliseconds - from);
+                    }
+
+                    // (a busy computer may put this thread off for tens of ms; a step is 400)
+                    bool stepOk = !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
+                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
+                    if (!stepOk) failures++;
+                }
+                finally
+                {
+                    Simulation.SimThread.TurnsCamera = camera;
+                    Simulation.SimThread.Remove(slow);
+                }
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("gate-long-step  EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
                 failures++;
             }
 

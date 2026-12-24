@@ -35,6 +35,12 @@ namespace RobotWin.Studio.Simulation
         /// shown): ending it at every frame made the frame wait a rope's step, and the circuit with it.
         /// </summary>
         void SettleUnderGate(bool reading) => SettleUnderGate();
+
+        /// <summary>
+        /// [kare-beklemez] With <see cref="SimThread.Gate"/> held: <see cref="SettleUnderGate(bool)"/> would have nothing to wait
+        /// for. One that leaves nothing running beside it is always settled.
+        /// </summary>
+        bool SettledFor(bool reading) => true;
     }
 
     /// <summary>
@@ -47,7 +53,7 @@ namespace RobotWin.Studio.Simulation
     /// frame handlers and controls that show a simulation take <see cref="Hold"/> around what they read. So the simulation
     /// runs beside the drawing, and in the idle time between frames.
     /// </summary>
-    internal static class SimThread
+    internal static partial class SimThread
     {
         private static readonly CountedGate Counted = new CountedGate();
 
@@ -131,12 +137,21 @@ namespace RobotWin.Studio.Simulation
 
                 if (Handles(e.Operation)) Busy(ref _operations, -1);
             };
-            InputManager.Current.PreNotifyInput += (_, _) =>
+            InputManager.Current.PreNotifyInput += (_, e) =>
             {
+                if (MovesCamera(e.StagingItem.Input))
+                {
+                    e.StagingItem.SetData(CameraMove, CameraMove);   // [kare-beklemez] (said here for its end too: a handler may end the drag)
+                    return;
+                }
+
                 if (_profiling && _operations + _inputs == 0) _holder = "girdi";
                 Busy(ref _inputs, +1);
             };
-            InputManager.Current.PostNotifyInput += (_, _) => Busy(ref _inputs, -1);
+            InputManager.Current.PostNotifyInput += (_, e) =>
+            {
+                if (e.StagingItem.GetData(CameraMove) == null) Busy(ref _inputs, -1);
+            };
         }
 
         /// <summary>
@@ -189,8 +204,12 @@ namespace RobotWin.Studio.Simulation
             // left both threads on the world at once, and the run ended on a body that was not a number.
             if (op.Priority == DispatcherPriority.Render)
                 return OperationMethod?.GetValue(op) is Delegate click && click.Method.Name == "InvokeClickAfterRender";
-            if (op.Priority != DispatcherPriority.Input || OperationMethod?.GetValue(op) is not Delegate d) return true;
+            if (AsksItself(op)) return false;   // [kare-beklemez] a timer that shows the run's figures
+            if (OperationMethod?.GetValue(op) is not Delegate d) return true;
             var type = d.Method.DeclaringType;
+            // [kare-beklemez] the end of a wait inside the window's own message loop: an empty call that only wakes the loop
+            if (op.Priority == DispatcherPriority.Send && (type == typeof(DispatcherFrame) || type?.DeclaringType == typeof(DispatcherFrame))) return false;
+            if (op.Priority != DispatcherPriority.Input) return true;
             // [per-kilit] a render pass WPF runs at input priority (when it falls behind) is drawing too: its frame handlers
             // take the gate themselves (one held it 376 ms in the production line while the scene built)
             return !(type == typeof(InputManager) && d.Method.Name == "HitTestInvalidatedAsyncCallback"
@@ -230,6 +249,14 @@ namespace RobotWin.Studio.Simulation
 
             long asked = Stopwatch.GetTimestamp();
             Counted.Enter();
+            Entered(reading);
+            long waited = Stopwatch.GetTimestamp() - asked;
+            if (waited > Interlocked.Read(ref _uiLongestWait)) Interlocked.Exchange(ref _uiLongestWait, waited);
+        }
+
+        /// <summary>This thread has just got the gate.</summary>
+        private static void Entered(bool reading)
+        {
             if (_depth++ == 0)
             {
                 _heldFrom = Stopwatch.GetTimestamp();
@@ -242,9 +269,6 @@ namespace RobotWin.Studio.Simulation
                     if (_profiling) Interlocked.Add(ref _uiSettleTicks, Stopwatch.GetTimestamp() - _heldFrom);
                 }
             }
-
-            long waited = Stopwatch.GetTimestamp() - asked;
-            if (waited > Interlocked.Read(ref _uiLongestWait)) Interlocked.Exchange(ref _uiLongestWait, waited);
         }
 
         [ThreadStatic] private static bool _toRead;      // the hold being taken only reads (HoldToRead)
@@ -331,6 +355,7 @@ namespace RobotWin.Studio.Simulation
             Interlocked.Exchange(ref _uiHolds, 0);
             Interlocked.Exchange(ref _uiLongest, 0);
             Interlocked.Exchange(ref _uiLongestWait, 0);
+            Interlocked.Exchange(ref _passed, 0);
             Interlocked.Exchange(ref _simWaitTicks, 0);
             Interlocked.Exchange(ref _simAdvanceTicks, 0);
             Interlocked.Exchange(ref _uiSettleTicks, 0);
@@ -349,10 +374,10 @@ namespace RobotWin.Studio.Simulation
             if (wall <= 0) return "—";
             double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
             var c = System.Globalization.CultureInfo.InvariantCulture;
-            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s ({6:F0} ms/s yanındakini bitirirken), {3:F0} kez/s, en uzun {4:F1} ms, en çok bekledi {5:F1} ms",
+            return string.Format(c, "simülasyon bekledi {0:F0} ms/s, ilerledi {1:F0} ms/s · arayüz tuttu {2:F0} ms/s ({6:F0} ms/s yanındakini bitirirken), {3:F0} kez/s, en uzun {4:F1} ms, en çok bekledi {5:F1} ms · {7} kez beklemeden geçti",
                 Ms(Interlocked.Read(ref _simWaitTicks)) / wall, Ms(Interlocked.Read(ref _simAdvanceTicks)) / wall,
                 Ms(Interlocked.Read(ref _uiHeldTicks)) / wall, Interlocked.Read(ref _uiHolds) / wall, Ms(Interlocked.Read(ref _uiLongest)),
-                Ms(Interlocked.Read(ref _uiLongestWait)), Ms(Interlocked.Read(ref _uiSettleTicks)) / wall);
+                Ms(Interlocked.Read(ref _uiLongestWait)), Ms(Interlocked.Read(ref _uiSettleTicks)) / wall, Passed);
         }
 
         /// <summary>
@@ -487,7 +512,12 @@ namespace RobotWin.Studio.Simulation
                 // same load (another session's tests on the machine): the servo arm ran ×0.78–0.79 real time against ×0.69.
                 long asked = Stopwatch.GetTimestamp();
                 var spin = new SpinWait();
-                while (UiWaiting) spin.SpinOnce(-1);
+                while (UiWaiting)
+                {
+                    SettleForWaiter(errors);   // [kare-beklemez]
+                    spin.SpinOnce(-1);
+                }
+
                 bool behind = false, any = false;
                 while (!Monitor.TryEnter(Gate))
                 {
@@ -508,6 +538,7 @@ namespace RobotWin.Studio.Simulation
                     any = Work.Count > 0;
                     for (int i = 0; i < Work.Count; i++)
                     {
+                        if (errors.Exists(e => ReferenceEquals(e.Work, Work[i]))) continue;   // it failed as it was settled
                         try
                         {
                             behind |= Work[i].AdvanceOnSimThread(MaxPiece / Math.Max(1, Work.Count));
@@ -519,6 +550,7 @@ namespace RobotWin.Studio.Simulation
                         }
                     }
 
+                    if (Turns.Any) Settle(Turns.OnlyReading, errors);   // [kare-beklemez] whoever is owed a turn finds it settled
                     foreach (var (work, _) in errors) Work.Remove(work);
                     if (errors.Count > 0) RunPriority.Running = Work.Count > 0;
                 }
@@ -530,6 +562,7 @@ namespace RobotWin.Studio.Simulation
                     Monitor.Exit(Gate);
                 }
 
+                if (Turns.Any) GiveTurns();   // [kare-beklemez]
                 foreach (var (work, error) in errors) _ui?.BeginInvoke(new Action(() => work.FailedOnSimThread(error)));
                 errors.Clear();
                 _behind = behind;

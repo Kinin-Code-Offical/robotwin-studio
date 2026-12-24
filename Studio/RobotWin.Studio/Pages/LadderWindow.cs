@@ -344,7 +344,7 @@ namespace RobotWin.Studio.Pages
                 // lit while shown: the timer lives with the editor in its window or tab. [u16-k18] A tick redraws the rungs'
                 // drawings only when what is lit changed, and never their headers: the comment being typed keeps its focus,
                 // and a stopped world costs nothing (every 150 ms it rebuilt every rung and compiled the program again).
-                _timer.Tick += (_, _) => LiveTick();
+                Simulation.SimThread.OnTick(_timer, LiveTick);
                 Loaded += (_, _) => _timer.Start();
                 Unloaded += (_, _) => _timer.Stop();
             }

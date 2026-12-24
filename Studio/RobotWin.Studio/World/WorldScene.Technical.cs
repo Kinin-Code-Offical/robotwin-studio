@@ -312,7 +312,7 @@ namespace RobotWin.Studio.World
                     _techJoints.Add((pivot, pivot - shaft * reach * 0.3, pivot + shaft * reach));
                     if (Live is { } run)
                     {
-                        double t = run.View.ShaftTorque(it.Object.Id);
+                        double t = _betweenReads ? _techTorque : _techTorque = run.View.ShaftTorque(it.Object.Id);
                         if (Math.Abs(t) > 1e-6)
                         {
                             torque = t;
@@ -479,7 +479,9 @@ namespace RobotWin.Studio.World
         private (Point3D Com, double Mass, double? Speed) BodyOf(Item it, Rect3D bounds)
         {
             double mass = it.Object.MassKg ?? (EstimatedMassGrams?.Invoke(it.Object) ?? 0) / 1000;
-            var body = Session?.Engine?.View.BodyOf(it.Object.Id);
+            // [kare-beklemez] between two readings of the run, the body as it was read, its middle carried with the part
+            if (!_betweenReads) _techBody = (Session?.Engine?.View.BodyOf(it.Object.Id), it.Current);
+            var body = _techBody.Body;
             bool asBuilt = false;
             if (body == null && !CablesSettling)
             {
@@ -491,9 +493,10 @@ namespace RobotWin.Studio.World
             {
                 var p = new Point3D(body.Centre.X, body.Centre.Y, body.Centre.Z);
                 // [kin] shown elsewhere (an arm's preview turns it): the mark goes with the part
-                if (asBuilt && it.Current != it.Placed && it.Placed.HasInverse)
+                var where = asBuilt ? it.Placed : _techBody.Part;
+                if (it.Current != where && where.HasInverse)
                 {
-                    var back = it.Placed;
+                    var back = where;
                     back.Invert();
                     p = (back * it.Current).Transform(p);
                 }

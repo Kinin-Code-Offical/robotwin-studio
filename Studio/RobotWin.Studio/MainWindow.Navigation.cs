@@ -167,13 +167,13 @@ namespace RobotWin.Studio
             }
 
             Command("tabs.last", "Sekmeler", "Son sekme", "Ctrl+9", () => GoToTab(0));
-            _railTimer.Tick += (_, _) =>
+            Simulation.SimThread.OnTick(_railTimer, () =>
             {
                 string key = RailKey(_current);   // another world tab may have become active
                 if (Rail.Active != key && !_detached.ContainsKey(_current)) Rail.Active = key;
                 Rail.Refresh();
                 FollowExplorer();   // [l11]
-            };
+            });
             _railTimer.Start();
         }
 

@@ -225,10 +225,26 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            using (Simulation.SimThread.Hold())   // [perf] drawing runs beside the simulation thread: hold it off while reading
-            using (Shell.Perf.Measure("simülasyon")) s.Frame();
+            // [perf] drawing runs beside the simulation thread: hold it off while reading; [kare-beklemez] but not for a long step's end
+            _background ??= () =>
+            {
+                if (_backgroundRun && _session is { } run)
+                    using (Shell.Perf.Measure("simülasyon")) run.Frame();
+            };
+            if (Simulation.SimThread.TryHold(false, out var hold))
+            {
+                Simulation.SimThread.Paid(_background);
+                using (hold) _background();
+            }
+            else
+            {
+                Simulation.SimThread.Owe(_background, false);
+            }
+
             s.FlushLog();   // [per-kilit] the log's lines once the simulation runs again
         }
+
+        private Action? _background;
 
         private WorldTool _tool;
 
@@ -1603,14 +1619,7 @@ namespace RobotWin.Studio.World
             {
                 foreach (var it in _items.Values)
                 {
-                    if (poseOf(it.Object.Id) is { } pose)
-                    {
-                        var q = new Quaternion(pose.Orientation.X, pose.Orientation.Y, pose.Orientation.Z, pose.Orientation.W);
-                        var m = Matrix3D.Identity;
-                        m.Rotate(q);
-                        m.Translate(new Vector3D(pose.Position.X, pose.Position.Y, pose.Position.Z));
-                        it.Current = m;
-                    }
+                    if (poseOf(it.Object.Id) is { } pose) it.Current = MatrixOf(pose);
                 }
             }
             else
@@ -1723,40 +1732,36 @@ namespace RobotWin.Studio.World
             // [perf] Drawing runs beside the simulation thread (Simulation/SimThread.cs): it is held off while the frame reads
             // the run and builds the scene from it; the GPU draws what was built while the simulation goes on. A run that
             // cannot keep up gets three quarters of the time: the scene is rebuilt less often, the GPU redraws it between.
-            if (Simulation.SimThread.FrameDue(_sceneStart, _sceneCost))
+            bool held = false;
+            if (_readBetween)
             {
-                var now = DateTime.Now;
-                double dt = Math.Min(0.1, (now - _lastFrame).TotalSeconds);
-                _lastFrame = now;
-                _sceneStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                _readBetween = false;   // [kare-beklemez] read since the last frame, as soon as the simulation's long step was over
+                NoteFrame(System.Diagnostics.Stopwatch.GetTimestamp(), 0);
+            }
+            else if (Simulation.SimThread.FrameDue(_sceneStart, _sceneCost))
+            {
+                long asked = System.Diagnostics.Stopwatch.GetTimestamp();
                 // [halat-yaninda] the frame looks; with a hand on a part or a brush on the ground it also changes the world
-                using (_pulling || _stroking ? Simulation.SimThread.Hold() : Simulation.SimThread.HoldToRead())
+                bool looks = !_pulling && !_stroking;
+                _readRun ??= ReadRun;
+                held = Simulation.SimThread.TryHold(looks, out var hold);
+                NoteFrame(System.Diagnostics.Stopwatch.GetTimestamp(), Ms(asked));   // [takilma-nedeni]
+                if (held)
                 {
-                    long built = System.Diagnostics.Stopwatch.GetTimestamp();
-                    NoteFrame(built, (built - _sceneStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);   // [takilma-nedeni]
-                    _inFrame = true;
-                    try
-                    {
-                        PullFrame();   // [elle-cekme]
-                        FrameScene(dt);
-                    }
-                    finally
-                    {
-                        _inFrame = false;
-                    }
-
-                    _sceneCost = (System.Diagnostics.Stopwatch.GetTimestamp() - built) / (double)System.Diagnostics.Stopwatch.Frequency;
+                    Simulation.SimThread.Paid(_readRun);
+                    using (hold) ReadRun();
+                    _readBetween = false;
+                    BuildRead();
                 }
-
-                long building = System.Diagnostics.Stopwatch.GetTimestamp();
-                Session?.FlushLog();   // [per-kilit] the log's lines the frame took, now that the simulation runs again
-                FrameBuild();   // [per-kilit] what was taken from the run is built while the simulation goes on
-                if (_frameCostsOn)
+                else
                 {
-                    _costHeld += _sceneCost * 1000;
-                    _costBuild += Ms(building);
+                    // [kare-beklemez] the simulation is in the middle of a long step: the rest is read when it is over
+                    Simulation.SimThread.Owe(_readRun, looks, _buildRead ??= BuildRead);
                 }
             }
+
+            if (!held) DrawPublished();   // [kare-beklemez] World/WorldScene.Published.cs
+            Session?.TraceShown();
 
             long drawing = System.Diagnostics.Stopwatch.GetTimestamp();
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
@@ -1766,6 +1771,41 @@ namespace RobotWin.Studio.World
             PlaceMeasure();   // [montaj-ortami] and the ruler's
             if (_frameCostsOn) _costGpu += Ms(drawing);   // [takilma-nedeni]
             if (e is RenderingEventArgs shown) PanTraceFrame(shown.RenderingTime);   // [kamera-akis] the bench's evenness
+        }
+
+        private Action? _readRun, _buildRead;
+        private bool _readBetween;    // [kare-beklemez] the run was read between two frames: the next one shows it
+
+        /// <summary>What a frame takes from the run, with the gate held: at the frame, or [kare-beklemez] as soon as a long step is over.</summary>
+        private void ReadRun()
+        {
+            var now = DateTime.Now;
+            double dt = Math.Min(0.1, (now - _lastFrame).TotalSeconds);
+            _lastFrame = now;
+            _sceneStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _inFrame = true;
+            try
+            {
+                PullFrame();   // [elle-cekme]
+                FrameScene(dt);
+            }
+            finally
+            {
+                _inFrame = false;
+            }
+
+            _readBetween = true;
+            _sceneCost = (System.Diagnostics.Stopwatch.GetTimestamp() - _sceneStart) / (double)System.Diagnostics.Stopwatch.Frequency;
+            if (_frameCostsOn) _costHeld += _sceneCost * 1000;
+        }
+
+        /// <summary>What <see cref="ReadRun"/> took is built, the simulation going on.</summary>
+        private void BuildRead()
+        {
+            long building = System.Diagnostics.Stopwatch.GetTimestamp();
+            Session?.FlushLog();   // [per-kilit] the log's lines the frame took, now that the simulation runs again
+            FrameBuild();   // [per-kilit] what was taken from the run is built while the simulation goes on
+            if (_frameCostsOn) _costBuild += Ms(building);
         }
 
         private long _sceneStart;     // [perf] when the last frame began building the scene (Stopwatch ticks)
@@ -1825,7 +1865,7 @@ namespace RobotWin.Studio.World
                     // [per-kilit] with the poses published by the simulation thread, the transforms are set after the gate
                     _kinematicsDue = ReadKinematics();
                     if (!_kinematicsDue) ApplyKinematics();
-                    if (Follow) FollowTarget(dt);
+                    if (Follow) FollowTarget(SinceFollowed());
                 }
 
                 using (Shell.Perf.Measure("canlı")) UpdateLive(dt);
@@ -2265,6 +2305,15 @@ namespace RobotWin.Studio.World
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
+            if (TurnsCamera)
+            {
+                // [kamera-akis] the next frame moves the camera to where the pointer is then (World/WorldScene.CameraDrag.cs);
+                // [kare-beklemez] nothing here may ask the run: these moves come without the simulation's gate
+                _lastMouse = e.GetPosition(this);
+                if (_thermalHoverBox != null) _thermalHoverBox.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             UpdateThermalHover(e.GetPosition(_view));   // [thermal] World/WorldScene.Thermal.cs
             var p = e.GetPosition(this);
             TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed

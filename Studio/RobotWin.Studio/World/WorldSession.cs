@@ -314,10 +314,18 @@ namespace RobotWin.Studio.World
                 state = _clock.Next(_take, _wall.Elapsed.TotalSeconds, Speed);
             }
 
-            if (_trace != null && state != null) TraceFrame(state);
             Drawn = state;
+            if (_trace != null) _tracedAt = state != null ? Time : double.NaN;
             return state;
         }
+
+        /// <summary>[akicilik-olcum] A frame is shown with what was last read of the run (--bench).</summary>
+        internal void TraceShown()
+        {
+            if (_trace != null && _threaded && State == SimState.Running && Drawn is { } state) TraceFrame(state);
+        }
+
+        private double _tracedAt = double.NaN;   // how far the run had come when what is shown was read
 
         /// <summary>[kare-kablo] The state the last frame drew (<see cref="DrawState"/>): its wires go with its poses.</summary>
         public WorldFrame? Drawn { get; private set; }
@@ -434,7 +442,7 @@ namespace RobotWin.Studio.World
         private void TraceFrame(WorldFrame state)
         {
             double now = _wall.Elapsed.TotalSeconds;
-            _trace!.Frame(now, state.Time, Time);
+            _trace!.Frame(now, state.Time, _tracedAt);
             if (_clock.Newest is { } newest && newest.Number != _publishedSeen)
             {
                 _publishedSeen = newest.Number;
@@ -556,6 +564,9 @@ namespace RobotWin.Studio.World
         private static string Said(RobotTwin.CoreSim.Sandbox.WorldPhysics.InvalidState state) => Shell.Lang.Current == "tr" ? state.Turkish : state.English;
 
         void ISimThreadWork.SettleUnderGate() => ((ISimThreadWork)this).SettleUnderGate(false);
+
+        /// <summary>[kare-beklemez] As <see cref="ISimThreadWork.SettleUnderGate(bool)"/> goes: it would end nothing.</summary>
+        bool ISimThreadWork.SettledFor(bool reading) => Physics is not { RopesRunning: true } physics || (reading && !physics.BodiesRunning);
 
         void ISimThreadWork.SettleUnderGate(bool reading)
         {

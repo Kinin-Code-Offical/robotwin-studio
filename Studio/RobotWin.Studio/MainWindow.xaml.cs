@@ -352,7 +352,7 @@ namespace RobotWin.Studio
             PageShortcuts.RegisterAll();   // [keys] the schematic and PCB editors' own keys, rebindable too
             ApplyShortcuts();   // [keys] every Command(...) above
             AppSettings.Changed += (_, _) => ApplyUiScale(AppSettings.Current.UiScale);
-            _autosave.Tick += (_, _) => Autosave();
+            Simulation.SimThread.OnTick(_autosave, () => Autosave());
             _autosave.Start();
         }
 

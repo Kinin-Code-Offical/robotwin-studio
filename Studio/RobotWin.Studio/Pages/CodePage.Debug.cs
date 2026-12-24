@@ -50,7 +50,7 @@ namespace RobotWin.Studio.Pages
             FirmwareDebugger.Changed += () => Dispatcher.BeginInvoke(new Action(UpdateDebug));
             FirmwareDebugger.Stopped += OnProgramStopped;
             _debugTimer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(400) };
-            _debugTimer.Tick += (_, _) =>
+            Simulation.SimThread.OnTick(_debugTimer, () =>
             {
                 // live values while the program runs (only while the tab is in view)
                 if (!IsVisible || DebugKey is not { } key || FirmwareDebugger.ProgramFor(key) is not { IsHalted: false }) return;
@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
                 if (_dock.IsShowing("regs")) ShowRegisters();
                 if (_dock.IsShowing("mem")) ShowMemory();
                 if (_dock.IsShowing("timeline")) ShowTimeline();
-            };
+            });
             _debugTimer.Start();
         }
 

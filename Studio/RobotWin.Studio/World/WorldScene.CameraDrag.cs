@@ -11,6 +11,9 @@ namespace RobotWin.Studio.World
     {
         // ================================================================ [kamera-akis] the camera follows the pointer once a frame
 
+        /// <summary>[kare-beklemez] The mouse drags the camera and nothing else.</summary>
+        internal bool TurnsCamera => _orbit != null && _drag == null && !_pulling && !_stroking && _gizmoDrag == GizmoPart.None;
+
         private Theme.FrameZoom? _wheelZoom;
         /// <summary>[sonsuz-taban] How far the view goes back from what it looks at (m): the largest ground whole.</summary>
         private const double FarthestView = 5000;

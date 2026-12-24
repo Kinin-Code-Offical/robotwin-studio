@@ -173,7 +173,7 @@ namespace RobotWin.Studio.World
             };
             SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "B.Text");
             Check();
-            _timer.Tick += (_, _) => Tick();
+            Simulation.SimThread.OnTick(_timer, Tick);
             _timer.Start();
             Closed += (_, _) => _timer.Stop();
             Closing += (_, e) =>

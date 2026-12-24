@@ -200,11 +200,11 @@ namespace RobotWin.Studio.Pages
                 Rebuild();
                 Dispatcher.BeginInvoke(new Action(_canvas.FitAll), DispatcherPriority.Loaded);
             };
-            _timer.Tick += (_, _) =>
+            Simulation.SimThread.OnTick(_timer, () =>
             {
                 if (_live != null) _canvas.InvalidateVisual();
                 ShowBand();
-            };
+            });
             Loaded += (_, _) =>
             {
                 FillNetworks(0);
