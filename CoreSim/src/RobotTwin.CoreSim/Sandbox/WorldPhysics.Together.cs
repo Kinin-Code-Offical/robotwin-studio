@@ -270,7 +270,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 group[i] = i;
                 var b = _liquids[i].Body;
                 if (b.Count == 0) continue;
-                double pad = 0.5 * LiquidBody.TouchReach * b.Spacing + b.LastMaxSpeed * (_liquids[i].Pending + dt);
+                double pad = 0.5 * LiquidBody.TouchReach * b.Spacing + b.LastMaxSpeed * Math.Max(dt, b.SuggestedStep);
                 var (lo, hi) = b.Bounds();
                 boxes[i] = (lo - new Vec3(pad, pad, pad), hi + new Vec3(pad, pad, pad));
             }
@@ -361,17 +361,6 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (var l in _liquids)
                 if (l.Surface < 0) l.Surface = l.Body.FootprintArea();
-        }
-
-        /// <summary>Liquids that come together begin at the same time: each does what it had put off by itself.</summary>
-        private void CatchUp(LiquidItem[] them)
-        {
-            if (them.All(l => Math.Abs(l.Pending - them[0].Pending) < 1e-12)) return;
-            foreach (var l in them)
-            {
-                if (l.Pending > 0) l.Body.Step(Scene, l.Pending);
-                l.Pending = 0;
-            }
         }
     }
 }

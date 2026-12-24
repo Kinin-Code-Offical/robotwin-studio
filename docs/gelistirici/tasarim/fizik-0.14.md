@@ -802,3 +802,56 @@ Yol haritasında: `fizik-uyku`.
 - Dengedeki ısı ağı atlanmıyor: 50 ms'lik adımı duran bir dünyada fizik süresinin yaklaşık %2'si. Atlamak, uyanma koşullarının (güç, temas ısısı, ortam) hatasını göze almaya değmiyor.
 
 **Doğrulama.** `RadiationExchangeTests.PlatesAtRestCastTheirViewsOnceAndAMovedOneAgain`: 100 °C'lik plakanın 10 mm üstündeki plaka 10 s boyunca görüşleri bir kez döker, 4,66 W alır; yana kaydırılınca görüşler ikinci kez dökülür ve geçen ışınım 1 mW'a düşer. Var olan ışınım testleri değişmedi. Yüzeyler şablonunda ısının payı 3 s'de 0,53 s'den 0,22 s'ye indi.
+
+## Sıvının adımı ve iki yüzey arasındaki film {#sivi-adim}
+
+**Ölçüm.** "Kapaklı kapta kaynayan su" dünyası gerçek zamandan yavaştı. Sürenin %90'ı buharın değil, 2550 su parçacığınındı: kaynayan su hiç uyumaz ve 1 ms'de bir çözülüyordu. 1 ms sınırı, basınç yalnız parçacık turlarıyla bulunurken konmuştu (3 ms'de duran sütun %8 sıkışıyordu). Kaba düzeyden beri sütun 1–5 ms'de yoğunluğunu %0,3 içinde tutuyor.
+
+**Uzun adımın üç engeli ve karar.**
+
+- **Sönüm.** Çiftin itişi alt adımın sonundaki uzaklıkla tartılınca çalkalanan su, alt adımın her milisaniyesi için kritik sönümün %0,5'ini daha yitiriyordu. Başındaki uzaklıkla tartılınca sönüm yok, ama durgun su 30–50 mm/s ile titriyor. İtiş, alt adım ne kadar uzun olursa olsun bir milisaniye sonraki uzaklıkla tartılır (`LeanTime`); 1 ms ve altında sonuç bit bit aynıdır.
+- **İtme.** Sıvı kendi adımı dolana dek bekletiliyor, itişi de sonraki adımına kadar her fizik adımında veriliyordu. Adım boyu değişince cisme sıvının verdiğinden çoğu ya da azı gidiyordu (1 ms'lik ilk itiş üç kez). Sıvı artık cisimlerin önünden kendi adımı kadar gider (`LiquidBody.Ahead`), itişi o süre boyunca verilir. Defter, adım 1–4 ms arasında değişirken 10⁻¹⁷ N·s'ye kapanır.
+- **Önden gitmenin bedeli.** Cisim aralığın ortasında bir şeye çarparsa sıvı bunu göremez. Bu yüzden uzun adım yalnız sakin sıvıda atılır: bir parçacık ya da duvar adım boyunca parçacık aralığının 0,3'ünden çok gidecekse sıvı her fizik adımında çözülür. Sıvının taşıdığı bir şey o süre içinde bir yere değecekse de öyle (`Landing`, [inis-adimi]): itiş adıma eşit yayıldığı için 3 ms'lik adımda bardak, masaya daha değmeden suyunca bastırılıyor ve ağırlığının iki katıyla düşüyordu (26 mm'den 0,71 yerine 0,85 m/s).
+
+**Kalan bedel.** 3 ms'de en çok sıkışan tek parçacık %1,2 yoğun, 1 ms'de %0,3 (3 cm sulu bardak ve servoda asılı bardak); tabanın ortasındaki basınç ρgH'nin %3–6 üstünde. Ortalama yoğunluk, tabana binen yük ve sönüm aynıdır. Yavaş bırakılan artıkla (`_leftOver`) ilgisi yok: kapatılınca da aynı.
+
+**Film.** Bir temasın ıslak olup olmadığı "yakınında sıvı var mı" diye soruluyordu. Bardaktaki yağ, bardağın tabanının içinden masayı ıslatıyor, bardak yağın filmi üstünde masadan 0,1 mm yukarıda asılı kalıyor ve itilince hiç yavaşlamadan kayıyordu. Şimdi bir parçacık iki yüzeye de değecek ve araya başka cisim girmeyecek (`LiquidBody.Gap.cs`). Kutu kabın duvarları ayrı cisim olduğu için araya giren yalnız iki cisimden biri değil, sahnedeki herhangi bir cisim olabilir.
+
+**Doğrulama.** `LiquidSloshTests.SloshingWaterLosesNoMoreInLongerSteps`, `LiquidSpeedTests` (dörtlü yol 3 ms'de de tek tek yolla bit bit aynı), `WaterTakenAlongTests.WhatIsHeldBackIsGivenInFull` (sıvı 1, 3 ve değişen adımda), `WetFrictionTests` (yağlı bardak ve ballı kutu masada durur; suyun içindeki bilyenin altı ıslaktır).
+
+## Sıvının içinde hareket eden cisim {#sivi-govde}
+
+**Ölçüm.** Sıvı, cisimlerin adım boyunca kendi hızlarıyla gideceğini varsayıyordu. 40 ve 28 mm'lik iki bacaktaki iki pistondan küçüğü 3 ms'lik adımda 1,9 m/s'ye fırladı; 10 g'lık bardak içindeki 600 g suyla masada titredi. Neden aynı: hafif cisim, suyun ona verdiği itişle zaten yavaşlayacakken tam hızıyla suya giriyor, itiş bir adım sonra geri geliyor.
+
+**Karar.** Sıvının dört basınç turu, içindeki serbest cisimleri de (`LiquidBody.Movers.cs`, `Mover`) çözer.
+
+- **Tur başına yürüme.** Her turdan sonra cisim, o ana kadarki itişlerle ulaşacağı hıza göre yer değiştirir. Turun itişleri duran duvara karşı bulunduğundan, gidilen yol `m·(m + M)⁻¹` ile küçültülür (`GiveWay`); kaba düzeyin denklemleri altı hareketi kendileri taşır (`PressNodes`, `MoversPress`).
+- **Destekler** (`LiquidBody.Supports.cs`). Sahnenin son adımındaki temaslar sürtünmeleriyle, bir iki milimetre uzaktakiler aralıklarıyla sayılır. Destek sayılmazsa bardağın tabanı suyun altından kaçar.
+- **Kalan itiş paylaşılır** (`ShareTheRest`). Sahne cisme itişin tamamını verir, turlar ise ona yolun bir bölümünü vermişti. Farkın cisimle suyu arasında paylaşılmadığı hâlde 3 g'lık kutu 0,4 g'lık bir ileri geri kuvvetle sonsuza dek titriyordu. Paylaşımla 0,2–0,33 g'lık gürültü 0,02–0,05 g'a indi (0,3–0,8 yoğunluk, 40 mm kutu, 3,5 ve 5 mm parçacık).
+- **Çekiş sayılır.** Yüzey gerilimi ve akmazlık basınçtan sonra uygulanır. Cisme verdikleri, son iki adımın küçüğü (minmod) olarak basınç çözümüne girer; girmediğinde yüzen kutu 0,7 mm derinde duruyordu.
+
+**Doğrulama.** `WaterTakenAlongTests`, `NarrowVesselTests`, `LiquidWithBodiesTests`; 18 rastgele kapta (beş sıvı, 0,4–3 mm cidar) her şey sonunda 0,0000 m/s.
+
+## Bal ne kadar hızlı akar {#agdali-cozum}
+
+**Ölçüm.** İki levha arasında bırakılan balın iniş hızı kuramdan beş kata kadar büyüktü. Akmazlık tek Jacobi geçişiyle alınıyordu: parçacık, komşusunun eski hızına göre yavaşlıyor, komşu aynı momentumu almıyordu. Çift başına alınanla verilen eşit olmayınca momentum yolda yitiyor. Suda pay alt adımda %1'in altındadır, görünmez; balda parçacık komşularının hızının neredeyse tamamını alır.
+
+**Karar.** Bir parçacık alt adımda komşularının hızının %5'inden çoğunu alacaksa (`Thick`) bütün parçacıklar, duvarlar ve hareketli cisimler birlikte çözülür: eşlenik gradyan, her çift iki yönde tek ağırlık (`DragAlong`). İnce sıvı tek geçişte kalır.
+
+**Duvar.** Yarı uzay duvarla birlikte gidiyor sayılınca akış, duvar yarım aralık ötedeymiş gibi kayıyordu (sekiz parçacıkta %25 hızlı). Duvarın gerisi artık akışın aynı doğru üzerindeki uzantısıdır (`WallStill`; Morris ve ark. 1997). Pay yarım aralıktan yakında büyümez: temasa dayanan parçacık yine bir aralık kalınlığındadır. Tek kat ve daha ince film `3ν/h²` ile frenlenir (`Drags`).
+
+**Doğrulama.** `LiquidWithBodiesTests.AThickLiquidSinksBetweenPlatesAsItsViscosityLets` (bal, gliserin, yağ: kuramın 1,06–1,12 katı; ağırlığın tamamı levhalarda), `LiquidFilmTests`.
+
+## Düşen kaptan fırlayan sıvı {#dusen-kap}
+
+**Ölçüm.** Masaya düşen 16 rastgele kabın 14'ünde sıvı, indiği hızın 4,2 katına kadar yukarı fırlıyordu. İki kaynağı vardı. Sıvı, kabı masanın içinden geçmiş sanıyor ve sonraki adımda duvarı bir milimetre geri çekerken bunu duvarın hızı sayıyordu. Turların bıraktığı sıkışma da bir sonraki adımda bir anda boşalıyordu.
+
+**Karar.** Duvar bulunduğu yerden cismin kendi hızıyla gider; sanılan yerle gerçek yer arasındaki fark 20 ms'lik bir üstelle kapatılır (`Foresee`, `CatchUp`). Sabit hızda fark sıfırdır: 0, 0,5, 2 ve 15 m/s ile giden tankta su aynı kıpırtıyla durur. Varmak üzere olunan temaslar da destektir. Sıvının yanından ayrılan cismin yeri unutulur; başka yerden dönerse arada kalan yolu süpürmez.
+
+Alt adımın sonunda kalan sıkışma ölçülür. Son 0,1 saniyedeki alışılmış değerinin (`_usual`, `Mostly`) üstünde kalan kısmı aynı üstelle bırakılır (`_leftOver`), geri kalanı hemen çözülür. Kalanın tamamı yavaş bırakılınca durgun suyun her adımda bıraktığı artık birikti: derin su %0,17 sıkıştı, damla %8 daraldı ve levhadan %20 erken kaydı.
+
+**Doğrulama.** `LiquidWithBodiesTests.ADroppedCupsLiquidIsNotThrownUp`: aynı 16 kapta en çok 0,12 kat; kap da masaya düşüş hızıyla iner. `LiquidMovingVesselTests` (giden tank, derin su), `DropHoldTests`.
+
+## Buharlaşınca kayan numaralar {#numara-kaymasi}
+
+Bir parçacık eksilince kalanlar yeniden numaralanıyor (`Compact`), ama basıncın son değeri, komşuluk biçimi ve kenar bilgisi eski numaralarda kalıyordu: buharlaşan suda parçacıklar birbirinin basıncıyla başlıyordu. Numaraya göre tutulan her dizi artık parçacığıyla taşınır (`Follow`). Yeni bir dizi eklenirse buraya da eklenir.

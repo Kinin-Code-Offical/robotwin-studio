@@ -7,44 +7,61 @@ namespace RobotTwin.CoreSim.Mechanics
     /// [yuzen-titreme] Gives the bodies their liquids' pushes, with the water they take along counted in. A body that speeds up takes water with it, and the liquid tells
     /// of that only a step later: a float as light as the water it moves was pushed back each step by the whole of what it had just gained, and shook for ever. Here it
     /// speeds up as the body and its water together would, m·(m + M)⁻¹ of the push, and what is held back is owed to it: over the steps it gets all of it, no more and no
-    /// less. Bodies welded into one are taken as one.
+    /// less. Bodies welded into one are taken as one. A liquid goes ahead of the bodies by its own step, which may be several of theirs
+    /// ([sivi-adim]): its pushes last that long, and give the bodies what the liquid gave.
     /// </summary>
     public sealed class LiquidPushes
     {
         private readonly Dictionary<SceneBody, (Vec3 Force, Vec3 Torque)> _owed = new Dictionary<SceneBody, (Vec3 Force, Vec3 Torque)>();
         private readonly Dictionary<SceneBody, (Vec3 Force, Vec3 Torque)> _change = new Dictionary<SceneBody, (Vec3 Force, Vec3 Torque)>();
+        private readonly Dictionary<SceneBody, (double Over, double Left)> _lasts = new Dictionary<SceneBody, (double Over, double Left)>();   // how long what is given a body now is given, and still will be (s)
         private readonly HashSet<SceneBody> _done = new HashSet<SceneBody>();
         private readonly List<SceneBody> _wet = new List<SceneBody>(), _with = new List<SceneBody>();
 
-        /// <summary>What the liquids' last pushes still owe the bodies (N·s over a step of <paramref name="dt"/>).</summary>
-        public Vec3 Owed(double dt)
+        /// <summary>What the bodies have still to get of what the liquids gave (N·s): held back, or of a push that is not over.</summary>
+        public Vec3 Owed(List<LiquidBody> liquids)
         {
             var sum = Vec3.Zero;
-            foreach (var (force, _) in _owed.Values) sum += force * dt;
+            foreach (var (body, (force, _)) in _owed) sum += force * _lasts[body].Over;
+            foreach (var (body, (force, _)) in _change) sum += force * _lasts[body].Left;
+            foreach (var l in liquids)
+                foreach (var (body, force) in l.LastForces)
+                    if (!body.IsStatic) sum += force * l.Ahead;
             return sum;
         }
 
-        /// <summary>Applies the pushes for one physics step; <paramref name="fresh"/>: a liquid was stepped since the last time.</summary>
-        public void Apply(List<LiquidBody> liquids, PhysicsScene scene, bool fresh)
+        /// <summary>Applies the pushes for one physics step of <paramref name="dt"/>.</summary>
+        public void Apply(List<LiquidBody> liquids, PhysicsScene scene, double dt)
         {
-            if (fresh) Weigh(liquids, scene);
-            foreach (var l in liquids) l.ApplyForces();
+            bool weigh = false;
+            foreach (var l in liquids) weigh |= l.Fresh;
+            foreach (var (_, left) in _lasts.Values) weigh |= left <= 1e-12;
+            if (weigh) Weigh(liquids, scene, dt);
+            foreach (var l in liquids)
+            {
+                l.ApplyForces();
+                l.Went(dt);
+            }
+
             foreach (var (body, (force, torque)) in _change)
             {
                 body.AddForce(force);
                 body.AddTorque(torque);
             }
+
+            _with.Clear();
+            _with.AddRange(_lasts.Keys);
+            foreach (var body in _with) _lasts[body] = (_lasts[body].Over, _lasts[body].Left - dt);
         }
 
-        private void Weigh(List<LiquidBody> liquids, PhysicsScene scene)
+        private void Weigh(List<LiquidBody> liquids, PhysicsScene scene, double dt)
         {
-            _change.Clear();
             _done.Clear();
             _wet.Clear();
             foreach (var l in liquids)
                 foreach (var b in l.Pushed)
                     if (!b.IsStatic && !_wet.Contains(b)) _wet.Add(b);
-            foreach (var b in _owed.Keys)
+            foreach (var b in _lasts.Keys)
                 if (!_wet.Contains(b)) _wet.Add(b);
             foreach (var b in _wet)
             {
@@ -52,17 +69,32 @@ namespace RobotTwin.CoreSim.Mechanics
                 _with.Clear();
                 bool goes = scene.RideWith(b, _with);
                 foreach (var m in _with) _done.Add(m);
-                bool wet = false;
+                bool wet = false, fresh = false;
+                double over = double.MaxValue;
                 foreach (var l in liquids)
-                    foreach (var m in _with) wet |= l.LastForces.ContainsKey(m);
-                if (goes) Weigh(liquids);
-                if (!goes || !wet)
-                    foreach (var m in _with) _owed.Remove(m);   // held to what does not move it takes no water along; out of the water it has just been given all of it
+                    foreach (var m in _with)
+                        if (l.LastForces.ContainsKey(m)) (wet, fresh, over) = (true, fresh | l.Fresh, Math.Min(over, l.Ahead));
+                if (!wet) over = dt;
+                if (goes && !fresh && _with.TrueForAll(m => _lasts.TryGetValue(m, out var t) && t.Left > 1e-12)) continue;   // what they are given is not over
+                bool owes = false;
+                foreach (var m in _with)
+                {
+                    _change.Remove(m);
+                    owes |= _owed.ContainsKey(m);
+                }
+
+                if (goes && (wet || owes)) Weigh(liquids, over);
+                foreach (var m in _with)
+                {
+                    if (!goes || !wet) _owed.Remove(m);   // held to what does not move it takes no water along; out of the water it has just been given all of it
+                    if (_change.ContainsKey(m)) _lasts[m] = (over, over);
+                    else _lasts.Remove(m);
+                }
             }
         }
 
         /// <summary>One rigid body: those of <see cref="_with"/>.</summary>
-        private void Weigh(List<LiquidBody> liquids)
+        private void Weigh(List<LiquidBody> liquids, double over)
         {
             double mass = 0;
             var centre = Vec3.Zero;
@@ -93,6 +125,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!_owed.TryGetValue(m, out var o)) continue;
+                if (_lasts.TryGetValue(m, out var t0) && t0.Over != over) o = (o.Force * (t0.Over / over), o.Torque * (t0.Over / over));   // the same push over another time
                 owedForce += o.Force;
                 owedTorque += o.Torque + at.Cross(o.Force);
             }
@@ -121,7 +154,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Solves the symmetric 6 × 6 in place (Cholesky); false when it is not positive.</summary>
-        private static bool Solve(Span<double> k, Span<double> x)
+        internal static bool Solve(Span<double> k, Span<double> x)
         {
             for (int i = 0; i < 6; i++)
             {
@@ -163,6 +196,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed partial class LiquidBody
     {
+        /// <summary>[sivi-adim] How far it is ahead of the bodies (s): how long its last step's pushes have still to act.</summary>
+        public double Ahead { get; private set; }
+
+        /// <summary>Whether it was stepped since its pushes were applied last.</summary>
+        internal bool Fresh { get; private set; }
+
+        private void Goes(double dt) => (Ahead, Fresh) = (dt, true);
+
+        internal void Went(double dt) => (Ahead, Fresh) = (Ahead - dt > 1e-12 ? Ahead - dt : 0, false);
+
         /// <summary>The bodies its last step pushed.</summary>
         internal Dictionary<SceneBody, Vec3>.KeyCollection Pushed => _forces.Keys;
 
@@ -185,7 +228,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal void AddCarried(SceneBody body, Vec3 arm, Span<double> to)
         {
-            if (!_faces6.TryGetValue(body, out var g)) return;
+            if (GivesWay || !_faces6.TryGetValue(body, out var g)) return;   // [sivi-govde] solved with the liquid, it needs none
+            double mass = TakenAlong(g);
+            if (!(mass > 0)) return;
+            Carry(g, mass, arm, to);
+        }
+
+        /// <summary>The water a face takes along, per area across it (kg/m²): see <see cref="AddCarried"/>.</summary>
+        private double TakenAlong(double[] g)
+        {
             double four = 0;
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 3; c++)
@@ -195,8 +246,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     four += s * s;
                 }
 
-            double mass = RestDensity * 0.25 * Math.Sqrt(Math.Sqrt(Math.Sqrt(four)));
-            if (!(mass > 0)) return;
+            return RestDensity * 0.25 * Math.Sqrt(Math.Sqrt(Math.Sqrt(four)));
+        }
+
+        private static void Carry(double[] g, double mass, Vec3 arm, Span<double> to)
+        {
             // g about the other point: (n, r × n + arm × n)
             Span<double> x = stackalloc double[36];
             for (int i = 0; i < 6; i++) x[7 * i] = 1;

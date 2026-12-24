@@ -69,6 +69,25 @@ namespace RobotTwin.CoreSim.Mechanics
             dz = Vector256.ConditionalSelect(old, ez * scale, dz);
         }
 
+        /// <summary>[sivi-adim] <see cref="LineAt"/> for four pairs: how long their lines are along the substep, and which of them are taken there.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector256<double> LineAt4(Vector256<double> ex, Vector256<double> ey, Vector256<double> ez, Vector256<double> lean, Vector256<double> reach,
+            ref Vector256<double> dx, ref Vector256<double> dy, ref Vector256<double> dz, out Vector256<double> old)
+        {
+            var e2 = ex * ex + ey * ey + ez * ez;
+            var d2 = dx * dx + dy * dy + dz * dz;
+            var dot = ex * dx + ey * dy + ez * dz;
+            var was = Vector256.Sqrt(e2);
+            var at = was + lean * (Vector256.Sqrt(d2) - was);
+            old = Vector256.GreaterThan(e2, Vector256.Create(1e-24)) & Vector256.GreaterThan(dot, Vector256<double>.Zero)
+                  & Vector256.GreaterThan(dot * dot, Vector256.Create(0.9025) * e2 * d2) & Vector256.LessThan(at, reach);
+            var scale = at / was;
+            dx = Vector256.ConditionalSelect(old, ex * scale, dx);
+            dy = Vector256.ConditionalSelect(old, ey * scale, dy);
+            dz = Vector256.ConditionalSelect(old, ez * scale, dz);
+            return at;
+        }
+
         /// <summary>A particle's sums over its neighbours for its density and its constraint's gradient.</summary>
         private struct Around
         {
@@ -101,6 +120,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var mass = Vector256.Create(m);
             var rest = Vector256.Create(rho0);
             var tiny = Vector256.Create(1e-12);
+            bool leans = _lean < 1;
+            var lean = Vector256.Create(_lean);
             var s1 = Vector256.Create(to.Sum, to.Gx, to.Gy, to.Gz);
             var s2 = Vector256.Create(to.G2, to.Sxx, to.Syy, to.Szz);
             var s3 = Vector256.Create(to.Sxy, to.Syz, to.Szx, 0);
@@ -127,7 +148,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 s1 = Add4(s1, w, ex, ey, ez);
                 var g2 = ex * ex + ey * ey + ez * ez;
                 Places(ref x, ref Unsafe.Add(ref nb, a), out qx, out qy, out qz);
-                Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
+                if (leans)   // [sivi-adim]
+                {
+                    var at = LineAt4(xx - qx, xy - qy, xz - qz, lean, reach, ref dx, ref dy, ref dz, out var old);
+                    q = at / l;
+                    t = two - q;
+                    wd = Vector256.ConditionalSelect(Vector256.LessThan(q, one), slope * (Vector256.Create(-3.0) * q + Vector256.Create(2.25) * q * q), tailSlope * t * t);
+                    f = Vector256.ConditionalSelect(old, wd / at * mass / rest & Vector256.LessThan(q, two), f) & apart;
+                    f.StoreUnsafe(ref Unsafe.Add(ref nbw, a));
+                }
+                else Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
                 s2 = Add4(s2, g2, -(f * dx * dx), -(f * dy * dy), -(f * dz * dz));
                 s3 = Add4(s3, -(f * dx * dy), -(f * dy * dz), -(f * dz * dx), Vector256<double>.Zero);
             }
@@ -164,6 +194,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var iyz = Vector256.Create(_even[e6 + 4]);
             var izx = Vector256.Create(_even[e6 + 5]);
             var zero = Vector256<double>.Zero;
+            bool leans = _lean < 1;
+            Vector256<double> lean = Vector256.Create(_lean), reach = Vector256.Create(_h);
             var u = Vector256.Create(ux, uy, uz, 0);
             for (int a = 0; a < whole; a += 4)
             {
@@ -177,7 +209,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var dy = py - qy;
                 var dz = pz - qz;
                 Places(ref x, ref j, out qx, out qy, out qz);
-                Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
+                if (leans) LineAt4(xx - qx, xy - qy, xz - qz, lean, reach, ref dx, ref dy, ref dz, out _);   // [sivi-adim]
+                else Line4(xx - qx, xy - qy, xz - qz, ref dx, ref dy, ref dz);
 
                 ref double c0 = ref Unsafe.Add(ref even, 6 * j0);
                 ref double c1 = ref Unsafe.Add(ref even, 6 * j1);

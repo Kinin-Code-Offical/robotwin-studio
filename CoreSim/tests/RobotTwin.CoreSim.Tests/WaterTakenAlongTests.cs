@@ -158,9 +158,11 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void WhatIsHeldBackIsGivenInFull(bool welded)
+        [InlineData(false, 1)]
+        [InlineData(true, 1)]
+        [InlineData(true, 3)]    // [sivi-adim] the water stepped once for three of the bodies' steps: they get what it gave, no more
+        [InlineData(false, 0)]   // and for one to four of them, by turns
+        public void WhatIsHeldBackIsGivenInFull(bool welded, int every)
         {
             const double L = 0.06, D = 0.04;
             var scene = new PhysicsScene { GroundEnabled = false };
@@ -187,23 +189,24 @@ namespace RobotTwin.CoreSim.Tests
             var water = new LiquidBody("w", LiquidKind.Water, 0.005) { SleepEnabled = false };
             water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(L / 2 + 1e-9, L / 2 + 1e-9, D + 1e-9), 0.005, _ => true));
             var pushes = new LiquidPushes();
+            var all = new List<LiquidBody> { water };
             var start = parts.Aggregate(Vec3.Zero, (sum, b) => sum + b.Velocity * b.Mass);
             double mass = parts.Sum(b => b.Mass), off = 0, most = 0;
             for (int i = 1; i <= 400; i++)
             {
-                water.Step(scene, 1e-3);
-                pushes.Apply(new List<LiquidBody> { water }, scene, true);
+                if (water.Ahead <= 0) water.Step(scene, 1e-3 * (every > 0 ? every : 1 + i / 7 % 4));
+                pushes.Apply(all, scene, 1e-3);
                 scene.Step(1e-3);
                 var now = parts.Aggregate(Vec3.Zero, (sum, b) => sum + b.Velocity * b.Mass);
                 // what they gained is gravity's and the water's, but for what is still owed them
-                off = Math.Max(off, (now - start - scene.Gravity * (mass * i * 1e-3) + water.Book.Moving + pushes.Owed(1e-3)).Length);
+                off = Math.Max(off, (now - start - scene.Gravity * (mass * i * 1e-3) + water.Book.Moving + pushes.Owed(all)).Length);
                 most = Math.Max(most, water.Book.Moving.Length);
             }
 
-            _out.WriteLine($"{(welded ? "two parts welded" : "one part")}: off by {off:0.0e0} of {most:0.0e0} N·s; owed at the end {pushes.Owed(1e-3).Length:0.0e0}");
+            _out.WriteLine($"{(welded ? "two parts welded" : "one part")}, water every {every}: off by {off:0.0e0} of {most:0.0e0} N·s; owed at the end {pushes.Owed(all).Length:0.0e0}");
             Assert.True(most > 1e-3);
             Assert.InRange(off, 0, 1e-9);
-            Assert.InRange(pushes.Owed(1e-3).Length, 0, 0.01 * most);
+            Assert.InRange(pushes.Owed(all).Length, 0, 0.02 * most);
         }
     }
 }

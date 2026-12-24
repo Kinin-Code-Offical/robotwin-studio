@@ -27,6 +27,39 @@ namespace RobotTwin.CoreSim.Tests
             return b;
         }
 
+        /// <summary>[numara-kaymasi] Water taken out of a glass, or dried off, leaves the rest with the pressures they had: the numbers closed up, and each took over another's.</summary>
+        [Fact]
+        public void WhatIsLeftKeepsItsOwnPressure()
+        {
+            const double s = 0.004, side = 8 * s;
+            var scene = new PhysicsScene { GroundEnabled = false };
+            Wall(scene, new Vec3(side / 2, side / 2, -0.01), new Vec3(1, 1, 0.02));
+            foreach (int at in new[] { 0, 1 })
+            {
+                Wall(scene, new Vec3(at * (side + 0.02) - 0.01, side / 2, 0.05), new Vec3(0.02, side + 0.04, 0.1));
+                Wall(scene, new Vec3(side / 2, at * (side + 0.02) - 0.01, 0.05), new Vec3(side, 0.02, 0.1));
+            }
+
+            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false };
+            water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(side + 1e-9, side + 1e-9, side + 1e-9), s, _ => true));
+            for (int i = 0; i < 30; i++) water.Step(scene, 1e-3);
+            T Its<T>(string field) => (T)typeof(LiquidBody).GetField(field, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(water)!;
+            Dictionary<Vec3, double> Known()
+            {
+                int[] number = Its<int[]>("_id");
+                double[] x = Its<double[]>("_x"), pushes = Its<double[]>("_lastLam");
+                return Enumerable.Range(0, water.Count).ToDictionary(i => new Vec3(x[3 * i], x[3 * i + 1], x[3 * i + 2]), i => pushes[number[i]]);
+            }
+
+            var before = Known();
+            Assert.True(before.Values.Distinct().Count() > 100);
+            int taken = water.Take(new Vec3(side / 2, side / 2, side / 2), side, 37, 9.81, out _);
+            var after = Known();
+            Assert.Equal(before.Count - taken, after.Count);
+            Assert.True(taken > 0);
+            Assert.All(after, p => Assert.Equal(before[p.Key], p.Value));
+        }
+
         [Fact]
         public void ALiquidIsAsManyLayersDeepWhereverItLies()
         {

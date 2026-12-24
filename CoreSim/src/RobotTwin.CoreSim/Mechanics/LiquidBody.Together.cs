@@ -168,6 +168,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Grow(n);
             if (_of.Length < _x.Length / 3) _of = new byte[_x.Length / 3];
             if (_lastLam.Length < n) Array.Resize(ref _lastLam, n + n / 4);
+            if (_leftOver.Length < n) (_leftOver, _usual) = (new double[n + n / 4], new double[n + n / 4]);
             if (_edges.Length < Edges * n) Array.Resize(ref _edges, Edges * (n + n / 4));
             int had = _shapes.Length;
             if (had < n) Array.Resize(ref _shapes, n + n / 4);
@@ -184,6 +185,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _of[at + i] = (byte)m;
                     _id[at + i] = id0 + id;
                     _lastLam[id0 + id] = id < l._lastLam.Length ? l._lastLam[id] * scale * step : 0;
+                    (_leftOver[id0 + id], _usual[id0 + id]) = id < l._leftOver.Length ? (l._leftOver[id] * _rests[m], l._usual[id] * _rests[m]) : (0, 0);
                     _shapes[id0 + id] = id < l._shapes.Length ? l._shapes[id] : 1;
                     for (int e = 0; e < Edges; e++) _edges[Edges * (id0 + id) + e] = Edges * id + e < l._edges.Length ? l._edges[Edges * id + e] : default;
                 }
@@ -217,6 +219,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var l in members)
             {
                 if (l._lastLam.Length < l.Count) l._lastLam = new double[l._x.Length / 3];
+                if (l._leftOver.Length < l.Count) (l._leftOver, l._usual) = (new double[l._x.Length / 3], new double[l._x.Length / 3]);
                 if (l._shapes.Length < l.Count)
                 {
                     l._shapes = new double[l._x.Length / 3];
@@ -241,6 +244,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 l._nbCount[w] = _nbCount[i];
                 Array.Copy(_wb, i * Slots, l._wb, w * Slots, Slots);
                 l._lastLam[id] = _lastLam[_id[i]] / (Room(m) * Room(m) * l.RestDensity / RestDensity);
+                (l._leftOver[id], l._usual[id]) = _id[i] < _leftOver.Length ? (_leftOver[_id[i]] / _rests[m], _usual[_id[i]] / _rests[m]) : (0, 0);
                 l._shapes[id] = _shapes[_id[i]];
                 for (int e = 0; e < Edges; e++) l._edges[Edges * id + e] = _edges[Edges * _id[i] + e];
             }
@@ -265,6 +269,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 l._poses.Clear();
                 foreach (var (body, pose) in _poses) l._poses[body] = pose;
                 l._wetStep++;
+                l.Goes(Ahead);
                 l._restTime = _restTime;
                 l.Asleep = Asleep;
                 (l.LastSubsteps, l.LastIterations, l.LastMaxSpeed, l.LastBodyMotion, l.SuggestedStep, l.LastSettleSeconds) = (LastSubsteps, LastIterations, LastMaxSpeed, LastBodyMotion, SuggestedStep, LastSettleSeconds);

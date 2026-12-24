@@ -63,9 +63,6 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[shared] The liquid's temperature (°C).</summary>
             public double Temperature => T;
-
-            /// <summary>Physics time not yet given to the liquid (it runs on its own, longer step when slow).</summary>
-            internal double Pending;
         }
 
         private readonly List<LiquidItem> _liquids = new List<LiquidItem>();
@@ -109,8 +106,8 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>Pressure iterations per substep (more = less compression).</summary>
             public int Iterations { get; set; } = 4;
 
-            /// <summary>Longest liquid (sub)step (s): 1 ms live (a resting column stays within 1 % of its density), the physics step in a render.</summary>
-            public double MaxStep { get; set; } = 1e-3;
+            /// <summary>Longest liquid (sub)step (s): 3 ms live while the liquid is quiet (<see cref="LiquidBody.SuggestedStep"/>), a render's preset gives its own.</summary>
+            public double MaxStep { get; set; } = 3e-3;
 
             /// <summary>[sivi-hiz] <see cref="LiquidBody.Cores"/>.</summary>
             public int Cores { get; set; }
@@ -282,46 +279,56 @@ namespace RobotTwin.CoreSim.Sandbox
             // speeds over the step), and its push acts on them in that same step. Stepped after them, its push came a step
             // late: a steel stone squeezing the water under it against the floor of its glass was pushed by that squeeze while
             // it was already springing back, and leapt from the floor faster than off the dry glass.
-            bool any = false, stepped = false;
-            foreach (var l in _liquids) any |= l.Pending + dt >= l.Body.SuggestedStep - 1e-12;
-            var touching = Touching(dt);
-            foreach (var them in touching)
-                for (int i = 1; i < them.Length; i++) any |= Math.Abs(them[i].Pending - them[0].Pending) >= 1e-12;
-            var saved = _stood;
-            saved.Clear();
+            // [sivi-adim] A quiet liquid's step is several of the bodies' long. It goes ahead of them by the whole of it and
+            // pushes them all that time, so they get what it gave: put off until as much time had gone by, one long step's push
+            // was given again on each of the next ones.
+            bool any = false;
+            foreach (var l in _liquids) any |= l.Body.Ahead <= 0;
             if (any)
+            {
+                var saved = _stood;
+                saved.Clear();
                 foreach (var b in Scene.Bodies)
+                    if (b.Goes) saved.Add((b, b.Position, b.Orientation));   // [hareketli-yuz]
+                double at = 0;
+                foreach (var them in Touching(dt))
                 {
-                    if (!b.Goes) continue;   // [hareketli-yuz]
-                    saved.Add((b, b.Position, b.Orientation));
-                    b.Position += b.Velocity * dt;
-                    var w = b.AngularVelocity;
-                    double angle = w.Length * dt;
-                    if (angle > 1e-12) b.Orientation = (Quat.FromAxisAngle(w / w.Length, angle) * b.Orientation).Normalized();
+                    double most = 0, least = double.MaxValue;
+                    foreach (var l in them) (most, least) = (Math.Max(most, l.Body.Ahead), Math.Min(least, l.Body.Ahead));
+                    if (least > 0) continue;
+                    var solver = them.Length > 1 && most <= 0 ? SolverOf(them) : null;   // [sivi-karismaz]
+                    double step = most > 0 ? most : Math.Max(dt, Math.Floor((solver ?? them[0].Body).SuggestedStep / dt + 1e-9) * dt);
+                    if (step > dt && most <= 0 && (solver ?? them[0].Body).Landing(Scene, step)) step = dt;   // [inis-adimi]
+                    if (step != at) GoOn(saved, at = step);
+                    if (solver != null) solver.StepMembers(Scene, step);
+                    else
+                        foreach (var l in them)
+                            if (l.Body.Ahead <= 0) l.Body.Step(Scene, step);   // those that come together begin at the same time: it goes as far as the others are
                 }
 
-            foreach (var them in touching)
-            {
-                if (them.Length > 1) CatchUp(them);   // [sivi-karismaz]
-                foreach (var l in them) l.Pending += dt;
-                var solver = them.Length > 1 ? SolverOf(them) : them[0].Body;
-                if (them[0].Pending < solver.SuggestedStep - 1e-12) continue;
-                if (them.Length > 1) solver.StepMembers(Scene, them[0].Pending);
-                else solver.Step(Scene, them[0].Pending);
-                foreach (var l in them) l.Pending = 0;
-                stepped = true;
-            }
-
-            foreach (var (b, x, q) in saved)
-            {
-                b.Position = x;
-                b.Orientation = q;
+                foreach (var (b, x, q) in saved)
+                {
+                    b.Position = x;
+                    b.Orientation = q;
+                }
             }
 
             // the liquids' push acts on every physics step, between their own steps too
             _pushing.Clear();
             foreach (var l in _liquids) _pushing.Add(l.Body);
-            _floatPushes.Apply(_pushing, Scene, stepped);
+            _floatPushes.Apply(_pushing, Scene, dt);
+        }
+
+        /// <summary>Puts the bodies where they are going to be, by their speeds.</summary>
+        private static void GoOn(List<(SceneBody B, Vec3 X, Quat Q)> from, double dt)
+        {
+            foreach (var (b, x, q) in from)
+            {
+                b.Position = x + b.Velocity * dt;
+                var w = b.AngularVelocity;
+                double angle = w.Length * dt;
+                b.Orientation = angle > 1e-12 ? (Quat.FromAxisAngle(w / w.Length, angle) * q).Normalized() : q;
+            }
         }
     }
 }

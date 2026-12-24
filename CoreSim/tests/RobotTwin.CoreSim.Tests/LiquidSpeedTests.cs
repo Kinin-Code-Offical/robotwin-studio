@@ -17,17 +17,17 @@ namespace RobotTwin.CoreSim.Tests
         public LiquidSpeedTests(ITestOutputHelper output) => _out = output;
 
         /// <summary>A column of water let go on the ground beside a wall, with a render's tolerance: it falls, spreads and splashes up the wall.</summary>
-        private static LiquidBody Dam(int cores, int steps)
+        private static LiquidBody Dam(int cores, int steps, double step = 1e-3)
         {
             const double s = 0.004;
             var scene = new PhysicsScene();
             scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(0.02, 0.2, 0.2)), Position = new Vec3(0.11, 0, 0.1), IsStatic = true });
-            var water = new LiquidBody("w", LiquidKind.Water, s) { Iterations = 8, MaxStep = 5e-4, SleepEnabled = false, CompressionTolerance = 0.005, Cores = cores };
+            var water = new LiquidBody("w", LiquidKind.Water, s) { Iterations = 8, MaxStep = step == 1e-3 ? 5e-4 : step, SleepEnabled = false, CompressionTolerance = 0.005, Cores = cores };
             water.Add(LiquidBody.Lattice(new Vec3(-0.05, -0.04, 0), new Vec3(0.05, 0.04, 0.08), s, _ => true));
             for (int k = 0; k < steps; k++)
             {
-                scene.Step(1e-3);
-                water.Step(scene, 1e-3);
+                scene.Step(step);
+                water.Step(scene, step);
             }
 
             return water;
@@ -46,17 +46,19 @@ namespace RobotTwin.CoreSim.Tests
             return x;
         }
 
-        [Fact]
-        public void FourNeighboursAtOnceAndAnyCoresGiveTheSameWaterBitForBit()
+        [Theory]
+        [InlineData(1e-3, 60)]
+        [InlineData(3e-3, 25)]   // [sivi-adim] longer than a millisecond, each pair's push is weighed on the way
+        public void FourNeighboursAtOnceAndAnyCoresGiveTheSameWaterBitForBit(double step, int steps)
         {
             bool was = LiquidBody.UseSimd;
             try
             {
                 LiquidBody.UseSimd = false;
-                var one = Dam(0, 60);
+                var one = Dam(0, steps, step);
                 LiquidBody.UseSimd = true;
-                var four = Dam(0, 60);
-                var wide = Dam(Environment.ProcessorCount + 3, 60);
+                var four = Dam(0, steps, step);
+                var wide = Dam(Environment.ProcessorCount + 3, steps, step);
                 _out.WriteLine($"{one.Count} particles, the fastest {Enumerable.Range(0, one.Count).Max(i => one.Velocity(i).Length):F2} m/s");
                 Assert.True(one.Count >= 8000);   // from where every core shares it
                 Assert.True(Enumerable.Range(0, one.Count).Max(i => one.Velocity(i).Length) > 0.3);

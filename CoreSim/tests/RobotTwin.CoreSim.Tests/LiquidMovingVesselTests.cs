@@ -93,6 +93,34 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// A ball that stood at one side of a tank goes away and comes back at the other: it has not gone through the water. The liquid kept where it had last been near, and
+        /// had it sweep from there: the water left the tank at 97 m/s.
+        /// </summary>
+        [Fact]
+        public void ABodyThatComesBackFromElsewhereHasNotSweptTheWater()
+        {
+            const double s = 0.004, L = 20 * s, W = 10 * s, H = 10 * s;
+            var scene = new PhysicsScene { GroundEnabled = false };
+            Tank(scene, L, W, H + 0.04).IsStatic = true;
+            var water = Fill(scene, L, W, H, s);
+            var ball = scene.AddBody(new SceneBody { Shape = CollisionShape.Sphere(0.012), Position = new Vec3(-0.02, W / 2, H / 2), Mass = 0.02, Material = "steel" });
+            double fastest = 0;
+            for (int i = 0; i < 130; i++)
+            {
+                if (i == 20) ball.Position = new Vec3(-5, 0, 0);
+                if (i == 80) ball.Position = new Vec3(L + 0.02, W / 2, H / 2);
+                ball.Velocity = scene.Gravity * -1e-3;
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                if (i >= 80) fastest = Math.Max(fastest, Enumerable.Range(0, water.Count).Max(k => water.Velocity(k).Length));
+            }
+
+            _out.WriteLine($"the fastest water once it is back: {fastest:0.00} m/s");
+            Assert.InRange(fastest, 0, 0.4);
+        }
+
         [Fact]
         public void WaterTurnsWithItsTankAndItsSurfaceIsAParaboloid()
         {

@@ -269,14 +269,15 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// [sivi-ince-tabaka] A film's floor drags it by 3ν/h² of its speed, h its thickness: how many times that of a layer one particle thick, by the share of
-        /// a particle's surroundings that is empty (a layer h/s thick fills 0.024 + 0.283·h/s of them). At a quarter of a spacing and on, the particle is a drop of
+        /// [sivi-ince-tabaka] A film's floor drags it by 3ν/h² of its speed, h its thickness: how many times what the wall gives by itself, by the share of
+        /// a particle's surroundings that is empty (a layer h/s thick fills 0.024 + 0.283·h/s of them). Of N layers by themselves the mean speed is (N²/3 + 1/6)·g·s²/ν for
+        /// N²/3, so the wall is given 1 + 1/(2N²) of its drag, and 1.5/N² where the film is thinner than one. At a quarter of a spacing and on, the particle is a drop of
         /// its own, and what stops it is the edge it wets with: 6ν·ln(10⁵)·w/θ over its volume (de Gennes 1985), 40 to 60 ν/s², as the sixteenfold here.
         /// </summary>
         private static double Drags(double empty)
         {
-            double thick = Math.Max(0.25, Math.Min(1, (0.9755 - empty) / 0.2833));
-            return 1 / (thick * thick);
+            double thick = Math.Max(0.25, (0.9755 - empty) / 0.2833);
+            return thick < 1 ? 1.5 / (thick * thick) : 1 + Math.Max(0, 0.5 / (thick * thick) - 0.042);   // (0.042: of 3.44 layers, where nothing is empty)
         }
 
         /// <summary>How far the thin layer's lack is a wall's to give back: whole where the particle lies on it, none a spacing up.</summary>

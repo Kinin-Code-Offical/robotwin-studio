@@ -55,10 +55,10 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3[] _pushForce = Array.Empty<Vec3>(), _pushMoment = Array.Empty<Vec3>();
         private bool[] _pushTouched = Array.Empty<bool>();
         private int[] _pushWet = Array.Empty<int>();
-        private readonly Dictionary<SceneBody, (Vec3 X, Quat Q)> _poses = new Dictionary<SceneBody, (Vec3, Quat)>();
+        private readonly Dictionary<SceneBody, (Vec3 X, Quat Q, double Far)> _poses = new Dictionary<SceneBody, (Vec3, Quat, double)>();   // (Far: how far it was going to go, LiquidBody.Movers.cs)
         private (Vec3 X, Quat Q)[] _start = Array.Empty<(Vec3, Quat)>();
         // [sivi-duvar-yolu] where each near body stood at the last step's end, and where it stands at this substep's
-        private (Vec3 X, Quat Q)[] _was = Array.Empty<(Vec3, Quat)>(), _now = Array.Empty<(Vec3, Quat)>();
+        private (Vec3 X, Quat Q)[] _was = Array.Empty<(Vec3, Quat)>(), _now = Array.Empty<(Vec3, Quat)>(), _goal = Array.Empty<(Vec3, Quat)>();
         private int _substeps;
 
         public LiquidBody(string id, LiquidKind kind, double spacing)
@@ -108,11 +108,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 _phi[t] = t == Table ? 0 : _phi[t + 1] + 0.5 * (_area[t] + _area[t + 1]) * (_h / Table);
                 double z1 = _h * (t + 1) / Table;
                 _visc[t] = t == Table ? 0 : _visc[t + 1] + 2 * Math.PI * 0.5 * (W(z) + W(z1)) * (_h / Table);
+                _still[t] = t == Table ? 0 : _still[t + 1] + 2 * Math.PI * 0.5 * (z * W(z) + z1 * W(z1)) * (_h / Table);
                 _across[t] = t == Table ? 0 : _across[t + 1] + 2 * Math.PI * 0.5 * (z * z * W(z) + z1 * z1 * W(z1)) * (_h / Table);
             }
         }
 
-        private readonly double[] _visc = new double[Table + 1];
+        private readonly double[] _visc = new double[Table + 1], _still = new double[Table + 1];
 
         // [sivi-yonsuz-basinc] a wall's share of the stress across it, 2π ∫_d^h z² W(z) dz, and a particle's own in the rest lattice
         private readonly double[] _across = new double[Table + 1];
@@ -198,6 +199,20 @@ namespace RobotTwin.CoreSim.Mechanics
             double u = Math.Max(0, Math.Min(_h, d)) / _h * Table;
             int t = Math.Min(Table - 1, (int)u);
             return _visc[t] + (_visc[t + 1] - _visc[t]) * (u - t);
+        }
+
+        /// <summary>
+        /// [agdali-cozum] The same for a wall the liquid sticks to: a flow that is as fast as the wall at it goes on past it the other way, so a point z behind it drags by 1 + z/d
+        /// of the particle's speed over the wall's, (2π/d)·∫_d^h z W(z) dz (Morris et al. 1997). Taken to go with the wall, all that lay past it held the liquid as if it
+        /// stood half a spacing farther off: honey eight particles across ran a quarter too fast. What lies nearer than half a spacing, against the contact, is still a particle
+        /// thick: its middle is where it was.
+        /// </summary>
+        private double WallStill(double d)
+        {
+            d = Math.Max(0.5 * _l, d);
+            double u = Math.Min(_h, d) / _h * Table;
+            int t = Math.Min(Table - 1, (int)u);
+            return (_still[t] + (_still[t + 1] - _still[t]) * (u - t)) / d;
         }
 
         public string Id { get; }
@@ -781,8 +796,8 @@ namespace RobotTwin.CoreSim.Mechanics
         // ------------------------------------------------------------------ step
 
         /// <summary>
-        /// Longest liquid (sub)step (s). 1 ms keeps a resting column within 1 % of its density with 4 iterations; 3 ms let
-        /// it compress by 8 %, so the liquid is never stepped coarser than this, slow or not.
+        /// Longest liquid (sub)step (s). A resting column keeps its density within 0.3 % at 1 to 5 ms with 4 iterations ([sivi-adim]: before its pressure
+        /// was found on coarse nodes it gave way by 8 % at 3 ms).
         /// </summary>
         public double MaxStep { get; set; } = 1e-3;
 
@@ -790,8 +805,8 @@ namespace RobotTwin.CoreSim.Mechanics
         public bool SleepEnabled { get; set; } = true;
 
         /// <summary>
-        /// The step the liquid wants next: no particle may move more than 0.3 spacing in a substep, and with at most
-        /// four substeps per step a slow liquid is stepped every <see cref="MaxStep"/> instead of every physics step.
+        /// The step the liquid wants next: <see cref="MaxStep"/>, or as long as no particle and no wall goes more than 0.3 spacing. A slow liquid is stepped once
+        /// for several physics steps, a fast one with each of them, for it goes ahead of the bodies and does not see them turn on the way.
         /// </summary>
         public double SuggestedStep { get; private set; } = 1e-3;
 
@@ -805,6 +820,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!Asleep) _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
             if (dt > 0) ShareOut(dt, Up(scene));   // [sivi-iki-boy]
             if (dt <= 0) return;
+            Goes(dt);
             if (Count == 0)
             {
                 ClearPushes();   // [bosalan-sivi] what has all gone pushes no more
@@ -823,19 +839,23 @@ namespace RobotTwin.CoreSim.Mechanics
             // How fast the walls move: their own speed, or how far they went since the last step (a body moved by hand
             // has no speed of its own).
             double bodyMove = 0;
-            foreach (var b in _near)
+            for (int i = 0; i < _near.Count; i++)
             {
+                var b = _near[i];
+                Foresee(i, dt);
                 if (!b.Goes) continue;   // [hareketli-yuz]
                 double r = b.EffectiveShape?.BoundingRadius ?? 0;
                 bodyMove = Math.Max(bodyMove, b.Velocity.Length + b.AngularVelocity.Length * r);
-                if (_poses.TryGetValue(b, out var pose)) bodyMove = Math.Max(bodyMove, Moved(pose, b) / dt);
+                bodyMove = Math.Max(bodyMove, Moved(_was[i], _goal[i], r) / dt);
             }
 
             LastMaxSpeed = vmax;
             LastBodyMotion = bodyMove;
             if (SleepEnabled && Rest(dt, bodyMove))
             {
-                foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);   // the next step's motion is from here
+                _before.Clear();
+                _poses.Clear();
+                foreach (var b in _near) _poses[b] = (b.Position, b.Orientation, 0);   // the next step's motion is from here
                 return;
             }
 
@@ -850,21 +870,28 @@ namespace RobotTwin.CoreSim.Mechanics
             LastSubsteps = sub;
             double h = dt / sub;
             // [sivi-duvar-yolu] a wall goes its way evenly over the substeps
-            for (int b = 0; b < _near.Count; b++) _now[b] = _was[b] = _poses.TryGetValue(_near[b], out var pose) ? pose : (_near[b].Position, _near[b].Orientation);
+            for (int b = 0; b < _near.Count; b++) _now[b] = _was[b];
+            _moving = 0;
+            if (GivesWay) FindMovers(scene);   // [sivi-govde]
             for (int k = 0; k < sub; k++)
             {
                 for (int b = 0; b < _near.Count; b++)
                 {
                     _start[b] = _now[b];
-                    _now[b] = Between(_was[b], (_near[b].Position, _near[b].Orientation), k + 1, sub);
+                    _now[b] = Between(_was[b], _goal[b], k + 1, sub);
                 }
 
+                _substep = h;   // (the movers' supports ask for it before the liquid moves)
+                if (_moving > 0) MoveOn(h);
                 Substep(scene, h, dt);
+                if (_moving > 0) MoversGain((k + 1) * h, dt);
             }
 
-            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
+            KeepMovers(dt);
+            _poses.Clear();   // (one that has gone and comes back from elsewhere has not swept the way between)
+            for (int b = 0; b < _near.Count; b++) _poses[_near[b]] = (_now[b].X, _now[b].Q, _far[b]);
             double cfl = 0.3 * Spacing / Math.Max(speed, 1e-9);
-            SuggestedStep = Math.Max(1e-4, Math.Min(longest, 4 * cfl));
+            SuggestedStep = Math.Max(1e-4, Math.Min(longest, cfl));
         }
 
         /// <summary>
@@ -876,8 +903,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var mean = Momentum() / TotalMass;
             double own = 0, against = scene.GroundEnabled ? mean.Length : 0;
             for (int i = 0; i < Count; i++) own = Math.Max(own, (Velocity(i) - mean).LengthSquared);
-            foreach (var b in _near)
+            for (int i = 0; i < _near.Count; i++)
             {
+                var b = _near[i];
                 if (!b.Goes)
                 {
                     against = Math.Max(against, mean.Length);
@@ -885,9 +913,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 // a body moved by hand has no speed of its own: how far it went since the last step
-                double goes = (b.Velocity - mean).Length + b.AngularVelocity.Length * (b.EffectiveShape?.BoundingRadius ?? 0);
-                if (_poses.TryGetValue(b, out var pose)) goes = Math.Max(goes, Moved((pose.X + mean * dt, pose.Q), b) / dt);
-                against = Math.Max(against, goes);
+                double r = b.EffectiveShape?.BoundingRadius ?? 0;
+                against = Math.Max(against, Math.Max((b.Velocity - mean).Length + b.AngularVelocity.Length * r, Moved((_was[i].X + mean * dt, _was[i].Q), _goal[i], r) / dt));
             }
 
             return Math.Sqrt(own) + against;
@@ -906,14 +933,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 SurfaceSpeed(int b, Vec3 at)
         {
             var body = _near[b];
-            return !body.Goes ? body.SurfaceVelocity : body.Velocity + body.AngularVelocity.Cross(at - _now[b].X);
+            return !body.Goes ? body.SurfaceVelocity : body.Velocity + body.AngularVelocity.Cross(at - _now[b].X) + Gained(b, at);
         }
 
-        /// <summary>How far a body's surface went from a pose: its centre's move plus the turn at its bounding radius.</summary>
-        private static double Moved((Vec3 X, Quat Q) pose, SceneBody b)
+        /// <summary>How far a surface goes from a pose to another: its centre's move plus the turn at its bounding radius.</summary>
+        private static double Moved((Vec3 X, Quat Q) a, (Vec3 X, Quat Q) b, double radius)
         {
-            double dot = Math.Min(1, Math.Abs(pose.Q.W * b.Orientation.W + pose.Q.X * b.Orientation.X + pose.Q.Y * b.Orientation.Y + pose.Q.Z * b.Orientation.Z));
-            return (pose.X - b.Position).Length + 2 * Math.Acos(dot) * (b.EffectiveShape?.BoundingRadius ?? 0);
+            double dot = Math.Min(1, Math.Abs(a.Q.W * b.Q.W + a.Q.X * b.Q.X + a.Q.Y * b.Q.Y + a.Q.Z * b.Q.Z));
+            return (a.X - b.X).Length + 2 * Math.Acos(dot) * radius;
         }
 
         // [liquid] Rest is judged by where the particles are, not by their speed. A position-based liquid standing still
@@ -1119,7 +1146,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!b.Goes) continue;   // [hareketli-yuz]
                 moving++;
-                if (!_restPoses.TryGetValue(b, out var pose) || Moved(pose, b) > 0.02 * Spacing) return true;
+                if (!_restPoses.TryGetValue(b, out var pose) || Moved(pose, (b.Position, b.Orientation), b.EffectiveShape?.BoundingRadius ?? 0) > 0.02 * Spacing) return true;
             }
 
             return moving != _restPoses.Count;
@@ -1162,6 +1189,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 _start = new (Vec3, Quat)[nn];
                 _was = new (Vec3, Quat)[nn];
+                _goal = new (Vec3, Quat)[nn];
+                _far = new double[nn];
                 _now = new (Vec3, Quat)[nn];
                 _nearShape = new CollisionShape[nn];
                 _nearField = new Field?[nn];
@@ -1233,6 +1262,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var g = scene.Gravity;
             _spilled.Clear();
             _substep = h;
+            _lean = h > LeanTime * (1 + 1e-9) ? LeanTime / h : 1;   // [sivi-adim]
             _pullScene = scene;
             ChooseWalls();
             if (DivergenceFree)
@@ -1277,7 +1307,9 @@ namespace RobotTwin.CoreSim.Mechanics
             Lap(1);
 
             // 4. Incompressibility.
+            WetMovers(n);   // [sivi-govde]
             Project(n, Iterations);
+            MoversStand();
 
             Lap(2);
             // 5. Exact non-penetration against the true surfaces (the iterations tracked them to first order), and the
@@ -1370,6 +1402,32 @@ namespace RobotTwin.CoreSim.Mechanics
             dz = ez * scale;
         }
 
+        /// <summary>
+        /// [sivi-adim] How long before its end a substep's pushes are weighed (s): each pair's by how far apart the two stand that long after its start. A push weighed
+        /// where the substep ends takes from the flow as a viscosity of p·h/ρ does, 500 times water's at 50 mm of depth and a millisecond, and more the longer the substep: sloshing water lost 0.5 % of
+        /// critical damping for every millisecond of it. Weighed where it starts it takes nothing, and the particles, which nothing stills any more, quiver at 30 to
+        /// 50 mm/s in still water. So it is a millisecond's worth whatever the substep.
+        /// </summary>
+        private const double LeanTime = 1e-3;
+
+        private double _lean = 1;   // how far along the substep that is (1: at its end)
+
+        /// <summary>[sivi-adim] <see cref="Line"/>, as long as it is <see cref="_lean"/> of the way along the substep: that length, or 0 where the predicted line is kept.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private double LineAt(int k, int kj, ref double dx, ref double dy, ref double dz)
+        {
+            double ex = _x[k] - _x[kj], ey = _x[k + 1] - _x[kj + 1], ez = _x[k + 2] - _x[kj + 2];
+            double e2 = ex * ex + ey * ey + ez * ez, d2 = dx * dx + dy * dy + dz * dz, dot = ex * dx + ey * dy + ez * dz;
+            if (!(e2 > 1e-24 && dot > 0 && dot * dot > 0.9025 * e2 * d2)) return 0;
+            double was = Math.Sqrt(e2), at = was + _lean * (Math.Sqrt(d2) - was);
+            if (!(at < _h)) return 0;
+            double scale = at / was;
+            dx = ex * scale;
+            dy = ey * scale;
+            dz = ez * scale;
+            return at;
+        }
+
         /// <summary>The density constraint, solved <paramref name="iterations"/> times on the predicted positions (Jacobi).</summary>
         private void Project(int n, int iterations)
         {
@@ -1401,7 +1459,17 @@ namespace RobotTwin.CoreSim.Mechanics
 #if NET7_0_OR_GREATER
             bool four = SimdReady;
 #endif
-            bool last = false, first = true, wide = false;
+            bool last = false, first = true, wide = false, leans = _lean < 1, over = false;
+            // [cevrim-disi-sikisma] what a blow left it pressed together by is let go little by little (CatchUp), not thrown off in the next substep. (Only what is over what the
+            // rounds mostly leave: that comes back each time, and let go as slowly it grew to 0.2 % in still water, and drops drew together and slid off early.)
+            bool eases = gathered && _slack == 0;
+            double keep = eases ? Math.Exp(-_substep / CatchUp) : 0, dwell = 1 - Math.Exp(-_substep / Mostly);
+            if (eases && _leftOver.Length < _lastLam.Length)
+            {
+                Array.Resize(ref _leftOver, _lastLam.Length);
+                Array.Resize(ref _usual, _lastLam.Length);
+            }
+
             Action<int, int>? look = null, share = null, push = null;   // [per-takim] made once, not every round
             for (int it = 0; it < cap; it++)
             {
@@ -1439,7 +1507,16 @@ namespace RobotTwin.CoreSim.Mechanics
                             double f = wdr / r * m / rho0;
                             _nbw[b0 + a] = f;   // the correction below is at the same positions
                             double ex = f * dx, ey = f * dy, ez = f * dz;
-                            Line(k, kj, ref dx, ref dy, ref dz);
+                            if (leans)
+                            {
+                                double at = LineAt(k, kj, ref dx, ref dy, ref dz);   // [sivi-adim]
+                                if (at > 0)
+                                {
+                                    WAndWd(at, out _, out wdr);
+                                    _nbw[b0 + a] = f = wdr / at * m / rho0;
+                                }
+                            }
+                            else Line(k, kj, ref dx, ref dy, ref dz);
                             sxx -= f * dx * dx;
                             syy -= f * dy * dy;
                             szz -= f * dz * dz;
@@ -1465,9 +1542,19 @@ namespace RobotTwin.CoreSim.Mechanics
                             gz += wallScale * _wg[3 * ws + 2];
                         }
 
+                        if (over)
+                        {
+                            int id = _id[i];
+                            double left = Math.Max(0, rho / rho0 - (mixed ? _rests[_of[i]] : 1) - _slack);
+                            _leftOver[id] = Math.Min(left, Math.Max(keep * _leftOver[id], left - _usual[id]));
+                            _usual[id] += (left - _usual[id]) * dwell;
+                            continue;
+                        }
+
                         _rho[i] = rho;
                         double c = rho / rho0 - 1 - _slack, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
                         if (mixed) (c, soft) = (rho / rho0 - _rests[_of[i]] - _slack, Gives(i, g2, gx * gx + gy * gy + gz * gz) + eps);
+                        if (eases) c -= keep * _leftOver[_id[i]];
                         if (wide)
                         {
                             (_cAt[i], _softAt[i]) = (c, soft);
@@ -1539,7 +1626,8 @@ namespace RobotTwin.CoreSim.Mechanics
                             int j = _nb[b0 + a], kj = 3 * j;
                             double f = (li + _lam[j]) * w;
                             double dx = px - _p[kj], dy = py - _p[kj + 1], dz = pz - _p[kj + 2];
-                            Line(k, kj, ref dx, ref dy, ref dz);
+                            if (leans) LineAt(k, kj, ref dx, ref dy, ref dz);
+                            else Line(k, kj, ref dx, ref dy, ref dz);
                             int p6 = 6 * i, q6 = 6 * j;
                             double cxx = _even[p6] + _even[q6], cyy = _even[p6 + 1] + _even[q6 + 1], czz = _even[p6 + 2] + _even[q6 + 2];
                             double cxy = _even[p6 + 3] + _even[q6 + 3], cyz = _even[p6 + 4] + _even[q6 + 4], czx = _even[p6 + 5] + _even[q6 + 5];
@@ -1617,6 +1705,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 For(n, push);
 
                 (_p, _q) = (_q, _p);
+                if (_moving > 0) GiveWay(wide && found);   // [sivi-govde]
+            }
+
+            if (_moving > 0) ShareTheRest();
+            if (eases)
+            {
+                (over, first, wide) = (true, false, false);
+                _wdAt = _wd;
+                For(n, look!);
             }
 
             _pressed = found ? Pressed(n) : 0;
@@ -1638,6 +1735,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double[] _lastLam = Array.Empty<double>(), _sumLam = Array.Empty<double>();   // by lasting number; by place
         private double _substep, _lastLamStep;
+        /// <summary>Over how long what the rounds leave is what they mostly leave (s).</summary>
+        private const double Mostly = 0.1;
+
+        private double[] _leftOver = Array.Empty<double>(), _usual = Array.Empty<double>();   // by lasting number: how much more too dense than it mostly is the last substep left it; and that
 
         /// <summary>
         /// Brings a freshly poured liquid to rest before the world starts, as if it had been poured a moment earlier: it is
@@ -1679,7 +1780,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 l._torques.Clear();
             }
 
-            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation);
+            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation, 0);
         }
 
         /// <summary>
@@ -1724,6 +1825,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             Gather(scene, h);
             Mark();
+            _moving = 0;   // what holds it stands still meanwhile
             int steps = 0;
             for (int k = 0; k < maxSteps; k++)
             {
@@ -2597,10 +2699,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 });
             _pulls = sigma > 0;
             if (_pulls) Pull(n, h, sigma, gamma == 0);
+            // [agdali-cozum] what drags itself along within the substep is solved, not swept
+            bool thick = nu > 0 && Thick(nu, h, n);
             For(n, (from, to) =>
             {
-                for (int i = from; i < to; i++) ViscosityAndTension(i, h, _members == null ? nu : _nus[_of[i]], gamma);
+                for (int i = from; i < to; i++) ViscosityAndTension(i, h, thick ? 0 : _members == null ? nu : _nus[_of[i]], gamma);
             });
+            LastDragRounds = 0;
+            if (!thick) return;
+            for (int k = 0; k < 3 * n; k++) _v[k] -= _vsrc[k];   // what the tension gave
+            DragAlong(n, h, nu);
+            for (int k = 0; k < 3 * n; k++) _v[k] += _vsrc[k];
         }
 
         /// <summary>
@@ -2686,9 +2795,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void ViscosityAndTension(int i, double h, double nu, double gamma)
         {
-            double m = Mass, eta2 = 0.01 * _l * _l, rest = RestDensity;
+            double m = Mass, eta2 = 0.01 * _l * _l;
             bool mixed = _members != null;
-            if (mixed) rest *= _rests[_of[i]];
             var src = _vsrc;
             int k = 3 * i;
             double px = _p[k], py = _p[k + 1], pz = _p[k + 2], rhoi = Math.Max(_rho[i], 1e-9);
@@ -2735,9 +2843,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_wb[ws] == -1) continue;
                 if (nu > 0)
                 {
-                    // The wall as liquid moving with it: the same Laplacian summed over the half-space beyond it,
-                    // ∫ −W'(r)/r dV = 2π ∫_d^h W(z) dz.
-                    double c = 2 * (nu + _nut[i]) * film * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (rest / rhoi);
+                    // The wall as liquid beyond it, for the viscosity one that stands still at it; for the eddies one moving with it,
+                    // ∫ −W'(r)/r dV = 2π ∫_d^h W(z) dz. (All that lies past it is there, however little there is round the particle: a film's is told by its thickness.)
+                    double c = 2 * film * (nu * WallStill(_wd[ws]) + _nut[i] * WallViscous(_wd[ws])) / (LatticeSum * _s3);
                     diag += c;
                     sx += c * _wv[3 * ws];
                     sy += c * _wv[3 * ws + 1];
@@ -2758,7 +2866,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int ws = i * Slots + s;
                     if (_wb[ws] == -1) continue;
-                    double c = 2 * (nu + _nut[i]) * film * WallViscous(_wd[ws]) / (LatticeSum * _s3) * (rest / rhoi);
+                    double c = 2 * film * (nu * WallStill(_wd[ws]) + _nut[i] * WallViscous(_wd[ws])) / (LatticeSum * _s3);
                     double hh = h * h * c;
                     _imp[3 * ws] += hh * (_wv[3 * ws] - _v[k]);
                     _imp[3 * ws + 1] += hh * (_wv[3 * ws + 1] - _v[k + 1]);
@@ -3044,6 +3152,20 @@ namespace RobotTwin.CoreSim.Mechanics
             Array.Copy(_id, keys, w);
             Array.Sort(keys, order);
             for (int r = 0; r < w; r++) _id[order[r]] = r;
+            // [numara-kaymasi] what is known of a particle by its number goes with it (keys[r] ≥ r: moved down in place)
+            Follow(_lastLam, 1, 0.0);
+            Follow(_leftOver, 1, 0.0);
+            Follow(_usual, 1, 0.0);
+            Follow(_shapes, 1, 1.0);
+            Follow(_edges, Edges, default);
+
+            void Follow<T>(T[] known, int each, T fresh)
+            {
+                int all = known.Length / each;
+                for (int r = 0; r < w && r < all; r++)
+                    for (int e = 0; e < each; e++) known[each * r + e] = keys[r] < all ? known[each * keys[r] + e] : fresh;
+                for (int k = each * w; k < known.Length; k++) known[k] = fresh;
+            }
         }
     }
 }

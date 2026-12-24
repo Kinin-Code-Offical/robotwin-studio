@@ -348,6 +348,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (e2 > 1e-24 && dot > 0 && dot * dot > 0.9025 * e2 * r2)
                 {
                     own = Math.Sqrt(r2 / e2);
+                    if (_lean < 1)   // [sivi-adim]
+                    {
+                        double was = Math.Sqrt(e2), at = was + _lean * (r - was);
+                        if (at < _h)
+                        {
+                            own = at / was;
+                            WAndWd(at, out _, out wdr);
+                            f = e.There * wdr / at * m / rho0;
+                        }
+                    }
+
                     x = e.WasX * own;
                     y = e.WasY * own;
                     z = e.WasZ * own;

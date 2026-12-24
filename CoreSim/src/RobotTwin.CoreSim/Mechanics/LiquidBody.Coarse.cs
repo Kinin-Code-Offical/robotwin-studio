@@ -189,6 +189,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (at >= 0) _nodeD[at] += _patchA[PatchNodes * PatchRow * p + a * (PatchRow + 1)];
                 }
 
+            if (_moving > 0) PressNodes(nodes);   // [sivi-govde]
             Solve(nodes, patches);
             For(n, (from, to) =>
             {
@@ -416,6 +417,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (ids[a] >= 0) _cgQ[ids[a]] += Dot(_patchA, PatchRow * (PatchNodes * p + a), d);
                 }
 
+                if (_moving > 0) MoversPress(_cgD, _cgQ);
                 for (int a = 0; a < nodes; a++) dq += _cgQ[a] * _cgD[a];
                 double by = rz / dq;
                 rz = 0;

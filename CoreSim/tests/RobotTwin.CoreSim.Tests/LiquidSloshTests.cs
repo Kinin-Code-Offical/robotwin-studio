@@ -28,7 +28,45 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(0.063, 0.016)]   // [sivi-genis-cekim] 19 % with a pull that reached two spacings
         public void WaterInATankSloshesAtItsOwnFrequency(double length, double depth)
         {
-            const double width = 0.02, s = 0.002, wall = 0.004, top = 0.08, speed = 0.08;
+            const double width = 0.02, speed = 0.08;
+            double k = Math.PI / length, omega = Math.Sqrt(9.81 * k * Math.Tanh(k * depth));
+            var (count, w, decay, off) = Slosh(length, width, depth, 0.002, speed, 1);
+            double damping = decay / w, deepness = 2 * k * depth / Math.Sinh(2 * k * depth),
+                layers = Math.Sqrt(2 * 1e-6 * omega) * (1 / width + deepness / (2 * depth) + (1 - deepness) / length) / (2 * omega);
+            // a swing loses 4·f·∮|η| dl of its ¼·ρ·g·a²·L·W: a the height at the ends, midway through what was watched
+            double rise = speed * Math.Tanh(k * depth) / omega * Math.Exp(-decay * 0.3), edge = LiquidKind.Water.SurfaceTension * LiquidBody.ContactHold("glass", LiquidKind.Water) / 2;
+            double real = layers + 4 * edge * (2 * width + 4 * length / Math.PI) / (Math.PI * 998.2 * 9.81 * rise * length * width);
+            _out.WriteLine($"{count} particles: period {2000 * Math.PI / w:F0} ms against {2000 * Math.PI / omega:F0}, damping {damping * 100:F1} % of critical against {real * 100:F1}, {layers * 100:F1} of it the boundary layers' (fit off by {off * 100:F0} %)");
+            bool deep = length > 0.08;
+            if (deep) ValidationRecord.Row("liq.slosh-period", 2000 * Math.PI / omega, 2000 * Math.PI / w, "ms", 0, 1);
+            ValidationRecord.Cells(deep ? "liq.slosh-damping" : "liq.slosh-shallow", new ValidationRecord.Cell(real * 100, "0.0", percentFirst: true), new ValidationRecord.Cell(damping * 100, "0.0", percentFirst: true),
+                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
+            Assert.True(off < 0.05, $"not one damped swing: {off:P0}");
+            Assert.InRange(w / omega, 0.97, 1.03);
+            Assert.InRange(damping, 0.7 * real, 1.3 * real);
+        }
+
+        /// <summary>
+        /// [sivi-adim] What sloshing water loses is its own matter, not its step's: weighed at the end of the substep, a pair's push took 0.5 % of critical damping
+        /// from it for every millisecond the substep lasted.
+        /// </summary>
+        [Fact]
+        public void SloshingWaterLosesNoMoreInLongerSteps()
+        {
+            var each = new[] { 1, 2, 3 }.Select(every => Slosh(0.1, 0.04, 0.048, 0.004, 0.08, every)).ToArray();
+            double Loses(int i) => each[i].Decay / each[i].W * 100;
+            _out.WriteLine($"{each[0].Count} particles: damping {Loses(0):F2}, {Loses(1):F2} and {Loses(2):F2} % of critical at 1, 2 and 3 ms; periods {string.Join(", ", each.Select(e => (2000 * Math.PI / e.W).ToString("F0")))} ms");
+            for (int i = 1; i < 3; i++)
+            {
+                Assert.InRange(Loses(i) - Loses(0), -0.5, 0.5);
+                Assert.InRange(each[i].W / each[0].W, 0.985, 1.015);
+            }
+        }
+
+        /// <summary>A glass tank's water given its first mode's flow and watched for 0.6 s, stepped once in <paramref name="every"/> ms: the frequency and decay of its swing.</summary>
+        private static (int Count, double W, double Decay, double Off) Slosh(double length, double width, double depth, double s, double speed, int every)
+        {
+            const double wall = 0.004, top = 0.08;
             var scene = new PhysicsScene { GroundEnabled = false, Gravity = new Vec3(0, 0, -9.81) };
             void Wall(double x, double y, double z, double cx, double cy, double cz) =>
                 scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(x, y, z)), Position = new Vec3(cx, cy, cz), IsStatic = true, Material = "glass" });
@@ -37,7 +75,7 @@ namespace RobotTwin.CoreSim.Tests
             Wall(wall, width + 2 * wall, top, length + wall / 2, width / 2, top / 2);
             Wall(length, wall, top, length / 2, -wall / 2, top / 2);
             Wall(length, wall, top, length / 2, width + wall / 2, top / 2);
-            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false };
+            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false, MaxStep = every * 1e-3 };
             water.Add(LiquidBody.Lattice(Vec3.Zero, new Vec3(length, width, depth), s, _ => true));
             water.Settle(scene);
 
@@ -54,25 +92,13 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 1; i <= 600; i++)
             {
                 scene.Step(1e-3);
-                water.Step(scene, 1e-3);
+                if (i % every == 0) water.Step(scene, every * 1e-3);
                 water.ApplyForces();
-                if (i % 5 == 0) swing.Add((i * 1e-3, Middle() - start));
+                if (i % (every == 1 ? 5 : 2 * every) == 0) swing.Add((i * 1e-3, Middle() - start));
             }
 
             var (w, decay, off) = Damped(swing, omega);
-            double damping = decay / w, deepness = 2 * k * depth / Math.Sinh(2 * k * depth),
-                layers = Math.Sqrt(2 * 1e-6 * omega) * (1 / width + deepness / (2 * depth) + (1 - deepness) / length) / (2 * omega);
-            // a swing loses 4·f·∮|η| dl of its ¼·ρ·g·a²·L·W: a the height at the ends, midway through what was watched
-            double rise = speed * Math.Tanh(k * depth) / omega * Math.Exp(-decay * 0.3), edge = LiquidKind.Water.SurfaceTension * LiquidBody.ContactHold("glass", LiquidKind.Water) / 2;
-            double real = layers + 4 * edge * (2 * width + 4 * length / Math.PI) / (Math.PI * 998.2 * 9.81 * rise * length * width);
-            _out.WriteLine($"{water.Count} particles: period {2000 * Math.PI / w:F0} ms against {2000 * Math.PI / omega:F0}, damping {damping * 100:F1} % of critical against {real * 100:F1}, {layers * 100:F1} of it the boundary layers' (fit off by {off * 100:F0} %)");
-            bool deep = length > 0.08;
-            if (deep) ValidationRecord.Row("liq.slosh-period", 2000 * Math.PI / omega, 2000 * Math.PI / w, "ms", 0, 1);
-            ValidationRecord.Cells(deep ? "liq.slosh-damping" : "liq.slosh-shallow", new ValidationRecord.Cell(real * 100, "0.0", percentFirst: true), new ValidationRecord.Cell(damping * 100, "0.0", percentFirst: true),
-                ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
-            Assert.True(off < 0.05, $"not one damped swing: {off:P0}");
-            Assert.InRange(w / omega, 0.97, 1.03);
-            Assert.InRange(damping, 0.7 * real, 1.3 * real);
+            return (water.Count, w, decay, off);
         }
 
         /// <summary>
