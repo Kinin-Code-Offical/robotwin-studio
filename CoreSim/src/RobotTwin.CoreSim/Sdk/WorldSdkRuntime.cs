@@ -28,6 +28,14 @@ namespace RobotTwin.CoreSim.Sdk
             Level = level;
             Code = null;
             English = null;
+            Topic = null;
+        }
+
+        /// <summary>[davranis-api] An event the app's own scripts panel tells; a run without a window gives it as <paramref name="topic"/>, in English.</summary>
+        internal SdkEvent(double time, string source, Told message, SdkEventLevel level, string topic) : this(time, source, message.Turkish, level)
+        {
+            Topic = topic;
+            English = message.English;
         }
 
         /// <summary>[e-ayri-surec] An event with its lasting code and its English text (for the API and the app's log).</summary>
@@ -39,6 +47,9 @@ namespace RobotTwin.CoreSim.Sdk
 
         public string? Code { get; }
         public string? English { get; }
+
+        /// <summary>[davranis-api] The code it has for a run without a window; null where <see cref="Code"/> says it.</summary>
+        internal string? Topic { get; }
 
         public double Time { get; }
         public string Source { get; }
@@ -57,6 +68,9 @@ namespace RobotTwin.CoreSim.Sdk
         public bool Active { get; internal set; }
         public int Errors { get; internal set; }
         public string? LastError { get; internal set; }
+
+        /// <summary>[davranis-api] <see cref="LastError"/> in English.</summary>
+        public string? LastErrorEnglish { get; internal set; }
 
         /// <summary>Average wall time per physics step (ms).</summary>
         public double AverageMs { get; internal set; }
@@ -222,7 +236,7 @@ namespace RobotTwin.CoreSim.Sdk
         /// <summary>Builds the runtime for a freshly built world and wires it into the scene (called by WorldPhysics.Build).</summary>
         public static WorldSdkRuntime Attach(WorldDocument world, WorldPhysics physics, WorldCircuit? circuit, BehaviorRegistry? registry = null)
         {
-            var r = new WorldSdkRuntime(world, physics, circuit, registry ?? DefaultRegistry());
+            var r = new WorldSdkRuntime(world, physics, circuit, registry ?? Scripting.ScriptTypes.Given ?? DefaultRegistry());
             r.Setup();
             return r;
         }
@@ -266,9 +280,26 @@ namespace RobotTwin.CoreSim.Sdk
             return list;
         }
 
-        internal void Report(string source, string message, SdkEventLevel level)
+        /// <summary>[davranis-api] Whether any event waits.</summary>
+        internal bool HasEvents => _events.Count > 0;
+
+        /// <summary>A line of a behaviour's own log: its words, in whatever language they are.</summary>
+        internal void Report(string source, string message, SdkEventLevel level) => Report(source, new Told(message, message), level, EventCodes.ScriptLog);
+
+        internal void Report(string source, Told message, SdkEventLevel level, string topic)
         {
-            if (_events.Count < 500) _events.Add(new SdkEvent(Time, source, message, level));
+            if (_events.Count < 500) _events.Add(new SdkEvent(Time, source, message, level, topic));
+        }
+
+        private bool _noScriptsTold;
+
+        /// <summary>[davranis-api] A script's type that is not there because the scripts are not: said once for the world, with the reason.</summary>
+        private bool WithoutScripts(string? key)
+        {
+            if (key == null || !(_registry.NoScripts is { } why) || BehaviorRegistry.PluginOf(key) != BehaviorRegistry.ScriptId) return false;
+            if (!_noScriptsTold && _events.Count < 500) _events.Add(new SdkEvent(Time, "SDK", why.Told.Turkish, SdkEventLevel.Error, why.Code, why.Told.English));
+            _noScriptsTold = true;
+            return true;
         }
 
         /// <summary>What a script prints while it is made: its log.</summary>
@@ -428,7 +459,7 @@ namespace RobotTwin.CoreSim.Sdk
             string plugin = BehaviorRegistry.PluginOf(key);
             if (plugin == BehaviorRegistry.BuiltinId || plugin == BehaviorRegistry.ScriptId) return true;
             if (_s.EnabledPlugins.Any(p => string.Equals(p, plugin, StringComparison.OrdinalIgnoreCase))) return true;
-            Report(what, $"'{plugin}' eklentisi bu dünyada etkin değil; Betikler / Eklentiler panelinden etkinleştirin.", SdkEventLevel.Warning);
+            Report(what, new Told($"'{plugin}' eklentisi bu dünyada etkin değil; Betikler / Eklentiler panelinden etkinleştirin.", $"The plugin '{plugin}' is not enabled in this world."), SdkEventLevel.Warning, EventCodes.BehaviorUnknown);
             return false;
         }
 
@@ -464,7 +495,7 @@ namespace RobotTwin.CoreSim.Sdk
                         }
                         catch (ExpressionException ex)
                         {
-                            Report(name, "İfade derlenemedi — " + Told.Of(ex).Turkish, SdkEventLevel.Error);
+                            Report(name, Told.Of(ex).Under("İfade derlenemedi — ", "The expression could not be read — "), SdkEventLevel.Error, EventCodes.BehaviorFailed);
                             break;
                         }
 
@@ -484,7 +515,8 @@ namespace RobotTwin.CoreSim.Sdk
                         var info = f.PluginType != null ? _registry.Find(f.PluginType) : null;
                         if (info == null)
                         {
-                            Report(name, $"Alan türü '{f.PluginType}' bulunamadı (eklenti yüklü mü?).", SdkEventLevel.Warning);
+                            if (!WithoutScripts(f.PluginType))
+                                Report(name, new Told($"Alan türü '{f.PluginType}' bulunamadı (eklenti yüklü mü?).", $"The field type '{f.PluginType}' was not found (is its plugin loaded?)."), SdkEventLevel.Warning, EventCodes.BehaviorUnknown);
                             break;
                         }
 
@@ -501,7 +533,7 @@ namespace RobotTwin.CoreSim.Sdk
                             }
                             catch (Exception ex)
                             {
-                                Report(name, "Alan oluşturulamadı — " + Describe(ex), SdkEventLevel.Error);
+                                Report(name, DescribeTold(ex).Under("Alan oluşturulamadı — ", "The field could not be made — "), SdkEventLevel.Error, EventCodes.BehaviorFailed);
                             }
 
                             break;
@@ -512,13 +544,13 @@ namespace RobotTwin.CoreSim.Sdk
                         {
                             using (Scripting.ScriptConsole.Enter(Heard(name)))
                             {
-                                instance = BehaviorRegistry.Create(info, f.Parameters, w => Report(name, w, SdkEventLevel.Warning));
+                                instance = BehaviorRegistry.CreateTold(info, f.Parameters, w => Report(name, w, SdkEventLevel.Warning, EventCodes.BehaviorFailed));
                                 if (instance is ForceField ff) ff.Configure(f.Parameters, f);
                             }
                         }
                         catch (Exception ex)
                         {
-                            Report(name, "Alan oluşturulamadı — " + Describe(ex), SdkEventLevel.Error);
+                            Report(name, DescribeTold(ex).Under("Alan oluşturulamadı — ", "The field could not be made — "), SdkEventLevel.Error, EventCodes.BehaviorFailed);
                             break;
                         }
 
@@ -562,7 +594,7 @@ namespace RobotTwin.CoreSim.Sdk
                     objName = o?.Name ?? a.ObjectId!;
                     if (self == null)
                     {
-                        Report(a.Name.Length > 0 ? a.Name : a.Type, $"'{objName}' nesnesinin fizik gövdesi yok; davranış çalışmayacak.", SdkEventLevel.Warning);
+                        Report(a.Name.Length > 0 ? a.Name : a.Type, new Told($"'{objName}' nesnesinin fizik gövdesi yok; davranış çalışmayacak.", $"The object '{objName}' has no body in the physics; the behaviour will not run."), SdkEventLevel.Warning, EventCodes.BehaviorFailed);
                         continue;
                     }
                 }
@@ -572,7 +604,7 @@ namespace RobotTwin.CoreSim.Sdk
                     string name = a.Name.Length > 0 ? a.Name : (objName.Length > 0 ? objName + " · ifade" : "İfade");
                     if (self == null)
                     {
-                        Report(name, "İfade davranışı bir nesneye bağlı olmalı (dünya geneli için 'İfade alanı' kullanın).", SdkEventLevel.Warning);
+                        Report(name, new Told("İfade davranışı bir nesneye bağlı olmalı (dünya geneli için 'İfade alanı' kullanın).", "An expression behaviour must be on an object (for the whole world use an expression field)."), SdkEventLevel.Warning, EventCodes.BehaviorFailed);
                         continue;
                     }
 
@@ -583,7 +615,7 @@ namespace RobotTwin.CoreSim.Sdk
                     }
                     catch (ExpressionException ex)
                     {
-                        Report(name, "İfade derlenemedi — " + Told.Of(ex).Turkish, SdkEventLevel.Error);
+                        Report(name, Told.Of(ex).Under("İfade derlenemedi — ", "The expression could not be read — "), SdkEventLevel.Error, EventCodes.BehaviorFailed);
                     }
 
                     continue;
@@ -593,7 +625,8 @@ namespace RobotTwin.CoreSim.Sdk
                 string label = a.Name.Length > 0 ? a.Name : (info?.Name ?? a.Type) + (objName.Length > 0 ? " · " + objName : string.Empty);
                 if (info == null || info.Kind != SdkTypeKind.Behavior)
                 {
-                    Report(label, $"Davranış türü '{a.Type}' bulunamadı (eklenti/betik yüklü mü?).", SdkEventLevel.Warning);
+                    if (!WithoutScripts(a.Type))
+                        Report(label, new Told($"Davranış türü '{a.Type}' bulunamadı (eklenti/betik yüklü mü?).", $"The behaviour type '{a.Type}' was not found (is its plugin or script loaded?)."), SdkEventLevel.Warning, EventCodes.BehaviorUnknown);
                     continue;
                 }
 
@@ -611,14 +644,14 @@ namespace RobotTwin.CoreSim.Sdk
                     else
                     {
                         using (Scripting.ScriptConsole.Enter(Heard(label)))
-                            instance = (IWorldBehavior)BehaviorRegistry.Create(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning));
+                            instance = (IWorldBehavior)BehaviorRegistry.CreateTold(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning, EventCodes.BehaviorFailed));
                     }
 
                     _runners.Add(new BehaviorRunner(this, a, label, info.PluginId == BehaviorRegistry.ScriptId ? "Betik" : info.PluginId == BehaviorRegistry.BuiltinId ? "Hazır" : "Eklenti", self, instance));
                 }
                 catch (Exception ex)
                 {
-                    Report(label, "Davranış oluşturulamadı — " + Describe(ex), SdkEventLevel.Error);
+                    Report(label, DescribeTold(ex).Under("Davranış oluşturulamadı — ", "The behaviour could not be made — "), SdkEventLevel.Error, EventCodes.BehaviorFailed);
                 }
             }
         }
@@ -717,8 +750,9 @@ namespace RobotTwin.CoreSim.Sdk
                 if (avg > budget && !r.BudgetWarned)
                 {
                     r.BudgetWarned = true;
-                    Report(r.Name, $"adım başına ortalama {avg.ToString("0.###", CultureInfo.InvariantCulture)} ms harcıyor (bütçe {budget.ToString("0.###", CultureInfo.InvariantCulture)} ms); " +
-                                   "simülasyon gerçek zamanın gerisinde kalabilir.", SdkEventLevel.Warning);
+                    string took = avg.ToString("0.###", CultureInfo.InvariantCulture), given = budget.ToString("0.###", CultureInfo.InvariantCulture);
+                    Report(r.Name, new Told($"adım başına ortalama {took} ms harcıyor (bütçe {given} ms); simülasyon gerçek zamanın gerisinde kalabilir.",
+                        $"it takes {took} ms a step on average (budget {given} ms); the simulation may fall behind real time."), SdkEventLevel.Warning, EventCodes.BehaviorSlow);
                 }
             }
         }
@@ -821,10 +855,12 @@ namespace RobotTwin.CoreSim.Sdk
 
         // ================================================================ helpers
 
-        internal static string Describe(Exception ex)
+        internal static string Describe(Exception ex) => DescribeTold(ex).Turkish;
+
+        internal static Told DescribeTold(Exception ex)
         {
             if (ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null) ex = tie.InnerException;
-            if (ex is Scripting.ScriptSandboxException) return ex.Message;   // the script's own fault and its place, told in its process
+            if (ex is Scripting.ScriptSandboxException) return Told.Of(ex);   // the script's own fault and its place, told in its process
             string where = string.Empty;
             var st = ex.StackTrace;
             if (!string.IsNullOrEmpty(st))
@@ -833,7 +869,8 @@ namespace RobotTwin.CoreSim.Sdk
                 if (first != null) where = " [" + (first.StartsWith("at ", StringComparison.Ordinal) ? first.Substring(3) : first) + "]";
             }
 
-            return ex.GetType().Name + ": " + ex.Message + where;
+            string kind = ex.GetType().Name + ": ";
+            return new Told(kind + ex.Message + where, kind + Told.Of(ex).English + where);
         }
 
         internal void Publish(string name, double value) => _published[name] = value;
@@ -862,40 +899,42 @@ namespace RobotTwin.CoreSim.Sdk
             public bool Active = true;
             public int Errors;
             public string? LastError;
+            public string? LastErrorEnglish;
             public bool BudgetWarned;
 
             public double AverageMs => Calls == 0 ? 0 : Ticks * 1000.0 / Stopwatch.Frequency / Calls;
 
             public SdkRunnerStatus Snapshot() => new SdkRunnerStatus
             {
-                Id = Id, Name = Name, Kind = KindLabel, ObjectId = ObjectId, Active = Active, Errors = Errors, LastError = LastError, AverageMs = AverageMs
+                Id = Id, Name = Name, Kind = KindLabel, ObjectId = ObjectId, Active = Active, Errors = Errors, LastError = LastError, LastErrorEnglish = LastErrorEnglish, AverageMs = AverageMs
             };
 
             /// <summary>Records an exception; switches off after <see cref="MaxErrors"/>.</summary>
-            protected void Fail(WorldSdkRuntime rt, string phase, Exception ex)
+            protected void Fail(WorldSdkRuntime rt, Told phase, Exception ex)
             {
-                Errors++;
-                LastError = Describe(ex);
-                rt.Report(Name, $"{phase} hata (t = {rt.Time.ToString("0.000", CultureInfo.InvariantCulture)} s) — {LastError}", SdkEventLevel.Error);
-                if (Errors >= MaxErrors && Active)
-                {
-                    Active = false;
-                    rt.Report(Name, $"{MaxErrors} hatadan sonra devre dışı bırakıldı; düzeltip simülasyonu yeniden başlatın.", SdkEventLevel.Error);
-                }
+                var why = DescribeTold(ex);
+                string at = rt.Time.ToString("0.000", CultureInfo.InvariantCulture);
+                Count(rt, why, new Told($"{phase.Turkish} hata (t = {at} s) — {why.Turkish}", $"An error {phase.English} (t = {at} s) — {why.English}"),
+                    new Told($"{MaxErrors} hatadan sonra devre dışı bırakıldı; düzeltip simülasyonu yeniden başlatın.", $"Switched off after {MaxErrors} errors; correct it and start the simulation again."));
             }
 
-            protected void FailText(WorldSdkRuntime rt, string message)
+            protected void FailText(WorldSdkRuntime rt, Told message) =>
+                Count(rt, message, message, new Told($"{MaxErrors} hatadan sonra devre dışı bırakıldı.", $"Switched off after {MaxErrors} errors."));
+
+            private void Count(WorldSdkRuntime rt, Told why, Told said, Told off)
             {
                 Errors++;
-                LastError = message;
-                rt.Report(Name, message, SdkEventLevel.Error);
-                if (Errors >= MaxErrors && Active)
-                {
-                    Active = false;
-                    rt.Report(Name, $"{MaxErrors} hatadan sonra devre dışı bırakıldı.", SdkEventLevel.Error);
-                }
+                LastError = why.Turkish;
+                LastErrorEnglish = why.English;
+                rt.Report(Name, said, SdkEventLevel.Error, EventCodes.BehaviorFailed);
+                if (Errors < MaxErrors || !Active) return;
+                Active = false;
+                rt.Report(Name, off, SdkEventLevel.Error, EventCodes.BehaviorFailed);
             }
         }
+
+        private static Told NoForce(string body) =>
+            new Told($"'{body}' için sayı olmayan kuvvet (NaN/∞) üretti; uygulanmadı.", $"It gave '{body}' a force that is not a number (NaN/∞); it was not applied.");
 
         /// <summary>What a script prints during its calls goes the way of its own log lines.</summary>
         private static Action<string, bool> Printed(IBehaviorContext ctx) => (text, error) =>
@@ -950,7 +989,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Başlatılırken", ex);
+                    Fail(_rt, ("Başlatılırken", "while it started"), ex);
                     Active = false;
                 }
 
@@ -967,7 +1006,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Adım sırasında", ex);
+                    Fail(_rt, ("Adım sırasında", "in a step"), ex);
                 }
 
                 Ticks += Stopwatch.GetTimestamp() - t0;
@@ -986,7 +1025,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Adım sonrasında", ex);
+                    Fail(_rt, ("Adım sonrasında", "after a step"), ex);
                 }
 
                 Ticks += Stopwatch.GetTimestamp() - t0;
@@ -1001,7 +1040,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Durdurulurken", ex);
+                    Fail(_rt, ("Durdurulurken", "while it stopped"), ex);
                 }
             }
         }
@@ -1044,7 +1083,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Başlatılırken", ex);
+                    Fail(_rt, ("Başlatılırken", "while it started"), ex);
                     Active = false;
                 }
             }
@@ -1063,7 +1102,7 @@ namespace RobotTwin.CoreSim.Sdk
                         var (f, t) = _body.Evaluate(b, _ctx);
                         if (!Finite(f) || !Finite(t))
                         {
-                            FailText(_rt, $"'{b.Name}' için sayı olmayan kuvvet (NaN/∞) üretti; uygulanmadı.");
+                            FailText(_rt, NoForce(b.Name));
                             if (!Active) break;
                             continue;
                         }
@@ -1073,7 +1112,7 @@ namespace RobotTwin.CoreSim.Sdk
                     }
                     catch (Exception ex)
                     {
-                        Fail(_rt, "Adım sırasında", ex);
+                        Fail(_rt, ("Adım sırasında", "in a step"), ex);
                         if (!Active) break;
                     }
                 }
@@ -1115,13 +1154,13 @@ namespace RobotTwin.CoreSim.Sdk
                     _box.Field(_made, _ctx, dt, _rt._bodies.Where(b => On(b, _targets)).Select(b => b.Id), MaxErrors - Errors, (body, error) =>
                     {
                         string name = _rt.FindBody(body)?.Name ?? body;
-                        if (error == null) FailText(_rt, $"'{name}' için sayı olmayan kuvvet (NaN/∞) üretti; uygulanmadı.");
-                        else Fail(_rt, "Adım sırasında", new Scripting.ScriptSandboxException(error, error));
+                        if (error == null) FailText(_rt, NoForce(name));
+                        else Fail(_rt, ("Adım sırasında", "in a step"), new Scripting.ScriptSandboxException(error, error));
                     });
                 }
                 catch (Exception ex)
                 {
-                    Fail(_rt, "Adım sırasında", ex);
+                    Fail(_rt, ("Adım sırasında", "in a step"), ex);
                 }
 
                 Ticks += Stopwatch.GetTimestamp() - t0;
@@ -1155,7 +1194,7 @@ namespace RobotTwin.CoreSim.Sdk
                     var v = _sample(p);
                     if (!Finite(v))
                     {
-                        FailText(rt, "Rüzgâr kaynağı sayı olmayan bir hız (NaN/∞) üretti.");
+                        FailText(rt, ("Rüzgâr kaynağı sayı olmayan bir hız (NaN/∞) üretti.", "The wind source gave a speed that is not a number (NaN/∞)."));
                         return Vec3.Zero;
                     }
 
@@ -1163,7 +1202,7 @@ namespace RobotTwin.CoreSim.Sdk
                 }
                 catch (Exception ex)
                 {
-                    Fail(rt, "Rüzgâr hesaplanırken", ex);
+                    Fail(rt, ("Rüzgâr hesaplanırken", "while the wind was worked out"), ex);
                     return Vec3.Zero;
                 }
                 finally
@@ -1614,7 +1653,7 @@ namespace RobotTwin.CoreSim.Sdk
             public void Log(string message)
             {
                 if (_logs++ < 200) Runtime.Report(_label, message, SdkEventLevel.Info);
-                else if (_logs == 201) Runtime.Report(_label, "Çok fazla günlük satırı; bu çalıştırmada başka mesaj gösterilmeyecek.", SdkEventLevel.Warning);
+                else if (_logs == 201) Runtime.Report(_label, new Told("Çok fazla günlük satırı; bu çalıştırmada başka mesaj gösterilmeyecek.", "Too many log lines; no more are shown in this run."), SdkEventLevel.Warning, EventCodes.ScriptLog);
             }
 
             public void Warn(string message)

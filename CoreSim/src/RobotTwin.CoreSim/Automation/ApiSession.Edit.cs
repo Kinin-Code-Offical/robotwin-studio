@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -136,6 +136,7 @@ namespace RobotTwin.CoreSim.Automation
             }
             finally
             {
+                DropEditScripts();   // [davranis-api]
                 if (Runner is WorldRunner now) Analysis.Fem.UserMaterials.Use(now.World.Materials);   // [malzeme-api] a try-out or a refused edit leaves the solvers' materials as they were
             }
         }
@@ -655,6 +656,18 @@ namespace RobotTwin.CoreSim.Automation
                 case "material":
                     return EditMaterial(doc, op);   // [malzeme-api]
 
+                // [davranis-api] ApiSession.Behaviors.cs
+                case "air":
+                    return EditAir(doc, op);
+                case "object_air":
+                    return EditObjectAir(doc, op);
+                case "field":
+                    return EditField(doc, op);
+                case "behavior":
+                    return EditBehavior(doc, op);
+                case "script":
+                    return EditScript(doc, op);
+
                 default:
                     throw ApiException.BadParam("op", "one of " + string.Join(" | ", EditFields.Keys));
             }
@@ -829,6 +842,20 @@ namespace RobotTwin.CoreSim.Automation
                 "op", "name", "base", "rename", "remove", "density", "E_pa", "poisson", "yield_pa", "ultimate_pa", "elongation", "fatigue_pa", "endurance_limit",
                 "conductivity_w_mk", "specific_heat", "expansion_per_k", "emissivity", "stress_strain", "sn", "temperature",
             },
+            // [davranis-api]
+            ["air"] = new[]
+            {
+                "op", "wind_speed", "wind_direction_deg", "wind_up", "profile", "reference_height", "power_exponent", "roughness", "turbulence", "intensity", "vertical_ratio",
+                "length_scale", "gusts", "gust_amplitude", "gust_duration", "gust_interval", "pressure_hpa", "altitude", "humidity", "density", "drag", "buoyancy", "angular_damping", "seed",
+            },
+            ["object_air"] = new[] { "op", "id", "drag", "cd", "area_m2", "buoyancy", "volume_m3", "remove" },
+            ["field"] = new[]
+            {
+                "op", "field", "kind", "type", "name", "enabled", "position", "size", "bounded", "yaw_deg", "direction", "strength", "acceleration", "radius", "falloff",
+                "inflow", "updraft", "grip", "expression", "params", "targets", "remove",
+            },
+            ["behavior"] = new[] { "op", "behavior", "id", "type", "expression", "name", "enabled", "params", "remove" },
+            ["script"] = new[] { "op", "script", "name", "source", "path", "enabled", "remove" },
         };
 
         /// <summary>[xacro-python] The arguments a xacro takes, for the answer that it could not be read as it was called.</summary>

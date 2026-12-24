@@ -1029,8 +1029,9 @@ class Server:
 
 
 def launch(world: Optional[str] = None, example: Optional[str] = None, seed: int = 0,
-           firmware: bool = True, extra_args: Sequence[str] = (), **kw: Any) -> Server:
-    """Starts a headless server (optionally preloading a world/project/example)."""
+           firmware: bool = True, extra_args: Sequence[str] = (), scripts: bool = False, **kw: Any) -> Server:
+    """Starts a headless server (optionally preloading a world/project/example). ``scripts`` lets the worlds' C# scripts
+    run, in a process of their own that cannot write your files but can read them: for worlds you trust so far."""
     args: List[str] = ["--seed", str(seed)]
     if world:
         p = str(Path(world).resolve())
@@ -1039,4 +1040,6 @@ def launch(world: Optional[str] = None, example: Optional[str] = None, seed: int
         args += ["--example", example]
     if not firmware:
         args.append("--no-firmware")
+    if scripts:
+        args.append("--scripts")
     return Server(list(args) + list(extra_args), **kw)

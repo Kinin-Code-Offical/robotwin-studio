@@ -58,6 +58,7 @@ namespace RobotTwin.CoreSim.Tests.SdkSamples
 
 namespace RobotTwin.CoreSim.Tests
 {
+    [Collection("SharedTypes")]   // one list of script types for the whole process: a class that loads scripts takes away another's
     public class SdkTests
     {
         private readonly ITestOutputHelper _out;

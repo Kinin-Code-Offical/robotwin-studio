@@ -79,6 +79,20 @@ namespace RobotTwin.CoreSim.Sdk
 
         private readonly object _lock = new object();
         private readonly List<SdkTypeInfo> _types = new List<SdkTypeInfo>();
+        private readonly BehaviorRegistry? _under;
+
+        public BehaviorRegistry()
+        {
+        }
+
+        /// <summary>
+        /// [davranis-api] A list of its own above another's: a world's scripts above the types every world has. The scripts of the list
+        /// underneath are another world's (the one the app has open), and are not in this one.
+        /// </summary>
+        internal BehaviorRegistry(BehaviorRegistry under) => _under = under;
+
+        /// <summary>[davranis-api] Why the world's scripts gave no types (an event's code and what it says); null when they did, or there are none.</summary>
+        internal (string Code, Told Told)? NoScripts { get; set; }
 
         private static readonly Lazy<BehaviorRegistry> SharedRegistry = new Lazy<BehaviorRegistry>(() =>
         {
@@ -100,18 +114,18 @@ namespace RobotTwin.CoreSim.Sdk
         {
             get
             {
-                lock (_lock) return _types.ToList();
+                lock (_lock) return _under == null ? _types.ToList() : _under.Types.Where(t => t.PluginId != ScriptId).Concat(_types).ToList();
             }
         }
 
         public SdkTypeInfo? Find(string key)
         {
-            lock (_lock) return _types.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal));
+            lock (_lock) return _types.FirstOrDefault(t => string.Equals(t.Key, key, StringComparison.Ordinal)) ?? (PluginOf(key) == ScriptId ? null : _under?.Find(key));
         }
 
         public IReadOnlyList<SdkTypeInfo> OfKind(SdkTypeKind kind)
         {
-            lock (_lock) return _types.Where(t => t.Kind == kind).ToList();
+            return Types.Where(t => t.Kind == kind).ToList();
         }
 
         public static string PluginOf(string key)
@@ -265,15 +279,21 @@ namespace RobotTwin.CoreSim.Sdk
         };
 
         /// <summary>Creates an instance and fills its [Parameter] properties; bad values are reported through <paramref name="warn"/>.</summary>
-        public static object Create(SdkTypeInfo info, IReadOnlyDictionary<string, string>? values, Action<string>? warn = null)
+        public static object Create(SdkTypeInfo info, IReadOnlyDictionary<string, string>? values, Action<string>? warn = null) =>
+            CreateTold(info, values, warn == null ? null : said => warn(said.Turkish));
+
+        internal static object CreateTold(SdkTypeInfo info, IReadOnlyDictionary<string, string>? values, Action<Told>? warn)
         {
             if (info.Apart) throw Told.Invalid($"'{info.Name}' güvenilmeyen bir dosyanın betiği; uygulamanın içinde çalıştırılmaz.", $"'{info.Name}' is a script of a file that is not trusted; it is not run inside the application.");
             var instance = Activator.CreateInstance(info.Type) ?? throw new InvalidOperationException(info.Type.FullName + " oluşturulamadı.");
-            if (values != null) Bind(instance, info, values, warn);
+            if (values != null) BindTold(instance, info, values, warn);
             return instance;
         }
 
-        public static void Bind(object instance, SdkTypeInfo info, IReadOnlyDictionary<string, string> values, Action<string>? warn)
+        public static void Bind(object instance, SdkTypeInfo info, IReadOnlyDictionary<string, string> values, Action<string>? warn) =>
+            BindTold(instance, info, values, warn == null ? null : said => warn(said.Turkish));
+
+        private static void BindTold(object instance, SdkTypeInfo info, IReadOnlyDictionary<string, string> values, Action<Told>? warn)
         {
             foreach (var p in info.Parameters)
             {
@@ -282,14 +302,14 @@ namespace RobotTwin.CoreSim.Sdk
                 if (prop == null) continue;
                 if (!TryParse(text, prop.PropertyType, out object? value))
                 {
-                    warn?.Invoke($"'{p.Label}' için '{text}' geçerli bir değer değil; varsayılan ({p.DefaultText}) kullanılıyor.");
+                    warn?.Invoke(new Told($"'{p.Label}' için '{text}' geçerli bir değer değil; varsayılan ({p.DefaultText}) kullanılıyor.", $"'{text}' is not a valid value for '{p.Name}'; its default ({p.DefaultText}) is used."));
                     continue;
                 }
 
                 if (value is double dv && (dv < p.Min || dv > p.Max))
                 {
                     double c = Math.Max(p.Min, Math.Min(p.Max, dv));
-                    warn?.Invoke($"'{p.Label}' = {dv.ToString(CultureInfo.InvariantCulture)} aralık dışında; {c.ToString(CultureInfo.InvariantCulture)} kullanılıyor.");
+                    warn?.Invoke(new Told($"'{p.Label}' = {dv.ToString(CultureInfo.InvariantCulture)} aralık dışında; {c.ToString(CultureInfo.InvariantCulture)} kullanılıyor.", FormattableString.Invariant($"'{p.Name}' = {dv} is out of its range; {c} is used.")));
                     value = c;
                 }
 

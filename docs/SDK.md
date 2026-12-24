@@ -118,6 +118,26 @@ public sealed class PwmThruster : WorldBehavior
 }
 ```
 
+### Through the API
+
+`world.edit` puts all of this in without the window: `air`, `object_air`, `field`, `behavior` and `script`
+([the edits](API.md)). A script runs there only on a server started with `--scripts`:
+
+```python
+from robotwin import launch
+
+with launch(example="empty", scripts=True) as server, server.client() as sim:
+    sim.call("world.load", example="empty", world=True)
+    sim.call("world.edit", ops=[
+        {"op": "add_body", "shape": "box", "size": [0.1, 0.1, 0.1], "position": [0, 0, 1], "name": "Box"},
+        {"op": "script", "name": "Push.cs", "source": open("Push.cs", encoding="utf-8").read()},
+        {"op": "behavior", "id": "Box", "type": "script:Pushes.Push", "params": {"Gain": 2}},
+        {"op": "behavior", "id": "Box", "expression": "F.z = -20*(z - z0)"},
+    ])
+    sim.call("sim.step", duration=1)
+    print(sim.call("world.behaviors")["readings"])
+```
+
 ### What a setting names
 
 `Means` says what of the world a setting names. When the part is copied, or an assembly is put into a world, the setting names the copy's own part, and its point or direction goes along.

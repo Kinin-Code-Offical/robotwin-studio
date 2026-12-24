@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Automation
         private void ApplyEnvironment(WorldDocument world, JsonObject p)
         {
             LocalServersOnly(world);
+            TakeScripts(world);   // [davranis-api]
             if (!(J.Get(p, "environment") is JsonObject e)) return;
             // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own; any other of the world's
             // settings an experiment can vary (air_density, wind_x … or their names as written, AirDensity) is taken too,

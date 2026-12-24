@@ -37,6 +37,14 @@ namespace RobotTwin.CoreSim
         /// <summary>[e-ayri-surec] A world's C# scripts were to run in their own process, which could not be had: they do not run.</summary>
         public const string ScriptIsolationFailed = "script_isolation_failed";
         public const string ScriptValueRefused = "script_value_refused";
+
+        /// <summary>[davranis-api] What a world's behaviours, force fields and scripts tell a run without a window.</summary>
+        public const string ScriptNotAllowed = "script_not_allowed";
+        public const string ScriptNotBuilt = "script_not_built";
+        public const string ScriptLog = "script_log";
+        public const string BehaviorFailed = "behavior_failed";
+        public const string BehaviorUnknown = "behavior_unknown";
+        public const string BehaviorSlow = "behavior_slow";
         public const string BoltLoose = "bolt_loose";
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";
@@ -260,6 +268,12 @@ namespace RobotTwin.CoreSim
             [BoltSeparating] = "The pull along a screwed joint's screws passed what their preload holds closed, n·F_V/(1 − Φ): the joint opens and the screws carry the whole load; the value is the pull in N.",
             [FlexFatigue] = "A flexible body's fibre reached its fatigue life: its stress counted by rainflow as the body moved, each cycle on the material's S-N line (Goodman for a pulling mean), Miner's sum one; the value is the sum.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
+            [ScriptNotAllowed] = "A world's C# scripts do not run, as this server was not started with --scripts.",
+            [ScriptNotBuilt] = "A world's C# scripts do not run, as they could not be compiled (or there is no .NET SDK for it); the message says the first error and its place.",
+            [ScriptLog] = "A line of a behaviour's, a plugin's or a script's own log (ctx.Log, ctx.Warn, what it printed).",
+            [BehaviorFailed] = "A behaviour, a force field or a wind source had an error, a setting it could not take, or was switched off after three errors; the message says which and why.",
+            [BehaviorUnknown] = "A behaviour's or a field's type was not found, or its plugin is not enabled in the world: it does not run.",
+            [BehaviorSlow] = "A behaviour or a field takes more wall time a step than the world's budget for one.",
             [ScriptValueRefused] = "A script, plugin or behaviour gave the world a value that is not a number (NaN, infinite): a force, a velocity, a joint's setting. It was not applied; told once for each script and kind of value.",
             [ScriptIsolationFailed] = "A world's C# scripts were to run in a protected process of their own, which could not be started, so they do not run; the message says why.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",

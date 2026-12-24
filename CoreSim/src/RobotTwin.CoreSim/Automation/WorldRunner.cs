@@ -100,6 +100,7 @@ namespace RobotTwin.CoreSim.Automation
             World = world ?? throw new ArgumentNullException(nameof(world));
             world.Workspace = Options.Workspace ??= world.Workspace;   // [calisma-klasoru] one for the run and the copies made of its world
             using var own = OwnMaterials().Enter();
+            _behaviorTypes = RobotTwin.CoreSim.Sdk.Scripting.ScriptTypes.Of(world);   // [davranis-api] for every start of it
             if (world.Objects.Any(o => DriveParts.Of(o) != null)) Mechanism = DriveAssembly.Assemble(world);   // [drive]
             Geometry = geometry ?? new ApproximateGeometry(world, Library);
             if (Geometry is ApproximateGeometry approx && Options.CableRopes) approx.Pins = true;   // [api-fis]
@@ -107,6 +108,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public WorldDocument World { get; }
+
+        private readonly RobotTwin.CoreSim.Sdk.BehaviorRegistry? _behaviorTypes;   // [davranis-api] null: the process's
 
         private Analysis.Fem.UserMaterials.Table OwnMaterials() => Analysis.Fem.UserMaterials.Own(World.Materials);   // [malzeme-oturum]
 
@@ -163,6 +166,7 @@ namespace RobotTwin.CoreSim.Automation
             Options.Stage?.Invoke("yazılım");
             try
             {
+                using (RobotTwin.CoreSim.Sdk.Scripting.ScriptTypes.Give(_behaviorTypes))
                 using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts ?? RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolatesHere))   // [e-ayri-surec]
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
@@ -639,9 +643,9 @@ namespace RobotTwin.CoreSim.Automation
                     AddEvent(new RunnerEvent(Physics.Scene.Time, "OPC UA", RunnerEventKind.Warning, said.Turkish) { Code = EventCodes.OpcUaRefused, English = said.English });
 
             // [e-ayri-surec] the behaviours' events that carry a code (the scripts' process that could not be had)
-            if (Physics.Sdk is { } sdk && sdk.HasCodedEvents)
-                foreach (var se in sdk.DrainCodedEvents())
-                    AddEvent(new RunnerEvent(se.Time, se.Source, se.Level == RobotTwin.CoreSim.Sdk.SdkEventLevel.Error ? RunnerEventKind.Warning : RunnerEventKind.Info, se.Message) { Code = se.Code, English = se.English });
+            if (Physics.Sdk is { } sdk && (Options.TellsBehaviors ? sdk.HasEvents : sdk.HasCodedEvents))
+                foreach (var se in Options.TellsBehaviors ? sdk.DrainEvents() : sdk.DrainCodedEvents())
+                    AddEvent(new RunnerEvent(se.Time, se.Source, se.Level == RobotTwin.CoreSim.Sdk.SdkEventLevel.Error || Options.TellsBehaviors && se.Level == RobotTwin.CoreSim.Sdk.SdkEventLevel.Warning ? RunnerEventKind.Warning : RunnerEventKind.Info, se.Message) { Code = se.Code ?? se.Topic, English = se.English });
 
             foreach (var pe in Physics.DrainEvents())
             {

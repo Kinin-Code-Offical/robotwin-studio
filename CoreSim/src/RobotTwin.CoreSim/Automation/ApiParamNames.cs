@@ -16,6 +16,8 @@ namespace RobotTwin.CoreSim.Automation
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
             "elevation_max", "elevation_min",   // [robot-algilayici] a lidar's planes
             "args", "fixed_base", "packages", "self_collide",   // [api-urdf] world.edit add_urdf
+            "altitude", "angular_damping", "bounded", "buoyancy", "drag", "expression", "grip", "gust_amplitude", "gust_duration", "gust_interval", "gusts", "inflow", "intensity",   // [davranis-api] world.edit air, object_air, field, behavior
+            "length_scale", "power_exponent", "pressure_hpa", "reference_height", "roughness", "strength", "targets", "updraft", "vertical_ratio", "wind_direction_deg", "wind_speed", "wind_up",
             "attempts",   // [b52-rota-en-iyi] pcb.edit route
             "display", "rows",   // [ekran-besleme] display.read
             "results", "subject",   // [hf-guvenilirlik] analysis.trust, validation.list
@@ -72,7 +74,7 @@ namespace RobotTwin.CoreSim.Automation
             "rpy_deg", "run", "run_a", "run_b", "run_id", "run_s", "runs", "runtime", "samples", "scale", "schema_version",
             "seconds", "section", "sections", "seed", "segments", "sensor_axis", "sensor_mm", "sensor_noise", "sensor_origin",
             "sensors", "severity", "shadow", "shadow_alpha", "shadows", "shaft_c", "shaft_material", "shape", "side_by_side", "side",
-            "size", "size_max", "size_min", "size_mm", "size_x", "size_y", "slow_ms", "smagorinsky", "source", "space",
+            "size", "size_max", "size_min", "size_mm", "size_x", "size_y", "slow_ms", "smagorinsky", "source", "sources", "space",
             "spec", "specific_heat", "speed", "speed_m_s", "spin", "start", "static", "step", "step_s", "steps", "stop_on_failure",
             "stress_unit", "stribeck_exponent", "stribeck_speed", "style", "substeps", "supply", "target", "target_altitude", "task", "tcp",
             "temperature_c", "temperatures", "template", "test", "text", "thickness_m", "thickness_mm", "thread_friction", "three_d", "threshold", "threshold_m",

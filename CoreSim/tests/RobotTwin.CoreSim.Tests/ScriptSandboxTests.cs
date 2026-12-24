@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Tests
     /// raycast, the wind, a random stream) moves bit for bit as it does with the script in this process; there the script
     /// cannot write the user's files, and one that never returns is stopped while the world goes on.
     /// </summary>
+    [Collection("SharedTypes")]   // one list of script types for the whole process: a class that loads scripts takes away another's
     public sealed class ScriptSandboxTests
     {
         private readonly ITestOutputHelper _out;

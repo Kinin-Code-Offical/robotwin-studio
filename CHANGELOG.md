@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Air, force fields, behaviours and C# scripts through the API.** `world.edit` takes `air` (wind, turbulence, gusts, density), `object_air`, `field`, `behavior` and `script`; `behavior.types` lists what there is with its parameters, `world.behaviors` tells how they go and what they publish, `script.build` compiles a script and gives its errors with their lines. A wrong expression, type or value is refused where it stands. Scripts run only on a server started with `--scripts` (Python: `launch(scripts=True)`), always in a process of their own. Tests: `ApiBehaviorsTests` [davranis-api]
+- **What a behaviour does wrong reaches a run without a window.** An error in a behaviour or a field, one switched off after three errors, a type that is not there and a script's own log lines were shown in the app's panel alone; they are events now (`behavior_failed`, `behavior_unknown`, `behavior_slow`, `script_log`, `script_not_built`, `script_not_allowed`), in English and Turkish. [davranis-api]
+
 ### Changed
 
 - **The wheel and the camera's button do not wait for a long step.** Nearing the World's view and taking hold of it to turn or pan it had stood still until the step under way was over; they act at once now, also while a heavy world runs.

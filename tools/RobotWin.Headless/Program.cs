@@ -34,6 +34,7 @@ Kullanım / usage:
 --api 0 picks a free port; the line 'ROBOTWIN_API_READY port=<n> ... token=<t>' on stdout tells launchers it is listening.
 A client sends hello {""token"": t} first. Without --token a token is made for the run (--no-token: none, loopback only).
 The API reads and writes files only inside --workdir (default: the current folder).
+--scripts runs the worlds' C# scripts, in a process of their own that cannot write your files but can read them (off by default).
 ";
 
         public static int Main(string[] args)
@@ -125,6 +126,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             var host = new ApiHostOptions { Backend = "headless", Token = Arg("--token") };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
             if (Arg("--firmware-dir") is { } fwDir) host.FirmwareSearchPath.Insert(0, Path.GetFullPath(fwDir));
+            host.Scripts = Flag("--scripts");   // [davranis-api] the worlds' C# scripts, in a process of their own
             if (Arg("--arduino-cli") is { } cli) host.ArduinoCli = Path.GetFullPath(cli);   // [ai-yazilim-dongusu] firmware.build
             // [esp32-headless] ESP32, Pico and STM32 boards run their code here too (MSVC on Windows), built as the app builds them
             host.Esp32Builder = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.Builder();

@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Tests
     /// [betik-saglam] What a world's script may print or work out wrong does not stop the scripts: in their own process they do what they
     /// do in this one, and a value that is no number stays out of the world and is told.
     /// </summary>
+    [Collection("SharedTypes")]   // one list of script types for the whole process: a class that loads scripts takes away another's
     public sealed class ScriptFaultTests
     {
         private readonly ITestOutputHelper _out;
@@ -45,6 +46,16 @@ namespace FaultProbes
                 Console.Error.WriteLine(""careful"");
             }
 
+            ctx.Self.ApplyForce(new Vec3(0, 0, ctx.Self.Mass * 9.0));
+        }
+    }
+
+    [Behavior(""Shouter"")]
+    public sealed class Shouter : WorldBehavior
+    {
+        public override void OnStep(IBehaviorContext ctx, double dt)
+        {
+            using (var o = Console.OpenStandardOutput()) o.Write(new byte[] { 104, 101, 121, 32 }, 0, 4);
             ctx.Self.ApplyForce(new Vec3(0, 0, ctx.Self.Mass * 9.0));
         }
     }
@@ -186,6 +197,23 @@ namespace FaultProbes
             Assert.Equal(("ready", SdkEventLevel.Info), said[0]);
             Assert.Equal(10, said.Count(e => e == ("z = 1.5", SdkEventLevel.Info)));
             Assert.Equal(10, said.Count(e => e == ("careful", SdkEventLevel.Warning)));
+            physics.Sdk.Stop();
+        }
+
+        /// <summary>
+        /// What a script, or a library it brings, writes straight to the process's output (no line of its own, past the console) does not stand
+        /// in the conversation.
+        /// </summary>
+        [ScriptSandboxFact]
+        public void WhatIsWrittenPastTheConsoleIsNoAnswer()
+        {
+            SandboxedFmuInstance.HostPath = FmuSandboxTests.Host;
+            var here = Move(World(false, "Shouter", out string box, out string wheel), box, wheel, 40);
+            var physics = World(true, "Shouter", out box, out wheel);
+            var apart = Move(physics, box, wheel, 40);
+            foreach (var e in physics.Sdk!.DrainEvents().Take(4)) _out.WriteLine(e.ToString());
+            Assert.True(physics.Sdk.Sandbox!.Alive);
+            Assert.Equal(here, apart);
             physics.Sdk.Stop();
         }
 

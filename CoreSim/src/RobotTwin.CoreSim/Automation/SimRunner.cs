@@ -179,6 +179,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[e-ayri-surec] The world's C# scripts run in a process of their own (null: as WorldSdkRuntime.ScriptsOutOfProcess says).</summary>
         public bool? IsolateScripts { get; set; }
 
+        /// <summary>[davranis-api] What a world's behaviours, fields and scripts tell is given with the run's events (the app's window has a panel of its own for it).</summary>
+        public bool TellsBehaviors { get; set; }
+
         /// <summary>[per-surec] A broken part's surface is put on when it is ready: neither the run nor a window showing it waits (WorldPhysics.DrawsBreaksAhead).</summary>
         public bool DrawsBreaksAhead { get; set; }
 

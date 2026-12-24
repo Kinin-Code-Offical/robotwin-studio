@@ -118,6 +118,26 @@ public sealed class PwmThruster : WorldBehavior
 }
 ```
 
+### API'den
+
+`world.edit` bunların hepsini pencere açmadan kurar: `air`, `object_air`, `field`, `behavior` ve `script`
+([düzenlemeler](API.md)). Betik orada yalnız `--scripts` ile başlatılan sunucuda çalışır:
+
+```python
+from robotwin import launch
+
+with launch(example="empty", scripts=True) as server, server.client() as sim:
+    sim.call("world.load", example="empty", world=True)
+    sim.call("world.edit", ops=[
+        {"op": "add_body", "shape": "box", "size": [0.1, 0.1, 0.1], "position": [0, 0, 1], "name": "Kutu"},
+        {"op": "script", "name": "Itme.cs", "source": open("Itme.cs", encoding="utf-8").read()},
+        {"op": "behavior", "id": "Kutu", "type": "script:Itmeler.Itme", "params": {"Kazanc": 2}},
+        {"op": "behavior", "id": "Kutu", "expression": "F.z = -20*(z - z0)"},
+    ])
+    sim.call("sim.step", duration=1)
+    print(sim.call("world.behaviors")["readings"])
+```
+
 ### Ayarın ne gösterdiği
 
 `Means`, bir ayarın dünyada neyi gösterdiğini söyler. Parça kopyalanınca ya da montaj dünyaya konunca ayar kopyanın kendi parçasını gösterir, noktası ve yönü onunla gider.

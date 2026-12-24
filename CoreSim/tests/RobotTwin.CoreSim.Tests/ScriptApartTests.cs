@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Tests
     /// [betik-ayri] A world's scripts that are to run apart run there with all of their code: nothing of theirs, not even a constructor
     /// that only gives a parameter its first value, runs in the process that loads them.
     /// </summary>
+    [Collection("SharedTypes")]   // one list of script types for the whole process: a class that loads scripts takes away another's
     public sealed class ScriptApartTests
     {
         private readonly ITestOutputHelper _out;

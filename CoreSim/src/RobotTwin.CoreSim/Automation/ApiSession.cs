@@ -62,6 +62,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-safe] The longest a single sim.step may run on the wall clock (s); it then returns early, "truncated". 0: no limit.</summary>
         public double MaxStepWallSeconds { get; set; }
 
+        /// <summary>
+        /// [davranis-api] A world's C# scripts are compiled and run, in a process of their own. That process cannot write the user's files, but
+        /// it can read them and reach the network, which the workspace otherwise keeps a client from: whoever starts the server decides.
+        /// </summary>
+        public bool Scripts { get; set; }
+
+        /// <summary>[davranis-api] Where compiled scripts are kept; null: the user's own folder for them (ScriptCompiler.WorkRoot).</summary>
+        public string? ScriptFolder { get; set; }
+
         /// <summary>[api-safe] The most requests one batch line may hold.</summary>
         public int MaxBatch { get; set; } = 256;
     }
@@ -100,6 +109,9 @@ namespace RobotTwin.CoreSim.Automation
             Runner = null;
             _replay?.Dispose();   // [api-analiz] the analysis' replay world
             _replay = null;
+            _scriptsNext?.Dispose();   // [davranis-api]
+            _scriptsNext = null;
+            ScriptsStand();
         }
 
         // ================================================================ JSON-RPC framing
@@ -327,6 +339,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
             var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
             using var own = Analysis.Fem.UserMaterials.Own((Runner as WorldRunner)?.World.Materials).Enter();   // [malzeme-oturum] this session's world's, whatever another has under the name
+            using var asked = Sdk.Scripting.ScriptTypes.Ask(_host.Scripts);   // [davranis-api] and its scripts', where it may run them
             var result = m.Run(p);
             if (warnings != null && result is JsonObject o)
             {
@@ -937,6 +950,8 @@ namespace RobotTwin.CoreSim.Automation
                 return R.Status();
             });
 
+            RegisterBehaviors();   // [davranis-api]
+
             // ---------------------------------------------------------------- circuit
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
             Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
@@ -972,6 +987,8 @@ namespace RobotTwin.CoreSim.Automation
         private void Load(JsonObject p, byte[]? file = null)
         {
             _loadNotes = null;
+            _scriptsNext?.Dispose();   // [davranis-api] a load before this one that failed
+            _scriptsNext = null;
             // [rest-start] "rest": the circuit powered up at t = 0 (every capacitor empty, every inductor still), as a real one;
             // "steady" (the default): from its DC operating point, as if it had been on for ever
             string start = J.Str(p, "start") ?? "steady";
@@ -988,6 +1005,7 @@ namespace RobotTwin.CoreSim.Automation
                 MaxStep = J.Num(p, "max_step", 1e-9, 0.1) ?? 2e-4,
                 RelTol = J.Num(p, "rel_tol", 1e-9, 0.5) ?? 1e-3,
                 EnableDamage = J.Bool(p, "damage", true),
+                TellsBehaviors = true,   // [davranis-api]
                 Fast = FastMode(p) ?? false,   // [h13]
                 IsolateScripts = J.Get(p, "isolate_scripts") != null ? J.Bool(p, "isolate_scripts", false) : (bool?)null,   // [e-ayri-surec]
                 Esp32Builder = _host.Esp32Builder,
@@ -1122,6 +1140,7 @@ namespace RobotTwin.CoreSim.Automation
             NoteUnused(runner, p);
             Runner?.Dispose();
             Runner = runner;
+            ScriptsStand();
             _inputs = new InputJournal { Clock = runner.Clock };   // [api-girdi-oynat] another run: nothing given to it yet
             _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
