@@ -26,8 +26,8 @@ namespace RobotTwin.CoreSim.Sdk
 
         /// <summary>
         /// Drag coefficient × projected area along the body x, y, z axes (m²) — what
-        /// <see cref="RigidBody.DragArea"/> holds. The drag of a flow from an oblique direction is
-        /// interpolated by the direction cosines (|ux|·CdAx + |uy|·CdAy + |uz|·CdAz).
+        /// <see cref="RigidBody.DragArea"/> holds; <see cref="RigidBody.DragVector"/> puts them together for a flow
+        /// from any side.
         /// </summary>
         public static Vec3 DragArea(CollisionShape? shape, double? cdOverride = null, double? areaOverride = null)
         {
@@ -78,14 +78,11 @@ namespace RobotTwin.CoreSim.Sdk
             }
         }
 
-        /// <summary>Quadratic drag on a body for a relative air velocity (N): −½ρ·CdA(dir)·|v|·v.</summary>
+        /// <summary>[surukleme-yon] The drag on a body moving at this velocity through the air (N, world axes): the force the scene puts on it.</summary>
         public static Vec3 Drag(RigidBody body, Vec3 relativeAirVelocity, double density)
         {
-            double sp = relativeAirVelocity.Length;
-            if (sp < 1e-12) return Vec3.Zero;
-            var lb = body.Orientation.InverseRotate(relativeAirVelocity) / sp;
-            double cda = body.DragAreaAlong(lb);
-            return relativeAirVelocity * (-0.5 * density * cda * sp);
+            if (relativeAirVelocity.LengthSquared < 1e-24) return Vec3.Zero;
+            return body.Orientation.Rotate(body.DragVector(body.Orientation.InverseRotate(relativeAirVelocity))) * (-0.5 * density);
         }
     }
 

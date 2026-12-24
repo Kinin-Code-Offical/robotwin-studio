@@ -164,6 +164,61 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, p.Scene.FindBody(b.Id)!.Velocity.X);
         }
 
+        /// <summary>
+        /// [surukleme-yon] An object given its own Cd or area feels ½ρ·Cd·A·v² along the wind whichever way that blows, however it stands: a ball, a
+        /// round section, any shape with an area given; and what the inspector says is the force that acts.
+        /// </summary>
+        [Theory]
+        [InlineData("sphere", false)]
+        [InlineData("cylinder", false)]
+        [InlineData("box", true)]
+        [InlineData("sphere", true)]
+        public void AGivenDragIsTheSameFromEverySide(string kind, bool area)
+        {
+            foreach (var wind in new[] { new Vec3(5, 0, 0), new Vec3(3, 4, 0), new Vec3(-3, 4, 0), new Vec3(4, 0, 3), new Vec3(2, 3, 2 * Math.Sqrt(3)) })
+            {
+                if (kind == "cylinder" && !area && wind.Z != 0) continue;   // along its axis it shows another area
+                var w = ZeroG();
+                w.Sdk.Atmosphere.DensityOverride = 1.2;
+                w.Sdk.Wind.Speed = new Vec3(wind.X, wind.Y, 0).Length;
+                w.Sdk.Wind.DirectionDeg = Math.Atan2(wind.Y, wind.X) * 180 / Math.PI;
+                w.Sdk.Wind.Vertical = wind.Z;
+                var a = w.AddBody(kind, 0.1, 0.1, 0.1, new WorldPose { Z = 2, Yaw = 20 });
+                a.MassKg = 0.05;
+                var own = w.Sdk.AeroFor(a.Id);
+                own.Cd = 0.6;
+                if (area) own.AreaM2 = 0.02;
+                double shown = area ? 0.02 : kind == "sphere" ? Math.PI * 0.05 * 0.05 : 0.1 * 0.1;
+                var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+                var expected = wind * (0.5 * 1.2 * 0.6 * shown * wind.Length);
+                var said = p.Sdk!.Readout(a.Id)!.Value.Drag;
+                p.Advance(1e-3, null);
+                var felt = p.Scene.FindBody(a.Id)!.Velocity * (0.05 / 1e-3);
+                _out.WriteLine($"{kind}, wind {wind}: felt {felt}, said {said}, formula {expected}");
+                Assert.InRange((felt - expected).Length / expected.Length, 0, 0.005);
+                Assert.InRange((said - expected).Length / expected.Length, 0, 0.005);
+            }
+        }
+
+        /// <summary>[surukleme-yon] The inspector's drag of an object left to its shape is the force that acts, from any side too.</summary>
+        [Theory]
+        [InlineData("box")]
+        [InlineData("cylinder")]
+        [InlineData("sphere")]
+        public void TheDragShownIsTheDragFelt(string kind)
+        {
+            var w = ZeroG();
+            (w.Sdk.Wind.Speed, w.Sdk.Wind.DirectionDeg, w.Sdk.Wind.Vertical) = (5, 53, 2);
+            var a = w.AddBody(kind, 0.1, 0.1, kind == "sphere" ? 0.1 : 0.2, new WorldPose { Z = 2, Yaw = 20, Pitch = 35 });
+            a.MassKg = 0.05;
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            var said = p.Sdk!.Readout(a.Id)!.Value.Drag;
+            p.Advance(1e-3, null);
+            var felt = p.Scene.FindBody(a.Id)!.Velocity * (0.05 / 1e-3);
+            _out.WriteLine($"{kind}: felt {felt}, said {said}");
+            Assert.InRange((felt - said).Length / felt.Length, 0, 0.005);
+        }
+
         [Fact]
         public void PowerLawProfileScalesWindWithHeight()
         {

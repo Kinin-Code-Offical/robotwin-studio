@@ -284,7 +284,7 @@ with the Tetens saturation vapour pressure; 15 °C and 1013.25 hPa give 1.225 kg
 
 ### Aerodynamics
 
-- **Drag** on every moving object, face by face: leading-face stagnation pressure, base suction and skin friction, with faces covered by joined parts taken out ([details](en/physics/04-aerodynamics.md)). Per-object Cd, reference area or switching drag off: right panel → *Ortam ve davranışlar*.
+- **Drag** on every moving object, face by face: leading-face stagnation pressure, base suction and skin friction, with faces covered by joined parts taken out ([details](en/physics/04-aerodynamics.md)). With a Cd and an area of its own an object feels ½ρ·Cd·A·v² along the wind, whichever side it blows on. Per-object Cd, reference area or switching drag off: right panel → *Ortam ve davranışlar*.
 - **Buoyancy** $`\rho V g`$ (optional; volume from the collision shape or typed in).
 - **Rotational damping** $`-c\,\rho\,r^5\,\lvert\omega\rvert\,\omega`$ (r = bounding-sphere radius; a rough model).
 - **Propellers**: the wind model also feeds the propellers' inflow (rotor drag); the density scales thrust.

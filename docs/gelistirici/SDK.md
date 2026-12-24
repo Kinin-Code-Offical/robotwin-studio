@@ -284,7 +284,7 @@ Tetens doymuş buhar basıncıyla; 15 °C ve 1013,25 hPa'da 1,225 kg/m³. İster
 
 ### Aerodinamik
 
-- **Sürükleme** her hareketli nesnede, yüz yüz: öndeki yüzde durma basıncı, tabanda emme, yanlarda yüzey sürtünmesi; bağlı parçaların örttüğü yüzler çıkarılır ([ayrıntı](../fizik/04-aerodinamik.md)). Nesne başına Cd, referans alan ya da sürüklemeyi kapatma: sağ panel → *Ortam ve davranışlar*.
+- **Sürükleme** her hareketli nesnede, yüz yüz: öndeki yüzde durma basıncı, tabanda emme, yanlarda yüzey sürtünmesi; bağlı parçaların örttüğü yüzler çıkarılır ([ayrıntı](../fizik/04-aerodinamik.md)). Kendi Cd'si ve alanı verilen nesne, rüzgâr hangi yandan eserse essin onun yönünde ½ρ·Cd·A·v² kuvvet alır. Nesne başına Cd, referans alan ya da sürüklemeyi kapatma: sağ panel → *Ortam ve davranışlar*.
 - **Kaldırma kuvveti** $`\rho V g`$ (isteğe bağlı; hacim çarpışma şeklinden ya da elle).
 - **Dönme sönümü** $`-c\,\rho\,r^5\,\lvert\omega\rvert\,\omega`$ (r = sınır küresinin yarıçapı; kaba bir model).
 - **Pervaneler**: rüzgâr modeli pervanelerin giriş havasına da girer (rotor sürüklemesi); yoğunluk itkiyi ölçekler.

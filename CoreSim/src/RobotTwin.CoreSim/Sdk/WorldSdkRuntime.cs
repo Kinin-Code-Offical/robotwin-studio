@@ -303,6 +303,7 @@ namespace RobotTwin.CoreSim.Sdk
             RefreshJoints();
             var aero = _s.Aero;
             var shapeDrag = new List<RobotTwin.CoreSim.Mechanics.SceneBody>();
+            var givenDrag = new List<(SceneBody Body, bool Area)>();
             foreach (var sb in _bodies)
             {
                 if (sb.Raw.IsStatic) continue;
@@ -311,7 +312,8 @@ namespace RobotTwin.CoreSim.Sdk
                     var ov = _s.AeroOf(o.Id);
                     bool drag = aero.Drag && (ov?.Drag ?? true);
                     sb.Raw.DragArea = drag ? Aerodynamics.DragArea(sb.Raw.Shape, ov?.Cd, ov?.AreaM2) : Vec3.Zero;
-                    if (drag && ov?.Cd == null && ov?.AreaM2 == null) shapeDrag.Add(sb.Raw);   // a user's Cd / area stays as given
+                    if (drag && ov?.Cd == null && ov?.AreaM2 == null) shapeDrag.Add(sb.Raw);
+                    else if (drag) givenDrag.Add((sb.Raw, ov?.AreaM2 != null));   // a user's Cd / area stays as given
                     if (aero.Buoyancy || ov?.Buoyancy == true)
                     {
                         _buoyant.Add(sb.Raw);
@@ -323,6 +325,7 @@ namespace RobotTwin.CoreSim.Sdk
 
             // [drag] joined parts shield each other's faces: leading face, base and skin friction (Mechanics/AssemblyDrag.cs)
             RobotTwin.CoreSim.Mechanics.AssemblyDrag.Apply(Scene, shapeDrag);
+            GivenDrag(givenDrag);
             Scene.AirDensity = AirDensity;
             BuildFields();
             BuildBehaviors();
@@ -339,6 +342,23 @@ namespace RobotTwin.CoreSim.Sdk
         }
 
         /// <summary>
+        /// [surukleme-yon] Bodies with a Cd or an area of their own (their DragArea, already set) learn which way they are round, or a ball
+        /// standing askew would be pushed aside by a straight wind, face by face like a box. A given area is the one the wind meets
+        /// whichever way it blows: ½ρ·Cd·A·v² along it.
+        /// </summary>
+        private void GivenDrag(List<(SceneBody Body, bool Area)> given)
+        {
+            if (given.Count == 0) return;
+            var kept = given.Select(g => g.Body.DragArea).ToList();
+            AssemblyDrag.Apply(Scene, given.Where(g => !g.Area).Select(g => g.Body).ToList());   // measures the round axis from the shape
+            for (int i = 0; i < given.Count; i++)
+            {
+                given[i].Body.DragArea = kept[i];   // its own numbers again, the same from the front and from behind
+                if (given[i].Area) given[i].Body.DragRound = 3;
+            }
+        }
+
+        /// <summary>
         /// [kirilma-sonuclari] A part broke into these bodies: each takes the world's air as a part of its own shape (its part's drag
         /// coefficient if it was given one, over its own area; a given area or volume by its share of the mass).
         /// </summary>
@@ -347,6 +367,7 @@ namespace RobotTwin.CoreSim.Sdk
             RefreshBodies();
             double mass = pieces.Sum(b => b.Mass);
             var own = new List<SceneBody>();
+            var given = new List<(SceneBody Body, bool Area)>();
             foreach (var b in pieces)
             {
                 if (b.IsStatic || b.Tag is not WorldObject o) continue;
@@ -356,12 +377,14 @@ namespace RobotTwin.CoreSim.Sdk
                 b.DragArea = drag ? Aerodynamics.DragArea(b.Shape, ov?.Cd, ov?.AreaM2 * share) : Vec3.Zero;
                 b.DragRound = -1;
                 if (drag && ov?.Cd == null && ov?.AreaM2 == null) own.Add(b);
+                else if (drag) given.Add((b, ov?.AreaM2 != null));
                 if (!_s.Aero.Buoyancy && ov?.Buoyancy != true) continue;
                 _buoyant.Add(b);
                 if (ov?.VolumeM3 is double v && Wrap(b) is { } sb) sb.VolumeOverride = v * share;
             }
 
             AssemblyDrag.Apply(Scene, own);
+            GivenDrag(given);
         }
 
         private void RefreshBodies()
