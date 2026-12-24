@@ -43,6 +43,18 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>
+        /// [yalniz-disli] Whether a coupling pushes a part of the chain. In a mechanism in the air, with neither a motor nor anything that touches it, a gear was the only
+        /// thing that did, and was still solved beside the chain, its parts taken for free ones: an 80 g part held at both ends kept a fifth of a radian a second
+        /// against what held it, more each substep, and after 0.2 s the mechanism flew apart.
+        /// </summary>
+        private bool PushesChain(ref CouplingRow r, int chain)
+        {
+            for (int m = 0; m < r.Count; m++)
+                if (Body(ref r, m) is int body && Moves(body) && _answerChain[body] == chain) return true;
+            return false;
+        }
+
         private int ChainOf(ref CouplingRow r)
         {
             int k = -1;

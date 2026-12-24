@@ -23,6 +23,10 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] R = Array.Empty<double>(), X = Array.Empty<double>();
             /// <summary>[tasiyici] Its system as between free bodies in this substep (Mechanics/PhysicsScene.CoupledChains.cs).</summary>
             public bool Plain;
+            /// <summary>[uzun-disli] The band of the bodies its rows share; <see cref="Band"/> is wider where rows are bound through the joints between them.</summary>
+            public int Shared;
+            /// <summary>[uzun-disli] Rows that turn nothing the joints and the rows before them do not already hold: they push nothing.</summary>
+            public bool[] Held = Array.Empty<bool>();
         }
 
         /// <summary>Rigid couplings joined through a moving body are solved together from this many (1 = never).</summary>
@@ -66,7 +70,12 @@ namespace RobotTwin.CoreSim.Mechanics
             if (signature == _chainSignature && n == _chainRows)
             {
                 bool all = true;
-                for (int c = 0; c < _chainCount && all; c++) all = Factor(_chains[c]);
+                for (int c = 0; c < _chainCount && all; c++)
+                {
+                    _chains[c].Band = _chains[c].Shared;
+                    all = Factor(_chains[c]);
+                }
+
                 if (all) return;
             }
 
@@ -213,8 +222,13 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_chainCount == _chains.Count) _chains.Add(new CouplingChain());
             var c = _chains[_chainCount++];
             c.Count = count;
-            c.Band = band;
-            if (c.Rows.Length < count) c.Rows = new int[count];
+            c.Band = c.Shared = band;
+            if (c.Rows.Length < count)
+            {
+                c.Rows = new int[count];
+                c.Held = new bool[count];
+            }
+
             if (c.R.Length < count)
             {
                 c.R = new double[count];
@@ -244,14 +258,15 @@ namespace RobotTwin.CoreSim.Mechanics
             return k;
         }
 
-        /// <summary>Banded Cholesky of the chain's K (in place in its factor); false when K is singular (redundant rows).</summary>
-        private bool Factor(CouplingChain ch)
+        /// <summary>Banded Cholesky of the chain's K (in place in its factor); false when K is singular (redundant rows), or with <paramref name="hold"/> without those rows.</summary>
+        private bool Factor(CouplingChain ch, bool hold = false)
         {
             int n = ch.Count, b = ch.Band, w = b + 1;
             var f = ch.Factor;
             for (int i = 0; i < n; i++)
             {
                 ref var ri = ref _couplingRows[ch.Rows[i]];
+                ch.Held[i] = false;
                 for (int j = Math.Max(0, i - b); j <= i; j++)
                 {
                     ref var rj = ref _couplingRows[ch.Rows[j]];
@@ -260,9 +275,18 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (k >= j - b) sum -= f[i * w + (i - k)] * f[j * w + (j - k)];
                     if (i == j)
                     {
+                        if (hold && !(sum > 1e-9 * ri.Own))
+                        {
+                            ch.Held[i] = true;
+                            for (int k = 1; k <= Math.Min(i, b); k++) f[i * w + k] = 0;
+                            f[i * w] = 1;
+                            continue;
+                        }
+
                         if (!(sum > 1e-9 * kij)) return false;   // what is left of it is rounding: the row repeats others
                         f[i * w] = Math.Sqrt(sum);
                     }
+                    else if (ch.Held[j]) f[i * w + (i - j)] = 0;
                     else f[i * w + (i - j)] = sum / f[j * w];
                 }
             }
@@ -287,7 +311,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (r.Count > 1) cdot += Velocity(r.B1, r.L1, r.A1);
                 if (r.Count > 2) cdot += Velocity(r.B2, r.L2, r.A2);
                 if (r.Count > 3) cdot += Velocity(r.B3, r.L3, r.A3);
-                y[p] = useBias ? cdot + biasRate * r.Err : cdot;
+                y[p] = ch.Held[p] ? 0 : useBias ? cdot + biasRate * r.Err : cdot;
             }
 
             // L y = rhs, then Lᵀ x = y
@@ -310,7 +334,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _couplingRows[ch.Rows[p]];
                 var c = r.Coupling;
-                double lambda = useBias ? -massScale * x[p] - impulseScale * c.Impulse : -x[p];
+                double lambda = ch.Held[p] ? (useBias ? -c.Impulse : 0) : useBias ? -massScale * x[p] - impulseScale * c.Impulse : -x[p];   // (one held lets go of what it bore)
                 c.Impulse += lambda;
                 c.StepImpulse += lambda;
                 Apply(ref r, lambda);

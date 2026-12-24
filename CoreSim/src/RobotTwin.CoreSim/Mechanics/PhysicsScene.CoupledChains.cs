@@ -48,8 +48,9 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _couplingRows[i];
                 var t = new ChainAnswer { K0 = -1, K1 = -1 };
-                double k = r.Own;
+                double k = r.Own = OwnOf(ref r);
                 bool rigid = r.Half <= 0 && r.Gamma <= 0 && !r.InChain;   // (play and stretch: a limit and a spring, the soft step's as before)
+                if (rigid && OfLongChain(ref r)) r.Carriers = 15;   // [uzun-disli]
                 for (int m = 0; m < r.Count && rigid && r.Carriers != 0; m++)
                 {
                     if ((r.Carriers >> m & 1) == 0) continue;
@@ -79,10 +80,68 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool any = false;
                 for (int p = 0; p < ch.Count && !any; p++) any = _through[ch.Rows[p]].K0 >= 0;
                 ch.Plain = !any;
-                if (ch.Plain || Factor(ch)) continue;
-                ch.Plain = true;   // (the joints hold a row of it altogether: as between free bodies, the passes' way)
-                Factor(ch);
+                if (ch.Plain) continue;
+                ch.Band = BandThrough(ch);
+                Factor(ch, true);
             }
+        }
+
+        /// <summary>
+        /// [uzun-disli] The band of a coupling chain's system with what its rows give each other through the joints. Three gears in a row share a part each two by two, and
+        /// the first and the last none; but where joints hold them all in one chain, a push on the first turns the last. Left out of the band, it was left out of the solve,
+        /// and a machine with gears on gears flew apart.
+        /// </summary>
+        private int BandThrough(CouplingChain ch)
+        {
+            int band = ch.Shared;
+            for (int p = 0; p < ch.Count; p++)
+            {
+                var a = _through[ch.Rows[p]];
+                if (a.K0 < 0) continue;
+                for (int q = ch.Count - 1; q > p + band; q--)
+                {
+                    var b = _through[ch.Rows[q]];
+                    if (b.K0 < 0 || a.K0 != b.K0 && a.K0 != b.K1 && (a.K1 < 0 || a.K1 != b.K0 && a.K1 != b.K1)) continue;
+                    band = q - p;
+                    break;
+                }
+            }
+
+            int size = ch.Count * (band + 1);
+            if (ch.Factor.Length < size) ch.Factor = new double[size];
+            return band;
+        }
+
+        /// <summary>
+        /// A row's J·M⁻¹·Jᵀ as its bodies lie now. For the relaxation they have turned, and their inertias with them, and the joints' part taken off it is of the turned ones:
+        /// off the substep's first, a hundredth of a turn out, what was left (a thousandth of it, for a gear that turns ten times its own weight) was half too small, or less
+        /// than nothing, and each pass of the relaxation pushed further the other way.
+        /// </summary>
+        private double OwnOf(ref CouplingRow r)
+        {
+            double k = 0;
+            for (int m = 0; m < r.Count; m++) k += Term(Body(ref r, m), Lin(ref r, m), Ang(ref r, m));
+            return k;
+        }
+
+        /// <summary>
+        /// [uzun-disli] Whether all that a coupling moves is of one chain, too long to answer a push whole: then not only what it leans on but what it turns, too, is turned
+        /// through the joints. Taken for free, a carrier with a load ten times its weight behind a joint came to its gear a few hundredths of the way a pass: the gear's push was
+        /// always a while late, and swung the machine up until it flew apart.
+        /// </summary>
+        private bool OfLongChain(ref CouplingRow r)
+        {
+            int k = -1;
+            for (int m = 0; m < r.Count; m++)
+            {
+                int body = Body(ref r, m);
+                if (body < 0 || !Moves(body)) continue;
+                int c = _chainOfBody[body];
+                if (c < 0 || k >= 0 && c != k || Answers(body)) return false;
+                k = c;
+            }
+
+            return k >= 0;
         }
 
         /// <summary>L·y = C for a unit of a row's lean on its carriers in a chain, y kept from <paramref name="at"/>; yᵀ·y.</summary>

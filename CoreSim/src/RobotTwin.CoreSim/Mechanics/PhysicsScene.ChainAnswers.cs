@@ -104,6 +104,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool pushed = ch.Drives.Count > 0;
                 for (int i = 0; i < _contactCount && !pushed; i++)
                     pushed = _answerChain[_contacts[i].SA] == k || _contacts[i].SB >= 0 && _answerChain[_contacts[i].SB] == k;
+                for (int i = 0; i < _couplingCount && !pushed; i++) pushed = PushesChain(ref _couplingRows[i], k);   // [yalniz-disli]
                 if (pushed && ch.BodyCount <= MostAnswering)
                 {
                     FindAnswer(ch);
