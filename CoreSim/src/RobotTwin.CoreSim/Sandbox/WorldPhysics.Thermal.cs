@@ -1353,9 +1353,18 @@ namespace RobotTwin.CoreSim.Sandbox
             var o = n.Item.Object;
             if (state != n.State)
             {
+                // [uc-isisi] what its joints feel is their own places' heat: a propeller's tip melted on the floor while its hub,
+                // still cold, held it, and the message said its joints had let go
+                double held = double.NegativeInfinity;
+                if (n.Field != null)
+                    foreach (var sj in Scene.Joints)
+                        if (n.Solids.Contains(sj.A) || sj.B != null && n.Solids.Contains(sj.B)) held = Math.Max(held, TempAtJoint(n, sj));
+                bool spot = n.Field != null && n.Material.StateAt(held) != state;
                 string mat = n.Material.Name;
                 string msg = state switch
                 {
+                    "yumuşadı" when spot => $"{o.Name} ({mat}) en sıcak yerinde {hot:0} °C: orada camsı geçişi aştı ve yumuşadı (sertlik %{n.Material.ModulusFactor(hot) * 100:0}); bağlantıları daha soğuk",
+                    "eriyor" when spot => $"{o.Name} ({mat}) en sıcak yerinde {hot:0} °C: orada eriyor; bağlantıları daha soğuk",
                     "yumuşamaya yaklaşıyor" => $"{o.Name} ({mat}) {hot:0} °C: camsı geçişe ({n.Material.GlassTransition:0} °C) yaklaşıyor, sertliği %{n.Material.ModulusFactor(hot) * 100:0}'e düştü",
                     "yumuşadı" => $"{o.Name} ({mat}) {hot:0} °C: camsı geçişi aştı ve yumuşadı (sertlik %{n.Material.ModulusFactor(hot) * 100:0}); vidalı/geçme bağlantıları zayıfladı",
                     "eriyor" => $"{o.Name} ({mat}) {hot:0} °C: eriyor — bağlantıları artık tutmuyor",
@@ -1364,6 +1373,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 string matEn = EventCodes.En(mat);
                 string english = state switch
                 {
+                    "yumuşadı" when spot => Invariant($"{o.Name} ({matEn}) {hot:0} °C at its hottest place: past its glass transition and softened there (stiffness {n.Material.ModulusFactor(hot) * 100:0} %); its joints are cooler"),
+                    "eriyor" when spot => Invariant($"{o.Name} ({matEn}) {hot:0} °C at its hottest place: melting there; its joints are cooler"),
                     "yumuşamaya yaklaşıyor" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: nearing its glass transition ({n.Material.GlassTransition:0} °C), its stiffness down to {n.Material.ModulusFactor(hot) * 100:0} %"),
                     "yumuşadı" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: past its glass transition and softened (stiffness {n.Material.ModulusFactor(hot) * 100:0} %); its screwed and press-fit joints weakened"),
                     "eriyor" => Invariant($"{o.Name} ({matEn}) {hot:0} °C: melting — its joints no longer hold"),

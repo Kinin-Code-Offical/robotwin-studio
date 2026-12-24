@@ -299,7 +299,7 @@ namespace RobotTwin.CoreSim
             [LiquidBoiling] = "A liquid started to boil; the value is its temperature in °C.",
             [MaterialSoftening] = "A heated part nears its glass transition and is stiffening less.",
             [MaterialSoftened] = "A heated part passed its glass transition and softened; its joints weakened.",
-            [MaterialMelting] = "A heated part is melting; its joints no longer hold.",
+            [MaterialMelting] = "A heated part is melting at its hottest place; a joint that hot lets go (joint_melted).",
             [MaterialCooled] = "A part cooled back to a firmer state.",
             [JointMelted] = "A joint let go because the material holding it melted.",
             [TriggerEnter] = "An object entered a trigger zone.",

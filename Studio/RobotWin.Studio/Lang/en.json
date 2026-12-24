@@ -15764,6 +15764,8 @@
   "{…} ({…}) soğudu: {…} °C": "{0} ({1}) cooled down: {2} °C",
   "{…} ({…}) {…} °C: camsı geçişe ({…} °C) yaklaşıyor, sertliği %{…}'e düştü": "{0} ({1}) {2} °C: approaching the glass transition ({3} °C), stiffness down to {4}%",
   "{…} ({…}) {…} °C: camsı geçişi aştı ve yumuşadı (sertlik %{…}); vidalı/geçme bağlantıları zayıfladı": "{0} ({1}) {2} °C: above the glass transition and softened (stiffness {3}%); screwed/press-fit joints weakened",
+  "{…} ({…}) en sıcak yerinde {…} °C: orada camsı geçişi aştı ve yumuşadı (sertlik %{…}); bağlantıları daha soğuk": "{0} ({1}) {2} °C at its hottest place: past its glass transition and softened there (stiffness {3} %); its joints are cooler",
+  "{…} ({…}) en sıcak yerinde {…} °C: orada eriyor; bağlantıları daha soğuk": "{0} ({1}) {2} °C at its hottest place: melting there; its joints are cooler",
   "{…} ({…}) {…} °C: eriyor — bağlantıları artık tutmuyor": "{0} ({1}) {2} °C: melting — its joints no longer hold",
   "{…} ({…}): kod yüklendi; dünya baştan çalışıyor": "{0} ({1}): code uploaded; the world is running from the start",
   "{…} (özel)": "{0} (custom)",
