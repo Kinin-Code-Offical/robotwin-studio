@@ -111,6 +111,8 @@ $`J_0 \approx 1.05\,P/D`$ (pitch / diameter). The propeller's torque loads its m
 
 Every propeller in a world uses this curve: thrust falls with the speed of the air entering the disc along its axis, reaches zero as the aircraft approaches the prop's pitch speed, and beyond it the prop brakes (windmills). Example: an 8×4.5" prop at 8,200 rpm pushes ≈ 4.2 N on the ground and ≈ 1.3 N at 12 m/s (J ≈ 0.4). Earlier versions used only the static $`k_T\,\omega^2`$ for world propellers, so this page and the code disagreed; fixed.
 
+The ground under a propeller's wake makes it push harder: $`T' = T\,(1 + \tfrac14 e^{-h/(0.6\,D\cos\theta)})`$, with $`h`$ the disc's height over the ground and $`\theta`$ the angle between its wake and straight down. A drone about to land gets up to a quarter more; a propeller that blows along the ground or upwards gets nothing. Only the terrain counts as ground here, not a table or a box under the disc. The thrust shown for a propeller or a fan includes this share.
+
 **The propeller as a body.** A spinning propeller's forces are all in the model above. Standing still, the axial flow only meets the blades' own area: solidity $`\sigma \approx 0.1`$, a tenth of the disc ($`C_D \approx 1.1`$), fading as $`V^2/(V^2 + (0.75\,\omega R)^2)`$ while the blades speed up. Edgewise the flow sees the blade thickness across the diameter. A propeller does not drag like a solid disc (on an 8" prop that would be a phantom 1.1 N brake at 8 m/s).
 
 ## Limits and validation

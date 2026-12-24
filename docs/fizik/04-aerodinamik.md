@@ -110,6 +110,8 @@ $`J_0 \approx 1{,}05\,P/D`$ (adım/çap). Pervane torku motora yük olarak geri 
 
 Dünyadaki her pervane bu eğriyi kullanır: itki, pervaneye eksenden giren hava hızıyla azalır, uçak pervanenin adım hızına yaklaşınca sıfıra iner, ötesinde pervane frenler (rüzgârla döner). Örnek: 8×4,5" pervane 8 200 dev/dk'da yerde ≈ 4,2 N iter; 12 m/s ileri hızda (J ≈ 0,4) ≈ 1,3 N. Önceki sürümlerde dünya pervaneleri yalnızca statik $`k_T\,\omega^2`$ kullanıyordu; bu sayfa ile kod uyuşmuyordu, düzeltildi.
 
+Pervanenin üflediği havanın önündeki yer onu daha güçlü ittirir: $`T' = T\,(1 + \tfrac14 e^{-h/(0{,}6\,D\cos\theta)})`$; $`h`$ diskin yerden yüksekliği, $`\theta`$ üflediği hava ile düşey aşağı arasındaki açıdır. İnmek üzere olan bir drone dörtte bire kadar fazla itki alır; yer boyunca ya da yukarı üfleyen pervane hiç almaz. Burada yer yalnız arazidir, diskin altındaki masa ya da kutu sayılmaz. Pervanenin ve fanın gösterilen itkisi bu payı içerir.
+
 **Pervanenin gövde olarak direnci.** Dönen pervanenin bütün kuvvetleri yukarıdaki modeldedir. Durdukça eksenel akış yalnız palların kendi alanına çarpar: katılık $`\sigma \approx 0{,}1`$ ile disk alanının onda biri ($`C_D \approx 1{,}1`$), ve bu pay pallar hızlandıkça $`V^2/(V^2 + (0{,}75\,\omega R)^2)`$ ile söner. Yandan akış pal kalınlığını çap boyunca görür. Pervane dolu bir disk gibi direnç görmez (8" pervanede bu, 8 m/s'de 1,1 N'luk hayalî bir fren olurdu).
 
 ## Sınırlar ve doğrulama

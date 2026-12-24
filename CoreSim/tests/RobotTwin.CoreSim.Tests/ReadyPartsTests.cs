@@ -242,7 +242,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(r.Rpm, motor.OutputRpm * 0.95, motor.OutputRpm * 1.05);
             // Thrust and torque from the coefficient laws at the simulated speed.
             // At the scene's air density (the world environment computes it from temperature/pressure).
-            Assert.Equal(PropellerAero.Thrust(spec, r.Rpm, p.Scene.AirDensity), r.Thrust, 6);
+            // [yer-etkisi] Its disc is a diameter over the floor it blows on, which gives it a twentieth more.
+            double ground = 1 + 0.25 * Math.Exp(-p.Scene.Propellers.Single().Body!.Position.Z / (0.6 * spec.Diameter));
+            Assert.InRange(ground, 1.03, 1.06);
+            Assert.Equal(PropellerAero.Thrust(spec, r.Rpm, p.Scene.AirDensity) * ground, r.Thrust, 5);
             Assert.Equal(PropellerAero.Torque(spec, r.Rpm, p.Scene.AirDensity), r.Torque, 9);
             // The motor feels the drag torque: well below its 48 000 rpm no-load speed, many times its 0.15 A no-load current.
             Assert.True(motor.OutputRpm < 0.75 * 48000, "the prop must load the motor");

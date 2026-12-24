@@ -180,7 +180,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (!string.Equals(pm.It.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) continue;
                 double w = pm.Prop.AngularVelocity;
-                return (w * 60 / (2 * Math.PI), pm.Prop.Thrust, pm.Prop.DragTorque, Math.Abs(pm.Prop.DragTorque * w));
+                return (w * 60 / (2 * Math.PI), pm.Prop.Thrust * pm.Prop.GroundGain, pm.Prop.DragTorque, Math.Abs(pm.Prop.DragTorque * w));
             }
 
             return null;

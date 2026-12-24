@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (f == null) return null;
             double area = Math.PI / 4 * f.Disc.Diameter * f.Disc.Diameter, rho = 1.225 * f.Disc.DensityRatio;
             double vi = rho > 0 ? Math.Sqrt(Math.Abs(f.Disc.Thrust) / (2 * rho * area)) : 0;
-            return (f.Device.Speed * 60 / (2 * Math.PI), vi * area * 3600, f.Disc.Thrust);
+            return (f.Device.Speed * 60 / (2 * Math.PI), vi * area * 3600, f.Disc.Thrust * f.Disc.GroundGain);
         }
     }
 }

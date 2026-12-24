@@ -1031,6 +1031,9 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Angle { get; private set; }
         public double Thrust { get; private set; }
 
+        /// <summary>[yer-etkisi] What it pushes over <see cref="Thrust"/>, its thrust in the open, with the ground in its wake (1 clear of it), in the last step.</summary>
+        public double GroundGain { get; private set; } = 1.0;
+
         /// <summary>In-plane rotor drag force magnitude (N).</summary>
         public double RotorDrag { get; private set; }
 
@@ -1095,10 +1098,11 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             Thrust = ThrustCoefficient * DensityRatio * thrustRatio * w * Math.Abs(w);
-            // Ground effect: up to 25 % more thrust just above the floor.
-            double h = Math.Max(0.0, at.Z - scene.GroundHeight(at.X, at.Y));
-            double groundEffect = 1.0 + 0.25 * Math.Exp(-h / (Diameter * 0.6));
-            var force = up * (Thrust * groundEffect);
+            // Ground effect: up to 25 % more thrust just above the floor, by how far down its wake the floor is. [yer-etkisi] A
+            // disc that blows along the ground or away from it feels none (one turned level by it pushed a fifth too hard).
+            double h = Math.Max(0.0, at.Z - scene.GroundHeight(at.X, at.Y)), down = up.Z * Math.Sign(Thrust);
+            GroundGain = down > 1e-6 ? 1.0 + 0.25 * Math.Exp(-h / (down * Diameter * 0.6)) : 1.0;
+            var force = up * (Thrust * GroundGain);
             if ((InLiquid || scene.AirDensity > 0) && Math.Abs(w) > 1)
             {
                 var air = body.PointVelocity(at) - (InLiquid ? Vec3.Zero : scene.WindAt(at));
