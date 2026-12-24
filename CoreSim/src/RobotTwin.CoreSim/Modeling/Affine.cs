@@ -4,7 +4,7 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Modeling
 {
     /// <summary>2D point / vector (sketch plane, millimetres).</summary>
-    public readonly struct Vec2
+    public readonly struct Vec2 : IEquatable<Vec2>
     {
         public Vec2(double x, double y)
         {
@@ -25,6 +25,9 @@ namespace RobotTwin.CoreSim.Modeling
 
         public double Length => Math.Sqrt(X * X + Y * Y);
         public Vec2 Rotated(double radians) => new Vec2(X * Math.Cos(radians) - Y * Math.Sin(radians), X * Math.Sin(radians) + Y * Math.Cos(radians));
+        public bool Equals(Vec2 o) => X.Equals(o.X) && Y.Equals(o.Y);
+        public override bool Equals(object? obj) => obj is Vec2 v && Equals(v);
+        public override int GetHashCode() => Mechanics.Vec3.Hashed(Mechanics.Vec3.Hashed(17, X), Y);
         public override string ToString() => $"({X:0.###}, {Y:0.###})";
     }
 
