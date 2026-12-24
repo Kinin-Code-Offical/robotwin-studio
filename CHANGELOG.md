@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What condenses on dew stays what it is.** Steam meeting a part that had already gathered another liquid's drops was taken for that liquid: ethanol condensing on a lid wet with the room's dew was counted, dried and dripped as water, 1.8 mg of it in 2 s in the test. Each liquid's drops are kept apart now. Test: `VapourTests` [iki-yogusma]
+- **Steel keeps its heat through its Curie peak.** The specific heat of steel rises elevenfold at 735 °C; a part cooling fast past the corners of that peak had up to 1.5 J unaccounted for in its heat books. A heat step now ends exactly where the curve holds what the step gave. Test: `MaterialTemperatureTests` [isi-kosesi]
 - A fixed course piece (a wall, stairs, a ramp, a tree) has a pose in the API: `object.get_pose` said it had no body, and a sensor could not be put on it.
 - `terrain.soil`'s bearing pressure is worked out with the world's own gravity: on the Moon it told the Earth's.
 - An exploded picture made through the API draws the exploded view saved with the world, not always the automatic one, and a part moved by `world.edit` takes the parts mated to it along, as a drag in the app does.

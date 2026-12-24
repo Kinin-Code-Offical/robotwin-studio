@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         private readonly List<VapourParcel> _vapour = new List<VapourParcel>();
-        private readonly Dictionary<(SceneBody, long), CondensateSpot> _condensate = new Dictionary<(SceneBody, long), CondensateSpot>();
+        private readonly Dictionary<(SceneBody, long, string), CondensateSpot> _condensate = new Dictionary<(SceneBody, long, string), CondensateSpot>();   // [iki-yogusma] a spot of each species: ethanol on dew was counted, dried and dripped as water
         private readonly Dictionary<string, (double Mixed, double Condensed)> _vapourTotals = new Dictionary<string, (double, double)>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<LiquidItem, double> _vapourPending = new Dictionary<LiquidItem, double>();
         private readonly HashSet<SceneBody> _steamed = new HashSet<SceneBody>();   // touched by a puff in the last vapour step
@@ -931,9 +931,9 @@ namespace RobotTwin.CoreSim.Sandbox
             double cell = CondensateCell(into, PureOf(species));
             var local = b.Orientation.InverseRotate(point - b.Position);
             long key = CellKey(local, cell);
-            if (!_condensate.TryGetValue((b, key), out var spot))
-                {
-                _condensate[(b, key)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Species = species, Temperature = tempC };
+            if (!_condensate.TryGetValue((b, key, species), out var spot))
+            {
+                _condensate[(b, key, species)] = spot = new CondensateSpot { Body = b, Local = local, NormalLocal = b.Orientation.InverseRotate(normal), Into = into, Species = species, Temperature = tempC };
                 WireWetting();   // [f-islak-surtunme] a wet surface's contacts are lubricated
             }
 
@@ -1274,7 +1274,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void SlideCondensate(double h)
         {
             if (_condensate.Count == 0) return;
-            List<((SceneBody Body, long Key) From, long To)>? moved = null;
+            List<((SceneBody Body, long Key, string Species) From, long To)>? moved = null;
             foreach (var kv in _condensate)
             {
                 var s = kv.Value;
@@ -1309,7 +1309,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 long key = CellKey(s.Local, cell);
-                if (key != kv.Key.Item2) (moved ??= new List<((SceneBody, long), long)>()).Add((kv.Key, key));
+                if (key != kv.Key.Item2) (moved ??= new List<((SceneBody, long, string), long)>()).Add((kv.Key, key));
             }
 
             if (moved == null) return;
@@ -1317,7 +1317,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (!_condensate.TryGetValue(from, out var s)) continue;
                 _condensate.Remove(from);
-                if (_condensate.TryGetValue((from.Body, to), out var there))
+                if (_condensate.TryGetValue((from.Body, to, from.Species), out var there))
                 {
                     // it takes up the condensate in its way
                     double kg = there.Kg + s.Kg;
@@ -1331,7 +1331,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         there.NormalLocal = s.NormalLocal;
                     }
                 }
-                else _condensate[(from.Body, to)] = s;
+                else _condensate[(from.Body, to, from.Species)] = s;
             }
         }
 
@@ -1343,7 +1343,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private void DripCondensate()
         {
-            List<(SceneBody, long)>? empty = null;
+            List<(SceneBody, long, string)>? empty = null;
             foreach (var kv in _condensate)
             {
                 var s = kv.Value;
@@ -1351,7 +1351,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double tate = 2 * Math.PI * CapillaryLength(pure) * pure.SurfaceTension * 0.6 / 9.81;
                 if (s.Into == null && !(s.Kg >= tate))
                 {
-                    if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);   // [f-kiragi] frost stays
+                    if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long, string)>()).Add(kv.Key);   // [f-kiragi] frost stays
                     continue;
                 }
 
@@ -1389,7 +1389,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     s.Kg -= added;
                 }
 
-                if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long)>()).Add(kv.Key);   // [f-kiragi] frost stays
+                if (s.Kg <= 0 && !(s.Ice > 0)) (empty ??= new List<(SceneBody, long, string)>()).Add(kv.Key);   // [f-kiragi] frost stays
             }
 
             if (empty != null)

@@ -227,14 +227,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        /// <summary>[fir-isi] A thermostat's node in a sweep: the power that brings it to its setting, within its limit.</summary>
-        private static double HeldTemperature(ThermalNode n, double num, double den)
-        {
-            var src = n.Source!;
-            double need = den * src.Hold - num;
-            src.Applied = Math.Max(-src.Limit, Math.Min(src.Limit, need));
-            return (num + src.Applied) / den;
-        }
+        /// <summary>[fir-isi] A thermostat in a sweep: of the power that brings its part to its setting (W), what its limit lets it give.</summary>
+        private static double Hold(HeatSource src, double need) => src.Applied = Math.Max(-src.Limit, Math.Min(src.Limit, need));
 
         /// <summary>
         /// [enerji-ayri] What the heaters gave and what the coolers took, each on its own line: summed into one, a 10 W heater

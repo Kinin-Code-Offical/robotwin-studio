@@ -116,5 +116,61 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(mean > 1.1, "its c_p grew with it");
             Assert.InRange(Math.Abs(thermal.Unaccounted), 0, 0.005 * thermal.In);
         }
+
+        /// <summary>[isi-kosesi] Where a heat step ends on a curve, ∫c_p dT = given − lost·T: for random steps up and down, over corners and past both ends.</summary>
+        [Fact]
+        public void AHeatStepEndsWhereItsCurveHoldsWhatItWasGiven()
+        {
+            var cp = StructuralMaterial.For("ÇELİK").SpecificHeatCurve!;
+            var r = new Random(1);
+            double worst = 0;
+            for (int k = 0; k < 20000; k++)
+            {
+                double from = r.Next(5) == 0 ? cp.Points[r.Next(cp.Points.Count)].T : -100 + 1500 * r.NextDouble(), lost = r.Next(3) == 0 ? 0 : r.NextDouble();
+                double given = lost * from + (r.NextDouble() - 0.5) * Math.Pow(10, 4 * r.NextDouble()), t = cp.After(from, given, lost);
+                worst = Math.Max(worst, Math.Abs(cp.Integral(from, t) + lost * t - given) / (1 + Math.Abs(given)));
+            }
+
+            _out.WriteLine($"off by {worst:E1} of what was given at most");
+            Assert.InRange(worst, 0, 1e-9);
+            Assert.Equal(300, cp.After(300, 0, 0));
+        }
+
+        /// <summary>
+        /// [isi-kosesi] Steel blocks of 13.6 g quenched through the Curie peak (their c_p is eleven times the room's at 735 °C):
+        /// what they give up is the area under their c_p. With the c_p at the step's middle the corners of the curve lost joules.
+        /// </summary>
+        [Theory]
+        [InlineData(760)]
+        [InlineData(732)]
+        public void SteelQuenchedThroughItsCuriePeakGivesUpTheHeatItHeld(double hot)
+        {
+            var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+            foreach (var (x, watts) in new[] { (0.0, -300), (0.1, -700), (0.2, -1500) })
+            {
+                var block = w.AddBody("box", 0.012, 0.012, 0.012, new RobotTwin.CoreSim.Sandbox.WorldPose { X = x }, "steel");
+                block.Parameters["temperature"] = hot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                block.Parameters["heat.w"] = watts.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w, new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false });
+            (double Out, double Off) Books()
+            {
+                var t = r.Physics!.EnergyBalance().Single(a => a.Account == RobotTwin.CoreSim.Sandbox.EnergyAccount.Thermal);
+                return (t.Out, Math.Abs(t.Unaccounted));
+            }
+
+            r.Step(1e-3);
+            double worst = 0;
+            for (int i = 0; i < 1500; i++)
+            {
+                r.Step(1e-3);
+                worst = Math.Max(worst, Books().Off);
+            }
+
+            _out.WriteLine($"{string.Join(", ", w.Objects.Select(o => $"{r.Physics!.TemperatureOf(o.Id):F1} °C"))}; {Books().Out:F1} J given off, {worst:E1} J unbooked at most");
+            Assert.True(Books().Out > 1000, "they cool");
+            Assert.InRange(worst, 0, 1e-6);
+        }
     }
 }

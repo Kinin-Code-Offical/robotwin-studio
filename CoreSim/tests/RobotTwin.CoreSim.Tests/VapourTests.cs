@@ -142,6 +142,32 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [iki-yogusma] Ethanol steaming under a lid colder than the damp room's dew point: the lid gathers the room's water and
+        /// the glass's ethanol, each its own. A spot took everything after its first drop for the same liquid, so 53 µg of
+        /// ethanol was counted, dried and dripped as water.
+        /// </summary>
+        [Fact]
+        public void EthanolCondensingAmongDewStaysEthanol()
+        {
+            var (w, _, _) = Glass("ethanol", 72, true, height: 0.026);
+            w.Environment.AmbientC = 25;
+            w.Sdk.Atmosphere.Humidity = 0.9;
+            var p = Build(w);
+            double worst = 0;
+            for (int i = 1; i <= 2000; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i % 100 == 0) worst = Math.Max(worst, Math.Abs(p.MomentumBalance().Media.Single().UnaccountedWater));
+            }
+
+            double Film(string species) => p.Condensate.Where(c => c.Species == species).Sum(c => c.Kg);
+            _out.WriteLine($"on the lid {Film("ethanol") * 1e6:F3} mg of ethanol, {Film("water") * 1e6:F3} mg of dew ({p.DewCondensed * 1e6:F3} gathered); ethanol unbooked {worst * 1e9:F4} µg at most");
+            Assert.True(Film("ethanol") > 1e-8, "ethanol condenses");
+            Assert.True(Film("water") > 1e-8, "and dew gathers");
+            Assert.InRange(worst, 0, 1e-12);
+        }
+
+        /// <summary>
         /// [enerji-momentum] The momentum books' mass side carries the same water: 60 °C water under a 10 °C lid for 3 s, what
         /// it boiled and evaporated is in the air, the mist, the film, dripped back, mixed into the room or waiting, and the
         /// books close to a millionth of a milligram; its momentum books close too.

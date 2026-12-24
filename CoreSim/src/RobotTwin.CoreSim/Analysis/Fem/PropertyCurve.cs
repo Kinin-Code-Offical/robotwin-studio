@@ -53,6 +53,34 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int k = 1; k < marks.Count; k++) sum += (marks[k] - marks[k - 1]) * (At(marks[k - 1]) + At(marks[k])) / 2;
             return sum;
         }
+
+        /// <summary>
+        /// [isi-kosesi] The temperature T a heat step ends at: ∫ factor dT from <paramref name="from"/> to T is
+        /// <paramref name="given"/> − <paramref name="lost"/>·T (both over the capacity at 20 °C: what the step gives it, and what
+        /// it loses for every degree it is warm). Exact, piece by piece of the table: the factor at the step's middle missed
+        /// what a corner of the table inside the step holds (steel past 720 °C, by its Curie peak).
+        /// </summary>
+        public double After(double from, double given, double lost)
+        {
+            double t = from, left = given - lost * from;   // what is still to be stored between t and T, less what T loses more than t
+            if (double.IsNaN(left)) return left;
+            bool up = left > 0;
+            for (int i = up ? 0 : Points.Count - 1; ; i += up ? 1 : -1)
+            {
+                bool last = up ? i >= Points.Count : i < 0;
+                if (!last && (up ? Points[i].T <= t : Points[i].T >= t)) continue;
+                double f0 = At(t), f1 = last ? f0 : Points[i].Factor, wide = last ? 0 : Points[i].T - t, slope = last ? 0 : (f1 - f0) / wide;
+                double whole = last ? 0 : wide * ((f0 + f1) / 2 + lost);
+                if (last || Math.Abs(whole) >= Math.Abs(left))
+                {
+                    double b = f0 + lost;
+                    return t + 2 * left / (b + Math.Sqrt(Math.Max(0, b * b + 2 * slope * left)));
+                }
+
+                left -= whole;
+                t = Points[i].T;
+            }
+        }
     }
 
     /// <summary>

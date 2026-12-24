@@ -1165,7 +1165,8 @@ namespace RobotTwin.CoreSim.Sandbox
                         continue;
                     }
 
-                    double cap = n.Material.SpecificHeatCurve is { } cpc ? n.Capacity * cpc.At(0.5 * (n.T0 + n.T)) : n.Capacity;   // [malzeme-sicaklik] c_p at its temperature
+                    var cp = n.Capacity > 0 ? n.Material.SpecificHeatCurve : null;   // [malzeme-sicaklik] c_p at its temperature: its heat below, ∫c_p dT
+                    double cap = cp != null ? 0 : n.Capacity;
                     double num = cap / h * n.T0 + n.Power + n.Radiated + (n.GAmbient + n.GRated) * _ambient, den = cap / h + n.GAmbient + n.GRated;
                     foreach (var (l, g) in n.Wet)
                     {
@@ -1178,7 +1179,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         den += l.G;
                     }
 
-                    n.T = n.Source is { Holds: true } ? HeldTemperature(n, num, den) : num / den;
+                    double Stored(double t) => cp != null ? n.Capacity / h * cp.Integral(n.T0, t) : 0;
+                    if (n.Source is { Holds: true } set) num += Hold(set, Stored(set.Hold) + den * set.Hold - num);
+                    n.T = cp != null ? cp.After(n.T0, num * h / n.Capacity, den * h / n.Capacity) : num / den;   // [isi-kosesi]
                 }
             }
 

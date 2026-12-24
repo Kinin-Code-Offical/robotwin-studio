@@ -456,12 +456,12 @@ namespace RobotTwin.CoreSim.Sandbox
             var cp = n.Material.SpecificHeatCurve;
             if (n.Field == null)
             {
-                n.T += joules / Math.Max(1e-9, n.Capacity * (cp?.At(n.T) ?? 1));
+                n.T = cp != null && n.Capacity > 1e-9 ? cp.After(n.T, joules / n.Capacity, 0) : n.T + joules / Math.Max(1e-9, n.Capacity);
                 return;
             }
 
             int c = CellOf(n, body, world);
-            n.Field.T[c] += joules / Math.Max(1e-9, n.Field.C[c] * (cp?.At(n.Field.T[c]) ?? 1));
+            n.Field.T[c] = cp != null && n.Field.C[c] > 1e-9 ? cp.After(n.Field.T[c], joules / n.Field.C[c], 0) : n.Field.T[c] + joules / Math.Max(1e-9, n.Field.C[c]);
             n.T = n.Field.Mean();   // its mean: the cells' capacities add up to the part's
         }
 
@@ -494,7 +494,7 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int s = 0; s < f.Sweeps; s++)
                 for (int i = 0; i < f.Count; i++)
                 {
-                    double ci = cp != null ? f.C[i] * cp.At(0.5 * (f.T0[i] + f.T[i])) : f.C[i];   // at the step's middle: ∫c_p dT to second order
+                    double ci = cp != null ? 0 : f.C[i];   // [isi-kosesi] with a curve: its own heat below, ∫c_p dT
                     double num = ci / h * f.T0[i] + n.Power * f.Share[i] + f.Local[i] + (n.RadiatedCells?[i] ?? 0) + f.Air[i] * _ambient, den = ci / h + f.Air[i];
                     for (int w = 0; w < n.Wet.Count && w < f.WetShares.Count; w++)
                     {
@@ -517,7 +517,7 @@ namespace RobotTwin.CoreSim.Sandbox
                             den += link.G;
                         }
 
-                    f.T[i] = num / den;
+                    f.T[i] = cp != null && f.C[i] > 0 ? cp.After(f.T0[i], num * h / f.C[i], den * h / f.C[i]) : num / den;
                 }
 
             n.T = f.Mean();
