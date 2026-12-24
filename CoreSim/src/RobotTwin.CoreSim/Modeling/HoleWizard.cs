@@ -6,7 +6,7 @@ using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Modeling
 {
-    /// <summary>[holes] What a hole is for (SolidWorks' Hole Wizard types, plus the 3D printer's heat-set insert).</summary>
+    /// <summary>[holes] What a hole is for: a screw's way through, its head's seat, its thread, or a 3D print's heat-set insert.</summary>
     public enum HoleType
     {
         /// <summary>A plain clearance hole the screw passes through (ISO 273).</summary>
@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Modeling
     }
 
     /// <summary>
-    /// [holes] SolidWorks' Hole Wizard for the part editor: a hole made to a screw size, not to a guessed diameter. The
+    /// [holes] The part editor's hole wizard: a hole made to a screw size, not to a guessed diameter. The
     /// figures are the standards' (ISO 273 clearance classes, DIN 974-1 counterbores for ISO 4762 cap screws, ISO 15065
     /// countersinks for ISO 10642 flat heads, coarse-pitch tap drills, common heat-set insert holes). The hole's tool solids
     /// are built in its own frame (the surface at the origin, the outward normal along +Z) and placed where it is drilled.
@@ -95,8 +95,18 @@ namespace RobotTwin.CoreSim.Modeling
             new HoleSize("M4", 4.3, 4.5, 4.8, 7.0, 8.0, 4.4, 9.2, 3.3, 5.6, 8.1),
             new HoleSize("M5", 5.3, 5.5, 5.8, 8.5, 10.0, 5.4, 11.5, 4.2, 6.4, 9.5),
             new HoleSize("M6", 6.4, 6.6, 7.0, 10.0, 11.0, 6.4, 13.7, 5.0, 8.0, 12.7),
-            new HoleSize("M8", 8.4, 9.0, 10.0, 13.0, 15.0, 8.6, 18.3, 6.8, 9.7, 12.7)
+            new HoleSize("M8", 8.4, 9.0, 10.0, 13.0, 15.0, 8.6, 18.3, 6.8, 9.7, 12.7),
+            new HoleSize("M10", 10.5, 11.0, 12.0, 16.0, 18.0, 10.6, 22.9, 8.5, 12.0, 12.7),
+            new HoleSize("M12", 13.0, 13.5, 14.5, 18.0, 20.0, 12.6, 27.4, 10.2, 0, 0),   // (no heat-set insert is made for it, nor above)
+            new HoleSize("M16", 17.0, 17.5, 18.5, 24.0, 26.0, 16.6, 34.3, 14.0, 0, 0),
+            new HoleSize("M20", 21.0, 22.0, 24.0, 30.0, 33.0, 20.6, 41.2, 17.5, 0, 0)
         };
+
+        /// <summary>The sizes a hole of this kind is made in: heat-set inserts end at M10.</summary>
+        public static IEnumerable<HoleSize> SizesOf(HoleType type) => type == HoleType.Insert ? Sizes.Where(s => s.InsertDia > 0) : Sizes;
+
+        /// <summary>Whether a hole of this kind is made in this size.</summary>
+        public static bool Has(HoleType type, string size) => SizesOf(type).Any(s => string.Equals(s.Name, size.Trim(), StringComparison.OrdinalIgnoreCase));
 
         public static HoleSize Find(string size) =>
             Sizes.FirstOrDefault(s => string.Equals(s.Name, size, StringComparison.OrdinalIgnoreCase)) is { Name: not null } s ? s : Sizes[2];

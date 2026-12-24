@@ -59,7 +59,7 @@ namespace RobotTwin.CoreSim.Automation
                 holes.Add(new JsonObject
                 {
                     ["size"] = s.Name, ["clearance"] = J.Arr(new[] { s.Close, s.Normal, s.Loose }), ["tap_drill"] = s.TapDrill, ["counterbore"] = J.Arr(new[] { s.Counterbore, s.CounterboreDepth }),
-                    ["countersink"] = s.Countersink, ["insert"] = J.Arr(new[] { s.InsertDia, s.InsertDepth })
+                    ["countersink"] = s.Countersink, ["insert"] = s.InsertDia > 0 ? J.Arr(new[] { s.InsertDia, s.InsertDepth }) : null
                 });
             return new JsonObject
             {

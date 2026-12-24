@@ -9,7 +9,7 @@ using RobotWin.Studio.Shell;
 namespace RobotWin.Studio.Pages
 {
     /// <summary>
-    /// [holes] SolidWorks' Hole Wizard in the part editor: the kind of hole (clearance, counterbore, countersink, tap
+    /// [holes] The part editor's hole wizard: the kind of hole (clearance, counterbore, countersink, tap
     /// drill, heat-set insert), the screw size and fit, the depth; then each click on a surface drills one there along the
     /// surface's normal, until a right click. [shell] The Shell button starts the wall-thickness tool on the selected faces.
     /// </summary>
@@ -67,6 +67,13 @@ namespace RobotWin.Studio.Pages
             void Read()
             {
                 spec.Type = type.SelectedItem is ComboBoxItem { Tag: HoleType t } ? t : HoleType.Clearance;
+                foreach (ComboBoxItem s0 in size.Items) s0.IsEnabled = HoleWizard.Has(spec.Type, (string)s0.Tag);
+                if (size.SelectedItem is ComboBoxItem { IsEnabled: false })
+                {
+                    size.SelectedItem = size.Items.Cast<ComboBoxItem>().Last(i => i.IsEnabled);   // (it reads again)
+                    return;
+                }
+
                 spec.Size = size.SelectedItem is ComboBoxItem { Tag: string s } ? s : "M3";
                 spec.Fit = fit.SelectedItem is ComboBoxItem { Tag: HoleFit f } ? f : HoleFit.Normal;
                 // [k10-k14] an unreadable depth keeps the last one (the note under the box says why), not "through"

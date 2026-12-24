@@ -128,7 +128,7 @@ Her değişiklik geri alınabilir.
 
 ### Delik sihirbazı
 
-**Kes, kırp, birleştir** bölümündeki **Delik sihirbazı…** deliği çapla değil vida ölçüsüyle açar: **Tür** (geçiş deliği, silindir başlı vida yuvası, 90° havşa, dişi açılmış delik, kılavuz deliği, ısıyla gömme somun), **Ölçü** (M2–M8), **Geçme** (sıkı / normal / gevşek, ISO 273) ve **Derinlik** (0: boydan boya; gömme somunda somunun boyu). Ölçüler standartlardandır: silindir başlı yuva DIN 974-1, havşa ISO 15065, kılavuz çapları kaba diş. **Yüzeye yerleştir**'den sonra her tıklama tıklanan yüzeye, yüzeyin dik yönünde bir delik açar; sağ tık bitirir. Her delik geri alınabilir.
+**Kes, kırp, birleştir** bölümündeki **Delik sihirbazı…** deliği çapla değil vida ölçüsüyle açar: **Tür** (geçiş deliği, silindir başlı vida yuvası, 90° havşa, dişi açılmış delik, kılavuz deliği, ısıyla gömme somun), **Ölçü** (M2–M20, gömme somunda M10'a kadar), **Geçme** (sıkı / normal / gevşek, ISO 273) ve **Derinlik** (0: boydan boya; gömme somunda somunun boyu). Ölçüler standartlardandır: silindir başlı yuva DIN 974-1, havşa ISO 15065, kılavuz çapları kaba diş. **Yüzeye yerleştir**'den sonra her tıklama tıklanan yüzeye, yüzeyin dik yönünde bir delik açar; sağ tık bitirir. Her delik geri alınabilir.
 
 ## Dilimleme
 

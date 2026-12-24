@@ -291,8 +291,7 @@ namespace RobotTwin.CoreSim.Automation
                 Type = Parse(J.Str(p, "type") ?? "clearance", "type", HoleType.Clearance),
                 Fit = Parse(J.Str(p, "fit") ?? "normal", "fit", HoleFit.Normal)
             };
-            if (!HoleWizard.Sizes.Any(s => string.Equals(s.Name, spec.Size.Trim(), StringComparison.OrdinalIgnoreCase)))
-                throw ApiException.Missing("size", spec.Size, HoleWizard.Sizes.Select(s => s.Name));
+            if (!HoleWizard.Has(spec.Type, spec.Size)) throw ApiException.Missing("size", spec.Size, HoleWizard.SizesOf(spec.Type).Select(s => s.Name));
             spec.Size = HoleWizard.Find(spec.Size.Trim()).Name;
             foreach (var (at, formulas) in Places(doc, p, "at"))
             {

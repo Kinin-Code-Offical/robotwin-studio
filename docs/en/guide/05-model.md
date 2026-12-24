@@ -128,7 +128,7 @@ Every change can be undone.
 
 ### Hole wizard
 
-**Hole wizard…** in the **Cut, trim, combine** section makes a hole by the screw size, not by a diameter: **Type** (clearance, socket head counterbore, 90° countersink, a hole with its thread cut, tap drill, heat-set insert), **Size** (M2–M8), **Fit** (close / normal / loose, ISO 273) and **Depth** (0: all the way through; for an insert, the insert's length). The figures are the standards': counterbores DIN 974-1, countersinks ISO 15065, coarse-thread tap drills. After **Place on a surface**, each click drills a hole into the clicked surface along its normal; a right click finishes. Every hole can be undone.
+**Hole wizard…** in the **Cut, trim, combine** section makes a hole by the screw size, not by a diameter: **Type** (clearance, socket head counterbore, 90° countersink, a hole with its thread cut, tap drill, heat-set insert), **Size** (M2–M20, heat-set inserts up to M10), **Fit** (close / normal / loose, ISO 273) and **Depth** (0: all the way through; for an insert, the insert's length). The figures are the standards': counterbores DIN 974-1, countersinks ISO 15065, coarse-thread tap drills. After **Place on a surface**, each click drills a hole into the clicked surface along its normal; a right click finishes. Every hole can be undone.
 
 ## Slicing
 

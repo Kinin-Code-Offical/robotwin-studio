@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Hole wizard up to M20.** Clearance, counterbore, countersink, tap drill and threaded holes are now offered for M10, M12, M16 and M20 as well, heat-set inserts up to M10; the same sizes are in the API (`model.feature` `hole`, `model.library`). A size an insert is not made in is not offered, and is refused by name in the API.
 - **The Python ROS bridge publishes the robot's own sensors** with their rates and frames, and does not put a scanner or an IMU of its own on a robot that has one. Its cameras take a share of the clock and the run does not wait for them.
 - **Contact sensor.** `sensor.add` with `type: "contact"` tells what presses on a part: which object, where, which way and with how many newtons. Cameras take `range_min` and `noise`, a lidar the angles of its lowest and highest layer, a distance sensor the width of its beam.
 - **A robot description's cameras and its other sensors come with it.** A URDF or a xacro brought its laser scanner and its IMU; its cameras with their lenses, depth cameras, distance and contact sensors and scanners of many layers are taken too. They are the run's sensors, by their own names: `sensor.list`, `sensor.read`, `observe` and Python read them, and the ROS connection publishes them on the topics the description gives (images, camera info, point clouds, ranges, contact states). `world.export_urdf` writes them back.

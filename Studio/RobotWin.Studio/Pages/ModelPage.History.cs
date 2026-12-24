@@ -161,7 +161,7 @@ namespace RobotWin.Studio.Pages
             {
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Ölçü"), Margin = new Thickness(0, 2, 0, 2) });   // [d10-7] K33: the boxes say what they are
                 var size = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = null };
-                foreach (var s in HoleWizard.Sizes) size.Items.Add(s.Name);
+                foreach (var s in HoleWizard.SizesOf(drill.Type)) size.Items.Add(s.Name);
                 size.SelectedItem = drill.Size;
                 size.SelectionChanged += (_, _) =>
                 {
@@ -174,7 +174,7 @@ namespace RobotWin.Studio.Pages
                 host.Children.Add(size);
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Tür"), Margin = new Thickness(0, 2, 0, 2) });
                 var kind = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = null };
-                foreach (var (type, label) in HoleTypes) kind.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(label), Tag = type });
+                foreach (var (type, label) in HoleTypes) kind.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(label), Tag = type, IsEnabled = HoleWizard.Has(type, drill.Size) });
                 kind.SelectedItem = kind.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (HoleType)i.Tag == drill.Type);
                 kind.SelectionChanged += (_, _) =>
                 {
