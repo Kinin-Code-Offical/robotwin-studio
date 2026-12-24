@@ -245,7 +245,7 @@ Katı temaslarda kütle oranı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu ken
 
 | Alttaki / üstteki kütle | En derin temas | Uyarı |
 | --- | --- | --- |
-| <!--v:limit.mass-ratio-1-->1 : 1 | 0,008 mm | yok |
+| <!--v:limit.mass-ratio-1-->1 : 1 | 0,005 mm | yok |
 | <!--v:limit.mass-ratio-10-->1 : 10 | 0,000 mm | yok |
 | <!--v:limit.mass-ratio-100-->1 : 100 | 0,000 mm | yok |
 | <!--v:limit.mass-ratio-1000-->1 : 1000 | 0,000 mm | yok |

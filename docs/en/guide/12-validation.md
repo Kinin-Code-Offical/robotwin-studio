@@ -245,7 +245,7 @@ Mass ratios in rigid contacts (`ModelLimitTests`): a 5 cm box of 1 kg on a light
 
 | Lower / upper mass | Deepest contact | Warning |
 | --- | --- | --- |
-| <!--v:limit.mass-ratio-1-->1 : 1 | 0.008 mm | no |
+| <!--v:limit.mass-ratio-1-->1 : 1 | 0.005 mm | no |
 | <!--v:limit.mass-ratio-10-->1 : 10 | 0.000 mm | no |
 | <!--v:limit.mass-ratio-100-->1 : 100 | 0.000 mm | no |
 | <!--v:limit.mass-ratio-1000-->1 : 1000 | 0.000 mm | no |
