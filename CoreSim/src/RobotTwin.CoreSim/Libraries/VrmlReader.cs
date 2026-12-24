@@ -526,9 +526,10 @@ namespace RobotTwin.CoreSim.Libraries
                 b = e[2];
             }
 
-            byte B(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v * 255)));
-            return new MeshColor(B(r), B(g), B(b), B(1 - tr));
+            return new MeshColor(Byte(r), Byte(g), Byte(b), Byte(1 - tr));
         }
+
+        private static byte Byte(double v) => (byte)Math.Max(0, Math.Min(255, Math.Round(v * 255)));
 
         private static void Shape(Node shape, Mat4 m, List<(Vec3, Vec3, Vec3, MeshColor)> tris, HashSet<string> unsupported)
         {
@@ -558,19 +559,14 @@ namespace RobotTwin.CoreSim.Libraries
                         var col = color;
                         if (colorNode != null && colorNode.Count >= 3 && !perVertex && colorNode.Count >= (face + 1) * 3)
                         {
-                            col = new MeshColor((byte)(colorNode[face * 3] * 255), (byte)(colorNode[face * 3 + 1] * 255), (byte)(colorNode[face * 3 + 2] * 255), color.A);
+                            col = new MeshColor(Byte(colorNode[face * 3]), Byte(colorNode[face * 3 + 1]), Byte(colorNode[face * 3 + 2]), color.A);
                         }
 
-                        for (int k = 1; k + 1 < poly.Count; k++)
-                        {
-                            int a = poly[0], b = poly[k], c = poly[k + 1];
-                            if (a >= count || b >= count || c >= count || a < 0 || b < 0 || c < 0) continue;
-                            var pa = m.Apply(pts[a * 3], pts[a * 3 + 1], pts[a * 3 + 2]);
-                            var pb = m.Apply(pts[b * 3], pts[b * 3 + 1], pts[b * 3 + 2]);
-                            var pc = m.Apply(pts[c * 3], pts[c * 3 + 1], pts[c * 3 + 2]);
-                            if (ccw) Tri(pa, pb, pc, col);
-                            else Tri(pa, pc, pb, col);
-                        }
+                        poly.RemoveAll(i => i >= count);
+                        var at = poly.Select(i => m.Apply(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2])).ToArray();
+                        foreach (var (a, b, c) in MeshModel.FaceTriangles(at.Length, i => at[i]))   // [ag-dosya] hollow somewhere or not
+                            if (ccw) Tri(at[a], at[b], at[c], col);
+                            else Tri(at[a], at[c], at[b], col);
 
                         poly.Clear();
                         face++;

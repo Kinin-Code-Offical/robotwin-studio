@@ -128,11 +128,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     foreach (var poly in polygons)
-                        for (int k = 1; k + 1 < poly.Length; k++)
+                        foreach (var (first, second, third) in FaceTriangles(poly.Length, i => model.Vertices[Vertex(poly[i])]))
                         {
-                            model.Indices.Add(Vertex(poly[0]));
-                            model.Indices.Add(Vertex(mirrored ? poly[k + 1] : poly[k]));
-                            model.Indices.Add(Vertex(mirrored ? poly[k] : poly[k + 1]));
+                            model.Indices.Add(Vertex(poly[first]));
+                            model.Indices.Add(Vertex(poly[mirrored ? third : second]));
+                            model.Indices.Add(Vertex(poly[mirrored ? second : third]));
                             colors.Add(color ?? new MeshColor(200, 200, 200));
                             anyColor |= color != null;
                         }

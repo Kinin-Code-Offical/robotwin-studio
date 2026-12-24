@@ -535,11 +535,11 @@ namespace RobotTwin.CoreSim.Modeling
             double best = double.PositiveInfinity;
             foreach (var face in m.Faces)
             {
-                for (int k = 1; k + 1 < face.Length; k++)
+                foreach (var (i, j, k) in MeshModel.FaceTriangles(face.Length, c => m.Vertices[face[c]]))   // [ag-dosya] within the face, hollow somewhere or not
                 {
-                    var v0 = m.Vertices[face[0]];
-                    var e1 = m.Vertices[face[k]] - v0;
-                    var e2 = m.Vertices[face[k + 1]] - v0;
+                    var v0 = m.Vertices[face[i]];
+                    var e1 = m.Vertices[face[j]] - v0;
+                    var e2 = m.Vertices[face[k]] - v0;
                     var pv = dir.Cross(e2);
                     double det = e1.Dot(pv);
                     if (Math.Abs(det) < 1e-12) continue;

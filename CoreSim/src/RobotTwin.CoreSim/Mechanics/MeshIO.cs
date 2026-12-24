@@ -313,7 +313,9 @@ namespace RobotTwin.CoreSim.Mechanics
             return m;
         }
 
-        private static byte C5(int v) => (byte)((v & 31) * 255 / 31);
+        // [ag-dosya] The nearest both ways: cut off, a colour came back a shade darker from every save (180, 172, 164 …).
+        private static byte C5(int v) => (byte)(((v & 31) * 255 + 15) / 31);
+        private static int To5(byte v) => (v * 31 + 127) / 255;
 
         private static MeshModel ReadStlAscii(ByteReader r, MeshLoadOptions o)
         {
@@ -509,16 +511,12 @@ namespace RobotTwin.CoreSim.Mechanics
                         for (int i = 0; i < m.Indices.Count; i++) m.Normals.Add(Vec3.Zero);
                     }
 
-                    for (int i = 1; i + 1 < poly.Count; i++)
+                    foreach (var (a, b, c) in FaceTriangles(poly.Count, i => m.Vertices[poly[i].V]))
                     {
-                        m.AddTriangle(poly[0].V, poly[i].V, poly[i + 1].V);
+                        m.AddTriangle(poly[a].V, poly[b].V, poly[c].V);
                         triGroups.Add(currentGroup);
-                        if (m.Normals != null)
-                        {
-                            m.Normals.Add(poly[0].N >= 0 ? normals[poly[0].N] : Vec3.Zero);
-                            m.Normals.Add(poly[i].N >= 0 ? normals[poly[i].N] : Vec3.Zero);
-                            m.Normals.Add(poly[i + 1].N >= 0 ? normals[poly[i + 1].N] : Vec3.Zero);
-                        }
+                        if (m.Normals == null) continue;
+                        foreach (int k in new[] { a, b, c }) m.Normals.Add(poly[k].N >= 0 ? normals[poly[k].N] : Vec3.Zero);
                     }
                 }
                 else if (kw.Length == 1 && kw[0] == 'o')
@@ -535,6 +533,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else if (AsciiEq(kw, "usemtl"u8))
                 {
                     material = Encoding.UTF8.GetString(tk.Rest().ToArray()).Trim();
+                    if (material.Length == 0) material = null;   // "usemtl" alone: none from here on
                     groupDirty = true;
                 }
                 else if (AsciiEq(kw, "mtllib"u8))
@@ -792,12 +791,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     else if (isFace && il >= 0)
                     {
                         var c = hasColor ? PlyColor(props, values, ir, ig, ib, ia) : default;
-                        for (int k = 1; k + 1 < list.Count; k++)
+                        if (list.Count >= 3 && list.Any(v => v < 0 || v >= m.Vertices.Count)) throw new FormatException($"PLY: {item}. yüz olmayan bir köşeye bağlanıyor.");
+                        foreach (var (a, b, cc) in FaceTriangles(list.Count, i => m.Vertices[(int)list[i]]))
                         {
-                            int a = (int)list[0], b = (int)list[k], cc = (int)list[k + 1];
-                            if ((uint)a >= (uint)m.Vertices.Count || (uint)b >= (uint)m.Vertices.Count || (uint)cc >= (uint)m.Vertices.Count)
-                                throw new FormatException($"PLY: {item}. yüz olmayan bir köşeye bağlanıyor.");
-                            m.AddTriangle(a, b, cc);
+                            m.AddTriangle((int)list[a], (int)list[b], (int)list[cc]);
                             if (hasColor) m.TriangleColors!.Add(c);
                         }
                     }
@@ -1001,7 +998,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (colors)
                 {
                     var col = ColorOf(t);
-                    attr = (ushort)(0x8000 | (col.R * 31 / 255) << 10 | (col.G * 31 / 255) << 5 | (col.B * 31 / 255));
+                    attr = (ushort)(0x8000 | To5(col.R) << 10 | To5(col.G) << 5 | To5(col.B));
                 }
 
                 BinaryPrimitives.WriteUInt16LittleEndian(s.Slice(48), attr);
@@ -1036,8 +1033,8 @@ namespace RobotTwin.CoreSim.Mechanics
             w.WriteLine("# RobotWin OBJ export");
             w.WriteLine("# units: " + MeshLoadOptions.UnitName(options.Units ?? MeshLoadOptions.DefaultUnits(MeshFileFormat.Obj)));
             bool colors = options.WriteColors && mtlStream != null && HasAnyColor();
-            if (colors) w.WriteLine("mtllib " + mtlFileName);
-            if (!string.IsNullOrEmpty(Name)) w.WriteLine("o " + Name);
+            if (colors) w.WriteLine("mtllib " + ObjName(mtlFileName));
+            if (!string.IsNullOrEmpty(Name)) w.WriteLine("o " + ObjName(Name));
             foreach (var v in Vertices)
             {
                 var p = ToFile(v, f, up);
@@ -1062,27 +1059,29 @@ namespace RobotTwin.CoreSim.Mechanics
                 int g = TriangleGroups != null ? TriangleGroups[t] : -1;
                 if (g != lastGroup)
                 {
-                    if (g >= 0 && g < Groups.Count) w.WriteLine("g " + (Groups[g].Name.Length > 0 ? Groups[g].Name : "group" + g));
+                    if (g >= 0 && g < Groups.Count) w.WriteLine("g " + (Groups[g].Name.Length > 0 ? ObjName(Groups[g].Name) : "group" + g));
+                    else if (lastGroup >= 0) w.WriteLine("g");   // [ag-dosya] in no group: the last one named would go on
                     lastGroup = g;
                 }
 
                 if (colors)
                 {
-                    string mat;
-                    if (TriangleColors == null && VertexColors == null && g >= 0 && g < Groups.Count && Groups[g].Material != null)
-                        mat = Groups[g].Material!;
-                    else mat = "c_" + ColorOf(t).ToHex().TrimStart('#');
-                    if (!materials.ContainsKey(mat)) materials[mat] = ColorOf(t);
+                    // [ag-dosya] a material has one colour: groups naming the same with colours of their own get one each
+                    var colour = ColorOf(t);
+                    string? mat = TriangleColors == null && VertexColors == null && g >= 0 && g < Groups.Count && Groups[g].Material is { } named ? ObjName(named) : null;
+                    if (mat == null || materials.TryGetValue(mat, out var has) && !has.Equals(colour))
+                        for (mat = "c_" + colour.ToHex().TrimStart('#'); materials.TryGetValue(mat, out has) && !has.Equals(colour);) mat += "_";
+                    materials[mat] = colour;
                     if (mat != lastMat)
                     {
                         w.WriteLine("usemtl " + mat);
                         lastMat = mat;
                     }
                 }
-                else if (g >= 0 && g < Groups.Count && Groups[g].Material != null && Groups[g].Material != lastMat)
+                else if ((g >= 0 && g < Groups.Count ? Groups[g].Material : null) is var own && own != lastMat)
                 {
-                    lastMat = Groups[g].Material;
-                    w.WriteLine("usemtl " + lastMat);
+                    lastMat = own;
+                    w.WriteLine(own == null ? "usemtl" : "usemtl " + ObjName(own));
                 }
 
                 int a = Indices[3 * t] + 1, b = Indices[3 * t + 1] + 1, c = Indices[3 * t + 2] + 1;
@@ -1103,6 +1102,13 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>A name as an OBJ line takes it: on one line, and not ending with the backslash that joins the next one to it.</summary>
+        private static string ObjName(string name)
+        {
+            name = name.Replace('\r', ' ').Replace('\n', ' ');
+            return name.EndsWith("\\", StringComparison.Ordinal) ? name + " " : name;
+        }
+
         /// <summary>PLY (binary_little_endian by default, or ASCII) with vertex/face colours when present.</summary>
         public void SavePly(Stream stream, MeshSaveOptions? options = null)
         {
@@ -1110,7 +1116,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double f = options.Factor(MeshFileFormat.Ply);
             var up = options.UpAxis;
             bool vColors = options.WriteColors && VertexColors != null;
-            bool fColors = options.WriteColors && !vColors && HasAnyColor();
+            bool fColors = options.WriteColors && (TriangleColors != null || Groups.Any(g => g.Color.HasValue));   // [ag-dosya] beside the vertices' own, which they cover
             var sb = new StringBuilder();
             sb.Append("ply\n");
             sb.Append(options.Binary ? "format binary_little_endian 1.0\n" : "format ascii 1.0\n");
@@ -1186,6 +1192,42 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         // ================================================================== parsing helpers
+
+        /// <summary>
+        /// [ag-dosya] A face of a file as triangles, in its corners' numbers. One that is hollow somewhere (an L, a star) fanned from
+        /// its first corner had triangles outside itself, turned over: a ray, a contact and a picture met a wall that is not there.
+        /// Every corner stays in a triangle, so a neighbour that has a corner on this face's edge still meets it.
+        /// </summary>
+        internal static IEnumerable<(int A, int B, int C)> FaceTriangles(int count, Func<int, Vec3> corner)
+        {
+            if (count > 3)
+            {
+                var p = new Vec3[count];
+                for (int i = 0; i < count; i++) p[i] = corner(i);
+                if (Hollow(p) is { } parts) return parts;
+            }
+
+            return Enumerable.Range(1, Math.Max(0, count - 2)).Select(i => (0, i, i + 1));
+        }
+
+        /// <summary>The triangles of a flat outline that is hollow somewhere; null when a fan does (it is hollow nowhere, or is no outline).</summary>
+        private static List<(int, int, int)>? Hollow(Vec3[] p)
+        {
+            int n = p.Length;
+            var normal = Vec3.Zero;
+            for (int i = 1; i + 1 < n; i++) normal += (p[i] - p[0]).Cross(p[i + 1] - p[0]);
+            double area = normal.Length;
+            if (!(area > 0) || double.IsInfinity(area)) return null;
+            normal *= 1 / area;
+            double least = -1e-9 * area;
+            bool hollow = false;
+            for (int i = 1; i + 1 < n && !hollow; i++) hollow = (p[i] - p[0]).Cross(p[i + 1] - p[0]).Dot(normal) < least;
+            if (!hollow) return null;
+
+            var t = Modeling.Triangulator.TriangulatePolygon(p, normal);
+            if (t.Count != 3 * (n - 2)) return null;   // it crosses itself
+            return Enumerable.Range(0, n - 2).Select(i => (t[3 * i], t[3 * i + 1], t[3 * i + 2])).ToList();
+        }
 
         private static bool AsciiEq(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b)
         {

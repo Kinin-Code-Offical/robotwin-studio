@@ -117,8 +117,8 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>
         /// Symmetry Check: a face is symmetric when its mirror image across the plane (through <paramref name="planePoint"/>,
-        /// square to <paramref name="planeNormal"/>) lies on the body: its centre and points toward its corners land on a
-        /// face of the body facing the mirrored way, within <paramref name="toleranceMm"/> (0: a thousandth of the body's size).
+        /// square to <paramref name="planeNormal"/>) lies on the body: points all over it, a fiftieth of the body's size
+        /// apart, and near its corners land on a face of the body facing the mirrored way, within <paramref name="toleranceMm"/> (0: a thousandth of the body's size).
         /// </summary>
         public static FaceClasses Symmetry(PolyMesh mesh, Affine toWorld, Vec3 planePoint, Vec3 planeNormal, double toleranceMm = 0)
         {
@@ -138,15 +138,19 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 var (n, area) = WorldFace(mesh, toWorld, f);
                 if (area <= 0) continue;
-                var c = toWorld.Apply(mesh.FaceCenter(f));
                 var nm = MirrorDir(n);
-                bool all = grid.OnSurface(Mirror(c), nm, tol);
-                foreach (int vi in mesh.Faces[f])
+                var at = Array.ConvertAll(mesh.Faces[f], v => toWorld.Apply(mesh.Vertices[v]));
+                bool all = MeshModel.FaceTriangles(at.Length, i => at[i]).All(t =>
                 {
-                    if (!all) break;
-                    var v = toWorld.Apply(mesh.Vertices[vi]);
-                    all = grid.OnSurface(Mirror(c + (v - c) * 0.8), nm, tol);
-                }
+                    Vec3 a = at[t.A], ab = at[t.B] - a, ac = at[t.C] - a, c = a + (ab + ac) / 3;
+                    foreach (var v in new[] { a, a + ab, a + ac })
+                        if (!grid.OnSurface(Mirror(c + (v - c) * 0.8), nm, tol)) return false;
+                    int cut = Math.Max(1, Math.Min(50, (int)Math.Ceiling(Math.Sqrt(ab.Cross(ac).Length) / (size / 50))));
+                    for (int i = 0; i < cut; i++)
+                        for (int j = 0; i + j < cut; j++)
+                            if (!grid.OnSurface(Mirror(a + ab * ((i + 1.0 / 3) / cut) + ac * ((j + 1.0 / 3) / cut)), nm, tol)) return false;
+                    return true;
+                });
 
                 int cls = all ? Symmetric : Asymmetric;
                 result.Class[f] = cls;
@@ -234,10 +238,10 @@ namespace RobotTwin.CoreSim.Modeling
             foreach (var f in mesh.Faces)
             {
                 if (f.Length < 3) continue;
-                var a = toWorld.Apply(mesh.Vertices[f[0]]);
-                for (int i = 1; i + 1 < f.Length; i++)
+                var at = Array.ConvertAll(f, v => toWorld.Apply(mesh.Vertices[v]));
+                foreach (var (a, b, c) in MeshModel.FaceTriangles(at.Length, i => at[i]))   // [ag-dosya] within the face, hollow somewhere or not
                 {
-                    var t = new Tri(a, toWorld.Apply(mesh.Vertices[f[i]]), toWorld.Apply(mesh.Vertices[f[i + 1]]));
+                    var t = new Tri(at[a], at[b], at[c]);
                     if (t.N.LengthSquared > 0.5) list.Add(t);
                 }
             }
