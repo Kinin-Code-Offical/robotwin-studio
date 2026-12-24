@@ -1779,6 +1779,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var verts = shape.Verts;
                     var caster = shape.Caster;
+                    int first = nw.Count;
                     for (int i = 0; i < verts.Length; i++)
                     {
                         var p = x + q.Rotate(verts[i]);
@@ -1798,9 +1799,49 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
                     }
 
+                    DropBehind(first);
                     return;
                 }
             }
+        }
+
+        /// <summary>
+        /// [ince-kenar] Of one body's corners, from contact <paramref name="first"/> on, those that lie behind another of them: farther off by more than they are
+        /// aside of it, so that it would have to turn by an eighth of a turn before they touched. A sheet's upper corners are as near to a table as its lower ones when it
+        /// is thinner than the contact margin: two of each were taken for the whole of its face, and a sheet of 2 mm with a tenth of its length over
+        /// the edge fell off; and a face of eight points at two gaps was solved one point after another, and spun.
+        /// </summary>
+        private void DropBehind(int first)
+        {
+            var nw = Narrow;
+            int n = nw.Count - first;
+            if (n < 2 || n > 256) return;
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            for (int i = first; i < nw.Count; i++) (lo, hi) = (Math.Min(lo, nw.Contacts[i].Sep), Math.Max(hi, nw.Contacts[i].Sep));
+            if (hi - lo < 1e-5) return;
+            Span<bool> behind = stackalloc bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                ref var c = ref nw.Contacts[first + i];
+                for (int j = 0; j < n && !behind[i]; j++)
+                {
+                    ref var o = ref nw.Contacts[first + j];
+                    double farther = c.Sep - o.Sep;
+                    if (farther < 1e-5 || c.N.Dot(o.N) < 0.999) continue;
+                    var aside = c.RA - o.RA;
+                    behind[i] = (aside - c.N * aside.Dot(c.N)).LengthSquared < farther * farther;
+                }
+            }
+
+            int kept = first;
+            for (int i = 0; i < n; i++)
+            {
+                if (behind[i]) continue;
+                if (kept != first + i) nw.Contacts[kept] = nw.Contacts[first + i];
+                kept++;
+            }
+
+            nw.Count = kept;
         }
 
         /// <summary>Narrow phase between dynamic body a and body b (dynamic or static). Normals point from b to a.</summary>
@@ -2123,6 +2164,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 AddContact(a, b, v, n, s, i, props, 0, h);
             }
 
+            DropBehind(first);
             int fromA = nw.Count;
             double same = Math.Min(1e-3, 0.1 * Math.Min(sa.LocalRadius, sb.LocalRadius));
             for (int i = 0; i < nvb; i++)
@@ -2135,7 +2177,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // [kucuk-parca] the same corner told by both, not a deeper one beside it: every corner of a 0.9 mm pin was within the
                     // millimetre once taken for the same, and the one 0.1 mm into a pallet was left out for another only touching it
-                    if ((_state[nw.Contacts[c].SA].X + nw.Contacts[c].RA - u).LengthSquared < same * same && s > nw.Contacts[c].Sep - 5e-6)
+                    // [duz-dizi] (along the face: across a gap of more than that the same corner was two, and a face of eight points was solved one by one)
+                    var aside = _state[nw.Contacts[c].SA].X + nw.Contacts[c].RA - u;
+                    if ((aside - n * aside.Dot(n)).LengthSquared < same * same && s > nw.Contacts[c].Sep - 5e-6)
                     {
                         duplicate = true;
                         break;
@@ -2145,6 +2189,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!duplicate && !PastCut(sa, A, u + n * s, -n) && !PastCut(sb, B, u, n)) AddContact(a, b, u, n, s, (1 << 12) + i, props, 0, h, onB: true);   // [ince-dilim]
             }
 
+            DropBehind(fromA);
             // [kutu-kirpma] two faces crossing like a plus sign (a door's tall narrow edge into a wide short stop, a Jenga
             // block across the one below) overlap in the middle of both: no corner of either is inside the other, so the
             // corners above made no contact and the bodies went through each other

@@ -160,5 +160,44 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.True(deepest < 2e-5 + (what == "welded" ? 0.01 * speed * 5e-4 : 0), $"{what}, {speed} m/s: {deepest * 1e6:F1} µm into the floor");
             }
         }
+
+        /// <summary>
+        /// [duz-dizi] Four plates fly at a wall one behind another, square to it. Nothing there turns them, and none goes into another. A third of such rows spun: across a
+        /// gap of more than a millimetre each corner of a face counted twice, and of a thin plate the back corners too, so its face was solved one point after another; and the blows of
+        /// plates that rest on others' springs went in by a twentieth of a plate and more in 32 rows of 2000.
+        /// </summary>
+        [Fact]
+        public void RowsOfPlatesStayStraightAndOutOfEachOther()
+        {
+            const double wide = 0.05;
+            var rng = new Random(5);
+            double worst = 0, turns = 0;
+            for (int k = 0; k < 400; k++)
+            {
+                double thick = rng.Next(2) == 0 ? 0.002 + 0.004 * rng.NextDouble() : 0.01 + 0.02 * rng.NextDouble(), speed = 5 + 40 * rng.NextDouble(), between = 0.002 + 0.015 * rng.NextDouble();
+                var s = new PhysicsScene { AirDensity = 0, Gravity = Vec3.Zero, GroundEnabled = false };
+                s.Bodies.Add(new SceneBody { IsStatic = true, Shape = CollisionShape.Box(new Vec3(0.2, 1, 1)), Material = "steel", Position = new Vec3(0.1, 0, 0) });
+                double kg = 7850 * thick * wide * wide;
+                var row = new SceneBody[4];
+                for (int i = 0; i < 4; i++)
+                    s.Bodies.Add(row[i] = new SceneBody
+                    {
+                        Shape = CollisionShape.Box(new Vec3(thick, wide, wide)), Mass = kg, Inertia = new Vec3(2 * wide * wide, wide * wide + thick * thick, wide * wide + thick * thick) * (kg / 12), Material = "steel",
+                        Position = new Vec3(-0.0123 - thick / 2 - i * (thick + between), 0, 0), Velocity = new Vec3(speed, 0, 0)
+                    });
+                for (int step = 0; step < 30; step++)
+                {
+                    s.Step(1e-3);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        double ahead = i == 0 ? 0 : row[i - 1].Position.X - thick / 2, into = (row[i].Position.X + thick / 2 - ahead) / thick;
+                        (worst, turns) = (Math.Max(worst, into), Math.Max(turns, row[i].AngularVelocity.Length));
+                        Assert.True(into < 0.05 && row[i].AngularVelocity.Length < 1e-6, $"row {k}, {thick * 1e3:F2} mm, {speed:F1} m/s, {between * 1e3:F2} mm apart, plate {i + 1} after {step + 1} ms: {into:P1} into what is before it, {row[i].AngularVelocity.Length:E1} rad/s");
+                    }
+                }
+            }
+
+            _out.WriteLine($"400 rows: at the most {worst:P2} of a plate into another, {turns:E1} rad/s");
+        }
     }
 }
