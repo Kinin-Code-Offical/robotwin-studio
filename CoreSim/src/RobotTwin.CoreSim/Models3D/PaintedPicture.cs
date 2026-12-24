@@ -29,6 +29,15 @@ namespace RobotTwin.CoreSim.Models3D
             while (_levels[_levels.Count - 1] is { } last && (last.W > 1 || last.H > 1)) _levels.Add(Halved(last));
         }
 
+        /// <summary>A picture of opaque pixels, 0xAARRGGBB each.</summary>
+        public static PaintedPicture Of((int Width, int Height) size, int[] pixels)
+        {
+            var rgba = new byte[pixels.Length * 4];
+            for (int i = 0; i < pixels.Length; i++)
+                (rgba[4 * i], rgba[4 * i + 1], rgba[4 * i + 2], rgba[4 * i + 3]) = ((byte)(pixels[i] >> 16), (byte)(pixels[i] >> 8), (byte)pixels[i], 255);
+            return new PaintedPicture(size.Width, size.Height, rgba);
+        }
+
         public int Width { get; }
         public int Height { get; }
 

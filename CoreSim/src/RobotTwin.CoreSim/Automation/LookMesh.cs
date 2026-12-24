@@ -33,6 +33,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The lamp of the part's model it is, by its place in <see cref="PartModel.Lamps"/> (its colour is where the part stands, not in what it is made of); −1 for none.</summary>
         public int Lamp { get; init; } = -1;
 
+        /// <summary>The display whose glass it is (its reference on a board, empty for a part on its own); null for no display. What it shows is where the part stands.</summary>
+        public string? Screen { get; init; }
+
+        /// <summary>A display's colour ("white", "yellow-blue"; "blue", "green" before a backlight).</summary>
+        public string ScreenStyle { get; init; } = string.Empty;
+
         /// <summary>
         /// A part model's material in the picture's measure: a highlight of tightness n is a roughness of √(2 / (n + 2)) (Blinn and
         /// Phong's to GGX's), a face without one a matt plastic.
@@ -71,12 +77,14 @@ namespace RobotTwin.CoreSim.Automation
             _fine = new float[_of.Length];
             for (int t = 0; t < _of.Length; t++)
             {
-                if (Materials[_of[t]].Picture is not { } picture) continue;
+                var face = Materials[_of[t]];
+                if (face.Picture == null && face.Screen == null) continue;
+                var (wide, high) = face.Picture is { } picture ? (picture.Width, picture.Height) : (1, 1);   // (a display's: by its picture's size when it is there)
                 int a = _corners[3 * t], b = _corners[3 * t + 1], c = _corners[3 * t + 2];
-                double ux = (_places[2 * b] - _places[2 * a]) * picture.Width, uy = (_places[2 * b + 1] - _places[2 * a + 1]) * picture.Height;
-                double vx = (_places[2 * c] - _places[2 * a]) * picture.Width, vy = (_places[2 * c + 1] - _places[2 * a + 1]) * picture.Height;
-                double on = Math.Abs(ux * vy - uy * vx), wide = (mesh.Vertices[b] - mesh.Vertices[a]).Cross(mesh.Vertices[c] - mesh.Vertices[a]).Length;
-                _fine[t] = wide > 1e-18 ? (float)Math.Sqrt(on / wide) : 0;
+                double ux = (_places[2 * b] - _places[2 * a]) * wide, uy = (_places[2 * b + 1] - _places[2 * a + 1]) * high;
+                double vx = (_places[2 * c] - _places[2 * a]) * wide, vy = (_places[2 * c + 1] - _places[2 * a + 1]) * high;
+                double on = Math.Abs(ux * vy - uy * vx), area = (mesh.Vertices[b] - mesh.Vertices[a]).Cross(mesh.Vertices[c] - mesh.Vertices[a]).Length;
+                _fine[t] = area > 1e-18 ? (float)Math.Sqrt(on / area) : 0;
             }
         }
 
@@ -91,6 +99,10 @@ namespace RobotTwin.CoreSim.Automation
         public bool HasOwn { get; }
 
         public int MaterialAt(int triangle) => _of[triangle];
+
+        /// <summary>A display's picture at a hit on its glass, meant over a place <paramref name="wide"/> metres wide.</summary>
+        public (double R, double G, double B, double A, double Metal) ShownAt(in RayHit hit, PaintedPicture picture, double wide) =>
+            PictureAt(hit, picture, wide * Math.Sqrt((double)picture.Width * picture.Height));
 
         /// <summary>The surface's own normal at a hit: its corners' normals between them.</summary>
         public Vec3 NormalAt(in RayHit hit)
@@ -171,7 +183,7 @@ namespace RobotTwin.CoreSim.Automation
                 Add(m.Faces, place);
                 if (m.Body != null)
                     Add(m.Body, new LookMaterial { Colour = LookMaterial.Share(m.BodyColor), Rough = LookMaterial.RoughOf(m.BodySpec, 30), Metal = m.BodyMetal ? 1 : 0, Picture = m.BodyPicture != null ? PicturePainter.Of(m.BodyPicture) : null }, place);
-                if (m.Screen != null) Add(m.Screen, new LookMaterial { Colour = LookMaterial.Share(m.ScreenOff), Rough = 0.15 }, place);
+                if (m.Screen != null) Add(m.Screen, new LookMaterial { Colour = LookMaterial.Share(m.ScreenOff), Rough = 0.15, Screen = refDes, ScreenStyle = m.ScreenStyle }, place);
                 if (m.Lens != null) Add(m.Lens, new LookMaterial { Colour = LookMaterial.Share(m.LensColor), Rough = 0.12, Clear = 1 - m.LensColor.A / 255.0, Lens = refDes }, place);
                 for (int i = 0; i < m.Lamps.Count; i++) Add(m.Lamps[i].Mesh, new LookMaterial { Colour = LookMaterial.Share(PartLamp.Off), Rough = 0.18, Lamp = i }, place);
                 if (turned == null) return;

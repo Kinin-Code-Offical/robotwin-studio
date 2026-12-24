@@ -43,6 +43,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((int)picture["lit"]!, picture["rows"]!.AsArray().Sum(r => ((string)r!).Count(c => c == '#')));
             Assert.True((int)picture["lit"]! > 200);
 
+            // a picture without a window shows the glass as it is: how much of the view from above is the backlight's blue
+            var at = run.Physics.PoseOf(lcd)!.Value.Position;
+            int Blue()
+            {
+                var shot = Ask(api, "render.frame", FormattableString.Invariant($"{{\"eye\":[{at.X},{at.Y - 0.001},{at.Z + 0.2}],\"target\":[{at.X},{at.Y},{at.Z}],\"width\":120,\"height\":80,\"fov_deg\":50,\"samples\":1}}"));
+                byte[] rgb = Convert.FromBase64String((string)shot["data"]!);
+                return Enumerable.Range(0, rgb.Length / 3).Count(i => rgb[3 * i + 2] > 140 && rgb[3 * i + 2] > rgb[3 * i] + 25);
+            }
+
+            int lit = Blue();
+
             // its supply wire comes out: the other display goes on
             var wire = run.Circuit!.CableDevices[world.Cables.Single(c => c.B.ObjectId == lcd && c.B.Pin == "VCC").Id];
             double joined = wire.Resistance;
@@ -53,6 +64,9 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal((0, 0.0), ((int)dark["lit"]!, (double)dark["light"]!));
             Assert.All(dark["text"]!.AsArray(), line => Assert.Equal(string.Empty, (string)line!));
             Assert.True((int)Read(oled)["lit"]! > 200);
+
+            int off = Blue();
+            Assert.True(lit > 150 && off < 0.2 * lit, $"{lit} blue pixels lit, {off} off");
 
             // and goes back in: nobody has told the display to start again
             wire.Resistance = joined;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using RobotTwin.CoreSim.Fluids;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -45,10 +46,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[bas-isik] A part's model with what each of its faces is made of.</summary>
-        internal VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, LookMesh look, Vec3 position, Quat orientation, IReadOnlyList<(byte R, byte G, byte B)>? lamps = null)
+        internal VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, LookMesh look, Vec3 position, Quat orientation, IReadOnlyList<(byte R, byte G, byte B)>? lamps = null,
+            IReadOnlyDictionary<int, (PaintedPicture Picture, bool Lit)>? screens = null)
             : this(key, name, cls, colour, look.Bvh, position, orientation, look)
         {
             Lamps = lamps;
+            Screens = screens;
         }
 
         private VisualSurface(string key, string name, string cls, (double R, double G, double B) colour, MeshBvh own, Vec3 position, Quat orientation, LookMesh? look)
@@ -72,6 +75,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[bas-isik] What colour each lamp of the part's model shines in now (sRGB); null while all are dark.</summary>
         internal IReadOnlyList<(byte R, byte G, byte B)>? Lamps { get; }
+
+        /// <summary>What each display on it shows now, by the number of its glass's material, and whether it shines itself; null while none shows anything.</summary>
+        internal IReadOnlyDictionary<int, (PaintedPicture Picture, bool Lit)>? Screens { get; }
 
         /// <summary>The box round it in the world.</summary>
         public Aabb Bounds { get; }

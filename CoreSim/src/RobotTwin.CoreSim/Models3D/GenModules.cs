@@ -210,7 +210,7 @@ namespace RobotTwin.CoreSim.Models3D
                 frame.BoxZ(bcx + (bw + vw) / 4, bcy, bz, (bw - vw) / 2, vh, bt);
                 b[Mat.Plastic(0x101418u, 0.2)].BoxZ(bcx, bcy, bz, vw, vh, bt - 0.6);
                 b.Screen("LCD", backlight, Mat.C(backlight == "green" ? 0x4A5A22u : 0x12204Au)).TopQuad(bcx, bcy, bz + bt - 0.59, big ? 74.0 : 62.0, big ? 23.0 : 13.6);
-                b[Mat.Clear(0xDCE6F0u, 40, 0.95)].BoxZ(bcx, bcy, bz + bt - 0.5, vw, vh, 0.3);
+                b[Mat.Clear(0xDCE6F0u, 8, 0.95)].BoxZ(bcx, bcy, bz + bt - 0.5, vw, vh, 0.3);   // (it mirrors, it does not veil the glass under it)
                 b.Heat(P(bcx, bcy, bz + bt));
                 for (int i = 0; i < pins.Count; i++) b.Anchor(pins[i].Name, P(0, pins[i].Y, Tail), V(0, 0, -1));
             }

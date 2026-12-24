@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
                 for (int y = 0; y < oled.Height; y++)
                     for (int x = 0; x < oled.Width; x++)
                         if (oled.GetPixel(x, y)) dots[y * oled.Width + x] = 1;
-            return new DisplayFrame(oled.Version, DisplayKind.Graphic, oled.Width, oled.Height, dots, oled.Contrast / 255.0);
+            return new DisplayFrame(oled.Version, DisplayKind.Graphic, oled.Width, oled.Height, dots, oled.PanelPowered ? oled.Contrast / 255.0 : 0);
         }
 
         private static DisplayFrame Of(Pcf8574Lcd lcd)

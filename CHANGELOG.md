@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A picture without a window shows what the displays show.** `render.frame` and the videos drew an OLED or an LCD as dark glass; its text and its picture are on it now, on a part of its own and on a designed board, drawn by the same code as in the app.
 - **What a display shows, through the API.** `display.read` gives each display's size and light, a character display's lines as text and, with `rows`, the dots of its picture. Python: `displays()`.
 - **A display on a board of your own is live in the World.** An OLED or a character LCD that stands on a designed board shows what the board's sketch draws on it, as one placed by itself does.
 - **A project of several boards is worked on as such.** On the PCB page a board is made, renamed and removed (the toolbar's … list, the board picker's right-click menu, the command palette), and the selected parts go to another board with **Move to board**. A project put into a world by itself brings every board with the harness between them, linked to its file; it showed the main board only. The project check, the counts in the status bar and "show on the PCB" no longer look at the main board alone. Test: `ProjectBoardsTests`. [b48-ikinci-kart]
@@ -68,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An LCD's cover is clear.** It lay over the glass like a veil: the letters were pale, and an LCD without power looked lit.
 - **A display that loses its supply goes dark.** With its wire out or its battery flat an OLED or a character LCD went on showing its last picture. It is dark now and has forgotten what was written to it, and so have the settings of an IMU, a barometer, a compass and a CAN controller: a program that does not start them again gets what it would on the bench. [ekran-besleme]
 - **A display goes dark when the run stops.** It kept its last picture on the glass until the next run. A character LCD with its display switched off no longer shows its cursor either.
 - **A command run without a window ends when it meets an error.** `RobotWinStudio.exe --run-parity`, `--perf-check`, `--render-test` and the other windowless commands stood open for good after an unexpected error, and whoever waited for them waited too; now they end with exit code 1 and write the error to standard error. [komut-biter]

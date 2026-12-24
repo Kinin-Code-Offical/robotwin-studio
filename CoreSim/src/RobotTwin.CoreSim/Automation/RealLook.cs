@@ -395,13 +395,22 @@ namespace RobotTwin.CoreSim.Automation
             (s.Rough, s.Metal, s.Clear, s.Index, s.Shell) = (m.Rough, m.Metal, m.Clear, 1.5, m.Clear > 0);
             s.Own = Linear(m.Glow);
             if (m.Lamp >= 0 && mesh.Lamps is { } lit && m.Lamp < lit.Count) s.Own = Linear((lit[m.Lamp].R / 255.0, lit[m.Lamp].G / 255.0, lit[m.Lamp].B / 255.0));
+            double wide = s.Distance * _pixel / Math.Max(0.2, Math.Abs(s.Face.Dot(dir)));
+            if (m.Screen != null && mesh.Screens is { } shown && shown.TryGetValue(s.Part, out var screen))
+            {
+                var dot = model.ShownAt(hit, screen.Picture, wide);
+                var light = new Rgb(dot.R, dot.G, dot.B);
+                (s.Colour, s.Own) = screen.Lit ? (Linear(m.Colour), light) : (light, default);   // (a panel or a backlight is as bright as white paper in a lit room)
+                return true;
+            }
+
             if (m.Picture == null)
             {
                 s.Colour = Linear(m.Colour);
                 return true;
             }
 
-            var ink = model.PictureAt(hit, m.Picture, s.Distance * _pixel / Math.Max(0.2, Math.Abs(s.Face.Dot(dir))));
+            var ink = model.PictureAt(hit, m.Picture, wide);
             s.Colour = new Rgb(ink.R, ink.G, ink.B);
             if (ink.Metal > 0) (s.Metal, s.Rough) = (ink.Metal, s.Rough + (0.25 - s.Rough) * ink.Metal);
             if (ink.A > 0.996) return true;
