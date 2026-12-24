@@ -252,6 +252,10 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             _q = orientation;
         }
 
+        internal Solid Inner => _s;
+        internal Vec3 At => _x;
+        internal Quat Turn => _q;
+
         public override Aabb Bounds
         {
             get

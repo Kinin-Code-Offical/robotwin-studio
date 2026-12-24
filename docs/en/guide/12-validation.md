@@ -491,14 +491,14 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.68 mN | −0.23 mN | −8 % | ±40 % |
+| <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.67 mN | −0.24 mN | −8 % | ±40 % |
 | <!--v:cfd.floor-->A floor's drag on the air over it, Re_x = 26,400: a long flat plate's coefficient (0.0592·Re_x^(−1/5)) | 0.0077 | 0.0089 | +0.0012 | +16 % | −30 / +40 % |
 | <!--v:cfd.in-cells-->A cube in the wind (8 cells a side, Re 100) with its faces right through the cells' middles: its C_d with them between the cells | 1.49 | 1.54 | +0.05 | +4 % | ±5 % |
 | <!--v:cfd.crossing-->A cube crossing the cells of still air (16 cells a side, Re 10,000): its C_d standing in the same wind | 1.14 | 1.03 | −0.12 | −10 % | ±12 % |
 | <!--v:cfd.render-moving-->A 60 mm cube going through still air at 2.65 m/s, in a render: the force on it standing in a 2.65 m/s wind | 14.88 mN | 14.73 mN | −0.15 mN | −1 % | ±8 % |
-| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 42.5 mN | +3.1 mN | +8 % | −15 / +25 % |
+| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 36.6 mN | −2.8 mN | −7 % | −15 / +25 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.09 m/s | 6.60 m/s | +0.51 m/s | +8 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.09 m/s | 6.76 m/s | +0.68 m/s | +11 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -528,7 +528,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0217 N | +7.6 % | ±30 % |
 | <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.785 m/s | −5.9 % | −10 / +20 % |
 | <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0196 N | ≈0 % | ±20 % |
-| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 18.41 mm | 19.78 mm | +7.4 % | ±40 % |
+| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 21.22 mm | 21.25 mm | +0.1 % | ±40 % |
 
 
 **Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).

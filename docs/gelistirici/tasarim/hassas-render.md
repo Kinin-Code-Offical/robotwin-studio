@@ -346,6 +346,45 @@ seçilir: iki eleman katı arasından geçen kesit tek düğüm yüzeyidir, elem
 - **Temas ve eklem kuvvetleri** de aynı tek adımdan okunuyordu: düşen 1 kg kutunun temas itmesi 14,7 N·s yerine 3,9–52 N·s çıkıyordu. Artık her adımda toplanır
   (`WorldProbe.Means.cs`), kanal iki örnek arasının ortalamasıdır, tepe ayrı kanaldadır ve darbede darbenin kendi tepesidir. Ölçülebilir ek süresi yok.
 
+## Yedinci dilim: havanın gözleri
+
+### Yüzler göz sınırında (`goz-oturma`)
+
+**Ölçüm.** Dünyanın 3B hava kutusunun ekran kartındaki eşinde, 56 gözlük kutuda, gerçek Reynolds sayısında (3·10⁴) duran küp. Değişen yalnız
+küpün göz cinsinden eni:
+
+| Küpün eni (göz) | 12,00 | 12,95 | 13,05 | 14,00 |
+|---|---|---|---|---|
+| C_D, rüzgâr köşeden | 0,885 | 0,717 | 1,049 | 0,905 |
+
+Hava, gözlere dik bir yüzü durduğu yerde değil, ortası parçanın içinde kalan son gözün sınırında duyar. 12,95 göz enindeki küp 12, 13,05 göz
+enindeki 14 gözdür; sürükleme gözlerin sayısıyla değişir. Ortası iki gözün arasına gelen 11, 13 ya da 15 göz enindeki küp ise yarım göz yana
+oturur, düz esen rüzgâr onu sürüklemesinin %4–27'si kadar yana iter. Duvarın gerçek yerini bilen geri sekme (Bouzidi) bunu düzeltmez: kuvvet
+bağlantılarla toplanır, bağlantı sayısı da gözlerin alanıdır. Dönmüş kutularda basamaklar birbirini ortalar (±%2).
+
+**Karar.** Kutunun köşesi ve göz boyu, düz yüzler göz sınırlarına gelecek biçimde seçilir (`Analysis/Cfd/CellSeat.cs`).
+
+- Yüzler katı modelin `Flats` listesinden gelir (dayanım ağının ızgarası da onu kullanıyor), gövdenin duruşuyla gözlerin eksenlerine taşınır;
+  yarım dereceden çok dönmüş yüz katılmaz.
+- Bir eksendeki yüzlerin yeri göz boyunun evresi olarak alanlarıyla toplanır: $`Z = \sum A_f\,e^{2\pi i x_f/\Delta x}`$. En iyi kayma
+  $`\arg Z`$'dedir, $`|Z|`$ ne kadar oturduğunu söyler. Göz boyu istenenin %5 yakınında, üç eksenin $`|Z|`$ toplamı en büyük olacak biçimde
+  seçilir.
+- Zemine oturan kutunun düşey yeri değişmez. Gözden ince levhanın ortası gözün ortasına gelir. İç içe iki kutuda kaba gözler de yarım ağırlıkla
+  sayılır: ince gözler iki yerde aynı oturur, kaba gözlerin de oturduğu yer seçilir.
+- Dünyanın 3B havası, render'ın zamanla çözülen havası ve rüzgâr tüneli aynı sınıfı kullanır.
+
+**Sonuç.** 100 × 52 × 39 mm'lik kutu, eğik rüzgâr, hava kutusunun boyu 3,74'ten 4,31'e küçük adımlarla: kuvvetin y bileşeni kutu %1 büyüyünce
+1,32 katına çıkıyordu, artık bütün aralıkta ±%4 içinde. Rastgele 400 kutuda en kötü kenar ortalama 0,76 yerine 0,23 göz sapar.
+
+### Kutunun darlığı (`hava-kutusu`)
+
+**Ölçüm.** Aynı küp (12 göz, rüzgâr düz) kutunun boyuna göre: 4 boyda 1,09, 5 boyda 0,96, 6 boyda 0,91, 8 boyda 0,87, 12 boyda 0,81. Dünyanın
+varsayılanı 4 boydur: fazlalık, kaba gözlerin eksiğini örtüyor ve küp için doğru sayıyı veriyordu; küre için ikisi toplanıyor (varsayılanda 0,77,
+gerçeği 0,40–0,47). Çözücü ikisi birden düzelince gerçeğe gidiyor: 8 boyluk kutuda 24 gözlük küp 1,04, küre 0,51.
+
+**Karar.** Tek kutuyu büyütmek işi küpüyle artırır; bunun yerine iç içe kutular (`LbmNest`). Ölçümler ve seçim bu dilimin kendi değişikliğiyle
+yazılacak.
+
 ## Render'ın öbür sonuçları aynı gözle
 
 Gerilmede çıkan türden hata (sonucu parçanın değil ızgaranın ya da ayrı tutulan bir modelin belirlemesi) ısıda ve havada da arandı.

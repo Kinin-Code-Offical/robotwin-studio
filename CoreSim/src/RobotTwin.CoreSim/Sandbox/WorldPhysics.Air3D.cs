@@ -60,7 +60,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 double size = Math.Max(1e-3, Math.Max(hi.X - lo.X, Math.Max(hi.Y - lo.Y, hi.Z - lo.Z)));
                 var p = ParamsOf(o);
                 int cells = Math.Max(16, Math.Min(160, (int)Read(p, Air3DCellsKey, 40)));
-                double side = Math.Max(1.5, Read(p, Air3DBoxKey, 4)) * size, dx = side / cells;
+                double dx = Math.Max(1.5, Read(p, Air3DBoxKey, 4)) * size / cells;
+                var seat = new CellSeat(dx);   // [goz-oturma]
+                foreach (var b in pieces) seat.Add(b.Shape!, b.Position, b.Orientation);
+                dx = seat.Fit();
+                double side = dx * cells;
                 double speed = Math.Max(0.1, Read(p, Air3DSpeedKey, 10)), dt = Air3DLattice * dx / speed;
                 double nu = 1.5e-5 * dt / (dx * dx);
                 var lbm = new Lbm3D(cells, cells, cells, 3 * nu + 0.5, 0)
@@ -68,10 +72,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     WorldBox = true, Smagorinsky = 0.17, Sponge = Math.Max(2, cells / 10), FarField = LbmFarField.Open,
                     WallVelocity = new float[3 * cells * cells * cells], Owner = new int[cells * cells * cells], Pieces = pieces.Length
                 };
-                var centre = (lo + hi) * 0.5;
+                var corner = (lo + hi) * 0.5 - new Vec3(1, 1, 1) * (side / 2);
                 var box = new AirBox
                 {
-                    Item = it, Lbm = lbm, Dx = dx, Dt = dt, Origin = centre - new Vec3(1, 1, 1) * (side / 2), Pieces = pieces,
+                    Item = it, Lbm = lbm, Dx = dx, Dt = dt, Origin = new Vec3(seat.Corner(0, corner.X), seat.Corner(1, corner.Y), seat.Corner(2, corner.Z)), Pieces = pieces,
                     Was = new bool[cells * cells * cells], Left = new int[cells * cells * cells], Swept = new double[6 * pieces.Length], Force = new Vec3[pieces.Length], Moment = new Vec3[pieces.Length]
                 };
                 // the 3D air replaces the generic drag and the strips

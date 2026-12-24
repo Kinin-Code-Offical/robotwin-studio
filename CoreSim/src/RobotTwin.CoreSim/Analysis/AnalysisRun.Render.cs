@@ -784,9 +784,14 @@ namespace RobotTwin.CoreSim.Analysis
                 ny = (int)Math.Ceiling(3.2 * d / dx);
             }
 
+            var seat = new CellSeat(dx, sheets: true, axes: (dir, gy, gz));   // [goz-oturma]
+            for (int k = 0; k < seen.Count; k++) seat.Add(seen[k](dx), thickness[k]);
+            dx = seat.Fit();
+            nx = (int)Math.Ceiling((length + 5.5 * d) / dx);
+            ny = (int)Math.Ceiling(3.2 * d / dx);
             int nz = ny, n = nx * ny * nz;
             double u = 0.06;
-            var origin = new Vec3(lo.X - 1.5 * d, (lo.Y + hi.Y) / 2 - ny * dx / 2, (lo.Z + hi.Z) / 2 - nz * dx / 2);
+            var origin = new Vec3(seat.Corner(0, lo.X - 1.5 * d), seat.Corner(1, (lo.Y + hi.Y) / 2 - ny * dx / 2), seat.Corner(2, (lo.Z + hi.Z) / 2 - nz * dx / 2));
             var solids = seen.Select(x => x(dx)).ToList();
             var bounds = solids.Select(so => so.Bounds).ToArray();
             var solid = new bool[n];

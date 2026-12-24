@@ -380,14 +380,21 @@ namespace RobotTwin.CoreSim.Analysis
             double shared = Math.Max(dxWanted, Math.Max(Math.Pow((volume + 16 * nearVolume) * duration * speed / (u * budget), 0.25), Math.Pow((volume + 8 * nearVolume) / 3e6, 1.0 / 3)));
             bool nested = shared < 1.7 * dx && shared < across / 4;
             if (nested) dx = shared;
-            double fineDx = nested ? dx / 2 : dx;
             bool floor = !follow && lo.Z < 0;
+            // [goz-oturma] the faces of what stands in the cells the whole way: the assembly the box goes with, else what the wind meets
+            var seat = new CellSeat(nested ? dx / 2 : dx, nested, sheets: true);
+            foreach (var (part, at, turn) in follow ? moving.Select(ap => (ap.Part, ap.C[0], ap.Q[0]))
+                : still.Where(ap => standing.ContainsKey(ap)).Select(ap => (ap.Part, ap.C[0], ap.Q[0])).Concat(fixedParts.Select(f => (f.Part, f.Part.Position, f.Part.Orientation))))
+                seat.Add(part.Solid.Transformed(at, turn), part.Thinnest);
+            double fineDx = floor ? seat.Fit((2, 0)) : seat.Fit();
+            dx = nested ? 2 * fineDx : fineDx;
             if (floor) lo = new Vec3(lo.X, lo.Y, -2 * dx);
             bool ground = floor || (follow && scene.GroundEnabled);   // [air-follow] the box may reach under the ground anywhere on the path
             ext = hi - lo;
             int nx = Math.Max(8, (int)Math.Ceiling(ext.X / dx)), ny = Math.Max(8, (int)Math.Ceiling(ext.Y / dx)), nz = Math.Max(8, (int)Math.Ceiling(ext.Z / dx));
             int n = nx * ny * nz;
             var origin = follow ? centroid[0] + lo : lo;
+            origin = new Vec3(seat.Corner(0, origin.X), seat.Corner(1, origin.Y), floor ? origin.Z : seat.Corner(2, origin.Z));
             double dtL = u * dx / speed;
             int steps = (int)Math.Ceiling(duration / dtL);
             double nuLat = AirViscosity * dtL / (dx * dx);
