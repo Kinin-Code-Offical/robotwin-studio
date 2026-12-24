@@ -43,6 +43,9 @@ namespace RobotTwin.CoreSim.Industrial
 
         private bool _drawn;
 
+        /// <summary>Whether <see cref="Line"/> is a rung's or a network's number, not a line of text.</summary>
+        public bool OnDrawing => _drawn;
+
         public override string ToString() => _drawn ? Message : $"{Line}. satır: {Message}";
 
         /// <summary>The error with its line, in English.</summary>

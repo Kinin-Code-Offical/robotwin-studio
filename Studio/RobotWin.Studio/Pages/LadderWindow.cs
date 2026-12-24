@@ -362,16 +362,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[plc-workspace] A block from the workspace's library on the selected cell (false: the ladder has no such block, or no cell is selected).</summary>
         public bool PlaceBlock(string name)
         {
-            LdKind? kind = name switch
-            {
-                "TON" => LdKind.Ton,
-                "TOF" => LdKind.Tof,
-                "TP" => LdKind.Tp,
-                "CTU" => LdKind.Ctu,
-                "R_TRIG" => LdKind.ContactRise,
-                "F_TRIG" => LdKind.ContactFall,
-                _ => null,
-            };
+            var kind = KindOf(name);
             if (kind == null || _selected == null) return false;
             Place(kind.Value);
             return true;
@@ -487,6 +478,27 @@ namespace RobotWin.Studio.Pages
             ToSpot();
             Changed?.Invoke();
         }
+
+        /// <summary>[plc-kitaplik] The cell a block of the library is, or null for one that a ladder has no cell for.</summary>
+        internal static LdKind? KindOf(string block) => block switch
+        {
+            "TON" => LdKind.Ton,
+            "TOF" => LdKind.Tof,
+            "TP" => LdKind.Tp,
+            "CTU" => LdKind.Ctu,
+            "R_TRIG" => LdKind.ContactRise,
+            "F_TRIG" => LdKind.ContactFall,
+            _ => null,
+        };
+
+        /// <summary>[plc-kitaplik] Goes to a rung by its number (1 the first).</summary>
+        public void ShowRung(int number)
+        {
+            if (number >= 1 && number <= _ladder.Rungs.Count) Pick(null, number - 1);
+        }
+
+        /// <summary>--selftest: the picked rung's number, 0 for none.</summary>
+        internal int PickedRung => (_rung ?? _selected?.Rung ?? -1) + 1;
 
         /// <summary>--selftest and --snapshot: a cell or a rung picked.</summary>
         internal void PickForCheck((int Rung, int Row, int Col)? cell, int? rung) => Pick(cell, rung);
@@ -619,9 +631,8 @@ namespace RobotWin.Studio.Pages
 
         private void Check()
         {
-            string st = _ladder.ToStructuredText(out var problems);
-            _generated.Text = st.Replace("\n", Environment.NewLine);
-            var program = problems.Count == 0 ? StProgram.Compile(st, out problems) : null;
+            _generated.Text = _ladder.ToStructuredText(out _).Replace("\n", Environment.NewLine);
+            var program = _ladder.Compile(out var problems);
             _check.Text = program != null ? $"Merdiven geçerli: {_ladder.Rungs.Count} basamak." : string.Join("\n", problems.Take(4).Select(Shell.Lang.Of));
             _check.Foreground = Res(program != null ? "B.Success" : "B.Danger");
         }

@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The PLC page lists every function.** Shifts, logarithms, trigonometry, conversions, the text functions, MUX and the OPC UA blocks are on its library; a ladder's library has what a rung can hold. Pressing an error of a ladder goes to its rung, or to its line among the variables. [plc-kitaplik]
 - **Driving at part throttle costs less.** The circuit of a machine whose motors are driven by PWM takes a third to a half fewer steps, and who touches whom and what the sources give is booked in under half the time between two steps, with the same results. A driven car with 25 cables runs at 2.15 times real time without a window, where it ran at 1.9.
 - **REAL in a PLC program is single precision, as in a PLC.** It was kept in double precision, so a small step added to a large sum never vanished. A program that needs the digits declares LREAL.
 - **Cables cost less while a machine drives.** The solid's faces and the panel's triangles near a piece of cable are kept while it hardly moves, and a cable that did not swing in one start, turn or stop is not let go in the next. A driven car with 25 cables, against the build before at the same time: 300 → 235 ms of computing in a second of driving. Tests: `CableRestTests`.

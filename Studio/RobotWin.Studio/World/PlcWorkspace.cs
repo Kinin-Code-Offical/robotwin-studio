@@ -28,6 +28,7 @@ namespace RobotWin.Studio.World
         private readonly Func<string> _state;
         private readonly Action<string>? _save;
         private readonly Action<LdProgram>? _saveLadder;
+        private System.Windows.Controls.Primitives.ToggleButton _asText = null!;   // a ladder's variables as text
         private readonly Pages.LadderEditor? _ladderEditor;   // a ladder PLC: the rungs are the program
         private readonly TextBox _varsText = new TextBox();   // a ladder's VAR blocks as text, beside the table
         private readonly Action _restart;
@@ -65,13 +66,45 @@ namespace RobotWin.Studio.World
             ("Tutucular", "RS", "Sıfırla baskın tutucu: S kurar, R1 sıfırlar", "Tutucu2(S := Kur, R1 := Sifirla);"),
             ("Modbus", "MB_READ", "REQ'in yükselişinde UNIT'teki cihazdan FC 1–4 ile ADDR'yi okur; DONE, BUSY, ERROR, VALUE", "Oku(REQ := Iste, UNIT := 1, FC := 3, ADDR := 0);"),
             ("Modbus", "MB_WRITE", "REQ'in yükselişinde FC 5 ya da 6 ile VALUE'yu yazar", "Yaz(REQ := Iste, UNIT := 1, FC := 6, ADDR := 0, VALUE := Deger);"),
+            ("OPC UA", "UA_READ", "REQ'in yükselişinde sunucudaki düğümü okur; DONE, BUSY, ERROR, VALUE, TEXT", "UaOku(REQ := Iste, URL := 'opc.tcp://192.168.0.10:4840', NODE := 'ns=1;s=Hat1.HIZ');"),
+            ("OPC UA", "UA_WRITE", "REQ'in yükselişinde düğüme VALUE'yu ya da TEXT'i yazar", "UaYaz(REQ := Iste, URL := 'opc.tcp://192.168.0.10:4840', NODE := 'ns=1;s=Hat1.HIZ', VALUE := Deger);"),
             ("Fonksiyonlar", "LIMIT", "Değeri MN ile MX arasında tutar", "LIMIT(0, Deger, 100)"),
             ("Fonksiyonlar", "SEL", "G FALSE ise IN0, TRUE ise IN1", "SEL(Kosul, A, B)"),
+            ("Fonksiyonlar", "MUX", "K'nin gösterdiği giriş: 0 ise IN0", "MUX(Sira, A, B)"),
             ("Fonksiyonlar", "MIN", "Küçüğü", "MIN(A, B)"),
             ("Fonksiyonlar", "MAX", "Büyüğü", "MAX(A, B)"),
-            ("Fonksiyonlar", "ABS", "Mutlak değer", "ABS(Deger)"),
-            ("Fonksiyonlar", "SQRT", "Karekök", "SQRT(Deger)"),
-            ("Fonksiyonlar", "INT_TO_REAL", "Tamsayıdan gerçel sayıya", "INT_TO_REAL(Deger)"),
+            ("Aritmetik", "ABS", "Mutlak değer", "ABS(Deger)"),
+            ("Aritmetik", "MOD", "Tam bölmenin kalanı", "A MOD B"),
+            ("Aritmetik", "SQRT", "Karekök", "SQRT(Oran)"),
+            ("Aritmetik", "EXPT", "Üs: IN1 üzeri IN2", "EXPT(Oran, 2)"),
+            ("Aritmetik", "EXP", "e üzeri IN", "EXP(Oran)"),
+            ("Aritmetik", "LN", "Doğal logaritma", "LN(Oran)"),
+            ("Aritmetik", "LOG", "10 tabanında logaritma", "LOG(Oran)"),
+            ("Trigonometri", "SIN", "Sinüs, radyan", "SIN(Aci)"),
+            ("Trigonometri", "COS", "Kosinüs, radyan", "COS(Aci)"),
+            ("Trigonometri", "TAN", "Tanjant, radyan", "TAN(Aci)"),
+            ("Trigonometri", "ASIN", "Ters sinüs, radyan", "ASIN(Oran)"),
+            ("Trigonometri", "ACOS", "Ters kosinüs, radyan", "ACOS(Oran)"),
+            ("Trigonometri", "ATAN", "Ters tanjant, radyan", "ATAN(Oran)"),
+            ("Trigonometri", "ATAN2", "(X, Y) yönünün açısı, radyan", "ATAN2(Y := Oran, X := Aci)"),
+            ("Kaydırma", "SHL", "Bitleri N sola kaydırır", "SHL(Bitler, 1)"),
+            ("Kaydırma", "SHR", "Bitleri N sağa kaydırır", "SHR(Bitler, 1)"),
+            ("Kaydırma", "ROL", "Bitleri N sola döndürür", "ROL(Bitler, 1)"),
+            ("Kaydırma", "ROR", "Bitleri N sağa döndürür", "ROR(Bitler, 1)"),
+            ("Dönüştürme", "INT_TO_REAL", "Tamsayıdan gerçel sayıya", "INT_TO_REAL(Deger)"),
+            ("Dönüştürme", "REAL_TO_INT", "Gerçel sayıdan tamsayıya, yuvarlar", "REAL_TO_INT(Oran)"),
+            ("Dönüştürme", "TRUNC", "Kesirini atar", "TRUNC(Oran)"),
+            ("Dönüştürme", "INT_TO_STRING", "Tamsayıdan metne", "INT_TO_STRING(Deger)"),
+            ("Dönüştürme", "STRING_TO_INT", "Metinden tamsayıya", "STRING_TO_INT(Yazi)"),
+            ("Metin", "CONCAT", "Metinleri birleştirir", "CONCAT(Yazi, ' mm')"),
+            ("Metin", "LEN", "Uzunluğu", "LEN(Yazi)"),
+            ("Metin", "LEFT", "Baştan L harf", "LEFT(Yazi, 3)"),
+            ("Metin", "RIGHT", "Sondan L harf", "RIGHT(Yazi, 3)"),
+            ("Metin", "MID", "P'den başlayarak L harf", "MID(Yazi, 3, 1)"),
+            ("Metin", "FIND", "Aranan metnin yeri, yoksa 0", "FIND(Yazi, 'mm')"),
+            ("Metin", "REPLACE", "P'den başlayarak L harfin yerine yazar", "REPLACE(Yazi, 'cm', 2, 1)"),
+            ("Metin", "INSERT", "P'nin ardına ekler", "INSERT(Yazi, '-', 1)"),
+            ("Metin", "DELETE", "P'den başlayarak L harfi siler", "DELETE(Yazi, 2, 1)"),
         };
 
         /// <summary>A Structured Text PLC: <paramref name="program"/> is its text.</summary>
@@ -212,14 +245,15 @@ namespace RobotWin.Studio.World
             var table = new ScrollViewer { Content = _table, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(4, 8, 4, 4) };
             if (_ladderEditor == null) return table;
             var dock = new DockPanel();
-            var asText = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T("Metin olarak"), Style = R<Style>("Chip"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 6, 0, 0), ToolTip = Lang.T("VAR … END_VAR bloklarını metin olarak düzenle") };
-            DockPanel.SetDock(asText, Dock.Top);
-            dock.Children.Add(asText);
+            _asText = new System.Windows.Controls.Primitives.ToggleButton { Content = Lang.T("Metin olarak"), Style = R<Style>("Chip"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 6, 0, 0), ToolTip = Lang.T("VAR … END_VAR bloklarını metin olarak düzenle") };
+            DockPanel.SetDock(_asText, Dock.Top);
+            dock.Children.Add(_asText);
             var host = new Border { Child = table };
-            asText.Click += (_, _) =>
+            _asText.Checked += (_, _) => host.Child = _varsText;
+            _asText.Unchecked += (_, _) =>
             {
-                host.Child = asText.IsChecked == true ? _varsText : table;
-                if (asText.IsChecked != true) BuildTable();
+                host.Child = table;
+                BuildTable();
             };
             dock.Children.Add(host);
             return dock;
@@ -267,7 +301,7 @@ namespace RobotWin.Studio.World
             if (_ladderEditor != null) _saveLadder?.Invoke(_ladderEditor.Ladder);
             else _save?.Invoke(Source);
             _dirty = false;
-            Log(Lang.T("Kaydedildi."), false, -1);
+            Log(Lang.T("Kaydedildi."), false);
         }
 
         // ---------------------------------------------------------------- check, console, project tree
@@ -279,34 +313,53 @@ namespace RobotWin.Studio.World
             _vars = StDeclarations.Read(VarsText);
             _console.Children.Clear();
             if (program != null)
-                Log(_ladderEditor != null ? Lang.T($"Merdiven geçerli: {_ladderEditor.Ladder.Rungs.Count} basamak, {_vars.Count} değişken.") : Lang.T($"Program geçerli: {_vars.Count} değişken, {Pous().Count} blok."), false, -1);
-            foreach (var e in errors.Take(50)) Log(Lang.Of(e), true, _ladderEditor != null ? -1 : e.Line);   // a ladder's lines are its generated text's
+                Log(_ladderEditor != null ? Lang.T($"Merdiven geçerli: {_ladderEditor.Ladder.Rungs.Count} basamak, {_vars.Count} değişken.") : Lang.T($"Program geçerli: {_vars.Count} değişken, {Pous().Count} blok."), false);
+            foreach (var e in errors.Take(50)) Log(Lang.Of(e), true, () => GoTo(e));
             BuildTree();
         }
 
-        private void Log(string text, bool error, int line)
+        private void Log(string text, bool error, Action? go = null)
         {
             var row = new Shell.ActivatableText
             {
                 Text = text, TextWrapping = TextWrapping.Wrap, FontFamily = R<FontFamily>("F.Mono"), FontSize = 12, Margin = new Thickness(0, 1, 0, 1),
                 Foreground = error ? R<Brush>("B.Danger") : R<Brush>("B.TextSecondary"),
             };
-            if (line > 0)
-            {
-                row.Activate = () => GoToLine(line);
-            }
-
+            if (go != null) row.Activate = go;
             _console.Children.Add(row);
+        }
+
+        /// <summary>[plc-kitaplik] Where an error is: a line of the program, a rung of the ladder, or a line of the ladder's declarations.</summary>
+        private void GoTo(StError error)
+        {
+            if (_ladderEditor == null) GoToLine(error.Line);
+            else if (error.OnDrawing)
+            {
+                _tabs.SelectedIndex = 0;
+                _ladderEditor.ShowRung(error.Line);
+            }
+            else
+            {
+                _tabs.SelectedIndex = 1;
+                _asText.IsChecked = true;
+                _tabs.UpdateLayout();
+                Select(_varsText, error.Line);
+            }
         }
 
         private void GoToLine(int line)
         {
             _tabs.SelectedIndex = 0;
-            int index = Math.Max(0, Math.Min(_editor.LineCount - 1, line - 1));
-            int start = _editor.GetCharacterIndexFromLineIndex(index);
-            _editor.Focus();
-            _editor.Select(start, Math.Max(0, _editor.GetLineLength(index) - Environment.NewLine.Length));
-            _editor.ScrollToLine(index);
+            Select(_editor, line);
+        }
+
+        private static void Select(TextBox text, int line)
+        {
+            var lines = text.Text.Split('\n');
+            int index = Math.Max(0, Math.Min(lines.Length - 1, line - 1));
+            text.Focus();
+            text.Select(lines.Take(index).Sum(l => l.Length + 1), lines[index].TrimEnd('\r').Length);
+            if (index < text.LineCount) text.ScrollToLine(index);
         }
 
         /// <summary>The program's own function blocks and functions with their lines.</summary>
@@ -334,7 +387,7 @@ namespace RobotWin.Studio.World
                 _tree.Children.Add(TreeItem("   " + name, kind == "FUNCTION" ? Lang.T("fonksiyon") : Lang.T("fonksiyon bloğu"), () => GoToLine(line)));
             _tree.Children.Add(TreeItem(Lang.T("İzleme"), _watched.Count.ToString(CultureInfo.CurrentCulture), () => _tabs.SelectedIndex = 2));
             _tree.Children.Add(Overline(Lang.T("Kütüphane"), 14));
-            foreach (var group in Library.GroupBy(l => l.Group))
+            foreach (var group in Library.Where(l => _ladderEditor == null || Pages.LadderEditor.KindOf(l.Name) != null).GroupBy(l => l.Group))
             {
                 _tree.Children.Add(new TextBlock { Text = Lang.T(group.Key), FontWeight = FontWeights.SemiBold, FontSize = TypeScale.Caption, Margin = new Thickness(0, 6, 0, 2), Foreground = R<Brush>("B.TextSecondary") });
                 foreach (var item in group)
@@ -375,7 +428,7 @@ namespace RobotWin.Studio.World
             }
 
             _tabs.SelectedIndex = 0;
-            if (!_ladderEditor.PlaceBlock(name)) Log(Lang.T($"{name} merdivene konamadı: hücre seçilmedi"), true, -1);
+            if (!_ladderEditor.PlaceBlock(name)) Log(Lang.T($"{name} merdivene konamadı: hücre seçilmedi"), true);
         }
 
         /// <summary>A library call at the editor's cursor (on a line of its own when the cursor is at a line's end).</summary>
@@ -561,6 +614,19 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>--snapshot: a tab of the workspace in view ("program", "vars", "watch").</summary>
+        /// <summary>--selftest: the names on the library's list, what there is of an entry that does not compile, and an error gone to.</summary>
+        internal (string Listed, string Broken, int Rung, string Line) CheckForSelfTest()
+        {
+            const string With = "VAR T1 : TON; T2 : TOF; T3 : TP; C1 : CTU; C2 : CTD; C3 : CTUD; Yukselis : R_TRIG; Dusus : F_TRIG; Tutucu : SR; Tutucu2 : RS; Oku : MB_READ; Yaz : MB_WRITE; " +
+                "UaOku : UA_READ; UaYaz : UA_WRITE; Giris, Sifirla, Yukle, Ileri, Geri, Kur, Iste, Kosul : BOOL; Deger, A, B, Sira, Tam : INT; Oran, Aci, Gercel : REAL; Bitler, Sozcuk : WORD; Yazi, Cikan : STRING; END_VAR ";
+            var broken = Library.Where(l => l.Call.EndsWith(";", StringComparison.Ordinal)
+                ? StProgram.Compile(With + l.Call, out _) == null
+                : new[] { "Tam", "Gercel", "Sozcuk", "Cikan" }.All(to => StProgram.Compile($"{With} {to} := {l.Call};", out _) == null)).Select(l => l.Name);
+            string listed = string.Join(",", _tree.Children.OfType<Button>().Select(b => (b.Content as DockPanel)?.Children.OfType<TextBlock>().Last().Text.Trim()).Where(t => Library.Any(l => l.Name == t)));
+            _console.Children.OfType<Shell.ActivatableText>().LastOrDefault(t => t.Activate != null)?.Activate!();
+            return (listed, string.Join(",", broken), _tabs.SelectedIndex == 0 ? _ladderEditor?.PickedRung ?? 0 : 0, (_tabs.SelectedIndex == 0 ? _editor : _varsText).SelectedText);
+        }
+
         internal void ShowForSnapshot(string tab, IEnumerable<string> watch)
         {
             foreach (string w in watch) _watched.Add(w);
