@@ -72,10 +72,13 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { Length: > 0 } line) Say(line);
+                else if (e.Data == null) _saidAll.Set();
             };
             _process.BeginErrorReadLine();
             Exchange(new JsonObject { ["op"] = "hello" }, null);
         }
+
+        private readonly System.Threading.ManualResetEventSlim _saidAll = new System.Threading.ManualResetEventSlim();   // (not disposed: the reader may set it after us)
 
         /// <summary>What the process said beside its answers (a native library's own output, the runtime's last words): the last 200 lines.</summary>
         public List<string> Messages { get; } = new List<string>();
@@ -216,6 +219,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                     {
                         _dead = true;
                         _process.WaitForExit(2000);
+                        _saidAll.Wait(2000);   // the process has ended, its last words may still be on their way
                         string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
                         string limitMb = JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture), why = LastWords();
                         throw SandboxSecurity.MemoryExceeded(_job)

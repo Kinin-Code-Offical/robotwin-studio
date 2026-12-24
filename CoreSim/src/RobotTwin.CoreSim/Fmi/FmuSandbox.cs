@@ -105,6 +105,7 @@ namespace RobotTwin.CoreSim.Fmi
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { Length: > 0 } line) Say("[süreç] " + line);
+                else if (e.Data == null) _saidAll.Set();
             };
             _process.BeginErrorReadLine();
             try
@@ -117,6 +118,8 @@ namespace RobotTwin.CoreSim.Fmi
                 throw;
             }
         }
+
+        private readonly System.Threading.ManualResetEventSlim _saidAll = new System.Threading.ManualResetEventSlim();   // (not disposed: the reader may set it after us)
 
         /// <summary>One more message, the last 200 kept: an FMU that writes a line a step filled the memory.</summary>
         private void Say(string line)
@@ -175,6 +178,7 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 _dead = true;
                 _process.WaitForExit(2000);
+                _saidAll.Wait(2000);   // the process has ended, its last words may still be on their way
                 string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
                 bool full = SandboxSecurity.MemoryExceeded(_job);
                 string mb = JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture);
