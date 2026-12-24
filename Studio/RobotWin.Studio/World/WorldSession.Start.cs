@@ -168,7 +168,8 @@ namespace RobotWin.Studio.World
             var run = _run = start.Take()!;
             start.Mark("başlangıç");
             run.SerialWritten += OnSerial;
-            run.Sliced += OnSliced;
+            run.AfterSlice += OnSliced;
+            run.Samples = () => _rosLink != null || Sliced != null;
             TakeEvents();
             FollowBoards();   // World/WorldSession.Code.cs: their states, the debugger
             // [flex] each flexible body and the substep its pieces need (a finer beam costs more steps)
@@ -190,6 +191,7 @@ namespace RobotWin.Studio.World
             _lastWall = 0;
             Perf.Solvers = this;   // [perf] the performance indicator shows this run's solvers
             _threaded = SimThread.Enabled;
+            if (Physics is { } steps) steps.HoldBetween = _threaded ? () => SimThread.UiWaiting : null;   // [uc-serit] a frame that wants to look finds a whole step
             _framesShown = 0;
             RestartClock();
             if (_threaded) SimThread.Add(this);

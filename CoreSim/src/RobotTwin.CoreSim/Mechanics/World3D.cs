@@ -426,10 +426,13 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>World-frame inverse inertia tensor.</summary>
-        public Mat3 InverseInertiaWorld()
+        public Mat3 InverseInertiaWorld() => InverseInertiaAt(Orientation);
+
+        /// <summary>The same with the body turned to <paramref name="orientation"/>.</summary>
+        internal Mat3 InverseInertiaAt(Quat orientation)
         {
             if (IsStatic) return Mat3.Zero;
-            var inv = Mat3.RotatedDiagonal(Orientation * PrincipalAxes, new Vec3(1 / Inertia.X, 1 / Inertia.Y, 1 / Inertia.Z));
+            var inv = Mat3.RotatedDiagonal(orientation * PrincipalAxes, new Vec3(1 / Inertia.X, 1 / Inertia.Y, 1 / Inertia.Z));
             if (LockRotation == 0) return inv;
             // [rigidbody] a frozen axis has no give: no impulse turns the body about it (an infinite inertia there)
             var keep = Mat3.Diagonal(new Vec3((LockRotation & 1) != 0 ? 0 : 1, (LockRotation & 2) != 0 ? 0 : 1, (LockRotation & 4) != 0 ? 0 : 1));

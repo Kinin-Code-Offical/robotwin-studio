@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (cable.Length > 0 && cable.Length < Math.Max(span, run)) ShortCables.Add((cable.Id, Math.Max(span, run), cable.Length));
                 var rope = new CableRope(cable.Id, endA, endB, length, cable.Awg);
                 rope.Ignore = ignore;
-                if (_discs.Count > 0) rope.KeepOut = KeepOutPush;
+                if (_discs.Count > 0) rope.KeepOut = (x, clearance) => KeepOutPush(x, clearance, true);
                 var rigid = WeldedSet(ia.Body);   // [weld] both plugs on one rigid body: its forces on that body are internal
                 if (rigid.Contains(ib.Body)) rope.InternalTo = rigid;
                 rope.HeldAlong = cable.Tied;   // [bagli-tasima] its ties hold it to the body it lies in
@@ -293,20 +293,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 return (Body: body, Radius: radius + 0.008, Half: Math.Max(0.001, half) + 0.006);
             }).ToList();
             if (_discs.Count == 0) return null;
-            return (x, clearance) => KeepOutPush(x, clearance) != null;
+            return (x, clearance) => KeepOutPush(x, clearance, false) != null;
         }
 
         /// <summary>
         /// The shortest move that takes a point (with a wire's clearance) out of every propeller disc it is in: above or
-        /// below the disc, or out past its rim. Null when it is in none.
+        /// below the disc, or out past its rim. Null when it is in none. <paramref name="seen"/>: the propellers as the ropes see them
+        /// ([uc-serit] the bodies may be under way on another thread), else as they stand.
         /// </summary>
-        private Vec3? KeepOutPush(Vec3 x, double clearance)
+        private Vec3? KeepOutPush(Vec3 x, double clearance, bool seen)
         {
             Vec3? total = null;
             foreach (var (body, radius, half) in _discs)
             {
-                var axis = body.Orientation.Rotate(Vec3.UnitZ);
-                var d = x - body.Position;
+                var axis = (seen ? body.Seen.Orientation : body.Orientation).Rotate(Vec3.UnitZ);
+                var d = x - (seen ? body.Seen.Position : body.Position);
                 double along = d.Dot(axis);
                 double h = half + clearance, r = radius + clearance;
                 if (Math.Abs(along) >= h) continue;
@@ -452,27 +453,50 @@ namespace RobotTwin.CoreSim.Sandbox
         public long RopeStepsAhead { get; private set; }
 
         /// <summary>
-        /// [yan-kablo] The ropes' steps on the thread that has just stepped the bodies, beside the caller's circuit and firmware
-        /// (Sandbox/WorldPhysics.SideBySide.cs). Each rope moves against the bodies as they stand and reads them only; the
-        /// forces it gives them and the plugs it pulls out wait for the plan's own turn (<see cref="StepCables"/>), as they
-        /// do when the ropes are stepped side by side on the cores. A world's ropes were the heaviest thing left in a row
-        /// after the bodies: a car's 25 wires took as long as its bodies while it drove.
+        /// [yan-kablo] What the ropes do to the scene waits from now on, until the cables' turn in the plan (<see cref="StepCables"/>): the
+        /// forces they give the bodies and the plugs they pull out.
         /// </summary>
-        private void StepRopesAhead(double dt)
+        private void HoldRopes()
         {
-            if (_cables.Count == 0) return;
-            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            _ropesAheadTicks = 0;
+            _ropesAhead = true;
             foreach (var c in _cables)
             {
                 if (c.Rope.Shown == c.Rope.Points) c.Rope.KeepShown();   // (before its first step off the caller's thread)
                 c.Rope.Deferred = true;
             }
+        }
 
-            if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Hands > 0) Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.Step(Scene, dt, true));
+        /// <summary>
+        /// [uc-serit] These ropes' step against the bodies as the scene last showed them (they may be under way on another thread); how long
+        /// it took (stopwatch ticks). Each reads the bodies only.
+        /// </summary>
+        private long RopesAhead(List<CableLink> ropes, double dt)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (ropes.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Hands > 0) Mechanics.WorkTeam.Each(ropes.Count, i => ropes[i].Rope.StepSeen(Scene, dt, true));
             else
-                foreach (var c in _cables) c.Rope.Step(Scene, dt, true);
-            _ropesAheadTicks = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
-            _ropesAhead = true;
+                foreach (var c in ropes) c.Rope.StepSeen(Scene, dt, true);
+            long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            System.Threading.Interlocked.Add(ref _ropesAheadTicks, took);
+            return took;
+        }
+
+        /// <summary>
+        /// [uc-serit] From this share of a wire's own give up, a part's answer to the wire's push is waited for: the wire is stepped
+        /// after the bodies. Beside them its next push comes two steps after the part's answer, and from 0.42 up the two throw each
+        /// other further every step (an LED of 0.3 g on three wires went up eleven metres).
+        /// </summary>
+        internal const double AnswersFrom = 0.25;
+
+        private readonly List<CableLink> _ropesBeside = new List<CableLink>(), _ropesAfter = new List<CableLink>();
+
+        /// <summary>[uc-serit] Which ropes go beside the bodies' step and which after it, by what the parts they push weigh.</summary>
+        private void PartRopes()
+        {
+            _ropesBeside.Clear();
+            _ropesAfter.Clear();
+            foreach (var c in _cables) (c.Rope.AnswerOf(Scene) < AnswersFrom ? _ropesBeside : _ropesAfter).Add(c);
         }
 
         private void StepCables(double dt)
@@ -498,6 +522,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
+            Scene.SeeBodies();
             if (_cables.Count >= CablesSideBySideFrom && Mechanics.WorkTeam.Hands > 0)
             {
                 // [perf] Each rope moves against the scene as it stands, reading it only; what a rope does to the bodies and
@@ -506,7 +531,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var c in _cables) c.Rope.Deferred = true;
                 try
                 {
-                    Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.Step(Scene, dt, true));
+                    Mechanics.WorkTeam.Each(_cables.Count, i => _cables[i].Rope.StepSeen(Scene, dt, true));
                 }
                 finally
                 {
@@ -524,7 +549,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 foreach (var c in _cables)
                 {
-                    c.Rope.Step(Scene, dt, true);
+                    c.Rope.StepSeen(Scene, dt, true);
                     UpdateContacts(c);
                 }
             }

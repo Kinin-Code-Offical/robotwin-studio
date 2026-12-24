@@ -562,19 +562,40 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Physics == null) return;
             SettleMechanics();   // what runs beside the circuit now ends first
-            Physics.SideBySide = Options.SideBySide;
+            bool beside = Options.SideBySide && !Sampled;
+            Physics.SideBySide = beside;
             Physics.RopesBeside = Options.RopesBeside;   // [halat-yaninda]
             _radioPoses ??= new BesidePoses(() => Physics);
-            Physics.StepDone = Options.SideBySide ? _radioPoses.Keep : null;
-            if (!Options.SideBySide) _radioPoses.Clear();
+            Physics.StepDone = beside ? _radioPoses.Keep : null;
+            if (!beside) _radioPoses.Clear();
+        }
+
+        protected override void ReadyMechanics()
+        {
+            if (Options.SideBySide && Physics is { } physics && physics.SideBySide == Sampled) ApplySideBySide();
         }
 
         protected override void SettleMechanics()
         {
-            if (Physics == null || !Physics.RopesRunning) return;   // (the bodies, or the ropes alone)
+            if (Physics == null || !(Physics.RopesRunning || Physics.StepOwed)) return;   // (the bodies, or the ropes alone, or a step held back)
             try
             {
                 Physics.Finish();
+            }
+            catch (WorldPhysics.InvalidStateException ex)
+            {
+                Halted = true;
+                HaltReason = ex.Message;
+                StepHalted();
+            }
+        }
+
+        protected override void BeginMechanics()
+        {
+            if (Physics is not { StepOwed: true }) return;
+            try
+            {
+                Physics.Go();
             }
             catch (WorldPhysics.InvalidStateException ex)
             {

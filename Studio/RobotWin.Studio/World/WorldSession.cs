@@ -28,7 +28,8 @@ namespace RobotWin.Studio.World
 
         /// <summary>
         /// [yan-yana] The rigid bodies' step runs beside the circuit's and the firmware's next millisecond, on another core
-        /// (RunnerOptions.SideBySide): what the mechanics give the circuit reaches it a millisecond later.
+        /// (RunnerOptions.SideBySide): what the mechanics give the circuit reaches it a millisecond later. [uc-serit] The ropes run
+        /// beside both, on a third; on from the start.
         /// </summary>
         public bool SideBySide
         {
@@ -43,11 +44,11 @@ namespace RobotWin.Studio.World
             }
         }
 
-        private bool _sideBySide;
+        private bool _sideBySide = true;
 
         /// <summary>
         /// [halat-yaninda] The cables' ropes alone step beside the circuit's next slices, the bodies in a row
-        /// (Sandbox/WorldPhysics.SideBySide.cs). The bodies' own mode comes first when both are on.
+        /// (Sandbox/WorldPhysics.SideBySide.cs). The bodies' own mode comes first when both are on: this is what is left with it off.
         /// </summary>
         public bool RopesBeside
         {
@@ -199,7 +200,7 @@ namespace RobotWin.Studio.World
                 TellSupply();   // [supply] the power report, while the circuit is still there
                 StopSdk();   // [sdk]
                 run.SerialWritten -= OnSerial;
-                run.Sliced -= OnSliced;
+                run.AfterSlice -= OnSliced;
                 run.Dispose();   // [nvs] the boards' flash stays with the world, as through a power cut
                 _run = null;
                 _engine = null;
@@ -477,8 +478,10 @@ namespace RobotWin.Studio.World
             {
                 // [per-kilit] a frame asked: the poses it draws with, taken here while the world is ours anyway
                 _renderAsked = false;
-                Physics?.WaitBodies();   // [yan-parca] the poses of a whole step of the bodies
-                Physics?.PublishRender(Time);
+                // [uc-serit] while the run is behind, the step under way publishes itself as it ends; else nothing comes after it to end it
+                if (_owed < slice) Physics?.WaitBodies();   // [yan-parca] the poses of a whole step of the bodies
+                if (Physics is { BodiesRunning: true } && _owed < slice) Physics.PublishRender(Time);
+                else Physics?.PublishWhenWhole(Time);
                 System.Threading.Volatile.Write(ref _publishedWall, _wall.Elapsed.TotalSeconds);
             }
 
@@ -491,11 +494,11 @@ namespace RobotWin.Studio.World
         void ISimThreadWork.SettleUnderGate() => ((ISimThreadWork)this).SettleUnderGate(false);
 
         /// <summary>[kare-beklemez] As <see cref="ISimThreadWork.SettleUnderGate(bool)"/> goes: it would end nothing.</summary>
-        bool ISimThreadWork.SettledFor(bool reading) => Physics is not { RopesRunning: true } physics || (reading && !physics.BodiesRunning);
+        bool ISimThreadWork.SettledFor(bool reading) => Physics is not { } physics || (physics.StepOwed || physics.RopesRunning ? reading && !physics.BodiesRunning : true);
 
         void ISimThreadWork.SettleUnderGate(bool reading)
         {
-            if (Physics is not { RopesRunning: true } physics) return;   // (the bodies, or [halat-yaninda] the ropes alone)
+            if (Physics is not { } physics || !(physics.RopesRunning || physics.StepOwed)) return;   // (the bodies, [halat-yaninda] the ropes alone, or [uc-serit] a step held back)
             // [halat-yaninda] only the ropes are under way and the gate was taken to look: the bodies stand, a rope is read
             // as it was last shown, and the plan's rest has not begun. The ropes go on beside the circuit.
             if (reading && !physics.BodiesRunning) return;
@@ -722,6 +725,8 @@ namespace RobotWin.Studio.World
             return covered;
         }
 
+        private int _more;   // [uc-serit] slices taken since somebody began to wait
+
         /// <summary>After each slice of the run: whether the piece ends here.</summary>
         private bool AfterSlice()
         {
@@ -743,7 +748,17 @@ namespace RobotWin.Studio.World
 
             if (SimThread.OnSimThread)
             {
-                if (SimThread.UiWaiting || HoldForCamera()) return true;   // [d15-2]
+                if (HoldForCamera()) return true;   // [d15-2]
+                if (SimThread.UiWaiting)
+                {
+                    // [uc-serit] the bodies were left beside the circuit a moment before anybody asked: the circuit goes on beside them, and
+                    // the piece ends with their step (HoldBetween), instead of standing still until they are done
+                    if (Physics is { BodiesRunning: true } && _more++ < 4) return false;
+                    _more = 0;
+                    return true;
+                }
+
+                _more = 0;
             }
             else if (CameraDue()) return true;   // [d15-2] the frame is drawn after this one, at its own simulated time
 
@@ -755,7 +770,6 @@ namespace RobotWin.Studio.World
         {
             TellReadings();   // [sensorlog] World/WorldSession.Sense.cs
             if (_rosLink == null && Sliced == null) return;
-            Physics?.WaitBodies();   // [yan-yana] what samples here reads the bodies
             _rosLink?.Step(Time);
             Sliced?.Invoke(dt);
         }

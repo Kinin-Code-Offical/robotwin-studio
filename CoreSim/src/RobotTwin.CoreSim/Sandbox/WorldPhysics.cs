@@ -835,8 +835,22 @@ namespace RobotTwin.CoreSim.Sandbox
         public void Advance(double dt, AnalogSimulator? sim)
         {
             if (Halted != null) throw new InvalidStateException(Halted);   // [dr-gecersiz-durum] stopped: it stays stopped
+            Go();
             _pending += dt;
             if (_pending >= Step * (1 - 1e-9)) Finish();   // [yan-yana] the step left beside the caller's slices, before the next
+            if (SideBySide && HoldBetween != null && _pending >= Step * (1 - 1e-9) && _pending < 2 * Step * (1 - 1e-9) && HoldBetween())
+            {
+                _owed = true;
+                _owedSim = sim;
+                return;
+            }
+
+            RunDue(sim);
+        }
+
+        /// <summary>The steps that have fallen due; with something to run beside the circuit, the last one's is left running.</summary>
+        private void RunDue(AnalogSimulator? sim)
+        {
             // [phys] a step is due within a billionth of it: summed in floating point, fifty 0.01 s calls leave 0.000999999…
             // and a whole step waited for the next call (the mechanics at 0.499 s at 0.5)
             while (_pending >= Step * (1 - 1e-9))
@@ -973,7 +987,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (it.Stepper != null)
                 {
-                    it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed);   // [stepper] where the rotor body is now
+                    // [stepper] where the rotor body is now
+                    if (_circuitAhead > 0) it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed, _circuitAhead);
+                    else it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed);
                 }
                 else
                 {

@@ -75,10 +75,13 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>[uc-serit] The boards' serial text is kept without a recording that listens, which would have the bodies stepped in a row.</summary>
+        internal bool KeepsSerial { get; set; }
+
         /// <summary>A board's serial text, for a recording listening.</summary>
         private void ProbeSerial(string source, string text)
         {
-            if (Sliced == null) return;
+            if (Sliced == null && !KeepsSerial) return;
             lock (_probeGate)
             {
                 if (!_probeSerial.TryGetValue(source, out var sb)) _probeSerial[source] = sb = new StringBuilder();

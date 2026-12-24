@@ -1,6 +1,6 @@
 # Yan yana adım: mekanik, devre ve yazılımla aynı anda (`per-alt`)
 
-Durum: ilk sürüm yazıldı (18 Aralık 2026): başsız koşu, API ve uygulamanın dünya oturumu (çalıştır düğmesinin okunda **Gövdeler ayrı çekirdekte**); yalnız gövdelerin adımı. Yol haritası maddesi: `per-alt` (0.16, P1).
+Durum: üç şerit yazıldı (24 Aralık 2026): gövdeler, halatlar ve devre aynı anda. Uygulamada açık gelir (çalıştır düğmesinin okunda **Gövdeler ayrı çekirdekte**), başsız koşuda ve API'de istenince. Yol haritası maddesi: `per-alt` (0.16, P1).
 
 ## Ölçüm
 
@@ -253,3 +253,78 @@ yayılıyor; koşunun ilk atışı tek adımda. Sessiz makinede önceki yapıyla
 
 Yayılan atış ile aynı atışın tek adımda atılıp aynı süre tutulması bit bit aynı görüşleri veriyor (kayan panjurla); bir
 doğrulama satırı son hanesinde oynadı (`heat.radiation-10`, 6707,1 → 6707,2 mW).
+
+## Üç şerit: gövdeler, halatlar ve devre aynı anda (24 Aralık 2026) — tasarım
+
+**Ölçüm (`377194bea`, araba, tam gaz ve dönüş, başsız).** Simüle saniye başına: gövdeler 460–500 ms, devre ile yazılım
+240–290 ms, halatlar 190–260 ms, ısı ve kalan 60 ms. Halatlar devrenin yanındayken yol gövdeler + devre (×1,15–1,33);
+gövdeler devrenin yanındayken halatlar onların ardından koştuğu için yol gövdeler + halatlar (×1,07–1,34). Üçü ayrı
+çekirdekte koşarsa yol en uzunu kadardır: gövdeler ve kalan, beklenen ×1,7–1,8.
+
+**Engel.** Halat, gövdelerin adımın sonundaki yerine göre çözülür; gövdeler aynı anda adımlanırken o yer daha yok. Kaba
+denemede (gövdeleri hareket ederken okuyarak) halatların payı 220'den 600–1000 ms'ye çıktı: gövdesiyle taşınan teller
+taşınamaz oldu, her adımda yeniden çözüldü.
+
+**Öneri.** Halatlar gövdeleri adımın başında alınmış bir görüntüden okur: her gövdenin yeri ve dönüşü, o anki hızıyla adımın
+sonuna götürülmüş olarak (`SceneBody.Seen`, `PhysicsScene.SeeBodies(ahead)`). Hata ivme × adım²: 10 m/s²'de 10 µm. Halat
+bulunduğu yeri de çizilirken bu kadar kaçırır; bir adım geride kalsaydı 2 m/s'lik arabada fiş telinden 2 mm ayrı dururdu.
+
+- Halatın gövdelere verdiği kuvvet, çıkan fiş ve lehimin çözücüye bıraktığı çekiş (`SceneTether`) birleşmede verilir.
+  Çözücü adımın içinde çekişi okuduğu için halat onu da saklar, birleşmede yazar.
+- Aynı görüntüde: hangi gövdeler birbirine kaynaklı (çözücü grupları adımın başında yeniden kuruyor) ve sahnenin saati.
+- Sırayla koşuda görüntü o anki yerdir (`ahead` = 0): sonuç bit bit bugünkü.
+- Tekerin altında çöken zeminde (`toprak`) arazi gövdelerin adımında değişir: böyle bir dünyada halatlar bugünkü gibi
+  gövdelerin ardından koşar.
+- Üç şeridin üç ayrı takımı olur (devre: ortak takım; gövdeler; halatlar); toplam çekirdek sayısını geçmez.
+
+**Kuvvetin bir adım gecikmesi.** Sırayla koşuda k. adımın halatı gövdelerin k. adım sonundaki yerini görür, itişi k+1'de
+verilir. Üç şeritte itiş yine k+1'de verilir; eksik olan yalnız k. adımın ivmesidir. Hafif parçada (telin ucundaki LED)
+bunun sarsıntı doğurmadığı ayrıca sınanır.
+
+**Kabul.** Kapalıyken altın izler ve kıyas dünyaları bit bit aynı. Açıkken: iki koşu bit bit aynı; teller sırayla koşudakinin
+onda bir milimetresi içinde; hafif parçalar (0,4 g LED, üç tel) sırayla koşudan çok sarsılmaz; arabada başsız ×1,5 ve üstü,
+uygulamanın sürüş tezgâhında geç kare artmaz.
+
+### Yapıldı ve ölçüldü (24 Aralık, aynı gün)
+
+**Bir adım geç kalan bağ her parçada zararsız değil.** Tasarımın "sarsıntı doğurmadığı sınanır" dediği iki yer bozuk çıktı:
+
+- *Hafif parça.* Telin ucundaki 0,4 g'lık LED'i tutan yay, parçanın kütlesine göre sert: itiş bir adım geç gelince parça
+  sallanıp duruyor. Halatın bir uçta istediği hız değişiminin parçanın verebileceğine oranı 0,42'yi geçince sarsıntı başlıyor;
+  0,25'in üstündeki halatlar gövdelerin ardından koşar (`PartRopes`, `AnswersFrom`), kalanı onlarla birlikte.
+- *Adım motoru.* Rotorun açısı devreye bir adım eski ulaşınca 300 Hz'lik salınımı besleniyor ve motor adım kaybediyor: z
+  ekseni 160,53 yerine −1,42 adım attı. Rotor artık kendi hızıyla devrenin bulunduğu ana götürülüyor (`Stepper.Drive`,
+  `_circuitAhead`): 160,54 adım. Kusur, seçenek açılan önceki sürümlerde de vardı.
+
+**Kısa adım ayrı çekirdeğe verilmez.** Bir işi vermek ve geri almak 20–40 µs tutuyor; on parçalı arabada (134 → 182 ms/s) ve
+hidrolik preste (×0,46) işin kendisinden pahalıydı. Her parçanın süresi izlenir, kazancı 60 µs'yi geçmeyen adımı çağıran kendisi
+atar. Kim atarsa atsın adım aynıdır: hepsi şeritte, hepsi çağıranda ve motorun seçtiği gibi koşulan üç koşu bit bit aynı.
+
+**Kare yarım adım beklemez.** Kare geldiğinde bir adım havadaysa kilidi alan onu bitirmek zorundaydı. Vadesi gelen adım, kare
+bekliyorsa iki adımın arasında tutulur (`HoldBetween`, `StepOwed`, `Go`): kare bütün bir adım bulur, koşu değişmez.
+
+**Her dilimde bakan, bütün adım bulur.** Kayıt, gövdeleri izleyen sanal algılayıcı (IMU, tekerlek ölçümü) ve ROS bağı her
+dilimin sonunda gövdeleri okuyor; onlar bağlıyken adımlar sırayla atılır (`SimRunner.Sampled`), bırakınca şeritler geri gelir.
+
+**Kimse ötekinin yazdığını okumaz; bu, zamanlamaya bağlı olmadan sınanır.** Uygulama ile koşucunun eşitlik denetimi 49 dünyadan
+ikisinde (mini dron, su altı aracı) her koşuda başka sonuç verdi: telleri pervane dairesinin dışında tutan kural pervanenin yerini
+görüntüden değil, o sırada adımlanan gövdeden okuyordu (`KeepOutPush`). İki koşuyu karşılaştıran sınamalar iş parçacıkları aynı
+hızda gittikçe geçiyordu. Artık bir kip şeritleri en sona bırakıyor (`LanesLast`: iş, beklenince yapılır; önce gövdeler, sonra
+halatlar) ve sonucun, her işi hemen ve önce halatları yapan koşuyla bit bit aynı olması isteniyor
+(`NoPartOfAStepReadsWhatAnotherWrites`, yavaş biçimi bütün hazır dünyalarda).
+
+**Şerit sayısı sınırlı.** Uyanık bekleyen iş parçacığı boş çekirdek varken işe yarar. Bir süreçte aynı anda en çok üç şerit
+(büyük makinede çekirdeklerin dörtte biri) verilir; bulamayan işini kendisi görür: çok oturumlu bir sunucuda her dünyanın üç
+iş parçacığı uyanık beklemesin diye. Öncelikleri çağıranınkidir.
+
+| Araba (54 parça, 25 halat), sırayla ikişer koşu | Halatlar yanında | Üç şerit |
+|---|---|---|
+| Başsız, sürüş (gerçek zamanın katı) | 1,24–1,64 | 1,80–2,34 |
+| Uygulama, gerçek zaman hedefiyle | 0,86–0,92 | 0,99 |
+| Uygulama, üç kat hız istenince (tavan) | 0,87–0,92 | 1,30–1,31 |
+| Uygulama, geç kare (gerçek zaman / üç kat) | 4–6 / 9–14 | 3–4 / 7–8 |
+
+Başka işlerle meşgul makinede aynı sürüş 0,79–0,85 yerine 0,96–0,99, tavanı 0,78 yerine 1,16–1,31. Öteki hazır dünyaların çoğu
+aynı (gürültü içinde); servo kol ×1,43, toprak alanı ×1,55, kapalı gezgin ×1,21. Sırayla koşuya uzaklık 1,5 s
+sonunda arabada 0,39 mm, planörde 0,22 mm, servo kolda 0,13 mm, çizgi izleyende 0,03 mm, kalanlarda 0,01 mm'nin altında.
+Kaotik dünyalar (pervanesi bir engele çarpan su altı aracı) sırayla koşarken bir nanometrelik itmeyle de aynı ölçüde ayrılıyor.

@@ -32,11 +32,14 @@ namespace RobotWin.Studio.Pages
         private readonly MainWindow _main;
         private readonly WorldSession _session = new WorldSession(PartLibrary.Default);
 
-        /// <summary>[surus-olcum] The bodies' step beside the circuit's for a bench run.</summary>
-        public void BesideForBench() => _session.SideBySide = true;
+        /// <summary>[surus-olcum] Whether the bodies step beside the circuit in a bench run.</summary>
+        public void BesideForBench(bool on) => _session.SideBySide = on;
 
         /// <summary>[halat-yaninda] The bench runs the ropes alone beside the circuit (ROBOTWIN_BENCH_ROPES=1).</summary>
         public void RopesBesideForBench() => _session.RopesBeside = true;
+
+        /// <summary>[uc-serit] How fast the bench's run is asked to go (ROBOTWIN_BENCH_SPEED).</summary>
+        public void SpeedForBench(double speed) => _session.Speed = speed;
 
         /// <summary>State and time of the world simulation (for the navigation rail).</summary>
         public (Simulation.SimState State, double Time) SimulationState => (_session.State, _session.Time);

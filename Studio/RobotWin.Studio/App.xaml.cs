@@ -979,8 +979,9 @@ namespace RobotWin.Studio
                         window.DockForBench();   // [yuk-formul] ROBOTWIN_DOCK=loads: with the timeline open
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_STUDIO") == "1") window.StudioForBench(true);
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_TERRAIN") == "1") window.TerrainForBench();
-                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_BESIDE") == "1") window.BesideForBench();   // [surus-olcum]
+                        if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_BESIDE") is { Length: > 0 } sideways) window.BesideForBench(sideways != "0");   // [surus-olcum]
                         if (Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_ROPES") == "1") window.RopesBesideForBench();   // [halat-yaninda]
+                        if (double.TryParse(Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_SPEED"), NumberStyles.Float, CultureInfo.InvariantCulture, out double asked) && asked > 0) window.SpeedForBench(asked);   // [uc-serit]
                         Write($"{templates[index].Id,-14} durgun ölçülüyor…");
                         phase = 1;
                         phaseStart = DateTime.Now;

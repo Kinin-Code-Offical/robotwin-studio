@@ -572,8 +572,24 @@ namespace RobotTwin.CoreSim.Automation
 
         public double AverageRealtimeFactor => TotalWall > 0 ? TotalSim / TotalWall : double.NaN;
 
-        /// <summary>Called after every lockstep slice (dt) — sensors that integrate over time hook in here.</summary>
+        /// <summary>
+        /// Called after every lockstep slice (dt), for whoever samples the run (a recording). [uc-serit] While somebody listens the
+        /// mechanics are stepped in a row (<see cref="Sampled"/>).
+        /// </summary>
         public event Action<double>? Sliced;
+
+        /// <summary>[uc-serit] The same, for a host that says itself when it samples the bodies (<see cref="Samples"/>).</summary>
+        public event Action<double>? AfterSlice;
+
+        /// <summary>[uc-serit] Asked before each step: whether the host samples the bodies after every slice (a ROS link, a recording of its own).</summary>
+        public Func<bool>? Samples { get; set; }
+
+        /// <summary>
+        /// [uc-serit] Somebody looks at the bodies after every slice: a recording, a virtual sensor that follows them, the host. Nothing is
+        /// left running beside the circuit then (<see cref="RunnerOptions.SideBySide"/> waits until they are gone), so that each sample is a
+        /// whole step's: forces, contacts and poses of one moment.
+        /// </summary>
+        public bool Sampled => Sliced != null || Sensors.Following || (Samples?.Invoke() ?? false);
 
         // ================================================================ build / reset
 
@@ -705,6 +721,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Halted || seconds <= 0 || StoppedProgram != null) return 0;
             using var own = Materials?.Enter() ?? default;   // [malzeme-oturum] another world's of the same name are not this one's
             var watch = Stopwatch.StartNew();
+            ReadyMechanics();
             double chunk = Math.Min(seconds, Slice);
             if (Avr.Count > 0)
             {
@@ -725,6 +742,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (left <= chunk * 1e-6) break;
                     double dt = left > chunk * (1 - 1e-6) ? chunk : left;
                     long t0 = Stopwatch.GetTimestamp(), b0 = GC.GetAllocatedBytesForCurrentThread();
+                    BeginMechanics();   // [uc-serit]
                     bool mechanicsFirst = Options.MechanicsFirst;
                     if (mechanicsFirst) AdvanceMechanics(dt);   // [order] the order check's run
                     long tf = Stopwatch.GetTimestamp(), bf = GC.GetAllocatedBytesForCurrentThread();
@@ -788,6 +806,7 @@ namespace RobotTwin.CoreSim.Automation
 
                     covered = whole * chunk + dt;
                     if (Realtime.Locked) KeepRealtime(sim.Time, t0);   // [hil-zaman]
+                    AfterSlice?.Invoke(dt);
                     Sliced?.Invoke(dt);
                     DrainSolverEvents(sim);
                     DrainMechanicsEvents();
@@ -1071,6 +1090,16 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         protected abstract void AdvanceMechanics(double dt);
+
+        /// <summary>[uc-serit] A step begins: whether its mechanics may run beside the circuit (<see cref="Sampled"/>).</summary>
+        protected virtual void ReadyMechanics()
+        {
+        }
+
+        /// <summary>[uc-serit] A slice begins: a mechanics step held back since the last one goes on beside it.</summary>
+        protected virtual void BeginMechanics()
+        {
+        }
 
         /// <summary>
         /// What drives the circuit's inputs in this slice, before the circuit steps (the radio's receivers): the app's world

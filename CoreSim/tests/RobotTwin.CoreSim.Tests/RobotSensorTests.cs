@@ -328,7 +328,7 @@ namespace RobotTwin.CoreSim.Tests
 
             var waited = System.Diagnostics.Stopwatch.StartNew();
             int Came(string topic) => server.Got.Count(x => (string?)x["op"] == "publish" && (string?)x["topic"] == topic);
-            while ((Came("/bumper") < link.SensorTopics.First(t => t.Topic == "/bumper").Sent || Came("/scan/points") < 2) && waited.Elapsed.TotalSeconds < 30) await Task.Delay(20);
+            while (link.SensorTopics.Any(t => Came(t.Topic) < t.Sent) && waited.Elapsed.TotalSeconds < 60) await Task.Delay(20);
             var ops = server.Got.ToList();
             string Type(string topic) => (string?)ops.FirstOrDefault(x => (string?)x["op"] == "advertise" && (string?)x["topic"] == topic)?["type"] ?? "none";
             List<JsonNode> Of(string topic) => ops.Where(x => (string?)x["op"] == "publish" && (string?)x["topic"] == topic).Select(x => x["msg"]!).ToList();

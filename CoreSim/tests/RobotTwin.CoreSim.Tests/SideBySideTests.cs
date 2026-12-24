@@ -39,6 +39,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var w = WorldCatalog.Build(world, PartLibrary.Default)!;
             var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside });
+            r.Physics!.ForceLanes = true;   // [uc-serit] short steps would stay with the caller
             for (double t = 0; t < seconds - 1e-9; t += call) r.Step(call);
             return r;
         }
@@ -94,12 +95,204 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(apart < 1e-4, $"bodies {apart} m apart");
         }
 
-        private static WorldRunner RunWithRopes(string world, bool beside, double seconds, double call)
+        private static WorldRunner RunWithRopes(string world, bool beside, double seconds, double call, bool? lanes = true)
         {
             var w = WorldCatalog.Build(world, PartLibrary.Default)!;
             var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            r.Physics!.ForceLanes = lanes;
             for (double t = 0; t < seconds - 1e-9; t += call) r.Step(call);
             return r;
+        }
+
+        /// <summary>
+        /// [uc-serit] A step handed over is the same step whoever does it: with a thread for each part of it, with none, and with
+        /// what the engine picks as it goes, the run is the same to the bit, wires and all. "lights": wires on parts too light to go beside.
+        /// </summary>
+        [Theory]
+        [InlineData("line-follower")]
+        [InlineData("servo-arm")]
+        [InlineData("lights")]
+        public void WhoeverDoesAStepHandedOverTheRunIsTheSame(string world)
+        {
+            using var threads = RunWithRopes(world, true, 0.3, 0.05);
+            using var caller = RunWithRopes(world, true, 0.3, 0.05, false);
+            using var picked = RunWithRopes(world, true, 0.3, 0.05, null);
+            _out.WriteLine($"{world}: {threads.Physics!.StepsOnLanes}, {caller.Physics!.StepsOnLanes} and {picked.Physics!.StepsOnLanes} parts of steps on threads of their own");
+            Assert.True(threads.Physics.StepsOnLanes >= 300, "every step went to a thread");
+            Assert.Equal(0, caller.Physics.StepsOnLanes);
+            Assert.Equal(WithWires(threads), WithWires(caller));
+            Assert.Equal(WithWires(threads), WithWires(picked));
+        }
+
+        private static string WithWires(WorldRunner r) => Digest(r) + string.Join(";", r.World.Cables.SelectMany(c => r.Physics!.CablePoints(c.Id) ?? Array.Empty<Vec3>())
+            .Select(p => BitConverter.DoubleToInt64Bits(p.X) + " " + BitConverter.DoubleToInt64Bits(p.Y) + " " + BitConverter.DoubleToInt64Bits(p.Z)));
+
+        /// <summary>
+        /// [uc-serit] No part of a step reads what another writes: with the bodies and the ropes left until they are waited for, after the
+        /// slices beside them and the bodies first, the run is to the bit the one where the caller does them at once, ropes first. A wire kept
+        /// clear of a propeller's disc by where the propeller stood just then differed at every second step ("mini-drone", "su-alti-robotu"):
+        /// two runs of threads were two different runs, and passed for one only when the threads happened to keep the same pace.
+        /// </summary>
+        [Theory]
+        [InlineData("mini-drone")]
+        [InlineData("su-alti-robotu")]
+        [InlineData("line-follower")]
+        [InlineData("servo-arm")]
+        [InlineData("lights")]
+        public void NoPartOfAStepReadsWhatAnotherWrites(string world)
+        {
+            var (first, last) = AtOnceAndLast(world, 0.1);
+            Assert.True(first == last, $"{world}: another run, first at sign {first.Zip(last, (x, y) => x == y).TakeWhile(same => same).Count()} of {first.Length}");
+        }
+
+        /// <summary>The same for every ready world.</summary>
+        [Fact]
+        [Trait("Speed", "Slow")]
+        public void NoPartOfAStepReadsWhatAnotherWritesInAnyReadyWorld()
+        {
+            var apart = new List<string>();
+            foreach (string world in WorldCatalog.Names)
+            {
+                var (first, last) = AtOnceAndLast(world, 0.1);
+                _out.WriteLine($"{world}: {(first == last ? "the same" : "another run")}");
+                if (first != last) apart.Add(world);
+            }
+
+            Assert.True(apart.Count == 0, string.Join(", ", apart));
+        }
+
+        private static (string AtOnce, string Last) AtOnceAndLast(string world, double seconds)
+        {
+            string Ran(bool last)
+            {
+                var w = WorldCatalog.Build(world, PartLibrary.Default)!;
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = true, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+                r.Physics!.ForceLanes = last;
+                r.Physics.LanesLast = last;
+                r.Step(seconds);
+                return WithWires(r);
+            }
+
+            return (Ran(false), Ran(true));
+        }
+
+        /// <summary>
+        /// [uc-serit] Who looks at the bodies after every slice finds whole steps: while a recording listens, or a virtual sensor follows them,
+        /// the run is the one stepped in a row; the bodies go beside the circuit again when it is over.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhoSamplesEverySliceFindsWholeSteps(bool recording)
+        {
+            WorldRunner Made(bool beside)
+            {
+                var w = WorldCatalog.Build("servo-arm", PartLibrary.Default)!;
+                var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside });
+                r.Physics!.ForceLanes = true;
+                return r;
+            }
+
+            using var beside = Made(true);
+            using var row = Made(false);
+            var taken = new List<string>[] { new(), new() };
+            for (int k = 0; k < 2; k++)
+            {
+                var r = k == 0 ? beside : row;
+                RobotTwin.CoreSim.Analysis.Recording.LiveRecorder? recorder = recording ? new(r, 1000) : null;
+                if (!recording) r.Sensors.Add(new SensorSpec { Name = "imu", Type = "imu", Object = r.World.Objects.First(o => r.Physics!.PoseOf(o.Id) != null).Id });
+                r.Step(0.2);
+                Assert.Equal(0, r.Physics!.StepsOnLanes);
+                taken[k].Add(Digest(r));
+                if (recorder?.Finish() is { } kept)
+                    foreach (var c in kept.Channels.Channels)
+                        taken[k].Add(c.Name + " " + string.Join(" ", c.ToArray().Select(BitConverter.DoubleToInt64Bits)));
+                else r.Sensors.Remove("imu");
+            }
+
+            Assert.Equal(taken[1], taken[0]);
+            beside.Step(0.1);
+            Assert.True(beside.Physics!.StepsOnLanes >= 99, beside.Physics.StepsOnLanes + " parts of steps went to threads once nobody sampled them");
+        }
+
+        /// <summary>
+        /// [uc-serit] Whoever shares the run may ask for the next step to be held back when one has ended (the app, for a frame that wants to
+        /// look): nothing is under way then, and the run is the one that was never held.
+        /// </summary>
+        [Theory]
+        [InlineData("motor-wheel")]
+        [InlineData("servo-arm")]
+        public void AStepHeldBackIsTheSameRun(string world)
+        {
+            using var whole = RunWithRopes(world, true, 0, 0.05);
+            using var held = RunWithRopes(world, true, 0, 0.05);
+            whole.Step(0.3);
+            var random = new Random(11);
+            var p = held.Physics!;
+            bool wanted = false;
+            p.HoldBetween = () => wanted;
+            long slices = (long)Math.Round(0.3 / held.Slice), done = 0;
+            int found = 0, pieces = 0;
+            while (done < slices)
+            {
+                wanted = random.Next(3) != 0;
+                double covered = held.Step((slices - done) * held.Slice, () => p.StepOwed || (!wanted && random.Next(5) == 0), settle: false);
+                done += (long)Math.Round(covered / held.Slice);
+                pieces++;
+                if (!p.StepOwed) continue;
+                found++;
+                Assert.False(p.BodiesRunning, "nothing is under way between two steps");
+            }
+
+            held.Settle();
+            _out.WriteLine($"{world}: {pieces} pieces, {found} of them ended between two steps");
+            Assert.True(found > 50, $"{found} steps held back");
+            Assert.Equal(whole.Physics!.Times.Steps, p.Times.Steps);
+            Assert.Equal(Digest(whole), Digest(held));
+        }
+
+        /// <summary>[uc-serit] The poses asked for while a step is under way are published by whoever ends it, as that step's: nobody waited for them.</summary>
+        [Fact]
+        public void PosesAskedForDuringAStepArePublishedAsItEnds()
+        {
+            using var r = RunWithRopes("servo-arm", true, 0.1, 0.05);
+            var p = r.Physics!;
+            var frame = new WorldFrame();
+            for (int i = 0; i < 40 && !p.BodiesRunning; i++) r.Step(r.Slice, null, settle: false);
+            Assert.True(p.BodiesRunning, "a step is under way");
+            while (p.TakeFrame(frame)) { }
+            p.PublishWhenWhole(r.Time);
+            Assert.False(p.TakeFrame(frame), "not before the step has ended");
+            p.Finish();
+            Assert.True(p.TakeFrame(frame));
+            Assert.Equal(r.Time, frame.Time);
+        }
+
+        /// <summary>
+        /// [uc-serit] A lead screw's stepper motor beside the circuit, stepped 200 times a second: its rotor rings near 300 Hz in the magnets'
+        /// field, and its angle given to the windings a millisecond late pumped that until it lost its steps (the carriage of the example
+        /// ended 13 to 42 mm away). Given where it is by then, it keeps them: 8 mm a turn, as in a row.
+        /// </summary>
+        [Fact]
+        public void AStepperBesideTheCircuitKeepsItsSteps()
+        {
+            (double Rise, double Steps) Lift(bool beside)
+            {
+                var w = StepperWorldTests.ZAxis();
+                DriveAssembly.Assemble(w);
+                using var r = new WorldRunner(WorldDocument.FromJson(w.ToJson()), new RunnerOptions { Firmware = false, SideBySide = beside });
+                string plate = w.Objects.Single(o => o.Name == "Taşıyıcı").Id;
+                double z0 = r.Physics!.Scene.Bodies.Single(b => b.Id == plate).Position.Z;
+                for (int i = 0; i < 16; i++) r.Step(0.05);
+                return (r.Physics.Scene.Bodies.Single(b => b.Id == plate).Position.Z - z0,
+                    r.Circuit!.Compiled.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single().FullSteps);
+            }
+
+            var row = Lift(false);
+            var beside = Lift(true);
+            _out.WriteLine($"in a row {row.Steps:F2} steps and {row.Rise * 1e3:F3} mm, beside the circuit {beside.Steps:F2} steps and {beside.Rise * 1e3:F3} mm");
+            Assert.InRange(Math.Abs(row.Rise), 5.5e-3, 6.6e-3);
+            Assert.InRange(Math.Abs(row.Rise - beside.Rise), 0, 5e-5);
         }
 
         /// <summary>
@@ -133,6 +326,84 @@ namespace RobotTwin.CoreSim.Tests
                 apart = Math.Max(apart, x.Points.Zip(y.Points, (p, q) => (p - q).Length).Max());
             _out.WriteLine($"{world}: {ropes} wires, {a.Physics.RopeStepsAhead} steps ahead; a wire's bit at most {apart * 1e6:F1} µm from where it lies in a row");
             Assert.True(apart < 1e-4, $"wires {apart} m apart");
+        }
+
+        /// <summary>
+        /// [uc-serit] Bodies, ropes and circuit at once: the ropes move against the bodies as they will stand at the step's end. A
+        /// car driving with its wires is the same to the bit over two runs, and its wires lie against its parts where they lie in a
+        /// row to a tenth of a millimetre (the car itself is a hair elsewhere: its motors hear of their load a step later).
+        /// </summary>
+        [Fact]
+        public void ACarsWiresGoWithItWhileItsBodiesAreStepped()
+        {
+            string Ropes(WorldRunner r) => Digest(r) + string.Join(";", r.Physics!.Ropes.SelectMany(x => x.Points).Select(p =>
+                BitConverter.DoubleToInt64Bits(p.X) + " " + BitConverter.DoubleToInt64Bits(p.Y) + " " + BitConverter.DoubleToInt64Bits(p.Z)));
+
+            // each wire's bits from where its own first end is, turned with the part that end is on
+            static double[] Lie(WorldRunner r) => r.Physics!.Ropes.SelectMany(x => x.Points.Select(p =>
+                x.A.Body is { } b ? (p - b.Position).Length : p.Length)).ToArray();
+
+            using var a = RunWithRopes("line-follower", true, 0.6, 0.05);
+            using var b = RunWithRopes("line-follower", true, 0.6, 0.05);
+            using var row = RunWithRopes("line-follower", false, 0.6, 0.05);
+            Assert.True(a.Physics!.RopeStepsBesideBodies > 500, $"beside the bodies ({a.Physics.RopeStepsBesideBodies}, {a.Physics.RopeStepsAfterBodies} after them)");
+            Assert.Equal(0, row.Physics!.RopeStepsBesideBodies);
+            Assert.Equal(Ropes(a), Ropes(b));
+            double apart = Lie(a).Zip(Lie(row), (x, y) => Math.Abs(x - y)).Max();
+            _out.WriteLine($"{a.Physics.Ropes.Count()} wires, {a.Physics.RopeStepsBesideBodies} steps of a wire beside the bodies, {a.Physics.RopeStepsAfterBodies} after them; a wire's bit at most {apart * 1e6:F1} µm nearer or further from its part than in a row");
+            Assert.True(apart < 1e-4, $"wires {apart} m apart");
+        }
+
+        /// <summary>
+        /// [uc-serit] Parts lighter than the wires they hang on, bodies, ropes and circuit at once: LEDs and resistors of 0.2 g
+        /// (as they are) and all of them at 0.05 g or 1 g. Beside the bodies a wire's push comes two steps after its part's
+        /// answer, and the two threw each other metres up; such a part's wires go after the bodies, and it lies as still as in a row.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(0.05)]
+        [InlineData(1)]
+        public void LightPartsOnWiresLieStillWithTheBodiesSteppedBeside(double grams)
+        {
+            (double High, double Fast, WorldPhysics Physics) Lie(bool beside)
+            {
+                var w = WorldCatalog.Build("lights", PartLibrary.Default)!;
+                if (grams > 0)
+                    foreach (var o in w.Objects.Where(o => (o.PartId ?? "").StartsWith("led", StringComparison.Ordinal) || (o.PartId ?? "").StartsWith("res", StringComparison.Ordinal))) o.MassKg = grams * 1e-3;
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+                double high = 0, fast = 0;
+                for (int i = 0; i < 40; i++)
+                {
+                    r.Step(0.05);
+                    foreach (var b in r.Physics!.Scene.Bodies)
+                    {
+                        high = Math.Max(high, b.Position.Z);
+                        if (i >= 30) fast = Math.Max(fast, b.Velocity.Length);
+                    }
+                }
+
+                return (high, fast, r.Physics!);
+            }
+
+            var (high, fast, beside) = Lie(true);
+            var (rowHigh, rowFast, _) = Lie(false);
+            _out.WriteLine($"{(grams > 0 ? grams + " g" : "as they are")}: at most {high * 1e3:F1} mm up and {fast * 1e3:F2} mm/s in the last half second ({rowHigh * 1e3:F1} mm, {rowFast * 1e3:F2} mm/s in a row); {beside.RopeStepsBesideBodies} steps of a wire beside, {beside.RopeStepsAfterBodies} after");
+            Assert.True(beside.RopeStepsAfterBodies > 0, "their wires wait for them");
+            Assert.InRange(high, 0, rowHigh + 0.005);
+            Assert.InRange(fast, 0, Math.Max(0.01, 2 * rowFast));
+        }
+
+        /// <summary>[uc-serit] Where the ground gives way under the parts its shape is the bodies' step's to change: the ropes come after it, as before.</summary>
+        [Fact]
+        public void OnLooseGroundTheRopesComeAfterTheBodies()
+        {
+            var w = WorldCatalog.Build("line-follower", PartLibrary.Default)!;
+            w.Terrain = WorldCatalog.Build("toprak-alani", PartLibrary.Default)!.Terrain;
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = true, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            r.Step(0.05);
+            Assert.NotNull(r.Physics!.TerrainRun);
+            Assert.Equal(0, r.Physics.RopeStepsBesideBodies);
+            Assert.True(r.Physics.RopeStepsAhead > 0);
         }
 
         /// <summary>
@@ -250,17 +521,21 @@ namespace RobotTwin.CoreSim.Tests
         /// lies as it lies in the part as it stands: on a robot that drives, the frames' wires went a step's way off their
         /// parts, each frame by another share.
         /// </summary>
-        [Fact]
-        public void APublishedWireGoesWithItsPartAsThatIsDrawn()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APublishedWireGoesWithItsPartAsThatIsDrawn(bool beside)
         {
             var w = WorldCatalog.Build("line-follower", PartLibrary.Default)!;
-            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true, SideBySide = beside }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
             var p = r.Physics!;
             // the robot shoved along its floor, and a call that ends part of the way through a step of the bodies
             foreach (var body in p.Scene.Bodies)
                 if (!body.IsStatic) body.Velocity += new Vec3(0.8, 0.3, 0);
             for (int i = 0; i < 40; i++) p.Advance(0.0013, null);
-            p.PublishRender(0.05);
+            Assert.Equal(beside, p.BodiesRunning);
+            p.PublishWhenWhole(0.05);   // at once, or by whoever ends the step under way
+            p.Finish();
             var state = new WorldFrame();
             Assert.True(p.TakeFrame(state));
             int moving = 0;

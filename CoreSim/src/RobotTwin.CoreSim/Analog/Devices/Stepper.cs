@@ -108,6 +108,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _wDot = 0;
         }
 
+        /// <summary>
+        /// [uc-serit] The same from a rotor that stood there <paramref name="ahead"/> seconds before the circuit's present (it was stepped
+        /// beside the circuit): it is taken on at its speed, and the torque is the one its windings make there. Given as it was,
+        /// the magnets' spring (near 300 Hz) answered a step late, which pumps it: a lead screw's motor lost its steps.
+        /// </summary>
+        public void Drive(double angle, double speed, double ahead)
+        {
+            Drive(angle + speed * ahead, speed);
+            double e = RotorTeeth * Angle;
+            _sin = Math.Sin(e);
+            _cos = Math.Cos(e);
+            Torque = TorqueConstant * (-_ia * _sin + _ib * _cos);
+        }
+
         /// <summary>The magnets' pull at an angle with no current (N·m): toward the nearest of 4N rest positions.</summary>
         public double DetentAt(double angle) => -DetentTorque * Math.Sin(4 * RotorTeeth * angle);
 

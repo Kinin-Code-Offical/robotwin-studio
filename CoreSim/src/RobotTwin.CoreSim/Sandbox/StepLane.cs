@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+
+namespace RobotTwin.CoreSim.Sandbox
+{
+    /// <summary>
+    /// [uc-serit] A thread of its own for a part of the step that runs beside the caller (the bodies, the ropes): a thousand jobs of
+    /// half a millisecond a second. It stays awake between them: taken from the thread pool, such short jobs were put on a hybrid
+    /// processor's efficiency cores nine times in ten (a third dearer), and each waited to be woken. Lanes are lent
+    /// (<see cref="Take"/>, <see cref="Wait"/> gives back) and end by themselves when nobody has asked for a while.
+    /// A thread that stays awake is only of use while cores are to spare: with many worlds in one process (a server's sessions, an
+    /// experiment's runs) no more than <see cref="Most"/> are out at a time, and whoever finds none <see cref="Free"/> does the part itself.
+    /// </summary>
+    internal sealed class StepLane
+    {
+        private static readonly Stack<StepLane> Idle = new Stack<StepLane>();
+        private static readonly long SpinTicks = Stopwatch.Frequency / 500;   // 2 ms, as the work teams' threads
+
+        /// <summary>The most out at a time: three for one world (the bodies, the ropes and those after the bodies), a quarter of the processors on a large computer.</summary>
+        private static readonly int Most = Math.Max(3, Environment.ProcessorCount / 4);
+
+        private static int _lent;
+
+        /// <summary>Whether another may be asked for.</summary>
+        public static bool Free => Volatile.Read(ref _lent) < Most;
+
+        private readonly object _sleep = new object();
+        private Action? _job;
+        private ExceptionDispatchInfo? _error;
+        private volatile bool _under;   // a job is under way (or waits to be begun)
+        private bool _live;             // under _sleep: its thread runs
+        private bool _kept;             // no thread has the job: whoever waits for it does it
+        private Thread? _thread;
+        private ThreadPriority _priority;
+
+        /// <summary>Runs <paramref name="job"/> on a lane; <see cref="Wait"/> must follow, once.</summary>
+        public static StepLane Take(Action job)
+        {
+            Interlocked.Increment(ref _lent);
+            StepLane? lane = null;
+            lock (Idle)
+                if (Idle.Count > 0) lane = Idle.Pop();
+            lane ??= new StepLane();
+            lane.Begin(job);
+            return lane;
+        }
+
+        /// <summary>
+        /// The same with the job left until it is waited for and done there: as late as a lane can ever be. What a job reads of what goes on
+        /// beside it then shows at every run (the tests').
+        /// </summary>
+        public static StepLane Keep(Action job)
+        {
+            Interlocked.Increment(ref _lent);
+            return new StepLane { _job = job, _under = true, _kept = true };
+        }
+
+        private void Begin(Action job)
+        {
+            _error = null;
+            _job = job;
+            var priority = Thread.CurrentThread.Priority;   // as urgent as the run it works for, no more
+            _under = true;
+            lock (_sleep)
+            {
+                bool other = priority != _priority;
+                _priority = priority;
+                if (_live)
+                {
+                    if (other) _thread!.Priority = priority;   // (it does not end while this is held)
+                    Monitor.Pulse(_sleep);
+                    return;
+                }
+
+                _live = true;
+            }
+
+            _thread = new Thread(Loop) { IsBackground = true, Name = "RobotWin step lane", Priority = priority };
+            _thread.Start();
+        }
+
+        /// <summary>Whether the job has ended.</summary>
+        public bool Done => !_under;
+
+        /// <summary>Waits for the job, without giving the lane back.</summary>
+        public void Join()
+        {
+            if (_kept)
+            {
+                _kept = false;
+                Do();
+                return;
+            }
+
+            for (int turns = 1; _under; turns++)   // (a step ends within a millisecond or so: never sleeps)
+            {
+                Thread.SpinWait(20);
+                if (turns % 64 == 0) Thread.Yield();
+            }
+        }
+
+        /// <summary>Waits for the job, gives the lane back and throws what the job threw.</summary>
+        public void Wait()
+        {
+            Join();
+            var error = _error;
+            _error = null;
+            _job = null;
+            lock (Idle) Idle.Push(this);
+            Interlocked.Decrement(ref _lent);
+            error?.Throw();
+        }
+
+        private void Loop()
+        {
+            Host.FastCores.Prefer();
+            while (true)
+            {
+                long since = Stopwatch.GetTimestamp();
+                int turns = 0;
+                while (!_under)
+                {
+                    if (Stopwatch.GetTimestamp() - since < SpinTicks)
+                    {
+                        Thread.SpinWait(20);
+                        if (++turns % 64 == 0) Thread.Yield();
+                        continue;
+                    }
+
+                    lock (_sleep)
+                    {
+                        if (_under) break;
+                        if (Monitor.Wait(_sleep, 5000) || _under) continue;
+                        _live = false;   // nobody has asked for five seconds
+                        _thread = null;
+                        return;
+                    }
+                }
+
+                Do();
+            }
+        }
+
+        private void Do()
+        {
+            try
+            {
+                _job!();
+            }
+            catch (Exception ex)
+            {
+                _error = ExceptionDispatchInfo.Capture(ex);
+            }
+
+            _under = false;
+        }
+    }
+}

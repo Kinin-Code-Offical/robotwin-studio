@@ -482,8 +482,10 @@ namespace RobotTwin.CoreSim.Automation
             "WorldRunner._cableLooks", "WorldRunner._laid", "WorldRunner._pinPlaces", "WorldRunner._screens", "WorldRunner._pieces",   // [geri-donus-dosya] the pictures' shapes
             "CollisionShape._planeSpans", "CollisionShape._sideBySide", "ApproximateGeometry._boardPins", "WorldSensing._bodies",   // [ayni-ozet] worked out when first asked for, by the run or by a picture
             "LightUnit.Axis", "LightUnit.Position",   // where a light stands now, set before each look
+            "SceneBody.Seen", "PhysicsScene.SeenTime",   // [uc-serit] what the ropes see of the bodies, taken again before each look
             "PlateSheet._whole", "PlateSheet._arm", "PlateSheet._inertia", "PlateSheet._inverse",   // a sheet as one body, gathered from its pieces before each use
-            "WorldPhysics._steamBeside", "WorldPhysics._steamWork", "WorldPhysics._ropesAheadTicks", "WorldPhysics._bodiesTicks",
+            "WorldPhysics._steamBeside", "WorldPhysics._steamWork", "WorldPhysics._ropesAheadTicks", "WorldPhysics._ropesBeside", "WorldPhysics._publishDue", "WorldPhysics._bodiesWork", "WorldPhysics._ropesWork", "WorldPhysics._lateWork", "WorldPhysics._meanwhile",
+            "WorldPhysics._bodiesApart", "WorldPhysics._ropesApart", "WorldPhysics._lateApart", "WorldPhysics._handedOver", "WorldPhysics.StepsOnLanes", "WorldPhysics._besideTicks", "WorldPhysics._lateTicks", "WorldPhysics._ropesAfter", "WorldPhysics._bodiesTicks", "WorldPhysics.BodiesTicksByProcessor",
             "AnalogSimulator._costInTurn", "AnalogSimulator._costSideBySide", "AnalogSimulator._measured", "AnalogSimulator._measuredCalls", "AnalogSimulator._measuringSideBySide",
         };
 

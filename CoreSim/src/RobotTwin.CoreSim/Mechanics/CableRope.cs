@@ -35,6 +35,11 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 World => Body != null ? Body.ToWorld(Local) : Local;
 
         public Vec3 ExitWorld => Body != null ? Body.Orientation.Rotate(Exit) : Exit;
+
+        /// <summary>[uc-serit] <see cref="World"/> and <see cref="ExitWorld"/> by the view the ropes have of the bodies.</summary>
+        internal Vec3 Seen => Body != null ? Body.SeenPoint(Local) : Local;
+
+        internal Vec3 SeenExit => Body != null ? Body.Seen.Orientation.Rotate(Exit) : Exit;
     }
 
     /// <summary>
@@ -156,7 +161,15 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Largest penetration of a particle into a body or the floor after the last step (m).</summary>
-        public double MaxPenetration => _scene == null ? 0 : Penetration(_scene);
+        public double MaxPenetration
+        {
+            get
+            {
+                if (_scene == null) return 0;
+                _scene.SeeBodies();
+                return Penetration(_scene);
+            }
+        }
 
         /// <summary>True while the cable lies still and nothing near it moves (it is then not stepped).</summary>
         public bool Resting => _asleep;
@@ -205,9 +218,44 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)> _forces = new List<(SceneBody Body, Vec3 Force, Vec3 At, Vec3 Torque)>();
         private readonly List<(RopeEnd End, double Force, bool Broke)> _releases = new List<(RopeEnd End, double Force, bool Broke)>();
 
+        /// <summary>
+        /// [uc-serit] What the wire's copper sets for the solver (<see cref="Stretch"/>). It waits with the forces while <see cref="Deferred"/>:
+        /// the solver reads the tether within its step, which may be under way on another thread.
+        /// </summary>
+        private struct Pulled
+        {
+            public bool Waits, Enabled;
+            public double Length, Stiffness, MaxForce, GuideLength;
+            public Vec3? GuideA, GuideB;
+        }
+
+        private Pulled _pulled;
+
+        private void SetTether(in Pulled set)
+        {
+            if (Tether is not { } t) return;
+            if (Deferred)
+            {
+                _pulled = set;
+                _pulled.Waits = true;
+                return;
+            }
+
+            t.Enabled = set.Enabled;
+            if (!set.Enabled) return;
+            t.Length = set.Length;
+            t.Stiffness = set.Stiffness;
+            t.MaxForce = set.MaxForce;
+            t.GuideA = set.GuideA;
+            t.GuideB = set.GuideB;
+            t.GuideLength = set.GuideLength;
+        }
+
         /// <summary>[perf] Hands the scene what waited while <see cref="Deferred"/>: the forces, then the plugs that came out.</summary>
         internal void Flush()
         {
+            if (_pulled.Waits) SetTether(_pulled);
+            _pulled = default;
             foreach (var (body, force, at, torque) in _forces) Give(body, force, at, torque);
             _forces.Clear();
             foreach (var (end, force, broke) in _releases)
@@ -219,8 +267,28 @@ namespace RobotTwin.CoreSim.Mechanics
             _releases.Clear();
         }
 
+        private readonly List<(SceneBody Body, Vec3 At)> _pushed = new List<(SceneBody Body, Vec3 At)>();   // whom it pushed in its last step
+
+        /// <summary>
+        /// [uc-serit] The largest share of the wire's own give a part it is plugged into, or pushed in its last step, has: by how much
+        /// the part's answer to the wire's push asks the wire to push again. In a row the answer reaches the wire a step late and
+        /// dies out below one; with the bodies stepped at the same time it comes later still (a' = -μ(2a - a₋₁), two steps on), and
+        /// grows from 0.42 up.
+        /// </summary>
+        internal double AnswerOf(PhysicsScene scene)
+        {
+            double piece = LinearDensity * SegmentLength, most = 0;
+            foreach (var end in new[] { A, B })
+                if (end.Attached && end.Body is { } b) most = Math.Max(most, scene.GiveOf(b, end.World + end.ExitWorld.Normalized() * SegmentLength) * Math.Max(1, b.WirePlugs));
+            foreach (var (b, at) in _pushed) most = Math.Max(most, scene.GiveOf(b, at));
+            return most * piece;
+        }
+
         private void Push(SceneBody body, Vec3 force, Vec3 at, Vec3 torque = default)
         {
+            bool known = false;
+            for (int i = _pushed.Count - 1; i >= 0 && !known; i--) known = ReferenceEquals(_pushed[i].Body, body);
+            if (!known) _pushed.Add((body, at));
             if (Deferred) _forces.Add((body, force, at, torque));
             else Give(body, force, at, torque);
         }
@@ -258,6 +326,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void Lay(IReadOnlyList<Vec3>? previous)
         {
+            SeeEnds();
             int count = Segments + 1;
             if (previous != null && previous.Count >= 2)
             {
@@ -283,6 +352,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void LayAlong(IReadOnlyList<Vec3> path)
         {
+            SeeEnds();
             Pin();
             int count = Segments + 1;
             var pts = new List<Vec3>(path.Count + 2) { _x[1] };
@@ -311,6 +381,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public List<(SceneBody Body, double Inside)> Crossings(PhysicsScene scene)
         {
+            scene.SeeBodies();
             Gather(scene, 0);
             var found = new Dictionary<SceneBody, double>();
             for (int k = 0; k < Segments; k++)
@@ -323,8 +394,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (AtPlug(b, k) || AtPlug(b, k + 1)) continue;
                     var shape = b.WireShape!;
-                    var lp = b.Orientation.InverseRotate(p - b.Position);
-                    var lq = b.Orientation.InverseRotate(q - b.Position);
+                    var lp = b.Seen.Orientation.InverseRotate(p - b.Seen.Position);
+                    var lq = b.Seen.Orientation.InverseRotate(q - b.Seen.Position);
                     if (PieceAtPassage(b, k, lp, lq)) continue;   // [gecit] at its opening in the part: no crossing
                     var dir = (lq - lp) / len;
                     if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out _)) continue;
@@ -342,8 +413,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private void LayBow(Vec3 bow)
         {
             int count = Segments + 1;
-            var a = A.World + A.ExitWorld * SegmentLength;
-            var b = B.World + B.ExitWorld * SegmentLength;
+            var a = A.Seen + A.SeenExit * SegmentLength;
+            var b = B.Seen + B.SeenExit * SegmentLength;
             double span = (b - a).Length;
             double extra = Math.Max(0, Length - 2 * SegmentLength - span);
             // Parabolic arch whose arc length takes up the slack: s ≈ L + 8/3·d²/L.
@@ -366,7 +437,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void LayClear(PhysicsScene scene)
         {
-            var along = B.World - A.World;
+            SeeEnds();
+            scene.SeeBodies();
+            var along = B.Seen - A.Seen;
             var side = along.Cross(Vec3.UnitZ);
             side = side.Length > 1e-9 ? side.Normalized() : Vec3.UnitX;
             Vec3 best = Vec3.UnitZ;
@@ -399,7 +472,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (Ignored(b, i)) continue;
                     var shape = b.WireShape!;
-                    var local = b.Orientation.InverseRotate(x - b.Position);
+                    var local = b.Seen.Orientation.InverseRotate(x - b.Seen.Position);
                     if (local.LengthSquared > (shape.BoundingRadius + Radius) * (shape.BoundingRadius + Radius)) continue;
                     if (b.SignedDistanceSolid(shape, local, Radius, out double d, out _) && d < Radius) sum += Radius - d;
                 }
@@ -408,19 +481,26 @@ namespace RobotTwin.CoreSim.Mechanics
             return sum;
         }
 
+        /// <summary>The two parts it is plugged into, as they stand (they may not be in a scene yet).</summary>
+        private void SeeEnds()
+        {
+            A.Body?.See(0);
+            B.Body?.See(0);
+        }
+
         private void Pin()
         {
             int last = Segments;
             if (A.Attached)
             {
-                _x[0] = A.World;
-                if (_pinned > 1) _x[1] = A.World + A.ExitWorld.Normalized() * SegmentLength;
+                _x[0] = A.Seen;
+                if (_pinned > 1) _x[1] = A.Seen + A.SeenExit.Normalized() * SegmentLength;
             }
 
             if (B.Attached)
             {
-                _x[last] = B.World;
-                if (_pinned > 1) _x[last - 1] = B.World + B.ExitWorld.Normalized() * SegmentLength;
+                _x[last] = B.Seen;
+                if (_pinned > 1) _x[last - 1] = B.Seen + B.SeenExit.Normalized() * SegmentLength;
             }
         }
 
@@ -437,8 +517,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// With <paramref name="couple"/> the plug tension is applied to the bodies (call before
         /// <see cref="PhysicsScene.Step"/>) and plugs pull out above <see cref="PullOutForce"/>.
         /// </summary>
-
         public void Step(PhysicsScene scene, double dt, bool couple)
+        {
+            scene.SeeBodies();
+            StepSeen(scene, dt, couple);
+        }
+
+        /// <summary>[uc-serit] <see cref="Step"/> against the bodies as the scene last showed them (<see cref="PhysicsScene.SeeBodies"/>).</summary>
+        internal void StepSeen(PhysicsScene scene, double dt, bool couple)
         {
             if (dt <= 0) return;
             _scene = scene;
@@ -473,6 +559,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
+            _pushed.Clear();
             var carriedFrom = Momentum;
             if (couple && Carried(scene, dt))
             {
@@ -483,7 +570,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var push = Momentum - carriedFrom - weight;
                 Book.Gravity += weight;
                 Book.Carried += push;
-                if (A.Body != null && !A.Body.IsStatic) HandOver(push, Momentum - carriedFrom, dt, A.World);
+                if (A.Body != null && !A.Body.IsStatic) HandOver(push, Momentum - carriedFrom, dt, A.Seen);
 
                 return;
             }
@@ -509,8 +596,8 @@ namespace RobotTwin.CoreSim.Mechanics
             // 12 m/s). The air's drag is separate and real: a cylinder across the flow (Cd ≈ 1.2) against the wind,
             // or against the air carried inside a closed fuselage when both plugs sit in it.
             var frame = InternalTo != null && A.Attached ? A.Body : null;
-            var vA = A.Attached && A.Body != null ? A.Body.PointVelocity(A.World) : Vec3.Zero;
-            var vB = B.Attached && B.Body != null ? B.Body.PointVelocity(B.World) : Vec3.Zero;
+            var vA = A.Attached && A.Body != null ? A.Body.SeenVelocityAt(A.Seen) : Vec3.Zero;
+            var vB = B.Attached && B.Body != null ? B.Body.SeenVelocityAt(B.Seen) : Vec3.Zero;
             double kAir = LinearDensity > 0 ? 0.5 * scene.AirDensity * 1.2 * (2 * Radius) / LinearDensity : 0;
             for (int s = 0; s < subs; s++)
             {
@@ -525,7 +612,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     var v1 = v;
                     v = u + (v - u) * keep;
                     var v2 = v;
-                    var air = frame != null ? frame.PointVelocity(_x[i]) : scene.Wind;
+                    var air = frame != null ? frame.SeenVelocityAt(_x[i]) : scene.Wind;
                     var rel = v - air;
                     double rl = rel.Length;
                     if (rl > 1e-9 && kAir > 0) v = air + rel / (1 + kAir * rl * h);
@@ -795,7 +882,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (t == null) return false;
             if (Broken || !A.Attached || !B.Attached)
             {
-                t.Enabled = false;
+                SetTether(default);
                 Pull = 0;
                 return false;
             }
@@ -814,13 +901,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (gives) Pull = hold;
             _rest = SegmentLength * (1 + PlasticStrain);
-            t.Length = Length * (1 + CurlStrain + PlasticStrain);
-            t.Stiffness = CopperStiffness / Length;
-            t.MaxForce = Math.Max(0, Math.Min(FlowForce(PlasticStrain), hold) - CurlForce);
-            t.GuideA = way.GuideA;
-            t.GuideB = way.GuideB;
-            t.GuideLength = way.Between;
-            t.Enabled = true;
+            SetTether(new Pulled
+            {
+                Enabled = true,
+                Length = Length * (1 + CurlStrain + PlasticStrain),
+                Stiffness = CopperStiffness / Length,
+                MaxForce = Math.Max(0, Math.Min(FlowForce(PlasticStrain), hold) - CurlForce),
+                GuideA = way.GuideA,
+                GuideB = way.GuideB,
+                GuideLength = way.Between,
+            });
             return gives;
         }
 
@@ -832,8 +922,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private (double Length, Vec3? GuideA, Vec3? GuideB, double Between) TautWay()
         {
-            var a = A.World;
-            var b = B.World;
+            var a = A.Seen;
+            var b = B.Seen;
             double straight = (b - a).Length;
             if (_near.Count == 0) return (straight, null, null, 0);
             double path = 0;
@@ -866,10 +956,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Ignored(body, i)) continue;
                 var shape = body.WireShape;
                 if (shape == null) continue;
-                var local = body.Orientation.InverseRotate(_x[i] - body.Position);
+                var local = body.Seen.Orientation.InverseRotate(_x[i] - body.Seen.Position);
                 if (local.LengthSquared > (shape.BoundingRadius + reach) * (shape.BoundingRadius + reach)) continue;
                 if (!body.SignedDistanceSolid(shape, local, reach, out double d, out var nl) || d > reach) continue;
-                if (k.Dot(body.Orientation.Rotate(nl)) < -0.3 * kl) return true;   // out of the part, against the bend
+                if (k.Dot(body.Seen.Orientation.Rotate(nl)) < -0.3 * kl) return true;   // out of the part, against the bend
             }
 
             return false;
@@ -879,7 +969,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Snap(RopeEnd end, double force)
         {
             Broken = true;
-            if (Tether != null) Tether.Enabled = false;
+            SetTether(default);
             end.Attached = false;
             end.Tension = 0;
             if (Deferred) _releases.Add((end, force, true));
@@ -949,14 +1039,14 @@ namespace RobotTwin.CoreSim.Mechanics
             // not asked: its body's speed of two seconds ago, taken over one step, read as a thousand g on waking), and smoothed
             // over 20 ms. A jolt of one step (a wheel over a seam, the solver's own noise at rest: 0.15 g is 1.5 mm/s in a
             // millisecond) leaves a wire a millimetre a second and let it go all the same, to be stepped until it lay still again.
-            double since = _frameSeen ? scene.Time - _frameAt : 0;
+            double since = _frameSeen ? scene.SeenTime - _frameAt : 0;
             if (!(since > 0)) since = dt;
-            var acc = _frameSeen ? (frame.Velocity - _frameV) / since : Vec3.Zero;
+            var acc = _frameSeen ? (frame.Seen.Velocity - _frameV) / since : Vec3.Zero;
             _frameAcc += (acc - _frameAcc) * (1 - Math.Exp(-since / FrameSmoothing));
-            _frameV = frame.Velocity;
-            _frameAt = scene.Time;
+            _frameV = frame.Seen.Velocity;
+            _frameAt = scene.SeenTime;
             _frameSeen = true;
-            _gLocal = frame.Orientation.InverseRotate(scene.Gravity - _frameAcc);
+            _gLocal = frame.Seen.Orientation.InverseRotate(scene.Gravity - _frameAcc);
             if (!_carry) return false;
             // [kaldirac] Let go when the change of the gravity it feels would swing it by more than SwingAllowed: a hanging wire
             // turns about the line through its two ends, so its deepest bit moves by its depth times the change. A flat 15 % of
@@ -974,15 +1064,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 return false;
             }
 
-            var turn = frame.Orientation * _carryQ.Conjugate;
+            var turn = frame.Seen.Orientation * _carryQ.Conjugate;
             for (int i = 0; i < _x.Length; i++)
             {
-                _x[i] = frame.Position + turn.Rotate(_x[i] - _carryX);
-                _v[i] = frame.PointVelocity(_x[i]);
+                _x[i] = frame.Seen.Position + turn.Rotate(_x[i] - _carryX);
+                _v[i] = frame.SeenVelocityAt(_x[i]);
             }
 
-            _carryX = frame.Position;
-            _carryQ = frame.Orientation;
+            _carryX = frame.Seen.Position;
+            _carryQ = frame.Seen.Orientation;
             Pin();
             NotePoses();
             return true;
@@ -997,7 +1087,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _x.Length; i++)
             {
                 if (IsPinned(i)) continue;
-                vmax = Math.Max(vmax, (_v[i] - frame.PointVelocity(_x[i])).LengthSquared);
+                vmax = Math.Max(vmax, (_v[i] - frame.SeenVelocityAt(_x[i])).LengthSquared);
             }
 
             _relStill = vmax < 1e-4 ? _relStill + dt : 0;   // under 1 cm/s
@@ -1016,8 +1106,8 @@ namespace RobotTwin.CoreSim.Mechanics
             _carry = true;
             _gRest = _gLocal;
             NoteTried(frame);
-            _carryX = frame.Position;
-            _carryQ = frame.Orientation;
+            _carryX = frame.Seen.Position;
+            _carryQ = frame.Seen.Orientation;
             // [kaldirac] how deep it hangs: its farthest bit from the line through its two ends
             var from = _x[0];
             var line = _x[_x.Length - 1] - from;
@@ -1084,13 +1174,13 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             bool same = ReferenceEquals(_triedIn, InternalTo) && _seat.Length == _x.Length && _tried.Count > 0;
             for (int i = 0; same && i < _x.Length; i++)
-                same = (frame.Orientation.InverseRotate(_x[i] - frame.Position) - _seat[i]).LengthSquared <= 0.25 * SwingAllowed * SwingAllowed;
+                same = (frame.Seen.Orientation.InverseRotate(_x[i] - frame.Seen.Position) - _seat[i]).LengthSquared <= 0.25 * SwingAllowed * SwingAllowed;
             if (!same)
             {
                 _tried.Clear();
                 _triedIn = InternalTo;
                 if (_seat.Length != _x.Length) _seat = new Vec3[_x.Length];
-                for (int i = 0; i < _x.Length; i++) _seat[i] = frame.Orientation.InverseRotate(_x[i] - frame.Position);
+                for (int i = 0; i < _x.Length; i++) _seat[i] = frame.Seen.Orientation.InverseRotate(_x[i] - frame.Seen.Position);
             }
 
             if (_tried.Count < TriedMost)
@@ -1148,17 +1238,17 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // [kablo-tasima] a part held still on the frame this step (a shut door, the bonnet) moves with it: the wires lying
                 // against it inside a car were stepped all the time, a third of the run, for doors that did not move
-                if (A.Body != null && scene.RidesWith(A.Body, b)) continue;
+                if (A.Body != null && scene.SeenTogether(A.Body, b)) continue;
                 var shape = b.WireShape!;
                 double reach = shape.BoundingRadius + clear;
                 for (int i = 0; i < _x.Length; i++)
                 {
                     var x = _x[i];
-                    if ((x - b.Position).LengthSquared > reach * reach) continue;
-                    if (!b.SignedDistanceSolid(shape, b.Orientation.InverseRotate(x - b.Position), clear, out double d, out var away) || d >= clear) continue;
+                    if ((x - b.Seen.Position).LengthSquared > reach * reach) continue;
+                    if (!b.SignedDistanceSolid(shape, b.Seen.Orientation.InverseRotate(x - b.Seen.Position), clear, out double d, out var away) || d >= clear) continue;
                     // [siper] behind a wall of the wire's own body it cannot be reached: a wheel 4 mm from the leads that lie on
                     // the inside of its arch kept them stepped for the whole drive
-                    if (d > 0 && Shielded(x, x - b.Orientation.Rotate(away) * d)) continue;
+                    if (d > 0 && Shielded(x, x - b.Seen.Orientation.Rotate(away) * d)) continue;
                     _why = WhyPart;
                     _whyBody = b;
                     _whyGap = d;
@@ -1197,11 +1287,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!InternalTo.Contains(wall)) continue;
                 var shape = wall.WireShape!;
                 // (the ray's nearest point to the wall's sphere)
-                var centre = wall.Position + wall.Orientation.Rotate(shape.LocalCentre);
+                var centre = wall.Seen.Position + wall.Seen.Orientation.Rotate(shape.LocalCentre);
                 double along = Math.Max(0, Math.Min(len, (centre - from).Dot(dir)));
                 if ((from + dir * along - centre).LengthSquared > shape.LocalRadius * shape.LocalRadius) continue;
-                var lo = wall.Orientation.InverseRotate(from - wall.Position);
-                var ld = wall.Orientation.InverseRotate(dir);
+                var lo = wall.Seen.Orientation.InverseRotate(from - wall.Seen.Position);
+                var ld = wall.Seen.Orientation.InverseRotate(dir);
                 if (wall.RaycastSolid(shape, lo, ld, len, out double t, out _) && t > 1e-6 && t < len) return true;
             }
 
@@ -1232,6 +1322,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void RelaxPart(PhysicsScene scene, int from, int count, int total, double dt = 0.002)
         {
+            scene.SeeBodies();
             if (from == 0) _relaxNext = 0;
             double damping = Damping;
             int subs = Substeps;
@@ -1245,7 +1336,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Damping = f < 0.8 ? 6 + 40 * f * f : SettleDamping;
                 // Dropped limp first (so it drapes instead of standing as a buckled arch), then stiffened.
                 _bendScale = f < 0.5 ? 0.02 : Math.Min(1, 0.02 + (f - 0.5) / 0.3);
-                Step(scene, dt, false);
+                StepSeen(scene, dt, false);
 
                 // [perf] a rope that has come to rest has nothing left to settle: limp, it goes on to the stiffening; stiff
                 // (the schedule's last fifth), it is done. Still is under 0.1 mm/s everywhere for 10 steps in a row.
@@ -1286,8 +1377,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool Sleeping(PhysicsScene scene, double dt)
         {
-            var a = A.Attached ? A.World : _x[0];
-            var b = B.Attached ? B.World : _x[Segments];
+            var a = A.Attached ? A.Seen : _x[0];
+            var b = B.Attached ? B.Seen : _x[Segments];
             bool endsStill = (a - _lastA).LengthSquared < 1e-12 && (b - _lastB).LengthSquared < 1e-12;
             _lastA = a;
             _lastB = b;
@@ -1296,7 +1387,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!body.Goes) continue;   // [hareketli-yuz]
                 double r = body.WireShape?.BoundingRadius ?? 0.05;
-                if (body.Velocity.LengthSquared > 1e-6 || body.AngularVelocity.Length * r > 1e-3)
+                if (body.Seen.Velocity.LengthSquared > 1e-6 || body.Seen.AngularVelocity.Length * r > 1e-3)
                 {
                     nearStill = false;
                     break;
@@ -1404,7 +1495,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
-            Push(end.Body, force, end.World, torque);
+            Push(end.Body, force, end.Seen, torque);
             if (a) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
@@ -1445,7 +1536,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             end.Attached = false;
             end.Tension = 0;
-            if (Tether != null) Tether.Enabled = false;   // [d20-8] nothing holds the wire to that plug any more
+            SetTether(default);   // [d20-8] nothing holds the wire to that plug any more
             if (Deferred) _releases.Add((end, force, false));
             else Unplugged?.Invoke(end, force);
         }
@@ -1484,9 +1575,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!couple || !end.Attached || b == null || b.IsStatic || b.IsKinematic || Internal) return default;
             int wires = Math.Max(1, b.WirePlugs);
             double mass = wires / b.Mass, turning = wires / Math.Max(1e-18, Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z)));
-            double arm = (end.World + end.ExitWorld.Normalized() * SegmentLength - b.Position).LengthSquared;
+            double arm = (end.Seen + end.SeenExit.Normalized() * SegmentLength - b.Seen.Position).LengthSquared;
             if ((mass + arm * turning) * LinearDensity * SegmentLength < GivesFrom) return default;
-            return new Holder { On = true, Centre = b.Position, Mass = mass, Turning = turning, Inertia = b.InverseInertiaWorld() * (double)wires };
+            return new Holder { On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires };
         }
 
         /// <summary>
@@ -1637,8 +1728,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (s == null || !s.HasSolid) continue;
                 // [perf] a mesh's BoundingRadius encloses its vertices too: a far mesh (a wing, the terrain's far side,
                 // another part) is left out like any far body instead of being tested at every node and substep.
-                double r = s.BoundingRadius + b.Velocity.Length * dt;
-                var c = b.Position;
+                double r = s.BoundingRadius + b.Seen.Velocity.Length * dt;
+                var c = b.Seen.Position;
                 if (c.X + r < lo.X || c.X - r > hi.X || c.Y + r < lo.Y || c.Y - r > hi.Y || c.Z + r < lo.Z || c.Z - r > hi.Z) continue;
                 _near.Add(b);
             }
@@ -1655,7 +1746,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var b = _near[k];
                 var shape = b.WireShape!;
-                _nearCentre[k] = b.Position + b.Orientation.Rotate(shape.LocalCentre);
+                _nearCentre[k] = b.Seen.Position + b.Seen.Orientation.Rotate(shape.LocalCentre);
                 _nearRadius[k] = shape.LocalRadius;
             }
         }
@@ -1746,10 +1837,10 @@ namespace RobotTwin.CoreSim.Mechanics
             // a bit is seen from the frame, and asked about a body, as both stood then; how far a body has moved in the frame
             // since is seen as both stand now.
             var frame = A.Attached && A.Body is { IsStatic: false } ab ? ab : null;
-            (Vec3 X, Quat Q) Then(SceneBody b) => _poses.TryGetValue(b, out var pose) && pose.Pass == _pass ? (pose.X, pose.Q) : (b.Position, b.Orientation);
+            (Vec3 X, Quat Q) Then(SceneBody b) => _poses.TryGetValue(b, out var pose) && pose.Pass == _pass ? (pose.X, pose.Q) : (b.Seen.Position, b.Seen.Orientation);
             var (fx, fq) = frame != null ? Then(frame) : (Vec3.Zero, Quat.Identity);
-            Vec3 nx = frame?.Position ?? Vec3.Zero;
-            Quat nq = frame?.Orientation ?? Quat.Identity;
+            Vec3 nx = frame?.Seen.Position ?? Vec3.Zero;
+            Quat nq = frame?.Seen.Orientation ?? Quat.Identity;
             bool same = _proofNear == n && _proofPoints == count && ReferenceEquals(_proofFrame, frame);
             for (int k = 0; same && k < n; k++) same = ReferenceEquals(_proofBody[k], _near[k]);
             double moved = 0, fastest = 0, longest = 0;
@@ -1766,7 +1857,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (same) moved = Math.Max(moved, (seen - _proofX[i]).LengthSquared);
                 if (!IsPinned(i))   // (a plugged end rides with its part and is kept no speed of its own)
                 {
-                    var rel = frame != null ? _v[i] - frame.PointVelocity(_x[i]) : _v[i];
+                    var rel = frame != null ? _v[i] - frame.SeenVelocityAt(_x[i]) : _v[i];
                     fastest = Math.Max(fastest, rel.LengthSquared);
                 }
 
@@ -1860,8 +1951,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _used[k] = double.PositiveInfinity;
                 if (!_proofFar[k]) continue;
                 var b = _near[k];
-                double shift = (nq.InverseRotate(b.Position - nx) - _proofAt[k]).Length;
-                var turned = nq.Conjugate * b.Orientation;
+                double shift = (nq.InverseRotate(b.Seen.Position - nx) - _proofAt[k]).Length;
+                var turned = nq.Conjugate * b.Seen.Orientation;
                 var was = _proofTurn[k];
                 double dot = Math.Abs(turned.W * was.W + turned.X * was.X + turned.Y * was.Y + turned.Z * was.Z);
                 double turn = 2 * Math.Sqrt(Math.Max(0, 1 - Math.Min(1, dot * dot)));   // 2·sin(θ/2), a little over
@@ -1967,7 +2058,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (_passages == null || i < 0 || i >= _x.Length) return false;
             foreach (var hole in _passages)
-                if (hole.Piece >= 0 && In(hole, hole.Body.Orientation.InverseRotate(_x[i] - hole.Body.Position))) return true;
+                if (hole.Piece >= 0 && In(hole, hole.Body.Seen.Orientation.InverseRotate(_x[i] - hole.Body.Seen.Position))) return true;
             return false;
         }
 
@@ -2030,6 +2121,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public void OpenPassages(PhysicsScene scene)
         {
+            scene.SeeBodies();
             _passages = null;
             Gather(scene, 0);
             for (int k = 0; k < Segments; k++)
@@ -2042,8 +2134,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (AtPlug(b, k) || AtPlug(b, k + 1)) continue;
                     var shape = b.WireShape!;
-                    var lp = b.Orientation.InverseRotate(p - b.Position);
-                    var lq = b.Orientation.InverseRotate(q - b.Position);
+                    var lp = b.Seen.Orientation.InverseRotate(p - b.Seen.Position);
+                    var lq = b.Seen.Orientation.InverseRotate(q - b.Seen.Position);
                     var dir = (lq - lp) / len;
                     if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out var face)) continue;
                     // (the way through is the wall's own, the face's normal taken the way the wire runs: the wire's slant there
@@ -2107,10 +2199,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 // The part gives too, by what it weighs against the wire: held as if the world held it, a washer lighter than the
                 // wire's own piece took on a push meant for something heavy and was thrown off.
                 var at = _x[i] * (1 - f) + _x[j] * f;
-                double give = RimGive + GiveUnder(body, at, body.Orientation.Rotate(off * (1 / far)));
+                double give = RimGive + GiveUnder(body, at, body.Seen.Orientation.Rotate(off * (1 / far)));
                 double dl = Math.Max(-hole.Lambda, (far - RimPlay - give * hole.Lambda) / (sum + give));
                 hole.Lambda += dl;
-                var push = body.Orientation.Rotate(off * (-dl / far));
+                var push = body.Seen.Orientation.Rotate(off * (-dl / far));
                 var moved = Vec3.Zero;
                 if (wi > 0)
                 {
@@ -2136,16 +2228,16 @@ namespace RobotTwin.CoreSim.Mechanics
         private double GiveUnder(SceneBody body, Vec3 at, Vec3 n)
         {
             if (_coupleDt <= 0 || body.IsStatic || body.IsKinematic || Inside(body)) return 0;
-            var turn = (at - body.Position).Cross(n);
-            return (1 / body.Mass + turn.Dot(body.InverseInertiaWorld() * turn)) * LinearDensity * SegmentLength;
+            var turn = (at - body.Seen.Position).Cross(n);
+            return (1 / body.Mass + turn.Dot(body.SeenInverseInertia() * turn)) * LinearDensity * SegmentLength;
         }
 
         /// <summary>[gecit] Where piece <paramref name="k"/> comes nearest an opening's middle (0…1 along it), and from the middle to there, in the part's frame.</summary>
         private double Nearest(Passage hole, int k, out Vec3 off)
         {
             var body = hole.Body;
-            var a = body.Orientation.InverseRotate(_x[k] - body.Position) - hole.At;
-            var d = body.Orientation.InverseRotate(_x[k + 1] - _x[k]);
+            var a = body.Seen.Orientation.InverseRotate(_x[k] - body.Seen.Position) - hole.At;
+            var d = body.Seen.Orientation.InverseRotate(_x[k + 1] - _x[k]);
             double f = Math.Max(0, Math.Min(1, -a.Dot(d) / Math.Max(d.LengthSquared, 1e-18)));
             off = a + d * f;
             return f;
@@ -2154,14 +2246,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[gecit] Whether the housing of one of the wire's plugs is in an opening.</summary>
         private bool PlugIn(Passage hole)
         {
-            bool There(int i) => IsPinned(i) && In(hole, hole.Body.Orientation.InverseRotate(_x[i] - hole.Body.Position));
+            bool There(int i) => IsPinned(i) && In(hole, hole.Body.Seen.Orientation.InverseRotate(_x[i] - hole.Body.Seen.Position));
             for (int n = 0; n < _pinned; n++)
                 if (There(n) || There(Segments - n)) return true;
             return false;
         }
 
         private bool Ignored(SceneBody body, int i) =>
-            AtPlug(body, i) || (_passages != null && InPassage(body, body.Orientation.InverseRotate(_x[i] - body.Position)));   // [gecit]
+            AtPlug(body, i) || (_passages != null && InPassage(body, body.Seen.Orientation.InverseRotate(_x[i] - body.Seen.Position)));   // [gecit]
 
         /// <summary>Whether bit <paramref name="i"/> is in the housing of a plug on <paramref name="body"/>.</summary>
         private bool AtPlug(SceneBody body, int i)
@@ -2276,7 +2368,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (b.Pieces == null)
             {
                 const double Ahead = 0.0003;
-                var local = b.Orientation.InverseRotate(_x[i] - b.Position);
+                var local = b.Seen.Orientation.InverseRotate(_x[i] - b.Seen.Position);
                 if (clear > 0 && (local - at).Length + Radius < clear * (1 - 1e-9)) return false;
                 bool near = FromSurface(ref _bitNear, b, b.WireShape!, i, local, Radius + Ahead, out double d, out var nl);
                 clear = near ? d : Radius + Ahead;
@@ -2313,8 +2405,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (k < 0) continue;
                 var b = t.Body;
                 int i = t.Piece, j = i + 1;
-                var la = b.Orientation.InverseRotate(_x[i] - b.Position);
-                var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                var la = b.Seen.Orientation.InverseRotate(_x[i] - b.Seen.Position);
+                var lb = b.Seen.Orientation.InverseRotate(_x[j] - b.Seen.Position);
                 if (PieceAtPassage(b, i, la, lb)) continue;
                 // (its bits first, each with the friction of what pushes it, as the contacts afterwards take them: moved out by the
                 // piece alone it had nothing left to be rubbed by there, and slid on a moving table as on ice)
@@ -2323,8 +2415,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 _touches[n] = t;
                 if (pushed)
                 {
-                    la = b.Orientation.InverseRotate(_x[i] - b.Position);
-                    lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                    la = b.Seen.Orientation.InverseRotate(_x[i] - b.Seen.Position);
+                    lb = b.Seen.Orientation.InverseRotate(_x[j] - b.Seen.Position);
                 }
 
                 if (!SegmentContact(b, t.Shape, i, j, IsPinned(i), IsPinned(j), h, la, lb, ReferenceEquals(t.Shape, b.WireShape) ? k : -1) && !pushed) continue;
@@ -2356,8 +2448,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     double half = 0.5 * (_x[j] - _x[i]).Length;
                     if (Beyond(k, mid, r + half)) continue;
                     // [perf] the segment's ends in the body's frame, once for all its pieces (again after one pushed them)
-                    var la = b.Orientation.InverseRotate(_x[i] - b.Position);
-                    var lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                    var la = b.Seen.Orientation.InverseRotate(_x[i] - b.Seen.Position);
+                    var lb = b.Seen.Orientation.InverseRotate(_x[j] - b.Seen.Position);
                     if (PieceAtPassage(b, s, la, lb)) continue;   // [gecit]
                     if (b.Pieces is { Length: > 0 } pieces)
                     {
@@ -2377,8 +2469,8 @@ namespace RobotTwin.CoreSim.Mechanics
                             if (SegmentContact(b, piece, i, j, pi, pj, h, la, lb))
                             {
                                 NoteTouch(s, b, piece);
-                                la = b.Orientation.InverseRotate(_x[i] - b.Position);
-                                lb = b.Orientation.InverseRotate(_x[j] - b.Position);
+                                la = b.Seen.Orientation.InverseRotate(_x[i] - b.Seen.Position);
+                                lb = b.Seen.Orientation.InverseRotate(_x[j] - b.Seen.Position);
                                 // pushed farther than its list allows: the pieces after this one, from where it is now
                                 var again = PiecesNear(ref _segCand, s, b, pieces, (la + lb) * 0.5, 0.5 * (lb - la).Length + r);
                                 if (!ReferenceEquals(again, reachable))
@@ -2588,14 +2680,14 @@ namespace RobotTwin.CoreSim.Mechanics
             var moved = Vec3.Zero;   // mass-weighted, as a push gives it
             if (!pi)
             {
-                var to = b.Position + b.Orientation.Rotate(a0 + (la - a0) * lo);
+                var to = b.Seen.Position + b.Seen.Orientation.Rotate(a0 + (la - a0) * lo);
                 moved += (to - _x[i]) * (1.0 / _w[i]);
                 _x[i] = to;
             }
 
             if (!pj)
             {
-                var to = b.Position + b.Orientation.Rotate(b0 + (lb - b0) * lo);
+                var to = b.Seen.Position + b.Seen.Orientation.Rotate(b0 + (lb - b0) * lo);
                 moved += (to - _x[j]) * (1.0 / _w[j]);
                 _x[j] = to;
             }
@@ -2715,7 +2807,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 where = tm;
             }
 
-            var push = b.Orientation.Rotate(pushLocal);
+            var push = b.Seen.Orientation.Rotate(pushLocal);
             var moved = Vec3.Zero;   // mass-weighted push given to the wire
             // (each end by its lever: the place met goes out by the push and no bit farther than that asks. Both moved by all of it, the
             // end that was not in the part was thrown up every time, and a free span beside an edge swung on that for good. One
@@ -2794,8 +2886,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var b = _near[k];
                 var mid = b.WireShape!.LocalCentre;
-                Vec3 x1 = b.Position, x0 = x1;
-                Quat q1 = b.Orientation, q0 = q1;
+                Vec3 x1 = b.Seen.Position, x0 = x1;
+                Quat q1 = b.Seen.Orientation, q0 = q1;
                 if (_poses.TryGetValue(b, out var pose) && pose.Pass == _pass)
                 {
                     x0 = pose.X;
@@ -2819,8 +2911,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private void NotePoses()
         {
             _pass++;
-            foreach (var b in _near) _poses[b] = (b.Position, b.Orientation, _pass);
-            if (A.Attached && A.Body is { IsStatic: false } frame) _poses[frame] = (frame.Position, frame.Orientation, _pass);   // [uzak-govde] the part the wire is seen from
+            foreach (var b in _near) _poses[b] = (b.Seen.Position, b.Seen.Orientation, _pass);
+            if (A.Attached && A.Body is { IsStatic: false } frame) _poses[frame] = (frame.Seen.Position, frame.Seen.Orientation, _pass);   // [uzak-govde] the part the wire is seen from
         }
 
         /// <summary>
@@ -2846,7 +2938,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             var ls = _swQ0[k].InverseRotate(start - _swX0[k]);
-            var le = b.Orientation.InverseRotate(x - b.Position);
+            var le = b.Seen.Orientation.InverseRotate(x - b.Seen.Position);
             var d = le - ls;
             double len = d.Length;
             if (len < 1e-7) return false;
@@ -2883,7 +2975,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (sl > 1e-7 && b.RaycastSolid(shape, first, slide / sl, sl + Radius, out double t2, out _, only)) stopped = first + slide * (Math.Max(0, t2 - Radius) / sl);
             }
             var before = x;
-            x = b.Position + b.Orientation.Rotate(stopped);
+            x = b.Seen.Position + b.Seen.Orientation.Rotate(stopped);
             _x[i] = x;
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             if (_coupleDt > 0 && !b.IsStatic && _w[i] > 0 && !Inside(b))
@@ -2974,8 +3066,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var shape = b.WireShape!;
             double r = Radius;
-            if ((x - b.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return false;
-            var local = b.Orientation.InverseRotate(x - b.Position);
+            if ((x - b.Seen.Position).LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) return false;
+            var local = b.Seen.Orientation.InverseRotate(x - b.Seen.Position);
             var only = b.Pieces is { Length: > 0 } pieces ? PiecesNear(ref _pushCand, i, b, pieces, local, r) : null;   // [kablo-aday]
             double d;
             Vec3 nl;
@@ -2988,12 +3080,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A bit <paramref name="d"/> from a part's face, the wire's radius being more: out along the face, rubbed by it, and the part pushed back.</summary>
         private void PutOut(SceneBody b, ref Vec3 x, int i, double h, double d, Vec3 nl, double scale)
         {
-            var n = b.Orientation.Rotate(nl);
+            var n = b.Seen.Orientation.Rotate(nl);
             double pen = (Radius - d) * scale;
             var before = x;
             x += n * pen;
             _x[i] = x;
-            ApplyFriction(i, n, pen, b.FaceVelocity(x) * h, h);
+            ApplyFriction(i, n, pen, b.SeenFaceVelocity(x) * h, h);
             x = _x[i];
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that
@@ -3025,7 +3117,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (Ignored(b, i)) continue;
                     var shape = b.WireShape!;
-                    var local = b.Orientation.InverseRotate(x - b.Position);
+                    var local = b.Seen.Orientation.InverseRotate(x - b.Seen.Position);
                     if (local.LengthSquared > (shape.BoundingRadius + Radius) * (shape.BoundingRadius + Radius)) continue;
                     if (b.SignedDistanceSolid(shape, local, Radius, out double d, out _) && d < Radius) worst = Math.Max(worst, Radius - d);
                 }
@@ -3126,7 +3218,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 m += 1.0 / _w[i];
             }
 
-            return m > 0 ? sum / m : (A.World + B.World) * 0.5;
+            return m > 0 ? sum / m : (A.Seen + B.Seen) * 0.5;
         }
 
         /// <summary>A pinned particle's constraint moved a free one by <paramref name="massMove"/> (kg·m): that end's plug pushed it.</summary>
@@ -3134,7 +3226,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             bool a = pinned < Segments / 2;
             Yield(pinned, massMove * -1, ref a ? ref _giveA : ref _giveB);
-            var moment = (_x[pinned] - (a ? A : B).World).Cross(massMove);
+            var moment = (_x[pinned] - (a ? A : B).Seen).Cross(massMove);
             if (a)
             {
                 _mxPinA += massMove;

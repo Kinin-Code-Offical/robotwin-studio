@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var physics = _physics();
             if (physics == null) return (o.Pose.Position, o.Pose.Orientation);
-            if (physics.BodiesRunning && _kept.TryGetValue(o.Id, out var kept)) return kept;
+            if ((physics.BodiesRunning || physics.StepOwed) && _kept.TryGetValue(o.Id, out var kept)) return kept;
             physics.WaitBodies();
             var now = physics.PoseOf(o.Id) is { } pose ? (pose.Position, pose.Orientation) : (o.Pose.Position, o.Pose.Orientation);
             if (!physics.SideBySide) return now;
