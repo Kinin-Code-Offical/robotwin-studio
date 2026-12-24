@@ -199,33 +199,40 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"{tyre} {mass} kg: what it stands on was worked out {most} times in 10 ms at most");
-            Assert.True(most < 4000, $"{most} times in 10 ms");   // (of 64 such runs 2265 at most now; half of them over 5800 before, up to 19 231)
+            Assert.True(most < 4000, $"{most} times in 10 ms");   // (of 64 such runs 3245 at most now; half of them over 5800 before, up to 19 231)
         }
 
         /// <summary>
-        /// [durus-kalkis] A motor too weak for its car in a bend shoves it on by some 6 mm and stalls. Where it stands then is a matter of what each wheel holds,
-        /// not of a millionth of its weight: four such cars came to stand up to 0.8 mm apart, 6.4 to 7.1 mm on. In steps of a sixteenth it is 5.64 mm.
-        /// Open [tur-siniri]: where a pass over the chain ends before its wheels and gears stand, one car in ten still stops 0.3 to 2.4 mm from the others
-        /// (Linux: 6.15 to 6.83 mm), and the bounds below allow for that much. Once every pass goes on until they stand, they go back to 5.1–6.3 and 0.1 mm.
+        /// [tur-siniri] A motor too weak for its car in a bend shoves it on by some 6 mm and stalls. How far goes by the car's weight, a little less for each a little
+        /// heavier: of 40 such cars 0.025 % apart each is to stand where the ones about it do. In steps of a sixteenth all do, to 0.04 mm. Where the wheels' and the gears'
+        /// rounds ended before they stood, 7 of these 40 were 0.3 mm and more off, one 1.6 mm (of 400, 40 and 2.4 mm; now 0.05 mm at most).
         /// </summary>
         [Fact]
-        public void ACarItsMotorCannotMoveStandsInOnePlace()
+        public void CarsTheirMotorCannotMoveStandWhereTheirNeighboursDo()
         {
-            double least = double.PositiveInfinity, most = 0;
-            foreach (int nudge in new[] { 1, 3, 5, 7 })
+            var at = new double[40];
+            System.Threading.Tasks.Parallel.For(0, at.Length, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, k =>
             {
-                var car = Build("rubber", 1 + 1e-6 * nudge);
+                var car = Build("rubber", 1 + 2.5e-4 * (k + 8));
                 car.Shaft.Friction = 0.002;
                 for (int i = 0; i < 100; i++) car.Scene.Step(1e-3);
                 (car.Shaft.TargetSpeed, car.Horn.TargetAngle) = (60, 0.3);
                 for (int i = 0; i < 500; i++) car.Scene.Step(1e-3);
-                double x = car.Chassis.Position.X * 1e3;
-                _out.WriteLine($"{nudge} ppm heavier: {x:F3} mm on");
-                (least, most) = (Math.Min(least, x), Math.Max(most, x));
+                at[k] = car.Chassis.Position.X * 1e3;
+            });
+
+            double most = 0;
+            for (int k = 0; k < at.Length; k++)
+            {
+                var about = at.Skip(Math.Max(0, k - 6)).Take(Math.Min(k, 6) + 7).OrderBy(x => x).ToArray();
+                double off = Math.Abs(at[k] - about[about.Length / 2]);
+                if (off > 0.05) _out.WriteLine($"{1 + 2.5e-4 * (k + 8):F5} kg: {at[k]:F3} mm on, {off:F3} from the ones about it");
+                most = Math.Max(most, off);
             }
 
-            Assert.InRange(least, 5.1, 7.1);
-            Assert.True(most - least < 2.5, $"{least:F3} to {most:F3} mm");
+            _out.WriteLine($"{at.Min():F3} to {at.Max():F3} mm on; at most {most:F3} mm from the ones about it");
+            Assert.InRange(at[0], 5.4, 6.4);   // (5.65 in steps of a sixteenth)
+            Assert.True(most < 0.25, $"{most:F3} mm from the ones about it");
         }
 
         /// <summary>

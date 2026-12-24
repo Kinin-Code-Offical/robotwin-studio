@@ -15,10 +15,19 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Ends of rounds kept to mix.</summary>
         private const int MostMixed = 4;
 
+        /// <summary>
+        /// [karisim-uzak] As many rounds as a mixture may stand for: those a pass has; one that would go further goes that far. A part wedged between a wall and
+        /// a step pushes on both as hard as it likes and nothing moves for it: the rounds let it go by the same little each time, its speeds told nothing of that,
+        /// and the mixture that suited them took its pushes a million rounds on. A part at rest was squeezed by 816 kN from then on, and thrown out at 12 km/s as one
+        /// of its contacts changed.
+        /// </summary>
+        private const double MostAhead = 4 * RoundsToStand;
+
         private sealed partial class JointChain
         {
             public double[] Mixed = Array.Empty<double>();   // by round: what it changed (the bodies' speeds, weighed), then its end: speeds, contacts' pushes, axes'
             public int MixCount, MixAt, MixWide;   // rounds kept, where the newest is, and how wide their ends are
+            public double[] PushedWas = Array.Empty<double>();   // its contacts' pushes and its axes' as the round began
             public double MixLeft;   // the newest's change, squared
             public long RoundsDone, AxisRoundsDone, LoadsDone;   // over its rows, and over its axes in them; and how often what it stands on was worked out
         }
@@ -42,6 +51,25 @@ namespace RobotTwin.CoreSim.Mechanics
                 long loads = 0;
                 foreach (var ch in _jointChains) loads += ch?.LoadsDone ?? 0;
                 return loads;
+            }
+        }
+
+        /// <summary>What a chain's contacts and its axes push, one after the other.</summary>
+        private void PushesOf(JointChain ch, int n, Span<double> to)
+        {
+            for (int t = 0, q = 0; t < n; t++, q += 6)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                (to[q], to[q + 1], to[q + 2], to[q + 3], to[q + 4], to[q + 5]) = (c.Pn, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps);
+            }
+
+            to.Slice(6 * n, MostLaws * ch.AxisCount).Clear();
+            for (int a = 0, q = 6 * n; a < ch.AxisCount; a++, q += MostLaws)
+            {
+                ref var ax = ref _axes[ch.Axes[a]];
+                if (ax.Coupling > 0) (to[q], to[q + 1]) = (_couplingRows[ax.Coupling - 1].Coupling.Impulse, _couplingRows[ax.Coupling - 1].Coupling.ImpulseHi);
+                else
+                    for (int i = ax.First, k = q; i >= 0; i = _axisNext[i], k++) to[k] = _rows[i].Acc;
             }
         }
 
@@ -69,20 +97,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             speed.AsSpan(0, w).CopyTo(end);
-            for (int t = 0, q = w; t < n; t++, q += 6)
-            {
-                ref var c = ref _contacts[ch.Touch[t]];
-                (end[q], end[q + 1], end[q + 2], end[q + 3], end[q + 4], end[q + 5]) = (c.Pn, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps);
-            }
-
-            for (int a = 0, q = w + 6 * n; a < axes; a++, q += MostLaws)
-            {
-                ref var ax = ref _axes[ch.Axes[a]];
-                if (ax.Coupling > 0) (end[q], end[q + 1]) = (_couplingRows[ax.Coupling - 1].Coupling.Impulse, _couplingRows[ax.Coupling - 1].Coupling.ImpulseHi);
-                else
-                    for (int i = ax.First, k = q; i >= 0; i = _axisNext[i], k++) end[k] = _rows[i].Acc;
-            }
-
+            PushesOf(ch, n, end.Slice(w));
             double had = ch.MixLeft;
             ch.MixLeft = left;
             if (left < StillMet * StillMet)
@@ -134,6 +149,23 @@ namespace RobotTwin.CoreSim.Mechanics
                 double s = own[j];
                 for (int q = j + 1; q < rank; q++) s -= k2[q * MostMixed + j] * share[q];
                 share[j] = s * k2[j * MostMixed + j];
+            }
+
+            // how far that takes the pushes, by what each moves, against what the round just done did to them
+            double ahead = 0, went = 0;
+            for (int q = 0; q < wide - w; q++)
+            {
+                double by = Back(w + q, end, share, of), did = end[w + q] - ch.PushedWas[q];
+                if (by == 0 && did == 0) continue;
+                double gives = q < 6 * n ? 1 / MassOf(ch, q / 6, q % 6) : ch.Couple[(q - 6 * n) / MostLaws * (axes + 1)];
+                ahead += by * by * gives;
+                went += did * did * gives;
+            }
+
+            if (ahead > MostAhead * MostAhead * went)
+            {
+                double part = MostAhead * Math.Sqrt(went / ahead);
+                for (int j = 0; j < rank; j++) share[j] *= part;
             }
 
             for (int i = 0; i < w; i++) speed[i] -= Back(i, end, share, of);

@@ -25,6 +25,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[tek-tur] The change of its speeds, by what counts as standing, that leaves a chain's rows as they were solved.</summary>
         private const double StillMet = 0.3;
 
+        /// <summary>
+        /// [tur-siniri] How many times the rounds of a pass a chain's rows may go until they stand. Most stand in two or three and stop there; where a gear lets go
+        /// or a wheel is about to slip they take ten or twenty, and left at a pass's four they were nowhere yet: two cars alike to 7·10⁻¹⁵ of their weight, stalled
+        /// in a bend, went on at speeds 0.4 mm/s apart, and one car in ten came to stand 0.3 to 2.4 mm from where those a little lighter and a little heavier did.
+        /// </summary>
+        private const int RoundsToStand = 8;
+
         /// <summary>[disli-tutar] How many axes more than at a substep's start may come to hold in it and be worked into what the chain answers.</summary>
         private const int SpareAxes = 4;
 
@@ -252,11 +259,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Pushes(in _contacts[contact], d)) MassOf(ch, _touchAt[contact], d);
         }
 
-        /// <summary>The chain's axes, and with <paramref name="touching"/> its contacts, over and over until they stand (at most <paramref name="rounds"/> times).</summary>
+        /// <summary>The chain's axes, and with <paramref name="touching"/> its contacts, over and over until they stand (one round, or at most <see cref="RoundsToStand"/> times <paramref name="rounds"/>).</summary>
         private void SolveChainRows(JointChain ch, bool touching, int rounds, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
         {
             int n = touching ? ch.TouchCount : 0, bodies = ch.BodyCount, m = 6 * bodies, w = ch.Width;
             if (n == 0 && ch.AxisCount == 0) return;
+            if (rounds > 1) rounds *= RoundsToStand;
             var speed = ch.Speed;
             for (int b = 0, at = 0; b < bodies; b++, at += 6)
             {
@@ -317,6 +325,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool moved = false;
                 ch.RoundsDone++;
                 if (rounds > 1) Array.Copy(speed, ch.SpeedWas, m);
+                if (n > 0 && ch.MixCount > 0)
+                {
+                    Grow(ref ch.PushedWas, ch.MixWide - w);
+                    PushesOf(ch, n, ch.PushedWas);
+                }
+
                 // what it stands on first, to the end, then what rubs: a wheel set down before the others tips the car, and what that rubs
                 // off the floor stayed in its gears, one wheel's pull against the next
                 bool met = true;
