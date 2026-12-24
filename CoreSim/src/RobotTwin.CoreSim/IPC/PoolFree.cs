@@ -34,6 +34,14 @@ namespace RobotTwin.CoreSim.IPC
         }
     }
 
+    /// <summary>[sessiz-karsi] What a socket's read throws when nothing came in its time, told apart from a line that broke.</summary>
+    public static class SocketSilence
+    {
+        /// <summary>Nothing came in the time given. Windows names it a time-out, others may name it a read that would wait.</summary>
+        public static bool Is(Exception ex) =>
+            ex.InnerException is SocketException s && (s.SocketErrorCode == SocketError.TimedOut || s.SocketErrorCode == SocketError.WouldBlock);
+    }
+
     /// <summary>
     /// The lines another process writes, read on a thread of their own as they come, so waiting for the next one with a time
     /// limit needs nothing from the thread pool.

@@ -137,14 +137,27 @@ namespace RobotTwin.CoreSim.Industrial
             var buf = new byte[n];
             for (int got = 0; got < n;)
             {
-                if (watch.ElapsedMilliseconds > _timeoutMs) throw new System.IO.IOException("the Modbus server did not answer in " + _timeoutMs + " ms");
-                int k = _stream.Read(buf, got, n - got);
+                long left = _timeoutMs - watch.ElapsedMilliseconds;
+                if (left < 0) throw Silent();
+                int k;
+                try
+                {
+                    _client.ReceiveTimeout = (int)Math.Max(1, left);   // [sessiz-karsi] what is left of it, or a silent server had it twice
+                    k = _stream.Read(buf, got, n - got);
+                }
+                catch (System.IO.IOException ex) when (SocketSilence.Is(ex))
+                {
+                    throw Silent();
+                }
+
                 if (k <= 0) throw new System.IO.IOException("the Modbus server closed the connection");
                 got += k;
             }
 
             return buf;
         }
+
+        private System.IO.IOException Silent() => new System.IO.IOException("the Modbus server did not answer in " + _timeoutMs + " ms");
 
         private static bool[] Bits(byte[] reply, int count)
         {

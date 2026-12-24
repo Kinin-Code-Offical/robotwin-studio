@@ -545,7 +545,16 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             {
                 if (got == b.Length) Array.Resize(ref b, Math.Min(n, 2 * b.Length));
                 if (_asked.ElapsedMilliseconds > _answerMs) throw new IOException($"{Url} yanıt vermedi.");
-                int k = _s.Read(b, got, b.Length - got);
+                int k;
+                try
+                {
+                    k = _s.Read(b, got, b.Length - got);
+                }
+                catch (IOException ex) when (IPC.SocketSilence.Is(ex))
+                {
+                    throw new IOException($"{Url} yanıt vermedi.");   // [sessiz-karsi]
+                }
+
                 if (k <= 0) throw new IOException($"{Url}: bağlantı kapandı.");
                 got += k;
             }

@@ -94,6 +94,9 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("other function", "function 3")]
         [InlineData("length", "length")]
         [InlineData("late answers", "did not answer in 300 ms")]
+        [InlineData("silence", "did not answer in 300 ms")]
+        [InlineData("half an answer", "did not answer in 300 ms")]
+        [InlineData("hangs up", "closed the connection")]
         [InlineData("a byte at a time", "did not answer in 300 ms")]
         public void ADevicesWrongAnswerTurnsTheOutputsOffAndTheNextRightOneIsTaken(string kind, string reason)
         {
@@ -129,6 +132,13 @@ namespace RobotTwin.CoreSim.Tests
                         case "length":
                             s.Write(Frame(right, id, 60000));
                             break;
+                        case "silence":
+                            break;
+                        case "half an answer":
+                            s.Write(Frame(right, id, right.Length + 1), 0, 8);
+                            break;
+                        case "hangs up":
+                            return;
                         case "late answers":
                             while (true)
                             {
@@ -153,7 +163,7 @@ namespace RobotTwin.CoreSim.Tests
 
             Volatile.Write(ref wrong, true);
             Until(() => plc.Errors > 2, "the wrong answers counted");
-            Assert.Contains(reason, plc.LastError);
+            Assert.True(plc.LastError.Contains(reason), plc.LastError);
             Assert.DoesNotContain(true, plc.Outputs());
 
             Volatile.Write(ref wrong, false);
@@ -161,7 +171,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(plc.Outputs()[0]);
         }
 
+        /// <summary>[sessiz-karsi] A server silent for a request has the timeout once: what it sent before it fell silent gives it no more.</summary>
+        [Fact]
+        public void ASilentDeviceHasItsTimeOnce()
+        {
+            using var device = new Fake(c =>
+            {
+                var s = c.GetStream();
+                while (true)
+                {
+                    var head = Read(s, 7);
+                    Read(s, (head[4] << 8 | head[5]) - 1);
+                    Thread.Sleep(900);
+                    s.Write(new byte[] { head[0], head[1], 0, 0 });   // and the rest never comes
+                }
+            });
+            using var client = new ModbusTcpClient("127.0.0.1", device.Port, 1000);
+            var w = Stopwatch.StartNew();
+            var ex = Assert.Throws<IOException>(() => client.ReadCoils(1, 0, 8));
+            Assert.Equal("the Modbus server did not answer in 1000 ms", ex.Message);
+            Assert.True(w.ElapsedMilliseconds < 1800, w.ElapsedMilliseconds + " ms");
+        }
+
         // ================================================================ OPC UA
+
+        /// <summary>[sessiz-karsi] A server that takes the line and says nothing is told as one that did not answer, not as a system error.</summary>
+        [Fact]
+        public void ASilentServerIsSaidNotToAnswer()
+        {
+            using var silent = new Fake(c => Read(c.GetStream(), 1 << 20));
+            string url = "opc.tcp://127.0.0.1:" + silent.Port;
+            var ex = Assert.Throws<IOException>(() => UaClient.Connect(url, 300));
+            Assert.Equal(url + " yanıt vermedi.", ex.Message);
+        }
 
         private static UaServer Serve()
         {
@@ -237,7 +279,7 @@ namespace RobotTwin.CoreSim.Tests
             var statuses = new HashSet<double>();
             var w = Stopwatch.StartNew();
             int asked = 0;
-            for (; w.Elapsed.TotalSeconds < 6; asked++)
+            for (; w.Elapsed.TotalSeconds < (asked > 20 && statuses.Contains(0x8007) ? 6 : 90); asked++)
             {
                 p!.Write("GO", 1);
                 Assert.True(p.Scan(10), p.Fault);

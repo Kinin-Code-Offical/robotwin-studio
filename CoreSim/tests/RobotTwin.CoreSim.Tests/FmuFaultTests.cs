@@ -341,6 +341,10 @@ namespace RobotTwin.CoreSim.Tests
                     Assert.Equal(1, output, 3);
                     Assert.InRange(sim.Time, 0.0999, 0.1001);
                     var said = block.Instance.Messages;
+                    // what it prints comes through a pipe read beside the run: on a busy computer it is there a while after the step
+                    string? last = mode == 1 ? "at 0.05 s" : mode == 3 ? "the last step" : null;
+                    bool Came() { lock (said) return last == null || said.Any(m => m.Contains(last)); }
+                    System.Threading.SpinWait.SpinUntil(Came, TimeSpan.FromSeconds(30));
                     lock (said)
                     {
                         Assert.InRange(said.Count, 0, 200);
