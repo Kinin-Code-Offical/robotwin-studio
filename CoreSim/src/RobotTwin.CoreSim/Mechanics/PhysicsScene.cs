@@ -1922,6 +1922,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int first = Narrow.Count;
             if (CollideFeatures(a, b, sa, sb, h)) NearestContact(a, b, sa, sb, first, h);   // [en-yakin] Mechanics/PhysicsScene.Nearest.cs
+            SweptCorners(a, b, sa, sb, first, h);   // [kose-derinlik] Mechanics/PhysicsScene.SweptCorners.cs
         }
 
         /// <summary>Two solids' contacts by their corners, rims and faces; false when they are proved apart.</summary>
