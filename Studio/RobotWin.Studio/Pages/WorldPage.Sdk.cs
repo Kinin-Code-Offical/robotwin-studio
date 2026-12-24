@@ -104,7 +104,7 @@ namespace RobotWin.Studio.Pages
             return sp;
         }
 
-        private static string F(double v, string fmt = "0.###") => v.ToString(fmt, Inv);
+        private static string F(double v, string fmt = "0.###") => LengthUnits.NoMinusZero(v.ToString(fmt, Inv));
 
         private static string V(Vec3 v, string fmt = "0.000") => $"({v.X.ToString(fmt, Inv)}, {v.Y.ToString(fmt, Inv)}, {v.Z.ToString(fmt, Inv)})";
 
@@ -517,7 +517,7 @@ namespace RobotWin.Studio.Pages
                 else if (rt.AirOn(o.Id) is { } r)
                 {
                     var sb = new StringBuilder();
-                    string C(Vec3 v, string fmt) => $"{v.X.ToString(fmt, Inv)}, {v.Y.ToString(fmt, Inv)}, {v.Z.ToString(fmt, Inv)}";
+                    string C(Vec3 v, string fmt) => $"{F(v.X, fmt)}, {F(v.Y, fmt)}, {F(v.Z, fmt)}";
                     sb.AppendLine($"Rüzgâr    {C(r.Wind, "0.00")} m/s");
                     sb.AppendLine($"Hava hızı {F(r.RelativeAir.Length, "0.00")} m/s");
                     sb.AppendLine($"Sürükleme {C(r.Drag, "0.0000")} N");

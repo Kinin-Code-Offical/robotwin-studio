@@ -1193,7 +1193,7 @@ namespace RobotWin.Studio.Shell
 
         // ---------------------------------------------------------------- drop targets while a window is dragged
 
-        private sealed record Target(DockPlace Place, Rect Zone, Point Tile, Rect Preview, string Label);
+        private sealed record Target(DockPlace Place, Rect Zone, Point Tile, Rect Preview, string Label, string Icon);
 
         private List<Target> Targets(DockItem it)
         {
@@ -1204,9 +1204,9 @@ namespace RobotWin.Studio.Shell
             double lw = _leftShown ? _main.ColumnDefinitions[_leftCol].ActualWidth : _leftWidth;
             double rw = _rightShown ? _main.ColumnDefinitions[_rightCol].ActualWidth : _rightWidth;
             list.Add(new Target(DockPlace.Left, new Rect(area.Left, area.Top, zone, area.Height), new Point(area.Left + 46, area.Top + area.Height / 2),
-                new Rect(area.Left, area.Top, lw, area.Height), "Sol"));
+                new Rect(area.Left, area.Top, lw, area.Height), "Sola", "I.Sidebar"));
             list.Add(new Target(DockPlace.Right, new Rect(area.Right - zone, area.Top, zone, area.Height), new Point(area.Right - 46, area.Top + area.Height / 2),
-                new Rect(area.Right - rw, area.Top, rw, area.Height), "Sağ"));
+                new Rect(area.Right - rw, area.Top, rw, area.Height), "Sağa", "I.Panel"));
             if (it.CanBottom)
             {
                 Rect preview = _bottomShown && _bottomArea.IsVisible
@@ -1215,7 +1215,7 @@ namespace RobotWin.Studio.Shell
                 double band = Math.Min(130, area.Height * 0.25);
                 var z = new Rect(area.Left + zone, area.Bottom - band, Math.Max(10, area.Width - 2 * zone), band);
                 z.Union(new Rect(preview.Left + zone, preview.Top, Math.Max(10, preview.Width - 2 * zone), preview.Height));
-                list.Add(new Target(DockPlace.Bottom, z, new Point(area.Left + area.Width / 2, area.Bottom - 46), preview, "Alta"));   // not "Alt": that is also a key's name
+                list.Add(new Target(DockPlace.Bottom, z, new Point(area.Left + area.Width / 2, area.Bottom - 46), preview, "Alta", "I.PanelBottom"));
             }
 
             return list;
@@ -1280,9 +1280,12 @@ namespace RobotWin.Studio.Shell
                     _overlay.Children.Add(preview);
                 }
 
-                var label = new TextBlock { Text = t.Label, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                label.SetResourceReference(TextBlock.ForegroundProperty, on ? "B.OnPrimary" : "B.Text");
-                var tile = new Border { Width = 60, Height = 60, CornerRadius = new CornerRadius(8), BorderBrush = line, BorderThickness = new Thickness(2), Child = label };
+                // the side as a picture: a word fits the tile in one language and not in the next
+                var icon = new Theme.Icon { Size = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                icon.SetResourceReference(Theme.Icon.DataProperty, t.Icon);
+                icon.SetResourceReference(Theme.Icon.ForegroundProperty, on ? "B.OnPrimary" : "B.Text");
+                var tile = new Border { Width = 60, Height = 60, CornerRadius = new CornerRadius(8), BorderBrush = line, BorderThickness = new Thickness(2), Child = icon };
+                System.Windows.Automation.AutomationProperties.SetName(tile, Lang.T(t.Label));
                 if (on) tile.Background = line;
                 else tile.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
                 Canvas.SetLeft(tile, t.Tile.X - 30);

@@ -287,6 +287,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The places a dragged panel can go to show their side as a picture: in English the word for the bottom did not fit its box.
 - A sketch that speaks HTTPS or MQTT over TLS with the world's server no longer stops the run for 20 seconds now and then: the world waited for a server that had already answered [tls-uyanma].
 - **A laser scan on an endless floor saw the walls of a room that is not there.**
 - **Robots whose base has no body of its own come in whole.** Wheels and arms on an empty root were joined to the ground instead of the chassis, and a base with a mass and no readable mesh was dropped with its weight; it is a small part of that mass now.
