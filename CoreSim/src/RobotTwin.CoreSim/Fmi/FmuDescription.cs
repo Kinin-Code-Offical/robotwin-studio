@@ -108,11 +108,13 @@ namespace RobotTwin.CoreSim.Fmi
                 throw new FormatException("modelDescription.xml okunamadı: " + Told.Of(ex).Turkish, ex);
             }
 
+            // [fmu-saglam] numbers of XML's kind: "INF" and "NaN" are none to step by or to start from
+
             var root = doc.Root ?? throw new FormatException("modelDescription.xml boş.");
             if (root.Name.LocalName != "fmiModelDescription") throw new FormatException($"modelDescription.xml değil: kök öğe '{root.Name.LocalName}'.");
             string A(XElement e, string name) => (string?)e.Attribute(name) ?? string.Empty;
             double? N(XElement? e, string name) =>
-                e != null && double.TryParse((string?)e.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out double v) ? v : (double?)null;
+                e != null && Finite((string?)e.Attribute(name)) is double v ? v : (double?)null;
 
             var d = new FmuDescription
             {
@@ -130,7 +132,7 @@ namespace RobotTwin.CoreSim.Fmi
             var cs = root.Element("CoSimulation");
             if (cs != null)
             {
-                d.CoSimulationId = A(cs, "modelIdentifier");
+                d.CoSimulationId = Identifier(A(cs, "modelIdentifier"));
                 d.CanHandleVariableStep = string.Equals(A(cs, "canHandleVariableCommunicationStepSize"), "true", StringComparison.OrdinalIgnoreCase);
             }
             else d.ModelExchangeOnly = root.Element("ModelExchange") != null;
@@ -138,18 +140,17 @@ namespace RobotTwin.CoreSim.Fmi
             var me = root.Element("ModelExchange");
             if (me != null)
             {
-                d.ModelExchangeId = A(me, "modelIdentifier");
+                d.ModelExchangeId = Identifier(A(me, "modelIdentifier"));
                 d.CompletedIntegratorStepNotNeeded = string.Equals(A(me, "completedIntegratorStepNotNeeded"), "true", StringComparison.OrdinalIgnoreCase);
             }
 
             // FMI 2.0 counts the states by their derivatives in ModelStructure (1.0's numberOfContinuousStates when there is none)
             int derivatives = root.Element("ModelStructure")?.Element("Derivatives")?.Elements("Unknown").Count() ?? 0;
-            d.ContinuousStates = derivatives > 0 ? derivatives
-                : int.TryParse(A(root, "numberOfContinuousStates"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int nx) ? Math.Max(0, nx) : 0;
-            d.EventIndicators = int.TryParse(A(root, "numberOfEventIndicators"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int nz) ? Math.Max(0, nz) : 0;
+            d.ContinuousStates = derivatives > 0 ? derivatives : Count(A(root, "numberOfContinuousStates"), "numberOfContinuousStates");
+            d.EventIndicators = Count(A(root, "numberOfEventIndicators"), "numberOfEventIndicators");
 
             var experiment = root.Element("DefaultExperiment");
-            d.DefaultStep = N(experiment, "stepSize");
+            d.DefaultStep = Step(N(experiment, "stepSize"));
             d.DefaultStop = N(experiment, "stopTime");
 
             foreach (var sv in root.Element("ModelVariables")?.Elements("ScalarVariable") ?? Enumerable.Empty<XElement>())
@@ -158,7 +159,7 @@ namespace RobotTwin.CoreSim.Fmi
                 var v = new FmuVariable
                 {
                     Name = A(sv, "name"),
-                    ValueReference = uint.TryParse(A(sv, "valueReference"), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint vr) ? vr : 0,
+                    ValueReference = Reference(A(sv, "valueReference"), A(sv, "name")),
                     Variability = A(sv, "variability") is { Length: > 0 } va ? va : "continuous",
                     Description = A(sv, "description"),
                     Causality = A(sv, "causality") switch
@@ -184,7 +185,7 @@ namespace RobotTwin.CoreSim.Fmi
                     v.Unit = A(typed, "unit");
                     string start = A(typed, "start");
                     if (v.Type == FmuType.Boolean && start.Length > 0) v.Start = start is "true" or "1" ? 1 : 0;
-                    else if (double.TryParse(start, NumberStyles.Float, CultureInfo.InvariantCulture, out double s)) v.Start = s;
+                    else v.Start = Finite(start);
                 }
 
                 d.Variables.Add(v);
@@ -192,6 +193,33 @@ namespace RobotTwin.CoreSim.Fmi
 
             return d;
         }
+
+        /// <summary>[fmu-saglam] The shortest communication step, s: one far below the clock's last digit never gets it on, and the block steps for ever.</summary>
+        public const double ShortestStep = 1e-9;
+
+        private const int MostStates = 1_000_000;
+
+        private static double? Finite(string? text) =>
+            double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v) ? v : (double?)null;
+
+        private static double? Step(double? s) => s >= ShortestStep ? s : null;
+
+        /// <summary>The binary's name: it is put into a path, so it must not be one.</summary>
+        private static string Identifier(string id) =>
+            id.IndexOfAny(new[] { '/', '\\', ':' }) < 0 && id != "." && id != ".." ? id
+                : throw Told.BadData($"modelDescription.xml: modelIdentifier bir ad olmalı, yol değil: '{id}'.", $"modelDescription.xml: the modelIdentifier must be a name, not a path: '{id}'.");
+
+        /// <summary>A count the file states; memory is set aside for that many numbers.</summary>
+        private static int Count(string text, string name)
+        {
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || n < 0) return 0;
+            return n <= MostStates ? n : throw Told.BadData($"modelDescription.xml: {name} çok büyük ({n}).", $"modelDescription.xml: {name} is too large ({n}).");
+        }
+
+        /// <summary>The number the binary knows a variable by: a missing one read another variable's value (0's).</summary>
+        private static uint Reference(string text, string name) =>
+            uint.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out uint vr) ? vr
+                : throw Told.BadData($"modelDescription.xml: '{name}' değişkeninin valueReference değeri okunamadı: '{text}'.", $"modelDescription.xml: the valueReference of the variable '{name}' could not be read: '{text}'.");
 
         /// <summary>
         /// [fmi3] An FMI 3.0 description: the instantiation token in place of the GUID, the interfaces' model identifiers, the
@@ -204,14 +232,14 @@ namespace RobotTwin.CoreSim.Fmi
             var cs = root.Element("CoSimulation");
             if (cs != null)
             {
-                d.CoSimulationId = A(cs, "modelIdentifier");
+                d.CoSimulationId = Identifier(A(cs, "modelIdentifier"));
                 d.CanHandleVariableStep = string.Equals(A(cs, "canHandleVariableCommunicationStepSize"), "true", StringComparison.OrdinalIgnoreCase);
             }
             else d.ModelExchangeOnly = root.Element("ModelExchange") != null;
 
             if (root.Element("ModelExchange") is { } me)
             {
-                d.ModelExchangeId = A(me, "modelIdentifier");
+                d.ModelExchangeId = Identifier(A(me, "modelIdentifier"));
                 // FMI 3.0 turns 2.0's completedIntegratorStepNotNeeded round: needsCompletedIntegratorStep, false when absent
                 d.CompletedIntegratorStepNotNeeded = !string.Equals(A(me, "needsCompletedIntegratorStep"), "true", StringComparison.OrdinalIgnoreCase);
             }
@@ -220,7 +248,7 @@ namespace RobotTwin.CoreSim.Fmi
             d.ContinuousStates = structure?.Elements("ContinuousStateDerivative").Count() ?? 0;
             d.EventIndicators = structure?.Elements("EventIndicator").Count() ?? 0;
             var experiment = root.Element("DefaultExperiment");
-            d.DefaultStep = N(experiment, "stepSize");
+            d.DefaultStep = Step(N(experiment, "stepSize"));
             d.DefaultStop = N(experiment, "stopTime");
             foreach (var e in root.Element("ModelVariables")?.Elements() ?? Enumerable.Empty<XElement>())
             {
@@ -259,7 +287,7 @@ namespace RobotTwin.CoreSim.Fmi
                 var v = new FmuVariable
                 {
                     Name = A(e, "name"),
-                    ValueReference = uint.TryParse(A(e, "valueReference"), NumberStyles.Integer, CultureInfo.InvariantCulture, out uint vr) ? vr : 0,
+                    ValueReference = Reference(A(e, "valueReference"), A(e, "name")),
                     Variability = A(e, "variability") is { Length: > 0 } va ? va : (type == FmuType.Real ? "continuous" : "discrete"),
                     Description = A(e, "description"),
                     Causality = A(e, "causality") switch
@@ -277,7 +305,7 @@ namespace RobotTwin.CoreSim.Fmi
                 };
                 string start = A(e, "start");
                 if (type == FmuType.Boolean && start.Length > 0) v.Start = start is "true" or "1" ? 1 : 0;
-                else if (double.TryParse(start, NumberStyles.Float, CultureInfo.InvariantCulture, out double sv)) v.Start = sv;
+                else v.Start = Finite(start);
                 d.Variables.Add(v);
             }
 

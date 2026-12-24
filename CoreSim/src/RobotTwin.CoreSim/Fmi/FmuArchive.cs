@@ -141,6 +141,7 @@ namespace RobotTwin.CoreSim.Fmi
                     if (DateTime.UtcNow - last < KeepUnused) continue;
                     try
                     {
+                        File.Delete(marker);   // [fmu-saglam] first: a folder half removed is not to be taken for a whole one
                         Directory.Delete(dir, true);
                     }
                     catch (IOException)
@@ -171,41 +172,95 @@ namespace RobotTwin.CoreSim.Fmi
             string marker = Path.Combine(folder, ".unpacked");
             lock (UnpackGate)   // [e-ayri-surec] two instances of one FMU opened at once unpacked it over each other
             {
-            if (!File.Exists(marker))
-            {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
-                Directory.CreateDirectory(folder);
-                string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
-                using (var zip = new ZipArchive(new MemoryStream(fmu), ZipArchiveMode.Read))
-                {
-                    foreach (var entry in zip.Entries)
-                    {
-                        string target = Path.GetFullPath(Path.Combine(folder, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
-                        if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"FMU'da klasörünün dışına çıkan bir dosya var: '{entry.FullName}'.");
-                        if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
-                        {
-                            Directory.CreateDirectory(target);
-                            continue;
-                        }
-
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        Formats.PackedEntry.Bytes(entry);   // [bozuk-kayit] a library with a wrong bit is not to be run
-                        entry.ExtractToFile(target, true);
-                    }
-                }
-
-                File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
-            }
-            else
-            {
-                Touch(marker);
-            }
+                using var zip = new ZipArchive(new MemoryStream(fmu, false), ZipArchiveMode.Read);
+                if (Whole(folder, zip)) Touch(marker);
+                else folder = Unpack(zip, folder, fmu.LongLength);
             }
 
             Prune(folder);
             string xml = Path.Combine(folder, "modelDescription.xml");
             if (!File.Exists(xml)) throw new InvalidDataException("FMU'da modelDescription.xml yok.");
             return new FmuArchive(folder, FmuDescription.Parse(File.ReadAllText(xml))) { Packed = fmu };
+        }
+
+        /// <summary>
+        /// [fmu-saglam] The folder holds every file of the FMU. It lies among the system's temporary files, and what sweeps those may
+        /// leave the marker and take the rest: the FMU then had no description until the folder was removed by hand.
+        /// </summary>
+        private static bool Whole(string folder, ZipArchive zip) =>
+            File.Exists(Path.Combine(folder, ".unpacked"))
+            && zip.Entries.All(e => e.FullName.EndsWith("/", StringComparison.Ordinal) || File.Exists(Path.Combine(folder, e.FullName.Replace('/', Path.DirectorySeparatorChar))));
+
+        /// <summary>
+        /// Unpacks beside the folder and puts it in its place whole, so another process opening the same FMU never reads half of it.
+        /// Where the place is taken by one in use, the unpacked copy is used where it is (and swept like the others).
+        /// </summary>
+        private static string Unpack(ZipArchive zip, string folder, long packed)
+        {
+            long size = 0;
+            foreach (var entry in zip.Entries) size += Math.Max(0, entry.Length);
+            if (size > 1L << 30 && size / 20 > packed)
+                throw Told.BadData($"FMU açılınca {size >> 20} MB tutuyor, dosyası {packed >> 10} KB: bozuk ya da zararlı.", $"The FMU unpacks to {size >> 20} MB from a file of {packed >> 10} KB: it is damaged or harmful.");
+            string part = folder + "." + Guid.NewGuid().ToString("N").Substring(0, 8);
+            try
+            {
+                Directory.CreateDirectory(part);
+                string root = Path.GetFullPath(part) + Path.DirectorySeparatorChar;
+                foreach (var entry in zip.Entries)
+                {
+                    string target = Path.GetFullPath(Path.Combine(part, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"FMU'da klasörünün dışına çıkan bir dosya var: '{entry.FullName}'.");
+                    if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
+                    {
+                        Directory.CreateDirectory(target);
+                        continue;
+                    }
+
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    Formats.PackedEntry.Bytes(entry);   // [bozuk-kayit] a library with a wrong bit is not to be run
+                    entry.ExtractToFile(target, true);
+                }
+
+                File.WriteAllText(Path.Combine(part, ".unpacked"), DateTime.UtcNow.ToString("o"));
+            }
+            catch
+            {
+                Remove(part);
+                throw;
+            }
+
+            try
+            {
+                if (Whole(folder, zip))   // another process has put it there meanwhile
+                {
+                    Remove(part);
+                    return folder;
+                }
+
+                if (Directory.Exists(folder))
+                {
+                    File.Delete(Path.Combine(folder, ".unpacked"));
+                    Directory.Delete(folder, true);
+                }
+
+                Directory.Move(part, folder);
+                return folder;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return part;
+            }
+        }
+
+        private static void Remove(string folder)
+        {
+            try
+            {
+                Directory.Delete(folder, true);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+            }
         }
     }
 }

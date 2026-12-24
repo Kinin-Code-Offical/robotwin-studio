@@ -139,6 +139,7 @@ namespace RobotTwin.CoreSim.Fmi
         private readonly Dictionary<string, Access> _access = new Dictionary<string, Access>(StringComparer.Ordinal);
         private IntPtr _instance;
         private bool _initialised;
+        private int _worst;   // [fmu-saglam] after an error (3) an instance may only be freed, after a fatal one (4) nothing of it may be called
         private bool _terminated;
 
         public event Action<string>? Log;
@@ -375,7 +376,8 @@ namespace RobotTwin.CoreSim.Fmi
         {
             // fmi3OK = 0, fmi3Warning = 1: going on; discard, error and fatal stop the co-simulation.
             if (status <= 1) return;
-            throw new InvalidOperationException($"{Description.ModelName}: {what} {(status == 2 ? "atıldı" : status == 3 ? "hata" : status == 4 ? "ölümcül hata" : "?")} ({status}).");
+            _worst = Math.Max(_worst, status);
+            throw Told.Invalid($"{Description.ModelName}: {what} {(status == 2 ? "atıldı" : status == 3 ? "hata" : status == 4 ? "ölümcül hata" : "?")} ({status}).", $"{Description.ModelName}: {what} {(status == 2 ? "discarded" : status == 3 ? "error" : status == 4 ? "fatal error" : "?")} ({status}).");
         }
 
         string IModelExchangeModel.Name => Description.ModelName;
@@ -419,8 +421,8 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 try
                 {
-                    if (_initialised) _terminate(_instance);
-                    _freeInstance(_instance);
+                    if (_initialised && _worst < 3) _terminate(_instance);
+                    if (_worst < 4) _freeInstance(_instance);
                 }
                 catch (SEHException)
                 {

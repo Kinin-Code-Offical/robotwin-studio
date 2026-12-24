@@ -20,8 +20,34 @@ namespace RobotTwin.CoreSim.Fmi
         public const string StepParameter = "fmu.step";
 
         /// <summary>The pins an FMU's part has: its numeric inputs and outputs, then REF.</summary>
-        public static IReadOnlyList<string> Ports(FmuDescription d) =>
-            d.Inputs.Concat(d.Outputs).Where(Numeric).Select(v => v.Name).Append(ReferencePin).ToList();
+        public static IReadOnlyList<string> Ports(FmuDescription d) => Pins(d, out string reference).Select(p => p.Name).Append(reference).ToList();
+
+        /// <summary>
+        /// [fmu-pin] Each signal's pin. Pins are told apart whatever their case, an FMU's variables by it: an input called "ref" was the
+        /// reference pin itself, and read 0 V. The reference pin makes way for a signal.
+        /// </summary>
+        private static List<(FmuVariable Var, string Name)> Pins(FmuDescription d, out string reference)
+        {
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var pins = d.Inputs.Concat(d.Outputs).Where(Numeric).Select(v => (v, Free(v.Name, taken))).ToList();
+            reference = Free(ReferencePin, taken);
+            return pins;
+        }
+
+        /// <summary>[fmu-pin] Each numeric parameter's key in the part, told apart the same way ("k" and "K" were one).</summary>
+        private static List<(FmuVariable Var, string Name)> Keys(FmuDescription d)
+        {
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { StepParameter };
+            return d.Parameters.Where(Numeric).Select(v => (v, Free(v.Name, taken))).ToList();
+        }
+
+        /// <summary>The name, or with a number where it is taken.</summary>
+        private static string Free(string name, HashSet<string> taken)
+        {
+            string free = name;
+            for (int k = 2; !taken.Add(free); k++) free = name + "_" + k.ToString(CultureInfo.InvariantCulture);
+            return free;
+        }
 
         private static bool Numeric(FmuVariable v) => v.Type != FmuType.String;
 
@@ -38,7 +64,7 @@ namespace RobotTwin.CoreSim.Fmi
                 throw new NotSupportedException($"{d.ModelName}: FMU'nun sayısal girişi ya da çıkışı yok; devreye bağlanacak bir şey yok.");
 
             var model = new UserModel { Kind = UserModelKind.Fmu, FmuData = Convert.ToBase64String(fmuBytes) };
-            var spec = new UserPartSpec { RefPrefix = "U", Symbol = UserSymbolStyle.Box, BodyLabel = d.ModelName, Model = model, Source = d.UsesModelExchange ? "FMI 2.0 FMU (model exchange)" : "FMI 2.0 FMU" };
+            var spec = new UserPartSpec { RefPrefix = "U", Symbol = UserSymbolStyle.Box, BodyLabel = d.ModelName, Model = model, Source = $"FMI {d.FmiVersion} FMU" + (d.UsesModelExchange ? " (model exchange)" : "") };
             int pad = 1;
             void Pin(string name, PinElectricalType type, PinSide side, string description)
             {
@@ -47,17 +73,18 @@ namespace RobotTwin.CoreSim.Fmi
             }
 
             string Info(FmuVariable v) => string.Join(", ", new[] { v.Description, v.Unit.Length > 0 ? "birim " + v.Unit : string.Empty, v.Type.ToString() }.Where(x => x.Length > 0));
-            foreach (var v in d.Inputs.Where(Numeric)) Pin(v.Name, PinElectricalType.Input, PinSide.Left, Info(v));
-            foreach (var v in d.Outputs.Where(Numeric)) Pin(v.Name, PinElectricalType.Output, PinSide.Right, Info(v));
-            Pin(ReferencePin, PinElectricalType.PowerIn, PinSide.Left, "Gerilimlerin ölçüldüğü ve sürüldüğü referans (çoğunlukla GND)");
+            var signals = Pins(d, out string reference);
+            foreach (var (v, name) in signals)
+                Pin(name, v.Causality == FmuCausality.Input ? PinElectricalType.Input : PinElectricalType.Output, v.Causality == FmuCausality.Input ? PinSide.Left : PinSide.Right, Info(v));
+            Pin(reference, PinElectricalType.PowerIn, PinSide.Left, "Gerilimlerin ölçüldüğü ve sürüldüğü referans (çoğunlukla GND)");
 
-            foreach (var v in d.Parameters.Where(Numeric))
+            foreach (var (v, key) in Keys(d))
             {
                 spec.Parameters.Add(new UserParameter
                 {
-                    Key = v.Name,
+                    Key = key,
                     Label = v.Name,
-                    Value = (v.Start ?? 0).ToString("R", CultureInfo.InvariantCulture),
+                    Value = v.Start?.ToString("R", CultureInfo.InvariantCulture) ?? string.Empty,   // none, or no number ("INF"): the FMU's own stays
                     Unit = v.Unit,
                     Description = v.Description
                 });
@@ -80,7 +107,7 @@ namespace RobotTwin.CoreSim.Fmi
                 BasePartId = id,
                 Name = d.ModelName + " (FMU)",
                 Category = "FMU",
-                Description = (d.Description.Length > 0 ? d.Description + " · " : string.Empty) + $"FMI 2.0 ortak benzetim, {inputs} giriş, {outputs} çıkış" + (d.GenerationTool.Length > 0 ? ", " + d.GenerationTool : string.Empty),
+                Description = (d.Description.Length > 0 ? d.Description + " · " : string.Empty) + $"FMI {d.FmiVersion} {(d.UsesModelExchange ? "model değişimi" : "ortak benzetim")}, {inputs} giriş, {outputs} çıkış" + (d.GenerationTool.Length > 0 ? ", " + d.GenerationTool : string.Empty),
                 Author = d.Author,
                 Definition = spec
             };
@@ -91,13 +118,15 @@ namespace RobotTwin.CoreSim.Fmi
         {
             var d = fmu.Description;
             var parameters = new Dictionary<string, double>();
-            foreach (var v in d.Parameters.Where(Numeric))
-                if (ctx.Text(v.Name).Length > 0) parameters[v.Name] = ctx.Num(v.Name, v.Start ?? 0);
-            var block = new FmuBlock(ctx.RefDes, FmuInstance.OpenForCircuit(fmu, ctx.RefDes), pin(ReferencePin),
-                d.Inputs.Where(Numeric).Select(v => (v, pin(v.Name))),
-                d.Outputs.Where(Numeric).Select(v => (v, pin(v.Name))),
-                parameters);
+            foreach (var (v, key) in Keys(d))
+                if (ctx.Text(key).Length > 0) parameters[v.Name] = ctx.Num(key, v.Start ?? 0);
             double step = ctx.Num(StepParameter, 0);
+            if (step > 0) FmuBlock.Checked(ctx.RefDes, step);   // before its process is started
+            var pins = Pins(d, out string reference);
+            var block = new FmuBlock(ctx.RefDes, FmuInstance.OpenForCircuit(fmu, ctx.RefDes), pin(reference),
+                pins.Where(p => p.Var.Causality == FmuCausality.Input).Select(p => (p.Var, pin(p.Name))),
+                pins.Where(p => p.Var.Causality == FmuCausality.Output).Select(p => (p.Var, pin(p.Name))),
+                parameters);
             if (step > 0) block.CommunicationStep = step;
             ctx.Add(block);
         }

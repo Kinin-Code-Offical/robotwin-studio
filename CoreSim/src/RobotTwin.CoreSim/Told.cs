@@ -50,6 +50,14 @@ namespace RobotTwin.CoreSim
             return ex;
         }
 
+        /// <summary>What cannot go on, said in both languages the same way.</summary>
+        public static InvalidOperationException Invalid(string turkish, string english)
+        {
+            var ex = new InvalidOperationException(turkish);
+            ex.Data["english"] = english;
+            return ex;
+        }
+
         public override string ToString() => Turkish;
     }
 

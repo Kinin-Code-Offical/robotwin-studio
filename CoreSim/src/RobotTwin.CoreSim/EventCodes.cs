@@ -230,6 +230,7 @@ namespace RobotTwin.CoreSim
         public const string RecordThinned = "record_thinned";
         public const string TwinDiverged = "twin_diverged";
         public const string FmuCrashed = "fmu_crashed";
+        public const string FmuFailed = "fmu_failed";
         public const string TwinBack = "twin_back";
 
         /// <summary>Every code with a line in English on what it means.</summary>
@@ -444,7 +445,8 @@ namespace RobotTwin.CoreSim
             [RecordThinned] = "The analysis's record reached its memory limit: every second frame of the liquid, heat and cable history was dropped and their rates halved.",
             [TwinDiverged] = "A real robot's live shadow (twin.shadow) left the simulation: a joint or the base differs by more than the threshold; the value is the largest difference (rad or m).",
             [TwinBack] = "A real robot's live shadow meets the simulation again, every difference under the threshold.",
-            [FmuCrashed] = "An FMU's binary crashed in its own process: that FMU stopped and its outputs let go; the simulation goes on."
+            [FmuCrashed] = "An FMU's binary crashed in its own process: that FMU stopped and its outputs let go; the simulation goes on.",
+            [FmuFailed] = "An FMU could not go on (it refused a step or its start, or gave an output that is not a number): that FMU stopped and its outputs let go; the simulation goes on."
         };
 
         /// <summary>

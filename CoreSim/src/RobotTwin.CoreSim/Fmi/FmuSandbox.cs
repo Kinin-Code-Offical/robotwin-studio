@@ -104,10 +104,52 @@ namespace RobotTwin.CoreSim.Fmi
             _answers = new LineReader(_process.StandardOutput, "FMU sandbox " + _process.Id);   // read off the thread pool
             _process.ErrorDataReceived += (_, e) =>
             {
-                if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add("[süreç] " + line);
+                if (e.Data is { Length: > 0 } line) Say("[süreç] " + line);
             };
             _process.BeginErrorReadLine();
-            Call(new JsonObject { ["op"] = "open", ["fmu"] = _copy, ["name"] = instanceName });
+            try
+            {
+                Call(new JsonObject { ["op"] = "open", ["fmu"] = _copy, ["name"] = instanceName });
+            }
+            catch
+            {
+                Dispose();   // [fmu-saglam] one that does not open left its process waiting
+                throw;
+            }
+        }
+
+        /// <summary>One more message, the last 200 kept: an FMU that writes a line a step filled the memory.</summary>
+        private void Say(string line)
+        {
+            lock (Messages)
+            {
+                Messages.Add(line);
+                if (Messages.Count > 200) Messages.RemoveRange(0, Messages.Count - 200);
+            }
+        }
+
+        /// <summary>
+        /// [fmu-saglam] The host's answer in a line, or null when the line is none: a binary's own printf may stand in the same stream,
+        /// also in front of an answer. What it printed is one of its messages.
+        /// </summary>
+        private JsonObject? Answer(string line)
+        {
+            int at = line.LastIndexOf("{\"ok\":", StringComparison.Ordinal);
+            JsonObject? answer = null;
+            if (at >= 0)
+            {
+                try
+                {
+                    answer = JsonNode.Parse(line.Substring(at)) as JsonObject;
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                }
+            }
+
+            string printed = (answer == null ? line : line.Substring(0, at)).Trim();
+            if (printed.Length > 0) Say("[süreç] " + printed);
+            return answer;
         }
 
         public FmuDescription Description { get; }
@@ -119,24 +161,30 @@ namespace RobotTwin.CoreSim.Fmi
         {
             if (_dead) throw new FmuSandboxCrashedException("FMU'nun süreci durmuş", "the FMU's process has stopped");
             string? line = null;
+            JsonObject? answer = null;
             try
             {
                 _process.StandardInput.WriteLine(request.ToJsonString());
                 _process.StandardInput.Flush();
-                if (!_answers.TryRead(TimeoutMs, out line))
+                var watch = Stopwatch.StartNew();
+                do
                 {
-                    Kill();
-                    string waited = (TimeoutMs / 1000.0).ToString("0.#", CultureInfo.InvariantCulture);
-                    throw new FmuSandboxCrashedException($"FMU '{request["op"]}' isteğine {waited} s içinde yanıt vermedi ve durduruldu",
-                        $"the FMU did not answer '{request["op"]}' in {waited} s and was stopped");
+                    if (!_answers.TryRead(Math.Max(0, TimeoutMs - (int)Math.Min(int.MaxValue, watch.ElapsedMilliseconds)), out line))
+                    {
+                        Kill();
+                        string waited = (TimeoutMs / 1000.0).ToString("0.#", CultureInfo.InvariantCulture);
+                        throw new FmuSandboxCrashedException($"FMU '{request["op"]}' isteğine {waited} s içinde yanıt vermedi ve durduruldu",
+                            $"the FMU did not answer '{request["op"]}' in {waited} s and was stopped");
+                    }
                 }
+                while (line != null && (answer = Answer(line)) == null);
             }
             catch (IOException)
             {
                 line = null;
             }
 
-            if (line == null)
+            if (answer == null)
             {
                 _dead = true;
                 _process.WaitForExit(2000);
@@ -145,25 +193,29 @@ namespace RobotTwin.CoreSim.Fmi
                 string mb = JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture);
                 string turkish = full ? $"FMU'nun süreci {mb} MB'tan fazla bellek tuttu, '{request["op"]}' sırasında durduruldu"
                     : $"FMU'nun süreci '{request["op"]}' sırasında kapandı (çıkış kodu {code})";
-                lock (Messages) Messages.Add("[ölümcül] " + turkish);
+                Say("[ölümcül] " + turkish);
                 throw new FmuSandboxCrashedException(turkish, full ? $"the FMU's process held more than {mb} MB and was stopped during '{request["op"]}'"
                     : $"the FMU's process ended during '{request["op"]}' (exit code {code})");
             }
 
-            var answer = JsonNode.Parse(line)!.AsObject();
             if (answer["messages"] is JsonArray ms)
-                lock (Messages) Messages.AddRange(ms.Select(m => (string)m!));
-            if ((bool?)answer["ok"] != true) throw new InvalidOperationException((string?)answer["error"] ?? "the FMU refused " + request["op"]);
+                foreach (var m in ms) Say((string?)m ?? string.Empty);
+            if ((bool?)answer["ok"] != true)
+            {
+                string english = (string?)answer["error"] ?? "the FMU refused " + request["op"];
+                throw Told.Invalid((string?)answer["error_tr"] ?? english, english);
+            }
+
             if (answer["time"] is JsonValue t) Time = (double)t;
             if (answer["values"] is JsonObject values)
-                foreach (var kv in values) _values[kv.Key] = (double)kv.Value!;
+                foreach (var kv in values) _values[kv.Key] = FmuSandboxHost.Number(kv.Value);
             return answer;
         }
 
         private JsonObject Pending()
         {
             var o = new JsonObject();
-            foreach (var kv in _pending) o[kv.Key] = kv.Value;
+            foreach (var kv in _pending) o[kv.Key] = FmuSandboxHost.Said(kv.Value);
             _pending.Clear();
             return o;
         }
@@ -185,7 +237,7 @@ namespace RobotTwin.CoreSim.Fmi
         {
             if (_values.TryGetValue(v.Name, out double x)) return x;
             var answer = Call(new JsonObject { ["op"] = "get", ["name"] = v.Name });
-            return (double)answer["value"]!;
+            return FmuSandboxHost.Number(answer["value"]);
         }
 
         public void Step(double h) => Call(new JsonObject { ["op"] = "step", ["h"] = h, ["values"] = Pending() });
@@ -240,7 +292,6 @@ namespace RobotTwin.CoreSim.Fmi
         public static int Serve(TextReader input, TextWriter output)
         {
             IFmuInstance? fmu = null;
-            int sent = 0;
             try
             {
                 string? line;
@@ -265,7 +316,7 @@ namespace RobotTwin.CoreSim.Fmi
                                 Report(fmu!, answer);
                                 break;
                             case "get":
-                                answer["value"] = Need(fmu).Get(Var(fmu!, (string)request["name"]!));
+                                answer["value"] = Said(Need(fmu).Get(Var(fmu!, (string)request["name"]!)));
                                 break;
                             case "close":
                                 fmu?.Dispose();
@@ -277,16 +328,19 @@ namespace RobotTwin.CoreSim.Fmi
                                 throw new InvalidOperationException("unknown op " + request["op"]);
                         }
                     }
-                    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is InvalidDataException || ex is FormatException)
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is InvalidDataException || ex is FormatException
+                        || ex is NotSupportedException || ex is UnauthorizedAccessException)
                     {
+                        var told = Told.Of(ex);
                         answer["ok"] = false;
-                        answer["error"] = ex.Message;
+                        answer["error"] = told.English;
+                        answer["error_tr"] = told.Turkish;
                     }
 
-                    if (fmu != null && fmu.Messages.Count > sent)
+                    if (fmu != null && fmu.Messages.Count > 0)
                     {
-                        answer["messages"] = new JsonArray(fmu.Messages.Skip(sent).Select(m => (JsonNode)m).ToArray());
-                        sent = fmu.Messages.Count;
+                        answer["messages"] = new JsonArray(fmu.Messages.Select(m => (JsonNode)m).ToArray());
+                        fmu.Messages.Clear();   // [fmu-saglam] counted from the first, none came after the 200th: the list keeps no more
                     }
 
                     output.WriteLine(answer.ToJsonString());
@@ -309,15 +363,22 @@ namespace RobotTwin.CoreSim.Fmi
         {
             var d = new Dictionary<string, double>(StringComparer.Ordinal);
             if (request["values"] is JsonObject o)
-                foreach (var kv in o) d[kv.Key] = (double)kv.Value!;
+                foreach (var kv in o) d[kv.Key] = Number(kv.Value);
             return d;
         }
+
+        /// <summary>[fmu-saglam] A value as JSON, which has no "not a number" and no infinity: those go as text (an output of NaN ended the FMU's process).</summary>
+        internal static JsonNode Said(double x) =>
+            double.IsNaN(x) || double.IsInfinity(x) ? JsonValue.Create(x.ToString(CultureInfo.InvariantCulture))! : JsonValue.Create(x);
+
+        internal static double Number(JsonNode? node) =>
+            node is JsonValue v && v.TryGetValue(out string? text) ? double.Parse(text, CultureInfo.InvariantCulture) : (double)node!;
 
         private static void Report(IFmuInstance fmu, JsonObject answer)
         {
             answer["time"] = fmu.Time;
             var values = new JsonObject();
-            foreach (var v in fmu.Description.Outputs.Where(v => v.Type != FmuType.String)) values[v.Name] = fmu.Get(v);
+            foreach (var v in fmu.Description.Outputs.Where(v => v.Type != FmuType.String)) values[v.Name] = Said(fmu.Get(v));
             answer["values"] = values;
         }
     }

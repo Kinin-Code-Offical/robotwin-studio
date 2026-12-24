@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
 
@@ -25,6 +27,8 @@ namespace RobotTwin.CoreSim.Fmi
         private readonly double[] _drive;
         private readonly IReadOnlyDictionary<string, double> _parameters;
         private bool _started;
+        private Told? _refused;   // [fmu-saglam] why it did not start, said at the first step
+        private double _step;
 
         public FmuBlock(string id, IFmuInstance fmu, int reference, IEnumerable<(FmuVariable Var, int Node)> inputs,
             IEnumerable<(FmuVariable Var, int Node)> outputs, IReadOnlyDictionary<string, double>? parameters = null)
@@ -40,7 +44,17 @@ namespace RobotTwin.CoreSim.Fmi
         }
 
         /// <summary>Time between communication points, s.</summary>
-        public double CommunicationStep { get; set; }
+        public double CommunicationStep
+        {
+            get => _step;
+            set => _step = Checked(Id, value);
+        }
+
+        /// <summary>[fmu-saglam] A step the clock can take; one of 1e-300 s stepped for ever at one instant.</summary>
+        internal static double Checked(string id, double step) =>
+            step >= FmuDescription.ShortestStep && !double.IsInfinity(step) ? step
+                : throw new ToldException($"{id}: FMU'nun iletişim adımı en az 1 ns olmalı ({step.ToString("R", CultureInfo.InvariantCulture)} s verildi).",
+                    $"{id}: the FMU's communication step must be 1 ns or more ({step.ToString("R", CultureInfo.InvariantCulture)} s was given).");
 
         /// <summary>The resistance each output drives its pin through, Ω.</summary>
         public double OutputResistance { get; set; } = 1.0;
@@ -54,15 +68,44 @@ namespace RobotTwin.CoreSim.Fmi
         {
             var start = new Dictionary<string, double>(_parameters);
             foreach (var (v, node) in _inputs) start[v.Name] = volts(node) - volts(_reference);
-            _fmu.Initialise(time, start);
-            for (int k = 0; k < _outputs.Count; k++) _drive[k] = _fmu.Get(_outputs[k].Var);
             _started = true;
+            try
+            {
+                _fmu.Initialise(time, start);
+                for (int k = 0; k < _outputs.Count; k++) _drive[k] = Output(k);
+            }
+            catch (Exception ex) when (Stops(ex))
+            {
+                Array.Clear(_drive, 0, _drive.Length);
+                _refused = Told.Of(ex);
+            }
+        }
+
+        /// <summary>[fmu-saglam] What an FMU may answer a call with: that it cannot go on. It is that FMU's end, not the run's.</summary>
+        private static bool Stops(Exception ex) => ex is InvalidOperationException || ex is ArgumentException || ex is InvalidDataException || ex is IOException;
+
+        /// <summary>The value the FMU gives an output now; one that is no number would make every voltage of the circuit none.</summary>
+        private double Output(int k)
+        {
+            var v = _outputs[k].Var;
+            double y = _fmu.Get(v);
+            return !double.IsNaN(y) && !double.IsInfinity(y) ? y
+                : throw new ToldException($"'{v.Name}' çıkışının değeri sayı değil ({y.ToString(CultureInfo.InvariantCulture)})", $"its output '{v.Name}' is not a number ({y.ToString(CultureInfo.InvariantCulture)})");
+        }
+
+        private void Stop(Told why, bool crashed, AcceptContext ctx)
+        {
+            Array.Clear(_drive, 0, _drive.Length);
+            if (crashed)
+                Fail(FailureMode.Open, EventCodes.FmuCrashed, Id + ": FMU'nun süreci çöktü, FMU durdu (" + why.Turkish + ")", Id + ": the FMU's process crashed and the FMU stopped (" + why.English + ")", ctx);
+            else Fail(FailureMode.Open, EventCodes.FmuFailed, Id + ": FMU durdu: " + why.Turkish, Id + ": the FMU stopped: " + why.English, ctx);
+            ctx.RequestDiscontinuity();
         }
 
         public override void Stamp(StampContext ctx)
         {
             if (!_started) Start(ctx.Time, ctx.V);
-            double g = 1.0 / OutputResistance;
+            double g = IsFailed || _refused != null ? 1e-12 : 1.0 / OutputResistance;   // stopped: its outputs let go
             for (int k = 0; k < _outputs.Count; k++)
             {
                 int node = _outputs[k].Node;
@@ -76,31 +119,34 @@ namespace RobotTwin.CoreSim.Fmi
         public override void Accept(AcceptContext ctx)
         {
             if (ctx.IsDc || !_started || IsFailed) return;
+            if (_refused is { } why)
+            {
+                Stop(why, false, ctx);
+                return;
+            }
+
             // At each communication point the circuit has reached (its breakpoints land on them), one whole step: the
             // circuit's own steps in between exchange nothing, so the outputs change, and the circuit restarts, only there.
             while (ctx.Time - _fmu.Time >= CommunicationStep * (1 - 1e-9))
             {
                 double h = CommunicationStep;
-                foreach (var (v, node) in _inputs) _fmu.Set(v, ctx.V(node) - ctx.V(_reference));
+                bool changed = false;
                 try
                 {
+                    foreach (var (v, node) in _inputs) _fmu.Set(v, ctx.V(node) - ctx.V(_reference));
                     _fmu.Step(h);
+                    for (int k = 0; k < _outputs.Count; k++)
+                    {
+                        double y = Output(k);
+                        changed |= Math.Abs(y - _drive[k]) > 1e-12;
+                        _drive[k] = y;
+                    }
                 }
-                catch (FmuSandboxCrashedException ex)
+                catch (Exception ex) when (Stops(ex))
                 {
-                    // [e-ayri-surec] its process died: this FMU stops (its outputs let go), the simulation goes on
-                    for (int k = 0; k < _drive.Length; k++) _drive[k] = 0;
-                    Fail(FailureMode.Open, EventCodes.FmuCrashed, Id + ": FMU'nun süreci çöktü, FMU durdu (" + ex.Turkish + ")",
-                        Id + ": the FMU's process crashed and the FMU stopped (" + ex.Message + ")", ctx);
-                    ctx.RequestDiscontinuity();
+                    // [e-ayri-surec] its process died, or [fmu-saglam] it says it cannot go on: this FMU stops, the simulation goes on
+                    Stop(Told.Of(ex), ex is FmuSandboxCrashedException, ctx);
                     return;
-                }
-                bool changed = false;
-                for (int k = 0; k < _outputs.Count; k++)
-                {
-                    double y = _fmu.Get(_outputs[k].Var);
-                    changed |= Math.Abs(y - _drive[k]) > 1e-12;
-                    _drive[k] = y;
                 }
 
                 if (changed) ctx.RequestDiscontinuity();
@@ -109,7 +155,7 @@ namespace RobotTwin.CoreSim.Fmi
 
         public override double NextBreakpoint(double time)
         {
-            if (!_started) return double.PositiveInfinity;
+            if (!_started || IsFailed || _refused != null) return double.PositiveInfinity;
             double next = _fmu.Time + CommunicationStep;
             return next > time + 1e-12 ? next : double.PositiveInfinity;
         }

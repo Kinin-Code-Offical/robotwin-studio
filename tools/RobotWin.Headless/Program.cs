@@ -85,7 +85,7 @@ The API reads and writes files only inside --workdir (default: the current folde
                 RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
                 // [e-ayri-surec] someone else's binary runs at low integrity: it cannot write the user's files
                 if (Flag("--low") && !RobotTwin.CoreSim.Fmi.SandboxSecurity.LowerSelf()) Console.Error.WriteLine("could not lower the process's integrity");
-                return RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(Console.In, Console.Out);
+                return RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(Console.In, RobotTwin.CoreSim.Fmi.AnswerStream.Take());
             }
 
             // [e-ayri-surec] the world's C# scripts in a process of their own: their calls on standard input, what they do on standard output

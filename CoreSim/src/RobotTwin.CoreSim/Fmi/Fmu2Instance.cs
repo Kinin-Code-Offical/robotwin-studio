@@ -49,6 +49,8 @@ namespace RobotTwin.CoreSim.Fmi
         private static readonly object Gate = new object();
         private static readonly HashSet<string> Loaded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        private static readonly byte[] Zeros = new byte[1 << 16];
+
         private IntPtr _module;
         private readonly string _modulePath;
         private readonly bool _copy;
@@ -64,6 +66,7 @@ namespace RobotTwin.CoreSim.Fmi
         private readonly DoStep? _doStep;   // co-simulation only
         private IntPtr _component;
         private bool _initialised;
+        private int _worst;   // [fmu-saglam] after an error (3) an instance may only be freed, after a fatal one (4) nothing of it may be called
 
         /// <summary>What the FMU logged (its own messages, status and category).</summary>
         public event Action<string>? Log;
@@ -128,9 +131,21 @@ namespace RobotTwin.CoreSim.Fmi
             };
             _allocate = (count, size) =>
             {
-                ulong bytes = Math.Max(1UL, count.ToUInt64() * size.ToUInt64());
-                IntPtr p = Marshal.AllocHGlobal(new IntPtr((long)bytes));
-                for (ulong i = 0; i < bytes; i++) Marshal.WriteByte(p, (int)i, 0);   // calloc
+                // calloc: the bytes cleared, and null (which the FMU answers for) where there is no such memory
+                ulong n = count.ToUInt64(), each = size.ToUInt64();
+                if (each > 0 && n > long.MaxValue / each) return IntPtr.Zero;
+                long bytes = Math.Max(1, (long)(n * each));
+                IntPtr p;
+                try
+                {
+                    p = Marshal.AllocHGlobal(new IntPtr(bytes));
+                }
+                catch (OutOfMemoryException)
+                {
+                    return IntPtr.Zero;
+                }
+
+                for (long at = 0; at < bytes; at += Zeros.Length) Marshal.Copy(Zeros, 0, new IntPtr(p.ToInt64() + at), (int)Math.Min(Zeros.Length, bytes - at));
                 return p;
             };
             _free = p =>
@@ -236,7 +251,8 @@ namespace RobotTwin.CoreSim.Fmi
         {
             // fmi2OK = 0, fmi2Warning = 1: going on; discard, error and fatal stop the co-simulation.
             if (status <= 1) return;
-            throw new InvalidOperationException($"{Description.ModelName}: {what} {(status == 2 ? "atıldı" : status == 3 ? "hata" : status == 4 ? "ölümcül hata" : "beklemede")} ({status}).");
+            _worst = Math.Max(_worst, status == 5 ? 0 : status);   // fmi2Pending is no error
+            throw Told.Invalid($"{Description.ModelName}: {what} {(status == 2 ? "atıldı" : status == 3 ? "hata" : status == 4 ? "ölümcül hata" : "beklemede")} ({status}).", $"{Description.ModelName}: {what} {(status == 2 ? "discarded" : status == 3 ? "error" : status == 4 ? "fatal error" : "pending")} ({status}).");
         }
 
         /// <summary>An instance nobody disposed (a circuit built again) still lets its binary and memory go.</summary>
@@ -249,8 +265,8 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 try
                 {
-                    if (_initialised) _terminate(_component);
-                    _freeInstance(_component);
+                    if (_initialised && _worst < 3) _terminate(_component);
+                    if (_worst < 4) _freeInstance(_component);
                 }
                 catch (SEHException)
                 {

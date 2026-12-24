@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Linq;
 
 namespace RobotTwin.CoreSim.Fmi
@@ -67,6 +68,8 @@ namespace RobotTwin.CoreSim.Fmi
         /// <summary>After initialisation (the model is in event mode): the first event iteration, continuous-time mode, the states read.</summary>
         public void Start(int states, int indicators)
         {
+            if (states < 0 || states > MostStates || indicators < 0 || indicators > MostStates)   // [fmu-saglam] FMI 3.0's binary counts them itself
+                throw Told.Invalid($"{_m.Name}: FMU'nun durum ya da olay göstergesi sayısı olamaz ({states}, {indicators}).", $"{_m.Name}: the FMU cannot have so many states or event indicators ({states}, {indicators}).");
             _x = new double[states];
             _z = new double[indicators];
             _nominal = Enumerable.Repeat(1.0, states).ToArray();
@@ -92,11 +95,19 @@ namespace RobotTwin.CoreSim.Fmi
             {
                 if (k >= 1000) throw new InvalidOperationException($"{_m.Name}: olay yinelemesi durulmadı (1000 kez).");
                 info = _m.UpdateDiscreteStates();
-                if (info.Terminate) throw new InvalidOperationException($"{_m.Name}: FMU benzetimin bitmesini istedi.");
+                if (info.Terminate) throw Told.Invalid($"{_m.Name}: FMU benzetimin bitmesini istedi.", $"{_m.Name}: the FMU asked for the simulation to end.");
             }
 
             _nextEvent = info.NextEventDefined ? info.NextEvent : double.PositiveInfinity;
+            if (double.IsNaN(_nextEvent)) throw Told.Invalid($"{_m.Name}: FMU'nun bildirdiği olay zamanı sayı değil.", $"{_m.Name}: the time of the next event the FMU gave is not a number.");
         }
+
+        private static string Said(double t) => t.ToString("0.######", CultureInfo.InvariantCulture);
+
+        private const int MostStates = 1_000_000;
+
+        /// <summary>The most events in a row that leave the time where it is.</summary>
+        private const int MostEventsAtOnce = 1000;
 
         /// <summary>An event at <paramref name="time"/> with the states <paramref name="x"/>: event mode, iteration, back to continuous time.</summary>
         private void HandleEvent(double time, double[] x)
@@ -180,7 +191,7 @@ namespace RobotTwin.CoreSim.Fmi
         public void IntegrateTo(double start, double end)
         {
             double t = start;
-            int guard = 0;
+            int guard = 0, still = 0;
             while (t < end - 1e-15 * Math.Max(1, Math.Abs(end)))
             {
                 if (++guard > 10_000_000) throw new InvalidOperationException($"{_m.Name}: tümleyici ilerlemiyor.");
@@ -189,20 +200,32 @@ namespace RobotTwin.CoreSim.Fmi
                 if (span <= 0)
                 {
                     // a time event now
+                    if (++still > MostEventsAtOnce)   // [fmu-saglam] an FMU whose next event is never later
+                        throw Told.Invalid($"{_m.Name}: FMU'nun olay zamanı ilerlemiyor ({Said(t)} s).", $"{_m.Name}: the time of the FMU's next event does not advance ({Said(t)} s).");
                     TimeEvents++;
                     HandleEvent(t, _x);
                     continue;
                 }
 
+                still = 0;
                 double h = _h > 0 ? Math.Min(_h, span) : Math.Min(span, Math.Max(1e-6, span / 10));
                 double[] xNew;
                 double error;
                 while (true)
                 {
                     xNew = TryStep(t, _x, h, out error);
-                    if (error <= 1 || h < 1e-13 * Math.Max(1, Math.Abs(t))) break;
+                    if (error <= 1) break;
+                    // [fmu-saglam] a derivative that is no number may lie past the end of a model's range: a shorter step stays
+                    // inside it. It made the step no number either, and the search for one had no end.
+                    bool none = double.IsNaN(error) || double.IsInfinity(error);
+                    if (h < 1e-13 * Math.Max(1, Math.Abs(t)))
+                    {
+                        if (!none) break;
+                        throw Told.Invalid($"{_m.Name}: tümleme {Said(t)} s'de durdu, FMU'nun verdiği türev sayı değil.", $"{_m.Name}: the integration stopped at {Said(t)} s, a derivative the FMU gave is not a number.");
+                    }
+
                     RejectedSteps++;
-                    h *= Math.Max(0.2, 0.9 * Math.Pow(error, -0.2));
+                    h *= none ? 0.2 : Math.Max(0.2, 0.9 * Math.Pow(error, -0.2));
                 }
 
                 double tNew = t + h;
@@ -246,7 +269,7 @@ namespace RobotTwin.CoreSim.Fmi
                 if (_m.NeedsCompletedIntegratorStep)
                 {
                     var (enterEvent, terminate) = _m.CompletedIntegratorStep();
-                    if (terminate) throw new InvalidOperationException($"{_m.Name}: FMU benzetimin bitmesini istedi.");
+                    if (terminate) throw Told.Invalid($"{_m.Name}: FMU benzetimin bitmesini istedi.", $"{_m.Name}: the FMU asked for the simulation to end.");
                     if (enterEvent) HandleEvent(t, _x);   // a step event
                 }
 
