@@ -271,7 +271,8 @@ namespace RobotTwin.CoreSim.Tests
 
             double apart = BodyOf(p, a).Position.Z - body.Position.Z - 2 * Half;
             _out.WriteLine($"{(magnet ? "two magnets" : "magnet and steel")}: {share * pull:F1} N of {pull:F1} N, {apart * 1000:F4} mm apart");
-            if (holds) Assert.InRange(apart, -2e-5, 1e-5);
+            // [degen-yay] what is left of the pull presses it on the contact's spring of 480 Hz
+            if (holds) Assert.InRange(apart, -1.02 * (1 - share) * pull / (body.Mass * Math.Pow(2 * Math.PI * 480, 2)) - 1e-7, 1e-5);
             else Assert.True(apart > 0.01, "it let go");
         }
 

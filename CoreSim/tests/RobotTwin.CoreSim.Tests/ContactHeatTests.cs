@@ -107,10 +107,15 @@ namespace RobotTwin.CoreSim.Tests
         {
             var s = Scene("wood");
             s.AddBody(SceneBody.Box("box", new Vec3(0.1, 0.1, 0.1), 0.5, new Vec3(0, 0, 0.05), "abs"));
+            for (int i = 0; i < 400; i++) s.Step(5e-4);
+            // [degen-yay] put down where it just touches, it goes in by g/(2π·480 Hz)², and that is the work its weight does
+            double sinks = s.ContactHeatTotal, weight = 0.5 * 9.80665, by = 9.80665 / Math.Pow(2 * Math.PI * 480, 2);
             for (int i = 0; i < 4000; i++) s.Step(5e-4);
-            _out.WriteLine($"a box resting 2 s: {s.ContactHeatTotal:E2} J");
-            Heat(2, ValidationRecord.Cell.Of("0"), ValidationRecord.Text("{0} J", "{0} J", ValidationRecord.Sci(s.ContactHeatTotal)), ValidationRecord.Cell.Of("—"));   // [d21-1b]
-            Assert.True(s.ContactHeatTotal < 1e-6);
+            double rests = s.ContactHeatTotal - sinks;
+            _out.WriteLine($"a box put down: {sinks:E2} J, its weight's work {weight * by:E2} J; and resting 2 s: {rests:E2} J");
+            Heat(2, ValidationRecord.Cell.Of("0"), ValidationRecord.Text("{0} J", "{0} J", ValidationRecord.Sci(rests)), ValidationRecord.Cell.Of("—"));   // [d21-1b]
+            Assert.InRange(sinks, 0.98 * weight * by, 1.02 * weight * by);
+            Assert.True(rests < 1e-9);
         }
 
         [Fact]

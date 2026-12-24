@@ -206,6 +206,8 @@ namespace RobotTwin.CoreSim.Tests
         /// [tur-siniri] A motor too weak for its car in a bend shoves it on by some 6 mm and stalls. How far goes by the car's weight, a little less for each a little
         /// heavier: of 40 such cars 0.025 % apart each is to stand where the ones about it do. In steps of a sixteenth all do, to 0.04 mm. Where the wheels' and the gears'
         /// rounds ended before they stood, 7 of these 40 were 0.3 mm and more off, one 1.6 mm (of 400, 40 and 2.4 mm; now 0.05 mm at most).
+        /// [degen-yay] Each wheel is put down a last bit above the floor or into it, another way for each car. Three of the 40 stood on two wheels then, and one
+        /// went 0.59 mm less far; other machines round a wheel's place so by themselves.
         /// </summary>
         [Fact]
         public void CarsTheirMotorCannotMoveStandWhereTheirNeighboursDo()
@@ -215,6 +217,9 @@ namespace RobotTwin.CoreSim.Tests
             {
                 var car = Build("rubber", 1 + 2.5e-4 * (k + 8));
                 car.Shaft.Friction = 0.002;
+                int wheel = 0;
+                foreach (var w in car.Wheels.Values)
+                    w.Position = new Vec3(w.Position.X, w.Position.Y, (k >> wheel++ & 1) == 1 ? Math.BitIncrement(w.Position.Z) : Math.BitDecrement(w.Position.Z));
                 for (int i = 0; i < 100; i++) car.Scene.Step(1e-3);
                 (car.Shaft.TargetSpeed, car.Horn.TargetAngle) = (60, 0.3);
                 for (int i = 0; i < 500; i++) car.Scene.Step(1e-3);

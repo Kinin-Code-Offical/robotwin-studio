@@ -2925,8 +2925,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var dv = RelativeVelocity(c);
                 double vn = dv.Dot(c.N);
                 double bias = 0, ms = 1, isc = 0;
-                if (s > 0) bias = s * invH; // real gap: speculative, may close exactly
-                else if (useBias && s < -LinearSlop)
+                if (s > (useBias ? Touching : 0)) bias = s * invH; // real gap: speculative, may close exactly ([degen-yay] what touches is a spring)
+                else if (useBias && s < Touching - LinearSlop)
                 {
                     // Penetration is pushed out softly (beyond LinearSlop, if one is set; within it the contact is held
                     // rigidly).

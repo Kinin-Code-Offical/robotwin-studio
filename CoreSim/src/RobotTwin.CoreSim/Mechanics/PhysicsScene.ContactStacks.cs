@@ -43,10 +43,12 @@ namespace RobotTwin.CoreSim.Mechanics
         private const double StackCutoff = 1e-11;
 
         /// <summary>
-        /// A stack's contact this close apart or closer (m) is touching: held, not closing a gap. Rounding leaves a resting
-        /// contact a 10⁻¹⁸ m either side of nought.
+        /// A contact this close apart or closer (m) touches: it bears, and is not a gap that closes. Rounding leaves a resting contact a 10⁻¹⁸ m either side of nought.
+        /// [degen-yay] And what touches is a spring. A gap closes on something as stiff as can be, to nought and no further, and whether the next substep found it
+        /// a gap still or a spring was the last bit's to say: a car's wheels put down 10⁻¹⁸ m above the floor bore it without giving, until rounding let one of
+        /// them in, and then two of them across from each other bore the car and the others nothing.
         /// </summary>
-        private const double StackTouch = 1e-9;
+        private const double Touching = 1e-9;
 
         private sealed class ContactStack
         {
@@ -730,7 +732,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // a normal: closing its gap (speculative), or held and a pressed-in point pushed out at the soft step's rate
                     double sep = GapNow(in c, relax);
-                    st.Open[q] = sep > StackTouch;
+                    st.Open[q] = sep > Touching;
                     if (st.Open[q]) st.Closing[q] = target = sep * invH;
                     else if (useBias && sep < -LinearSlop) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout);
                     st.Target[q] = target;

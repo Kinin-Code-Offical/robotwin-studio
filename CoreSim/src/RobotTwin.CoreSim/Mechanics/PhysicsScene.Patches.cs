@@ -319,7 +319,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // the patch's soft-step mode from its mean separation, the same for all its points (each its own target): a box
             // resting at exactly nought had its corners split by rounding, a 10⁻¹⁸ m either way, some pushed out softly while
             // the others closed rigidly, and it tipped
-            bool gap = mean > 0, soft = !gap && useBias && mean < -LinearSlop;
+            bool gap = mean > (useBias ? Touching : 0), soft = !gap && useBias && mean < Touching - LinearSlop;
             if (soft && _contacts[Idx(0)].Firm) (biasRate, massScale, impulseScale) = _firm;   // [esnek-temas]
             for (int q = 0; q < n; q++)
             {

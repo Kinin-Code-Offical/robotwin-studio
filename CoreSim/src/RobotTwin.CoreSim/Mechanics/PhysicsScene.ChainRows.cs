@@ -516,7 +516,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // a hair deeper: of the supports of a rigid thing the one that had never sunk bore whatever it was given and the others what
             // their springs did, and a block hinged behind a car bore half of the car on one edge, or nothing, as rounding had it
             bool gives = false;
-            for (int t = 0; t < ch.TouchCount && useBias && !gives && ch.TouchCount > 1; t++) gives = GapNow(in _contacts[ch.Touch[t]], relax) < -LinearSlop - StackTouch;
+            for (int t = 0; t < ch.TouchCount && useBias && !gives && ch.TouchCount > 1; t++) gives = GapNow(in _contacts[ch.Touch[t]], relax) < Touching - LinearSlop;
             double mean = 0;
             for (int t = 0, q = 0, face = 0; t < ch.TouchCount; t++, q += 3, face--)
             {
@@ -539,9 +539,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double way = face > 0 ? mean : s;
-                if (way > 0) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
-                if (gives && way >= -LinearSlop && s >= -LinearSlop - StackTouch && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
-                else if (useBias && way < -LinearSlop)
+                if (way > (useBias ? Touching : 0)) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
+                if (gives && way >= Touching - LinearSlop && s >= -LinearSlop - Touching && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
+                else if (useBias && way < Touching - LinearSlop)
                 {
                     double rate;
                     (rate, ms, isc) = c.Firm ? _firm : (biasRate, massScale, impulseScale);

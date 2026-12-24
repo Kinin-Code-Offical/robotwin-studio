@@ -84,10 +84,12 @@ namespace RobotTwin.CoreSim.Tests
             string Box(double z, double grams, string? name = null) => string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "{{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.05,0.05,0.05],\"position\":[0,0,{0}],\"mass_g\":{1}{2}}}", z, grams, name != null ? ",\"name\":\"" + name + "\"" : "");
 
-            // a kilogram dropped from 30 cm: the contacts are solved ahead of the touch, nothing goes in
+            // a kilogram dropped from 30 cm: the contacts are solved ahead of the touch, so the blow drives nothing in, and it goes in as it rests alone:
+            // [degen-yay] by g/(2π·480 Hz)², its contacts' own spring
             var drop = Run(Box(0.3, 1000));
             _out.WriteLine("dropped: " + drop["rigid_bodies"]!.ToJsonString());
-            Assert.InRange((double)drop["rigid_bodies"]!["deepest_penetration_m"]!, 0, 1e-12);   // (its middle's last bits)
+            double rests = 9.80665 / Math.Pow(2 * Math.PI * 480, 2);
+            Assert.InRange((double)drop["rigid_bodies"]!["deepest_penetration_m"]!, 0.99 * rests, 1.01 * rests);
 
             // a kilogram resting on a gram (1000 : 1): [dr-kutle-orani] the contacts round the light body solved as one carry the
             // load through it (one after the other it sank millimetres into the floor); the report names the deepest pair
