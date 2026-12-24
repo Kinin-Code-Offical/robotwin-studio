@@ -108,6 +108,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(down, 0.95 * lands - 0.01, 1.02 * lands + 0.01);   // (one step of falling)
         }
 
+        /// <summary>
+        /// [ilk-temas] A glass that stands from the start bears its water from the first step on. The liquids are stepped before the bodies, so the run began with no contact
+        /// known: the glass was taken to fall with its water, which shook up and down for 25 ms, and a render's first load on the glass was a third too large.
+        /// </summary>
+        [Theory]
+        [InlineData("the ground")]
+        [InlineData("a table")]
+        [InlineData("a tray on the ground")]
+        public void AGlassThatStandsBearsItsWaterFromTheFirstStep(string on)
+        {
+            var w = new WorldDocument();
+            double z = on == "the ground" ? 0 : 0.01;
+            if (z > 0) w.AddBody("box", 0.12, 0.12, z, new WorldPose(), "AHŞAP").IsStatic = on == "a table";
+            var glass = w.AddBody("cylinder", 0.05, 0.05, 0.05, new WorldPose { Z = z }, "CAM");
+            (glass.Parameters["tube.wall"], glass.Parameters["tube.bottom"]) = ("0.003", "0.004");
+            w.AddBody("cylinder", 0.044, 0.044, 0.03, new WorldPose { Z = z + 0.004 }, "PLA").Parameters["liquid"] = "water";
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null, new WorldPhysics.LiquidQuality { Particles = 3000 });
+            var water = p.Liquids.Single().Body;
+            double weight = water.TotalMass * 9.81, least = double.MaxValue, most = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                p.Advance(1e-3, null);
+                double borne = -water.LastForces.Values.Sum(f => f.Z) / weight;
+                (least, most) = (Math.Min(least, borne), Math.Max(most, borne));
+            }
+
+            _out.WriteLine($"on {on}: {water.Count} particles, the glass bears {least:0.000} to {most:0.000} of their weight");
+            Assert.InRange(least, 0.7, 1);
+            Assert.InRange(most, 1, 1.15);
+        }
+
         /// <summary>A light box of honey pushed along the table drags its honey with it and stops: it was thrown off, the honey's hold on its walls taken for a wall's that stands still.</summary>
         [Theory]
         [InlineData(1e-3)]

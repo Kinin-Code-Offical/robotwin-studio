@@ -246,7 +246,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[sivi-govde] The last substep's contacts on the bodies asked for, by the number each has.</summary>
         internal void HoldingUp(Dictionary<SceneBody, int> movers, List<LiquidBody.Support> into)
         {
-            if (!(_h > 0)) return;
+            bool first = !(_h > 0);
+            if (first) MeetFirst(movers);
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -255,14 +256,55 @@ namespace RobotTwin.CoreSim.Mechanics
                 var b = c.B >= 0 ? Bodies[c.B] : null;
                 int ma = movers.TryGetValue(a, out int x) ? x : -1, mb = b != null && movers.TryGetValue(b, out int y) ? y : -1;
                 if (ma == mb) continue;
-                var force = (c.N * (c.Pn + (c.Film > 0 ? _films[c.Film - 1].P : 0)) + c.T1 * c.Pt1 + c.T2 * c.Pt2) / _h;
-                double gap = force.LengthSquared == 0 ? Math.Max(0, c.Left) : 0;
+                var force = first ? Vec3.Zero : (c.N * (c.Pn + (c.Film > 0 ? _films[c.Film - 1].P : 0)) + c.T1 * c.Pt1 + c.T2 * c.Pt2) / _h;
+                double gap = force.LengthSquared == 0 ? Math.Max(0, first ? c.Sep : c.Left) : 0;
                 if (c.Far) continue;
                 var at = _state[c.SA].X + c.RA;
                 var other = ma < 0 ? a : mb < 0 ? b : null;
                 var speed = other == null ? Vec3.Zero : other.IsStatic && !other.IsKinematic ? other.SurfaceVelocity : other.Velocity + other.AngularVelocity.Cross(at - other.Position);
                 into.Add(new LiquidBody.Support { A = ma, B = mb, At = at, Normal = c.N, Speed = ma < 0 ? speed * -1 : speed, Force = force, Mu = c.Mu, Gap = gap });
             }
+
+            if (first) _contactCount = 0;
+        }
+
+        /// <summary>
+        /// [ilk-temas] What the bodies asked for touch before the scene's first step. The liquids are stepped before the bodies, so a run began with no contact known: a glass on a
+        /// table was taken to fall with its water, which was 7 µm down before the table was found, and weighed up to a third more or less than it does for the next 25 ms.
+        /// </summary>
+        private void MeetFirst(Dictionary<SceneBody, int> movers)
+        {
+            const double h = 1e-3;   // (for how far apart they may be, and how fast)
+            int count = Bodies.Count;
+            _contactCount = 0;
+            if (movers.Count == 0) return;
+            EnsureBodyArrays(count);
+            if (_solverOf.Length < count) (_solverOf, _groupOf, _weldUf, _welded) = (new int[count], new WeldGroup?[count], new int[count], new bool[count]);
+            for (int i = 0; i < count; i++)
+            {
+                var b = Bodies[i];
+                b.Slot = _solverOf[i] = i;
+                _groupOf[i] = null;
+                bool goes = !b.IsStatic;
+                _state[i] = new BodyState { X = b.Position, V = b.Velocity, V0 = b.Velocity, W = b.AngularVelocity, W0 = b.AngularVelocity, InvMass = goes ? 1 / b.Mass : 0, InvI = goes ? b.InverseInertiaWorld() : Mat3.Zero };
+            }
+
+            foreach (var j in Joints) (j.ChildSlot, j.ParentSlot) = (j.ChildBody.Slot, j.ParentBody?.Slot ?? -1);
+            KeyApart(0);
+            _apartKeyed = false;   // the step keys them itself
+            ComputeBounds(h);
+            var work = _narrowMain;
+            (work.Contacts, work.Count) = (_contacts, 0);
+            foreach (var (body, m) in movers)
+            {
+                int a = body.Slot;
+                if (a < 0 || a >= count || _shapes[a] == null) continue;
+                if (GroundEnabled) CollideGroundSoil(a, h);
+                for (int b = 0; b < count; b++)
+                    if (b != a && _shapes[b] != null && Overlap(a, b) && !(movers.TryGetValue(Bodies[b], out int other) && (other == m || b < a))) TryPair(a, body, b, h, null);
+            }
+
+            (_contacts, _contactCount) = (work.Contacts, work.Count);
         }
     }
 }
