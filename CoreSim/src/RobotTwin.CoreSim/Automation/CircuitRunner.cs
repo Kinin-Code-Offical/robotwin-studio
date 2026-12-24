@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             Schematic = schematic ?? throw new ArgumentNullException(nameof(schematic));
             Package = package;
+            package?.RegisterParts(Library);   // [parca-al-api] as a world's are when it is built
             Ambient = ambientC;
             AsGiven = asGiven;
             Reset();

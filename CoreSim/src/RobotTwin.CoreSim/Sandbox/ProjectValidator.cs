@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static void Project(ProjectPackage project, PartLibrary library, Action<string, string, string, string> add)
         {
-            var custom = new HashSet<string>(project.Parts.Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
+            var custom = Brought(project.Parts);
             bool unknown = false;
             foreach (var part in project.Schematic.Parts)
             {
@@ -118,12 +118,17 @@ namespace RobotTwin.CoreSim.Sandbox
                 add("error", "erc", v.RefDes ?? v.Net ?? v.Code, v.Code + ": " + v.Message);
         }
 
+        /// <summary>The parts a document brings, by what a part placed from them names: their own id, or the definition they come with.</summary>
+        private static HashSet<string> Brought(IEnumerable<CustomPart> parts) =>
+            new HashSet<string>(parts.SelectMany(p => p.Definition != null || p.Module != null ? new[] { p.Id, p.BasePartId } : new[] { p.Id }), StringComparer.OrdinalIgnoreCase);
+
         private static void World(WorldDocument world, string file, PartLibrary library, Action<string, string, string, string> add)
         {
+            var custom = Brought(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)));
             var ids = new HashSet<string>(world.Objects.Select(o => o.Id), StringComparer.Ordinal);
             foreach (var o in world.Objects)
             {
-                if (o.PartId != null && o.Kind == WorldObjectKind.Component && library.Find(o.PartId) == null && o.Robot == null)
+                if (o.PartId != null && o.Kind == WorldObjectKind.Component && library.Find(o.PartId) == null && !custom.Contains(o.PartId) && o.Robot == null)
                     add("error", "unknown_part", o.Name, "'" + o.PartId + "' is not in the library");
                 if (!string.IsNullOrEmpty(o.ModelPath) && !File.Exists(Resolve(file, o.ModelPath!)))
                     add("error", "missing_file", o.Name, "its model " + o.ModelPath + " is not there");

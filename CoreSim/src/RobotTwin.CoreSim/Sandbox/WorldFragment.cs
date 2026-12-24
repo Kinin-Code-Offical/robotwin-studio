@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var r in WorldRobots.Of(world))
                 if (WorldRobots.ObjectsOf(world, r.Id) is { Count: > 0 } whole && whole.All(o => set.Contains(o.Id))) f.Robots.Add(Copy(r));
             f.Designs.AddRange(order.Select(o => world.FindDesign(o.DesignId)).OfType<WorldDesign>().Distinct());
-            f.Parts.AddRange(world.Parts.Where(p => order.Any(o => string.Equals(o.PartId, p.Id, StringComparison.OrdinalIgnoreCase))));
+            f.Parts.AddRange(world.Parts.Where(p => order.Any(o => string.Equals(o.PresetId ?? o.PartId, p.Id, StringComparison.OrdinalIgnoreCase))));
             return f;
         }
 

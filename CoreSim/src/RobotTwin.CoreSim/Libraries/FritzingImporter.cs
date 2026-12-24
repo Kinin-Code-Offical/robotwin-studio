@@ -43,13 +43,14 @@ namespace RobotTwin.CoreSim.Libraries
     {
         private const long MaxSvg = 4 * 1024 * 1024;
 
-        public static FritzingPart Read(string path)
+        /// <param name="mayRead">[parca-al-api] Whether a picture beside a loose .fzp may be read; null: any.</param>
+        public static FritzingPart Read(string path, Func<string, bool>? mayRead = null)
         {
             var part = new FritzingPart { File = path };
             try
             {
                 if (path.EndsWith(".fzpz", StringComparison.OrdinalIgnoreCase)) ReadArchive(path, part);
-                else if (path.EndsWith(".fzp", StringComparison.OrdinalIgnoreCase)) ReadFzp(System.IO.File.ReadAllText(path), part, name => FindLoose(path, name));
+                else if (path.EndsWith(".fzp", StringComparison.OrdinalIgnoreCase)) ReadFzp(System.IO.File.ReadAllText(path), part, name => FindLoose(path, name, mayRead));
                 else part.Log.Error("Fritzing parçası değil (.fzpz veya .fzp bekleniyordu).", path);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is XmlException || ex is UnauthorizedAccessException)
@@ -60,7 +61,7 @@ namespace RobotTwin.CoreSim.Libraries
             return part;
         }
 
-        private static string? FindLoose(string fzpPath, string image)
+        private static string? FindLoose(string fzpPath, string image, Func<string, bool>? mayRead)
         {
             // Loose .fzp: SVGs live in ../svg/core/<view>/<file>.
             string? dir = Path.GetDirectoryName(Path.GetFullPath(fzpPath));
@@ -68,7 +69,7 @@ namespace RobotTwin.CoreSim.Libraries
             {
                 foreach (var candidate in new[] { "core", "contrib", "user", "obsolete" }.Select(d => Path.Combine(dir, "svg", d, image)).Append(Path.Combine(dir, image)))
                 {
-                    if (System.IO.File.Exists(candidate) && new FileInfo(candidate).Length < MaxSvg) return System.IO.File.ReadAllText(candidate);
+                    if (mayRead?.Invoke(candidate) != false && System.IO.File.Exists(candidate) && new FileInfo(candidate).Length < MaxSvg) return System.IO.File.ReadAllText(candidate);
                 }
             }
 

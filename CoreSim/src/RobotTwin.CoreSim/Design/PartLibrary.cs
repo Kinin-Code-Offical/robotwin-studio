@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -217,18 +218,25 @@ namespace RobotTwin.CoreSim.Design
 
     /// <summary>
     /// The component catalog: generic parts plus real part numbers built on them. One library (<see cref="Default"/>) is
-    /// shared by the whole app, and parts join it while it is in use (a project's own parts, the SDK's, a user library),
-    /// so it is copy-on-write: a change builds new collections under a lock and publishes them in one step, and readers
-    /// (lookups, the parts list, the presets) see one whole state without a lock and never "collection was modified".
+    /// shared by the whole app, and parts join it while it is in use (a project's own parts, the SDK's, a user library):
+    /// lookups take no lock, and the lists are snapshots, made again when one is read after a change, so that a reader sees
+    /// one whole list and never "collection was modified". [parca-al-api] Every part added used to copy all the others: a
+    /// library of twenty thousand took as long to add as to read.
     /// </summary>
     public sealed class PartLibrary
     {
         private readonly object _gate = new object();
-        private volatile Dictionary<string, PartDefinition> _parts =
-            new Dictionary<string, PartDefinition>(StringComparer.OrdinalIgnoreCase);
-        private volatile PartPreset[] _presets = Array.Empty<PartPreset>();
-        private volatile Dictionary<string, PartPreset> _presetById =
-            new Dictionary<string, PartPreset>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, PartDefinition> _parts = new ConcurrentDictionary<string, PartDefinition>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, PartPreset> _presetById = new ConcurrentDictionary<string, PartPreset>(StringComparer.OrdinalIgnoreCase);
+
+        // under the gate: both in the order they came in, and how many presets rest on each part
+        private readonly List<PartDefinition> _partList = new List<PartDefinition>();
+        private readonly List<PartPreset> _presetList = new List<PartPreset>();
+        private readonly Dictionary<string, int> _uses = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        // the lists as readers have them; null after a change, until one is read again
+        private volatile PartDefinition[]? _partsRead;
+        private volatile PartPreset[]? _presetsRead;
 
         private static readonly Lazy<PartLibrary> DefaultLibrary = new Lazy<PartLibrary>(() =>
         {
@@ -239,19 +247,34 @@ namespace RobotTwin.CoreSim.Design
 
         public static PartLibrary Default => DefaultLibrary.Value;
 
-        public IEnumerable<PartDefinition> Parts => _parts.Values;
-        public IReadOnlyList<PartPreset> Presets => _presets;
+        public IEnumerable<PartDefinition> Parts
+        {
+            get
+            {
+                if (_partsRead is { } read) return read;
+                lock (_gate) return _partsRead ??= _partList.ToArray();
+            }
+        }
+
+        public IReadOnlyList<PartPreset> Presets
+        {
+            get
+            {
+                if (_presetsRead is { } read) return read;
+                lock (_gate) return _presetsRead ??= _presetList.ToArray();
+            }
+        }
 
         public IEnumerable<string> Categories =>
-            _presets.Select(p => p.Category).Distinct(StringComparer.OrdinalIgnoreCase);
+            Presets.Select(p => p.Category).Distinct(StringComparer.OrdinalIgnoreCase);
 
         public void Add(PartDefinition part)
         {
             lock (_gate)
             {
-                if (_parts.ContainsKey(part.Id)) throw new InvalidOperationException($"'{part.Id}' parçası kütüphanede iki kez var.");
-                // the copy keeps the order the parts came in (a fresh dictionary enumerates as it was filled)
-                _parts = new Dictionary<string, PartDefinition>(_parts, StringComparer.OrdinalIgnoreCase) { [part.Id] = part };
+                if (!_parts.TryAdd(part.Id, part)) throw new InvalidOperationException($"'{part.Id}' parçası kütüphanede iki kez var.");
+                _partList.Add(part);
+                _partsRead = null;
             }
         }
 
@@ -264,13 +287,10 @@ namespace RobotTwin.CoreSim.Design
                     throw new InvalidOperationException($"'{preset.Id}' hazır ayarı bilinmeyen '{preset.PartId}' parçasına bağlı.");
                 }
 
-                if (_presetById.ContainsKey(preset.Id)) throw new InvalidOperationException($"'{preset.Id}' hazır ayarı iki kez var.");
-                var list = new PartPreset[_presets.Length + 1];
-                _presets.CopyTo(list, 0);
-                list[list.Length - 1] = preset;
-                var byId = new Dictionary<string, PartPreset>(_presetById, StringComparer.OrdinalIgnoreCase) { [preset.Id] = preset };
-                _presetById = byId;
-                _presets = list;
+                if (!_presetById.TryAdd(preset.Id, preset)) throw new InvalidOperationException($"'{preset.Id}' hazır ayarı iki kez var.");
+                _presetList.Add(preset);
+                _uses[preset.PartId] = (_uses.TryGetValue(preset.PartId, out int uses) ? uses : 0) + 1;
+                _presetsRead = null;
             }
         }
 
@@ -281,11 +301,11 @@ namespace RobotTwin.CoreSim.Design
         {
             lock (_gate)
             {
-                if (!_presetById.TryGetValue(id, out var preset)) return false;
-                var byId = new Dictionary<string, PartPreset>(_presetById, StringComparer.OrdinalIgnoreCase);
-                byId.Remove(id);
-                _presets = _presets.Where(p => !ReferenceEquals(p, preset)).ToArray();
-                _presetById = byId;
+                if (!_presetById.TryRemove(id, out var preset)) return false;
+                _presetList.Remove(preset);
+                _uses[preset.PartId]--;
+                _presetsRead = null;
+                _own.TryRemove(id, out _);
                 return true;
             }
         }
@@ -295,11 +315,54 @@ namespace RobotTwin.CoreSim.Design
         {
             lock (_gate)
             {
-                if (!_parts.ContainsKey(partId) || _presets.Any(p => string.Equals(p.PartId, partId, StringComparison.OrdinalIgnoreCase))) return false;
-                var parts = new Dictionary<string, PartDefinition>(_parts, StringComparer.OrdinalIgnoreCase);
-                bool removed = parts.Remove(partId);
-                _parts = parts;
-                return removed;
+                if (_uses.TryGetValue(partId, out int uses) && uses > 0 || !_parts.TryRemove(partId, out var part)) return false;
+                _partList.Remove(part);
+                _partsRead = null;
+                return true;
+            }
+        }
+
+        private readonly ConcurrentDictionary<string, Formats.CustomPart> _own = new ConcurrentDictionary<string, Formats.CustomPart>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>[parca-al-api] The part as its file had it, for a preset that came from one (the user's own, an import, a document's); null for the catalogue's.</summary>
+        public Formats.CustomPart? OwnPart(string? presetId) => presetId != null && _own.TryGetValue(presetId, out var part) ? part : null;
+
+        internal void Own(Formats.CustomPart part) => _own[part.Id] = part;
+
+        /// <summary>
+        /// [parca-al-api] This library without the parts that came from files: an importer names its parts against it, so that the
+        /// same file gives the same names however often it is read.
+        /// </summary>
+        internal PartLibrary Catalogue()
+        {
+            var made = new HashSet<string>(_own.Values.Where(p => p.Definition != null || p.Module != null).Select(p => p.BasePartId), StringComparer.OrdinalIgnoreCase);
+            var catalogue = new PartLibrary();
+            foreach (var part in Parts)
+                if (!made.Contains(part.Id)) catalogue.Add(part);
+            foreach (var preset in Presets)
+                if (!_own.ContainsKey(preset.Id)) catalogue.AddPreset(preset);
+            return catalogue;
+        }
+
+        /// <summary>
+        /// [parca-al-api] Puts the parts a design uses that came from files among those it carries, as they are now: a document
+        /// saved with them opens where nobody has the library.
+        /// </summary>
+        internal void Carry(List<Formats.CustomPart> carried, IEnumerable<(string? Preset, string? Part)> used) =>
+            Carry(carried, used, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+
+        private void Carry(List<Formats.CustomPart> carried, IEnumerable<(string? Preset, string? Part)> used, HashSet<string> seen)
+        {
+            if (_own.IsEmpty) return;
+            foreach (var (preset, part) in used.Distinct().ToList())
+            {
+                var own = OwnPart(preset) ?? (preset == null && part != null
+                    ? _own.Values.FirstOrDefault(p => (p.Definition != null || p.Module != null) && string.Equals(p.BasePartId, part, StringComparison.OrdinalIgnoreCase)) : null);
+                if (own == null || !seen.Add(own.Id)) continue;
+                int at = carried.FindIndex(p => string.Equals(p.Id, own.Id, StringComparison.OrdinalIgnoreCase));
+                if (at < 0) carried.Add(own);
+                else carried[at] = own;
+                if (own.Module != null) Carry(carried, own.Module.Inner().Parts.Select(p => (p.PresetId, (string?)p.PartId)), seen);
             }
         }
 

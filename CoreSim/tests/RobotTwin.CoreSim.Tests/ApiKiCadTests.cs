@@ -55,8 +55,16 @@ namespace RobotTwin.CoreSim.Tests
                 ZipFile.ExtractToDirectory(zip, dir);
                 Assert.All(files, f => Assert.True(File.Exists(Path.Combine(dir, f)), f));
 
-                // the board as it was written: nothing to take; moved there: taken only when asked to
+                // half a board, and a file that is none, are refused: they would take the tracks they do not have off this one
                 string pcb = Path.Combine(dir, files.Single(f => f.EndsWith(".kicad_pcb", StringComparison.Ordinal)));
+                string whole = File.ReadAllText(pcb);
+                foreach (var (text, why) in new[] { (whole.Substring(0, whole.Length * 2 / 3), "the file is cut off"), ("(kicad_sch (version 1))", "Not a KiCad board"), (string.Empty, "Not a KiCad file") })
+                {
+                    File.WriteAllText(Path.Combine(dir, "half.kicad_pcb"), text);
+                    Assert.Contains(why, (string)Send(s, "pcb.import_kicad", new JsonObject { ["path"] = Path.Combine(dir, "half.kicad_pcb") })["error"]!["message"]!, StringComparison.Ordinal);
+                }
+
+                // the board as it was written: nothing to take; moved there: taken only when asked to
                 var same = Ok(s, "pcb.import_kicad", new JsonObject { ["path"] = pcb });
                 Assert.True(((JsonArray)same["changes"]!).Count == 0 && (int)same["applied"]! == 0, same.ToJsonString());
                 var before = ((JsonArray)Ok(s, "pcb.get")["components"]!).Single(c => (string)c!["ref"]! == "R1")!;

@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Formats
         public static Footprint ImportFootprint(string kicadModText, string? libraryName)
         {
             if (kicadModText == null) throw new ArgumentNullException(nameof(kicadModText));
-            var fp = ParseFootprint(SExpression.Parse(kicadModText), libraryName, out var info);
+            var fp = ParseFootprint(SExpression.ParseWhole(kicadModText), libraryName, out var info);
             InfoTable.Remove(fp);
             InfoTable.Add(fp, info);
             return fp;
@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Formats
                 }
                 catch (Exception ex) when (ex is FormatException || ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    errors?.Add($"{file}: {ex.Message}");
+                    errors?.Add($"{file}: {Told.Of(ex).Turkish}");
                 }
             }
 
@@ -931,10 +931,14 @@ namespace RobotTwin.CoreSim.Formats
         public static List<KiCadSymbol> ImportSymbolLibrary(string kicadSymText) => ImportSymbolLibrary(kicadSymText, null);
 
         /// <summary>As <see cref="ImportSymbolLibrary(string)"/>, naming the library (used for ids and footprint pairing).</summary>
-        public static List<KiCadSymbol> ImportSymbolLibrary(string kicadSymText, string? libraryName)
+        public static List<KiCadSymbol> ImportSymbolLibrary(string kicadSymText, string? libraryName) => ImportSymbolLibrary(kicadSymText, libraryName, out _);
+
+        /// <summary>[parca-al-api] As the others; the symbol a file stops in the middle of is left out, and <paramref name="cut"/> says so.</summary>
+        internal static List<KiCadSymbol> ImportSymbolLibrary(string kicadSymText, string? libraryName, out string? cut)
         {
             if (kicadSymText == null) throw new ArgumentNullException(nameof(kicadSymText));
             var root = SExpression.Parse(kicadSymText);
+            cut = root.Closed ? null : SExpression.CutOff(root);
             IEnumerable<SExpression> nodes;
             switch (root.Head)
             {
@@ -951,7 +955,7 @@ namespace RobotTwin.CoreSim.Formats
                     throw new FormatException($"KiCad sembol kütüphanesi değil: dosya '({root.Head} ...)' ile başlıyor, '(kicad_symbol_lib ...)' bekleniyor.");
             }
 
-            var symbols = nodes.Select(n => ParseSymbol(n, libraryName)).ToList();
+            var symbols = nodes.Where(n => n.Closed).Select(n => ParseSymbol(n, libraryName)).ToList();
             var byName = new Dictionary<string, KiCadSymbol>(StringComparer.Ordinal);
             foreach (var s in symbols)
             {
@@ -2100,7 +2104,9 @@ namespace RobotTwin.CoreSim.Formats
             {
                 var errors = new List<string>();
                 string lib = LibraryNickname(dir);
+                int before = footprints.Count;
                 foreach (var fp in ImportFootprintLibrary(dir, errors)) AddFootprint(fp, lib);
+                if (footprints.Count == before && errors.Count == 0) rep.Warnings.Add($"{dir}: Dosyada parça yok.");
                 rep.Errors.AddRange(errors);
                 libNames.Add(lib);
             }
@@ -2135,7 +2141,7 @@ namespace RobotTwin.CoreSim.Formats
                 }
                 catch (Exception ex) when (ex is FormatException || ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    rep.Errors.Add($"{file}: {ex.Message}");
+                    rep.Errors.Add($"{file}: {Told.Of(ex).Turkish}");
                 }
             }
 
@@ -2188,6 +2194,8 @@ namespace RobotTwin.CoreSim.Formats
                 if (lib.Length > 0) byKey[lib + ":" + original] = fp;
             }
 
+            var filtered = new FootprintNames(finalIds.Values);
+
             // Symbols.
             var file = new PartLibraryFile();
             var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -2198,11 +2206,13 @@ namespace RobotTwin.CoreSim.Formats
                 List<KiCadSymbol> symbols;
                 try
                 {
-                    symbols = ImportSymbolLibrary(File.ReadAllText(symFile), lib);
+                    symbols = ImportSymbolLibrary(File.ReadAllText(symFile), lib, out string? cut);
+                    if (cut != null) rep.Errors.Add($"{symFile}: {cut}");
+                    else if (symbols.Count == 0) rep.Warnings.Add($"{symFile}: Dosyada parça yok.");
                 }
                 catch (Exception ex) when (ex is FormatException || ex is IOException || ex is UnauthorizedAccessException)
                 {
-                    rep.Errors.Add($"{symFile}: {ex.Message}");
+                    rep.Errors.Add($"{symFile}: {Told.Of(ex).Turkish}");
                     continue;
                 }
 
@@ -2222,7 +2232,7 @@ namespace RobotTwin.CoreSim.Formats
                             fp = named;
                             if (fpLib != null) notes.Add($"'{fpRef}' footprint'i adıyla eşlendi.");
                         }
-                        else if (SafeGet(fpName) is Footprint builtIn && !FootprintLibrary.UserIds.Contains(fpName))
+                        else if (SafeGet(fpName) is Footprint builtIn && !FootprintLibrary.IsUser(fpName))
                         {
                             fp = builtIn;
                             embed = false;
@@ -2231,10 +2241,9 @@ namespace RobotTwin.CoreSim.Formats
                     }
                     else
                     {
-                        var filters = sym.FootprintFilters.Select(GlobRegex).ToList();
-                        if (filters.Count > 0)
+                        if (sym.FootprintFilters.Count > 0)
                         {
-                            var hits = finalIds.Values.Where(f => filters.Any(r => r.IsMatch(f.Id) || r.IsMatch(GetFootprintInfo(f)?.Name ?? f.Id))).ToList();
+                            var hits = filtered.Matching(sym.FootprintFilters);
                             if (hits.Count == 1)
                             {
                                 fp = hits[0];
@@ -2304,8 +2313,47 @@ namespace RobotTwin.CoreSim.Formats
         private static bool IsBuiltInFootprint(string id)
         {
             if (FootprintLibrary.KnownIds.Contains(id, StringComparer.OrdinalIgnoreCase)) return true;
-            if (FootprintLibrary.UserIds.Contains(id)) return false;
+            if (FootprintLibrary.IsUser(id)) return false;
             return SafeGet(id) != null;
+        }
+
+        /// <summary>
+        /// [parca-al-api] The footprints a symbol's filters let through ("SOIC*3.9x4.9mm*"). Each of KiCad's twenty thousand symbols
+        /// was held against each of its fourteen thousand footprints: here only against those that begin as the filter does, and a
+        /// filter met again is not asked twice.
+        /// </summary>
+        private sealed class FootprintNames
+        {
+            private readonly (string Name, Footprint Footprint)[] _names;
+            private readonly Dictionary<string, List<Footprint>> _asked = new Dictionary<string, List<Footprint>>(StringComparer.OrdinalIgnoreCase);
+
+            public FootprintNames(IEnumerable<Footprint> footprints)
+            {
+                _names = footprints.SelectMany(f => new[] { f.Id, GetFootprintInfo(f)?.Name ?? f.Id }.Distinct().Select(n => (n, f))).ToArray();
+                Array.Sort(_names, (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+            }
+
+            public List<Footprint> Matching(IEnumerable<string> filters) => filters.SelectMany(One).Distinct().ToList();
+
+            private List<Footprint> One(string filter)
+            {
+                if (_asked.TryGetValue(filter, out var hits)) return hits;
+                int open = filter.IndexOfAny(new[] { '*', '?' });
+                string start = open < 0 ? filter : filter.Substring(0, open);
+                int lo = 0, hi = _names.Length;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) / 2;
+                    if (StringComparer.OrdinalIgnoreCase.Compare(_names[mid].Name, start) < 0) lo = mid + 1;
+                    else hi = mid;
+                }
+
+                var glob = GlobRegex(filter);
+                hits = new List<Footprint>();
+                for (; lo < _names.Length && _names[lo].Name.StartsWith(start, StringComparison.OrdinalIgnoreCase); lo++)
+                    if (glob.IsMatch(_names[lo].Name)) hits.Add(_names[lo].Footprint);
+                return _asked[filter] = hits;
+            }
         }
 
         private static Regex GlobRegex(string glob) =>

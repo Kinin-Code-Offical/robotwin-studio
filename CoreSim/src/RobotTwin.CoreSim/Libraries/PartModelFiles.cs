@@ -123,7 +123,8 @@ namespace RobotTwin.CoreSim.Libraries
         /// extra folders (the footprint's library folder, user folders) by "Lib.3dshapes/name" and by
         /// name. A STEP reference prefers a .wrl with the same name (KiCad ships both).
         /// </summary>
-        public static string? ResolveKiCadModel(string reference, IEnumerable<string> extraFolders, out string note)
+        /// <param name="mayRead">[parca-al-api] Whether a file may be read; null: any.</param>
+        public static string? ResolveKiCadModel(string reference, IEnumerable<string> extraFolders, out string note, Func<string, bool>? mayRead = null)
         {
             note = string.Empty;
             if (string.IsNullOrWhiteSpace(reference))
@@ -165,6 +166,7 @@ namespace RobotTwin.CoreSim.Libraries
                     continue;
                 }
 
+                if (mayRead?.Invoke(path) == false) continue;
                 if (IsCad(path))
                 {
                     foreach (var ext in new[] { ".wrl", ".WRL", ".stl", ".obj" })

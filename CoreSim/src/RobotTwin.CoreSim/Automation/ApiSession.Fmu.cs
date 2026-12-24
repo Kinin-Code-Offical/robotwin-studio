@@ -51,7 +51,9 @@ namespace RobotTwin.CoreSim.Automation
                 throw ApiException.BadParam(inputs.Any(x => ex.Message.StartsWith(x + ":", StringComparison.Ordinal)) ? "inputs" : "outputs", Told.Of(ex).English);
             }
 
-            string json = Design(w, sensors: true).ToJson();
+            var design = Design(w, sensors: true);
+            design.CarryParts(_host.Library);   // [parca-al-api] the FMU has the program's own catalogue only
+            string json = design.ToJson();
             using (var check = new WorldFmuModel(iface, json))
             {
                 try

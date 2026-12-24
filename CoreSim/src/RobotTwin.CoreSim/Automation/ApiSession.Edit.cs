@@ -911,7 +911,7 @@ namespace RobotTwin.CoreSim.Automation
                 ? string.Join(",", a.Select(x => ((double)x!).ToString("R", CultureInfo.InvariantCulture))) : null;
 
         /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
-        private static void Common(WorldDocument doc, WorldObject o, JsonObject op)
+        private void Common(WorldDocument doc, WorldObject o, JsonObject op)
         {
             if (J.Str(op, "name") is { } name)
             {
@@ -927,7 +927,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(op, "params") is { } raw)
             {
                 if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
-                var def = o.PartId != null ? PartLibrary.Default.Find(o.PartId) : null;
+                var def = o.PartId != null ? _host.Library.Find(o.PartId) : null;
                 if (def != null)
                     ApiException.TypoInParams(ps, def.Id, def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
                 foreach (var kv in ps)

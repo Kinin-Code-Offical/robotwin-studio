@@ -66,6 +66,22 @@ namespace RobotTwin.CoreSim.Tests
             return () => WorldPatterns.Linear(w, new[] { b.Id }, n, new Vec3(0.2, 0, 0));
         });
 
+        /// <summary>[parca-al-api] Parts come to the catalogue and are replaced there one by one: each one copied all the others.</summary>
+        [Fact]
+        public void ALibraryOfPartsIsTakenAsItGrows() => GrowsEvenly("library", 8000, n =>
+        {
+            var lib = new PartLibrary();
+            lib.Add(new PartDefinition { Id = "base" });
+            RobotTwin.CoreSim.Formats.CustomPart Part(int i, string value) => new RobotTwin.CoreSim.Formats.CustomPart { Id = "p" + i, Name = "P" + i, BasePartId = "base", Parameters = { ["v"] = value } };
+            var parts = Enumerable.Range(0, n).Select(i => Part(i, "1")).ToList();
+            var again = Enumerable.Range(0, n).Select(i => Part(i, "2")).ToList();
+            return () =>
+            {
+                foreach (var p in parts.Concat(again)) RobotTwin.CoreSim.Libraries.PartImport.Bring(p, lib);
+                Assert.Equal(n, lib.Presets.Count);
+            };
+        });
+
         [Fact]
         public void AThousandObjectsOfOneNameAreAddedAtOnce()
         {

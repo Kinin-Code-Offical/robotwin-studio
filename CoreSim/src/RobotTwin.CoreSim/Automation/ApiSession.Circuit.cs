@@ -55,6 +55,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 pkg.Schematic.EnsurePartUids();
+                pkg.RegisterParts(_host.Library);   // [parca-al-api] the parts it brings: they were left out of the circuit without a word
                 _draft = pkg;
                 return DraftJson(pkg);
             });
@@ -189,6 +190,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.save", "{path} → path — saves the draft as a .rwproj (the app opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ProjectPackage.Extension);
+                Draft.CarryParts(_host.Library);   // [parca-al-api]
                 Draft.Save(path);
                 return path;
             });
@@ -508,11 +510,11 @@ namespace RobotTwin.CoreSim.Automation
             ["remove_board"] = new[] { "op", "name" },
         };
 
-        private static void SetParams(SchematicPart part, JsonObject op)
+        private void SetParams(SchematicPart part, JsonObject op)
         {
             if (!(J.Get(op, "params") is { } raw)) return;
             if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
-            var def = PartLibrary.Default.Find(part.PartId);
+            var def = _host.Library.Find(part.PartId);
             if (def != null)
                 ApiException.TypoInParams(ps, part.RefDes + " (" + def.Id + ")", def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
             foreach (var kv in ps)

@@ -121,6 +121,9 @@ namespace RobotTwin.CoreSim.Libraries
 
         public ImportLog Log { get; } = new ImportLog();
 
+        /// <summary>[parca-al-api] Whether a file a library names (.include, .lib) may be read; null: any.</summary>
+        internal Func<string, bool>? MayRead { get; set; }
+
         /// <summary>Order in which models/subcircuits appeared (for previews).</summary>
         public List<string> Order { get; } = new List<string>();
 
@@ -536,9 +539,9 @@ namespace RobotTwin.CoreSim.Libraries
 
         public static readonly string[] Extensions = { ".lib", ".mod", ".cir", ".sub", ".sp", ".spi", ".spice", ".model", ".txt", ".net", ".ckt", ".inc" };
 
-        public static SpiceLibrary ParseFile(string path)
+        public static SpiceLibrary ParseFile(string path, Func<string, bool>? mayRead = null)
         {
-            var lib = new SpiceLibrary();
+            var lib = new SpiceLibrary { MayRead = mayRead };
             try
             {
                 ParseInto(lib, ReadText(path), path, 0, IsCircuitFile(path));
@@ -548,7 +551,7 @@ namespace RobotTwin.CoreSim.Libraries
                 lib.Log.Error("dosya okunamadı: " + Told.Of(ex).Turkish, path);
             }
 
-            Finish(lib);
+            Finish(lib, path);
             return lib;
         }
 
@@ -556,7 +559,7 @@ namespace RobotTwin.CoreSim.Libraries
         {
             var lib = new SpiceLibrary();
             ParseInto(lib, text ?? string.Empty, fileName, 0, IsCircuitFile(fileName));
-            Finish(lib);
+            Finish(lib, fileName.Length > 0 ? fileName : null);
             return lib;
         }
 
@@ -876,7 +879,7 @@ namespace RobotTwin.CoreSim.Libraries
             string? path = null;
             foreach (var candidate in new[] { name, dir != null ? Path.Combine(dir, name) : null, dir != null ? Path.Combine(dir, Path.GetFileName(name)) : null })
             {
-                if (candidate != null && System.IO.File.Exists(candidate))
+                if (candidate != null && lib.MayRead?.Invoke(candidate) != false && System.IO.File.Exists(candidate))
                 {
                     path = candidate;
                     break;
@@ -940,7 +943,7 @@ namespace RobotTwin.CoreSim.Libraries
             return card;
         }
 
-        private static void Finish(SpiceLibrary lib)
+        private static void Finish(SpiceLibrary lib, string? file)
         {
             if (lib.TopLevel.Count > 0)
             {
@@ -949,7 +952,7 @@ namespace RobotTwin.CoreSim.Libraries
 
             if (lib.Models.Count == 0 && lib.Subcircuits.Count == 0)
             {
-                lib.Log.Error("dosyada .model veya .subckt tanımı bulunamadı.");
+                lib.Log.Error("dosyada .model veya .subckt tanımı bulunamadı.", file);
             }
         }
     }

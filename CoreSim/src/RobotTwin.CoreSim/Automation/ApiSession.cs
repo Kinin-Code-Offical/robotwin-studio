@@ -467,6 +467,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("world.reset", "{seed?, randomize?: {position=0.02 m, yaw_deg=5, mass=0 (0.2: 20 % to either side), friction=0, sensor_noise=0, action_latency_ms?: number | [least, most]}, observe?[]} → {time, seed, randomized?, observation}", Reset);
             Add("world.describe", "→ {title, kind, description, environment, objects[], joints[], couplings[], mechanism, cables[], boards[], actuators[], sensors[]}", p => R.Describe());
+            AddPartsMethods();   // [parca-al-api] parts.import (Automation/ApiSession.Parts.cs)
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
@@ -542,7 +543,9 @@ namespace RobotTwin.CoreSim.Automation
                 string path = J.ReqStr(p, "path");
                 if (!path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase)) path += WorldDocument.Extension;
                 path = SafePath(path, WorldDocument.Extension);
-                Design(W, sensors: true).Save(path);
+                var design = Design(W, sensors: true);
+                design.CarryParts(_host.Library);   // [parca-al-api]
+                design.Save(path);
                 _worldFile = path;   // [kayit-eksik] the world an analysis saved from here on opens with
                 return path;
             });

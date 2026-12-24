@@ -14,7 +14,8 @@ namespace RobotTwin.CoreSim.Formats
     /// still load: a byte-order mark, unbalanced trailing parentheses, an unterminated string,
     /// text after the root list and <c>#</c> comment lines (KiCad 4/5 era) are accepted.
     /// Quoted strings understand KiCad's escapes (\" \\ \n \r \t) plus the usual C escapes;
-    /// an unknown escape keeps the character after the backslash.
+    /// an unknown escape keeps the character after the backslash. A file that stops half way reads too, up to where it stops:
+    /// <see cref="ParseWhole"/> refuses it, as KiCad does.
     /// </summary>
     public sealed class SExpression
     {
@@ -31,6 +32,9 @@ namespace RobotTwin.CoreSim.Formats
         public bool IsQuoted { get; }
 
         public List<SExpression> Items { get; } = new List<SExpression>();
+
+        /// <summary>[parca-al-api] Whether the text went on past this list: false for one its closing parenthesis never came for.</summary>
+        public bool Closed { get; private set; } = true;
 
         public bool IsList => Atom == null;
 
@@ -138,7 +142,24 @@ namespace RobotTwin.CoreSim.Formats
                 if (node.IsList) return node;
             }
 
-            throw new FormatException("No s-expression list found.");
+            throw new FormatException("KiCad dosyası değil: içinde ayraçlı bir liste yok.");
+        }
+
+        /// <summary>
+        /// [parca-al-api] As <see cref="Parse"/>, for a file that has to be whole: half a footprint has half its pads, and half a
+        /// board none of the tracks that came after.
+        /// </summary>
+        public static SExpression ParseWhole(string text)
+        {
+            var root = Parse(text);
+            return root.Closed ? root : throw new FormatException(CutOff(root));
+        }
+
+        internal static string CutOff(SExpression root)
+        {
+            int open = 0;
+            for (var node = root; node != null && node.IsList && !node.Closed; node = node.Items.LastOrDefault()) open++;
+            return $"dosya yarım: {open.ToString(CultureInfo.InvariantCulture)} ayraç kapanmamış.";
         }
 
         /// <summary>Parses every top-level item (lists and stray atoms).</summary>
@@ -176,14 +197,14 @@ namespace RobotTwin.CoreSim.Formats
                 lineStart = false;
                 if (c == '(')
                 {
-                    var list = new SExpression(null, false);
+                    var list = new SExpression(null, false) { Closed = false };
                     AddNode(list);
                     stack.Push(list);
                     i++;
                 }
                 else if (c == ')')
                 {
-                    if (stack.Count > 0) stack.Pop();   // a stray ')' is ignored
+                    if (stack.Count > 0) stack.Pop().Closed = true;   // a stray ')' is ignored
                     i++;
                 }
                 else if (c == '"')

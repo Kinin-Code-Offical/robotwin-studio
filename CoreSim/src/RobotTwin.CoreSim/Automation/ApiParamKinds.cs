@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Automation
                 "again air all apply armed bodies cable_ropes cache circuit clear clear_obstacles colours construction contacts damage determinism dry_run earth " +
                 "electrical_only enabled ends events experiment external firmware fixed flexible follow gravity heading hidden holes joints keep keep_tools " +
                 "keep_velocity labels large_displacement light limits locked log map mesh_check modal nodes occlude order_check pairing positions power realtime " +
-                "endurance_limit own release replace replay reset reverse rows shadow shadows stop_on_failure three_d tied time_step_check truth tunnel verify wait_hello whole world_solids",
+                "endurance_limit own own_pins release replace replay reset reverse rows shadow shadows stop_on_failure three_d tied time_step_check truth tunnel verify wait_hello whole world_solids",
             ["array"] =
                 "anchor angular_velocity at buttons center chamfer channels codes combinations constraints corner direction entities eye fillet fixtures front ghost " +
                 "hide kinds layer_objects left loads mirror names nets normal objects observe offset orientation origin outputs packages pattern plots position probe remove " +

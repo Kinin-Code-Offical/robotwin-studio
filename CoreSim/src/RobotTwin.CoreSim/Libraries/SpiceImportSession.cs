@@ -58,9 +58,12 @@ namespace RobotTwin.CoreSim.Libraries
         public ImportLog Log { get; } = new ImportLog();
         public List<string> Paths { get; } = new List<string>();
 
-        public static SpiceImportSession Open(IEnumerable<string> paths)
+        private Func<string, bool>? _mayRead;
+
+        /// <param name="mayRead">[parca-al-api] Whether a file the libraries name themselves may be read; null: any.</param>
+        public static SpiceImportSession Open(IEnumerable<string> paths, Func<string, bool>? mayRead = null)
         {
-            var s = new SpiceImportSession();
+            var s = new SpiceImportSession { _mayRead = mayRead };
             foreach (var p in paths)
             {
                 if (Directory.Exists(p))
@@ -97,30 +100,54 @@ namespace RobotTwin.CoreSim.Libraries
                 return;
             }
 
-            AddLibrary(SpiceParser.ParseFile(path), path);
+            AddLibrary(SpiceParser.ParseFile(path, _mayRead), path);
+        }
+
+        private readonly Dictionary<(SpiceItemKind Kind, string Name), SpiceImportItem> _named = new Dictionary<(SpiceItemKind, string), SpiceImportItem>();
+
+        /// <summary>
+        /// Whether nothing of this name came before. [parca-al-api] The second of a name is left out: another one of it in another
+        /// file is told, where it was dropped without a word; the same lines met again (an .include of two files) are not.
+        /// </summary>
+        private bool IsNew(SpiceItemKind kind, string name, string file, int line, string source)
+        {
+            if (!_named.TryGetValue((kind, name.ToUpperInvariant()), out var first)) return true;
+            string there = first.Subcircuit?.File ?? first.Card?.File ?? first.File;
+            string text = first.Subcircuit != null ? string.Join("\n", first.Subcircuit.Source) : first.Card?.Source ?? string.Empty;
+            if (text != source) Log.Warn($"'{name}' {System.IO.Path.GetFileName(there)} dosyasında da var; bu alınmadı.", file, line, name);
+            return false;
+        }
+
+        private void Add(SpiceImportItem item)
+        {
+            _named[(item.Kind, item.Name.ToUpperInvariant())] = item;
+            Items.Add(item);
         }
 
         private void AddLibrary(SpiceLibrary lib, string path)
         {
+            int from = Items.Count;
             Libraries.Add(lib);
             Log.AddRange(lib.Log.Issues);
             foreach (var name in lib.Order)
             {
-                if (lib.Subcircuits.TryGetValue(name, out var sub) && sub.Name == name && !Items.Any(i => i.Kind == SpiceItemKind.Subcircuit && i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                if (lib.Subcircuits.TryGetValue(name, out var sub) && sub.Name == name)
                 {
+                    if (!IsNew(SpiceItemKind.Subcircuit, name, sub.File, sub.Line, string.Join("\n", sub.Source))) continue;
                     var item = new SpiceImportItem { Kind = SpiceItemKind.Subcircuit, Name = sub.Name, File = path, Subcircuit = sub, Library = lib };
                     foreach (var p in sub.Pins) item.PinNames[p] = p;
                     item.FootprintId = DefaultFootprint(sub.Pins.Count);
-                    Items.Add(item);
+                    Add(item);
                 }
-                else if (lib.Models.TryGetValue(name, out var card) && !Items.Any(i => i.Kind == SpiceItemKind.Model && i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                else if (lib.Models.TryGetValue(name, out var card))
                 {
+                    if (!IsNew(SpiceItemKind.Model, name, card.File, card.Line, card.Source)) continue;
                     var item = new SpiceImportItem { Kind = SpiceItemKind.Model, Name = card.Name, File = path, Card = card, Library = lib, Selected = SpiceModelMap.IsSupported(card) };
-                    Items.Add(item);
+                    Add(item);
                 }
             }
 
-            foreach (var item in Items.Where(i => ReferenceEquals(i.Library, lib))) Analyze(item);
+            for (int i = from; i < Items.Count; i++) Analyze(Items[i]);
         }
 
         /// <summary>Default footprint for a subcircuit with <paramref name="pins"/> ports.</summary>

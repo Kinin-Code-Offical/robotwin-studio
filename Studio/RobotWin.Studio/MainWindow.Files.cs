@@ -163,7 +163,7 @@ namespace RobotWin.Studio
                         return;
                 }
             }
-            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is System.Text.Json.JsonException || ex is UnauthorizedAccessException || ex is FormatException)
             {
                 Dialog.Fail(this, "Dosya açılamadı", ex);
             }

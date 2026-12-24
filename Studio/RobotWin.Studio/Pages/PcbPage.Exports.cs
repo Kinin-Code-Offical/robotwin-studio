@@ -105,7 +105,7 @@ namespace RobotWin.Studio.Pages
             {
                 layout = KiCadBoardImport.Read(File.ReadAllText(dlg.FileName));
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is FormatException)
             {
                 Dialog.Fail(Owner!, "Okunamadı", ex);
                 return;

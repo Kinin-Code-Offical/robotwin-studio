@@ -293,7 +293,7 @@ namespace RobotTwin.CoreSim.Formats
 
         public static KiCadSchFile ReadSheet(string text)
         {
-            var root = SExpression.Parse(text ?? string.Empty);
+            var root = SExpression.ParseWhole(text ?? string.Empty);
             if (root.Head != "kicad_sch") throw new FormatException($"KiCad şeması değil: dosya '({root.Head} ...)' ile başlıyor, '(kicad_sch ...)' bekleniyor.");
             var file = new KiCadSchFile
             {

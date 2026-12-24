@@ -89,9 +89,10 @@ namespace RobotTwin.CoreSim.Pcb
     {
         public static KiCadLayout Read(string text)
         {
-            var root = SExpression.Parse(text ?? string.Empty);
+            // half a board, or a file that is none, would take every track it does not have off the one it is brought to
+            var root = SExpression.ParseWhole(text ?? string.Empty);
+            if (root.Head != "kicad_pcb") throw new FormatException("Bir KiCad kartı değil (kicad_pcb bekleniyordu).");
             var layout = new KiCadLayout();
-            if (root.Head != "kicad_pcb") layout.Warnings.Add("Bir KiCad kartı değil (kicad_pcb bekleniyordu).");
 
             layout.Thickness = root.Child("general")?.Child("thickness")?.Number(1, 0) is double th && th > 0 ? th : (double?)null;
             var layers = root.Child("layers");

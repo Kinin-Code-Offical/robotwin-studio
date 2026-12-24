@@ -23,7 +23,7 @@ import threading
 import time
 import warnings
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 __all__ = ["RobotWinClient", "RobotWinError", "Server", "launch", "find_server", "decode_image", "save_ppm", "save_png",
            "png_bytes", "mask_ids", "save_mask_png", "save_ply"]
@@ -357,6 +357,22 @@ class RobotWinClient:
         if category:
             params["category"] = category
         return self.call("parts.list", **params)
+
+    def import_parts(self, paths: Union[str, List[str]], names: Optional[List[str]] = None, options: Optional[Dict[str, dict]] = None,
+                     dry_run: bool = False, out: Optional[str] = None) -> dict:
+        """Brings the parts of KiCad, SPICE, Fritzing and RobotWin library files or folders to what parts() lists:
+        {parts: [{id, name, state, pins, footprint, model, ...}], left_out, issues, ...}. options by part name:
+        {"footprint": ..., "pads": {pin: pad}, "own_pins": ..., "pin_names": {node: name}}; out keeps them in a .rwlib."""
+        params: Dict[str, Any] = {"paths": paths}
+        if names:
+            params["names"] = names
+        if options:
+            params["options"] = options
+        if dry_run:
+            params["dry_run"] = True
+        if out:
+            params["out"] = out
+        return self.call("parts.import", **params)
 
     def project_map(self, folder: str, depth: int = 3) -> dict:
         """A folder's RobotWin documents, and which world uses which project as a robot or a board (and whether it is up to date)."""

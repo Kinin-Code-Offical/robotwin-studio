@@ -295,6 +295,9 @@ namespace RobotTwin.CoreSim.Formats
         /// </summary>
         public void RegisterParts(PartLibrary library, bool models = false) => RegisterParts(Parts, library, models);
 
+        /// <summary>[parca-al-api] Takes along the parts of the circuit that came from files, as the library has them now.</summary>
+        public void CarryParts(PartLibrary library) => library.Carry(Parts, Schematic.Parts.Select(p => (p.PresetId, (string?)p.PartId)));
+
         internal static void RegisterParts(IEnumerable<CustomPart> parts, PartLibrary library, bool models = false)
         {
             foreach (var part in parts)
@@ -770,6 +773,7 @@ namespace RobotTwin.CoreSim.Formats
             if (footprint != null) parameters["footprint"] = footprint;
 
             library.AddPreset(new PartPreset(Id, Name, BasePartId, Category, Description, parameters));
+            library.Own(this);
             return true;
         }
 

@@ -28,6 +28,29 @@ LED = [{"op": "add_part", "part": "bat-9v"},
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class CircuitTests(unittest.TestCase):
+    def test_a_makers_subcircuit_is_placed_and_goes_with_the_project(self):
+        with tempfile.TemporaryDirectory() as work:
+            with open(os.path.join(work, "divider.lib"), "w", encoding="utf-8") as f:
+                f.write("* a divider\n.subckt DIV IN OUT COM\nR1 IN OUT 3k\nR2 OUT COM 1k\n.ends\n")
+            circuit = [{"op": "add_part", "part": "bat-9v", "params": {"internal": "0"}}, {"op": "add_part", "part": "spice-div", "ref": "U1"},
+                       {"op": "connect", "a": "BT1.+", "b": "U1.IN", "net": "VIN"}, {"op": "net", "pins": ["U1.COM", "BT1.-"], "name": "GND"},
+                       {"op": "net", "pins": ["U1.OUT"], "name": "VOUT"}]
+            for run in range(2):   # the second server never saw the library
+                with launch(firmware=False, extra_args=["--workdir", work]) as server:
+                    sim = server.client()
+                    if run == 0:
+                        self.assertEqual("added", sim.import_parts("divider.lib", dry_run=True)["parts"][0]["state"])
+                        got = sim.import_parts(["divider.lib"])
+                        self.assertEqual([("spice-div", "added", ["IN", "OUT", "COM"])], [(p["id"], p["state"], p["pins"]) for p in got["parts"]])
+                        self.assertEqual("same", sim.import_parts("divider.lib")["parts"][0]["state"])
+                        sim.new_circuit("Divider")
+                        sim.circuit_edit(circuit)
+                        sim.save_circuit("divider.rwproj")
+                    sim.load(path=os.path.join(work, "divider.rwproj"), firmware=False)
+                    sim.step(dt=0.01)
+                    self.assertAlmostEqual(0.25, sim.voltage("VOUT") / sim.voltage("VIN"), places=4)
+                    sim.close()
+
     def test_a_battery_lights_an_led_built_pin_to_pin(self):
         with tempfile.TemporaryDirectory() as work:
             with launch(firmware=False, extra_args=["--workdir", work]) as server:

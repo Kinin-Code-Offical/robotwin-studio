@@ -772,6 +772,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Custom parts used by the world's components (and by embedded designs).</summary>
         public List<CustomPart> Parts { get; set; } = new List<CustomPart>();
 
+        /// <summary>[parca-al-api] Takes along the parts standing here that came from files, as the library has them now.</summary>
+        public void CarryParts(PartLibrary library) => library.Carry(Parts, Objects.Where(o => o.Kind == WorldObjectKind.Component).Select(o => (o.PresetId, o.PartId)));
+
         [JsonIgnore]
         public byte[]? Preview { get; set; }
 

@@ -64,6 +64,9 @@ namespace RobotTwin.CoreSim.Libraries
 
         public bool Load3DModels { get; set; } = true;
 
+        /// <summary>[parca-al-api] Whether a 3D model a footprint names may be read; null: any.</summary>
+        internal Func<string, bool>? MayRead { get; set; }
+
         /// <summary>Library version (the newest symbol file version seen).</summary>
         public string Version { get; private set; } = "1.0";
 
@@ -88,8 +91,8 @@ namespace RobotTwin.CoreSim.Libraries
             s.Report = report;
             s.LibraryName = file.Name;
             s.Footprints.AddRange(report.Footprints);
-            foreach (var e in report.Errors) s.Log.Error(e);
-            foreach (var w in report.Warnings) s.Log.Warn(w);
+            foreach (var e in report.Errors) s.Log.Issues.Add(Finding(IssueSeverity.Error, e));
+            foreach (var w in report.Warnings) s.Log.Issues.Add(Finding(IssueSeverity.Warning, w));
             foreach (var dir in s.Paths.Where(Directory.Exists)) s.ModelFolders.Add(dir);
             foreach (var p in s.Paths)
             {
@@ -109,17 +112,24 @@ namespace RobotTwin.CoreSim.Libraries
                 }
             }
 
+            // [parca-al-api] by name, the first of each: every symbol looked through every other one and every footprint
+            var symbols = First(report.Symbols, x => x.FullName, StringComparer.Ordinal);
+            var parts = First(file.Parts, p => p.Id, StringComparer.Ordinal);
+            var footprints = First(report.Footprints, f => f.Id, StringComparer.OrdinalIgnoreCase);
+            var named = new Dictionary<string, List<Footprint>>(StringComparer.Ordinal);   // by the name in its file and by its id
+            foreach (var f in report.Footprints)
+                foreach (string name in new[] { KiCadLibraryImport.GetFootprintInfo(f)?.Name, f.Id }.OfType<string>().Distinct())
+                    (named.TryGetValue(name, out var those) ? those : named[name] = new List<Footprint>()).Add(f);
+
             foreach (var entry in report.Entries)
             {
-                var sym = report.Symbols.FirstOrDefault(x => x.FullName == entry.Symbol);
-                if (sym == null) continue;
-                var part = entry.PartId != null ? file.Parts.FirstOrDefault(p => p.Id == entry.PartId) : null;
+                if (!symbols.TryGetValue(entry.Symbol, out var sym)) continue;
+                var part = entry.PartId != null && parts.TryGetValue(entry.PartId, out var made) ? made : null;
                 Footprint? fp = null;
                 bool embedded = true;
                 if (entry.FootprintId != null)
                 {
-                    fp = report.Footprints.FirstOrDefault(f => string.Equals(f.Id, entry.FootprintId, StringComparison.OrdinalIgnoreCase));
-                    if (fp == null)
+                    if (!footprints.TryGetValue(entry.FootprintId, out fp))
                     {
                         fp = SafeFootprint(entry.FootprintId);
                         embedded = false;
@@ -132,8 +142,8 @@ namespace RobotTwin.CoreSim.Libraries
                     string fpRef = sym.FootprintRef.Trim();
                     int colon = fpRef.IndexOf(':');
                     string fpLib = colon > 0 ? fpRef.Substring(0, colon) : string.Empty, fpName = colon > 0 ? fpRef.Substring(colon + 1) : fpRef;
-                    fp = report.Footprints.FirstOrDefault(f => KiCadLibraryImport.GetFootprintInfo(f) is { } info && info.Name == fpName && (fpLib.Length == 0 || info.Library == fpLib))
-                         ?? report.Footprints.FirstOrDefault(f => KiCadLibraryImport.GetFootprintInfo(f)?.Name == fpName || f.Id == fpName);
+                    if (named.TryGetValue(fpName, out var those))
+                        fp = those.FirstOrDefault(f => KiCadLibraryImport.GetFootprintInfo(f) is { } info && info.Name == fpName && (fpLib.Length == 0 || info.Library == fpLib)) ?? those[0];
                     if (fp == null && SafeFootprint(fpName) is { } builtIn && FootprintLibrary.IsBuiltIn(builtIn.Id))
                     {
                         fp = builtIn;
@@ -164,6 +174,26 @@ namespace RobotTwin.CoreSim.Libraries
 
             if (s.Items.Count == 0 && s.Footprints.Count > 0) s.Log.Info($"{s.Footprints.Count} footprint okundu (sembol yok); footprint'ler kullanıcı kılıf kütüphanesine eklenecek.");
             return s;
+        }
+
+        /// <summary>[parca-al-api] A remark of the reader ("C:/lib/A.kicad_sym: …", "Package_SO:SOIC-8: …") with the file or the footprint it is about apart from what it says.</summary>
+        private static ImportIssue Finding(IssueSeverity severity, string remark)
+        {
+            for (int at = remark.IndexOf(": ", StringComparison.Ordinal); at > 0; at = remark.IndexOf(": ", at + 2, StringComparison.Ordinal))
+            {
+                string about = remark.Substring(0, at), said = remark.Substring(at + 2);
+                if (Path.IsPathRooted(about) && (File.Exists(about) || Directory.Exists(about))) return new ImportIssue(severity, said, about);
+                if (Regex.IsMatch(about, @"^[^\\/\s:']*:[^\\/:']+$")) return new ImportIssue(severity, said, item: about.TrimStart(':'));
+            }
+
+            return new ImportIssue(severity, remark);
+        }
+
+        private static Dictionary<string, T> First<T>(IEnumerable<T> items, Func<T, string> name, StringComparer comparer)
+        {
+            var first = new Dictionary<string, T>(comparer);
+            foreach (var item in items) first.TryAdd(name(item), item);
+            return first;
         }
 
         private static Footprint? SafeFootprint(string id)
@@ -361,7 +391,7 @@ namespace RobotTwin.CoreSim.Libraries
             var info = KiCadLibraryImport.GetFootprintInfo(fp);
             var r = info?.Models.FirstOrDefault(m => !m.Hidden) ?? info?.Models.FirstOrDefault();
             if (r == null) return;
-            string? path = PartModelFiles.ResolveKiCadModel(r.Path, ModelFolders, out string note);
+            string? path = PartModelFiles.ResolveKiCadModel(r.Path, ModelFolders, out string note, MayRead);
             if (path == null)
             {
                 log.Warn("3B model: " + note, item: item);

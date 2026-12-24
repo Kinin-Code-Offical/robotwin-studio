@@ -226,6 +226,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static RobotSource SourceOf(ProjectPackage package, PartLibrary library, string? path = null)
         {
+            package.RegisterParts(library);   // [parca-al-api] the parts the project brings stand in its Montaj too
             if (package.Montaj != null)
             {
                 var saved = WorldDocument.FromBytes(package.Montaj);
