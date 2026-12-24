@@ -804,7 +804,13 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             _wetStep++;   // [f-sikisma-filmi] where it is wet is read afresh
             if (dt > 0) ShareOut(dt, Up(scene));   // [sivi-iki-boy]
-            if (Count == 0 || dt <= 0) return;
+            if (dt <= 0) return;
+            if (Count == 0)
+            {
+                ClearPushes();   // [bosalan-sivi] what has all gone pushes no more
+                return;
+            }
+
             Gather(scene, dt);
             double vmax = 0;
             for (int i = 0; i < Count && !Asleep; i++)
@@ -1100,6 +1106,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             _forces.Clear();
             _torques.Clear();
+            foreach (var g in _faces6.Values) Array.Clear(g, 0, 36);
             foreach (var cells in _pressure.Values) cells.Clear();   // [render]
             _pressSubsteps = 0;
         }

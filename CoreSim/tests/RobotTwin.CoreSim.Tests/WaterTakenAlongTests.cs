@@ -52,6 +52,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((body.Position - home).Length, 0, 1e-3);
         }
 
+        /// <summary>[bosalan-sivi] Water that has all been taken away pushes nothing: its last push stayed on the plate it had stood on for ever.</summary>
+        [Fact]
+        public void WaterThatIsGonePushesNoMore()
+        {
+            const double side = 0.03, spacing = 0.005;
+            var scene = new PhysicsScene { GroundEnabled = false, Gravity = new Vec3(0, 0, -9.81) };
+            scene.AddBody(new SceneBody { IsStatic = true, Shape = CollisionShape.Box(new Vec3(1, 1, 0.01)), Position = new Vec3(0, 0, -0.016) });
+            var plate = scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(side, side, 0.01)), Position = new Vec3(0, 0, -0.005), Mass = 0.02, Inertia = new Vec3(1e-5, 1e-5, 1e-5) });
+            var water = new LiquidBody("w", LiquidKind.Water, spacing) { SleepEnabled = false };
+            water.Add(LiquidBody.Lattice(new Vec3(-side / 2, -side / 2, 0), new Vec3(side / 2 + 1e-9, side / 2 + 1e-9, 0.02), spacing, _ => true));
+            for (int i = 0; i < 40; i++)
+            {
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                scene.Step(1e-3);
+            }
+
+            Assert.True(water.LastForces[plate].Z < -0.02);
+            Assert.Equal(water.Count, water.Take(new Vec3(0, 0, 0.01), 0.1, 100000, 9.81, out _));
+            Assert.Equal(0, water.Count);
+            water.Step(scene, 1e-3);
+            Assert.Empty(water.LastForces);
+        }
+
         /// <summary>[hf-lab] Any vessel, whatever its wall and what is in it, let go on a table or just over it, stays there: 7 of 18 were thrown off at hundreds of metres a second.</summary>
         [Theory]
         [Trait("Speed", "Slow")]
