@@ -669,6 +669,20 @@ Bitti: ikiye bölünmüş su tek sıvıyla aynı davranır; yağ suyun üstüne 
 
 Bitti: 4 mm parçacıklı bardak, dibindeki delikten 10 mm'lik havuza boşalırken içinde kalan su havuzsuz akışınkine %1 yakın; havuz gelen hacim kadar yükselir; ılık su havuzu iki ısının ortalamasına getirir; yağ suyun üstünde kalır; kayıttan bit bit sürer. İki ile dört sıvılı 36 rastgele dökmede kütle son basamağa kadar korunuyor, enerji en çok %4 artıyor (10 mm parçacıkla birkaç katmanlık iki düzende %6 ve %8).
 
+**Kumaşın teması çözümün içinde** (`kumas-temas`, 24 Aralık). Bugün kumaş temassız çözülür, sonra yüzeye giren her parçacık tek başına dışarı konur ve bu itiş hızı olur. Çelik levhada 2 mm'lik itiş 20 mm'lik gözü %10 gerer: yüzlerce joule. Serbest düşen sert levhaların dörtte biri yere değince sonsuza gidiyordu; temassız salınan levhanın enerjisi ise hep azalıyor, yani çözücü değil temas yanlış.
+
+- *Kural.* Temas, örtük adımın kendi teriminde bir yaydır: `½·k·girme²`, `k = 100·m/h²`; m, parçacığın taşıdığı kütledir (kendisi ve üstündeki gövdenin payı). Bütün levha birlikte durur. Sürtünme aynı terimde teğet yaydır: tutunurken `k`, kayarken `μN/|kayma|`.
+- *Serbest gövde.* Altı bilinmeyeni kumaşla birlikte çözülür, sistemden 6 × 6'lık Schur tümleyeniyle çıkarılır. Gövdenin durduğu yer (zemin, sabit masa) de bu denklemin içindedir. Öngörülen gövde hızı bir sonraki adımın gerçek hızıyla aynı çıkar. Denenip bırakılan: gövdenin ne kadar çekileceğini önceki adımdan tahmin etmek; 60 rastgele kutunun 26'sı duruyordu, bu yolla 60'ı.
+- *Boşluk*, gövdeyle parçacığın son hızlarıyla birlikte gidecekleri yerde ölçülür. Gövdenin bu adımdaki yerinde ölçülünce kutu tam değme yüksekliğinde bırakılıyordu.
+- *Geçişler.* İlk çözüm bir önceki adımın temaslarıyla başlar; sonuçta yeni giren, çeken ya da kayan varsa oradan yeniden çözülür. Her geçiş adımın enerjisini (eylemsizlik, yaylar, temaslar) düşürdüğü kadar gider. En çok on geçiş, dururken iki.
+- *Ne zaman yeter.* Dengesiz kalan kuvvetin alt adımda yapacağı iş, ağırlığın yaptığının binde birinin altına inince. Küçük bir artık hızlı levhada büyük iş yapar: yalnız artığa bakınca 10 cm'lik yükseklik kadar enerji doğuyordu. Bir temasın kayması, ancak bıraktığı kuvvet dengeyi bozacak kadarsa yeni geçiş ister.
+- *Doğrudan çözüm.* Eşlenik gradyanlar uzun sürecekse sistem bant çarpanıyla çözülür (çelik levha).
+- *Baştan var olan örtüşme* çözüme girmez; `kumas-zemin` kuralıyla yalnız yer değiştirir. Yarıçapın ellide biri içeride bırakılır, yoksa temas her adım kopup yeniden kurulur.
+- *Üçgenler* de aynı terimdir: üç parçacığın ortalaması, ağırlık 1/3.
+- *Yargıç.* Rastgele levhalar (malzeme, kalınlık, duruş, engel): eskiden 60'ın 14'ü patlıyor, 27'si enerji kazanıyordu; şimdi 3000'in 2999'u iyi, patlayan yok. Masa örtüsündeki rastgele kutular: 60'ın 0'ı duruyordu, şimdi 200'ün 198'i.
+- *Bedel* (625 düğüm, 1 ms adım, düşüş / durulduktan sonra): masa örtüsü 2,3 / 1,3 ms (eskiden 1,2 / 0,8), üstünde kutuyla 3,3 / 1,5 (1,3 / 0,9; eskiden kutu örtünün içinden geçiyordu), top üstünde 1,8 / 1,0 (1,2 / 0,9), küçük kutu üstünde 1,3 / 0,33 (1,1 / 0,7), yerde 0,8 / 0,37 (0,7 / 0,4), perde aynı, çelik levha 0,9 / 0,36 (eskiden patlıyordu). Düşerken her adımda altı geçiş gerekiyor; eşikleri gevşetmek geçişi azaltmadı.
+- *Kalan.* Birkaç parçacığın üstünde duran küçük kutu 2–5 mm/s titreyebilir (200'de 2). Bir gövdenin içinde başlayan levha hızla çıkabilir (en çok 41 m/s görüldü), ama patlamaz.
+
 **Götürülen su** (`yuzen-titreme`, 24 Aralık). Gövdeyle sıvı sırayla adımlanır, sıvının itişi gövdenin bir önceki hızlanışına cevaptır. Cevabın payı m_a/m'dir (m_a: götürülen su). Bire yaklaşınca itiş her adım işaret değiştirir, birin üstünde büyür. Rastgele yüzen cisimlerle bulundu:
 
 - *Ölçü.* Aynı dünyanın iki koşusundan birinde gövdeye 20 mm/s eklenince ilk adımın itiş farkı m_a'yı verir: 40 mm'lik yarı batık kutuda kütlesinin 0,79'u (kuram 0,92), 30 mm'lik küpte 0,30'u (0,26).

@@ -35,7 +35,8 @@ namespace RobotTwin.CoreSim.Tests
             var w = new WorldDocument { Title = "Kumaş" };
             if (overRod)
             {
-                var rod = w.AddBody("cylinder", 0.02, 0.02, 0.6, new WorldPose { Z = 0.3, Roll = 90 }, "ÇELİK");
+                // a wire under the cloth's middle, right across it (its place is its end's: from y = 0 on it bore half the cloth, and the rest hung off its end)
+                var rod = w.AddBody("cylinder", 0.004, 0.004, 0.6, new WorldPose { Y = 0.3, Z = 0.3, Roll = 90 }, "ÇELİK");
                 rod.Name = "Çubuk";
                 rod.IsStatic = true;
             }
@@ -44,7 +45,7 @@ namespace RobotTwin.CoreSim.Tests
             cloth.Name = "Örtü";
             cloth.MassKg = 0.15 * 0.4 * 0.4;
             cloth.Parameters[WorldPhysics.ClothKey] = "true";
-            cloth.Parameters["cloth.cells"] = "16";
+            cloth.Parameters["cloth.cells"] = "8";
             return w;
         }
 
@@ -56,15 +57,16 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.step", new JsonObject { ["duration"] = 1.5 });
             var list = (JsonArray)Ok(s, "cloth.list");
             Assert.Equal("Örtü", (string)list.Single()!["name"]!);
-            var st = Ok(s, "cloth.state", new JsonObject { ["id"] = "Örtü", ["positions"] = true, ["max_points"] = 100 });
+            var st = Ok(s, "cloth.state", new JsonObject { ["id"] = "Örtü", ["positions"] = true, ["max_points"] = 30 });
             _out.WriteLine(st.ToJsonString().Substring(0, 600));
             var folds = (JsonArray)st["folds"]!;
             Assert.NotEmpty(folds);   // over the rod: both halves hang, the cloth turns back on itself along it
             var f = folds.OrderByDescending(x => (double)x!["angle_deg"]!).First()!;
-            Assert.InRange((double)f["angle_deg"]!, 120, 180);
-            Assert.InRange((double)f["from"]![2]!, 0.25, 0.36);   // at the rod's height
+            Assert.InRange((double)f["angle_deg"]!, 130, 148);   // 137–140° at steps of 1, ½ and ¼ ms
+            Assert.InRange((double)f["from"]![2]!, 0.29, 0.31);   // on the wire, from one edge to the other
+            Assert.InRange(Math.Abs((double)f["from"]![1]! - (double)f["to"]![1]!), 0.38, 0.42);
             Assert.InRange((double)st["bend"]!["max_curvature_1_m"]!, 10, 1e4);
-            Assert.True((int)st["stride"]! >= 3);   // 289 particles, at most 100 asked: every third
+            Assert.True((int)st["stride"]! >= 3);   // 81 particles, at most 30 asked: every third
         }
 
         [Fact]

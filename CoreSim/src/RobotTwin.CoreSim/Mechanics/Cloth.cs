@@ -427,7 +427,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [kumas-muhendislik] The elastic energy the sheet holds now (J): its springs' ½k·(l − l₀)² (stretch and shear) and its
-        /// hinges' ½K·(φ − φ₀)² (bending, against each hinge's rest turn, a crease's included).
+        /// hinges' ½K·(φ − φ₀)² (bending, against each hinge's rest turn, a crease's included) with its cells' twist.
         /// </summary>
         public (double Membrane, double Bending) ElasticEnergy()
         {
@@ -443,6 +443,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 var hg = _hinges[h];
                 double e = Turn(ref hg, _x, out _, out _, out _) - hg.Rest;
                 bending += 0.5 * hg.K * e * e;
+            }
+
+            foreach (var tw in _twists)
+            {
+                var nrm = (_x[tw.D] - _x[tw.A]).Cross(_x[tw.C] - _x[tw.B]);
+                double l = nrm.Length;
+                if (l < 1e-20) continue;
+                double e = (_x[tw.A] - _x[tw.B] - _x[tw.C] + _x[tw.D]).Dot(nrm) / l;
+                bending += 0.5 * e * e / tw.Compliance;
             }
 
             return (membrane, bending);
@@ -706,9 +715,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!(dt > 0)) return;
             int n = _x.Length;
             int subs = Math.Max(1, (int)Math.Ceiling(dt / MaxSubstep));
-            double h = dt / subs, invH2 = 1 / (h * h);
+            double h = dt / subs;
             Near(scene);
             Air(scene);
+            Weigh(scene, dt);
             var g = scene.Gravity;
             double keep = Math.Max(0, 1 - Damping * h);
             for (int s = 0; s < subs; s++)
@@ -733,18 +743,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     _p[k] = _x[k] + (way + spin.Cross(_x[k] - middle)) * h;
                 }
 
-                Newton(invH2);
                 double left = (subs - s - 1) * h;
                 if (left > 0) StandBack(left);
-                Collide(scene, h, 1.0 / subs);
+                Settle(scene, h, 1.0 / subs);   // Mechanics/Cloth.Contact.cs
                 if (left > 0) StandAgain();
-                Rise(scene.MaxPushout * h);
-                SelfCollide();
                 for (int k = 0; k < n; k++)
                 {
                     _v[k] = (_p[k] - _x[k]) / h;
                     _x[k] = _p[k];
                 }
+
+                ComeOut(scene.MaxPushout, h);
             }
 
             // what the pinned particles hold: each pulls on its body at its pin with its constraints' force and its weight
@@ -825,24 +834,6 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>The most conjugate-gradient iterations a substep's solve takes.</summary>
         public int Iterations { get; set; } = 300;
-
-        /// <summary>
-        /// One Newton step of backward Euler from where it is: (M/h² + H)·Δ = −(M/h²·(x − y) + ∇E), H the energy's
-        /// stiffness (Gauss–Newton), solved by conjugate gradients with each particle's own 3 × 3 block as the
-        /// preconditioner; pinned particles do not move. At rest its answer is the exact balance of forces.
-        /// </summary>
-        private void Newton(double invH2)
-        {
-            int n = _x.Length;
-            if (_cx.Length != 3 * n) LayOut();
-            Linearise(invH2);
-            Solve();   // Mechanics/Cloth.Solve.cs
-            for (int k = 0; k < n; k++)
-            {
-                double x = _cx[k], y = _cx[n + k], z = _cx[2 * n + k];
-                if (!_pinned[k] && double.IsFinite(x + y + z)) _p[k] += new Vec3(x, y, z);
-            }
-        }
 
         /// <summary>A symmetric 3 × 3 matrix: a particle's stiffness.</summary>
         private struct Sym
@@ -1021,163 +1012,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        private void Collide(PhysicsScene scene, double h, double share)
-        {
-            double r = CollisionRadius, most = scene.MaxPushout * Math.Min(h, Settles);
-            int n = _x.Length;
-            for (int k = 0; k < n; k++)
-            {
-                if (_pinned[k]) continue;
-                if (scene.GroundEnabled)
-                {
-                    double gz = scene.GroundHeight(_p[k].X, _p[k].Y);
-                    double pen = gz + r - _p[k].Z;
-                    if (pen > 0)
-                    {
-                        var nrm = scene.GroundNormal(_p[k].X, _p[k].Y);
-                        pen = Leave(k, nrm, pen, Came(k, nrm, Vec3.Zero, h), most);
-                        _p[k] += nrm * pen;
-                        Rub(k, nrm, pen, Vec3.Zero, Materials.Pair(Material, scene.GroundMaterial), null, h, share);
-                    }
-                }
-
-                foreach (var b in _near)
-                {
-                    var shape = b.WireShape!;
-                    var local = b.Orientation.InverseRotate(_p[k] - b.Position);
-                    if (local.LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) continue;
-                    if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) continue;
-                    var nrm = b.Orientation.Rotate(nl);
-                    var surface = b.FaceVelocity(_p[k]);
-                    double pen = Leave(k, nrm, r - d, Came(k, nrm, surface, h), most);
-                    var before = _p[k];
-                    _p[k] += nrm * pen;
-                    Rub(k, nrm, pen, surface, Materials.Pair(Material, b.Material), b, h, share);
-                    if (!b.IsStatic)
-                    {
-                        // the body takes what the particle was pushed by, the other way, over its share of the step
-                        var push = (_p[k] - before) * (_m[k] / (h * h));
-                        b.AddForceAtPoint(-push * share, _p[k]);
-                    }
-                }
-            }
-
-            CollideTriangles(scene, h, share, most);
-        }
-
-        /// <summary>How far a particle came into a surface over the substep (m).</summary>
-        private double Came(int k, Vec3 nrm, Vec3 surface, double h) => Math.Max(0, -nrm.Dot(_p[k] - _x[k] - surface * h));
-
-        /// <summary>The time a particle's stiffest springs answer in (s): moved out of a surface faster than that, it squeezes a steel sheet as nothing real could.</summary>
-        private double Settles => Math.Min(Dx / Math.Sqrt(Stiffness.StretchU / Stiffness.Areal), Dy / Math.Sqrt(Stiffness.StretchV / Stiffness.Areal));
-
-        /// <summary>
-        /// [kumas-zemin] What of a push out of a surface gives speed: the way it came in over the substep. What it was in the surface already is
-        /// undone in place (at most <paramref name="most"/>): a curtain hung 10 cm into the floor was thrown out of it at 100 m/s.
-        /// </summary>
-        private double Leave(int k, Vec3 nrm, double pen, double came, double most)
-        {
-            double old = pen - came;
-            if (old <= 0) return pen;
-            var back = nrm * Math.Min(old, most);
-            _p[k] += back;
-            _x[k] += back;
-            var still = nrm * (old - back.Length);
-            _in = (Vec3.Min(_in.Lo, still), Vec3.Max(_in.Hi, still));
-            return came;
-        }
-
-        private (Vec3 Lo, Vec3 Hi) _in;   // how far it is still in surfaces, to each side
-
-        /// <summary>A loose sheet set into a surface comes out of it whole, as a body does, at most <paramref name="most"/>: its lowest rows alone would be pushed up into the rest of it.</summary>
-        private void Rise(double most)
-        {
-            var way = _in.Lo + _in.Hi;
-            double far = way.Length;
-            _in = default;
-            if (far <= CollisionRadius || Torn > 0 || Array.IndexOf(_pinned, true) >= 0) return;
-            way *= Math.Min(1, most / far);
-            for (int k = 0; k < _x.Length; k++)
-            {
-                _p[k] += way;
-                _x[k] += way;
-            }
-        }
-
-        /// <summary>
-        /// [h-kumas-masa] Its triangles as plates of its collision radius: particles resting on a table's top and hanging
-        /// down its side have a triangle between them that cuts the table's edge (a 29 mm grid over a square edge cut 12 mm
-        /// into it, the top showing through the cloth). Each triangle near a solid is pushed out of it by the least move
-        /// that frees it, by separating axes for a box or a convex hull (the solid's faces, the triangle's own normal, its
-        /// edges crossed with the solid's axes); for a round solid by its signed distance at the triangle's middle and the
-        /// middles of its edges. The push moves its free particles alike (the triangle as a whole), with friction, and
-        /// acts back on the body; a triangle pinned to a body does not collide with that body.
-        /// </summary>
-        private void CollideTriangles(PhysicsScene scene, double h, double share, double most)
-        {
-            if (_near.Count == 0) return;
-            double r = CollisionRadius;
-            for (int i = 0; i + 1 < Nx; i++)
-                for (int j = 0; j + 1 < Ny; j++)
-                {
-                    TriangleContact(Index(i, j), Index(i + 1, j), Index(i + 1, j + 1), r, h, share, most);
-                    TriangleContact(Index(i, j), Index(i + 1, j + 1), Index(i, j + 1), r, h, share, most);
-                }
-        }
-
-        private void TriangleContact(int a, int b, int c, double r, double h, double share, double most)
-        {
-            bool fa = !_pinned[a], fb = !_pinned[b], fc = !_pinned[c];
-            int free = (fa ? 1 : 0) + (fb ? 1 : 0) + (fc ? 1 : 0);
-            if (free == 0) return;
-            var mid = (_p[a] + _p[b] + _p[c]) / 3;
-            double reach = Math.Max((_p[a] - mid).Length, Math.Max((_p[b] - mid).Length, (_p[c] - mid).Length)) + r;
-            foreach (var body in _near)
-            {
-                // a triangle held by a pin on this body is fastened to it there, not lying on it
-                if ((!fa && _pinBody[a] == body) || (!fb && _pinBody[b] == body) || (!fc && _pinBody[c] == body)) continue;
-                var shape = body.WireShape!;
-                var lm = body.Orientation.InverseRotate(mid - body.Position);
-                if ((lm - shape.LocalCentre).LengthSquared > (shape.LocalRadius + reach) * (shape.LocalRadius + reach)) continue;
-                if (!body.SignedDistanceSolid(shape, lm, reach, out _, out _)) continue;
-                var la = body.Orientation.InverseRotate(_p[a] - body.Position);
-                var lb = body.Orientation.InverseRotate(_p[b] - body.Position);
-                var lc = body.Orientation.InverseRotate(_p[c] - body.Position);
-                Vec3? local = null;
-                if (body.Pieces is { Length: > 0 } pieces)
-                {
-                    foreach (var piece in pieces)
-                        if (TrianglePush(piece, la, lb, lc, r) is { } q && (local == null || q.LengthSquared > local.Value.LengthSquared)) local = q;
-                }
-                else
-                {
-                    local = TrianglePush(shape, la, lb, lc, r);
-                }
-
-                if (local is not { } pl) continue;
-                var push = body.Orientation.Rotate(pl) * (3.0 / free);
-                double pen = push.Length;
-                if (!(pen > 0)) continue;
-                var surface = body.FaceVelocity(mid);
-                var pair = Materials.Pair(Material, body.Material);
-                var nrm = push / pen;
-                double came = Math.Max(Came(a, nrm, surface, h), Math.Max(Came(b, nrm, surface, h), Came(c, nrm, surface, h))) * (3.0 / free);
-                var moved = Vec3.Zero;
-                foreach (var (k, isFree) in new[] { (a, fa), (b, fb), (c, fc) })
-                {
-                    if (!isFree) continue;
-                    double in1 = Leave(k, nrm, pen, came, most);
-                    var before = _p[k];
-                    _p[k] += nrm * in1;
-                    Rub(k, nrm, in1, surface, pair, body, h, share);
-                    moved += (_p[k] - before) * _m[k];
-                }
-
-                if (!body.IsStatic) body.AddForceAtPoint(-moved * (share / (h * h)), mid);
-                mid = (_p[a] + _p[b] + _p[c]) / 3;
-            }
-        }
-
         /// <summary>
         /// The least move (the solid's frame) that takes a triangle, thickened by <paramref name="r"/> on both sides, out of
         /// one convex solid; null when they do not touch.
@@ -1249,72 +1083,25 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!Overlaps((b - a).Cross(c - a))) return null;
-                foreach (var e in new[] { b - a, c - b, a - c })
-                    if (!Overlaps(e.Cross(Vec3.UnitX)) || !Overlaps(e.Cross(Vec3.UnitY)) || !Overlaps(e.Cross(Vec3.UnitZ))) return null;
-                return bestN * best;
+                return Edge(b - a) && Edge(c - b) && Edge(a - c) ? bestN * best : (Vec3?)null;
+
+                bool Edge(Vec3 e) => Overlaps(e.Cross(Vec3.UnitX)) && Overlaps(e.Cross(Vec3.UnitY)) && Overlaps(e.Cross(Vec3.UnitZ));
             }
 
             // round or mesh: its signed distance at the triangle's middle and at its edges' middles, the deepest of them
             Vec3? push = null;
             double worst = 0;
-            foreach (var p in new[] { (a + b + c) / 3, (a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5 })
-            {
-                if (!shape.SignedDistance(p, r, out double d, out var n) || d >= r) continue;
-                if (r - d > worst)
-                {
-                    worst = r - d;
-                    push = n * worst;
-                }
-            }
-
+            At((a + b + c) / 3);
+            At((a + b) * 0.5);
+            At((b + c) * 0.5);
+            At((c + a) * 0.5);
             return push;
-        }
 
-        /// <summary>Coulomb friction on a particle pushed out of a surface by <paramref name="pen"/>: it holds where it touched, or slides less.</summary>
-        private void Rub(int k, Vec3 nrm, double pen, Vec3 surface, ContactProperties pair, SceneBody? body, double h, double share)
-        {
-            var moved = _p[k] - _x[k] - surface * h;
-            var tangent = moved - nrm * moved.Dot(nrm);
-            double tl = tangent.Length;
-            if (tl < 1e-15) return;
-            Vec3 take = tl <= pair.StaticFriction * pen ? tangent : tangent * Math.Min(1, pair.KineticFriction * pen / tl);
-            _p[k] -= take;
-            if (body is { IsStatic: false }) body.AddForceAtPoint(take * (_m[k] / (h * h) * share), _p[k]);
-        }
-
-        /// <summary>Its own particles keep apart: two further than two grid steps apart along it stay a cell's width apart.</summary>
-        private void SelfCollide()
-        {
-            double r = SelfRadius, cell = 2 * r;
-            if (!(r > 0)) return;
-            SortByCell(cell);
-            for (int k = 0; k < _p.Length; k++)
+            void At(Vec3 p)
             {
-                int ik = k / Ny, jk = k % Ny;
-                var p = _p[k];
-                long cx = (long)Math.Floor(p.X / cell), cy = (long)Math.Floor(p.Y / cell), cz = (long)Math.Floor(p.Z / cell);
-                for (long ox = -1; ox <= 1; ox++)
-                    for (long oy = -1; oy <= 1; oy++)
-                        for (long oz = -1; oz <= 1; oz++)
-                        {
-                            long key = Pack(cx + ox, cy + oy, cz + oz);
-                            int slot = Slot(key);
-                            for (int e = _slotStart[slot]; e < _slotStart[slot + 1]; e++)
-                            {
-                                int o = _slotItem[e];
-                                if (o <= k || _cellKey[o] != key) continue;
-                                int io = o / Ny, jo = o % Ny;
-                                if (Math.Abs(io - ik) <= 2 && Math.Abs(jo - jk) <= 2) continue;
-                                var d = _p[o] - _p[k];
-                                double l2 = d.LengthSquared;
-                                if (l2 >= cell * cell || l2 < 1e-24) continue;
-                                double l = Math.Sqrt(l2), wk = _w[k], wo = _w[o];
-                                if (wk + wo <= 0) continue;
-                                var push = d / l * (cell - l);
-                                _p[k] -= push * (wk / (wk + wo));
-                                _p[o] += push * (wo / (wk + wo));
-                            }
-                        }
+                if (!shape.SignedDistance(p, r, out double d, out var n) || d >= r || !(r - d > worst)) return;
+                worst = r - d;
+                push = n * worst;
             }
         }
 

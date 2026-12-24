@@ -39,10 +39,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _heavy = Array.Empty<double>();   // M/h²
         private double[] _inverse = Array.Empty<double>();   // each particle's inverse 3 × 3 block (xx yy zz xy xz yz), the preconditioner
         private Sym[] _diag = Array.Empty<Sym>();
-        private Vec3[] _grad = Array.Empty<Vec3>();
+        private Vec3[] _grad = Array.Empty<Vec3>(), _from = Array.Empty<Vec3>();
 
         // the vectors x y z as three runs; d and q with room for two grid lines before and after each
         private double[] _cr = Array.Empty<double>(), _cz = Array.Empty<double>(), _cx = Array.Empty<double>(), _cd = Array.Empty<double>(), _cq = Array.Empty<double>();
+        private const double Rough = 1e-2;
+        private double _work, _spare;   // the work over the substep of what is left out of balance, and how much of it is let be (J)
+        private double _solveFrom, _inert;   // the first solve's residual; twice the inertia's energy
         private double[] _push1 = Array.Empty<double>(), _push2 = Array.Empty<double>();
         private int _pad, _run;
 
@@ -70,6 +73,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _inverse = new double[6 * n];
             _diag = new Sym[n];
             _grad = new Vec3[n];
+            _from = new Vec3[n];
             _cr = new double[3 * n];
             _cz = new double[3 * n];
             _cx = new double[3 * n];
@@ -79,17 +83,22 @@ namespace RobotTwin.CoreSim.Mechanics
             _push2 = new double[3 * n];
         }
 
-        /// <summary>Each constraint's direction, force and stiffness at the particles' places now; the system's right side and its preconditioner.</summary>
-        private void Linearise(double invH2)
+        /// <summary>Each constraint's direction, force and stiffness at the particles' places now. The energy of their inertia and their constraints (J).</summary>
+        private double Linearise(double invH2)
         {
             int n = _x.Length;
+            if (_cx.Length != 3 * n) LayOut();
+            double energy = 0;
             for (int k = 0; k < n; k++)
             {
                 double mh = _heavy[k] = _pinned[k] ? 0 : _m[k] * invH2;
-                _grad[k] = (_p[k] - _y[k]) * mh;
+                var off = _p[k] - _y[k];
+                energy += mh * off.LengthSquared;
+                _grad[k] = off * mh;
                 _diag[k] = new Sym { Xx = mh, Yy = mh, Zz = mh };
             }
 
+            _inert = energy;
             for (int c = 0; c < _links.Length; c++)
             {
                 ref var l = ref _links[c];
@@ -102,6 +111,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     side = kk * Math.Max(0, 1 - l.Rest / len);   // (its compression's sideways part left out, which keeps it positive)
                     along = dir * Math.Sqrt(kk - side);
                     var f = dir * (kk * (len - l.Rest));
+                    energy += kk * (len - l.Rest) * (len - l.Rest);
                     _grad[l.A] += f;
                     _grad[l.B] -= f;
                     _diag[l.A].Add(along, side);
@@ -125,6 +135,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         double root = Math.Sqrt(hg.K), err = phi - hg.Rest;
                         if (err > Math.PI) err -= 2 * Math.PI;
                         else if (err < -Math.PI) err += 2 * Math.PI;
+                        energy += hg.K * err * err;
                         ga = t.Cross(a) * (root / la);
                         gb = t.Cross(b) * (root / lb);
                         var gm = -(ga + gb);
@@ -151,7 +162,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (nl >= 1e-20 && kt > 0)
                 {
                     nrm *= Math.Sqrt(kt) / nl;
-                    var f = nrm * (_p[tw.A] - _p[tw.B] - _p[tw.C] + _p[tw.D]).Dot(nrm);
+                    double twist = (_p[tw.A] - _p[tw.B] - _p[tw.C] + _p[tw.D]).Dot(nrm);
+                    var f = nrm * twist;
+                    energy += twist * twist;
                     _grad[tw.A] += f;
                     _grad[tw.B] -= f;
                     _grad[tw.C] -= f;
@@ -168,12 +181,39 @@ namespace RobotTwin.CoreSim.Mechanics
                 (run[at], run[n + at], run[2 * n + at]) = (nrm.X, nrm.Y, nrm.Z);
             }
 
+            return 0.5 * energy;
+        }
+
+        /// <summary>The system's right side and its preconditioner. What is out of balance, an energy (J): each particle's force against its own stiffness.</summary>
+        private double RightSide()
+        {
+            int n = _x.Length;
+            double off = 0;
             for (int k = 0; k < n; k++)
             {
                 var g = _pinned[k] ? Vec3.Zero : _grad[k];
+                _work += g.Dot(_p[k] - _x[k]);
                 (_cr[k], _cr[n + k], _cr[2 * n + k]) = (-g.X, -g.Y, -g.Z);
                 Invert(k);
+                var m = _inverse;
+                off += g.X * g.X * m[k] + g.Y * g.Y * m[n + k] + g.Z * g.Z * m[2 * n + k] + 2 * (g.X * g.Y * m[3 * n + k] + g.X * g.Z * m[4 * n + k] + g.Y * g.Z * m[5 * n + k]);
             }
+
+            return off;
+        }
+
+        /// <summary>The work of what the solve leaves out of balance over the substep (J): what it would give the sheet from nowhere.</summary>
+        private double Worked(int n)
+        {
+            double work = 0;
+            for (int k = 0; k < n; k++)
+                if (!_pinned[k])
+                {
+                    var way = _p[k] - _x[k];
+                    work -= _cr[k] * (way.X + _cx[k]) + _cr[n + k] * (way.Y + _cx[n + k]) + _cr[2 * n + k] * (way.Z + _cx[2 * n + k]);
+                }
+
+            return work;
         }
 
         private void Invert(int k)
@@ -192,14 +232,23 @@ namespace RobotTwin.CoreSim.Mechanics
             m[5 * n + k] = (h.Xy * h.Xz - h.Xx * h.Yz) * w;
         }
 
-        private void Solve()
+        /// <summary>The Newton step, as near as what is left out of balance is worth <paramref name="enough"/> (J), or a <see cref="Rough"/> part of what there was: the next pass looks at the touches again anyway.</summary>
+        private void Solve(double enough)
         {
             int n = _x.Length;
             Array.Clear(_cx, 0, _cx.Length);
             double r0 = Dot(_cr, 0, _cr, 0, 3 * n);
             if (!(r0 > 0)) return;
+            if (_solveFrom == 0) _solveFrom = r0;   // [kumas-temas] a solve gone on with is as near as the first
+            _outright = _factored > 0;
+            if (_outright)
+            {
+                Factor(n);   // Mechanics/Cloth.Factor.cs
+                _factored--;
+            }
+
             Precondition(n);
-            double rz = Dot(_cr, 0, _cz, 0, 3 * n);
+            double rz = Dot(_cr, 0, _cz, 0, 3 * n), most = Math.Max(enough, Rough * rz);
             for (int a = 0; a < 3; a++) Array.Copy(_cz, a * n, _cd, a * _run + _pad, n);
             LastIterations = 0;
             LastResidual = 1;
@@ -219,9 +268,18 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double rr = Dot(_cr, 0, _cr, 0, 3 * n);
                 LastResidual = Math.Sqrt(rr / r0);
-                if (rr < 1e-8 * r0) break;   // a ten-thousandth of where it started
+                if (rr < Math.Max(1e-8 * _solveFrom, 1e-22 * r0)) break;   // a ten-thousandth of where the substep started
                 Precondition(n);
                 double next = Dot(_cr, 0, _cz, 0, 3 * n), beta = next / rz;
+                if (!_outright && it == Dear)
+                {
+                    (_outright, _factored) = (true, 20);
+                    Factor(n);
+                    Precondition(n);
+                    (next, beta) = (Dot(_cr, 0, _cz, 0, 3 * n), 0);
+                }
+
+                if (!_outright && next < most && Math.Abs(Worked(n)) < _spare + 0.25 * _inert) break;
                 rz = next;
                 for (int a = 0; a < 3; a++) Follow(_cd, a * _run + _pad, _cz, a * n, beta, n);
             }
@@ -344,6 +402,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Put(q, e, f, 1, n);
             }
 
+            MultiplyTouches(d, q);
             for (int k = 0; k < n; k++)
                 if (_pinned[k]) q[x + k] = q[y + k] = q[z + k] = 0;
         }
@@ -360,9 +419,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>z = each particle's own block's inverse on r.</summary>
+        /// <summary>z = each particle's own block's inverse on r; or the whole system's, but for the sheet's touches on itself.</summary>
         private void Precondition(int n)
         {
+            if (_outright)
+            {
+                Outright(n);
+                return;
+            }
+
             double[] m = _inverse, r = _cr, t = _cz;
             int xx = 0, yy = n, zz = 2 * n, xy = 3 * n, xz = 4 * n, yz = 5 * n, k = 0, w = Vector<double>.Count;
             for (; k + w <= n; k += w)
