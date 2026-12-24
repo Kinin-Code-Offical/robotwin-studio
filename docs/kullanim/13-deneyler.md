@@ -86,7 +86,10 @@ tarihlenir (fizik 1 ms'lik adımlarla ilerler, kalanı bir sonrakine bırakır);
 
 **theory** (isteğe bağlı) bir formülün ölçüt için verdiği değerdir: rapor her birleşimin ölçülen ortalamasını onun yanına,
 farkı onun payı olarak yazar. 0,2 m bırakılan bir kutu oraya √(2h/g) = 0,2019 s'de varır; ölçülen 0,2017 s (−%0,08):
-`{ "name": "0,2 m aşağı", "source": "Kutu.z", "reduce": "time <= 0.3", "theory": 0.2019 }`.
+
+```json
+{ "name": "0,2 m aşağı", "source": "Kutu.z", "reduce": "time <= 0.3", "theory": 0.2019 }
+```
 
 ```json
 { "name": "strok", "source": "machine:Silindir.x", "reduce": "max", "accept": "≤ 0.2" }

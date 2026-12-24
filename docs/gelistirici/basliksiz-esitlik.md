@@ -42,4 +42,5 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 | Ölçü ve çakışma | Montajın ölçü aracı ve çakışma denetimi: `geometry.distance`, `geometry.overlap`. |
 | Kayıt hızı, bellek sınırı, nokta nokta sıcaklık | 6 Aralık: `analysis.run` `record` `liquid_hz`, `heat_hz`, `cable_hz`, `memory_mb`; `analysis.frame` `temperature` alanın hücrelerinden (`RecordHistoryTests`). |
 | Patlatılmış ve çok çekirdekte resim | 6 Aralık: `render.frame` `exploded`; ışın kamerası satırları bütün çekirdeklerde, tek çekirdekle bit bit aynı (`RenderCoresExplodedTests`). |
+| Resmin üstünde fizik | 14 Aralık: `render.frame` ve `render.record` `layers` (çarpışma biçimleri, temaslar, kuvvetler, kütle merkezleri, asal eksenler, eklemler), çizili ve sayı olarak (`PhysicsLayersTests`). |
 | Saydam, kesit ve kırpılmış resim | 6 Aralık: `render.frame` `ghost`, `section`, `background: transparent`, `crop`. |

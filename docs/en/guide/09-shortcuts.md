@@ -156,7 +156,6 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | W | Select tool |
 | F2 | Rename |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
-| Ctrl+N / Ctrl+O / Ctrl+S | New model / open / save |
 | Middle button, Shift + middle button, wheel | Orbit, pan, zoom |
 
 ## World

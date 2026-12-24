@@ -12,6 +12,7 @@
   7. Pictures and links: every picture and every link to a file of the repository finds one (a guide went out with a picture
      that had not been taken yet).
   8. The changelog: the newest release's part is what its tag holds (a rebase over a release sets a new line down in it).
+  9. The API page in both languages: a method has its row in each, and the row names the same parameters, fields and words.
   The app's texts are its string literals and XAML values, comments left out (a name kept only in a comment, such as the
   old "Özellik ekle", is not on screen), and for the English guide the language pack's translations of those texts.
 
@@ -200,6 +201,36 @@ def changelog_problems():
             + [f"CHANGELOG.md: gone from {version} as it was released: {l[:80]}" for _, l in then if l not in has])
 
 
+def api_language_problems():
+    """
+    [api-iki-dil] docs/API.md and docs/gelistirici/API.md describe the same methods: each row (its first cell a name in
+    backticks) stands in both, as many times, and its simple names in backticks are the same ones. The words around
+    them are each language's own.
+    """
+    pages = ("docs/API.md", "docs/gelistirici/API.md")
+    rows = []
+    for page in pages:
+        found = {}
+        for no, line in enumerate((ROOT / page).read_text(encoding="utf-8").split("\n"), 1):
+            name = re.match(r"\|\s*`([^`]+)`", line)
+            if name:
+                found.setdefault(name.group(1), []).append((no, set(re.findall(r"`([A-Za-z_][A-Za-z0-9_.]*)\??`", line))))
+        rows.append(found)
+    problems = []
+    for name in sorted(set(rows[0]) | set(rows[1])):
+        mine, other = rows[0].get(name, []), rows[1].get(name, [])
+        if len(mine) != len(other):
+            here, there = (0, 1) if len(mine) > len(other) else (1, 0)
+            problems.append(f"{pages[here]}:{rows[here][name][-1][0]}: the row `{name}` is not in {pages[there]}")
+            continue
+        for (a, first), (b, second) in zip(mine, other):
+            if first - second:
+                problems.append(f"{pages[1]}:{b}: `{name}` does not name {', '.join(sorted(first - second))} ({pages[0]}:{a} does)")
+            if second - first:
+                problems.append(f"{pages[0]}:{a}: `{name}` does not name {', '.join(sorted(second - first))} ({pages[1]}:{b} does)")
+    return problems
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     check = "--check" in sys.argv[1:]
@@ -279,6 +310,7 @@ def main():
 
     problems.extend(roadmap_problems())
     problems.extend(changelog_problems())
+    problems.extend(api_language_problems())
 
     # [b18-kilavuz-goruntu] the guide's pictures nobody looked at since the last release (doc_images.py); told, not a fault
     pictures = ROOT / "docs" / "images"

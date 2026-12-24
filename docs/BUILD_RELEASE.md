@@ -94,6 +94,7 @@ Offline installation: put the version's `.rwpack` files (from the `packs` releas
 | `RobotWin-Headless-<version>-win-x64.zip` | Headless simulator and automation server, Windows |
 | `RobotWin-Headless-<version>-linux-x64.tar.gz` | Headless simulator and automation server, Linux (ESP32, Pico and STM32 sketches build with g++; `g++-multilib` needed) |
 | `SHA256SUMS.txt` | SHA-256 of every file |
+| `SHA256SUMS.txt.sig` | The signature of the checksum list (the updater checks the list against it) |
 
 The in-app updater downloads the setup and runs it on the installed copy (`/S /PASSIVE`, the same folder, kind and choices); the setup then downloads the components that copy has. For a release with components it shows the setup plus those components as the update's size, a component with a delta pack from the installed version at that pack's size. Releases up to 1.6 had two installers (the full one, plain or `-tam.exe`, and `-lite.exe`); the updater still recognises them.
 

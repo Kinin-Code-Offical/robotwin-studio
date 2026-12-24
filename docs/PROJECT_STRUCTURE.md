@@ -54,6 +54,7 @@
 | `src/RobotTwin.CoreSim/Modeling/` | Mesh modelling: primitives, CSG, edit operations, robot parts, `.rwmodel` |
 | `src/RobotTwin.CoreSim/Sandbox/` | Open world: `WorldDocument`, `WorldCompiler`, `WorldPhysics` (+ wings, shells, heat, gas), `WorldExamples`, `Radio/` |
 | `src/RobotTwin.CoreSim/Formats/` | `.rwproj/.rwpart/.rwlib/.rwsim` containers, KiCad library import, S-expressions |
+| `src/RobotTwin.CoreSim/Sdk/` | The environment model, force fields, behaviours, script building, plugin loading |
 | `src/RobotTwin.CoreSim/Host`, `IPC`, `Runtime`, `Specs`, `Contracts`, `Engine`, `Infrastructure`, `Serialization`, `Models` | Older building blocks from the 1.x design; not used by the Studio app |
 | `native/esp32hal/` | C++ Arduino-ESP32 HAL shim (Arduino.h, WiFi, BLE, Wire, Servo, FreeRTOS, Bluepad32…), embedded into CoreSim and compiled with MSVC on demand |
 | `tests/RobotTwin.CoreSim.Tests/` | xUnit tests (see [TESTING.md](TESTING.md)) |
