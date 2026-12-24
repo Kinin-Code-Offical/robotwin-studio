@@ -13,10 +13,10 @@ namespace RobotWin.Studio.World
         /// [tel-duraklama] Paused, a frame draws the parts between their last two steps: the wire with them.
         /// </summary>
         public IReadOnlyList<Vec3>? CablePoints(WorldCable cable) =>
-            State == SimState.Stopped ? null : Physics?.DrawnCablePoints(cable.Id);
+            State == SimState.Stopped ? null : Engine?.View.CableWay(cable.Id);
 
         /// <summary>Whether each plug of a cable is still in its pin.</summary>
         public (bool A, bool B) PlugState(WorldCable cable) =>
-            State == SimState.Stopped || Physics == null ? (true, true) : Physics.PlugState(cable.Id);
+            State == SimState.Stopped || Engine is not { } run ? (true, true) : run.PlugState(cable.Id);
     }
 }

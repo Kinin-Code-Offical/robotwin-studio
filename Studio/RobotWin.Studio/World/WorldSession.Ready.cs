@@ -71,13 +71,13 @@ namespace RobotWin.Studio.World
             var o = world.Find(cut > 0 ? source.Substring(0, cut) : source);
             var at = Where(o);
             if (at == null) return null;
-            return (at.Value, Physics?.VelocityOf(o!.Id) ?? Vec3.Zero);
+            return (at.Value, Engine?.MotionOf(o!.Id)?.Velocity ?? Vec3.Zero);
         }
 
         private Vec3? Where(WorldObject? o)
         {
             if (o == null) return null;
-            if (Physics?.PoseOf(o.Id) is { } p) return p.Position + p.Orientation.Rotate(new Vec3(0, 0, 0.012));
+            if (Engine?.PoseOf(o.Id) is { } p) return p.Position + p.Orientation.Rotate(new Vec3(0, 0, 0.012));
             return o.Pose.Position + new Vec3(0, 0, 0.012);
         }
 

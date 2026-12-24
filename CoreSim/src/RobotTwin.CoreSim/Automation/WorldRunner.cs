@@ -120,6 +120,8 @@ namespace RobotTwin.CoreSim.Automation
         public WorldCircuit? Circuit { get; private set; }
         public WorldPhysics? Physics { get; private set; }
 
+        IWorldState? RobotTwin.CoreSim.Ros.ITwinHost.State => Physics;
+
         /// <summary>[esc] Sensors that read the world's motion (IMUs on a board's I²C bus feel the body they ride on).</summary>
         public Sandbox.Sensing.WorldSensing? Sensing { get; private set; }
 

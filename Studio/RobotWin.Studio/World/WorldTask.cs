@@ -75,8 +75,7 @@ namespace RobotWin.Studio.World
             {
                 string key = name.Substring(5);
                 var o = world.Find(key) ?? world.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase));
-                if (o == null || s.Physics == null || !Observations.TryGetBody(s.Physics, o.Id, out var state)) return null;
-                return Observations.Pose(o.Id, state);
+                return o != null && s.Engine?.MotionOf(o.Id) is { } m ? Observations.Pose(o.Id, new BodyState(m.Position, m.Orientation, m.Velocity, m.AngularVelocity)) : null;
             }
 
             if (name.StartsWith("pin:", StringComparison.Ordinal))

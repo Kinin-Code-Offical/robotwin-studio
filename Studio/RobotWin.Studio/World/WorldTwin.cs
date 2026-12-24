@@ -15,7 +15,7 @@ namespace RobotWin.Studio.World
     /// <summary>
     /// [ikiz-golge] The real twin in the studio (docs/gelistirici/tasarim/ikiz-golge.md): a real robot's joint states and base
     /// pose, from rosbridge or a recording, pose a see-through copy of the world's robot. It reads the robot from the running
-    /// session's physics, or — the world stopped — from a still copy of the document's (the simulated robot at its start, the
+    /// session's engine, or — the world stopped — from a still copy of the document's (the simulated robot at its start, the
     /// real one over it). Its rosbridge link is its own and lives across runs; twin_diverged and twin_back go to the run's
     /// events.
     /// </summary>
@@ -43,11 +43,11 @@ namespace RobotWin.Studio.World
         /// <summary>The robot's name as the strip shows it.</summary>
         public string RobotName { get; private set; } = string.Empty;
 
-        private bool Running => _session.State != SimState.Stopped && _session.Physics != null && _session.World != null;
+        private bool Running => _session.State != SimState.Stopped && _session.Engine != null && _session.World != null;
 
         WorldDocument ITwinHost.World => Running ? _session.World! : _document() ?? new WorldDocument();
 
-        WorldPhysics? ITwinHost.Physics => Running ? _session.Physics : Rest();
+        IWorldState? ITwinHost.State => Running ? _session.Engine : Rest();
 
         void ITwinHost.AddEvent(RunnerEvent e) => _session.AddRunnerEvent(e);
 
@@ -116,7 +116,7 @@ namespace RobotWin.Studio.World
             {
                 using (SimThread.Hold())
                 {
-                    if (((ITwinHost)this).Physics == null) throw new ArgumentException("dünyanın fiziği kurulamadı");
+                    if (((ITwinHost)this).State == null) throw new ArgumentException("dünyanın fiziği kurulamadı");
                     Shadow = new TwinShadow(this, settings.Robot, ros, settings.JointsTopic, string.IsNullOrWhiteSpace(settings.PoseTopic) ? null : settings.PoseTopic,
                         settings.ThresholdDeg * Math.PI / 180, settings.ThresholdMm / 1000, ownsRos: false);
                 }
@@ -155,24 +155,21 @@ namespace RobotWin.Studio.World
             if (Shadow is not { } twin) return null;
             using (SimThread.Hold())
             {
-                if (((ITwinHost)this).Physics is not { } physics) return null;
+                if (((ITwinHost)this).State == null) return null;
                 _recording?.Play(twin, _played.Elapsed.TotalSeconds);
                 twin.Pump(Running ? _session.Time : 0);
                 if (twin.Messages == 0) return (new Dictionary<string, Matrix3D>(), new HashSet<string>());
-                var poses = twin.Poses();
                 var moves = new Dictionary<string, Matrix3D>(StringComparer.Ordinal);
-                foreach (var id in twin.ObjectIds)
+                foreach (var (b, position, orientation) in twin.Poses())
                 {
-                    var bodies = physics.BodiesOf(id);
-                    if (bodies.Count == 0 || !poses.TryGetValue(bodies[0], out var real)) continue;
-                    var b = bodies[0];
+                    if (!b.Main) continue;
                     // the move that takes the part from the simulated pose to the real one
-                    var r = (real.Orientation * b.Orientation.Conjugate).Normalized();
-                    var t = real.Position - r.Rotate(b.Position);
+                    var r = (orientation * b.Orientation.Conjugate).Normalized();
+                    var t = position - r.Rotate(b.Position);
                     var m = Matrix3D.Identity;
                     m.Rotate(new Quaternion(r.X, r.Y, r.Z, r.W));
                     m.Translate(new Vector3D(t.X, t.Y, t.Z));
-                    moves[id] = m;
+                    moves[b.ObjectId] = m;
                 }
 
                 var apart = new HashSet<string>(StringComparer.Ordinal);

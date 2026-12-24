@@ -18,6 +18,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>What a scene draws of it.</summary>
         IEngineView View { get; }
 
+        /// <summary>What it tells of its own work.</summary>
+        IEngineTelemetry Telemetry { get; }
+
         // ---------------------------------------------------------------- what the run was built with
 
         /// <summary>[d19-9] The typed values the run could not use as they are and what it used for them.</summary>
@@ -46,6 +49,9 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Whether a switch part conducts; null for what is not one.</summary>
         bool? SwitchState(string objectId);
+
+        /// <summary>Throws a launch or power switch; false for what is not one.</summary>
+        bool SetSwitch(string objectId, bool closed);
 
         // ---------------------------------------------------------------- loads and breaking
 
@@ -111,8 +117,19 @@ namespace RobotTwin.CoreSim.Automation
         // ---------------------------------------------------------------- cables and machines
 
         CableReading? CableOf(string cableId);
+
+        /// <summary>Whether each plug of a cable is still in its pin; true for a cable that is no rope.</summary>
+        (bool A, bool B) PlugState(string cableId);
+
         ToolReading? ToolOf(string objectId);
         ConveyorReading? ConveyorOf(string objectId);
+
+        /// <summary>Starts or stops a conveyor's belt; false for what is not one.</summary>
+        bool SetConveyor(string objectId, bool running);
+
+        /// <summary>Someone reaches through a light curtain for so long (s).</summary>
+        void InterruptCurtain(string objectId, double seconds);
+
         CurtainReading? CurtainOf(string objectId);
         PhotoReading? PhotoOf(string objectId);
         LimitReading? LimitOf(string objectId);

@@ -22,6 +22,15 @@ namespace RobotTwin.CoreSim.Automation
             t.IsVacuum, t.Ejector, t.AirSource?.Object.Name, t.VacuumTarget, t.AirUsed, t.Command, t.Holding, t.HeldBody != null,
             t.Pressure, t.HoldForce, t.Load, t.CupTravel, t.FingerTravel.Sum(), t.TotalStroke);
 
+        public bool SetConveyor(string objectId, bool running)
+        {
+            if (_world.ConveyorOf(objectId) is not { } belt) return false;
+            belt.SetRunning(running);
+            return true;
+        }
+
+        public void InterruptCurtain(string objectId, double seconds) => _world.InterruptCurtain(objectId, seconds);
+
         public ConveyorReading? ConveyorOf(string objectId) => _world.ConveyorOf(objectId) is { } c
             ? new ConveyorReading(c.Running, c.SensorOn, _world.SpawnedParts.Count(s => s.Source == objectId)) : null;
 

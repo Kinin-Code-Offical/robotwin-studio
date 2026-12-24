@@ -109,26 +109,17 @@ namespace RobotTwin.CoreSim.Automation
             if (!(r is WorldRunner world)) throw NoTwin();
             var others = new HashSet<string>(world.World.Objects.Where(o => !twin.ObjectIds.Contains(o.Id)).Select(o => o.Id), StringComparer.OrdinalIgnoreCase);
             var poses = twin.Poses();
-            var kept = poses.Keys.ToDictionary(b => b, b => (b.Position, b.Orientation));
+            var bodies = world.Physics!.ChainBodies(twin.ObjectIds);   // (the same bodies in the same order)
             JsonObject colour, ids;
             try
             {
-                foreach (var kv in poses)
-                {
-                    kv.Key.Position = kv.Value.Position;
-                    kv.Key.Orientation = kv.Value.Orientation;
-                }
-
+                for (int i = 0; i < poses.Count; i++) (bodies[i].Body.Position, bodies[i].Body.Orientation) = (poses[i].Position, poses[i].Orientation);
                 colour = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Rgb, null, "render", null, false, light, exposure, default, orthoHeight, others, section, gpu: true);
                 ids = RayCamera.Render(r, eye, look, w, h, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1, default, orthoHeight, others, section, gpu: true);
             }
             finally
             {
-                foreach (var kv in kept)
-                {
-                    kv.Key.Position = kv.Value.Position;
-                    kv.Key.Orientation = kv.Value.Orientation;
-                }
+                for (int i = 0; i < poses.Count; i++) (bodies[i].Body.Position, bodies[i].Body.Orientation) = (poses[i].Body.Position, poses[i].Body.Orientation);
             }
 
             var front = Convert.FromBase64String((string)reading["data"]!);

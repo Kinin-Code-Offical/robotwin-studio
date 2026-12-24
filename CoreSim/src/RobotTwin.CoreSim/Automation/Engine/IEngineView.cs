@@ -70,6 +70,9 @@ namespace RobotTwin.CoreSim.Automation
 
         IReadOnlyList<Vec3>? RopeWay(string ropeId);
 
+        /// <summary>A cable's wire, moved with the part its first end is plugged in as that part is drawn; null without a rope.</summary>
+        IReadOnlyList<Vec3>? CableWay(string cableId);
+
         /// <summary>The heat that flows between parts: from the middle of the hotter to that of the colder (W), the largest first, none under <paramref name="least"/>.</summary>
         IReadOnlyList<(Vec3 From, Vec3 To, double FlowW)> HeatPaths(double least);
 

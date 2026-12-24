@@ -10,15 +10,15 @@ using RobotTwin.CoreSim.Sandbox;
 namespace RobotTwin.CoreSim.Ros
 {
     /// <summary>
-    /// [ikiz-golge] What a live shadow reads its robot from: the world, its running (or resting) physics, and where its events
-    /// go. The headless runner is one (WorldRunner); the studio's world session is another, its physics the run's while it
-    /// runs and a still copy of the document while it is stopped.
+    /// [ikiz-golge] What a live shadow reads its robot from: the world, where its things stand (a run's, or a resting copy's), and
+    /// where its events go. The headless runner is one (WorldRunner); the studio's world session is another, its state the
+    /// run's while it runs and a still copy of the document's while it is stopped.
     /// </summary>
     public interface ITwinHost
     {
         WorldDocument World { get; }
 
-        WorldPhysics? Physics { get; }
+        IWorldState? State { get; }
 
         void AddEvent(RunnerEvent e);
     }
@@ -60,9 +60,7 @@ namespace RobotTwin.CoreSim.Ros
             else if (named != null) ObjectIds = Articulation(world, named.Id);
             else throw new ArgumentException("no object or robot named " + robot);
             _joints = world.Joints.Where(j => j.Axial && ObjectIds.Contains(j.ObjectA) && (j.ObjectB == null || ObjectIds.Contains(j.ObjectB))).ToList();
-            // the base: the object no joint of the robot hangs from another of its objects
-            var children = new HashSet<SceneBody>(Scene.Joints.Where(j => j.ParentBody != null && InRobot(j.ParentBody) && InRobot(j.ChildBody)).Select(j => j.ChildBody));
-            _root = ObjectIds.FirstOrDefault(id => _host.Physics!.BodiesOf(id).Any(b => !children.Contains(b))) ?? ObjectIds.First();
+            _root = State.ChainOf(ObjectIds).Base;
             if (ros != null)
             {
                 ros.Subscribe(jointsTopic, "sensor_msgs/msg/JointState");
@@ -110,17 +108,7 @@ namespace RobotTwin.CoreSim.Ros
         public long Messages { get; private set; }
         public HashSet<string> UnknownNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
-        private PhysicsScene Scene => _host.Physics!.Scene;
-
-        private WorldObject? ObjectOf(SceneBody? body) => body == null ? null : body.Tag as WorldObject ?? _host.World.Find(body.Id.Split(':')[0]);
-
-        private bool TryGetBody(string objectId, out BodyState state)
-        {
-            state = default;
-            return _host.Physics != null && Observations.TryGetBody(_host.Physics, objectId, out state);
-        }
-
-        private bool InRobot(SceneBody b) => ObjectOf(b) is { } o && ObjectIds.Contains(o.Id);
+        private IWorldState State => _host.State!;
 
         private static HashSet<string> Articulation(WorldDocument world, string start)
         {
@@ -186,7 +174,7 @@ namespace RobotTwin.CoreSim.Ros
 
         public bool Diverged => _diverged;
 
-        private double SimValue(WorldJoint j) => Scene.Joints.FirstOrDefault(s => s.Id == j.Id)?.Angle ?? 0;
+        private double SimValue(WorldJoint j) => State.JointValue(j.Id) ?? 0;
 
         private (double Rad, double M, string? Name) Worst()
         {
@@ -211,7 +199,7 @@ namespace RobotTwin.CoreSim.Ros
             return (rad, m, name);
         }
 
-        private double? PoseDiff() => _realPose is { } real && TryGetBody(_root, out var sim) ? (real.Position - sim.Position).Length : (double?)null;
+        private double? PoseDiff() => _realPose is { } real && _host.State?.PoseOf(_root) is { } sim ? (real.Position - sim.Position).Length : (double?)null;
 
         public JsonObject Status()
         {
@@ -242,60 +230,59 @@ namespace RobotTwin.CoreSim.Ros
         /// Where the real robot's bodies are: the world's own bodies moved by forward kinematics — the base to the real pose
         /// (when one came), then each joint, outward, turned by real − simulated about its axis through its anchor.
         /// </summary>
-        public Dictionary<SceneBody, (Vec3 Position, Quat Orientation)> Poses()
+        public IReadOnlyList<(ChainBody Body, Vec3 Position, Quat Orientation)> Poses()
         {
-            var bodies = Scene.Bodies.Where(InRobot).ToList();
+            var chain = State.ChainOf(ObjectIds);
+            var bodies = chain.Bodies;
             var start = (R: Quat.Identity, T: Vec3.Zero);
-            if (_realPose is { } real && TryGetBody(_root, out var sim))
+            if (_realPose is { } real && State.PoseOf(_root) is { } sim)
             {
                 var r = (real.Orientation * sim.Orientation.Conjugate).Normalized();
                 start = (r, real.Position - r.Rotate(sim.Position));
             }
 
-            var move = new Dictionary<SceneBody, (Quat R, Vec3 T)>();
+            var move = new (Quat R, Vec3 T)?[bodies.Count];
             var byWorld = _joints.ToDictionary(j => j.Id, j => j, StringComparer.Ordinal);
-            var sceneJoints = Scene.Joints.Where(j => InRobot(j.ChildBody) && (j.ParentBody == null || InRobot(j.ParentBody))).ToList();
-            var childOf = new HashSet<SceneBody>(sceneJoints.Where(j => j.ParentBody != null).Select(j => j.ChildBody));
-            var queue = new Queue<SceneBody>();
-            foreach (var b in bodies.Where(b => !childOf.Contains(b)))
+            var childOf = new HashSet<int>(chain.Joints.Where(j => j.Parent >= 0).Select(j => j.Child));
+            var queue = new Queue<int>();
+            for (int i = 0; i < bodies.Count; i++)
             {
-                move[b] = start;
-                queue.Enqueue(b);
+                if (childOf.Contains(i)) continue;
+                move[i] = start;
+                queue.Enqueue(i);
             }
 
             // joints held to the world turn their bodies about the world anchor (moved with the base)
-            foreach (var j in sceneJoints.Where(j => j.ParentBody == null))
+            foreach (var j in chain.Joints.Where(j => j.Parent < 0))
             {
-                move[j.ChildBody] = Compose(Turn(j, start, j.AnchorP, j.AxisP), start);
+                move[j.Child] = Compose(Turn(j, start, j.Anchor, j.Axis), start);
             }
 
             while (queue.Count > 0)
             {
-                var parent = queue.Dequeue();
-                var tp = move[parent];
-                foreach (var j in sceneJoints.Where(j => j.ParentBody == parent))
+                int at = queue.Dequeue();
+                var parent = bodies[at];
+                var tp = move[at]!.Value;
+                foreach (var j in chain.Joints.Where(j => j.Parent == at))
                 {
-                    if (move.ContainsKey(j.ChildBody)) continue;
-                    var anchor = parent.Position + parent.Orientation.Rotate(j.AnchorP);
-                    var axis = parent.Orientation.Rotate(j.AxisP);
-                    move[j.ChildBody] = Compose(Turn(j, tp, anchor, axis), tp);
-                    queue.Enqueue(j.ChildBody);
+                    if (move[j.Child] != null) continue;
+                    var anchor = parent.Position + parent.Orientation.Rotate(j.Anchor);
+                    var axis = parent.Orientation.Rotate(j.Axis);
+                    move[j.Child] = Compose(Turn(j, tp, anchor, axis), tp);
+                    queue.Enqueue(j.Child);
                 }
             }
 
-            var poses = new Dictionary<SceneBody, (Vec3, Quat)>();
-            foreach (var b in bodies)
+            return bodies.Select((b, i) =>
             {
-                var m = move.TryGetValue(b, out var x) ? x : start;
-                poses[b] = (m.R.Rotate(b.Position) + m.T, (m.R * b.Orientation).Normalized());
-            }
+                var m = move[i] ?? start;
+                return (b, m.R.Rotate(b.Position) + m.T, (m.R * b.Orientation).Normalized());
+            }).ToList();
 
-            return poses;
-
-            (Quat R, Vec3 T) Turn(SceneJoint j, (Quat R, Vec3 T) parentMove, Vec3 anchorNow, Vec3 axisNow)
+            (Quat R, Vec3 T) Turn(ChainJoint j, (Quat R, Vec3 T) parentMove, Vec3 anchorNow, Vec3 axisNow)
             {
                 if (!byWorld.TryGetValue(j.Id, out var wj) || !_real.TryGetValue(wj.RosName, out double realValue)) return (Quat.Identity, Vec3.Zero);
-                double delta = realValue - j.Angle;
+                double delta = realValue - j.Value;
                 var a = parentMove.R.Rotate(anchorNow) + parentMove.T;
                 var u = parentMove.R.Rotate(axisNow).Normalized();
                 if (wj.Kind != WorldJointKind.Hinge) return (Quat.Identity, u * delta);

@@ -404,7 +404,7 @@ namespace RobotWin.Studio.Pages
             if (Environment.GetEnvironmentVariable("ROBOTWIN_PULL_HELD") == "1") return told.ToString();   // (a picture of the pull itself)
             Scene.EndPull();
             Go(0.5);
-            told.AppendLine($"let go: {box.Name} at {_session.Engine!.PoseOf(box.Id)!.Value.Position}, holds {_session.Physics.Scene.Holds.Count}");
+            told.AppendLine($"let go: {box.Name} at {_session.Engine!.PoseOf(box.Id)!.Value.Position}, {(_session.Engine!.Pull == null ? "nothing holds it" : "still held")}");
             var clip = world.Loads?.FirstOrDefault();
             told.AppendLine(clip == null ? "no clip" : $"clip {clip.Id}: {clip.Start:F2} s, {clip.Duration:F2} s long, at most {clip.Vector.Length:F1} N, {clip.Track?.Length / 3} samples, {(clip.Problem() == null ? "sound" : clip.Problem()!.Value.English)}");
             return told.ToString();

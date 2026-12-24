@@ -32,23 +32,21 @@ namespace RobotWin.Studio.World
         /// <summary>Starts or stops a conveyor belt (recorded).</summary>
         public void SetConveyor(string objectId, bool running)
         {
-            if (Physics?.ConveyorOf(objectId) is not { } belt) return;
-            belt.SetRunning(running);
-            Note(InputEvent.Conveyor, objectId, running ? 1 : 0);
+            if (Engine?.SetConveyor(objectId, running) == true) Note(InputEvent.Conveyor, objectId, running ? 1 : 0);
         }
 
         /// <summary>Simulates someone reaching through a light curtain for a while (recorded).</summary>
         public void InterruptCurtain(string objectId, double seconds)
         {
-            if (Physics == null) return;
-            Physics.InterruptCurtain(objectId, seconds);
+            if (Engine is not { } run) return;
+            run.InterruptCurtain(objectId, seconds);
             Note(InputEvent.Curtain, objectId, seconds);
         }
 
         /// <summary>Throws a launch / power switch (recorded).</summary>
         public bool SetSwitch(string objectId, bool closed)
         {
-            if (Physics == null || !Physics.SetSwitch(objectId, closed)) return false;
+            if (Engine?.SetSwitch(objectId, closed) != true) return false;
             Note(InputEvent.Switch, objectId, closed ? 1 : 0);
             return true;
         }

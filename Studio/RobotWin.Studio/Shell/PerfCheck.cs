@@ -286,8 +286,13 @@ namespace RobotWin.Studio.Shell
             var world = template.Build();
             using var runner = new WorldRunner(world, options, Automation.StudioApiHost.SceneGeometry.For(world));
             runner.Step(WarmUp);
-            var t = runner.Physics?.Times;
-            double[] Physics() => t == null ? new double[8] : new[] { t.Bodies, t.Cables, t.Liquids, t.Thermal, t.Drives, t.Air, t.Scripts, t.Sensors };
+            var run = new RunnerEngine(runner).Telemetry;
+            double[] Physics()
+            {
+                var t = run.Times;
+                return new[] { t.Bodies, t.Cables, t.Liquids, t.Thermal, t.Drives, t.Air, t.Scripts, t.Sensors };
+            }
+
             var before = Physics();
             double fw0 = runner.FirmwareSeconds, ck0 = runner.CircuitSeconds;
             long steps0 = runner.CircuitSubsteps;

@@ -101,8 +101,8 @@ namespace RobotWin.Studio.World
         public WorldCircuit? Circuit => _run?.Circuit;
         public AnalogSimulator? Simulator => _run?.Simulator;
 
-        /// <summary>Gravity, contacts, joints and actuators of the world.</summary>
-        public WorldPhysics? Physics => _run?.Physics;
+        // [per-surec] the world itself, for what drives the run and publishes its frames; the app asks through Engine
+        private WorldPhysics? Physics => _run?.Physics;
 
         private IEngine? _engine;
 
@@ -189,11 +189,11 @@ namespace RobotWin.Studio.World
             TakeEvents();
             FollowBoards();   // World/WorldSession.Code.cs: their states, the debugger
             // [flex] each flexible body and the substep its pieces need (a finer beam costs more steps)
-            if (Physics is { } physics)
+            if (Engine is { } engine)
                 foreach (var o in world.Objects)
-                    if (physics.FlexPieces(o.Id) is { } pieces)
+                    if (engine.View.FlexPiecesLocal(o.Id) is { } pieces)
                         AddLog(new SimLogEntry(0, o.Name, string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                            Lang.T("Esnek gövde: {0} parça; fizik alt adımı {1:0.###} ms"), pieces.Count, physics.Scene.MaxSubstep * 1000), AnalogEventKind.StateChange));
+                            Lang.T("Esnek gövde: {0} parça; fizik alt adımı {1:0.###} ms"), pieces.Count, engine.Telemetry.Step.MaxSubstep * 1000), AnalogEventKind.StateChange));
             SensingBegins();   // [sense] World/WorldSession.Sense.cs
             AttachRos();   // [ros] a connection made before the run: its link to this physics
             IndexHeat();
@@ -207,7 +207,7 @@ namespace RobotWin.Studio.World
             System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
             GC.Collect(2, GCCollectionMode.Forced, true, true);
             Mark("bellek");
-            LastStartProfile = string.Join(" · ", steps.Select(s => $"{s.Name} {s.Ms:0}" + (s.Name == "kablolar" && Physics?.LastCableTimes is var (exits, routes, laying, relaxing)
+            LastStartProfile = string.Join(" · ", steps.Select(s => $"{s.Name} {s.Ms:0}" + (s.Name == "kablolar" && Engine?.Telemetry.CableStart is var (exits, routes, laying, relaxing)
                 ? $" [çıkış {exits:0} · yol {routes:0} · serme {laying:0} · gevşetme {relaxing:0}]" : string.Empty))) + " ms";
             EngineWarmUp.End();   // [akicilik-olcum]
             State = SimState.Running;
@@ -792,7 +792,7 @@ namespace RobotWin.Studio.World
             into.Add(("devre", run.CircuitSeconds - run.RadioSeconds));
             into.Add(("sensörler", run.SensorSeconds));
             double mechanics = run.MechanicsSeconds - run.SensorSeconds;
-            if (Physics?.Times is not { } t)
+            if (Engine?.Telemetry.Times is not { } t)
             {
                 into.Add(("katı cisimler", mechanics));
                 return;
@@ -814,17 +814,18 @@ namespace RobotWin.Studio.World
         {
             get
             {
-                if (Physics is not { } ph) return null;
-                var parts = new List<string> { Lang.T("fizik adımı") + " " + SiValue.Shown(ph.Step, "s") };
-                if (ph.Scene.StepMode == RobotTwin.CoreSim.Mechanics.StepMode.Adaptive && ph.Scene.LastFinestSubstep > 0)
+                if (Engine is not { } run) return null;
+                var step = run.Telemetry.Step;
+                var parts = new List<string> { Lang.T("fizik adımı") + " " + SiValue.Shown(step.Step, "s") };
+                if (step.Adaptive && step.Finest > 0)
                 {
                     // [adaptif-adim] the last step's finest and coarsest substeps, and the largest error a body was left with
-                    parts.Add(Lang.T("alt adım") + " " + SiValue.Shown(ph.Scene.LastFinestSubstep, "s") + "–" + SiValue.Shown(ph.Scene.LastCoarsestSubstep, "s"));
-                    parts.Add(Lang.T("hata") + " " + SiValue.Shown(ph.Scene.LastStepError, "m/s"));
+                    parts.Add(Lang.T("alt adım") + " " + SiValue.Shown(step.Finest, "s") + "–" + SiValue.Shown(step.Coarsest, "s"));
+                    parts.Add(Lang.T("hata") + " " + SiValue.Shown(step.Error, "m/s"));
                 }
 
-                foreach (var l in ph.Liquids)
-                    parts.Add(Lang.T(l.Object.Name) + ": " + l.Body.Count + " " + Lang.T("parçacık") + ", " + l.Body.LastSubsteps + " " + Lang.T("alt adım") + (l.Body.Asleep ? " (" + Lang.T("uykuda") + ")" : string.Empty));
+                foreach (var (name, l) in run.Telemetry.Liquids)
+                    parts.Add(Lang.T(name) + ": " + l.Particles + " " + Lang.T("parçacık") + ", " + l.Substeps + " " + Lang.T("alt adım") + (l.Asleep ? " (" + Lang.T("uykuda") + ")" : string.Empty));
                 return string.Join(" · ", parts);
             }
         }

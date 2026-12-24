@@ -1529,16 +1529,14 @@ namespace RobotWin.Studio
                     // [basta-topla] a run starts with the collector's full pass behind it, and says how long that took
                     if (GC.CollectionCount(2) == fullPasses || !session.LastStartProfile.Contains("bellek ")) throw new InvalidOperationException("no full collection as the run started: " + session.LastStartProfile);
                     for (int i = 0; i < 6; i++) session.StepOnce(0.05);
-                    var bits = new System.Text.StringBuilder();
-                    double angle = 0;
-                    foreach (var body in session.Physics!.Scene.Bodies)
-                        bits.Append(BitConverter.DoubleToInt64Bits(body.Position.X)).Append(' ').Append(BitConverter.DoubleToInt64Bits(body.Orientation.W)).Append(';');
-                    foreach (var joint in session.Physics.Scene.Joints) angle = Math.Max(angle, Math.Abs(joint.Angle));
-                    long steps = session.Physics.Times.Steps;
-                    bool left = session.Physics.BodiesRunning;
+                    var run = session.Engine!;
+                    bool left = run.Telemetry.StepUnderWay;
+                    string bits = string.Join(";", run.Telemetry.Digest().Select(v => v.Key + " " + v.Value));
+                    double angle = world.Objects.Max(o => Math.Abs(run.PortMotion(o.Id)?.Angle ?? 0));
+                    long steps = run.Telemetry.Times.Steps;
                     session.Stop();
                     if (left) throw new InvalidOperationException("a step was left under way");
-                    return (bits.ToString(), angle, steps);
+                    return (bits, angle, steps);
                 }
 
                 var one = Drive(true);

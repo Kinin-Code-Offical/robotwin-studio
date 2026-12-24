@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -19,5 +20,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>A joint's own value (rad or m); null for a joint that is not in the run.</summary>
         double? JointValue(string jointId);
+
+        /// <summary>The bodies of some objects and the joints between them: what forward kinematics is worked out on.</summary>
+        ChainReading ChainOf(IReadOnlyCollection<string> objectIds);
     }
 }

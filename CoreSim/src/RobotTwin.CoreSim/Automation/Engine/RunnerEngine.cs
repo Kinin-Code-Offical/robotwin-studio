@@ -20,9 +20,11 @@ namespace RobotTwin.CoreSim.Automation
             _run = run;
             _world = run.Physics ?? throw new InvalidOperationException("the run has no world");
             View = new PhysicsView(_world);
+            Telemetry = new RunnerTelemetry(run, _world);
         }
 
         public IEngineView View { get; }
+        public IEngineTelemetry Telemetry { get; }
 
         // ---------------------------------------------------------------- where things stand
 
@@ -31,6 +33,7 @@ namespace RobotTwin.CoreSim.Automation
         public double PortAngle(string objectId) => _world.PortAngle(objectId);
         public (double Angle, double Speed)? PortMotion(string objectId) => _world.PortMotion(objectId);
         public double? JointValue(string jointId) => _world.JointValue(jointId);
+        public ChainReading ChainOf(IReadOnlyCollection<string> objectIds) => _world.ChainOf(objectIds);
 
         // ---------------------------------------------------------------- what the run was built with
 
@@ -51,6 +54,7 @@ namespace RobotTwin.CoreSim.Automation
         public (double Rpm, double Thrust, double Torque, double Power)? PropReadout(string objectId) => _world.PropReadout(objectId);
         public (double Normal, double Traction, bool Contact)? RollerReadout(string objectId) => _world.RollerReadout(objectId);
         public bool? SwitchState(string objectId) => _world.SwitchState(objectId);
+        public bool SetSwitch(string objectId, bool closed) => _world.SetSwitch(objectId, closed);
 
         // ---------------------------------------------------------------- loads and breaking
 
@@ -89,8 +93,8 @@ namespace RobotTwin.CoreSim.Automation
         public double HeatSourcePower(string objectId) => _world.HeatSourcePower(objectId);
         public GasReadout? GasOf(string objectId) => _world.GasOf(objectId);
 
-        public LiquidReading? LiquidOf(string objectId) => _world.Liquids.FirstOrDefault(l => l.Object.Id == objectId) is { } liquid
-            ? new LiquidReading(liquid.Body.Count, liquid.Body.Spacing, liquid.Body.MaxCompression, liquid.Body.Asleep, liquid.Body.LastSubsteps) : null;
+        public LiquidReading? LiquidOf(string objectId) => _world.Liquids.FirstOrDefault(l => l.Object.Id == objectId) is { } liquid ? Reading(liquid.Body) : null;
+        internal static LiquidReading Reading(LiquidBody l) => new LiquidReading(l.Count, l.Spacing, l.MaxCompression, l.Asleep, l.LastSubsteps);
 
         public double LiquidSourceEmitted(string objectId) => _world.LiquidSourceEmitted(objectId);
         public double WingDeflection(string objectId) => _world.WingDeflection(objectId);
@@ -100,6 +104,8 @@ namespace RobotTwin.CoreSim.Automation
             ? new LinkageReading(l.Horn, l.Command, l.ServoLoad, l.StallTorque, l.RodForce, l.BlownBack) : null;
 
         public (bool Deployed, double Open, Vec3 Attach, Vec3 Pull, double Diameter)? ParachuteOf(string objectId) => _world.ParachuteOf(objectId);
+
+        public (bool A, bool B) PlugState(string cableId) => _world.PlugState(cableId);
 
         public CableReading? CableOf(string cableId) => _world.RopeOf(cableId) is { } rope
             ? new CableReading(rope.Broken, rope.A.Attached, rope.B.Attached, rope.A.Tension, rope.B.Tension, rope.Pull, rope.PullOutForce, rope.PlasticStrain, rope.YieldForce, rope.BreakingForce) : null;

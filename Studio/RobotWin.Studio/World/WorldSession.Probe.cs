@@ -20,6 +20,9 @@ namespace RobotWin.Studio.World
     /// </summary>
     public sealed partial class WorldSession : IProbeSource
     {
+        // the recorder samples in the slice it is given, from the world itself
+        RobotTwin.CoreSim.Sandbox.WorldPhysics? IProbeSource.Physics => Physics;
+
         private static readonly WorldDocument NoWorld = new WorldDocument();
         private readonly Dictionary<string, StringBuilder> _probeSerial = new Dictionary<string, StringBuilder>(StringComparer.Ordinal);
         private readonly List<RunnerEvent> _probeEvents = new List<RunnerEvent>();

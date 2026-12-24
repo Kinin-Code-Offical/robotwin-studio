@@ -61,10 +61,10 @@ namespace RobotWin.Studio.Pages
         /// <summary>The share of the bodies' steps beside the circuit that ran on an efficient core, by their time (the whole run so far; "—": none).</summary>
         public string BodiesCoreProfile()
         {
-            if (_session.Physics is not { } physics || !Shell.CpuCores.Hybrid) return "—";
+            if (_session.Engine is not { } run || !Shell.CpuCores.Hybrid) return "—";
             long fast = 0, efficient = 0;
-            var ticks = physics.BodiesTicksByProcessor;
-            for (int i = 0; i < ticks.Length; i++)
+            var ticks = run.Telemetry.BodiesTicksByProcessor();
+            for (int i = 0; i < ticks.Count; i++)
             {
                 if (Shell.CpuCores.IsFast(i)) fast += ticks[i];
                 else efficient += ticks[i];
@@ -932,46 +932,7 @@ namespace RobotWin.Studio.Pages
                         foreach (var line in supply.Report()) sb.AppendLine(line);
                     }
 
-                    sb.AppendLine("---- seri ----").Append(_session.SerialText);
-                    sb.AppendLine("---- gövdeler (simülasyon sonunda) ----");
-                    if (_session.Physics is { } ph)
-                        foreach (var body in ph.Scene.Bodies.Where(x => !x.IsStatic))
-                            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} {1} | p ({2:0.0000},{3:0.0000},{4:0.0000}) | v ({5:0.000},{6:0.000},{7:0.000}) | w {9:0.0} rad/s | m {8:0.0000}",
-                                body.Id, (body.Tag as WorldObject)?.Name, body.Position.X, body.Position.Y, body.Position.Z, body.Velocity.X, body.Velocity.Y, body.Velocity.Z, body.Mass, body.AngularVelocity.Length));
-                    if (_session.Physics is { } phl)   // [liquid]
-                        foreach (var l in phl.Liquids)
-                        {
-                            var (llo, lhi) = l.Body.Bounds();
-                            var mesh = RobotTwin.CoreSim.Mechanics.LiquidSurface.Build(l.Body.Snapshot(), l.Body.Spacing);
-                            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "sıvı {0}: {1} parçacık, kutu ({2:0.000},{3:0.000},{4:0.000})–({5:0.000},{6:0.000},{7:0.000}), sıkışma {8:0.000}, yüzey {9} köşe / {10} üçgen, {11} damla, ağırlık merkezi ({12:0.000},{13:0.000},{14:0.000})",
-                                l.Object.Name, l.Body.Count, llo.X, llo.Y, llo.Z, lhi.X, lhi.Y, lhi.Z, l.Body.MaxCompression, mesh.VertexCount, mesh.TriangleCount, mesh.Drops.Length / 3,
-                                l.Body.CentreOfMass().X, l.Body.CentreOfMass().Y, l.Body.CentreOfMass().Z));
-                        }
-
-                    sb.AppendLine("---- kablolar ----");
-                    if (_session.Physics is { } phc && World != null)
-                        foreach (var c in World.Cables)
-                            if (phc.RopeOf(c.Id) is { } rope && phc.CablePoints(c.Id) is { } pts)
-                                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} {1}.{2} – {3}.{4}: gerilim {5:0.00} / {6:0.00} N, en alçak z {7:0.0000}, en yüksek z {8:0.0000}",
-                                    c.Id, World.Find(c.A.ObjectId)?.Name, c.A.Pin, World.Find(c.B.ObjectId)?.Name, c.B.Pin, rope.A.Tension, rope.B.Tension, pts.Min(q => q.Z), pts.Max(q => q.Z)));
-                    if (_session.Physics is { } phs) sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "kablo adımı: {0:0.00} s", phs.CableSeconds));
-                    sb.AppendLine("---- denetim ----");   // [audit] what the collision filter hides: joined parts in each other, wires through solids
-                    if (_session.Physics is { } pha && World != null)
-                    {
-                        foreach (var i in pha.JoinedOverlaps()) sb.AppendLine("gömülü: " + i.Message);
-                        foreach (var i in pha.CableCrossings()) sb.AppendLine("kablo: " + i.Message);
-                        foreach (var i in pha.ShellFit(World)) sb.AppendLine("sığma: " + i.Message);
-                        foreach (var c in World.Cables)
-                        {
-                            var route = pha.RopeOf(c.Id) is { } rp ? pha.RouteOf(c.Id) : null;
-                            if (pha.RopeOf(c.Id) is not { } rope) continue;
-                            sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "rota {0}: {1} | uç A ({2:0.000},{3:0.000},{4:0.000}) çıkış ({5:0.00},{6:0.00},{7:0.00}) | uç B ({8:0.000},{9:0.000},{10:0.000}) çıkış ({11:0.00},{12:0.00},{13:0.00}) | kablo {14:0} mm",
-                                c.Id, route == null ? "yok" : $"{route.Count} nokta, {RobotTwin.CoreSim.Mechanics.CableRouter.Length(route) * 1000:0} mm",
-                                rope.A.World.X, rope.A.World.Y, rope.A.World.Z, rope.A.ExitWorld.X, rope.A.ExitWorld.Y, rope.A.ExitWorld.Z,
-                                rope.B.World.X, rope.B.World.Y, rope.B.World.Z, rope.B.ExitWorld.X, rope.B.ExitWorld.Y, rope.B.ExitWorld.Z, rope.Length * 1000));
-                        }
-                    }
-
+                    sb.AppendLine("---- seri ----").Append(_session.SerialText).Append(_session.Engine?.Telemetry.Report());
                     sb.AppendLine("---- geometri ----");
                     if (World != null)
                         foreach (var o in World.Objects)

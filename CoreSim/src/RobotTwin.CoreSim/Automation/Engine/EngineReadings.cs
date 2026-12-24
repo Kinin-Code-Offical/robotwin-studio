@@ -49,6 +49,11 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>A part pulled by hand: where it is held, where that point is wanted (m) and the force on it (N).</summary>
     public sealed record PullReading(string ObjectId, Vec3 Point, Vec3 Target, Vec3 Force);
 
+    // ---------------------------------------------------------------- what the run tells of its work
+
+    /// <summary>How the mechanics step (s): theirs, the longest substep allowed; with adaptive steps the last one's finest and coarsest and the largest error a body was left with (m/s).</summary>
+    public sealed record StepReading(double Step, double MaxSubstep, bool Adaptive, double Finest, double Coarsest, double Error);
+
     // ---------------------------------------------------------------- the cell's machines
 
     /// <summary>A robot arm: its controller's state, its axes as measured (rad / m) and each drive's load (0–1).</summary>

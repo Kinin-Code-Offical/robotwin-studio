@@ -96,10 +96,8 @@ namespace RobotWin.Studio.Simulation
             clock = session.Clock;
             int n = (int)Math.Round(seconds / Piece);
             for (int i = 0; i < n; i++) session.StepOnce(Piece);
-            session.Physics?.Settled();
-            var probe = (RobotTwin.CoreSim.Analysis.Recording.IProbeSource)session;
-            var state = StateOf(world, session.Physics, session.Simulator, probe.ProbeBoards);
-            Printed(state, probe.TakeSerial());
+            var state = (session.Engine ?? throw new InvalidOperationException("the page runs no world")).Telemetry.Digest();
+            Printed(state, ((RobotTwin.CoreSim.Analysis.Recording.IProbeSource)session).TakeSerial());
             said = session.Log.Select(e => e.Message).Distinct().ToList();
             session.Stop();
             return state;
@@ -117,7 +115,7 @@ namespace RobotWin.Studio.Simulation
             }, Automation.StudioApiHost.SceneGeometry.For(world));
             int n = (int)Math.Round(seconds / Piece);
             for (int i = 0; i < n; i++) run.Step(Piece);
-            var state = StateOf(world, run.Physics, run.Simulator, ((RobotTwin.CoreSim.Analysis.Recording.IProbeSource)run).ProbeBoards);
+            var state = new RunnerEngine(run).Telemetry.Digest();
             told = run.DrainEvents().Select(World.WorldSession.TextOf).Distinct().ToList();
             Printed(state, ((RobotTwin.CoreSim.Analysis.Recording.IProbeSource)run).TakeSerial());
             return state;
@@ -134,43 +132,6 @@ namespace RobotWin.Studio.Simulation
                 state["çıktı " + kv.Key] = kv.Value.Length;
                 state["metin " + kv.Key] = sum;
             }
-        }
-
-        /// <summary>What a run stands at, each value by its bits.</summary>
-        private static SortedDictionary<string, long> StateOf(WorldDocument world, WorldPhysics? physics, RobotTwin.CoreSim.Analog.AnalogSimulator? sim, IReadOnlyList<RobotTwin.CoreSim.Analysis.Recording.ProbeBoard> boards)
-        {
-            var d = new SortedDictionary<string, long>(StringComparer.Ordinal);
-            void Put(string key, double v) => d[key] = BitConverter.DoubleToInt64Bits(v);
-            void PutVec(string key, Vec3 v)
-            {
-                Put(key + ".x", v.X);
-                Put(key + ".y", v.Y);
-                Put(key + ".z", v.Z);
-            }
-
-            if (physics != null)
-            {
-                foreach (var b in physics.Scene.Bodies)
-                {
-                    PutVec("gövde " + b.Id, b.Position);
-                    PutVec("hız " + b.Id, b.Velocity);
-                    PutVec("dönüş " + b.Id, new Vec3(b.Orientation.X, b.Orientation.Y, b.Orientation.Z));
-                }
-
-                foreach (var c in world.Cables)
-                    if (physics.CablePoints(c.Id) is { } points)
-                        PutVec("tel " + c.Id, points.Aggregate(Vec3.Zero, (a, p) => a + p));
-            }
-
-            if (sim != null)
-            {
-                Put("zaman", sim.Time);
-                foreach (var kv in sim.Signals) Put("sinyal " + kv.Key, kv.Value);
-            }
-
-            foreach (var b in boards)
-                if (b.Avr != null) d["kart " + b.RefDes] = (long)b.Avr.Mcu.Cycles;
-            return d;
         }
 
         private static List<string> Differences(SortedDictionary<string, long> a, SortedDictionary<string, long> b)

@@ -56,7 +56,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Drive(0.3, 0.4, -0.2);
-            var first = physics.Scene.Bodies.ToDictionary(b => b, b => (b.Position, b.Orientation));
+            var first = physics.Scene.Bodies.ToDictionary(b => b.Id, b => (b.Position, b.Orientation));
             var angles = arm.ToDictionary(j => j.RosName, j => physics.Scene.Joints.First(s => s.Id == j.Id).Angle);
             Drive(-0.4, 0.9, 0.5);
 
@@ -64,9 +64,9 @@ namespace RobotTwin.CoreSim.Tests
             var twin = new TwinShadow(runner, world.Find(world.Joints.First(j => j.Axial).ObjectA)!.Name, null);
             twin.Feed("/joint_states", new JsonObject { ["name"] = new JsonArray(angles.Keys.Select(k => (JsonNode)k).ToArray()), ["position"] = new JsonArray(angles.Values.Select(v => (JsonNode)v).ToArray()) });
             double worst = 0;
-            foreach (var (body, pose) in twin.Poses())
+            foreach (var (body, position, _) in twin.Poses())
             {
-                double d = (pose.Position - first[body].Position).Length;
+                double d = (position - first[body.Id].Position).Length;
                 _out.WriteLine($"{body.Id}: {d * 1000:F2} mm");
                 worst = Math.Max(worst, d);
             }
@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Tests
 
             public WorldDocument World => _runner.World;
 
-            public WorldPhysics? Physics => _runner.Physics;
+            public IWorldState? State => _runner.Physics;
 
             public System.Collections.Generic.List<RunnerEvent> Events { get; } = new System.Collections.Generic.List<RunnerEvent>();
 
@@ -129,7 +129,7 @@ namespace RobotTwin.CoreSim.Tests
             var a = direct.Poses();
             var b = played.Poses();
             Assert.Equal(a.Count, b.Count);
-            foreach (var kv in a) Assert.True((kv.Value.Position - b[kv.Key].Position).Length < 1e-12);
+            for (int i = 0; i < a.Count; i++) Assert.True(a[i].Body.Id == b[i].Body.Id && (a[i].Position - b[i].Position).Length < 1e-12);
 
             // far apart: the host's own event list takes twin_diverged
             played.Feed("/joint_states", State(1.5));

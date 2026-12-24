@@ -93,6 +93,7 @@ namespace RobotTwin.CoreSim.Automation
         // ---------------------------------------------------------------- lines, fields and light
 
         public IReadOnlyList<Vec3>? RopeWay(string ropeId) => _world.RopeWay(ropeId)?.ToArray();
+        public IReadOnlyList<Vec3>? CableWay(string cableId) => _world.DrawnCablePoints(cableId);
 
         public IReadOnlyList<(Vec3 From, Vec3 To, double FlowW)> HeatPaths(double least)
         {

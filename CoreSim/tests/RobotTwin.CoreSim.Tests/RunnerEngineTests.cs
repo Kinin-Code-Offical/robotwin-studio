@@ -113,11 +113,42 @@ namespace RobotTwin.CoreSim.Tests
         private static readonly HashSet<Type> Plain = new HashSet<Type>
         {
             typeof(string), typeof(Vec3), typeof(Quat), typeof(Transform3), typeof(FlexReading), typeof(ArmModel), typeof(StError),
-            typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram), typeof(MeshModel),
+            typeof(TimedLoad), typeof(LdProgram), typeof(FbdProgram), typeof(MeshModel), typeof(PhysicsTimes),
             typeof(CellState),               // a machine at one moment, never written again
             typeof(WaterBody),               // a copy (WaterBody.Snapshot)
             typeof(WorldPhysics.SteamView)   // written again four heat steps later (IEngineView.Steam says so): too big to copy each time
         };
+
+        /// <summary>A run tells what it has done without changing it: the same two runs give the same digest, asked in between or not.</summary>
+        [Fact]
+        public void TellingOfItsWorkDoesNotChangeARun()
+        {
+            WorldDocument World()
+            {
+                var w = new WorldDocument();
+                w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { Z = 0.3, Pitch = 20 });
+                w.AddBody("cylinder", 0.04, 0.04, 0.08, new WorldPose { X = 0.02, Z = 0.5 });
+                return w;
+            }
+
+            using var quiet = new WorldRunner(World(), new RunnerOptions { Firmware = false });
+            using var asked = new WorldRunner(World(), new RunnerOptions { Firmware = false });
+            IEngineTelemetry told = new RunnerEngine(asked).Telemetry;
+            var before = told.Times;
+            for (int i = 0; i < 25; i++)
+            {
+                quiet.Step(0.02);
+                asked.Step(0.02);
+                told.Digest();
+                Assert.Contains("gövdeler", told.Report());
+            }
+
+            Assert.Equal(new RunnerEngine(quiet).Telemetry.Digest(), told.Digest());
+            Assert.Equal(0, before.Steps);   // a copy
+            Assert.True(told.Times.Steps > 100 && told.Times.Bodies > 0);
+            Assert.True(told.TopSpeed >= 0 && told.Step.Step > 0);
+            Assert.False(told.StepUnderWay);
+        }
 
         /// <summary>What a scene draws, taken at one moment, stays as it was while the world goes on; a pull goes through the boundary both ways.</summary>
         [Fact]
@@ -181,7 +212,7 @@ namespace RobotTwin.CoreSim.Tests
                 if (type.IsGenericType)
                 {
                     var open = type.GetGenericTypeDefinition();
-                    bool list = open == typeof(IReadOnlyList<>) || open == typeof(IEnumerable<>), tuple = type.FullName!.StartsWith("System.ValueTuple", StringComparison.Ordinal);
+                    bool list = open == typeof(IReadOnlyList<>) || open == typeof(IEnumerable<>) || open == typeof(IReadOnlyCollection<>) || open == typeof(SortedDictionary<,>), tuple = type.FullName!.StartsWith("System.ValueTuple", StringComparison.Ordinal);
                     if (!list && !tuple) wrong.Add($"{where}: {type}");
                     foreach (var inner in type.GetGenericArguments()) Look(inner, where);
                     return;
@@ -192,7 +223,7 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)) Look(p.PropertyType, type.Name + "." + p.Name);
             }
 
-            var faces = new[] { typeof(IWorldState), typeof(IEngine), typeof(IEngineArms), typeof(IEnginePlcs), typeof(IEngineView) };
+            var faces = new[] { typeof(IWorldState), typeof(IEngine), typeof(IEngineArms), typeof(IEnginePlcs), typeof(IEngineView), typeof(IEngineTelemetry) };
             foreach (var face in faces)
                 foreach (var m in face.GetMethods().Where(m => !faces.Contains(m.ReturnType)))
                     Cross(m);

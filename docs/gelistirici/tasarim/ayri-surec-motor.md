@@ -96,8 +96,8 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
    Yan bulgu: dünyanın internet sunucusu bilgisayarın saatini veriyordu, aynı koşu iki kez aynı çıkmıyordu; saat artık koşunun
    girdisi (`clock`).
 2. **Arayüz sınırı.** `IEngine`: komut, kare, olay. Uygulamanın motora dokunan 96 + 56 üyesi buradan geçer; uygulama aynı süreçtedir.
-   Sınama: `Studio` içinde çalışan bir koşunun `Physics`'ine dokunan yer kalmaz (`EngineBoundaryTests` kalanları dosya dosya sayar, sayı
-   yalnız azalır). `WorldPhysics`'in sabitleri ve belgeye sorulan durağan soruları (bir gövdenin hacmi, bir kabuğun kapağı) kalabilir:
+   Sınama: `Studio` içinde çalışan bir koşunun parçalarına dokunan yer kalmaz (`EngineBoundaryTests` kalanları dosya dosya sayar, sayı
+   yalnız azalır). Fizik bitti: `WorldSession.Physics` artık oturumun kendisinindir, dışarıdan derlenmez. `WorldPhysics`'in sabitleri ve belgeye sorulan durağan soruları (bir gövdenin hacmi, bir kabuğun kapağı) kalabilir:
    koşan bir nesne taşımazlar.
    - **Yer.** Arayüz çekirdektedir (`CoreSim/src/RobotTwin.CoreSim/Automation/Engine/IEngine.cs`), çünkü ayrı süreçteki motor da aynı arayüzü karşılayacak.
      Aynı süreçteki karşılığı `RunnerEngine`'dir ve `WorldRunner`'ın üstünde durur. Uygulamada `WorldSession.Engine`: koşu yokken boş.
@@ -110,8 +110,12 @@ Her adım tek başına main'e girer ve kendi sınaması vardır.
      alanlar çağırana ait dizilerdir. Tek istisna buhar havasıdır (`Steam`): dört ısı adımı sonra yeniden yazılır, çizen önce alır.
      Yayımlanan duruş karesi (`RenderState`) 3. adıma kaldı.
    - **Sıra.** 2a denetçi panelleri, PLC, HMI, kol kumandası (**yapıldı, 24 Aralık**); 2b sahnenin çizdikleri (**yapıldı, 24 Aralık**:
-     on dört dünyanın resmi önce ve sonra aynı; bütün uygulamada 21 yer kaldı); 2c görevler, ikiz, betikler ve sınama raporları; 2d devre
-     (`Simulator`, `Circuit`).
+     on dört dünyanın resmi önce ve sonra aynı); 2c görevler, gerçek robot ikizi, sesler, komutlar ve sınama raporları (**yapıldı,
+     24 Aralık**); 2d koşunun öbür parçaları: devre, algılayıcılar, radyo, besleme, betikler (38 yer).
+   - **Koşunun kendi işi** `IEngineTelemetry`'dedir (`IEngine.Telemetry`): süreler, adım boyu, durum özeti (`Digest`) ve geliştirici
+     dökümü (`Report`). Sormak koşuyu değiştirmez.
+   - **İkiz** eklem zincirini tek okumada alır (`IWorldState.ChainOf`): gövdeler, aralarındaki eklemler ve taban. Gerçek robotun
+     duruşu bu okumanın üstünde hesaplanır, motorda bir şey oynatılmaz.
 3. **Düz kare.** `RenderState` sabit yerleşimli belleğe yazılır, hâlâ aynı süreçte.
    Sınama: okuyan hiç yarım kare görmez (yazan ve okuyan tam hızda, her karenin sağlaması); yayın yığında bayt ayırmaz.
 4. **Ayrı süreç, seçimle.** `--engine` kipi ve `EngineClient`. Ayar kapalı gelir.
