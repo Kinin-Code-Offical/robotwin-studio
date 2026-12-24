@@ -236,6 +236,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotEqual(NetServer.CertificateFor("sunucu.robotwin"), NetServer.CertificateFor("baska.robotwin"));
         }
 
+        /// <summary>
+        /// [tls-uyanma] A board's bytes are handed to the TLS engine and the world waits for it to have taken them: an engine that
+        /// was done before the world began to wait was waited for all the same, for 20 s.
+        /// </summary>
+        [Fact]
+        public void ATlsConnectionIsNotWaitedForOnceItIsDone()
+        {
+            var a = Node("a", 1);
+            var (m, s, t) = World(a);
+            s.Identity = NetServer.NewIdentity("sunucu.robotwin");
+            double longest = 0;
+            for (int k = 0; k < 60 && longest < 15; k++)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                int id = m.StreamConnect(a, s.Ip, 443, t);
+                Assert.True(id > 0);
+                using (var ssl = new System.Net.Security.SslStream(new MediumStream(m, a, id, t), false, (_, _, _, _) => true))
+                {
+                    ssl.AuthenticateAsClient("sunucu.robotwin");
+                    var req = Encoding.ASCII.GetBytes("GET /time HTTP/1.1\r\nHost: sunucu\r\nConnection: close\r\n\r\n");
+                    ssl.Write(req, 0, req.Length);
+                    ssl.Flush();
+                    var buf = new byte[512];
+                    Assert.StartsWith("HTTP/1.1 200 OK", Encoding.ASCII.GetString(buf, 0, ssl.Read(buf, 0, buf.Length)));
+                }
+
+                m.StreamClose(a, id);
+                longest = Math.Max(longest, clock.Elapsed.TotalSeconds);
+            }
+
+            Assert.True(longest < 15, $"a connection took {longest:0.0} s");   // (a few ms; a loaded machine's own delays are far under the 20 s)
+        }
+
         [Fact]
         public void HttpAndNtpAnswerFromTheWorldsClock()
         {

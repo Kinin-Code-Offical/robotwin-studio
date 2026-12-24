@@ -106,7 +106,6 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         private readonly Thread _thread;
         private SslStream? _ssl;
         private bool _waiting, _ended, _closed, _handshaken;
-        private long _waits;
         private double _now;
 
         public TlsSession(INetSession inner, string serverName, double latency, string? identity = null)
@@ -175,16 +174,20 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             _inner.Closed(t);
         }
 
-        /// <summary>Lets the engine run until it has taken every byte and waits for more (or has ended).</summary>
+        /// <summary>
+        /// Lets the engine run until it has taken every byte and waits for more (or has ended). [tls-uyanma] An engine that got
+        /// there before this looked is settled too: it says nothing more, and asking for one more word stood here for 20 s.
+        /// </summary>
         private void Settle()
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             lock (_gate)
             {
-                long w0 = _waits;
-                var deadline = DateTime.UtcNow.AddSeconds(20);
-                while (!_ended && !(_waiting && _in.Count == 0 && _waits > w0))
+                while (!_ended && !(_waiting && _in.Count == 0))
                 {
-                    if (!Monitor.Wait(_gate, deadline - DateTime.UtcNow > TimeSpan.Zero ? deadline - DateTime.UtcNow : TimeSpan.Zero) && DateTime.UtcNow >= deadline) break;
+                    int left = 20_000 - (int)clock.ElapsedMilliseconds;
+                    if (left <= 0) break;   // (read once: a wait of −1 ms has no end)
+                    Monitor.Wait(_gate, left);
                 }
             }
         }
@@ -196,7 +199,6 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 while (_in.Count == 0 && !_closed)
                 {
                     _waiting = true;
-                    _waits++;
                     Monitor.PulseAll(_gate);
                     Monitor.Wait(_gate);
                 }
@@ -295,6 +297,13 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             public override int Read(byte[] buffer, int offset, int count) => _s.PipeRead(buffer, offset, count);
 
             public override void Write(byte[] buffer, int offset, int count) => _s.PipeWrite(buffer, offset, count);
+
+            /// <summary>The goodbye of a closing connection comes this way: at once, not when the thread pool finds the time.</summary>
+            public override System.Threading.Tasks.ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                _s.PipeWrite(buffer.ToArray(), 0, buffer.Length);
+                return default;
+            }
 
             public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
 

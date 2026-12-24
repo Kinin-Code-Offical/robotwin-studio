@@ -105,7 +105,18 @@ jobs:
         env:
           ROBOTWIN_VALIDATION_DIR: ${{ matrix.os == 'Windows' && format('{0}/validation-records', github.workspace) || '' }}   # [d21-1b] the validation page's rows, as the tests measured them
           RW_STEP_PYTHON: ${{ matrix.os == 'Windows' && matrix.part.name == 'm-r' && 'python' || '' }}   # [d10-11] tools/step/step_reference.py with gmsh
-        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --filter "${{ matrix.part.filter }}"
+        run: dotnet test CoreSim/tests/RobotTwin.CoreSim.Tests/RobotTwin.CoreSim.Tests.csproj -c Release --no-build --verbosity normal --blame-hang-timeout 10m --blame-hang-dump-type mini --results-directory hang-report --filter "${{ matrix.part.filter }}"
+
+      # A part that stands still for ten minutes ends with the name of the test it stood in and where its threads were:
+      # cut off at the job's hour it said nothing.
+      - name: Where a part stood still
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hang-report ${{ matrix.os }} ${{ matrix.part.name }}
+          path: hang-report
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: The rows this part measured
         if: matrix.os == 'Windows' && !cancelled()
