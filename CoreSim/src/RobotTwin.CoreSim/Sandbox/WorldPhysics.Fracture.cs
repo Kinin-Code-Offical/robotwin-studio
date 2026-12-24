@@ -117,6 +117,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Over;   // how long in a row a load that stays has been past its strength (s)
             public double Warm = 1, Soft = 1, Since;   // [canli-hasar] its strength now over its cold one, its yield's, and when it was first loaded (s)
             public PartFatigue? Wear;
+            public double OverWas, FlowsWas;   // [kirik-zaman] both as the step began, for one that is lived again
             public double Flows;   // how long in a row a load that stays has made a section flow (s)
             public bool Bends => !Material.Brittle && Solid.Yield < Solid.Ultimate && Solid.Yield < 0.1 * Solid.E;   // (a rubber stretches and comes back)
             public double Floor;   // the stress that wears it at all (Pa)
@@ -236,21 +237,42 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[kirilma-sonuclari] How warm a solid of a part is (°C): a broken part's pieces each their own, its heat over its capacity.</summary>
         public double PieceTemperature(SceneBody body) => _thermalByBody.TryGetValue(body, out var n) ? n.Field?.Mean() ?? n.T : _ambient;
 
-        /// <summary>After the bodies' step: the parts whose loads may be past their strength looked at, at most one break a part.</summary>
+        /// <summary>[kirik-zaman] How many times over one step is lived again at most: a blow parts at least one part each time, and a part has so many pieces.</summary>
+        private const int MostAgain = 64;
+
+        private HashSet<SceneBody>? _lives;   // who goes through the step again, while the parts among them are parted
+
+        /// <summary>After the bodies' step: the parts whose loads may be past their strength looked at, and what a blow parts struck again on its pieces, until the step has gone by for all.</summary>
         private void StepFracture()
         {
             bool springs = AnySlender();   // [esneme-sekme] Sandbox/WorldPhysics.SpringBack.cs
             if (!_fracture && !springs) return;
             if (_fracture && _bends.Count > 0) StepBends();   // [canli-hasar] Sandbox/WorldPhysics.Bending.cs
+            var again = LookForBreaks(springs, null);
+            for (int k = 0; again != null; k++)
+            {
+                Scene.StepAgain(again);   // [kirik-zaman] Mechanics/PhysicsScene.Again.cs
+                again = k < MostAgain ? LookForBreaks(springs, again) : null;
+            }
+        }
+
+        /// <summary>
+        /// The parts whose loads may be past their strength looked at, at most one break a part; of a step that was lived again those that lived it (<paramref name="only"/>).
+        /// What a blow parted, and all it reached, is taken back to where the step began: they go through it again.
+        /// </summary>
+        private HashSet<SceneBody>? LookForBreaks(bool springs, HashSet<SceneBody>? only)
+        {
+            bool Looked(SceneBody? b) => only == null || b != null && only.Contains(b);
             _breakContacts.Clear();
-            if (!LastStepContacts(_breakContacts)) return;
+            if (!LastStepContacts(_breakContacts)) return null;
+            if (only != null) _breakContacts.RemoveAll(c => !Looked(c.A) && !Looked(c.B));
 
             // what pushes each part, all pushes added up whichever way they go (a vice's two jaws cancel in the sum)
             _breakLoad.Clear();
             _presses.Clear();
             void Note(SceneBody? b, double f, double t)
             {
-                if (b == null || b.IsStatic || !(f > 0) && !(t > 0)) return;
+                if (b == null || b.IsStatic || !(f > 0) && !(t > 0) || !Looked(b)) return;
                 _breakLoad[b] = _breakLoad.TryGetValue(b, out var was) ? (was.Force + f, was.Torque + t) : (f, t);
             }
 
@@ -272,7 +294,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [canli-hasar] what spins fast pulls at itself with nothing pushing it: no material here parts under 100 m/s
             foreach (var b in Scene.Bodies)
-                if (!b.IsStatic && b.AngularVelocity.LengthSquared is > 100 and var fast && b.EffectiveShape?.BoundingRadius is { } r && fast * r * r > 900 && !_breakLoad.ContainsKey(b)) _breakLoad[b] = (0, 0);
+                if (!b.IsStatic && b.AngularVelocity.LengthSquared is > 100 and var fast && b.EffectiveShape?.BoundingRadius is { } r && fast * r * r > 900 && !_breakLoad.ContainsKey(b) && Looked(b)) _breakLoad[b] = (0, 0);
 
             bool struck = FindStruck();   // [kirilma-salinim]
             if (!_fracture) _breakLoad.Clear();   // (nothing parts; what strikes a slender part is thrown back all the same)
@@ -297,13 +319,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 if (part == null || parting != null && parting.Any(p => ReferenceEquals(p.Body, body))) continue;
+                if (only == null) (part.OverWas, part.FlowsWas) = (part.Over, part.Flows);
+                else (part.Over, part.Flows) = (part.OverWas, part.FlowsWas);
                 int group = struck && _groups.TryGetValue(body, out int g) ? g : -1;
                 double times = group >= 0 ? Math.Max(1, _struckGroups[group].Share) * MostAhead : 1;
                 double warm = Warmed(body, part), force = pushed + body.Mass * body.AngularVelocity.LengthSquared * part.Sections.Reach;
                 _breakLoads.Clear();
 
                 // [canli-hasar] a load that comes and goes wears it, however far under its strength (a blow's own swings aside)
-                if (group < 0 && part.Wears && (part.Wear != null || part.Sections.Could(force, torque, part.Floor * warm)))
+                if (only == null && group < 0 && part.Wears && (part.Wear != null || part.Sections.Could(force, torque, part.Floor * warm)))
                 {
                     LoadsOn(body);
                     if (Wears(body, part, LocalLoads(body)) is { } worn)
@@ -358,18 +382,18 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var thrown = struck && springs && parting == null && bending == null ? ThrownBack(b => _doomed.Exists(d => ReferenceEquals(d.Body, b)) || _bends.Exists(x => ReferenceEquals(x.Near, b) || ReferenceEquals(x.Far, b))) : null;
-            KeepCalm(struck);
+            KeepCalm(struck, only);
             if (parting == null && bending == null)
             {
                 foreach (var t in thrown ?? new List<Throw>()) Scene.Fling(t.Body, t.Part, t.Moves, t.Turns, t.Held);
-                return;
+                return null;
             }
 
             var again = (parting?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).Concat(bending?.Where(p => p.Again).Select(p => p.Body) ?? Array.Empty<SceneBody>()).ToList();
             if (again.Count > 0)
             {
                 // the blow was worked out on a part that held: it comes again, less what the break takes, on the pieces
-                Scene.TakeBack(again, _breakContacts);
+                _lives = Scene.TakeBack(again, _breakContacts);
                 foreach (var p in (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Where(p => p.Again))
                 {
                     ContactSample? hardest = null;
@@ -394,6 +418,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 LoadsOn(body);
                 Part(body, part, at, load, work, hit);
             }
+
+            var lives = _lives;
+            _lives = null;
+            return lives;
         }
 
         /// <summary>The section nearest to parting under this step's loads, as a rigid body's balance has them.</summary>
@@ -647,6 +675,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 b.Position = body.Position + body.Orientation.Rotate(centre);
                 b.Velocity = body.Velocity + body.AngularVelocity.Cross(b.Position - body.Position);
                 b.AngularVelocity = body.AngularVelocity;
+                b.ShareStep(body);
                 pieces.Add(b);
                 for (int v = 0; v < made[i].Mesh.Vertices.Count; v++) made[i].Mesh.Vertices[v] -= centre;   // in its own frame
             }
@@ -721,6 +750,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 b.LinearDrag = body.LinearDrag;
                 b.AngularDrag = body.AngularDrag;
                 Scene.AddBody(b);
+                if (_lives != null && _lives.Contains(body)) _lives.Add(b);   // [kirik-zaman]
                 (it.Broken ??= new List<SceneBody>()).Add(b);
             }
 

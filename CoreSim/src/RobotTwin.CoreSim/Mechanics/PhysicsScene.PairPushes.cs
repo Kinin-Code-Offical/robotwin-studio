@@ -130,6 +130,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 p.Body.Torque += twist;
                 p.MoreForce = force;
                 p.MoreTorque = twist;
+                p.Body.PairMore = (p.Body.PairMore.Push + force * h, p.Body.PairMore.Twist + twist * h, p.Body.PairMore.Work, p.Site);
                 Impulse(MomentumSource.Outside, p.Body.Position, force * h, twist * h);
             }
         }
@@ -170,6 +171,33 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The work (J) of the pushes' place in the step, over what their force would have done spread through it, since last taken, by its site in the ledger.</summary>
         internal double TakePairWork(string site) => _pairWork.Remove(site, out double work) ? work : 0;
 
+        private void BookPairWork(string site, double work) => _pairWork[site] = (_pairWork.TryGetValue(site, out double was) ? was : 0) + work;
+
+        /// <summary>
+        /// [kirik-zaman] A body whose step is taken back has had from the pairs, by the way it went, more than their first forces tell, and the other of the pair has it still: it comes again
+        /// spread through the step, with what else pushed it, and what it did is out of the books.
+        /// </summary>
+        private void TakeBackPairs(SceneBody b)
+        {
+            var (push, twist, work, site) = b.PairMore;
+            if (site == null) return;
+            if (work != 0) BookPairWork(site, -work);
+            b.StepFrom.Force += push / _pairStep;
+            b.StepFrom.Moment += twist / _pairStep;
+            b.PairMean = (b.PairMean.Force + push / _pairStep, b.PairMean.Moment + twist / _pairStep, site);
+            b.PairMore = default;
+        }
+
+        /// <summary>[kirik-zaman] The work of that, over the way the body went when the step came again.</summary>
+        private void MeterPairMean(SceneBody b)
+        {
+            var (force, moment, site) = b.PairMean;
+            if (site == null) return;
+            double work = force.Dot(b.ForceTravel) + moment.Dot(b.ForceTurn);
+            BookPairWork(site, work);
+            b.PairMore = (Vec3.Zero, Vec3.Zero, work, site);
+        }
+
         /// <summary>After the positions: what each push's extra did over the way its body went in the substep.</summary>
         private void MeterPairPushes()
         {
@@ -184,7 +212,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (p.MoreForce.LengthSquared == 0 && p.MoreTorque.LengthSquared == 0) return;
                 double work = p.MoreForce.Dot(_mTravel[p.Body.Slot]) + p.MoreTorque.Dot(_mTurn[p.Body.Slot]);
-                _pairWork[p.Site] = (_pairWork.TryGetValue(p.Site, out double was) ? was : 0) + work;
+                BookPairWork(p.Site, work);
+                (p.Body.PairMore.Work, p.Body.PairMore.Site) = (p.Body.PairMore.Work + work, p.Site);
                 p.MoreForce = p.MoreTorque = Vec3.Zero;
             }
         }

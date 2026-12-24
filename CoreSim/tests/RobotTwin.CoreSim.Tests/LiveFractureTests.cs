@@ -144,7 +144,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, Drop(0.07).Breaks);
             Assert.Equal(1, Drop(0.2).Breaks);
             var hard = Drop(1);
-            Assert.Equal(1, hard.Breaks);
+            Assert.InRange(hard.Breaks, 1, 8);   // (it goes on into the pieces in the same step: as many in all as when they waited for the next ones)
             Assert.InRange(hard.At, -0.02, 0.02);
         }
 
@@ -259,7 +259,7 @@ namespace RobotTwin.CoreSim.Tests
             double fallen = Math.Sqrt(2 * 9.81 * 1);
             while (p.Breaks.Count == 0 && p.Scene.Time < 1) p.Advance(p.Step, null);
             Assert.NotEmpty(p.Breaks);
-            Assert.InRange(-it.Velocity.Z / fallen, 0.98, 1.0);   // it has only given what the break took
+            Assert.InRange(-it.Velocity.Z / fallen, 0.95, 1.0);   // it has only given what the breaks took and what the pieces under it go with
             while (it.Position.Z > 0.1 && p.Scene.Time < 1) p.Advance(p.Step, null);
             double left = -it.Velocity.Z / fallen;
             _out.WriteLine($"{p.Breaks.Count} breaks, {p.Breaks.Sum(b => b.Energy) * 1000:F1} mJ; the ball has {left:P0} of its speed");

@@ -110,6 +110,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var o in Holds)
             {
+                if (SitsOut(o.Body)) continue;
                 o.StepImpulse = 0;
                 o.Elapsed = 0;
                 o.Saturated = false;

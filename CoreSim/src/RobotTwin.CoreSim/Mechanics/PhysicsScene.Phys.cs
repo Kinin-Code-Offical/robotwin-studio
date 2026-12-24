@@ -373,6 +373,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int i = 0; i < count; i++)
             {
+                if (SitsOut(Bodies[i])) continue;
                 _extF[i] = Bodies[i].ExternalForce;
                 _extT[i] = Bodies[i].ExternalTorque;
             }

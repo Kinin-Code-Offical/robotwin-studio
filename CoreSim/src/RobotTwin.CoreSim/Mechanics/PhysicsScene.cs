@@ -1001,8 +1001,12 @@ namespace RobotTwin.CoreSim.Mechanics
             _h = h;
             _pairStep = dt;   // [cift-itis]
             _stepFrom = Time;   // [darbe-yuku]
-            _stepContacts?.Clear();
-            _stepHeats.Clear();
+            if (_again == null)   // [kirik-zaman] (the others' stay: Mechanics/PhysicsScene.Again.cs)
+            {
+                _stepContacts?.Clear();
+                _stepHeats.Clear();
+            }
+
             int count = Bodies.Count;
             EnsureBodyArrays(count);
             long apart = count;   // [carpismaz-onbellek] who stands where, and which joints keep their two parts apart
@@ -1013,6 +1017,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 moved |= b.Slot != i;   // (a body new to the scene or to its place; no key by who it is: a run restored from a checkpoint is the same run)
                 b.Slot = i;
                 BookMassChange(b);   // [enerji-momentum] what it gained or lost since the last step, at its velocity
+                if (SitsOut(b)) continue;   // [kirik-zaman]
                 b.ExternalForce = b.Force;
                 b.ExternalTorque = b.Torque;
                 b.Force = Vec3.Zero;
@@ -1031,6 +1036,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 j.ChildSlot = j.ChildBody.Slot;
                 j.ParentSlot = j.ParentBody?.Slot ?? -1;
+                apart = unchecked(apart * 1000003 + (KeepsApart(j, out int beside) ? PairKey(beside, j.ChildSlot) + 1 : 0));
+                if (SitsOut(j)) continue;
                 j.StepDriveImpulse = 0;
                 // [rotor-satir] the inertia behind a drive is at the joint's speed as the step begins; what turns it would take it to the target
                 j.DriveGain = j.DriveInertia > 0 && j.Drive == JointDrive.Velocity ? (j.TargetSpeed - j.DriveRun) / dt : 0;
@@ -1039,26 +1046,28 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
                 if (_stepContacts != null) j.KeepBooks();   // [darbe-defteri]
-                apart = unchecked(apart * 1000003 + (KeepsApart(j, out int beside) ? PairKey(beside, j.ChildSlot) + 1 : 0));
             }
 
             if (_stepContacts != null)
-                foreach (var c in Couplings) c.KeepBooks();   // [bag-defteri]
+                foreach (var c in Couplings)
+                    if (!SitsOut(c.A) || !SitsOut(c.B)) c.KeepBooks();   // [bag-defteri]
 
-            foreach (var t in Tethers) t.StepImpulse = 0;   // [d20-8]
+            foreach (var t in Tethers)
+                if (!SitsOut(t.A, t.B)) t.StepImpulse = 0;   // [d20-8]
             BeginHolds();   // [yuk-cizelgesi] Mechanics/PhysicsScene.Holds.cs
             if (moved || apart != _apartKey || NoCollide.Version != _apartVersion || !_apartKeyed) KeyApart(apart);
 
             PeakContactForce = 0;
             BeginSleep(dt); // [phys]
+            for (int i = 0; _again != null && i < count; i++) _asleep[i] |= SitsOut(Bodies[i]);   // [kirik-zaman]
             foreach (var b in Bodies) ClearWeldAccumulators(b);
-            ChooseHeld(dt);   // [tutulan-eklem] joints at rest ride with their body (Mechanics/PhysicsScene.HeldJoints.cs)
+            if (_again == null) ChooseHeld(dt);   // [tutulan-eklem] joints at rest ride with their body (Mechanics/PhysicsScene.HeldJoints.cs)
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
             FindThrown();   // [agir-yuk] Mechanics/PhysicsScene.HeavyLoads.cs
             if (MultiRate) LimitTurns(dt);   // [hizli-mekanizma] a fast closed linkage at its own finer substep (Mechanics/PhysicsScene.ChangePoints.cs)
             if (adaptive) AdaptiveBegin();   // [adaptif-adim]
-            if (MultiRate && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
+            if (MultiRate && _again == null && TryMultiRateStep(dt, n, count)) { }   // [cok-oranli] the islands at their own rates (Mechanics/PhysicsScene.MultiRate.cs)
             else
             {
                 if (MultiRate || adaptive)
@@ -1096,13 +1105,19 @@ namespace RobotTwin.CoreSim.Mechanics
 
             EndHolds(dt);   // [yuk-cizelgesi]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
-            ReleaseHeld();   // [tutulan-eklem] and the held joints whose load passed what holds them
+            if (_again == null) ReleaseHeld();   // [tutulan-eklem] and the held joints whose load passed what holds them
             LockedDrives();   // [kilitli-surucu] a drive inside one rigid body still pushes (Mechanics/PhysicsScene.Welds.cs)
 
             EndPairPushes();   // [cift-itis]
             EndThrown();   // [agir-yuk]
             foreach (var b in Bodies)
             {
+                if (SitsOut(b))
+                {
+                    PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
+                    continue;
+                }
+
                 b.ExternalForce = Vec3.Zero;
                 b.ExternalTorque = Vec3.Zero;
                 if (!b.IsStatic)
@@ -1122,8 +1137,13 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (adaptive) AdaptiveEnd(dt);   // [adaptif-adim] each body's substep for the next step
-            EndSleep(dt); // [phys]
-            UpdateSoil(dt); // [terrain] sinkage / traction of bodies on loose ground
+            if (_again == null)
+            {
+                EndSleep(dt); // [phys]
+                UpdateSoil(dt); // [terrain] sinkage / traction of bodies on loose ground
+            }
+            else _soilLoad.Clear();   // [kirik-zaman] (the ground has had the step's)
+
             PhaseTimes.Other += Lap();
             PhaseTimes.Steps++;
         }

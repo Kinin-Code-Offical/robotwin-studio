@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Mechanics
             FindStrung();   // [dr-zincir-temas] Mechanics/PhysicsScene.ChainContacts.cs
             foreach (var b in Bodies)
             {
+                if (SitsOut(b)) continue;
                 double was = b.LastLoad;
                 b.LastLoad = 0;
                 if (b.IsStatic || b.IsKinematic || Asleep(b.Slot)) continue;

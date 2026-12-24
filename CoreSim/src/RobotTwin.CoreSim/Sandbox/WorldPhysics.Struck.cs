@@ -97,9 +97,11 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>After the step was looked at: what presses and what passes where nothing has just struck, for the next one.</summary>
-        private void KeepCalm(bool struck)
+        private void KeepCalm(bool struck, HashSet<SceneBody>? only)
         {
-            _pressed.Clear();
+            if (only == null) _pressed.Clear();
+            else
+                foreach (var c in _breakContacts) _pressed.Remove(Between(c));
             for (int i = 0; i < _breakContacts.Count; i++)
             {
                 if (struck && _meetings[i].Force > 0) continue;
