@@ -71,8 +71,7 @@ namespace RobotWin.Studio.Shell
             var scrolls = new List<ScrollViewer>();
             Collect(it.Body);
             if (scrolls.Count != 1 || scrolls[0].CanContentScroll || scrolls[0].ActualHeight < 1) return double.PositiveInfinity;
-            // rounded up, a pixel over: the panel at its own height never needs its scroll bar
-            return Math.Ceiling(it.Frame.ActualHeight - scrolls[0].ViewportHeight + scrolls[0].ExtentHeight) + 1;
+            return it.Own = Own(it.Own, it.Frame.ActualHeight, scrolls[0].ViewportHeight, scrolls[0].ExtentHeight);
 
             void Collect(DependencyObject at)
             {
@@ -84,6 +83,18 @@ namespace RobotWin.Studio.Shell
                     else Collect(c);
                 }
             }
+        }
+
+        /// <summary>
+        /// What a panel needs, rounded up and a pixel over: at that height it never needs its scroll bar. [yerlesim-dongusu] The
+        /// last answer stands while what is in the panel still fits it closely: the same content asked at another height differs
+        /// in the last digit (360.8 − 286.4 is not 362.4 − 288), which rounded to one pixel more or less, and the panel went to
+        /// and fro between the two for ever, the window hearing nothing else.
+        /// </summary>
+        private static double Own(double last, double frame, double viewport, double extent)
+        {
+            double need = frame - viewport + extent;
+            return last >= need && last <= need + 3 ? last : Math.Ceiling(need) + 1;
         }
 
         /// <summary>The line between two panels taken: the rows let go of their contents' heights and stand where they are.</summary>
@@ -157,6 +168,9 @@ namespace RobotWin.Studio.Shell
                 dock.Add(new DockItem(key, key, new ScrollViewer { Content = rows[key], VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, DockPlace.Right));
             }
 
+            double tall = Own(0, 360.8, 286.4, 287.6), again = Own(tall, 362.4, 288, 287.6);
+            if (tall != again || Own(tall, 362.4, 288, 288.4) != tall) return $"the same content is {tall:0} high, then {again:0}";
+            if (Own(tall, 362.4, 288, 290) < 364.4 || Own(tall, 362.4, 288, 200) > 277) return "a panel does not follow its content's height";
             dock.Start();
             double Tall(string key)
             {

@@ -85,6 +85,9 @@ namespace RobotWin.Studio.Shell
         public bool Steady { get; init; }
 
         internal double Tallest;
+
+        /// <summary>The height its content was last given (<see cref="DockManager"/>'s Own).</summary>
+        internal double Own;
         internal Rect FloatRect = Rect.Empty;
         internal DockWindow? Window;
         internal DockPanel? Frame;

@@ -53,6 +53,12 @@ namespace RobotWin.Studio
             Dialog.Unanswered = d => dialogs.Add(d.Replace('\n', ' '));   // a question the user would have had to answer
             Application.Current.DispatcherUnhandledException += OnError;
             int failed = 0, steps = 0;
+            string at = string.Empty;
+            var layout = WatchLayout(why =>
+            {
+                File.WriteAllText(reportPath, report + $"HATA  {at}: {why}{Environment.NewLine}");
+                Environment.Exit(1);
+            });
             var watch = Stopwatch.StartNew();
             string? previousFolder = null, previousExport = null;
             var templates = NewProjectWindow.Templates().Select(x => x.Template).Take(most).ToList();
@@ -65,6 +71,7 @@ namespace RobotWin.Studio
                 async Task Step(string name, Func<Task> act)
                 {
                     steps++;
+                    at = $"{t.Key}: {name}";
                     // a watchdog: a step that waits on a window of its own (a question no dialog helper asked) is told,
                     // and that window closed, so the run goes on and the report says where it stood
                     var dog = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromSeconds(15) };
@@ -248,6 +255,7 @@ namespace RobotWin.Studio
                     foreach (var e in ProjectMap.Scan(folder, PartLibrary.Default))
                     {
                         if (e.Unreadable) throw new InvalidOperationException("okunamadı: " + Path.GetFileName(e.Path));
+                        at = $"{t.Key}: hepsini aç: {Path.GetFileName(e.Path)}";
                         OpenFile(e.Path);
                         await Settle();
                         CloseRenderWindows();   // [calisma] a study opens its render window
@@ -261,6 +269,7 @@ namespace RobotWin.Studio
                 File.WriteAllText(reportPath, report.ToString());   // as it goes: a hang shows how far it got
             }
 
+            layout.Stop();
             Application.Current.DispatcherUnhandledException -= OnError;
             Dialog.Unanswered = null;
             report.AppendLine($"sonuç: {templates.Count} proje, {steps} adım, {failed} hatalı proje, {watch.Elapsed.TotalSeconds:0} s");
@@ -307,6 +316,52 @@ namespace RobotWin.Studio
         {
             await Dispatcher.Yield(DispatcherPriority.Background);
             await Task.WhenAny(Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle).Task, Task.Delay(400));
+        }
+
+        /// <summary>
+        /// [yerlesim-dongusu] Watches for a layout that never ends: two sizes that each ask for the other, frame after frame. The
+        /// window then does nothing but lay itself out: no click, key or deferred work is heard again. Told by what goes on
+        /// changing its size; the run cannot go on, as nothing of it would be heard either.
+        /// </summary>
+        private DispatcherTimer WatchLayout(Action<string> frozen)
+        {
+            bool heard = true;
+            int deaf = 0;
+            var sizes = new Dictionary<FrameworkElement, Size>();
+            var restless = new Dictionary<FrameworkElement, string>();
+            var timer = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(100) };
+            timer.Tick += (_, _) =>
+            {
+                if (heard)
+                {
+                    (heard, deaf) = (false, 0);
+                    sizes.Clear();
+                    restless.Clear();
+                    Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => heard = true));
+                    return;
+                }
+
+                if (++deaf < 200) return;
+                void Look(DependencyObject at)
+                {
+                    if (at is FrameworkElement { IsVisible: true } e)
+                    {
+                        if (sizes.TryGetValue(e, out var was) && was != e.RenderSize) restless[e] = $"{was.Width:0.##}×{was.Height:0.##} ↔ {e.RenderSize.Width:0.##}×{e.RenderSize.Height:0.##}";
+                        sizes[e] = e.RenderSize;
+                    }
+
+                    for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++) Look(System.Windows.Media.VisualTreeHelper.GetChild(at, i));
+                }
+
+                Look(this);
+                if (deaf < 260) return;
+                timer.Stop();
+                static string Path(DependencyObject? at) => at == null ? string.Empty
+                    : Path(System.Windows.Media.VisualTreeHelper.GetParent(at)) + "/" + at.GetType().Name + (at is FrameworkElement { Name.Length: > 0 } f ? "#" + f.Name : string.Empty);
+                frozen("yerleşim bitmiyor: " + (restless.Count == 0 ? "-" : string.Join(" · ", restless.Take(6).Select(x => Path(x.Key) + " " + x.Value))));
+            };
+            timer.Start();
+            return timer;
         }
 
         private static string FirstFrame(Exception ex)
