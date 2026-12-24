@@ -1350,6 +1350,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>[darbe-payi] What it drives its node to now: high, low, or neither (an input, a burnt driver).</summary>
+        internal bool? Drives => Failure != FailureMode.None ? (bool?)null : EffectiveMode switch
+        {
+            PinMode.OutputHigh => true,
+            PinMode.OutputLow => false,
+            _ => null
+        };
+
         private readonly Queue<(double Time, PinMode Mode)> _scheduled = new Queue<(double, PinMode)>();
 
         /// <summary>

@@ -88,6 +88,30 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _partner, _own;
 
         /// <summary>
+        /// [darbe-payi] What the input reads while the pin that drives it is high, and while it is low (0 … 1, NaN until seen). The share of
+        /// the time an input is high is the pin's own duty, not what a filter makes of its edges: filtered over 2 ms, a 1 kHz PWM's share
+        /// swung by a tenth of the supply up and down with every pulse, and the motor's current with it, a ripple that is neither the
+        /// average's (it has none) nor the real one's.
+        /// </summary>
+        private double _ownHigh = double.NaN, _ownLow = double.NaN, _partnerHigh = double.NaN, _partnerLow = double.NaN;
+
+        private double ShareHigh(DigitalPin? pin, int node, ref double high, ref double low, AcceptContext ctx)
+        {
+            double level = AnalogMath.Clamp(ctx.V(node, Ground) / LogicHigh, 0.0, 1.0);
+            if (pin?.Drives is not { } up || pin.DrivingAverage)
+            {
+                high = low = double.NaN;
+                return level;
+            }
+
+            if (up) high = level;
+            else low = level;
+            double duty = pin.PwmDuty;
+            if (!pin.PwmActive || duty <= 0.0 || duty >= 1.0 || double.IsNaN(high) || double.IsNaN(low)) return level;
+            return duty * high + (1.0 - duty) * low;
+        }
+
+        /// <summary>
         /// [devre-isi] Which way its current goes through the bipolar switches: out (1), in (−1), or neither (0: the output between
         /// the two, where no transistor or diode conducts). The drop is against the current; taken as for one going out, a
         /// braking motor's got 1.4 V in its favour, and the bridge made power.
@@ -334,24 +358,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Setup(AnalogCircuit circuit) => _circuit = circuit;
 
+        /// <summary>The pins that drive its two inputs, looked for again when the circuit has got other devices.</summary>
+        private void FindPins()
+        {
+            if (_circuit == null || _seenDevices == _circuit.Devices.Count) return;
+            _seenDevices = _circuit.Devices.Count;
+            _pin = DigitalPin.Driving(_circuit, ControlNode);
+            _partnerPin = DigitalPin.Driving(_circuit, PartnerNode);
+        }
+
         /// <summary>The frequency the switch runs at: its input pin's PWM, else edges seen on the input, else its own.</summary>
         private double SwitchingFrequencyAt(AcceptContext ctx)
         {
             if (Failure != FailureMode.None) return 0.0;
             if (ControlNode >= 0)
             {
-                if (_circuit != null && _seenDevices != _circuit.Devices.Count)
-                {
-                    _seenDevices = _circuit.Devices.Count;
-                    _pin = _partnerPin = null;
-                    foreach (var d in _circuit.Devices)
-                        if (d is DigitalPin p)
-                        {
-                            if (p.Pin == ControlNode) _pin = p;
-                            else if (PartnerNode >= 0 && p.Pin == PartnerNode) _partnerPin = p;
-                        }
-                }
-
+                FindPins();
                 double f = Math.Max(Pwm(_pin), Pwm(_partnerPin));
                 if (f > 0.0) return f;
                 // edges from anything else (a signal generator): their period, forgotten after two periods without one
@@ -597,8 +619,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 // [bridge] this input's and the other's shares high, filtered alike, give this output's high/low/off mix
                 double alpha = 1.0 - Math.Exp(-ctx.Dt / ControlTimeConstant);
-                double own = AnalogMath.Clamp(ctx.V(ControlNode, Ground) / LogicHigh, 0.0, 1.0);
-                double other = AnalogMath.Clamp(ctx.V(PartnerNode, Ground) / LogicHigh, 0.0, 1.0);
+                FindPins();
+                double own = ShareHigh(_pin, ControlNode, ref _ownHigh, ref _ownLow, ctx);
+                double other = ShareHigh(_partnerPin, PartnerNode, ref _partnerHigh, ref _partnerLow, ctx);
                 _own += (own - _own) * alpha;
                 _partner += (other - _partner) * alpha;
                 double high = Math.Max(0.0, _own - _partner), share = Math.Max(_own, _partner);
@@ -607,7 +630,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else if (ControlNode >= 0 && !ctx.IsDc)
             {
-                double target = AnalogMath.Clamp(ctx.V(ControlNode, Ground) / LogicHigh, 0.0, 1.0);
+                FindPins();
+                double target = ShareHigh(_pin, ControlNode, ref _ownHigh, ref _ownLow, ctx);
                 double a = 1.0 - Math.Exp(-ctx.Dt / ControlTimeConstant);
                 Duty = _duty + (target - _duty) * a;
                 Conduction = 1.0;

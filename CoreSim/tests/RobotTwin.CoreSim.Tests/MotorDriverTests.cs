@@ -169,5 +169,64 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(slow / full, 0.42, 0.55);
             Assert.True(fast > slow * 1.2, "fast decay runs a lightly loaded motor faster than slow decay");
         }
+
+        /// <summary>[darbe-payi] A held rotor (4 Ω, 1 mH) on a DRV8833 whose IN1 a pin drives through 220 Ω, or a steady source.</summary>
+        private static (double Mean, double Swing, int Steps, int Rejected) HeldRotor(double duty, bool pwm)
+        {
+            var sch = new Schematic();
+            Source(sch, 6, "VM", 0);
+            Source(sch, 3.3, "VCC", 20);
+            if (!pwm) Source(sch, 3.3 * duty, "IN1", 40);
+            var drv = Add(sch, "drv8833", 60);
+            foreach (var (pin, net) in new[] { ("VM", "VM"), ("GND", "GND"), ("AIN1", "IN1"), ("AIN2", "GND"), ("BIN1", "GND"), ("BIN2", "GND"), ("AOUT1", "M1"), ("AOUT2", "M2") }) Tie(sch, drv, pin, net);
+            var c = CircuitCompiler.Compile(sch, Lib).Circuit;
+            var winding = c.Add(new Resistor("RW", c.Node("M1"), c.Node("mid"), 4));
+            c.Add(new Inductor("LW", c.Node("mid"), c.Node("M2"), 1e-3));
+            if (pwm)
+            {
+                var p = c.Add(new DigitalPin("D9", c.Node("D9"), c.Node("VCC"), c.Node("GND")));
+                c.Add(new Resistor("RS", c.Node("D9"), c.Node("IN1"), 220));
+                p.Mode = PinMode.OutputLow;
+                p.SetPwm(977, duty, 0);
+            }
+
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            for (int k = 0; k < 100; k++) sim.Step(1e-3);
+            double charge = 0, seconds = 0, least = double.PositiveInfinity, most = double.NegativeInfinity;
+            int steps = 0, rejected = 0;
+            sim.StepTaken = (_, h) =>
+            {
+                double i = winding.Current;
+                charge += i * h;
+                seconds += h;
+                least = Math.Min(least, i);
+                most = Math.Max(most, i);
+            };
+            for (int k = 0; k < 100; k++)
+            {
+                var s = sim.Step(1e-3);
+                steps += s.Substeps;
+                rejected += s.RejectedSteps;
+            }
+
+            return (charge / seconds, most - least, steps, rejected);
+        }
+
+        [Theory]
+        [InlineData(0.25)]
+        [InlineData(0.5)]
+        [InlineData(0.8)]
+        public void APinsPwmGivesTheMotorItsDutysShareWithoutARippleOfItsOwn(double duty)
+        {
+            // The averaged driver's outputs are the average over a pulse: there is no pulse in the motor's current. Its input's edges
+            // filtered over 2 ms swung the share up and down with every pulse, and the current with it.
+            var steady = HeldRotor(duty, pwm: false);
+            var pulsed = HeldRotor(duty, pwm: true);
+            _out.WriteLine($"duty {duty}: steady level {steady.Mean:F4} A; PWM {pulsed.Mean:F4} A, swing {pulsed.Swing * 1e3:F2} mA, {pulsed.Steps} steps and {pulsed.Rejected} rejected in 0.1 s");
+            Assert.InRange(pulsed.Mean / steady.Mean, 0.995, 1.005);
+            Assert.True(pulsed.Swing < 0.01 * steady.Mean, $"the current swings by {pulsed.Swing / steady.Mean:P1}");
+            Assert.True(pulsed.Rejected < 10, $"{pulsed.Rejected} steps taken again");
+        }
     }
 }
