@@ -3,7 +3,7 @@
 24 Aralık 2026. URDF ve xacro ile gelen bir robotun kamera, derinlik, temas ve çok katmanlı lazer algılayıcıları için koddan
 önceki tasarım.
 
-Çekirdek: `Formats/UrdfSensors.cs`, `Sandbox/RobotSensor.cs`, `Automation/RobotSensors.cs`, `Ros/RosWorldLink.Cameras.cs`.
+Çekirdek: `Formats/UrdfSensors.cs` (okur), `Sandbox/RobotSensor.cs` (dünyada durur), koşunun algılayıcıları ve ROS bağlantısı.
 
 ## Bugün
 
