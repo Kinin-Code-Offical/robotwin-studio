@@ -6948,6 +6948,22 @@ asamalar:
     tarih: 2026-12-17
     kanit: CoreSim/src/RobotTwin.CoreSim/Firmware/Esp32/Esp32SketchCompiler.Gcc.cs, CoreSim/src/RobotTwin.CoreSim/Firmware/Esp32/Esp32SketchLink.cs, CoreSim/native/esp32hal/rw_os.h, CoreSim/src/RobotTwin.CoreSim/Fmi/FmuLibrary.cs, CoreSim/src/RobotTwin.CoreSim/Fmi/LinuxMemoryHold.cs, CoreSim/tests/RobotTwin.CoreSim.Tests/Esp32GoldenTests.cs, .github/workflows/ci.yml
     not: '2 Aralık''ta dış incelemeden eklendi. 6 Aralık: 0.13''ten 0.14''e taşındı. Linux''ta g++ ya da clang yolu, POSIX paylaşılan bellek ve Linux CI işi istiyor; Windows''taki test oturumunda sınanamıyor. 6 Aralık (0.14 sonu): yapılmadı. Linux makinesi ya da Linux CI işinde derleyip denemek gerekiyor (g++ -shared, dlopen, shm_open); Windows''ta sınanamaz. Taşınması önerilir. 0.14''ten taşındı (7 Aralık): başlanmadı (Linux CI işi: g++ -shared, dlopen, shm_open). Bağlamlar birleşti: fmu-disa''nın linux64 ikilisi ve e-ayri-surec''in Linux''taki bellek sınırı da bu maddede. 17 Aralık''ta kapandı: tasarım docs/gelistirici/tasarim/esp32-linux.md. .so ve dlopen yerine çizim başına tek bir 32 bit statik program (g++ -m32 -static): long, işaretçi ve size_t yongadaki gibi 4 bayt; paylaşılan bellek /dev/shm, olaylar futex; seccomp ve 1 GB RLIMIT_AS ile yalıtım, çizimin ilk satırından önce. Zamanlayıcı rw_os.h üstünde (Win32 ve POSIX). Linux CI işinde (ubuntu-latest, g++ 15) ESP32 testleri yazılımsız değil gerçekten derlenip koşuyor; altın kayıt (Esp32GoldenTests) Windows''ta yapılan kayıtla aynı seri çıktıyı ve pin zamanlarını veriyor. Pico''nun PIO yazmaçları GCC için düzeldi (yazmaçtan yazmaca doğrudan atama artık (uint32_t) ile). Dünya ve devre FMU''sunun Linux ikilisi (NativeAOT .so, binaries/linux64 ve x86_64-linux); FMU yükleyicisi Linux''ta dlopen ile açıyor, dışa aktarılan dünya motorla bit bit aynı, FMPy de koşturuyor. Betik süreci Linux''ta 1024 MB sınırlı (.NET yığın sınırı ve /proc/<pid>/statm izlemesi; ScriptSandboxTests).'
+  - id: sakin-adim
+    baslik: 'Sakin adım: hiçbir şey değişmiyorken 1 ms alt adım'
+    ayrinti: 'Temasları, tutan ve kayan yerleri, sürücüleri son dört adımda değişmeyen bir ada 0,5 ms yerine 1 ms adım atar. Bitti: kıyas dünyaları, enerji ve momentum defterleri iki kipte de aynı sınırlarda, rastgele 24 sürüşte hatanın onda dokuzu 0,5 ms''dekinin iki katını geçmez, kaydedip geri yüklemek bit bit aynı.'
+    alan: Performans
+    oncelik: P1
+    kim: Fizik oturumu
+    durum: yapilacak
+    not: 'Tasarım: docs/gelistirici/tasarim/sakin-adim.md. Ölçülen üst sınır: araba düz yolda ×0,49, virajda ×0,70, duruşta ×0,73.'
+  - id: tel-kenar-surtunme
+    baslik: 'Kablonun ortası da dayandığı kenara sürtünür'
+    ayrinti: 'Bir tel parçasının parçacıkları dayandığı yüzeye sürtünür, iki parçacık arasındaki orta kısmı bir kenara dayandığında sürtünmesiz kayar. Bitti: kenardan sarkan telde tutma sınırı Euler–Eytelwein bağıntısına uyar, rastgele dizilen tellerin hiçbiri titremez.'
+    alan: Fizik
+    oncelik: P3
+    kim: Ana oturum
+    durum: yapilacak
+    not: '24 Aralık: denendi, birkaç tel şiddetle titredi, geri alındı (CableRestTests bu dizilişleri kuruyor).'
   - id: per-simd-2
     baslik: 'Vektör komutları: FEM birleştirmesi ve esnek gövdeler'
     ayrinti: 'FEM birleştirmesinin ve esnek gövdelerin sıcak döngülerinin vektörlenmesi; altın izler korunarak.'
