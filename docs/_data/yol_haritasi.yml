@@ -7105,11 +7105,12 @@ asamalar:
     not: '0.20''den 5 Aralık''ta 0.14''e alındı. 0.14''ten taşındı (7 Aralık): başlanmadı.'
   - id: b3-dort-cekirdek
     baslik: '4 çekirdekteki hız gerilemesi'
-    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %36 yavaş; fabrika hücresinde fark kapandı (main ed4246f4). İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
+    ayrinti: 'Aynı makinede 4 çekirdekte 0.8.0''a göre araba %36, fabrika hücresi %45''e kadar yavaştı. İki basamak bulundu: 0.11''de f65e24b9 (eklem zincirleri tek sistem, yaklaşık %20; doğruluk için gerekli), 0.12''de tek bir commit''e bağlanamayan küçük eklemeler (6aef3637–7643ff4f arası). Performans sabit bir referansa göre de izlensin.'
     alan: Performans
     oncelik: P1
-    durum: kismen
-    not: '24 Aralık: aracın devresi bir adımda aynı işi iki kez yapmıyor (çözüme bakmayan parçanın katkısı ilk turdan kalıyor, matrisin yalnız değişen sütunları yeniden ayrışıyor, ikinci tur ancak gerekince): devre payı dururken, tam gazda ve yarım gazda dönerken yaklaşık %40 ucuz, hareket aynı. Zincirin sürüş maliyeti a59eded43 ile 0.15.11''in düzeyine indi. Sürüş penceresi sessiz makinede yeniden ölçülecek. 22 Aralık: 0.11''den beri birlikte çözülen eklemler (mekanizmanın bütün eklemleri tek sistem) adımın en büyük parçasıydı; artık dört şeritte çözülüyor. 25 kablolu 1:20 araçta tam gazda gövde adımı 261 → 163 ms/s. 0.8.0 ile yeniden karşılaştırıldı: araba bir takımda %17 hızlandı, öbüründe değişmedi; fabrika değişmedi. Performans artık sabit bir referansa göre izleniyor (tools/perf/reference.json: her şablonun sürüm bilgisayarındaki en iyi düzeyi, yalnız gerekçesiyle yükselir) ve on dokuz sürümün hepsi grafikte (PERFORMANS.md). Referansın en çok üstünde kalan SCARA hücresinde birbirine yaslanan parçaların temas çözümü adımın üçte birinden çoğuydu; şimdi %28 daha hızlı koşuyor, sonuçları yuvarlamaya kadar aynı. 23 Aralık''ta güncel araba şablonuyla yeniden ölçüldü (ed4246f4): fabrika hücresinde fark kapandı (4,72 ve 4,59), arabada 4 çekirdekte %36 yavaş, tek çekirdekte fark yok. Önceki araba sayıları tekerleği mil ekseninden kaçık eski bir dosyayla alınmıştı. Kalan: arabada zincir yanıtının her alt adımda baştan kurulması.'
+    durum: bitti
+    tarih: 2026-12-24
+    kanit: 'Sessiz makinede dört çekirdekte 0.8.0''a göre araba %3, fabrika hücresi %27, servo kol %6 hızlı; tek çekirdekte %9 yavaş, %44 hızlı, %2 yavaş (main c54f5b5bd). Değişmez başvuru: tools/perf/reference.json.'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b4-uzun-ad
     baslik: 'Uzun bir ad API''yi kilitlemesin'
@@ -7437,7 +7438,9 @@ asamalar:
     ayrinti: 'Yoğunluk kütleyi değiştiriyor, titreşim ve ısı hesabını değiştirmiyor: 7000 kg/m³ çubuk 28,7 yerine 68,2 Hz veriyor. Malzeme tablosu da bütün program için tek; API''de bir oturum ötekinin malzemesini değiştiriyor.'
     alan: FEM
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-23
+    kanit: 'ApiMaterialsTests, ProjectMaterialTests: yoğunluk titreşime, ısıya, kumaşa ve sese giriyor; her oturum, koşu ve analiz kendi dünyasının malzemesiyle (7b0e9fc93, 3fcf1bf81).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b44-cok-temasli-yuk
     baslik: 'Çok temaslı yükü araç çekebilsin'
@@ -7453,7 +7456,9 @@ asamalar:
     ayrinti: 'Küre içeren parçayı STEP''e yazmak 0,2 yerine 3,8 s. Yüzleri milyonda bir ile yüzde bir mm kayık katıların birleşimi 10.846 denemenin 5''inde bozuk. Dört iş hâlâ kareye yakın büyüyor. CI''nin tam koşusu sıvının bellek testinde kırmızı.'
     alan: Performans
     oncelik: P3
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-24
+    kanit: 'Küre STEP''e hızlı ve küre olarak yazılıyor, yüzleri kayık katılar bütün birleşiyor, silme ve elektrik denetimi parça sayısıyla büyüyor (b7ee45509, 96f552b6). 24 Aralık: büyük çizim, kısıtları hangi sırayla verilirse verilsin boyuyla büyüyor; köşeden ölçülü 320 delik 122 yerine 22 ms (GrowthTests).'
     baglanti: gelistirici/INCELEME_0.15.md
   - id: b46-analiz-yuzeyleri
     baslik: 'Dayanım analizi doğru yüzeyi bulsun'

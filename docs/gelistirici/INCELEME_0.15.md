@@ -21,7 +21,7 @@ Yöntem:
 - **0.8.0'ın P0 ve P1 başsız bulgularının hepsi kapalı** ve burada yeniden denendi (H1–H17, K26). API 7886 kötü çağrının hiçbirinde düşmedi.
 - **Fizik sağlamlaştı.** 1:1000 kütle oranlı eklem zinciri 0.8.0'da 3 s'de 8,6 mm uzuyordu, şimdi hiç uzamıyor. 12 kutuluk yığın 60 s'de kaymıyor. Ertelenen buhar işleri yapılmış: oda neminden çiy, eğik yüzeyde akan film, kapalı kapta doyma.
 - **İki yerleşik örnek her koşuda arızaya düşüyordu:** SCARA hücresi ve üretim hattı (B1, B2). 22 Aralık'ta düzeltildi; `main` c4e2366c'de ikisi de arızasız koşuyor.
-- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaş** (aynı makine, sırayla ölçüldü; B3). Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
+- **4 çekirdekte araba dünyası 0.8.0'dan %23, fabrika hücresi %45 yavaştı** (aynı makine, sırayla ölçüldü; B3). 24 Aralık'ta kapandı: araba %3, fabrika hücresi %27 hızlı. Kayıp iki basamakta gelmiş: 0.11'de eklem zincirlerinin doğru çözülmesi, 0.12'de tek bir commit'e bağlanamayan küçük eklemeler. 22 Aralık'taki ilk düzeltmeden sonra da yaklaşık üçte bir duruyor. 0.13 aşaması sitede "Bitti" görünüyor ama bitti ölçütü ("4 çekirdekte en az 2,5 kat") karşılanmıyor (B7).
 - **Ana sayfalar sadeleşti:** araç çubukları 22 Aralık'ta 4. bölümdeki öneriye göre azaltıldı, koyu temadaki biçimsiz onay kutuları ve kayıt düğmesi düzeltildi (B12, B13). Zayıf kalan yan ayrı pencerelerdi: ikisi yapılan işi sormadan atabiliyor, 14'ü küçük ekrana göre ayarlanmıyordu; 22 Aralık'ta düzeltildi (B20–B25).
 - **API'de tek bir uzun ad sunucuyu kilitleyip GB'larca bellek ayırtabiliyordu** (B4). Düzeltildi: 100 bin karakterlik ad artık 0,04 s'de yanıtlanıyor.
 - **23 Aralık'ta B26–B39 `main` ed4246f4 üzerinde yeniden ölçüldü:** düzeltmeler tutuyor, 51 yerleşik örneğin 50'si arızasız koşuyor (kalan biri, konusu gereği teli eriten örnek). Aynı turda altı yeni bulgu çıktı (B40–B45). Üçü sessizce yanlış sonuç veriyor: kopyalanan parça davranışını, dünyaya konan montaj kendi malzemesini kaybediyor; tam dik duran parça döndürülünce yanlış yöne bakıyor.
@@ -30,11 +30,7 @@ Yöntem:
 - **Altıncı turda programın "üretime hazır" dediği kartların gerçekten hazır olup olmadığına bakıldı (B57–B60).** Kendi çizdiğiniz ayak izi projeyle birlikte gitmiyor: proje başka bilgisayarda açılınca parça karttan siliniyor ve bütün denetimler yeşil kalıyor.
 - **Yedinci turda kod dosyalarına, görünürlüğe ve klavyeye bakıldı (B61–B64).** En önemlisi: Kod sayfası diskteki dosyayı yazdıkça eziyor; dosya o sırada başka bir düzenleyicide değiştiyse o değişiklik sessizce kayboluyor.
 
-Kalan en önemli üç iş:
-
-Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B48, B51, B57, B58, B61) düzeltildi.
-
-1. Arabada 4 çekirdekteki hız kaybı (B3; fabrika hücresinde kapandı).
+Sessizce yanlış sonuç veren ya da iş kaybettiren bulgular (B40, B41, B42, B44, B46, B47, B48, B51, B57, B58, B61) düzeltildi. 24 Aralık'ta B3 de kapandı; bu incelemeden açık madde kalmadı.
 
 ## 1. 0.8.0 bulgularının durumu
 
@@ -73,7 +69,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | --- | --- | --- | --- |
 | B1 | SCARA hücresi örneği her koşuda arızaya düşüyor | P1 | Doğrulandı + Kodda; **düzeltildi** |
 | B2 | Üretim hattı örneği açılışta emniyet durmasına düşüyor | P1 | Doğrulandı; **düzeltildi** |
-| B3 | 4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan yavaş | P1 | Doğrulandı; nedeni bulundu, bir kısmı geri alındı |
+| B3 | 4 çekirdekte katı cisim ağırlıklı dünyalar 0.8.0'dan yavaş | P1 | Doğrulandı; **düzeltildi** (24 Aralık) |
 | B4 | Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B5 | Birkaç parametrede tür denetimi yok; uzun yol iç hata veriyor | P3 | Doğrulandı; **düzeltildi** |
 | B6 | Aynı arıza aynı yanıtta iki dilde | P3 | Doğrulandı; **düzeltildi** |
@@ -93,7 +89,7 @@ Arayüz maddeleri (K, U, L) burada çalıştırılarak denenmedi. Kodda bir kıs
 | B42 | Tam dik duran parça döndürülünce yanlış yöne bakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B43 | Proje malzemesinin yoğunluğu titreşim ve ısı hesabına girmiyor; malzeme tablosu açık dünyalar arasında ortak | P2 | Doğrulandı + Kodda; **düzeltildi** |
 | B44 | Otuz ikiden çok temasla yük çeken araç yerinde patinaj yapıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
-| B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı; **düzeltildi** (çizim çözücüsünün büyümesi kaldı) |
+| B45 | STEP yazma, katı işlemleri ve kalan küçük işler | P3 | Doğrulandı; **düzeltildi** |
 | B46 | Parça değişince dayanım analizi başka yüzeyleri tutuyor ve yüklüyor | P1 | Doğrulandı; **düzeltildi** |
 | B47 | Yeniden numaralandırmak çizilmiş PCB'de kısa devre bırakıyor | P1 | Doğrulandı; **düzeltildi** |
 | B48 | Projenin ikinci kartı Montaj'a, dünyaya ve API'ye çıkmıyor | P2 | Doğrulandı + Kodda; **düzeltildi** |
@@ -181,6 +177,19 @@ Kablolu 1:20 araçtaki kazanç bu iki dünyada görülmüyor: araba bir takımda
 - Arabada son basamak `ec86178b` (23 Aralık, eklem ile taşıdığı yük tek sistem): çözücünün gevşetme evresi 12 → 36 ms/s. Bu değişiklik doğruluk için gerekli; geri alınmamalı.
 - Birer kez koşulan on dünyada (PS5 aracı ve uçağı, sonar, mecanum, kapalı gezgin, mini drone, sensörlü gezgin, SCARA, fabrika, motor-tekerlek) bu basamak görülmüyor: farklar −%10 ile +%12 arasında.
 - Eski araba dosyasıyla yapılan örneklemede katı cisim süresinin yaklaşık %13'ü `FindAnswer` ve `YieldWithAxes` içinde bellek sıfırlama ve kopyalamada geçiyor (`Mechanics/PhysicsScene.ChainAnswers.cs:206`, `:249`). Zincirin yanıtı her alt adımda bütün gövdeler için baştan kuruluyor; oysa kodda daha çok temas eden ya da ekseni olan gövdelerin satırları okunuyor. Denenmedi; ilk bakılacak yer burası.
+
+**Kapandı (24 Aralık, `main` c54f5b5bd).** Zincirin yanıtı ve gevşetme turları ucuzladı (ed4246f4 ile c54f5b5bd arası), devre bir adımda aynı işi iki kez yapmıyor (795cadaa). Sessiz makinede, aynı dünya dosyaları, sürümler sırayla (medyan RTF):
+
+| | 0.8.0 | 0.15.11 | `main` c54f5b5bd | 0.8.0'a göre |
+| --- | --- | --- | --- | --- |
+| Araba, 4 çekirdek | 8,68 | 10,11 | 8,93 | +%3 |
+| Araba, 1 çekirdek | 2,69 | 2,67 | 2,46 | −%9 |
+| Fabrika hücresi, 4 çekirdek | 5,51 | 6,67 | 6,97 | **+%27** |
+| Fabrika hücresi, 1 çekirdek | 1,44 | 2,01 | 2,07 | **+%44** |
+| Servo kol, 4 çekirdek | 2,38 | 2,78 | 2,53 | +%6 |
+| Servo kol, 1 çekirdek | 0,80 | 0,86 | 0,78 | −%2 |
+
+0.15.11'e göre araba %12, servo kol %9 yavaş. Bu yeni fark ayrı izleniyor.
 
 ### B4. Uzun bir ad API'yi kilitleyip GB'larca bellek ayırtıyor (P2, Doğrulandı + Kodda)
 
@@ -1125,6 +1134,4 @@ Kod sayfası zaten sade; değişiklik önerilmiyor.
 
 Yol haritasında 0.15'e (acil: B1, B2, B10) ve 0.16'ya (B3–B8, B11–B64) eklendi; her madde bu sayfaya bağlanır.
 
-22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44), ad değişince kopan bağlar (B51) ile projenin ikinci kartı (B48). Kalan:
-
-1. B3: arabada 0.8.0'a göre kalan yavaşlık (fabrika hücresinde kapandı).
+22 Aralık'ta düzeltilenler: B1, B2, B4–B7, B10–B32, B34–B39. 23 Aralık'ta: B33 (bıçak her ızgarada 46–48 mm kazıyor, duran tekerlek Bekker'in dediği kadar batıyor: `DugSoilTests`), B8 (fabrika hücresi ile çekiçler bir ve birkaç çekirdekte bit bit aynı: `CoreCountTests`), sessizce yanlış sonuç veren altı bulgu (B40, B41, B42, B46, B47, B57), kod dosyasının ezilmesi (B61), otomatik rota (B52), kutu ve seçili satır renkleri (B62), yalnız fareyle çalışan yerler (B63), PCB'nin üretime hazırlık denetimi (B58), malzeme yoğunluğu ile şema denetiminin hızı (B43, B45), devre olaylarının dili (B59), pencerelerin düğme sırası (B60), hata iletileri (B64), boş duran paneller (B53), devre kapakları (B54), ölçüyle birlikte giden delik ve pah (B49), küçük düzenleyicilerde menü ve kopyalama (B50), çok temaslı yük (B44), ad değişince kopan bağlar (B51) ile projenin ikinci kartı (B48). 24 Aralık'ta: 0.8.0'a göre hız kaybı (B3) ile çizim çözücüsünün büyümesi (B45). Açık madde kalmadı.
