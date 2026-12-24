@@ -38,10 +38,15 @@ namespace RobotTwin.CoreSim.Industrial
 
         public string English { get; }
 
-        public override string ToString() => $"{Line}. satır: {Message}";
+        /// <summary>[plc-ariza] An error of a drawn program: its text says the rung or the network (<see cref="Line"/> is that number), not a line.</summary>
+        internal static StError Drawn(int number, string message, string english) => new StError(number, message, english) { _drawn = true };
+
+        private bool _drawn;
+
+        public override string ToString() => _drawn ? Message : $"{Line}. satır: {Message}";
 
         /// <summary>The error with its line, in English.</summary>
-        public string InEnglish() => $"line {Line}: {English}";
+        public string InEnglish() => _drawn ? English : $"line {Line}: {English}";
     }
 
     /// <summary>
@@ -96,6 +101,9 @@ namespace RobotTwin.CoreSim.Industrial
 
         /// <summary><see cref="Fault"/> in English.</summary>
         public string? FaultEnglish { get; private set; }
+
+        /// <summary>[plc-ariza] Where the lines of a drawn program's text came from; null for a program written as text.</summary>
+        internal DrawnPlaces? Places { get; set; }
 
         public long Scans { get; private set; }
 
@@ -271,8 +279,9 @@ namespace RobotTwin.CoreSim.Industrial
             }
             catch (StRunException ex)
             {
-                Fault = ex.Message;
-                FaultEnglish = ex.English;
+                var at = ex.Line > 0 ? Places?.Of(ex.Line) : null;
+                Fault = at is { } drawn ? drawn.Turkish + ": " + ex.Message : ex.Line > 0 ? $"{ex.Line}. satırda {ex.Message}" : ex.Message;
+                FaultEnglish = at is { } place ? place.English + ": " + ex.English : ex.Line > 0 ? $"Line {ex.Line}: {ex.English}" : ex.English;
                 Array.Copy(_outputsBefore, Outputs, Outputs.Length);
                 Array.Copy(_memoryBefore, Memory, Memory.Length);
                 return false;
@@ -311,9 +320,9 @@ namespace RobotTwin.CoreSim.Industrial
             return Flow.Next;
         }
 
-        private void Spend()
+        private void Spend(int line)
         {
-            if (--_loopBudget < 0) throw new StRunException("Döngü bitmiyor (tarama süresi aşıldı).", "A loop does not end (the scan ran past its time).");
+            if (--_loopBudget < 0) throw new StRunException(line, "döngü bitmiyor (tarama süresi aşıldı).", "a loop does not end (the scan ran past its time).");
         }
 
         internal static string Format(StType t, double v) => t switch
@@ -373,8 +382,8 @@ namespace RobotTwin.CoreSim.Industrial
             public int StructSlot(double index, int line)
             {
                 long i = (long)Math.Floor(index);
-                if (i < Lo || i >= Lo + StructCount) throw new StRunException($"{line}. satırda {Name}[{i}]: dizi {Lo}..{Lo + StructCount - 1} arası.",
-                    $"Line {line}, {Name}[{i}]: the array runs from {Lo} to {Lo + StructCount - 1}.");
+                if (i < Lo || i >= Lo + StructCount) throw new StRunException(line, $"{Name}[{i}]: dizi {Lo}..{Lo + StructCount - 1} arası.",
+                    $"{Name}[{i}]: the array runs from {Lo} to {Lo + StructCount - 1}.");
                 return (int)(i - Lo);
             }
 
@@ -390,8 +399,8 @@ namespace RobotTwin.CoreSim.Industrial
             {
                 long i = (long)Math.Floor(index);
                 if (i < Lo || i >= Lo + Length)
-                    throw new StRunException($"{line}. satırda {DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: dizi {Lo}..{Lo + Length - 1} arası.",
-                        $"Line {line}, {DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: the array runs from {Lo} to {Lo + Length - 1}.");
+                    throw new StRunException(line, $"{DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: dizi {Lo}..{Lo + Length - 1} arası.",
+                        $"{DisplayRoot ?? Name}[{i}]{(DisplayRoot != null ? DisplayPath : string.Empty)}: the array runs from {Lo} to {Lo + Length - 1}.");
                 return (int)(i - Lo);
             }
 
@@ -1071,7 +1080,7 @@ namespace RobotTwin.CoreSim.Industrial
 
             public override Num NumberOf(string member) => _vars.TryGetValue(member, out var v) ? NumOf(v.TypeName) : Num.None;
 
-            public override void Call(double clock) => throw new StRunException("Blok programsız çağrıldı.", "The block was called without its program.");
+            public override void Call(double clock) => throw new StRunException(0, "Blok programsız çağrıldı.", "The block was called without its program.");
 
             public override void Call(double clock, StProgram program)
             {
@@ -1132,7 +1141,7 @@ namespace RobotTwin.CoreSim.Industrial
             public abstract double Eval(StProgram p);
 
             /// <summary>[plc-string] The text of a STRING expression (the compiler calls Eval only on the others).</summary>
-            public virtual string Str(StProgram p) => throw new StRunException($"{Line}. satırda bir metin bekleniyordu.", $"Line {Line}: a text was expected.");
+            public virtual string Str(StProgram p) => throw new StRunException(Line, $"bir metin bekleniyordu.", $"a text was expected.");
         }
 
         private sealed class Const : Expr
@@ -1194,8 +1203,8 @@ namespace RobotTwin.CoreSim.Industrial
                 for (int k = 0; k < Parts.Count; k++)
                 {
                     if (at[k] < Los[k] || at[k] >= Los[k] + Dims[k])
-                        throw new StRunException($"{Line}. satırda {Name}[{string.Join(",", at)}]: {k + 1}. boyut {Los[k]}..{Los[k] + Dims[k] - 1} arası.",
-                            $"Line {Line}, {Name}[{string.Join(",", at)}]: dimension {k + 1} runs from {Los[k]} to {Los[k] + Dims[k] - 1}.");
+                        throw new StRunException(Line, $"{Name}[{string.Join(",", at)}]: {k + 1}. boyut {Los[k]}..{Los[k] + Dims[k] - 1} arası.",
+                            $"{Name}[{string.Join(",", at)}]: dimension {k + 1} runs from {Los[k]} to {Los[k] + Dims[k] - 1}.");
                     linear = linear * Dims[k] + at[k] - Los[k];
                 }
 
@@ -1253,7 +1262,7 @@ namespace RobotTwin.CoreSim.Industrial
                 }
 
                 for (int k = 0; k < InOuts.Count; k++) CopyVar(InOuts[k].Outer, slots[k], InOuts[k].Inner, -1);
-                p.Spend();
+                p.Spend(Line);
                 p.Run(Function.Body);
                 for (int k = 0; k < InOuts.Count; k++) CopyVar(InOuts[k].Inner, -1, InOuts[k].Outer, slots[k]);
             }
@@ -1331,18 +1340,18 @@ namespace RobotTwin.CoreSim.Industrial
                     case "/":
                         if (integer)
                         {
-                            if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException($"{Line}. satırda sıfıra bölme.", $"Line {Line}: division by zero.");
+                            if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException(Line, $"sıfıra bölme.", $"division by zero.");
                             return counted ? Divide(Reg, a, b, false) : Math.Truncate(a / b);
                         }
 
                         return Round(Reg, a / b);
                     case "MOD":
-                        if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException($"{Line}. satırda sıfıra göre mod.", $"Line {Line}: MOD by zero.");
+                        if (b == 0 || (counted && Fit(Reg, Whole(b)) == 0)) throw new StRunException(Line, $"sıfıra göre mod.", $"MOD by zero.");
                         return counted ? Divide(Reg, a, b, true) : Round(Reg, a % b);
                     case "**":
                         return Round(Reg, Math.Pow(a, b));
                     default:
-                        throw new StRunException("Bilinmeyen işlem " + Op, "Unknown operation " + Op);
+                        throw new StRunException(Line, "bilinmeyen işlem " + Op, "unknown operation " + Op);
                 }
             }
         }
@@ -1558,7 +1567,7 @@ namespace RobotTwin.CoreSim.Industrial
                             };
                         }
 
-                        throw new StRunException("Bilinmeyen işlev " + Name, "Unknown function " + Name);
+                        throw new StRunException(Line, "bilinmeyen işlev " + Name, "unknown function " + Name);
                 }
             }
         }
@@ -1722,11 +1731,11 @@ namespace RobotTwin.CoreSim.Industrial
             public override Flow Run(StProgram p)
             {
                 double step = By?.Eval(p) ?? 1, end = To.Eval(p);
-                if (step == 0) throw new StRunException($"{Line}. satırda FOR adımı sıfır.", $"Line {Line}: the FOR step is zero.");
+                if (step == 0) throw new StRunException(Line, $"FOR adımı sıfır.", $"the FOR step is zero.");
                 Counter.Set(From.Eval(p));
                 while (step > 0 ? Counter.Value <= end : Counter.Value >= end)
                 {
-                    p.Spend();
+                    p.Spend(Line);
                     var f = p.Run(Body);
                     if (f == Flow.Exit) break;
                     if (f == Flow.Return) return f;
@@ -1748,7 +1757,7 @@ namespace RobotTwin.CoreSim.Industrial
                 while (true)
                 {
                     if (!Repeat && Condition.Eval(p) == 0) break;
-                    p.Spend();
+                    p.Spend(Line);
                     var f = p.Run(Body);
                     if (f == Flow.Exit) break;
                     if (f == Flow.Return) return f;
@@ -3772,7 +3781,14 @@ namespace RobotTwin.CoreSim.Industrial
 
         private sealed class StRunException : Exception
         {
-            public StRunException(string message, string english) : base(message) => English = english;
+            public StRunException(int line, string message, string english) : base(message)
+            {
+                Line = line;
+                English = english;
+            }
+
+            /// <summary>The line it happened in; 0 when it is none of the program's.</summary>
+            public int Line { get; }
 
             public string English { get; }
         }

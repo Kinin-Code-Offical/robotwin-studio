@@ -314,6 +314,9 @@ namespace RobotTwin.CoreSim.Sandbox
             plc.Program = program;
             plc.FaultReported = false;
             plc.Pending = 0;
+            plc.Steps.Clear();   // the old program's steps say nothing of the new one's
+            plc.Cycles.Clear();
+            plc.CurrentStep = plc.FirstStep = double.NaN;
             plc.OpcUa?.TakeWrites();   // [opcua] writes meant for the old program are not given to the new one
             PublishOpcUa(plc, program);
             MachineSay(objectId, "PLC programı yüklendi: RUN", false, EventCodes.PlcLoaded, "PLC program loaded: RUN");
@@ -327,6 +330,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (plc?.Program == null) return;
             plc.Program.Restart();
             plc.FaultReported = false;
+            plc.Pending = 0;
+            plc.CurrentStep = double.NaN;   // the step and the cycle it was stopped in are not counted
             MachineSay(objectId, "PLC yeniden başlatıldı: RUN", false, EventCodes.PlcRestarted, "PLC restarted: RUN");
         }
     }

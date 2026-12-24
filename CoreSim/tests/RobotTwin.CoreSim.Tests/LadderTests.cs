@@ -108,7 +108,7 @@ namespace RobotTwin.CoreSim.Tests
             };
             Assert.Null(ld.Compile(out var errors));
             Assert.Contains(errors, e => e.Line == 1 && e.Message.Contains("değişken"));
-            Assert.All(errors, e => StructuredTextTests.InBothLanguages(e));
+            Assert.All(errors, e => StructuredTextTests.InBothLanguages(e, "Rung "));
             Assert.Contains(errors, e => e.Line == 2 && e.Message.Contains("bobin yok"));
         }
 

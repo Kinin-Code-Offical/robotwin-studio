@@ -376,15 +376,14 @@ namespace RobotTwin.CoreSim.Industrial
         private static string Undeclared(string link) => $"    (* {link} *)";
 
         /// <summary>The program as Structured Text with its links' variables left undeclared: a comment stands in each one's line.</summary>
-        private string Text(out List<string> links, out List<(int Line, int Network, string Block)> places, out List<StError> problems)
+        private string Text(out List<string> links, out DrawnPlaces places, out List<StError> problems)
         {
             var found = new List<StError>();
             problems = found;
             var body = new StringBuilder();
             var instances = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var hidden = links = new List<string>();
-            places = new List<(int Line, int Network, string Block)>();
-            var starts = new List<(int At, int Network, string Block)>();
+            places = new DrawnPlaces();
             var declared = new HashSet<string>(StDeclarations.Names(Declarations), StringComparer.OrdinalIgnoreCase);
             for (int n = 0; n < Networks.Count; n++)
             {
@@ -396,7 +395,7 @@ namespace RobotTwin.CoreSim.Industrial
                 var order = Order(net);
                 if (order == null)
                 {
-                    found.Add(new StError(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun.",
+                    found.Add(StError.Drawn(line, $"{line}. ağda geri besleme var: bir bloğun çıkışı kendi girişine dönüyor; değeri bir değişkene yazıp yeniden okuyun.",
                         $"Network {line} feeds back: a block's output returns to its own input; write the value to a variable and read it again."));
                     continue;
                 }
@@ -407,11 +406,11 @@ namespace RobotTwin.CoreSim.Industrial
                 var linked = new HashSet<(string, string)>(net.Links.Select(l => (l.From, l.Output)));
                 foreach (var b in order)
                 {
-                    starts.Add((body.Length, line, b.Id));
+                    places.Start(body.Length, line, $"{line}. ağ, '{b.Id}'", $"Network {line}, '{b.Id}'");
                     var k = KindOf(b.Kind);
                     if (k == null)
                     {
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil.",
+                        found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}': '{b.Kind}' bir blok türü değil.",
                             $"Network {line}, '{b.Id}': '{b.Kind}' is no block type."));
                         continue;
                     }
@@ -424,13 +423,13 @@ namespace RobotTwin.CoreSim.Industrial
                         if (spec.Default == "VALUE")
                         {
                             if (b.Value.Trim().Length > 0) return b.Value.Trim();
-                            found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış.",
+                            found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} bağlı değil ve değeri yazılmamış.",
                                 $"Network {line}, '{b.Id}' ({k.Key}): {key} is not connected and has no value."));
                             return null;
                         }
 
                         if (spec.Default is not (null or "OPTIONAL")) return spec.Default;
-                        found.Add(new StError(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil.",
+                        found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişi bağlı değil.",
                             $"Network {line}, '{b.Id}' ({k.Key}): the input {key} is not connected."));
                         return null;
                     }
@@ -458,7 +457,7 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın.",
+                                found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}': okunacak değişkenin adını yazın.",
                                     $"Network {line}, '{b.Id}': write the name of the variable to read."));
                                 continue;
                             }
@@ -472,7 +471,7 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Value.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s).",
+                                found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}': sabitin değerini yazın (TRUE, 5, 2.5, T#2s).",
                                     $"Network {line}, '{b.Id}': write the constant's value (TRUE, 5, 2.5, T#2s)."));
                                 continue;
                             }
@@ -487,7 +486,7 @@ namespace RobotTwin.CoreSim.Industrial
                             string v = b.Name.Trim();
                             if (v.Length == 0)
                             {
-                                found.Add(new StError(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın.",
+                                found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}': yazılacak değişkenin adını yazın.",
                                     $"Network {line}, '{b.Id}': write the name of the variable to write."));
                                 continue;
                             }
@@ -574,7 +573,7 @@ namespace RobotTwin.CoreSim.Industrial
                             if (!declared.Contains(inst))
                             {
                                 if (instances.TryGetValue(inst, out var other) && other != k.Key)
-                                    found.Add(new StError(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış.",
+                                    found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}': '{inst}' adı başka bir blok türünde ({other}) kullanılmış.",
                                         $"Network {line}, '{b.Id}': the name '{inst}' is used for another block type ({other})."));
                                 instances[inst] = k.Key;
                             }
@@ -597,7 +596,7 @@ namespace RobotTwin.CoreSim.Industrial
             }
 
             var st = new StringBuilder();
-            st.AppendLine(Declarations.Trim());
+            st.AppendLine(Declarations.TrimEnd());   // (its lines keep their numbers)
             if (instances.Count > 0 || hidden.Count > 0)
             {
                 st.AppendLine("VAR");
@@ -606,15 +605,9 @@ namespace RobotTwin.CoreSim.Industrial
                 st.AppendLine("END_VAR");
             }
 
-            int head = st.Length, lineAt = 1, read = 0;
+            int head = st.Length;
             string text = st.Append(body).ToString();
-            foreach (var (at, network, block) in starts)
-            {
-                for (; read < head + at; read++)
-                    if (text[read] == '\n') lineAt++;
-                places.Add((lineAt, network, block));
-            }
-
+            places.Settle(text, head);
             return text;
         }
 
@@ -629,12 +622,8 @@ namespace RobotTwin.CoreSim.Industrial
             }
 
             var program = StProgram.Compile(st, links, out errors);
-            // an error is where its block is, not in a line nobody has written
-            errors = errors.Select(e =>
-            {
-                if (places.Count == 0 || e.Line < places[0].Line || places.LastOrDefault(p => p.Line <= e.Line) is not { Block: { } block } at) return e;
-                return new StError(at.Network, $"{at.Network}. ağ, '{block}': {e.Message}", $"Network {at.Network}, '{block}': {e.English}");
-            }).ToList();
+            errors = places.Named(errors);
+            if (program != null) program.Places = places;
             return program;
         }
     }

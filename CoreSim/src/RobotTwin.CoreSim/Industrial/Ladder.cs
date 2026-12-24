@@ -137,18 +137,22 @@ namespace RobotTwin.CoreSim.Industrial
         /// The program as Structured Text: the declarations, the block instances and edge memories it needs, and one section per
         /// rung that computes its power column by column into hidden variables (so a long rung stays a short program).
         /// </summary>
-        public string ToStructuredText(out List<StError> problems)
+        public string ToStructuredText(out List<StError> problems) => Text(out _, out problems);
+
+        private string Text(out DrawnPlaces places, out List<StError> problems)
         {
+            places = new DrawnPlaces();
             var found = new List<StError>();
             problems = found;
             var body = new StringBuilder();
             var hidden = new List<string>();
             var blocks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // instance → type, declared if the user did not
-            var declared = new HashSet<string>(Declared(Declarations), StringComparer.OrdinalIgnoreCase);
+            var declared = new HashSet<string>(StDeclarations.Names(Declarations), StringComparer.OrdinalIgnoreCase);
             for (int k = 0; k < Rungs.Count; k++)
             {
                 var rung = Rungs[k];
                 int line = k + 1;
+                places.Start(body.Length, line, $"{line}. basamak", $"Rung {line}");
                 body.Append("(* basamak ").Append(line.ToString(CultureInfo.InvariantCulture));
                 if (rung.Comment.Length > 0) body.Append(": ").Append(rung.Comment.Replace("*)", "* )"));
                 body.AppendLine(" *)");
@@ -204,7 +208,7 @@ namespace RobotTwin.CoreSim.Industrial
                         string? Need(string what, string english)
                         {
                             if (op.Length > 0) return op;
-                            found.Add(new StError(line, $"{line}. basamak, {r + 1}. satır {c + 1}. sütun: {what} için bir değişken yazın.",
+                            found.Add(StError.Drawn(line, $"{line}. basamak, {r + 1}. satır {c + 1}. sütun: {what} için bir değişken yazın.",
                                 $"Rung {line}, row {r + 1}, column {c + 1}: write a variable for the {english}."));
                             return null;
                         }
@@ -237,7 +241,7 @@ namespace RobotTwin.CoreSim.Industrial
                                 if (Need("karşılaştırma", "comparison") is not { } v) break;
                                 if (cmp.Length == 0)
                                 {
-                                    found.Add(new StError(line, $"{line}. basamak: karşılaştırma için '>= 50' gibi bir koşul yazın.",
+                                    found.Add(StError.Drawn(line, $"{line}. basamak: karşılaştırma için '>= 50' gibi bir koşul yazın.",
                                         $"Rung {line}: write a condition for the comparison, '>= 50' for example."));
                                     break;
                                 }
@@ -316,7 +320,7 @@ namespace RobotTwin.CoreSim.Industrial
                     string target = coil.Operand.Trim();
                     if (target.Length == 0)
                     {
-                        found.Add(new StError(line, $"{line}. basamak, {coil.Row + 1}. satır: bobin için bir değişken yazın.",
+                        found.Add(StError.Drawn(line, $"{line}. basamak, {coil.Row + 1}. satır: bobin için bir değişken yazın.",
                             $"Rung {line}, row {coil.Row + 1}: write a variable for the coil."));
                         continue;
                     }
@@ -331,11 +335,11 @@ namespace RobotTwin.CoreSim.Industrial
                 }
 
                 if (coils.Count == 0 && rung.Cells.Any(c => c.Kind != LdKind.Empty && !IsBlock(c.Kind)))
-                    found.Add(new StError(line, $"{line}. basamağın sonunda bobin yok.", $"Rung {line} has no coil at its end."));
+                    found.Add(StError.Drawn(line, $"{line}. basamağın sonunda bobin yok.", $"Rung {line} has no coil at its end."));
             }
 
             var st = new StringBuilder();
-            st.AppendLine(Declarations.Trim());
+            st.AppendLine(Declarations.TrimEnd());   // (its lines keep their numbers)
             if (blocks.Count > 0 || hidden.Count > 0)
             {
                 st.AppendLine("VAR");
@@ -344,21 +348,26 @@ namespace RobotTwin.CoreSim.Industrial
                 st.AppendLine("END_VAR");
             }
 
-            st.Append(body);
-            return st.ToString();
+            int head = st.Length;
+            string text = st.Append(body).ToString();
+            places.Settle(text, head);
+            return text;
         }
 
         /// <summary>Compiles the ladder: the program, or null with the errors (by rung, or the Structured Text's).</summary>
         public StProgram? Compile(out List<StError> errors)
         {
-            string st = ToStructuredText(out var problems);
+            string st = Text(out var places, out var problems);
             if (problems.Count > 0)
             {
                 errors = problems;
                 return null;
             }
 
-            return StProgram.Compile(st, out errors);
+            var program = StProgram.Compile(st, out errors);
+            errors = places.Named(errors);
+            if (program != null) program.Places = places;
+            return program;
         }
 
         /// <summary>Whether a condition reads a block's outputs (T1.Q).</summary>
@@ -370,20 +379,5 @@ namespace RobotTwin.CoreSim.Industrial
         }
 
         private static string And(string power, string term) => power == "TRUE" ? term : power + " AND " + term;
-
-        /// <summary>The names the declarations declare (to leave the user's own block instances alone).</summary>
-        private static IEnumerable<string> Declared(string declarations)
-        {
-            foreach (var raw in declarations.Split('\n'))
-            {
-                string line = raw.Trim();
-                int colon = line.IndexOf(':');
-                if (colon <= 0 || line.StartsWith("(*", StringComparison.Ordinal) || line.StartsWith("//", StringComparison.Ordinal)) continue;
-                string names = line.Substring(0, colon);
-                int at = names.IndexOf(" AT ", StringComparison.OrdinalIgnoreCase);
-                if (at >= 0) names = names.Substring(0, at);
-                foreach (var n in names.Split(',')) yield return n.Trim();
-            }
-        }
     }
 }
