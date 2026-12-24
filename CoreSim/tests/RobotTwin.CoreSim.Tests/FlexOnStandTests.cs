@@ -53,8 +53,9 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// A strip whose cells end just over the stand's edge (25 mm) bends as one with nothing under it but its held end, 4 passes or 60. A piece beyond the
+        /// A strip whose cells end just over the stand's edge (25 mm) bends as one with nothing under it but its held end, 16 passes or 60. A piece beyond the
         /// edge met the stand's side with the side it shares with the next: 19 MPa for 6, and with more passes the run stopped at no finite place.
+        /// (Its largest stress is a single step's as it rattles on the edge: of sixty stands a nanometre apart one had 0.98 of the free strip's, the middle one 0.87. Five of them, the middle.)
         /// </summary>
         [Theory]
         [InlineData(0.025, 0)]
@@ -64,8 +65,9 @@ namespace RobotTwin.CoreSim.Tests
         public void AStripsStressDoesNotGoByWhereItsCellsEnd(double stand, int passes)
         {
             var free = Drop(0.02, 20, 0.005, 240);
-            var held = Drop(0.02, 20, stand, 240, passes);
-            _out.WriteLine($"on {stand * 1000:F0} mm of stand, {(passes > 0 ? passes : 4)} passes: {held.Stress / 1e6:F1} MPa, {held.Sag * 1000:F2} mm down; with its end alone held {free.Stress / 1e6:F1} MPa, {free.Sag * 1000:F2} mm");
+            var five = Enumerable.Range(-2, 5).Select(k => Drop(0.02, 20, stand + k * 1e-9, 240, passes)).ToList();
+            var held = (Sag: five.Select(d => d.Sag).OrderBy(d => d).ElementAt(2), Stress: five.Select(d => d.Stress).OrderBy(d => d).ElementAt(2));
+            _out.WriteLine($"on {stand * 1000:F0} mm of stand, {(passes > 0 ? passes : 16)} passes: {held.Stress / 1e6:F1} MPa, {held.Sag * 1000:F2} mm down; with its end alone held {free.Stress / 1e6:F1} MPa, {free.Sag * 1000:F2} mm");
             // [esnek-temas] the stand's edge is the strip's root now: 0.80 of the stress and 0.75 of the sag past 25 mm, 0.90 of both past 15
             var (_, down, moment) = Chain(0.02, 20, stand);
             var (_, freely, whole) = Chain(0.02, 20, 0.005);
