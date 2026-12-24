@@ -964,6 +964,7 @@ void loop() { delay(100); }
             var compiled = CircuitCompiler.Compile(sch, Lib);
             var hc = compiled.Device<UltrasonicSensor>("U2")!;
             hc.Distance = 0.5;
+            hc.AirTemperatureC = 20;   // the 343 m/s below
             hc.RangeNoise = 0;   // [sensorspec] pulseIn's own precision is what this measures, not the sensor's jitter
 
             using var rig = new Rig(compiled, _fx.Dll("ultrasonic"));

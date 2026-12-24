@@ -19,6 +19,10 @@ namespace RobotTwin.CoreSim.Automation
         public const string VehicleId = "vehicle";
         private readonly StepAcceleration _imuAcceleration = new StepAcceleration();
 
+        /// <summary>[arac-pusula] Its compasses and GPS receivers.</summary>
+        public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
+
+
         public VehicleRunner(Schematic schematic, ProjectPackage? package = null, RunnerOptions? options = null)
             : base(options ?? new RunnerOptions())
         {
@@ -68,6 +72,7 @@ namespace RobotTwin.CoreSim.Automation
             Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAcceleration.Reset();
+            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
             AddEvent(new RunnerEvent(0, "montaj", RunnerEventKind.Info,
                 $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}")
             {
@@ -96,6 +101,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return;
             Mechanics.Advance(dt);
             UpdateImus(dt);
+            if (Simulator != null) Carried?.Advance(Simulator, Mechanics.Body.Position, Mechanics.Body.Orientation, Mechanics.Body.Velocity, AmbientC);
         }
 
         /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it (as the app does).</summary>

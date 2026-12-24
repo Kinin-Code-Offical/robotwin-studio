@@ -54,7 +54,11 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, Ambient);
             AttachBoards(Effective.Parts, Package);
+            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
         }
+
+        /// <summary>[arac-pusula] Its compasses and GPS receivers: the modules lie on the bench, their X to the east.</summary>
+        public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
 
         protected override IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
         {
@@ -68,6 +72,7 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void AdvanceMechanics(double dt)
         {
+            if (Simulator != null) Carried?.Advance(Simulator, Vec3.Zero, Quat.Identity, Vec3.Zero, Ambient);
         }
 
         public override IEnumerable<string> ObjectIds() => Enumerable.Empty<string>();

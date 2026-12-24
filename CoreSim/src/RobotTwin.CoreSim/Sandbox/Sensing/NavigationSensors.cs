@@ -233,6 +233,16 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private double _nextEpoch;
         private double _powerOn = double.NaN;
 
+        /// <summary>Its supply (V) below which it is off.</summary>
+        public const double MinSupply = 2.7;
+
+        /// <summary>The receiver a GPS part's parameters describe: its model, how it starts and its rate.</summary>
+        public static GpsReceiver Of(IReadOnlyDictionary<string, string> p, SensingEnvironment env, int seed) =>
+            new GpsReceiver(GpsSpec.For(p.TryGetValue("model", out var m) ? m : null), env, seed, p.TryGetValue("start", out var st) ? st : "sıcak")
+            {
+                RateHz = Design.SiValue.TryParse(p.TryGetValue("rate", out var rt) ? rt : "1", out double r) ? r : 1
+            };
+
         public GpsReceiver(GpsSpec spec, SensingEnvironment env, int seed, string start = "sıcak")
         {
             Spec = spec;
@@ -412,13 +422,17 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     {
         private static readonly int[] LsbPerGauss = { 1370, 1090, 820, 660, 440, 390, 330, 230 };
         private readonly byte[] _regs = new byte[13];
-        private readonly Random _rng = new Random(5883);
+        private static readonly double[] Rates = { 0.75, 1.5, 3, 7.5, 15, 30, 75, 75 };
+        private readonly Random _rng;
         private int _pointer;
         private bool _first;
 
-        public Hmc5883l(byte address = 0x1E)
+        /// <param name="address">Its I²C address.</param>
+        /// <param name="seed">Whose noise it has: two modules do not err alike.</param>
+        public Hmc5883l(byte address = 0x1E, int seed = 5883)
         {
             Address = address;
+            _rng = new Random(seed);
             Reset();
         }
 
@@ -465,6 +479,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>Configuration register A (output rate, averaging).</summary>
         public byte ConfigA => _regs[0];
+
+        /// <summary>Its output rate in continuous mode (Hz), as configuration register A sets it.</summary>
+        public double OutputRate => Rates[(_regs[0] >> 2) & 7];
+
+        /// <summary>It measures by itself at its output rate.</summary>
+        public bool Continuous => (_regs[2] & 3) == 0;
+
+        /// <summary><see cref="HardIron"/> as a field in the module's axes (Gauss); nothing when it is not three numbers.</summary>
+        public Vec3 HardIronField
+        {
+            get
+            {
+                var parts = (HardIron ?? string.Empty).Split(',');
+                if (parts.Length != 3) return Vec3.Zero;
+                var v = new double[3];
+                for (int i = 0; i < 3; i++)
+                    if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out v[i]) || double.IsNaN(v[i]) || double.IsInfinity(v[i])) return Vec3.Zero;
+                return new Vec3(v[0], v[1], v[2]) * 1e-3;
+            }
+        }
+
+        /// <summary>[temp] Its uncompensated sensitivity at a temperature over that at 25 °C: the data sheet's −0.3 % per °C.</summary>
+        public static double Sensitivity(double celsius) => 1 - 0.003 * (celsius - 25);
 
         /// <summary>Gain setting in LSB per Gauss.</summary>
         public int Gain => LsbPerGauss[(_regs[1] >> 5) & 7];

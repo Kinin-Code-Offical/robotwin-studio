@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A compass and a GPS on a vehicle or a bare circuit work.** An HMC5883L gave noise about zero there and its heading stood still, and a GPS module sent nothing; only a world fed them. They read the Earth's field and the carrier's place now. In a world a board read it with 2.8 mG of noise instead of the sheet's 2, and two modules erred alike.
 - **A linkage does the same whichever way its plane lies.** A closed linkage in a plane a few thousandths off one of the world's axes had 200 kN across pins that carry 60 N, or flew apart. Test: `TurnedLinkageTests` [fazla-yon]
 - **Gears hold in the air and in long machines.** A gear, a belt or a screw in a mechanism that touches nothing was solved apart from its joints and could swing it up until it flew apart, and so could one in a machine of more than 16 parts: 108 of 300 put together at random were gone within a second, now none. Test: `GearInTheAirTests` [havada-disli] [uzun-disli]
 - **Jointed parts set into each other stay together.** Of 4000 random machines whose parts overlap by 30 mm at their joints 23 flew apart; now 2 of 16,000 do. [ic-ice]

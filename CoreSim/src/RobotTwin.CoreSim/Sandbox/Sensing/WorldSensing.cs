@@ -129,12 +129,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     {
                         var unit = new GpsUnit(o, r, p, s.Environment, seed++);
                         // [uart-pins] its NMEA goes out on its TX pin, bit by bit at its baud rate
-                        if (circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx)
-                        {
-                            double baud = SiValue.TryParse(p.TryGetValue("baud", out var b) ? b : "9600", out double bv) && bv > 0 ? bv : 9600;
-                            unit.Line = new Industrial.UartLine(null, tx, baud, new Industrial.SerialFormat(8, 0, 1));
-                        }
-
+                        if (circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx) unit.Port = new GpsPort(tx, p);
                         s._gps.Add(unit);
                         break;
                     }
@@ -245,15 +240,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         {
             var o = _world.Find(objectId);
             if (o == null) return;
-            var hi = Vec3.Zero;
-            var parts = (hardIron ?? string.Empty).Split(',');
-            if (parts.Length == 3 && parts.All(x => double.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
-            {
-                hi = new Vec3(double.Parse(parts[0], CultureInfo.InvariantCulture), double.Parse(parts[1], CultureInfo.InvariantCulture),
-                    double.Parse(parts[2], CultureInfo.InvariantCulture)) * 1e-3;
-            }
-
-            _compasses.Add(new CompassUnit { Object = o, Device = device, HardIron = hi });
+            device.HardIron = hardIron;
+            _compasses.Add(new CompassUnit { Object = o, Device = device, HardIron = device.HardIronField, Rng = new Random(Automation.J.StableHash(o.Id)) });
         }
 
         // ================================================================ stepping
@@ -683,21 +671,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             {
                 Object = o;
                 RefDes = refDes;
-                Receiver = new GpsReceiver(GpsSpec.For(p.TryGetValue("model", out var m) ? m : null), env, seed * 31337,
-                    p.TryGetValue("start", out var st) ? st : "sıcak")
-                {
-                    RateHz = SiValue.TryParse(p.TryGetValue("rate", out var rt) ? rt : "1", out double r) ? r : 1
-                };
+                Receiver = GpsReceiver.Of(p, env, seed * 31337);
             }
 
             public WorldObject Object;
             public string RefDes;
             public GpsReceiver Receiver;
 
-            /// <summary>[uart-pins] Its UART on the TX pin, and when what it has handed the line ends.</summary>
-            public Industrial.UartLine? Line;
-
-            public double BusyUntil;
+            /// <summary>[uart-pins] Its UART on the TX pin.</summary>
+            public GpsPort? Port;
         }
 
         /// <summary>
@@ -708,7 +690,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private void SampleGps(GpsUnit g, double time)
         {
-            bool powered = Supply(g.RefDes, "VCC", "GND") >= 2.7;
+            bool powered = Supply(g.RefDes, "VCC", "GND") >= GpsReceiver.MinSupply;
             var (pos, _) = PoseOf(g.Object);
             var vel = _physics?.MotionOf(g.Object.Id)?.Velocity ?? Vec3.Zero;   // of the point its place is told for, the turning included
             var fault = FaultOf(g.Object, time);
@@ -718,13 +700,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (fix == null) return;
             Sensors.Publish(new GpsReading { ObjectId = g.Object.Id, Name = g.Object.Name, Time = time, Fix = fix });
             GpsSerial?.Invoke(g.Object.Id, fix.Nmea);
-            if (g.Line?.Tx is { } tx && powered)
-            {
-                var bytes = System.Text.Encoding.ASCII.GetBytes(fix.Nmea);
-                double start = Math.Max(time, double.IsNaN(tx.Time) ? time : tx.Time);
-                double waiting = Math.Max(0, g.BusyUntil - start) / g.Line.CharTime;
-                if (waiting + bytes.Length <= GpsTxBuffer) g.BusyUntil = g.Line.Send(bytes, start);
-            }
+            if (powered) g.Port?.Send(fix.Nmea, time);
         }
 
         // ================================================================ IMU
@@ -784,32 +760,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public Hmc5883l Device = null!;
             public Vec3 HardIron;
             public double Next;
-            public Random Rng = new Random(5883);
+            public Random Rng = null!;
         }
-
-        private static readonly double[] HmcRates = { 0.75, 1.5, 3, 7.5, 15, 30, 75, 75 };
 
         private void SampleCompass(CompassUnit c, double time)
         {
             if (time < c.Next) return;
-            double rate = HmcRates[(c.Device.ConfigA >> 2) & 7];
-            c.Next = time + 1.0 / rate;
+            c.Next = time + 1.0 / c.Device.OutputRate;
             var (at, q) = PoseOf(c.Object);
             var (fx, fy, fz) = _world.Environment.Sensing?.MagneticField() ?? new SensingEnvironment().MagneticField();
             // [em-alan] and the world's own sources where it sits: cables' currents, coils, magnets (T → G)
             var near = _physics != null && _physics.HasFieldSources ? _physics.MagneticSourcesAt(at) * 1e4 : Vec3.Zero;
             // µT → Gauss; [temp] the HMC5883L's uncompensated sensitivity falls 0.3 % per °C (its sheet's tempco)
-            double gain = 1 - 0.003 * (TemperatureOf(c.Object) - 25);
+            double gain = Hmc5883l.Sensitivity(TemperatureOf(c.Object));
             var body = (q.InverseRotate(new Vec3(fx, fy, fz) * 0.01 + near) + c.HardIron) * gain;
-            // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
-            body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             var fault = FaultOf(c.Object, time);
             if (fault?.Id == "compass_magnet") body = new Vec3(body.X + fault.Value.Value * 0.01, body.Y, body.Z);
             if (fault?.Id == "compass_offline") c.Device.Powered = false;
             c.Device.FieldX = body.X;
             c.Device.FieldY = body.Y;
             c.Device.FieldZ = body.Z;
-            c.Device.Measure();
+            c.Device.Measure();   // with its own noise: a board read it with twice the noise's power
+            // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
+            body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             double heading = (Math.Atan2(body.Y, body.X) * 180 / Math.PI + 360) % 360;   // facing east it has the north on its left, its +Y
             Sensors.Publish(new CompassReading { ObjectId = c.Object.Id, Name = c.Object.Name, Time = time, Field = body, HeadingDeg = heading });
         }
