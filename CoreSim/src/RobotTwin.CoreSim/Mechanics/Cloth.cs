@@ -734,7 +734,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 Newton(invH2);
+                double left = (subs - s - 1) * h;
+                if (left > 0) StandBack(left);
                 Collide(scene, h, 1.0 / subs);
+                if (left > 0) StandAgain();
+                Rise(scene.MaxPushout * h);
                 SelfCollide();
                 for (int k = 0; k < n; k++)
                 {
@@ -753,6 +757,27 @@ namespace RobotTwin.CoreSim.Mechanics
 
             Yield();
             Tear();   // [kumas-muhendislik]
+        }
+
+        private readonly List<(SceneBody B, Vec3 X, Quat Q)> _stood = new List<(SceneBody, Vec3, Quat)>();
+
+        /// <summary>[adim-yolu] The bodies near it where they were <paramref name="ago"/> seconds before the step's end: a plate that went its whole way in the first substep flung the cloth on it.</summary>
+        private void StandBack(double ago)
+        {
+            _stood.Clear();
+            foreach (var b in _near)
+            {
+                if (!b.Goes) continue;
+                _stood.Add((b, b.Position, b.Orientation));
+                b.Position -= b.Velocity * ago;
+                double w = b.AngularVelocity.Length;
+                if (w * ago > 1e-12) b.Orientation = (Quat.FromAxisAngle(b.AngularVelocity / w, -w * ago) * b.Orientation).Normalized();
+            }
+        }
+
+        private void StandAgain()
+        {
+            foreach (var (b, x, q) in _stood) (b.Position, b.Orientation) = (x, q);
         }
 
         /// <summary>
@@ -998,7 +1023,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void Collide(PhysicsScene scene, double h, double share)
         {
-            double r = CollisionRadius;
+            double r = CollisionRadius, most = scene.MaxPushout * Math.Min(h, Settles);
             int n = _x.Length;
             for (int k = 0; k < n; k++)
             {
@@ -1010,6 +1035,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (pen > 0)
                     {
                         var nrm = scene.GroundNormal(_p[k].X, _p[k].Y);
+                        pen = Leave(k, nrm, pen, Came(k, nrm, Vec3.Zero, h), most);
                         _p[k] += nrm * pen;
                         Rub(k, nrm, pen, Vec3.Zero, Materials.Pair(Material, scene.GroundMaterial), null, h, share);
                     }
@@ -1022,10 +1048,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (local.LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) continue;
                     if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || d >= r) continue;
                     var nrm = b.Orientation.Rotate(nl);
-                    double pen = r - d;
+                    var surface = b.FaceVelocity(_p[k]);
+                    double pen = Leave(k, nrm, r - d, Came(k, nrm, surface, h), most);
                     var before = _p[k];
                     _p[k] += nrm * pen;
-                    var surface = b.FaceVelocity(_p[k]);
                     Rub(k, nrm, pen, surface, Materials.Pair(Material, b.Material), b, h, share);
                     if (!b.IsStatic)
                     {
@@ -1036,7 +1062,46 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            CollideTriangles(scene, h, share);
+            CollideTriangles(scene, h, share, most);
+        }
+
+        /// <summary>How far a particle came into a surface over the substep (m).</summary>
+        private double Came(int k, Vec3 nrm, Vec3 surface, double h) => Math.Max(0, -nrm.Dot(_p[k] - _x[k] - surface * h));
+
+        /// <summary>The time a particle's stiffest springs answer in (s): moved out of a surface faster than that, it squeezes a steel sheet as nothing real could.</summary>
+        private double Settles => Math.Min(Dx / Math.Sqrt(Stiffness.StretchU / Stiffness.Areal), Dy / Math.Sqrt(Stiffness.StretchV / Stiffness.Areal));
+
+        /// <summary>
+        /// [kumas-zemin] What of a push out of a surface gives speed: the way it came in over the substep. What it was in the surface already is
+        /// undone in place (at most <paramref name="most"/>): a curtain hung 10 cm into the floor was thrown out of it at 100 m/s.
+        /// </summary>
+        private double Leave(int k, Vec3 nrm, double pen, double came, double most)
+        {
+            double old = pen - came;
+            if (old <= 0) return pen;
+            var back = nrm * Math.Min(old, most);
+            _p[k] += back;
+            _x[k] += back;
+            var still = nrm * (old - back.Length);
+            _in = (Vec3.Min(_in.Lo, still), Vec3.Max(_in.Hi, still));
+            return came;
+        }
+
+        private (Vec3 Lo, Vec3 Hi) _in;   // how far it is still in surfaces, to each side
+
+        /// <summary>A loose sheet set into a surface comes out of it whole, as a body does, at most <paramref name="most"/>: its lowest rows alone would be pushed up into the rest of it.</summary>
+        private void Rise(double most)
+        {
+            var way = _in.Lo + _in.Hi;
+            double far = way.Length;
+            _in = default;
+            if (far <= CollisionRadius || Torn > 0 || Array.IndexOf(_pinned, true) >= 0) return;
+            way *= Math.Min(1, most / far);
+            for (int k = 0; k < _x.Length; k++)
+            {
+                _p[k] += way;
+                _x[k] += way;
+            }
         }
 
         /// <summary>
@@ -1048,19 +1113,19 @@ namespace RobotTwin.CoreSim.Mechanics
         /// middles of its edges. The push moves its free particles alike (the triangle as a whole), with friction, and
         /// acts back on the body; a triangle pinned to a body does not collide with that body.
         /// </summary>
-        private void CollideTriangles(PhysicsScene scene, double h, double share)
+        private void CollideTriangles(PhysicsScene scene, double h, double share, double most)
         {
             if (_near.Count == 0) return;
             double r = CollisionRadius;
             for (int i = 0; i + 1 < Nx; i++)
                 for (int j = 0; j + 1 < Ny; j++)
                 {
-                    TriangleContact(scene, Index(i, j), Index(i + 1, j), Index(i + 1, j + 1), r, h, share);
-                    TriangleContact(scene, Index(i, j), Index(i + 1, j + 1), Index(i, j + 1), r, h, share);
+                    TriangleContact(Index(i, j), Index(i + 1, j), Index(i + 1, j + 1), r, h, share, most);
+                    TriangleContact(Index(i, j), Index(i + 1, j + 1), Index(i, j + 1), r, h, share, most);
                 }
         }
 
-        private void TriangleContact(PhysicsScene scene, int a, int b, int c, double r, double h, double share)
+        private void TriangleContact(int a, int b, int c, double r, double h, double share, double most)
         {
             bool fa = !_pinned[a], fb = !_pinned[b], fc = !_pinned[c];
             int free = (fa ? 1 : 0) + (fb ? 1 : 0) + (fc ? 1 : 0);
@@ -1092,15 +1157,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (local is not { } pl) continue;
                 var push = body.Orientation.Rotate(pl) * (3.0 / free);
                 double pen = push.Length;
+                if (!(pen > 0)) continue;
                 var surface = body.FaceVelocity(mid);
                 var pair = Materials.Pair(Material, body.Material);
+                var nrm = push / pen;
+                double came = Math.Max(Came(a, nrm, surface, h), Math.Max(Came(b, nrm, surface, h), Came(c, nrm, surface, h))) * (3.0 / free);
                 var moved = Vec3.Zero;
                 foreach (var (k, isFree) in new[] { (a, fa), (b, fb), (c, fc) })
                 {
                     if (!isFree) continue;
+                    double in1 = Leave(k, nrm, pen, came, most);
                     var before = _p[k];
-                    _p[k] += push;
-                    Rub(k, push / pen, pen, surface, pair, body, h, share);
+                    _p[k] += nrm * in1;
+                    Rub(k, nrm, in1, surface, pair, body, h, share);
                     moved += (_p[k] - before) * _m[k];
                 }
 

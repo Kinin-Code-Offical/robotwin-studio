@@ -40,6 +40,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(low < 0.7 - 0.1, "it hangs over the edges");
         }
 
+        /// <summary>[kumas-zemin] A sheet set 10 cm into the floor comes up out of it, as a body does, and gains no speed by that: it was thrown out at 100 m/s and more, to infinity.</summary>
+        [Theory]
+        [InlineData("fabric", 90)]
+        [InlineData("PLA", 90)]
+        [InlineData("ÇELİK", 90)]
+        [InlineData("ÇELİK", 0)]
+        public void ASheetSetIntoTheFloorComesOutOfItWithoutSpeed(string material, double pitch)
+        {
+            var w = new WorldDocument();
+            var sheet = w.AddBody("box", 0.6, 0.6, 0.001, new WorldPose { Z = pitch > 0 ? 0.2 : -0.1, Pitch = pitch }, material);
+            sheet.Parameters[WorldPhysics.ClothKey] = "true";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var cloth = p.ClothOf(sheet.Id)!;
+            Assert.InRange(cloth.Positions.Min(x => x.Z), -0.101, -0.098);
+            double fastest = 0;
+            for (int i = 0; i < 130; i++)
+            {
+                p.Advance(1e-3, null);
+                fastest = Math.Max(fastest, cloth.Velocities.Max(v => v.Length));
+            }
+
+            _out.WriteLine($"{material} at {pitch}°: at most {fastest:F2} m/s, its lowest at {cloth.Positions.Min(x => x.Z) * 1e3:F2} mm after 130 ms");
+            Assert.InRange(fastest, 0, 0.6);
+            Assert.InRange(cloth.Positions.Min(x => x.Z), 0, 0.005);
+        }
+
         [Fact]
         public void AFlagOnAPoleStreamsInTheWindAndPullsOnIt()
         {

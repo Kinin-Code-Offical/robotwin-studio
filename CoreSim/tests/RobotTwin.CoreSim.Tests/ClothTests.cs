@@ -256,6 +256,31 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[adim-yolu] A plate lifted under a cloth takes it along, in a step longer than the cloth's own too: at 5 m/s in 4 ms steps it was flung 177 mm off it.</summary>
+        [Theory]
+        [InlineData(0.5, 1e-3)]
+        [InlineData(5, 1e-3)]
+        [InlineData(0.5, 4e-3)]
+        [InlineData(5, 4e-3)]
+        public void ALiftedPlateKeepsTheClothOnIt(double speed, double dt)
+        {
+            var scene = new PhysicsScene { GroundEnabled = false, AirDensity = 0 };
+            var plate = scene.AddBody(new SceneBody { IsStatic = true, IsKinematic = true, Shape = CollisionShape.Box(new Vec3(0.4, 0.4, 0.02)), Position = new Vec3(0, 0, -0.01) });
+            var cloth = Flat("cloth", 13, 13, 0.24, 0.24, Cotton, new Vec3(-0.12, -0.12, 3e-4));
+            for (double t = 0; t < 0.1; t += dt) cloth.Step(scene, dt);
+            double off = 0;
+            for (double t = 0; t < 0.2; t += dt)
+            {
+                plate.Velocity = new Vec3(0, 0, speed * Math.Min(1, t / 0.05));
+                plate.Position += plate.Velocity * dt;
+                cloth.Step(scene, dt);
+                off = Math.Max(off, cloth.Positions.Max(x => x.Z) - plate.Position.Z - 0.01 - cloth.CollisionRadius);
+            }
+
+            _out.WriteLine($"lifted at {speed} m/s in {dt * 1e3} ms steps: at most {off * 1e3:F3} mm off the plate");
+            Assert.InRange(off, -1e-6, 1e-4);
+        }
+
         /// <summary>
         /// A 200 × 150 mm sheet of 80 g/m² paper let go flat falls at the speed where the air's pressure on a flat plate
         /// carries its weight, √(2·m·g/(ρ·C_n·A)) with C_n 1.17: about 1 m/s, not free fall's.
