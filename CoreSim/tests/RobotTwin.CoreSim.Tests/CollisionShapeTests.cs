@@ -41,6 +41,39 @@ namespace RobotTwin.CoreSim.Tests
             return (b.Position.Z * 1000, r.Physics!.Scene.Bodies.First(s => s.Id == part.Id).Mass * 1000);
         }
 
+        /// <summary>
+        /// [kutu-yonu] A point that all but touches a box's side is off that side, however near it is. Within a millionth of a micrometre it was told
+        /// the way off the box's top: what pressed on a wall with 100 N·s, wedged against it, was given that upwards, and flew off at 700 m/s.
+        /// </summary>
+        [Fact]
+        public void APointAllButTouchingAFaceIsOffThatFaceHoweverNearItIs()
+        {
+            var box = CollisionShape.Box(new Vec3(0.7, 0.1, 3));
+            var hull = CollisionShape.ConvexHull(box.Verts);
+            var half = box.HalfExtents;
+            int off = 0;
+            double worst = 0;
+            foreach (var shape in new[] { box, hull })
+                for (int face = 0; face < 6; face++)
+                    for (int e = -16; e <= -4; e++)
+                        foreach (double gap in new[] { Math.Pow(10, e), -Math.Pow(10, e), 3 * Math.Pow(10, e) })
+                        {
+                            double side = face < 3 ? 1 : -1;
+                            var n = face % 3 == 0 ? new Vec3(side, 0, 0) : face % 3 == 1 ? new Vec3(0, side, 0) : new Vec3(0, 0, side);
+                            var q = new Vec3(0.013, -0.011, 0.4);   // (over the face, off its middle)
+                            q += n * (Math.Abs(n.Dot(half)) + gap - q.Dot(n));
+                            Assert.True(shape.SignedDistance(q, 1e-3, out double d, out var way));
+                            worst = Math.Max(worst, Math.Abs(d - gap));
+                            if (way.Dot(n) > 0.999) continue;
+                            off++;
+                            _out.WriteLine($"{shape.Kind}, {gap:E1} m off ({n.X}, {n.Y}, {n.Z}): told ({way.X}, {way.Y}, {way.Z})");
+                        }
+
+            _out.WriteLine($"{off} told another way, the distance off by {worst:E1} m at most");
+            Assert.Equal(0, off);
+            Assert.True(worst < 1e-14);
+        }
+
         [Fact]
         public void ATrayHoldsABallInItsHollowOnItsHullOrNotAtAllAsItIsTold()
         {

@@ -497,13 +497,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var h = HalfExtents;
                     double ox = Math.Abs(q.X) - h.X, oy = Math.Abs(q.Y) - h.Y, oz = Math.Abs(q.Z) - h.Z;
-                    if (ox > 0 || oy > 0 || oz > 0)
+                    // [kutu-yonu] (nearer than this the way from its nearest point is lost in the last digits: it is off the face it is over, as from inside)
+                    const double tells = 1e-12;
+                    if (ox > tells || oy > tells || oz > tells)
                     {
                         var c = new Vec3(Math.Max(-h.X, Math.Min(h.X, q.X)), Math.Max(-h.Y, Math.Min(h.Y, q.Y)), Math.Max(-h.Z, Math.Min(h.Z, q.Z)));
                         var d = q - c;
                         distance = d.Length;
                         if (distance >= maxDistance) return false;
-                        normal = distance > 1e-12 ? d / distance : Vec3.UnitZ;
+                        normal = d / distance;
                         return true;
                     }
 
