@@ -480,7 +480,7 @@ namespace RobotTwin.CoreSim.Automation
             "LiquidBody._seen", "LiquidBody._pushes", "LiquidBody._seenIn", "LiquidBody._seenFrom", "LiquidBody._seenUsed",   // the walls' images each particle sees, found again each substep into lists by the thread that came to it
             "WorldRunner._looks", "WorldRunner._modelTrees", "WorldRunner._visualMeshes", "WorldRunner._bends", "WorldRunner._wingLooks",
             "WorldRunner._cableLooks", "WorldRunner._laid", "WorldRunner._pinPlaces", "WorldRunner._screens", "WorldRunner._pieces",   // [geri-donus-dosya] the pictures' shapes
-            "CollisionShape._planeSpans", "ApproximateGeometry._boardPins", "WorldSensing._bodies",   // [ayni-ozet] worked out when first asked for, by the run or by a picture
+            "CollisionShape._planeSpans", "CollisionShape._sideBySide", "ApproximateGeometry._boardPins", "WorldSensing._bodies",   // [ayni-ozet] worked out when first asked for, by the run or by a picture
             "LightUnit.Axis", "LightUnit.Position",   // where a light stands now, set before each look
             "PlateSheet._whole", "PlateSheet._arm", "PlateSheet._inertia", "PlateSheet._inverse",   // a sheet as one body, gathered from its pieces before each use
             "WorldPhysics._steamBeside", "WorldPhysics._steamWork", "WorldPhysics._ropesAheadTicks", "WorldPhysics._bodiesTicks",
