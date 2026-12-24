@@ -787,6 +787,55 @@
    "type": "object"
   }
  },
+ "circuit.monte_carlo": {
+  "help": "{net, metric=final: final|mean|max|min|peak_to_peak|rms, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "default": 25,
+     "description": "ambient=25",
+     "type": "number"
+    },
+    "duration": {
+     "default": 0.01,
+     "description": "duration=0.01",
+     "type": "number"
+    },
+    "from": {
+     "default": 0,
+     "description": "from=0",
+     "type": "number"
+    },
+    "max_step": {
+     "default": 0.0001,
+     "description": "max_step=1e-4",
+     "type": "number"
+    },
+    "metric": {
+     "default": "final: final",
+     "description": "metric=final: final",
+     "type": "string"
+    },
+    "net": {
+     "description": "net",
+     "type": "string"
+    },
+    "runs": {
+     "description": "runs?: integer",
+     "type": "integer"
+    },
+    "seed": {
+     "description": "seed?: integer",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "net"
+   ],
+   "type": "object"
+  }
+ },
  "circuit.netlist": {
   "help": "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
   "params": {
@@ -897,6 +946,37 @@
     "from",
     "to"
    ],
+   "type": "object"
+  }
+ },
+ "circuit.tolerances": {
+  "help": "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "default": 25,
+     "description": "ambient?=25",
+     "type": "number"
+    },
+    "mode": {
+     "description": "mode?: nominal",
+     "enum": [
+      "nominal",
+      "realistic",
+      "monte_carlo"
+     ],
+     "type": "string"
+    },
+    "runs": {
+     "description": "runs?: integer",
+     "type": "integer"
+    },
+    "seed": {
+     "description": "seed?: integer",
+     "type": "integer"
+    }
+   },
    "type": "object"
   }
  },
