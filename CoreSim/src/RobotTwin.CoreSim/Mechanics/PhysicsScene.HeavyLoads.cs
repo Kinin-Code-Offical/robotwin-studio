@@ -138,6 +138,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double least = HeavyLoad * 9.80665 * _clock * _clock;   // (as the softness goes with the pull of gravity)
             FindJointGroups();   // [dr-zincir-temas]
             FindGripped();
+            _heapsFound = false;
             bool forces = false;
             for (int i = 0; i < Bodies.Count && !forces; i++)
             {
@@ -204,7 +205,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 _unitNormal[u] = n.LengthSquared > 1e-12 ? n.Normalized() : _contacts[_unitStart[u]].N;
                 load /= _h;
-                bool bears = !builtIn && load > from && !_contacts[_unitStart[u]].Firm && !HeldTogether(_unitA[u], _unitB[u]);
+                bool bears = !builtIn && load > from && !_contacts[_unitStart[u]].Firm && !HeldTogether(_unitA[u], _unitB[u]) && !ButSqueezed(u, load);
                 double borne = 0;
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) borne = Math.Max(borne, _contacts[q].Borne);
                 if (!builtIn && (HangsHeavy(_unitA[u]) || HangsHeavy(_unitB[u]))) borne = bears ? 1 : Math.Max(0, borne - _h / HungFor);   // [dr-zincir-temas]

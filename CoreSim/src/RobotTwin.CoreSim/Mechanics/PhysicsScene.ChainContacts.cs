@@ -603,6 +603,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!any) return;
+            if (st.Chains.Count == 0)
+                for (int r = n; r < rows; r++)   // [sikisan-yigin] and what holds by friction is not to slip for it
+                {
+                    int q = (r - n) / 2;
+                    if (st.Open[q] || st.Slides[q] || !(_contacts[st.Contacts[q]].Mu > 0)) continue;
+                    w.Map[m] = r;
+                    w.B[m++] = 0;
+                }
+
             var set = RowsOf(st, w, m, rows > n);
             if (!set.Ok || !LeastSolve(set.K, set.Factor, m, w.B, w.X, w.Eig)) return;
             for (int a = 0; a < m; a++) w.Rhs[w.Map[a]] += BandRows.Dot(ref set.K[a * m], ref w.X[0], m) - w.B[a];

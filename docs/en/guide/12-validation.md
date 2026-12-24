@@ -44,7 +44,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.4464 J | 0.4464 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
+| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.4554 J | 0.4554 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
 | <!--v:mom.blow-bend-->0.5 kg falling 0.62 m on a clamped PLA bar that bends and breaks: energy booked, against what the motion and the height lost | 5.491 J | 5.491 J | 0 J | ≈0 % | ±0.3 % of the fall's |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4228 m | −0.0004 m | −0.10 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -62,7 +62,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
 | <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.662 m/s | −0.030 m/s | −1.8 % | ±0.1 m/s |
+| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.663 m/s | −0.029 m/s | −1.7 % | ±0.1 m/s |
 | <!--v:mech.strip-spring-->The same on the tip of the strip clamped at one end, against a separate finite-element beam | 1.803 m/s | 1.820 m/s | +0.017 m/s | +1.0 % | ±0.1 m/s |
 | <!--v:mech.strip-free-->The same on a strip free in space: the speed the ball goes on at | 1.077 m/s | 1.081 m/s | +0.004 m/s | +0.4 % | ±0.1 m/s |
 | <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6744 N for 56.2 µs / 42 N for 1255.1 µs | +6 N; 0 | +0.1 %; 0 % | ±5 % |
@@ -140,7 +140,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.1 N | −2 % | ±10 % |
+| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.2 N | −3 % | ±10 % |
 | <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.247 mm | −0.003 mm | −0.3 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
