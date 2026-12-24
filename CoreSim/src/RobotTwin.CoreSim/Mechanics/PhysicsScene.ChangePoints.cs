@@ -140,7 +140,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// The substep each closed linkage needs in this step, by halves of the scene's: its joints turn no more than
         /// <see cref="LinkageTurn"/> in one. A slider crank at 100 rad/s is then off by some hundredths of a per cent of its energy; what
-        /// is in no loop (a wheel, a rotor, an arm) keeps the scene's. Its speed rises and falls in every turn, and a substep that went
+        /// is in no loop (a wheel, a rotor, an arm) keeps the scene's, but for what flies about (<see cref="LimitOpenTurns"/>). Its speed rises and falls in every turn, and a substep that went
         /// with it would take some energy out at each change, always the same way: it keeps the finest it needed for a while.
         /// </summary>
         private void LimitTurns(double dt)
@@ -155,6 +155,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.TurnKept = TurnKeep;
             }
 
+            LimitOpenTurns();   // [ekli-firil] Mechanics/PhysicsScene.OpenTurns.cs
             if (Joints.Count < 3)
             {
                 _linkageJoints.Clear();

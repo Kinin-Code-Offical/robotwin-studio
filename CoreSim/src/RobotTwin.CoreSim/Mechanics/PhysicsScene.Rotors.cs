@@ -95,6 +95,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // the rule is a round rotor's, its momentum along its shaft: a lopsided one's it bent away (a
                 // third of it in a second), and that turns by its own momentum as any other body
                 if (!still && Math.Abs((wc - wp).Dot(axis)) * h < 0.2 && !RoundAbout(sc, axis)) continue;   // (a propeller at thousands of rad/s is round on the whole)
+                if (!still && OffCentre(sc, axis, j.WorldAnchor)) continue;   // [ekli-firil] nor one whose middle goes round it
                 _spinHeld[sc] = true;
                 j.Whirls = Math.Abs((wc - wp).Dot(axis)) > WhirlShare * 2 * Math.PI * JointHertz;
                 _onShaft[sc] = _shafts = true;
@@ -137,7 +138,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var (rotor, body) = _onShaft[a] ? (a, b) : (b, a);
                 if (_spinHeld[body] || Bodies[body].IsStatic || Asleep(body) || _groupOf[body] is { Anchored: true }) continue;
                 var (axis, at, whirls) = _shaft[rotor];
-                if (!RoundAbout(body, axis) || MassOf(body) * Across(CentreOf(body) - at, axis).LengthSquared > 0.05 * axis.Dot(InertiaOf(body) * axis)) continue;
+                if (!RoundAbout(body, axis) || OffCentre(body, axis, at)) continue;
                 _spinHeld[body] = _onShaft[body] = any = true;
                 _shaft[body] = _shaft[rotor];
                 j.Whirls = whirls;
