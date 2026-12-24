@@ -114,7 +114,9 @@ namespace RobotWin.Studio.Simulation
             ui.Hooks.OperationStarted += (_, e) =>
             {
                 if (_profiling) _opStarts.Push(Stopwatch.GetTimestamp());
-                if (!Handles(e.Operation)) return;
+                bool holds = Handles(e.Operation);
+                Running.Push((e.Operation, holds));
+                if (!holds) return;
                 if (_profiling && _operations + _inputs == 0) _holder = Describe(e.Operation);
                 Busy(ref _operations, +1);
             };
@@ -135,10 +137,23 @@ namespace RobotWin.Studio.Simulation
                     if (_opStarts.Count == 0 && took > Stopwatch.Frequency / 5000 && LongWork.Count < 200000) LongWork.Add((began, took, Describe(e.Operation)));
                 }
 
-                if (Handles(e.Operation)) Busy(ref _operations, -1);
+                // (whatever began inside it ends with it at the latest; one that ran before the hooks were set is not here)
+                while (Running.TryPop(out var ran))
+                {
+                    if (ran.Holds) Busy(ref _operations, -1);
+                    if (ran.Work == e.Operation) break;
+                }
             };
             WatchInput(InputManager.Current);   // SimThread.Input.cs
         }
+
+        /// <summary>
+        /// [kilit-bir-kez] UI thread: the pieces of work in progress, the innermost last, and whether the gate was taken for each. That
+        /// is asked once, as one begins. Its priority may still change while it runs: the frame clock raises a waiting one from its own
+        /// thread, and WPF lets it begin before it writes the new priority down. Asked again at the end, a piece that had taken the gate
+        /// passed for drawing, the gate was never given back and the run stood still for good.
+        /// </summary>
+        private static readonly Stack<(DispatcherOperation Work, bool Holds)> Running = new Stack<(DispatcherOperation, bool)>();
 
         /// <summary>
         /// [takilma-nedeni] The UI thread's pieces of work of 0.2 ms and more since <see cref="MarkGate"/>: when each began and

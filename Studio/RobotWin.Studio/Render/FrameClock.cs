@@ -59,7 +59,12 @@ namespace RobotWin.Studio.Render
         }
 
         /// <summary>Keeps this thread's frames to the clock; null when it cannot (see above).</summary>
-        public static FrameClock? Start() => RefreshTimer() is { } timer ? Keep(timer) : null;
+        public static FrameClock? Start()
+        {
+            if (RefreshTimer() is not { } timer) return null;
+            Simulation.SimThread.OnlyDraws(timer);
+            return Keep(timer);
+        }
 
         /// <summary>Lets a timer of the window's come when it is due instead of at the next step of Windows' own grid.</summary>
         internal static FrameClock? Keep(DispatcherTimer timer)

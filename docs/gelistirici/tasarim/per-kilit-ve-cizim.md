@@ -331,3 +331,18 @@ Simülasyonun kendi iş parçacığını yükseltmek denendi, bir şey kazandır
 
 Yük altında iki sürüm ardı ardına değil **aynı anda** koşturularak karşılaştırılır: dışarıdaki yük ikisine de aynı düşer.
 Sınama: `Esp32IsolationTests.ASketchsProcessDoesNotWaitBehindTheOthers`.
+
+## Kilit bir kez sorulur (24 Aralık 2026, `[kilit-bir-kez]`)
+
+Arayüzün bir işi başlarken "bunun için kilit gerekir mi" diye soruluyor, biterken aynı soru yeniden soruluyordu. Yanıt işin
+önceliğine bakar (çizim önceliğindeki iş kilitsizdir), öncelik ise iş koşarken değişebiliyor: kare saati (`FrameClock`) bekleyen
+işi kendi iş parçacığından çizim önceliğine yükseltir, WPF de (`Dispatcher.SetPriority`) işi önce uyandırıp yeni önceliği sonra
+yazar. Arayüz işi arada başlatırsa başta kilit alınır, sonda iş çizim sayılır, kilit geri verilmez. Koşu o andan sonra durur;
+pencere çalışmaya devam ettiği için nedeni görünmez.
+
+- Karar iş başlarken bir kez verilir ve işle birlikte saklanır (`SimThread.Running`); biten iş kendi aldığını geri verir.
+- Kare saatinin zamanlayıcısı baştan "yalnız çizer" diye bilinir (`SimThread.OnlyDraws`): yarışa denk gelen kare de kilit almaz.
+
+Sıklığı: yalnız WPF'le yapılan denemede 300.000 işte 2, yani saniyede 165 karede kabaca çeyrek saatte bir; yüklü makinede daha
+sık. Hata 0.15.11'de geldi (d3328224c). Onu `--journeys` buldu: 68 projelik gezinti bir dünyada "koşu ilerlemedi" dedi, bellek
+dökümünde kilidin sahibi boşta bekleyen arayüzdü ve `_operations` 1'de kalmıştı. Sınama: öz sınamada `gate-once`.

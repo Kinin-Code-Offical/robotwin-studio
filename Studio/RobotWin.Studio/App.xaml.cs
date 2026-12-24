@@ -1611,6 +1611,32 @@ namespace RobotWin.Studio
                 failures++;
             }
 
+            // [kilit-bir-kez] The frame clock raises a waiting piece of work to drawing from its own thread, and WPF writes the new
+            // priority down only after it has let the work begin: the gate taken at its beginning is given back at its end.
+            try
+            {
+                bool held = false;
+                var written = typeof(DispatcherOperation).GetField("_priority", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                var ui = Dispatcher.CurrentDispatcher;
+                DispatcherOperation? raised = null;
+                var frame = new DispatcherFrame();
+                raised = ui.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                {
+                    held = System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
+                    written.SetValue(raised, DispatcherPriority.Render);
+                }));
+                ui.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
+                Dispatcher.PushFrame(frame);
+                bool kept = System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate), onceOk = held && !kept;
+                log.AppendLine($"gate-once       gate={(held ? "held" : "not held")} after={(kept ? "KEPT" : "given back")} {(onceOk ? "OK" : "FAIL")}");
+                if (!onceOk) failures++;
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("gate-once       EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                failures++;
+            }
+
             // [kare-beklemez] A simulation in the middle of a long step holds nobody up: a frame goes on without the gate, what it
             // did not read is read when the step is over, a panel's timer and a camera's drag do not wait either.
             try

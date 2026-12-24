@@ -108,7 +108,10 @@ namespace RobotWin.Studio.Simulation
             using (hold) work();
         }
 
-        // the timers that ask for the gate themselves (OnTick): the UI thread does not take it for them
+        /// <summary>[kilit-bir-kez] <paramref name="timer"/> only draws: the gate is not taken for it, whatever priority its work begins with.</summary>
+        public static void OnlyDraws(DispatcherTimer timer) => Patient.AddOrUpdate(timer, timer);
+
+        // the timers that ask for the gate themselves (OnTick), and those that draw: the UI thread does not take it for them
         // (kept weakly: a closed window's timer goes with it)
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DispatcherTimer, object> Patient =
             new System.Runtime.CompilerServices.ConditionalWeakTable<DispatcherTimer, object>();
