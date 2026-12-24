@@ -75,12 +75,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>One problem of the panel: the element (or alarm), the role it is in, the variable, and why.</summary>
         public sealed class Finding
         {
-            public Finding(string element, string variable, string plcId, string message)
+            public Finding(string element, string variable, string plcId, string message, string? english = null)
             {
                 Element = element;
                 Variable = variable;
                 PlcId = plcId;
                 Message = message;
+                English = english ?? message;
             }
 
             /// <summary>The element's label or kind ("Kazan sıcaklığı", "lamba", "alarm").</summary>
@@ -89,6 +90,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public string Variable { get; }
             public string PlcId { get; }
             public string Message { get; }
+
+            /// <summary>[panel-api] The same in English, for the API.</summary>
+            public string English { get; }
         }
 
         /// <summary>Every bound element and alarm of the world's panel whose PLC or variable does not answer.</summary>
@@ -110,14 +114,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 var plc = plcs.FirstOrDefault(o => o.Id == plcId) ?? (plcId.Length == 0 ? plcs.FirstOrDefault() : null);
                 if (plc == null)
                 {
-                    found.Add(new Finding(element, variable, plcId, plcs.Count == 0 ? "Dünyada PLC yok" : $"Bağlı olduğu PLC dünyada yok ({plcId})"));
+                    found.Add(new Finding(element, variable, plcId, plcs.Count == 0 ? "Dünyada PLC yok" : $"Bağlı olduğu PLC dünyada yok ({plcId})",
+                        plcs.Count == 0 ? "there is no PLC in the world" : $"the PLC it is bound to is not in the world ({plcId})"));
                     return;
                 }
 
                 var program = ProgramOf(plc);
                 if (program == null || Knows(program, variable)) return;   // a program that does not build is its own finding
                 string? near = Nearest(program, variable);
-                found.Add(new Finding(element, variable, plc.Id, $"'{variable}' {plc.Name} programında yok" + (near != null ? $" ({near} mı?)" : string.Empty)));
+                found.Add(new Finding(element, variable, plc.Id, $"'{variable}' {plc.Name} programında yok" + (near != null ? $" ({near} mı?)" : string.Empty),
+                    $"'{variable}' is not in {plc.Name}'s program" + (near != null ? $" (did you mean {near}?)" : string.Empty)));
             }
 
             foreach (var w in world.Hmi ?? new List<HmiWidget>())

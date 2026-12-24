@@ -198,6 +198,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 SyncPlcModbus(plc, program, false);
                 PublishOpcUa(plc, program);
                 TimeSteps(plc, program, Scene.Time);
+                WatchAlarms(plc, program);   // [panel-api] Sandbox/WorldPhysics.Alarms.cs
                 plc.ScanMicros = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1e6 / System.Diagnostics.Stopwatch.Frequency;
                 if (!ok)
                 {
@@ -229,6 +230,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     Array.Copy(levels, plc.Program.Inputs, Math.Min(8, plc.Program.Inputs.Length));
                     Array.Copy(plc.RemoteOutputs, plc.Program.Outputs, Math.Min(8, plc.Program.Outputs.Length));
+                    WatchAlarms(plc, plc.Program);
                 }
 
                 bool healthy = remote.Healthy;

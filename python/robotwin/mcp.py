@@ -511,6 +511,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("world_joints", "world.joints", "How far each joint has turned, what it carries, whether it has parted", True),
     ("world_behaviors", "world.behaviors", "The world's air, force fields, behaviours and scripts, and how they go", True),
     ("world_behavior_types", "behavior.types", "The behaviours, force fields and wind sources there are, with their parameters", True),
+    ("world_panel", "panel.get", "The world's operator panel: its elements with their PLC variables' values, and what does not answer", True),
     ("world_life", "world.life", "How much of their life the world's wearing parts used", True),
     ("world_phase", "world.phase", "Each species' phase changes so far, with their mass and latent heat", True),
     ("world_vessel", "world.vessel", "A liquid's closed vessel: its pressure, air, vapour and boiling point", True),
@@ -573,6 +574,8 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("sim_task_close", "task.close", "Stop following the task (the world stays)", False),
     ("sim_gamepad", "gamepad.set", "Hold a world's controller: its triggers, sticks and buttons", False),
     ("sim_gamepad_state", "gamepad.get", "A world's controller: its report and what its board shows on it", True),
+    ("sim_alarms", "alarm.list", "The operator panel's alarms: which hold, how often each came, which nobody has seen", True),
+    ("sim_alarm_acknowledge", "alarm.acknowledge", "Acknowledge an alarm of the operator panel, or all of them", False),
     ("sim_ir_remote", "ir.send", "Press a key of a world's infrared remote; which receivers see it", False),
     ("sim_radios", "radio.list", "A world's radios: Wi-Fi, BLE and Bluetooth states, links with their signal, the servers' logs", True),
 ]

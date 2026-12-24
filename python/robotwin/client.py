@@ -615,6 +615,20 @@ class RobotWinClient:
         """Writes a PLC variable as an operator panel does (it holds until the program changes it); returns plc()."""
         return self.call("plc.set", id=object_id, name=name, value=value)
 
+    def panel(self) -> dict:
+        """The world's operator panel: its size, screens, widgets with their variables' values now, and problems (a variable
+        or PLC that does not answer). edit() changes it with the ops panel, screen, widget and alarm; plc_set() presses."""
+        return self.call("panel.get")
+
+    def alarms(self, history: int = 0) -> dict:
+        """The panel's alarms, checked after every scan of their PLC: {active, unacknowledged, alarms: [{index, text, active,
+        acknowledged, count, raised_s, …}]}; history: that many of the latest occurrences too, newest first."""
+        return self.call("alarm.list", **({"history": history} if history else {}))
+
+    def acknowledge(self, alarm: Union[int, str, None] = None) -> dict:
+        """The operator has seen an alarm (its number or text; every one when none is named); returns alarms()."""
+        return self.call("alarm.acknowledge", **({} if alarm is None else {"alarm": alarm}))
+
     # ------------------------------------------------------------------ sensors
 
     def sensors(self) -> List[dict]:

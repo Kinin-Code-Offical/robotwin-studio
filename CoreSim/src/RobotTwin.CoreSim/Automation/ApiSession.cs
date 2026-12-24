@@ -952,6 +952,7 @@ namespace RobotTwin.CoreSim.Automation
 
             RegisterBehaviors();   // [davranis-api]
             RegisterJoints();   // [eklem-api]
+            RegisterPanel();   // [panel-api]
 
             // ---------------------------------------------------------------- circuit
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));

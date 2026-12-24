@@ -78,7 +78,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// </summary>
     public sealed class HmiAlarmMonitor
     {
+        /// <summary>At most this many occurrences are kept; one still active is never dropped.</summary>
+        public const int MostKept = 5000;
+
         private readonly Dictionary<HmiAlarm, HmiAlarmEvent> _open = new Dictionary<HmiAlarm, HmiAlarmEvent>();
+        private readonly Dictionary<HmiAlarm, int> _count = new Dictionary<HmiAlarm, int>();
 
         public List<HmiAlarmEvent> History { get; } = new List<HmiAlarmEvent>();
 
@@ -92,22 +96,40 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Checks every alarm at <paramref name="time"/> with the values <paramref name="read"/> gives (plc, variable).</summary>
         public void Update(IEnumerable<HmiAlarm> alarms, Func<string, string, double> read, double time)
         {
-            foreach (var a in alarms)
+            foreach (var a in alarms) Update(a, read(a.Plc, a.Variable), time);
+        }
+
+        /// <summary>Checks one alarm at <paramref name="time"/> with its variable's <paramref name="value"/>.</summary>
+        public void Update(HmiAlarm alarm, double value, double time)
+        {
+            bool holds = alarm.Holds(value);
+            if (holds && !_open.ContainsKey(alarm))
             {
-                bool holds = a.Holds(read(a.Plc, a.Variable));
-                if (holds && !_open.ContainsKey(a))
-                {
-                    var e = new HmiAlarmEvent(a, time);
-                    _open[a] = e;
-                    History.Add(e);
-                    if (History.Count > 5000) History.RemoveAt(0);
-                }
-                else if (!holds && _open.TryGetValue(a, out var open))
-                {
-                    open.Cleared = time;
-                    _open.Remove(a);
-                }
+                var e = new HmiAlarmEvent(alarm, time);
+                _open[alarm] = e;
+                _count[alarm] = CountOf(alarm) + 1;
+                History.Add(e);
+                if (History.Count > MostKept) Drop();
             }
+            else if (!holds && _open.TryGetValue(alarm, out var open))
+            {
+                open.Cleared = time;
+                _open.Remove(alarm);
+            }
+        }
+
+        /// <summary>How many times the alarm came since the run began, those no longer in <see cref="History"/> with them.</summary>
+        public int CountOf(HmiAlarm alarm) => _count.TryGetValue(alarm, out int n) ? n : 0;
+
+        /// <summary>
+        /// Makes room: the oldest that went and was seen, else the oldest that went. (The oldest of all was dropped, so one alarm
+        /// that came and went all the time took another that still held off the panel.)
+        /// </summary>
+        private void Drop()
+        {
+            int i = History.FindIndex(e => !e.Active && e.Acked);
+            if (i < 0) i = History.FindIndex(e => !e.Active);
+            if (i >= 0) History.RemoveAt(i);
         }
 
         public void Acknowledge(HmiAlarmEvent e, double time)
@@ -124,6 +146,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public void Reset()
         {
             _open.Clear();
+            _count.Clear();
             History.Clear();
         }
     }

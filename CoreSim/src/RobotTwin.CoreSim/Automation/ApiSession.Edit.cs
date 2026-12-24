@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -162,6 +162,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            SayPanelProblems(doc, ops);   // [panel-api]
             var before = Design(w);
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
             Remember(new EditState { Kind = "world", World = before.ToBytes() });   // [api-atomik] the design before the edit, for edit.undo
@@ -614,6 +615,16 @@ namespace RobotTwin.CoreSim.Automation
                 case "script":
                     return EditScript(doc, op);
 
+                // [panel-api] ApiSession.Panel.cs
+                case "panel":
+                    return EditPanel(doc, op);
+                case "screen":
+                    return EditScreen(doc, op);
+                case "widget":
+                    return EditWidget(doc, op);
+                case "alarm":
+                    return EditAlarm(doc, op);
+
                 default:
                     throw ApiException.BadParam("op", "one of " + string.Join(" | ", EditFields.Keys));
             }
@@ -805,6 +816,14 @@ namespace RobotTwin.CoreSim.Automation
             },
             ["behavior"] = new[] { "op", "behavior", "id", "type", "expression", "name", "enabled", "params", "remove" },
             ["script"] = new[] { "op", "script", "name", "source", "path", "enabled", "remove" },
+            // [panel-api]
+            ["panel"] = new[] { "op", "width", "height", "grid", "remove" },
+            ["screen"] = new[] { "op", "screen", "rename", "remove" },
+            ["widget"] = new[]
+            {
+                "op", "widget", "kind", "label", "screen", "plc", "variable", "roles", "min", "max", "unit", "seconds", "target", "x", "y", "width", "height", "remove",
+            },
+            ["alarm"] = new[] { "op", "alarm", "plc", "variable", "level", "condition", "threshold", "text", "remove" },
         };
 
         /// <summary>[xacro-python] The arguments a xacro takes, for the answer that it could not be read as it was called.</summary>

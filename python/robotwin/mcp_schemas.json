@@ -1,4 +1,33 @@
 {
+ "alarm.acknowledge": {
+  "help": "{alarm?: integer | string} → alarm.list — the operator has seen it: the alarm of that number or text, every one when none is named",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "alarm": {
+     "description": "alarm?: integer",
+     "type": [
+      "integer",
+      "string"
+     ]
+    }
+   },
+   "type": "object"
+  }
+ },
+ "alarm.list": {
+  "help": "{history?: integer} → {active, unacknowledged, alarms[{index, level, text, plc, variable, condition, threshold, active, acknowledged, count, raised_s?, cleared_s?, acknowledged_s?}], history?[{alarm, raised_s, cleared_s?, acknowledged_s?}]} — the panel's alarms, checked after every scan of their PLC: one row each, with how often it came and its latest times; history: that many of the latest occurrences, newest first",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "history": {
+     "description": "history?: integer",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  }
+ },
  "analysis.calibrate": {
   "help": "{recording: {path, format?, topics?[], time=time, offset_s=0}, channels: {<column>: channel}, params: [{target (object.setting | environment.setting, as experiment factors), min: number, max: number, start?: number}], budget=40, seconds?, out? (calibration.md)} → {params:[{target, value, sigma, min, max}], cost, rms[{column, rms}], runs, converged, notes[] (what of the recording could not be read), history[]} — the parameters that bring the last analysis's world closest to a real recording (least squares, standard errors from the Jacobian)",
   "params": {
@@ -2075,6 +2104,14 @@
  },
  "model.get": {
   "help": "→ {title, parameters[{name, expression, value, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "panel.get": {
+  "help": "→ {width, height, grid, screens[], widgets[{index, kind, label, screen, plc?, variable?, value?, min, max, unit, x, y, width, height, roles?, seconds?, target?}], alarms (how many are defined), problems[{element, variable, plc, problem}]} — the world's operator panel: its elements with their variables' values now, and those whose variable or PLC does not answer; world.edit's panel, screen, widget and alarm change it",
   "params": {
    "additionalProperties": false,
    "properties": {},
