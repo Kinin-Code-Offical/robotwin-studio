@@ -469,7 +469,7 @@ IF Read.DONE THEN Level := Read.VALUE; END_IF
 
 With the listening address `0.0.0.0` and neither security nor users, the event log warns: anyone on the network can read and write the PLC.
 
-**Code in a file from elsewhere.** If a project or world downloaded from the internet (marked so by Windows) carries code that would run directly on the PC (an FMU part, C# scripts), you are asked whether you trust its source before the simulation starts. **Trust and run** removes the file's mark and it is not asked again. ESP32 code runs in a sandbox and Arduino code in the emulator, so they are not asked about; if the sandbox cannot be set up, the ESP32 code of such a file does not run at all.
+**Code in a file from elsewhere.** If a project or world downloaded from the internet (marked so by Windows) carries code, that code does not get the app's rights. The world's C# scripts, with the force fields and wind sources they define, and the FMU parts run in a process of their own: at most 1 GB of memory, no writing to your files, stopped when a call takes longer than 5 s. A script's own circuit parts are left out, since they would run in the circuit's solver. Where that process cannot be had you are asked whether you trust the file's source before the simulation starts. **Trust and run** removes the file's mark and it is not asked again. ESP32 code runs in a sandbox and Arduino code in the emulator, so they are not asked about; if the sandbox cannot be set up, the ESP32 code of such a file does not run at all.
 
 **Your own blocks, functions and arrays.** A program can define its own `FUNCTION_BLOCK`s and `FUNCTION`s (before or after the program):
 

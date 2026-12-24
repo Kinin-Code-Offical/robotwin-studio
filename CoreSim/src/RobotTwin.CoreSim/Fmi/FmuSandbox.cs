@@ -134,20 +134,7 @@ namespace RobotTwin.CoreSim.Fmi
         /// </summary>
         private JsonObject? Answer(string line)
         {
-            int at = line.LastIndexOf("{\"ok\":", StringComparison.Ordinal);
-            JsonObject? answer = null;
-            if (at >= 0)
-            {
-                try
-                {
-                    answer = JsonNode.Parse(line.Substring(at)) as JsonObject;
-                }
-                catch (System.Text.Json.JsonException)
-                {
-                }
-            }
-
-            string printed = (answer == null ? line : line.Substring(0, at)).Trim();
+            var answer = AnswerStream.Read(line, out string printed, "{\"ok\":");
             if (printed.Length > 0) Say("[süreç] " + printed);
             return answer;
         }
@@ -208,14 +195,14 @@ namespace RobotTwin.CoreSim.Fmi
 
             if (answer["time"] is JsonValue t) Time = (double)t;
             if (answer["values"] is JsonObject values)
-                foreach (var kv in values) _values[kv.Key] = FmuSandboxHost.Number(kv.Value);
+                foreach (var kv in values) _values[kv.Key] = AnswerStream.Number(kv.Value);
             return answer;
         }
 
         private JsonObject Pending()
         {
             var o = new JsonObject();
-            foreach (var kv in _pending) o[kv.Key] = FmuSandboxHost.Said(kv.Value);
+            foreach (var kv in _pending) o[kv.Key] = AnswerStream.Said(kv.Value);
             _pending.Clear();
             return o;
         }
@@ -237,7 +224,7 @@ namespace RobotTwin.CoreSim.Fmi
         {
             if (_values.TryGetValue(v.Name, out double x)) return x;
             var answer = Call(new JsonObject { ["op"] = "get", ["name"] = v.Name });
-            return FmuSandboxHost.Number(answer["value"]);
+            return AnswerStream.Number(answer["value"]);
         }
 
         public void Step(double h) => Call(new JsonObject { ["op"] = "step", ["h"] = h, ["values"] = Pending() });
@@ -316,7 +303,7 @@ namespace RobotTwin.CoreSim.Fmi
                                 Report(fmu!, answer);
                                 break;
                             case "get":
-                                answer["value"] = Said(Need(fmu).Get(Var(fmu!, (string)request["name"]!)));
+                                answer["value"] = AnswerStream.Said(Need(fmu).Get(Var(fmu!, (string)request["name"]!)));
                                 break;
                             case "close":
                                 fmu?.Dispose();
@@ -363,22 +350,15 @@ namespace RobotTwin.CoreSim.Fmi
         {
             var d = new Dictionary<string, double>(StringComparer.Ordinal);
             if (request["values"] is JsonObject o)
-                foreach (var kv in o) d[kv.Key] = Number(kv.Value);
+                foreach (var kv in o) d[kv.Key] = AnswerStream.Number(kv.Value);
             return d;
         }
-
-        /// <summary>[fmu-saglam] A value as JSON, which has no "not a number" and no infinity: those go as text (an output of NaN ended the FMU's process).</summary>
-        internal static JsonNode Said(double x) =>
-            double.IsNaN(x) || double.IsInfinity(x) ? JsonValue.Create(x.ToString(CultureInfo.InvariantCulture))! : JsonValue.Create(x);
-
-        internal static double Number(JsonNode? node) =>
-            node is JsonValue v && v.TryGetValue(out string? text) ? double.Parse(text, CultureInfo.InvariantCulture) : (double)node!;
 
         private static void Report(IFmuInstance fmu, JsonObject answer)
         {
             answer["time"] = fmu.Time;
             var values = new JsonObject();
-            foreach (var v in fmu.Description.Outputs.Where(v => v.Type != FmuType.String)) values[v.Name] = Said(fmu.Get(v));
+            foreach (var v in fmu.Description.Outputs.Where(v => v.Type != FmuType.String)) values[v.Name] = AnswerStream.Said(fmu.Get(v));
             answer["values"] = values;
         }
     }

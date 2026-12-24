@@ -27,6 +27,13 @@ namespace RobotTwin.CoreSim.Sdk
         public IReadOnlyList<SdkTypeInfo> Types { get; internal set; } = Array.Empty<SdkTypeInfo>();
         public IReadOnlyList<string> PartIds { get; internal set; } = Array.Empty<string>();
         public string? Error { get; internal set; }
+
+        /// <summary>[betik-ayri] What of it was left out, or could not be read, though it loaded.</summary>
+        public string? Note { get; internal set; }
+
+        /// <summary>[betik-ayri] Its code may run in this process (a world's scripts that are not trusted run in their own).</summary>
+        public bool Trusted { get; internal set; } = true;
+
         public DateTime LoadedAt { get; internal set; }
 
         /// <summary>[plugin-security] What the host decided about it (signature, the permissions its code uses); null for the app's own and world scripts.</summary>
@@ -198,7 +205,9 @@ namespace RobotTwin.CoreSim.Sdk
         }
 
         /// <summary>Loads a plugin from its manifest. Never throws: problems end up in <see cref="LoadedPlugin.Error"/>.</summary>
-        public LoadedPlugin Load(PluginManifest manifest, string source = "user")
+        public LoadedPlugin Load(PluginManifest manifest, string source = "user") => Load(manifest, source, source != "script");
+
+        private LoadedPlugin Load(PluginManifest manifest, string source, bool trusted)
         {
             var entry = Find(manifest.Id);
             if (entry != null && entry.IsLoaded) Unload(entry.Id);
@@ -210,7 +219,9 @@ namespace RobotTwin.CoreSim.Sdk
 
             entry.Manifest = manifest;
             entry.Source = source;
+            entry.Trusted = trusted;
             entry.Error = null;
+            entry.Note = null;
             entry.PendingApproval = false;
             entry.Decision = null;
             var problems = manifest.Validate(allowReserved: source == "script");
@@ -248,8 +259,12 @@ namespace RobotTwin.CoreSim.Sdk
                 entry.Context = ctx;
                 entry.CanUnload = ctx != null;
                 entry.LoadedAt = DateTime.Now;
-                entry.Types = Registry.Register(asm, manifest);
-                entry.PartIds = RegisterParts(entry);
+                // [betik-ayri] of scripts that are not trusted nothing runs here: their types are read, their parameters' first values asked of
+                // their own process, and their parts, which are code in the circuit's solver, left out
+                entry.Types = Registry.Register(asm, manifest, null, trusted ? null : FirstValues(entry, manifest.AssemblyPath));
+                if (trusted) entry.PartIds = RegisterParts(entry);
+                else if (entry.Types.Any(t => t.Kind == SdkTypeKind.PartProvider))
+                    entry.Note = "Betiğin kendi parçaları eklenmedi: devre çözücüsünde çalışacak kod taşıyorlar, bu da yalnız güvenilen dosyada olur.";
                 if (entry.Types.Count == 0)
                 {
                     entry.Error = "Eklentide IWorldBehavior, IForceField, IWindSource veya IPartProvider uygulayan public bir sınıf bulunamadı.";
@@ -279,13 +294,30 @@ namespace RobotTwin.CoreSim.Sdk
             return Load(m, source);
         }
 
-        /// <summary>Loads (or replaces) the compiled world scripts; their types get keys "script:Namespace.Type".</summary>
-        public LoadedPlugin LoadScripts(string dllPath)
+        private static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> FirstValues(LoadedPlugin entry, string dllPath)
+        {
+            try
+            {
+                return Scripting.ScriptSandbox.FirstValues(dllPath);
+            }
+            catch (Exception ex) when (ex is IOException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception || ex is Scripting.ScriptSandboxException)
+            {
+                entry.Note = "Betiklerin parametrelerinin ilk değerleri okunamadı: " + Told.Of(ex).Turkish;
+                return new Dictionary<string, IReadOnlyDictionary<string, string>>();
+            }
+        }
+
+        /// <summary>
+        /// Loads (or replaces) the compiled world scripts; their types get keys "script:Namespace.Type". [betik-ayri] Nothing of them runs in
+        /// this process, and the circuit parts they define are left out, unless they are <paramref name="trusted"/> (the world is this
+        /// computer's own, or the user trusts it).
+        /// </summary>
+        public LoadedPlugin LoadScripts(string dllPath, bool trusted = false)
         {
             var m = PluginManifest.ForAssembly(dllPath, BehaviorRegistry.ScriptId);
             m.Name = "Dünya betikleri";
             m.Author = "kullanıcı";
-            return Load(m, "script");
+            return Load(m, "script", trusted);
         }
 
         /// <summary>
@@ -365,7 +397,7 @@ namespace RobotTwin.CoreSim.Sdk
             }
 
             Unload(id);
-            return Load(manifest, entry.Source);
+            return Load(manifest, entry.Source, entry.Trusted);
         }
 
         /// <summary>Forgets a plugin entirely (unloads it first).</summary>

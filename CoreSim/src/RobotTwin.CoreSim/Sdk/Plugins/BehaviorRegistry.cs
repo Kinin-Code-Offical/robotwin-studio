@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using RobotTwin.CoreSim.Mechanics;
@@ -46,6 +47,12 @@ namespace RobotTwin.CoreSim.Sdk
         public string PluginId { get; }
 
         public Type Type { get; internal set; }
+
+        /// <summary>[betik-ayri] The file its code is in, where it was loaded from one (its assembly, loaded from memory, does not know).</summary>
+        public string? AssemblyPath { get; internal set; }
+
+        /// <summary>[betik-ayri] Its code may not run in this process: it came with a file that is not trusted. It runs in the scripts' own, or not at all.</summary>
+        public bool Apart { get; internal set; }
 
         public SdkTypeKind Kind { get; }
 
@@ -114,7 +121,14 @@ namespace RobotTwin.CoreSim.Sdk
         }
 
         /// <summary>Registers every public, concrete SDK type of an assembly (or the manifest's entry types).</summary>
-        public IReadOnlyList<SdkTypeInfo> Register(Assembly assembly, PluginManifest manifest, string? onlyNamespace = null)
+        public IReadOnlyList<SdkTypeInfo> Register(Assembly assembly, PluginManifest manifest, string? onlyNamespace = null) => Register(assembly, manifest, onlyNamespace, null);
+
+        /// <summary>
+        /// [betik-ayri] As above. With <paramref name="defaults"/> (type, parameter, first value) nothing of the assembly runs here: its types
+        /// are only read, and a parameter's first value, which a constructor may give it, is taken from there.
+        /// </summary>
+        internal IReadOnlyList<SdkTypeInfo> Register(Assembly assembly, PluginManifest manifest, string? onlyNamespace,
+            IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? defaults)
         {
             var added = new List<SdkTypeInfo>();
             Type[] types;
@@ -136,7 +150,9 @@ namespace RobotTwin.CoreSim.Sdk
                 if (t.GetConstructor(Type.EmptyTypes) == null) continue;
                 foreach (var kind in KindsOf(t))
                 {
-                    var info = Describe(t, manifest.Id, kind);
+                    var info = Describe(t, manifest.Id, kind, defaults);
+                    if (manifest.AssemblyPath is { Length: > 0 } path && File.Exists(path)) info.AssemblyPath = path;
+                    info.Apart = defaults != null;
                     added.Add(info);
                 }
             }
@@ -183,7 +199,7 @@ namespace RobotTwin.CoreSim.Sdk
             if (typeof(IPartProvider).IsAssignableFrom(t)) yield return SdkTypeKind.PartProvider;
         }
 
-        private static SdkTypeInfo Describe(Type t, string pluginId, SdkTypeKind kind)
+        private static SdkTypeInfo Describe(Type t, string pluginId, SdkTypeKind kind, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? defaults = null)
         {
             string key = pluginId + ":" + (t.FullName ?? t.Name);
             var info = new SdkTypeInfo(key, pluginId, t, kind);
@@ -194,13 +210,15 @@ namespace RobotTwin.CoreSim.Sdk
             object? sample = null;
             try
             {
-                sample = Activator.CreateInstance(t);
+                if (defaults == null) sample = Activator.CreateInstance(t);
             }
             catch (Exception)
             {
                 // Defaults stay empty; the error shows up when the behaviour is created for a run.
             }
 
+            IReadOnlyDictionary<string, string>? first = null;
+            defaults?.TryGetValue(t.FullName ?? t.Name, out first);
             var list = new List<SdkParameterInfo>();
             foreach (var p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             {
@@ -210,6 +228,7 @@ namespace RobotTwin.CoreSim.Sdk
                 try
                 {
                     if (sample != null) def = Format(p.GetValue(sample));
+                    else if (first != null && first.TryGetValue(p.Name, out string? given)) def = given;
                 }
                 catch (Exception)
                 {
@@ -248,6 +267,7 @@ namespace RobotTwin.CoreSim.Sdk
         /// <summary>Creates an instance and fills its [Parameter] properties; bad values are reported through <paramref name="warn"/>.</summary>
         public static object Create(SdkTypeInfo info, IReadOnlyDictionary<string, string>? values, Action<string>? warn = null)
         {
+            if (info.Apart) throw Told.Invalid($"'{info.Name}' güvenilmeyen bir dosyanın betiği; uygulamanın içinde çalıştırılmaz.", $"'{info.Name}' is a script of a file that is not trusted; it is not run inside the application.");
             var instance = Activator.CreateInstance(info.Type) ?? throw new InvalidOperationException(info.Type.FullName + " oluşturulamadı.");
             if (values != null) Bind(instance, info, values, warn);
             return instance;

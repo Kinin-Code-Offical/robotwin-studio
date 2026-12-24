@@ -130,6 +130,18 @@ namespace RobotTwin.CoreSim.Sdk
             }
         }
 
+        /// <summary>[betik-ayri] Whether a world built now on this thread runs its scripts apart.</summary>
+        internal static bool IsolatesHere => _isolateHere ?? ScriptsOutOfProcess;
+
+        /// <summary>
+        /// [betik-ayri] Built outside a run (its bodies placed for a check, a drawing or the cables' way): scripts that may run only apart are
+        /// left out of it, as no step comes that they would act in.
+        /// </summary>
+        private readonly bool _placedOnly = _isolateHere == null && !ScriptsOutOfProcess;
+
+        /// <summary>Whether a type's code is made and run in the scripts' process: its file is not trusted, or this world runs its scripts there.</summary>
+        private bool RunsApart(SdkTypeInfo info) => info.Apart || IsolateScripts && info.PluginId == BehaviorRegistry.ScriptId;
+
         /// <summary>[e-ayri-surec] Whether this world's scripts run in their own process.</summary>
         public bool IsolateScripts { get; } = _isolateHere ?? ScriptsOutOfProcess;
 
@@ -141,6 +153,7 @@ namespace RobotTwin.CoreSim.Sdk
 
         private Scripting.ScriptSandbox? ScriptBox(string label)
         {
+            if (_placedOnly) return null;
             if (_sandbox != null && _sandbox.Alive) return _sandbox;
             if (_sandboxFailed) return null;
             try
@@ -257,6 +270,30 @@ namespace RobotTwin.CoreSim.Sdk
         {
             if (_events.Count < 500) _events.Add(new SdkEvent(Time, source, message, level));
         }
+
+        /// <summary>What a script prints while it is made: its log.</summary>
+        private Action<string, bool> Heard(string label) => (text, warning) => Report(label, text, warning ? SdkEventLevel.Warning : SdkEventLevel.Info);
+
+        private Runner? _turn;   // the behaviour or field whose call runs
+        private readonly HashSet<(string Who, string What)> _refused = new HashSet<(string, string)>();
+
+        /// <summary>
+        /// [betik-saglam] Whether a value given for a body or a joint may go into the world. One that is no number (a division by zero, the root
+        /// of a negative number) may not: a velocity or a place of that kind ended the whole run. It is told, once for each script and kind.
+        /// </summary>
+        private bool Takes(bool finite, string of, string what, string english)
+        {
+            if (finite) return true;
+            string who = _turn?.Name ?? "SDK";
+            if (_refused.Add((_turn?.Id ?? "", english)) && _events.Count < 500)
+                _events.Add(new SdkEvent(Time, who, $"'{of}' için verilen {what} sayı değil (NaN/∞); uygulanmadı.", SdkEventLevel.Warning, EventCodes.ScriptValueRefused,
+                    $"The {english} given for '{of}' is not a number (NaN/∞); it was not applied."));
+            return false;
+        }
+
+        internal static bool Finite(double v) => !(double.IsNaN(v) || double.IsInfinity(v));
+
+        internal static bool Finite(Quat q) => Finite(q.W) && Finite(q.X) && Finite(q.Y) && Finite(q.Z);
 
         // ================================================================ setup
 
@@ -429,11 +466,32 @@ namespace RobotTwin.CoreSim.Sdk
                         }
 
                         if (!PluginEnabled(info.Key, name)) break;
+                        if (RunsApart(info))
+                        {
+                            // [betik-ayri] a script's field and wind are made and run in the scripts' process, as its behaviours are
+                            if (ScriptBox(name) is not { } box) break;
+                            try
+                            {
+                                var made = box.Create(info, f.Parameters, f, Heard(name));
+                                if (made.Field) _runners.Add(new RemoteFieldRunner(this, f, name, targets, box, made.Id));
+                                if (made.Wind) _windSources.Add(new WindRunner(f.Id, name, "Betik rüzgârı", p => box.Wind(made.Id, p, Time)));
+                            }
+                            catch (Exception ex)
+                            {
+                                Report(name, "Alan oluşturulamadı — " + Describe(ex), SdkEventLevel.Error);
+                            }
+
+                            break;
+                        }
+
                         object instance;
                         try
                         {
-                            instance = BehaviorRegistry.Create(info, f.Parameters, w => Report(name, w, SdkEventLevel.Warning));
-                            if (instance is ForceField ff) ff.Configure(f.Parameters, f);
+                            using (Scripting.ScriptConsole.Enter(Heard(name)))
+                            {
+                                instance = BehaviorRegistry.Create(info, f.Parameters, w => Report(name, w, SdkEventLevel.Warning));
+                                if (instance is ForceField ff) ff.Configure(f.Parameters, f);
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -520,14 +578,19 @@ namespace RobotTwin.CoreSim.Sdk
                 try
                 {
                     IWorldBehavior instance;
-                    if (IsolateScripts && info.PluginId == BehaviorRegistry.ScriptId)
+                    if (RunsApart(info))
                     {
                         // [e-ayri-surec] made and run in the scripts' process; none at all when that cannot be had
                         if (ScriptBox(label) is not { } box) continue;
-                        var (id, after) = box.Create(info.Type, a.Parameters);
-                        instance = new Scripting.RemoteBehavior(box, id, after);
+                        var made = box.Create(info, a.Parameters, null, Heard(label));
+                        instance = new Scripting.RemoteBehavior(box, made.Id, made.After);
                     }
-                    else instance = (IWorldBehavior)BehaviorRegistry.Create(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning));
+                    else
+                    {
+                        using (Scripting.ScriptConsole.Enter(Heard(label)))
+                            instance = (IWorldBehavior)BehaviorRegistry.Create(info, a.Parameters, w => Report(label, w, SdkEventLevel.Warning));
+                    }
+
                     _runners.Add(new BehaviorRunner(this, a, label, info.PluginId == BehaviorRegistry.ScriptId ? "Betik" : info.PluginId == BehaviorRegistry.BuiltinId ? "Hazır" : "Eklenti", self, instance));
                 }
                 catch (Exception ex)
@@ -550,7 +613,7 @@ namespace RobotTwin.CoreSim.Sdk
             if (!_started)
             {
                 _started = true;
-                foreach (var r in _runners) r.Start();
+                foreach (var r in _runners) (_turn = r).Start();
             }
 
             Wind.Advance(dt);
@@ -587,7 +650,8 @@ namespace RobotTwin.CoreSim.Sdk
                 }
             }
 
-            foreach (var r in _runners) r.Step(dt);
+            foreach (var r in _runners) (_turn = r).Step(dt);
+            _turn = null;
         }
 
         private bool IsRotorAero(RobotTwin.CoreSim.Mechanics.SceneBody raw)
@@ -605,7 +669,8 @@ namespace RobotTwin.CoreSim.Sdk
         {
             if (_stopped) return;
             _sim = sim;
-            foreach (var r in _runners) r.After(dt);
+            foreach (var r in _runners) (_turn = r).After(dt);
+            _turn = null;
             if (_sensors.Count > 0)
             {
                 foreach (var d in _sensors)
@@ -736,6 +801,7 @@ namespace RobotTwin.CoreSim.Sdk
         internal static string Describe(Exception ex)
         {
             if (ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null) ex = tie.InnerException;
+            if (ex is Scripting.ScriptSandboxException) return ex.Message;   // the script's own fault and its place, told in its process
             string where = string.Empty;
             var st = ex.StackTrace;
             if (!string.IsNullOrEmpty(st))
@@ -808,6 +874,13 @@ namespace RobotTwin.CoreSim.Sdk
             }
         }
 
+        /// <summary>What a script prints during its calls goes the way of its own log lines.</summary>
+        private static Action<string, bool> Printed(IBehaviorContext ctx) => (text, error) =>
+        {
+            if (error) ctx.Warn(text);
+            else ctx.Log(text);
+        };
+
         internal abstract class Runner : RunnerBase
         {
             public abstract void Start();
@@ -821,6 +894,7 @@ namespace RobotTwin.CoreSim.Sdk
             private readonly WorldSdkRuntime _rt;
             private readonly IWorldBehavior _behavior;
             private readonly IBehaviorContext _ctx;
+            private readonly Action<string, bool> _told;
             private readonly bool _after;
             private bool _started;
 
@@ -834,6 +908,7 @@ namespace RobotTwin.CoreSim.Sdk
                 ObjectId = a.ObjectId;
                 _after = behavior is IAfterStep || (behavior is WorldBehavior wb && Overrides(wb));
                 _ctx = rt.NewContext(this, self, a.Parameters, name);
+                _told = Printed(_ctx);
             }
 
             private static bool Overrides(WorldBehavior wb)
@@ -847,7 +922,7 @@ namespace RobotTwin.CoreSim.Sdk
                 long t0 = Stopwatch.GetTimestamp();
                 try
                 {
-                    _behavior.OnStart(_ctx);
+                    using (Scripting.ScriptConsole.Enter(_told)) _behavior.OnStart(_ctx);
                     _started = true;
                 }
                 catch (Exception ex)
@@ -865,7 +940,7 @@ namespace RobotTwin.CoreSim.Sdk
                 long t0 = Stopwatch.GetTimestamp();
                 try
                 {
-                    _behavior.OnStep(_ctx, dt);
+                    using (Scripting.ScriptConsole.Enter(_told)) _behavior.OnStep(_ctx, dt);
                 }
                 catch (Exception ex)
                 {
@@ -882,6 +957,7 @@ namespace RobotTwin.CoreSim.Sdk
                 long t0 = Stopwatch.GetTimestamp();
                 try
                 {
+                    using var printed = Scripting.ScriptConsole.Enter(_told);
                     if (_behavior is IAfterStep a) a.OnAfterStep(_ctx, dt);
                     else ((WorldBehavior)_behavior).OnAfterStep(_ctx, dt);
                 }
@@ -898,7 +974,7 @@ namespace RobotTwin.CoreSim.Sdk
                 if (!_started) return;
                 try
                 {
-                    _behavior.OnStop(_ctx);
+                    using (Scripting.ScriptConsole.Enter(_told)) _behavior.OnStop(_ctx);
                 }
                 catch (Exception ex)
                 {
@@ -922,6 +998,7 @@ namespace RobotTwin.CoreSim.Sdk
             private readonly HashSet<string> _targets;
             private readonly IFieldBody _body;
             private readonly IBehaviorContext _ctx;
+            private readonly Action<string, bool> _told;
 
             public FieldRunner(WorldSdkRuntime rt, ForceFieldSpec spec, string name, string kind, HashSet<string> targets, IFieldBody body)
             {
@@ -933,6 +1010,7 @@ namespace RobotTwin.CoreSim.Sdk
                 Name = name;
                 KindLabel = kind;
                 _ctx = rt.NewContext(this, null, spec.Parameters, name);
+                _told = Printed(_ctx);
             }
 
             public override void Start()
@@ -952,10 +1030,10 @@ namespace RobotTwin.CoreSim.Sdk
             {
                 if (!Active) return;
                 long t0 = Stopwatch.GetTimestamp();
+                using var printed = Scripting.ScriptConsole.Enter(_told);
                 foreach (var b in _rt._bodies)
                 {
-                    if (b.Raw.IsStatic) continue;
-                    if (_targets.Count > 0 && !(b.Raw.Tag is WorldObject o && _targets.Contains(o.Id))) continue;
+                    if (!On(b, _targets)) continue;
                     try
                     {
                         if (!_body.Affects(b)) continue;
@@ -981,6 +1059,56 @@ namespace RobotTwin.CoreSim.Sdk
                 Calls++;
             }
         }
+
+        /// <summary>[betik-ayri] A script's force field in the scripts' process: one conversation a step, for all of its bodies.</summary>
+        private sealed class RemoteFieldRunner : Runner
+        {
+            private readonly WorldSdkRuntime _rt;
+            private readonly HashSet<string> _targets;
+            private readonly Scripting.ScriptSandbox _box;
+            private readonly int _made;
+            private readonly IBehaviorContext _ctx;
+
+            public RemoteFieldRunner(WorldSdkRuntime rt, ForceFieldSpec spec, string name, HashSet<string> targets, Scripting.ScriptSandbox box, int made)
+            {
+                _rt = rt;
+                _targets = targets;
+                _box = box;
+                _made = made;
+                Id = spec.Id;
+                Name = name;
+                KindLabel = "Betik alanı";
+                _ctx = rt.NewContext(this, null, spec.Parameters, name);
+            }
+
+            public override void Start() { }
+
+            public override void Step(double dt)
+            {
+                if (!Active) return;
+                long t0 = Stopwatch.GetTimestamp();
+                try
+                {
+                    _box.Field(_made, _ctx, dt, _rt._bodies.Where(b => On(b, _targets)).Select(b => b.Id), MaxErrors - Errors, (body, error) =>
+                    {
+                        string name = _rt.FindBody(body)?.Name ?? body;
+                        if (error == null) FailText(_rt, $"'{name}' için sayı olmayan kuvvet (NaN/∞) üretti; uygulanmadı.");
+                        else Fail(_rt, "Adım sırasında", new Scripting.ScriptSandboxException(error, error));
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Fail(_rt, "Adım sırasında", ex);
+                }
+
+                Ticks += Stopwatch.GetTimestamp() - t0;
+                Calls++;
+            }
+        }
+
+        /// <summary>Whether a field with these targets (none: every movable part) may act on a body.</summary>
+        private static bool On(SimBody b, HashSet<string> targets) =>
+            !b.Raw.IsStatic && (targets.Count == 0 || b.Raw.Tag is WorldObject o && targets.Contains(o.Id));
 
         internal static bool Finite(Vec3 v) => !(double.IsNaN(v.X) || double.IsNaN(v.Y) || double.IsNaN(v.Z) || double.IsInfinity(v.X) || double.IsInfinity(v.Y) || double.IsInfinity(v.Z));
 
@@ -1207,6 +1335,7 @@ namespace RobotTwin.CoreSim.Sdk
                 get => Raw.DragArea;
                 set
                 {
+                    if (!_rt.Takes(Finite(value), Name, "sürükleme alanı", "drag area")) return;
                     Raw.DragArea = value;
                     if (value.LengthSquared > 0 && _rt.Scene.WindProvider == null && _rt.HasWind) _rt.Scene.WindProvider = (p, _) => _rt.OwnWindAt(p);
                 }
@@ -1226,14 +1355,14 @@ namespace RobotTwin.CoreSim.Sdk
 
             public void ApplyForce(Vec3 force)
             {
-                if (Raw.IsStatic || !Finite(force)) return;
+                if (Raw.IsStatic || !_rt.Takes(Finite(force), Name, "kuvvet", "force")) return;
                 Raw.AddForce(force);
                 _sdkForce += force;
             }
 
             public void ApplyForceAtPoint(Vec3 force, Vec3 worldPoint)
             {
-                if (Raw.IsStatic || !Finite(force) || !Finite(worldPoint)) return;
+                if (Raw.IsStatic || !_rt.Takes(Finite(force), Name, "kuvvet", "force") || !_rt.Takes(Finite(worldPoint), Name, "kuvvetin noktası", "point of the force")) return;
                 Raw.AddForceAtPoint(force, worldPoint);
                 _sdkForce += force;
             }
@@ -1242,21 +1371,21 @@ namespace RobotTwin.CoreSim.Sdk
 
             public void ApplyTorque(Vec3 torque)
             {
-                if (Raw.IsStatic || !Finite(torque)) return;
+                if (Raw.IsStatic || !_rt.Takes(Finite(torque), Name, "tork", "torque")) return;
                 Raw.AddTorque(torque);
             }
 
             public void Teleport(Vec3 position, Quat orientation)
             {
-                Raw.Position = position;
-                Raw.Orientation = orientation.Normalized();
+                if (_rt.Takes(Finite(position), Name, "konum", "position")) Raw.Position = position;
+                if (_rt.Takes(Finite(orientation), Name, "yönelim", "orientation")) Raw.Orientation = orientation.Normalized();
             }
 
             public void SetVelocity(Vec3 linear, Vec3 angular)
             {
                 if (Raw.IsStatic && !Raw.IsKinematic) return;
-                Raw.Velocity = linear;
-                Raw.AngularVelocity = angular;
+                if (_rt.Takes(Finite(linear), Name, "hız", "velocity")) Raw.Velocity = linear;
+                if (_rt.Takes(Finite(angular), Name, "açısal hız", "angular velocity")) Raw.AngularVelocity = angular;
             }
 
             public override string ToString() => Name;
@@ -1284,7 +1413,7 @@ namespace RobotTwin.CoreSim.Sdk
             public double MotorTorque
             {
                 get => _j.MotorTorque;
-                set => _j.MotorTorque = double.IsNaN(value) || double.IsInfinity(value) ? 0 : value;
+                set => _j.MotorTorque = _rt.Takes(Finite(value), Id, "motor torku", "motor torque") ? value : 0;
             }
 
             public JointDrive Drive
@@ -1296,31 +1425,46 @@ namespace RobotTwin.CoreSim.Sdk
             public double TargetAngle
             {
                 get => _j.TargetAngle;
-                set => _j.TargetAngle = value;
+                set
+                {
+                    if (_rt.Takes(Finite(value), Id, "hedef açı", "target angle")) _j.TargetAngle = value;
+                }
             }
 
             public double TargetSpeed
             {
                 get => _j.TargetSpeed;
-                set => _j.TargetSpeed = value;
+                set
+                {
+                    if (_rt.Takes(Finite(value), Id, "hedef hız", "target speed")) _j.TargetSpeed = value;
+                }
             }
 
             public double Stiffness
             {
                 get => _j.Stiffness;
-                set => _j.Stiffness = value;
+                set
+                {
+                    if (_rt.Takes(Finite(value), Id, "yay sertliği", "stiffness")) _j.Stiffness = value;
+                }
             }
 
             public double Damping
             {
                 get => _j.Damping;
-                set => _j.Damping = value;
+                set
+                {
+                    if (_rt.Takes(Finite(value), Id, "sönüm", "damping")) _j.Damping = value;
+                }
             }
 
             public double MaxTorque
             {
                 get => _j.MaxTorque;
-                set => _j.MaxTorque = value;
+                set
+                {
+                    if (_rt.Takes(Finite(value) || double.IsPositiveInfinity(value), Id, "tork sınırı", "torque limit")) _j.MaxTorque = value;
+                }
             }
 
             public Vec3 ReactionForce => _j.ReactionForce;

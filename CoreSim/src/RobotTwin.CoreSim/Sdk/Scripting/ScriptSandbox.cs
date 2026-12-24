@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Fmi;
@@ -23,7 +24,8 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
     /// air, gravity, the behaviour's random stream) there; what the script asks of the world (raycasts, the wind at a point, a
     /// circuit's voltage or signal, a published value) is answered from here while it runs, and what it does (forces, torques,
     /// teleports, joint settings, published values, log lines) comes back and is done here in its order, so a script runs as it
-    /// would in this process. A body's <c>Object</c> and a circuit's devices are not reachable from there.
+    /// would in this process. A body's <c>Object</c> and a circuit's devices are not reachable from there. [betik-ayri] A script's
+    /// force fields and wind sources are made and run there too, and what it prints is its log.
     /// </summary>
     public sealed class ScriptSandbox : IDisposable
     {
@@ -38,6 +40,9 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
         public static double MemoryLimitMb { get; set; } = 1024;
 
+        private const int MostMessages = 200;
+
+        private readonly object _gate = new object();
         private readonly Process _process;
         private readonly LineReader _answers;
         private IntPtr _job;
@@ -66,13 +71,23 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             _answers = new LineReader(_process.StandardOutput, "Script sandbox " + _process.Id);
             _process.ErrorDataReceived += (_, e) =>
             {
-                if (e.Data is { Length: > 0 } line) lock (Messages) Messages.Add(line);
+                if (e.Data is { Length: > 0 } line) Say(line);
             };
             _process.BeginErrorReadLine();
             Exchange(new JsonObject { ["op"] = "hello" }, null);
         }
 
+        /// <summary>What the process said beside its answers (a native library's own output, the runtime's last words): the last 200 lines.</summary>
         public List<string> Messages { get; } = new List<string>();
+
+        private void Say(string line)
+        {
+            lock (Messages)
+            {
+                if (Messages.Count >= MostMessages) Messages.RemoveAt(0);
+                Messages.Add(line);
+            }
+        }
 
         public int ProcessId => _process.Id;
 
@@ -82,43 +97,104 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
         public bool Alive => !_dead;
 
-        /// <summary>A script behaviour made there: its index for the calls, and whether it has an after-step hook.</summary>
-        public (int Id, bool After) Create(Type type, IReadOnlyDictionary<string, string> parameters)
+        /// <summary>
+        /// [betik-ayri] The first values of the parameters of an assembly's types (type, parameter, value). A constructor may work them out, so
+        /// the types are made for it, in a process of their own.
+        /// </summary>
+        public static IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> FirstValues(string assemblyPath)
+        {
+            using var box = new ScriptSandbox();
+            var answer = box.Exchange(new JsonObject { ["op"] = "describe", ["assembly"] = Path.GetFullPath(assemblyPath) }, null);
+            var all = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+            if (answer["types"] is JsonObject types)
+                foreach (var type in types)
+                    all[type.Key] = (type.Value as JsonObject ?? new JsonObject()).ToDictionary(kv => kv.Key, kv => (string?)kv.Value ?? "", StringComparer.Ordinal);
+            return all;
+        }
+
+        /// <summary>A script's type made there: a behaviour, a force field or a wind source, with its parameters (a field with its place too).</summary>
+        /// <param name="told">What it warned of and what it printed while it was made (true: a warning).</param>
+        internal ScriptThing Create(SdkTypeInfo info, IReadOnlyDictionary<string, string> parameters, ForceFieldSpec? field = null, Action<string, bool>? told = null)
         {
             int id = ++_next;
-            var ps = new JsonObject();
-            foreach (var kv in parameters) ps[kv.Key] = kv.Value;
-            var answer = Exchange(new JsonObject { ["op"] = "create", ["id"] = id, ["assembly"] = type.Assembly.Location, ["type"] = type.FullName, ["params"] = ps }, null);
-            return (id, (bool?)answer["after"] == true);
+            var request = new JsonObject
+            {
+                ["op"] = "create", ["id"] = id, ["assembly"] = info.AssemblyPath ?? info.Type.Assembly.Location, ["type"] = info.Type.FullName, ["params"] = Params(parameters)
+            };
+            if (field != null) request["spec"] = JsonSerializer.SerializeToNode(field, SpecJson);
+            var answer = Exchange(request, null);
+            if (answer["logs"] is JsonArray logs)
+                foreach (var l in logs.OfType<JsonObject>()) told?.Invoke((string?)l["msg"] ?? "", (string?)l["level"] == "warn");
+            return new ScriptThing(id, (bool?)answer["after"] == true, (bool?)answer["field"] == true, (bool?)answer["wind"] == true);
         }
+
+        internal static readonly JsonSerializerOptions SpecJson = new JsonSerializerOptions { NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals };
 
         /// <summary>One call of a behaviour there, the world taken from <paramref name="ctx"/> and what it did done on it.</summary>
         public void Run(int id, string hook, IBehaviorContext ctx, double dt)
         {
-            var request = new JsonObject
+            var answer = Run(Request(id, hook, ctx, dt), ctx);
+            if (answer["error"] is JsonValue e) throw new ScriptSandboxException((string)e!, (string)e!);
+        }
+
+        /// <summary>
+        /// [betik-ayri] A force field on the bodies <paramref name="on"/>, in their order: its forces are done on them as it gave them. What went
+        /// wrong is told body by body (null: the force was not a number), <paramref name="most"/> times.
+        /// </summary>
+        internal void Field(int id, IBehaviorContext ctx, double dt, IEnumerable<string> on, int most, Action<string, string?> failed)
+        {
+            var request = Request(id, "field", ctx, dt);
+            request["on"] = new JsonArray(on.Select(b => (JsonNode)b).ToArray());
+            request["most"] = most;
+            var answer = Run(request, ctx);
+            if (answer["failed"] is JsonArray all)
+                foreach (var f in all.OfType<JsonObject>()) failed((string)f["b"]!, (string?)f["error"]);
+            if (answer["error"] is JsonValue e) throw new ScriptSandboxException((string)e!, (string)e!);
+        }
+
+        /// <summary>[betik-ayri] A wind source's air velocity at a point.</summary>
+        internal Vec3 Wind(int id, Vec3 point, double time) =>
+            P(Exchange(new JsonObject { ["op"] = "wind", ["id"] = id, ["p"] = V(point), ["t"] = AnswerStream.Said(time) }, null)["v"]);
+
+        private static JsonObject Request(int id, string hook, IBehaviorContext ctx, double dt) =>
+            new JsonObject
             {
                 ["op"] = "run", ["id"] = id, ["hook"] = hook, ["t"] = ctx.Time, ["dt"] = dt, ["step"] = ctx.StepIndex,
-                ["g"] = V(ctx.Gravity), ["air"] = new JsonArray(ctx.Air.Density, ctx.Air.TemperatureC, ctx.Air.Pressure),
+                ["g"] = V(ctx.Gravity), ["air"] = V(new Vec3(ctx.Air.Density, ctx.Air.TemperatureC, ctx.Air.Pressure)),
                 ["self"] = ctx.Self?.Id, ["rnd"] = Rnd(ctx.Random), ["params"] = Params(ctx.Parameters),
                 ["bodies"] = new JsonArray(ctx.Bodies.Select(b => (JsonNode)BodyJson(b)).ToArray()),
                 ["joints"] = new JsonArray(ctx.Joints.Select(j => (JsonNode)JointJson(j)).ToArray())
             };
+
+        private JsonObject Run(JsonObject request, IBehaviorContext ctx)
+        {
             var answer = Exchange(request, ctx);
             if (answer["rnd"] is JsonArray r) SetRnd(ctx.Random, r);
-            if (answer["cmds"] is JsonArray cmds) Apply(ctx, cmds);
-            if (answer["logs"] is JsonArray logs)
+            Do(ctx, answer);
+            return answer;
+        }
+
+        /// <summary>What the script did and said up to a message, done and told here.</summary>
+        private static void Do(IBehaviorContext ctx, JsonObject message)
+        {
+            if (message["cmds"] is JsonArray cmds) Apply(ctx, cmds);
+            if (message["logs"] is JsonArray logs)
                 foreach (var l in logs.OfType<JsonObject>())
                 {
                     if ((string?)l["level"] == "warn") ctx.Warn((string?)l["msg"] ?? "");
                     else ctx.Log((string?)l["msg"] ?? "");
                 }
-
-            if (answer["error"] is JsonValue e) throw new ScriptSandboxException((string)e!);
         }
 
         private JsonObject Exchange(JsonObject request, IBehaviorContext? ctx)
         {
-            if (_dead) throw new ScriptSandboxException("the scripts' process has stopped");
+            // one conversation at a time; within one, the world may ask for a script's wind to answer another script (the same thread)
+            lock (_gate) return Talk(request, ctx);
+        }
+
+        private JsonObject Talk(JsonObject request, IBehaviorContext? ctx)
+        {
+            if (_dead) throw new ScriptSandboxException("betiklerin süreci durmuş", "the scripts' process has stopped");
             try
             {
                 _process.StandardInput.WriteLine(request.ToJsonString());
@@ -132,7 +208,8 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                     if (!_answers.TryRead(Math.Max(1, limit - (int)watch.ElapsedMilliseconds), out string? line))
                     {
                         Kill();
-                        throw new ScriptSandboxException($"the script did not finish {request["hook"] ?? request["op"]} in {limit / 1000.0:0.#} s and its process was stopped");
+                        string what = (string?)(request["hook"] ?? request["op"]) ?? "", within = (limit / 1000.0).ToString("0.#", CultureInfo.InvariantCulture);
+                        throw new ScriptSandboxException($"betik {within} saniyede bitmedi ({what}) ve betiklerin süreci durduruldu", $"the script did not finish {what} in {within} s and its process was stopped");
                     }
 
                     if (line == null)
@@ -140,22 +217,35 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                         _dead = true;
                         _process.WaitForExit(2000);
                         string code = _process.HasExited ? "0x" + _process.ExitCode.ToString("X8", CultureInfo.InvariantCulture) : "?";
-                        throw new ScriptSandboxException(SandboxSecurity.MemoryExceeded(_job)
-                            ? $"the scripts' process held more than {JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture)} MB and was stopped"
-                            : $"the scripts' process ended (exit code {code})");
+                        string limitMb = JobMemoryLimitMb.ToString("0", CultureInfo.InvariantCulture), why = LastWords();
+                        throw SandboxSecurity.MemoryExceeded(_job)
+                            ? new ScriptSandboxException($"betiklerin süreci {limitMb} MB'tan çok bellek tuttu ve durduruldu", $"the scripts' process held more than {limitMb} MB and was stopped")
+                            : new ScriptSandboxException($"betiklerin süreci sona erdi (çıkış kodu {code}{why})", $"the scripts' process ended (exit code {code}{why})");
                     }
 
-                    var msg = JsonNode.Parse(line)!.AsObject();
+                    var msg = AnswerStream.Read(line, out string printed, "{\"ok\":", "{\"req\":");
+                    if (printed.Length > 0) Say(printed);
+                    if (msg == null) continue;
                     if (msg["req"] is JsonValue req)
                     {
-                        // the script asks of the world while it runs
-                        var reply = ctx != null ? Answer((string)req!, msg, ctx) : new JsonObject();
+                        // the script asks of the world while it runs, of the world as what it did so far left it
+                        JsonObject reply;
+                        try
+                        {
+                            if (ctx != null) Do(ctx, msg);
+                            reply = ctx != null ? Answer((string)req!, msg, ctx) : new JsonObject();
+                        }
+                        catch (Exception ex) when (!_dead)
+                        {
+                            reply = new JsonObject { ["error"] = ex.GetType().Name + ": " + Told.Of(ex).Turkish };   // the script's own to catch, as it would be here
+                        }
+
                         _process.StandardInput.WriteLine(reply.ToJsonString());
                         _process.StandardInput.Flush();
                         continue;
                     }
 
-                    if ((bool?)msg["ok"] != true && msg["fatal"] is JsonValue f) throw new ScriptSandboxException((string)f!);
+                    if ((bool?)msg["ok"] != true && msg["fatal"] is JsonValue f) throw new ScriptSandboxException((string)f!, (string)f!);
                     if ((string?)request["op"] == "run") _warm = true;
                     return msg;
                 }
@@ -163,8 +253,25 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             catch (IOException ex)
             {
                 _dead = true;
-                throw new ScriptSandboxException("the scripts' process cannot be reached: " + ex.Message);
+                throw new ScriptSandboxException("betiklerin sürecine ulaşılamıyor: " + Told.Of(ex).Turkish, "the scripts' process cannot be reached: " + Told.Of(ex).English);
             }
+        }
+
+        /// <summary>What the runtime said as the process ended: an exception on a thread of the script's own, a stack that ran over.</summary>
+        private string LastWords()
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                lock (Messages)
+                {
+                    string? word = Messages.LastOrDefault(m => m.StartsWith("Unhandled exception. ", StringComparison.Ordinal) || m.StartsWith("Stack overflow", StringComparison.Ordinal));
+                    if (word != null) return ": " + word.Replace("Unhandled exception. ", "");
+                }
+
+                System.Threading.Thread.Sleep(20);   // (its last lines may still be on their way)
+            }
+
+            return "";
         }
 
         private static JsonObject Answer(string req, JsonObject msg, IBehaviorContext ctx)
@@ -174,18 +281,18 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 case "ray":
                 {
                     var ignore = msg["ignore"] is JsonValue iv ? ctx.Body((string)iv!) : null;
-                    bool hit = ctx.Raycast(P(msg["o"]), P(msg["d"]), (double)msg["max"]!, out var h, ignore);
-                    return new JsonObject { ["hit"] = hit, ["dist"] = h.Distance, ["p"] = V(h.Point), ["n"] = V(h.Normal), ["body"] = h.Body?.Id };
+                    bool hit = ctx.Raycast(P(msg["o"]), P(msg["d"]), AnswerStream.Number(msg["max"]), out var h, ignore);
+                    return new JsonObject { ["hit"] = hit, ["dist"] = AnswerStream.Said(h.Distance), ["p"] = V(h.Point), ["n"] = V(h.Normal), ["body"] = h.Body?.Id };
                 }
 
                 case "wind":
                     return new JsonObject { ["v"] = V(ctx.Air.WindAt(P(msg["p"]))) };
                 case "volt":
-                    return new JsonObject { ["v"] = ctx.Circuit.Voltage((string)msg["obj"]!, (string)msg["pin"]!), ["available"] = ctx.Circuit.Available };
+                    return new JsonObject { ["v"] = AnswerStream.Said(ctx.Circuit.Voltage((string)msg["obj"]!, (string)msg["pin"]!)), ["available"] = ctx.Circuit.Available };
                 case "signal":
-                    return new JsonObject { ["v"] = ctx.Circuit.Signal((string)msg["key"]!), ["available"] = ctx.Circuit.Available };
+                    return new JsonObject { ["v"] = AnswerStream.Said(ctx.Circuit.Signal((string)msg["key"]!)), ["available"] = ctx.Circuit.Available };
                 case "read":
-                    return new JsonObject { ["v"] = Num(ctx.Read((string)msg["name"]!)) };
+                    return new JsonObject { ["v"] = AnswerStream.Said(ctx.Read((string)msg["name"]!)) };
                 default:
                     return new JsonObject();
             }
@@ -199,7 +306,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 string k = (string)c["k"]!;
                 if (k == "pub")
                 {
-                    ctx.Publish((string)c["name"]!, (double)c["x"]!);
+                    ctx.Publish((string)c["name"]!, AnswerStream.Number(c["x"]));
                     continue;
                 }
 
@@ -223,7 +330,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 {
                     var j = ctx.Joint((string)jv!);
                     if (j == null) continue;
-                    double x = c["x"] is JsonValue xv && xv.TryGetValue(out double d) ? d : 0;
+                    double x = AnswerStream.Number(c["x"]);
                     switch (k)
                     {
                         case "mt": j.MotorTorque = x; break;
@@ -245,13 +352,15 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             return o;
         }
 
-        internal static JsonNode? Num(double v) => double.IsFinite(v) ? JsonValue.Create(v) : null;
+        internal static JsonArray V(Vec3 v) => new JsonArray(AnswerStream.Said(v.X), AnswerStream.Said(v.Y), AnswerStream.Said(v.Z));
 
-        internal static JsonArray V(Vec3 v) => new JsonArray(v.X, v.Y, v.Z);
+        internal static Vec3 P(JsonNode? n) =>
+            n is JsonArray a && a.Count == 3 ? new Vec3(AnswerStream.Number(a[0]), AnswerStream.Number(a[1]), AnswerStream.Number(a[2])) : Vec3.Zero;
 
-        internal static Vec3 P(JsonNode? n) => n is JsonArray a && a.Count == 3 ? new Vec3((double)a[0]!, (double)a[1]!, (double)a[2]!) : Vec3.Zero;
+        internal static JsonArray V(Quat q) => new JsonArray(AnswerStream.Said(q.W), AnswerStream.Said(q.X), AnswerStream.Said(q.Y), AnswerStream.Said(q.Z));
 
-        internal static Quat Q(JsonNode? n) => n is JsonArray a && a.Count == 4 ? new Quat((double)a[0]!, (double)a[1]!, (double)a[2]!, (double)a[3]!) : Quat.Identity;
+        internal static Quat Q(JsonNode? n) =>
+            n is JsonArray a && a.Count == 4 ? new Quat(AnswerStream.Number(a[0]), AnswerStream.Number(a[1]), AnswerStream.Number(a[2]), AnswerStream.Number(a[3])) : Quat.Identity;
 
         internal static JsonArray Rnd(SdkRandom r)
         {
@@ -264,16 +373,16 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
         private static JsonObject BodyJson(ISimBody b) => new JsonObject
         {
-            ["id"] = b.Id, ["name"] = b.Name, ["static"] = b.IsStatic, ["kin"] = b.IsKinematic, ["m"] = b.Mass, ["I"] = V(b.Inertia),
-            ["p"] = V(b.Position), ["q"] = new JsonArray(b.Orientation.W, b.Orientation.X, b.Orientation.Y, b.Orientation.Z), ["v"] = V(b.Velocity),
-            ["w"] = V(b.AngularVelocity), ["vol"] = b.Volume, ["mat"] = b.Material, ["drag"] = V(b.DragArea), ["sdk"] = V(b.LastSdkForce)
+            ["id"] = b.Id, ["name"] = b.Name, ["static"] = b.IsStatic, ["kin"] = b.IsKinematic, ["m"] = AnswerStream.Said(b.Mass), ["I"] = V(b.Inertia),
+            ["p"] = V(b.Position), ["q"] = V(b.Orientation), ["v"] = V(b.Velocity),
+            ["w"] = V(b.AngularVelocity), ["vol"] = AnswerStream.Said(b.Volume), ["mat"] = b.Material, ["drag"] = V(b.DragArea), ["sdk"] = V(b.LastSdkForce)
         };
 
         private static JsonObject JointJson(ISimJoint j) => new JsonObject
         {
-            ["id"] = j.Id, ["kind"] = (int)j.Kind, ["a"] = j.Angle, ["s"] = j.Speed, ["broken"] = j.Broken, ["axis"] = V(j.Axis), ["anchor"] = V(j.Anchor),
-            ["mt"] = j.MotorTorque, ["drive"] = (int)j.Drive, ["ta"] = j.TargetAngle, ["ts"] = j.TargetSpeed, ["st"] = j.Stiffness, ["dm"] = j.Damping,
-            ["mx"] = Num(j.MaxTorque), ["rf"] = V(j.ReactionForce), ["rt"] = V(j.ReactionTorque), ["parent"] = j.Parent?.Id, ["child"] = j.Child.Id
+            ["id"] = j.Id, ["kind"] = (int)j.Kind, ["a"] = AnswerStream.Said(j.Angle), ["s"] = AnswerStream.Said(j.Speed), ["broken"] = j.Broken, ["axis"] = V(j.Axis), ["anchor"] = V(j.Anchor),
+            ["mt"] = AnswerStream.Said(j.MotorTorque), ["drive"] = (int)j.Drive, ["ta"] = AnswerStream.Said(j.TargetAngle), ["ts"] = AnswerStream.Said(j.TargetSpeed),
+            ["st"] = AnswerStream.Said(j.Stiffness), ["dm"] = AnswerStream.Said(j.Damping), ["mx"] = AnswerStream.Said(j.MaxTorque), ["rf"] = V(j.ReactionForce), ["rt"] = V(j.ReactionTorque), ["parent"] = j.Parent?.Id, ["child"] = j.Child.Id
         };
 
         private void Kill()
@@ -312,9 +421,18 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
     public sealed class ScriptSandboxException : Exception
     {
-        public ScriptSandboxException(string message) : base(message)
-        {
-        }
+        public ScriptSandboxException(string turkish, string english) : base(turkish) => Data["english"] = english;
+    }
+
+    /// <summary>[betik-ayri] A script's type made in the scripts' process: its number there, and what it can do.</summary>
+    internal readonly struct ScriptThing
+    {
+        public ScriptThing(int id, bool after, bool field, bool wind) => (Id, After, Field, Wind) = (id, after, field, wind);
+
+        public int Id { get; }
+        public bool After { get; }
+        public bool Field { get; }
+        public bool Wind { get; }
     }
 
     /// <summary>[e-ayri-surec] A script behaviour that runs in the scripts' process: each of its calls goes there.</summary>
@@ -345,148 +463,275 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
     }
 
     /// <summary>
-    /// [e-ayri-surec] The scripts' process: it loads each script's assembly, makes its behaviours with their parameters and
-    /// runs their calls on the world it is sent, asking back for what it cannot know.
+    /// [e-ayri-surec] The scripts' process: it loads each script's assembly, makes its behaviours, force fields and wind sources with
+    /// their parameters and runs their calls on the world it is sent, asking back for what it cannot know.
     /// </summary>
     public static class ScriptSandboxHost
     {
         public static int Serve(TextReader input, TextWriter output)
         {
-            var behaviours = new Dictionary<int, (IWorldBehavior B, SdkTypeInfo Info)>();
-            var loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
-            var registry = new BehaviorRegistry();
-            string? line;
-            while ((line = input.ReadLine()) != null)
+            // [betik-saglam] the streams are the conversation's: a script prints to its log and has nothing to read
+            Console.SetIn(TextReader.Null);
+            ScriptConsole.Listen(Console.Error);
+            var host = new Host(input, output);
+            while (input.ReadLine() is { } line)
+                if (!host.Do(line)) return 0;
+            return 0;
+        }
+
+        private static string Describe(Exception ex) => WorldSdkRuntime.Describe(ex);
+
+        /// <summary>Lines of a log, as they go back; no more of them in one message than the world shows of a script in a whole run.</summary>
+        private static void Note(JsonArray logs, string text, bool warning)
+        {
+            if (logs.Count <= 200) logs.Add(new JsonObject { ["level"] = warning ? "warn" : "info", ["msg"] = text });
+        }
+
+        /// <summary>What was made here, and the conversation about it.</summary>
+        private sealed class Host
+        {
+            private readonly TextReader _in;
+            private readonly TextWriter _out;
+            private readonly Dictionary<int, object> _made = new Dictionary<int, object>();
+            private readonly Dictionary<string, Assembly> _loaded = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+            private readonly BehaviorRegistry _registry = new BehaviorRegistry();
+
+            public Host(TextReader input, TextWriter output)
+            {
+                _in = input;
+                _out = output;
+            }
+
+            /// <summary>One request, done and answered; false: it was the last.</summary>
+            public bool Do(string line)
             {
                 JsonObject request;
                 try
                 {
                     request = JsonNode.Parse(line)!.AsObject();
                 }
-                catch (Exception ex) when (ex is System.Text.Json.JsonException || ex is InvalidOperationException)
+                catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException)
                 {
-                    Send(output, new JsonObject { ["ok"] = false, ["fatal"] = "a request that is not JSON" });
-                    continue;
+                    Send(new JsonObject { ["ok"] = false, ["fatal"] = "a request that is not JSON" });
+                    return true;
                 }
 
+                return Do(request);
+            }
+
+            private bool Do(JsonObject request)
+            {
                 string op = (string?)request["op"] ?? "";
-                if (op == "close") return 0;
-                if (op == "hello")
+                if (op == "close") return false;
+                JsonObject answer;
+                try
                 {
-                    Send(output, new JsonObject { ["ok"] = true, ["pid"] = Process.GetCurrentProcess().Id });
-                    continue;
+                    answer = op switch
+                    {
+                        "hello" => new JsonObject { ["ok"] = true, ["pid"] = Process.GetCurrentProcess().Id },
+                        "describe" => First((string)request["assembly"]!),
+                        "create" => Create(request),
+                        "wind" => new JsonObject { ["ok"] = true, ["v"] = ScriptSandbox.V(((IWindSource)Made(request)).WindAt(ScriptSandbox.P(request["p"]), AnswerStream.Number(request["t"]))) },
+                        "run" => Run(request),
+                        _ => new JsonObject { ["ok"] = false, ["fatal"] = "a request that is not known: " + op }
+                    };
+                }
+                catch (Exception ex)
+                {
+                    answer = new JsonObject { ["ok"] = false, ["fatal"] = Describe(ex) };
                 }
 
-                if (op == "create")
+                Send(answer);
+                return true;
+            }
+
+            public void Send(JsonObject o)
+            {
+                _out.WriteLine(o.ToJsonString());
+                _out.Flush();
+            }
+
+            /// <summary>
+            /// What the script asks of the world, answered. What it did and said so far goes along, so the answer is of the world as it left
+            /// it. The world may ask for a script's wind on the way to its answer.
+            /// </summary>
+            public JsonObject Ask(JsonObject request)
+            {
+                Send(request);
+                while (true)
                 {
-                    try
+                    string line = _in.ReadLine() ?? throw new IOException("the world has gone");
+                    var reply = JsonNode.Parse(line)!.AsObject();
+                    if (reply["op"] != null)
                     {
-                        string path = (string)request["assembly"]!;
-                        if (!loaded.TryGetValue(path, out var asm))
-                        {
-                            asm = Assembly.LoadFrom(path);
-                            loaded[path] = asm;
-                        }
-
-                        var type = asm.GetType((string)request["type"]!, true)!;
-                        var info = registry.RegisterType(type, BehaviorRegistry.ScriptId);
-                        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                        if (request["params"] is JsonObject ps)
-                            foreach (var kv in ps)
-                                values[kv.Key] = (string?)kv.Value ?? "";
-                        var warnings = new List<string>();
-                        var b = (IWorldBehavior)BehaviorRegistry.Create(info, values, warnings.Add);
-                        behaviours[(int)request["id"]!] = (b, info);
-                        bool after = b is IAfterStep || (b is WorldBehavior && b.GetType().GetMethod(nameof(WorldBehavior.OnAfterStep))!.DeclaringType != typeof(WorldBehavior));
-                        Send(output, new JsonObject { ["ok"] = true, ["after"] = after, ["warnings"] = new JsonArray(warnings.Select(w => (JsonNode)w).ToArray()) });
-                    }
-                    catch (Exception ex)
-                    {
-                        Send(output, new JsonObject { ["ok"] = false, ["fatal"] = Describe(ex) });
+                        if (!Do(reply)) throw new IOException("the world has gone");
+                        continue;
                     }
 
-                    continue;
-                }
-
-                if (op == "run")
-                {
-                    var ctx = new RemoteContext(request, input, output);
-                    string? error = null;
-                    try
-                    {
-                        var (b, _) = behaviours[(int)request["id"]!];
-                        double dt = (double)request["dt"]!;
-                        switch ((string?)request["hook"])
-                        {
-                            case "start": b.OnStart(ctx); break;
-                            case "step": b.OnStep(ctx, dt); break;
-                            case "after":
-                                if (b is IAfterStep a) a.OnAfterStep(ctx, dt);
-                                else if (b is WorldBehavior wb) wb.OnAfterStep(ctx, dt);
-                                break;
-                            case "stop": b.OnStop(ctx); break;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        error = Describe(ex);
-                    }
-
-                    var answer = new JsonObject { ["ok"] = error == null, ["cmds"] = ctx.Commands, ["logs"] = ctx.Logs, ["rnd"] = ScriptSandbox.Rnd(ctx.Random) };
-                    if (error != null) answer["error"] = error;
-                    Send(output, answer);
+                    if (reply["error"] is JsonValue e) throw new InvalidOperationException((string)e!);
+                    return reply;
                 }
             }
 
-            return 0;
+            private object Made(JsonObject request) => _made[(int)request["id"]!];
+
+            private Assembly Load(string path)
+            {
+                if (!_loaded.TryGetValue(path, out var asm)) _loaded[path] = asm = Assembly.LoadFrom(path);
+                return asm;
+            }
+
+            private JsonObject First(string path)
+            {
+                var types = new JsonObject();
+                foreach (var info in new BehaviorRegistry().Register(Load(path), PluginManifest.ForAssembly(path, BehaviorRegistry.ScriptId)))
+                {
+                    var values = new JsonObject();
+                    foreach (var p in info.Parameters) values[p.Name] = p.DefaultText;
+                    types[info.Type.FullName ?? info.Type.Name] = values;
+                }
+
+                return new JsonObject { ["ok"] = true, ["types"] = types };
+            }
+
+            private JsonObject Create(JsonObject request)
+            {
+                var type = Load((string)request["assembly"]!).GetType((string)request["type"]!, true)!;
+                var logs = new JsonArray();
+                object made;
+                using (ScriptConsole.Enter((text, error) => Note(logs, text, error)))
+                {
+                    var values = Texts(request["params"]);
+                    made = BehaviorRegistry.Create(_registry.RegisterType(type, BehaviorRegistry.ScriptId), values, w => Note(logs, w, true));
+                    if (made is ForceField f && request["spec"] is JsonObject o)
+                    {
+                        var spec = o.Deserialize<ForceFieldSpec>(ScriptSandbox.SpecJson)!;
+                        spec.Parameters = values;
+                        f.Configure(values, spec);
+                    }
+                }
+
+                _made[(int)request["id"]!] = made;
+                bool after = made is IAfterStep || (made is WorldBehavior && made.GetType().GetMethod(nameof(WorldBehavior.OnAfterStep))!.DeclaringType != typeof(WorldBehavior));
+                return new JsonObject { ["ok"] = true, ["after"] = after, ["field"] = made is IForceField, ["wind"] = made is IWindSource, ["logs"] = logs };
+            }
+
+            private JsonObject Run(JsonObject request)
+            {
+                var ctx = new RemoteContext(request, this);
+                var answer = new JsonObject();
+                try
+                {
+                    using var printed = ScriptConsole.Enter(ctx.Say);
+                    object made = Made(request);
+                    double dt = (double)request["dt"]!;
+                    switch ((string?)request["hook"])
+                    {
+                        case "start": ((IWorldBehavior)made).OnStart(ctx); break;
+                        case "step": ((IWorldBehavior)made).OnStep(ctx, dt); break;
+                        case "after":
+                            if (made is IAfterStep a) a.OnAfterStep(ctx, dt);
+                            else if (made is WorldBehavior wb) wb.OnAfterStep(ctx, dt);
+                            break;
+                        case "stop": ((IWorldBehavior)made).OnStop(ctx); break;
+                        case "field": answer["failed"] = Field((IForceField)made, ctx, (JsonArray)request["on"]!, (int)request["most"]!); break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    answer["error"] = Describe(ex);
+                }
+
+                // (first, so the world knows the message by its beginning)
+                var all = new JsonObject { ["ok"] = answer["error"] == null, ["rnd"] = ScriptSandbox.Rnd(ctx.Random) };
+                ctx.HandOver(all);
+                foreach (var kv in answer.ToList())
+                {
+                    answer.Remove(kv.Key);
+                    all[kv.Key] = kv.Value;
+                }
+
+                return all;
+            }
+
+            /// <summary>The field's force on each body, in order, as the world would do it (WorldSdkRuntime's field runner).</summary>
+            private static JsonArray Field(IForceField field, RemoteContext ctx, JsonArray on, int most)
+            {
+                var failed = new JsonArray();
+                foreach (var id in on)
+                {
+                    if (failed.Count >= most) break;
+                    if (ctx.Body((string)id!) is not { } b) continue;
+                    try
+                    {
+                        if (!field.Affects(b)) continue;
+                        var (f, t) = field.Evaluate(b, ctx);
+                        if (!WorldSdkRuntime.Finite(f) || !WorldSdkRuntime.Finite(t))
+                        {
+                            failed.Add(new JsonObject { ["b"] = b.Id });
+                            continue;
+                        }
+
+                        if (f.LengthSquared > 0) b.ApplyForce(f);
+                        if (t.LengthSquared > 0) b.ApplyTorque(t);
+                    }
+                    catch (Exception ex)
+                    {
+                        failed.Add(new JsonObject { ["b"] = b.Id, ["error"] = Describe(ex) });
+                    }
+                }
+
+                return failed;
+            }
         }
 
-        private static string Describe(Exception ex)
+        private static Dictionary<string, string> Texts(JsonNode? node)
         {
-            if (ex is TargetInvocationException { InnerException: { } inner }) ex = inner;
-            return ex.GetType().Name + ": " + ex.Message;
-        }
-
-        internal static void Send(TextWriter output, JsonObject o)
-        {
-            output.WriteLine(o.ToJsonString());
-            output.Flush();
+            var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (node is JsonObject o)
+                foreach (var kv in o)
+                    values[kv.Key] = (string?)kv.Value ?? "";
+            return values;
         }
 
         /// <summary>The world as it was sent, what the script does to it written down, what it asks asked of the host.</summary>
         private sealed class RemoteContext : IBehaviorContext, IAirState, ICircuitAccess
         {
-            private readonly TextReader _in;
-            private readonly TextWriter _out;
+            private readonly Host _host;
             private readonly List<RemoteBody> _bodies;
             private readonly List<RemoteJoint> _joints;
             private readonly double _rho, _tc, _p;
 
-            public RemoteContext(JsonObject r, TextReader input, TextWriter output)
+            public RemoteContext(JsonObject r, Host host)
             {
-                _in = input;
-                _out = output;
+                _host = host;
                 Time = (double)r["t"]!;
                 Dt = (double)r["dt"]!;
                 StepIndex = (long)r["step"]!;
                 Gravity = ScriptSandbox.P(r["g"]);
-                var air = (JsonArray)r["air"]!;
-                (_rho, _tc, _p) = ((double)air[0]!, (double)air[1]!, (double)air[2]!);
+                var air = ScriptSandbox.P(r["air"]);
+                (_rho, _tc, _p) = (air.X, air.Y, air.Z);
                 var rnd = (JsonArray)r["rnd"]!;
                 Random = new SdkRandom(long.Parse((string)rnd[3]!, CultureInfo.InvariantCulture));
                 ScriptSandbox.SetRnd(Random, rnd);
                 _bodies = ((JsonArray)r["bodies"]!).OfType<JsonObject>().Select(b => new RemoteBody(this, b)).ToList();
                 _joints = ((JsonArray)r["joints"]!).OfType<JsonObject>().Select(j => new RemoteJoint(this, j)).ToList();
                 Self = r["self"] is JsonValue s ? Body((string)s!) : null;
-                var ps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (r["params"] is JsonObject po)
-                    foreach (var kv in po)
-                        ps[kv.Key] = (string?)kv.Value ?? "";
-                Parameters = ps;
+                Parameters = Texts(r["params"]);
             }
 
-            public JsonArray Commands { get; } = new JsonArray();
-            public JsonArray Logs { get; } = new JsonArray();
+            private JsonArray _commands = new JsonArray(), _logs = new JsonArray();
+
+            /// <summary>What the script did and said since the last message, put into this one.</summary>
+            public void HandOver(JsonObject message)
+            {
+                if (_commands.Count > 0) message["cmds"] = _commands;
+                if (_logs.Count > 0) message["logs"] = _logs;
+                (_commands, _logs) = (new JsonArray(), new JsonArray());
+            }
+
+            public void Say(string text, bool warning) => Note(_logs, text, warning);
+
             public double Time { get; }
             public double Dt { get; }
             public long StepIndex { get; }
@@ -508,24 +753,24 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 Parameters.TryGetValue(name, out var t) && BehaviorRegistry.TryParse(t, typeof(double), out var v) && v is double d ? d : fallback;
             public SdkRandom Random { get; }
 
-            public void Publish(string name, double value) => Commands.Add(new JsonObject { ["k"] = "pub", ["name"] = name, ["x"] = value });
+            public void Publish(string name, double value) => Do(new JsonObject { ["k"] = "pub", ["name"] = name, ["x"] = AnswerStream.Said(value) });
 
-            public double Read(string name) => (double?)Ask(new JsonObject { ["req"] = "read", ["name"] = name })["v"] ?? double.NaN;
+            public double Read(string name) => AnswerStream.Number(Ask(new JsonObject { ["req"] = "read", ["name"] = name })["v"]);
 
             public bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, out RayHit hit, ISimBody? ignore = null)
             {
-                var a = Ask(new JsonObject { ["req"] = "ray", ["o"] = ScriptSandbox.V(origin), ["d"] = ScriptSandbox.V(direction), ["max"] = maxDistance, ["ignore"] = ignore?.Id });
+                var a = Ask(new JsonObject { ["req"] = "ray", ["o"] = ScriptSandbox.V(origin), ["d"] = ScriptSandbox.V(direction), ["max"] = AnswerStream.Said(maxDistance), ["ignore"] = ignore?.Id });
                 hit = new RayHit
                 {
-                    Distance = (double)a["dist"]!, Point = ScriptSandbox.P(a["p"]), Normal = ScriptSandbox.P(a["n"]),
+                    Distance = AnswerStream.Number(a["dist"]), Point = ScriptSandbox.P(a["p"]), Normal = ScriptSandbox.P(a["n"]),
                     Body = a["body"] is JsonValue b ? Body((string)b!) : null
                 };
                 return (bool)a["hit"]!;
             }
 
-            public void Log(string message) => Logs.Add(new JsonObject { ["level"] = "info", ["msg"] = message });
+            public void Log(string message) => Say(message, false);
 
-            public void Warn(string message) => Logs.Add(new JsonObject { ["level"] = "warn", ["msg"] = message });
+            public void Warn(string message) => Say(message, true);
 
             double IAirState.Density => _rho;
             double IAirState.TemperatureC => _tc;
@@ -534,26 +779,27 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
             bool ICircuitAccess.Available => (bool?)Ask(new JsonObject { ["req"] = "signal", ["key"] = "" })["available"] ?? false;
 
-            double ICircuitAccess.Voltage(string objectIdOrName, string pin) => (double)Ask(new JsonObject { ["req"] = "volt", ["obj"] = objectIdOrName, ["pin"] = pin })["v"]!;
+            double ICircuitAccess.Voltage(string objectIdOrName, string pin) => AnswerStream.Number(Ask(new JsonObject { ["req"] = "volt", ["obj"] = objectIdOrName, ["pin"] = pin })["v"]);
 
-            double ICircuitAccess.Signal(string key) => (double)Ask(new JsonObject { ["req"] = "signal", ["key"] = key })["v"]!;
+            double ICircuitAccess.Signal(string key) => AnswerStream.Number(Ask(new JsonObject { ["req"] = "signal", ["key"] = key })["v"]);
 
             /// <summary>A circuit's devices stay in the host: none here.</summary>
             IReadOnlyList<AnalogDevice> ICircuitAccess.Devices(string objectIdOrName, string? innerRefDes) => Array.Empty<AnalogDevice>();
 
             private JsonObject Ask(JsonObject request)
             {
-                Send(_out, request);
-                string line = _in.ReadLine() ?? throw new IOException("the host has gone");
-                return JsonNode.Parse(line)!.AsObject();
+                HandOver(request);
+                return _host.Ask(request);
             }
 
-            internal void Do(JsonObject command) => Commands.Add(command);
+            internal void Do(JsonObject command) => _commands.Add(command);
         }
 
+        /// <summary>A body as it was sent. What the script sets on it reads back as it would in the world (WorldSdkRuntime.SimBody), which refuses the same values.</summary>
         private sealed class RemoteBody : ISimBody
         {
             private readonly RemoteContext _ctx;
+            private readonly double _mass;
             private Vec3 _drag;
             private bool _kin;
 
@@ -564,14 +810,13 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 Name = (string)b["name"]!;
                 IsStatic = (bool)b["static"]!;
                 _kin = (bool)b["kin"]!;
-                Mass = (double)b["m"]!;
+                _mass = AnswerStream.Number(b["m"]);
                 Inertia = ScriptSandbox.P(b["I"]);
                 Position = ScriptSandbox.P(b["p"]);
-                var q = (JsonArray)b["q"]!;
-                Orientation = new Quat((double)q[0]!, (double)q[1]!, (double)q[2]!, (double)q[3]!);
+                Orientation = ScriptSandbox.Q(b["q"]);
                 Velocity = ScriptSandbox.P(b["v"]);
                 AngularVelocity = ScriptSandbox.P(b["w"]);
-                Volume = (double)b["vol"]!;
+                Volume = AnswerStream.Number(b["vol"]);
                 Material = (string?)b["mat"] ?? "";
                 _drag = ScriptSandbox.P(b["drag"]);
                 LastSdkForce = ScriptSandbox.P(b["sdk"]);
@@ -580,19 +825,21 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             public string Id { get; }
             public string Name { get; }
             public WorldObject? Object => null;
-            public bool IsStatic { get; }
+            public bool IsStatic { get; private set; }
 
             public bool IsKinematic
             {
                 get => _kin;
                 set
                 {
+                    if (IsStatic && !_kin) return;   // fixed in the world
                     _kin = value;
+                    IsStatic = value;
                     _ctx.Do(new JsonObject { ["b"] = Id, ["k"] = "kin", ["x"] = value });
                 }
             }
 
-            public double Mass { get; }
+            public double Mass => IsStatic ? double.PositiveInfinity : _mass;
             public Vec3 Inertia { get; }
             public Vec3 Position { get; private set; }
             public Quat Orientation { get; private set; }
@@ -606,7 +853,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 get => _drag;
                 set
                 {
-                    _drag = value;
+                    if (WorldSdkRuntime.Finite(value)) _drag = value;
                     _ctx.Do(new JsonObject { ["b"] = Id, ["k"] = "drag", ["v"] = ScriptSandbox.V(value) });
                 }
             }
@@ -622,15 +869,16 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
 
             public void Teleport(Vec3 position, Quat orientation)
             {
-                Position = position;
-                Orientation = orientation;
-                _ctx.Do(new JsonObject { ["b"] = Id, ["k"] = "tp", ["p"] = ScriptSandbox.V(position), ["q"] = new JsonArray(orientation.W, orientation.X, orientation.Y, orientation.Z) });
+                if (WorldSdkRuntime.Finite(position)) Position = position;
+                if (WorldSdkRuntime.Finite(orientation)) Orientation = orientation.Normalized();
+                _ctx.Do(new JsonObject { ["b"] = Id, ["k"] = "tp", ["p"] = ScriptSandbox.V(position), ["q"] = ScriptSandbox.V(orientation) });
             }
 
             public void SetVelocity(Vec3 linear, Vec3 angular)
             {
-                Velocity = linear;
-                AngularVelocity = angular;
+                if (IsStatic && !_kin) return;
+                if (WorldSdkRuntime.Finite(linear)) Velocity = linear;
+                if (WorldSdkRuntime.Finite(angular)) AngularVelocity = angular;
                 _ctx.Do(new JsonObject { ["b"] = Id, ["k"] = "sv", ["v"] = ScriptSandbox.V(linear), ["w"] = ScriptSandbox.V(angular) });
             }
         }
@@ -646,28 +894,29 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 _ctx = ctx;
                 Id = (string)j["id"]!;
                 Kind = (JointKind)(int)j["kind"]!;
-                Angle = (double)j["a"]!;
-                Speed = (double)j["s"]!;
+                Angle = AnswerStream.Number(j["a"]);
+                Speed = AnswerStream.Number(j["s"]);
                 Broken = (bool)j["broken"]!;
                 Axis = ScriptSandbox.P(j["axis"]);
                 Anchor = ScriptSandbox.P(j["anchor"]);
-                _mt = (double)j["mt"]!;
+                _mt = AnswerStream.Number(j["mt"]);
                 _drive = (JointDrive)(int)j["drive"]!;
-                _ta = (double)j["ta"]!;
-                _ts = (double)j["ts"]!;
-                _st = (double)j["st"]!;
-                _dm = (double)j["dm"]!;
-                _mx = (double?)j["mx"] ?? double.PositiveInfinity;
+                _ta = AnswerStream.Number(j["ta"]);
+                _ts = AnswerStream.Number(j["ts"]);
+                _st = AnswerStream.Number(j["st"]);
+                _dm = AnswerStream.Number(j["dm"]);
+                _mx = AnswerStream.Number(j["mx"]);
                 ReactionForce = ScriptSandbox.P(j["rf"]);
                 ReactionTorque = ScriptSandbox.P(j["rt"]);
                 Parent = j["parent"] is JsonValue pv ? ctx.Body((string)pv!) : null;
                 Child = ctx.Body((string)j["child"]!)!;
             }
 
-            private double Set(string k, double v)
+            private void Set(ref double field, string k, double v)
             {
-                _ctx.Do(new JsonObject { ["j"] = Id, ["k"] = k, ["x"] = ScriptSandbox.Num(v) });
-                return v;
+                if (WorldSdkRuntime.Finite(v) || k == "mx" && double.IsPositiveInfinity(v)) field = v;
+                else if (k == "mt") field = 0;
+                _ctx.Do(new JsonObject { ["j"] = Id, ["k"] = k, ["x"] = AnswerStream.Said(v) });
             }
 
             public string Id { get; }
@@ -677,7 +926,7 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             public bool Broken { get; }
             public Vec3 Axis { get; }
             public Vec3 Anchor { get; }
-            public double MotorTorque { get => _mt; set => _mt = Set("mt", value); }
+            public double MotorTorque { get => _mt; set => Set(ref _mt, "mt", value); }
 
             public JointDrive Drive
             {
@@ -685,15 +934,15 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
                 set
                 {
                     _drive = value;
-                    Set("drive", (int)value);
+                    _ctx.Do(new JsonObject { ["j"] = Id, ["k"] = "drive", ["x"] = (int)value });
                 }
             }
 
-            public double TargetAngle { get => _ta; set => _ta = Set("ta", value); }
-            public double TargetSpeed { get => _ts; set => _ts = Set("ts", value); }
-            public double Stiffness { get => _st; set => _st = Set("st", value); }
-            public double Damping { get => _dm; set => _dm = Set("dm", value); }
-            public double MaxTorque { get => _mx; set => _mx = Set("mx", value); }
+            public double TargetAngle { get => _ta; set => Set(ref _ta, "ta", value); }
+            public double TargetSpeed { get => _ts; set => Set(ref _ts, "ts", value); }
+            public double Stiffness { get => _st; set => Set(ref _st, "st", value); }
+            public double Damping { get => _dm; set => Set(ref _dm, "dm", value); }
+            public double MaxTorque { get => _mx; set => Set(ref _mx, "mx", value); }
             public Vec3 ReactionForce { get; }
             public Vec3 ReactionTorque { get; }
             public ISimBody? Parent { get; }

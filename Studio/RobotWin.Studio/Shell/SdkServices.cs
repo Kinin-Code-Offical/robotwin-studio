@@ -142,8 +142,11 @@ namespace RobotWin.Studio.Shell
             Changed?.Invoke(null, EventArgs.Empty);
         }
 
+        /// <summary>[betik-ayri] The open file's scripts may run in the app's own process (CodeTrust): else nothing of them runs here, not even to list their parameters.</summary>
+        private static bool Trusted => !CodeTrust.IsolateScripts(Workspace.Current.FilePath);
+
         private static string Key(WorldDocument world) =>
-            string.Join("\u0001", world.Sdk.Scripts.Where(s => s.Enabled).Select(s => s.Name + "\u0002" + s.Source));
+            (Trusted ? "trusted" : "apart") + "\u0001" + string.Join("\u0001", world.Sdk.Scripts.Where(s => s.Enabled).Select(s => s.Name + "\u0002" + s.Source));
 
         /// <summary>True when the loaded script assembly matches the world's enabled scripts.</summary>
         public static bool ScriptsUpToDate(WorldDocument world)
@@ -161,7 +164,8 @@ namespace RobotWin.Studio.Shell
             LastScriptBuild = result;
             if (result.Success && result.AssemblyPath != null)
             {
-                var loaded = Host.LoadScripts(result.AssemblyPath);
+                var loaded = Host.LoadScripts(result.AssemblyPath, Trusted);
+                if (loaded.Note != null) result.Diagnostics.Add(new ScriptDiagnostic { Message = loaded.Note });
                 if (loaded.Error != null)
                 {
                     result.Diagnostics.Add(new ScriptDiagnostic { Message = loaded.Error, IsError = true });

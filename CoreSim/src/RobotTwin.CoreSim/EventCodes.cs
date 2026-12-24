@@ -36,6 +36,7 @@ namespace RobotTwin.CoreSim
 
         /// <summary>[e-ayri-surec] A world's C# scripts were to run in their own process, which could not be had: they do not run.</summary>
         public const string ScriptIsolationFailed = "script_isolation_failed";
+        public const string ScriptValueRefused = "script_value_refused";
         public const string BoltLoose = "bolt_loose";
         public const string ClothTorn = "cloth_torn";
         public const string PropellerCavitating = "propeller_cavitating";
@@ -259,6 +260,7 @@ namespace RobotTwin.CoreSim
             [BoltSeparating] = "The pull along a screwed joint's screws passed what their preload holds closed, n·F_V/(1 − Φ): the joint opens and the screws carry the whole load; the value is the pull in N.",
             [FlexFatigue] = "A flexible body's fibre reached its fatigue life: its stress counted by rainflow as the body moved, each cycle on the material's S-N line (Goodman for a pulling mean), Miner's sum one; the value is the sum.",
             [GearToothFatigue] = "A gear's tooth cracked at its root by bending fatigue (Lewis's root stress on the material's S-N line, Miner's sum reached one); the value is the gear's revolutions.",
+            [ScriptValueRefused] = "A script, plugin or behaviour gave the world a value that is not a number (NaN, infinite): a force, a velocity, a joint's setting. It was not applied; told once for each script and kind of value.",
             [ScriptIsolationFailed] = "A world's C# scripts were to run in a protected process of their own, which could not be started, so they do not run; the message says why.",
             [BearingOverloaded] = "A rolling bearing carried a static load over its static rating C0 (ISO 76): its raceways dent; the value is the load in N.",
             [IgniterFired] = "A motor's igniter fired.",

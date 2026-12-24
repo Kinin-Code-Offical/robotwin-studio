@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Automation
             Options.Stage?.Invoke("yazılım");
             try
             {
-                using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts))   // [e-ayri-surec]
+                using (RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolationScope(Options.IsolateScripts ?? RobotTwin.CoreSim.Sdk.WorldSdkRuntime.IsolatesHere))   // [e-ayri-surec]
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.HoldGround();   // [zemin-kosunun]
