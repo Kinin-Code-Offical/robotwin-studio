@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "light", "light.angle", "light.inner", "light.k", "light.lm", "light.lux", "light.range",
             "liquid", "liquid.empty", "liquid.flow", "liquid.flow.dir", "liquid.flow.max", "liquid.iterations", "liquid.spacing",
             "locked", "loop", "magnet", "nozzle", "nozzle.axis", "nozzle.exit", "open.at", "opening", "opening_w",
-            "parachute", "parachute.cd", "parachute.deploy", "plate", "plugged", "points", "power", "pressure", "program",
+            "parachute", "parachute.cd", "parachute.deploy", "plate", "plugged", "points", "power", "pressure", "program", "prop",
             "q0", "range", "rb.angdamping", "rb.com", "rb.damping", "rb.inertia", "rb.inertia.products", "rb.interp", "rb.kinematic", "rb.kinspin",
             "rb.kinvel", "rb.lockpos", "rb.lockrot", "reflectance", "resistance", "rod", "running", "safety_restart",
             "screwed", "seed", "shell", "source", "speed", "ssid", "stopper", "stroke", "surface", "sweep", "symmetric",
@@ -147,6 +147,7 @@ namespace RobotTwin.CoreSim.Sandbox
             [WorldConstraints.AimAxisKey] = Directions,
             [WorldPhysics.InterpolationKey] = new[] { "none", "interpolate", "extrapolate" },
             ["cloth.pin"] = new[] { "edge" },
+            [Mechanics.TerrainProps.Key] = Mechanics.TerrainProps.All.Select(p => p.Id).ToList(),
         };
 
         private static IReadOnlyList<string> Directions => new[] { "+x", "-x", "+y", "-y", "+z", "-z", "x", "y", "z" };

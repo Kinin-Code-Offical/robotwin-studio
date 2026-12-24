@@ -46,7 +46,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Voltage { get; protected set; }
         public double Current { get; protected set; }
         public double Power { get; protected set; }
-        public double EffectiveResistance => _effective;
+        /// <summary>The resistance the circuit sees now, in ohms.</summary>
+        public virtual double EffectiveResistance => _effective;
 
         public override void Setup(AnalogCircuit circuit)
         {

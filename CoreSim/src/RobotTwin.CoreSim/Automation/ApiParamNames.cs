@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Automation
             "length_scale", "power_exponent", "pressure_hpa", "reference_height", "roughness", "strength", "targets", "updraft", "vertical_ratio", "wind_direction_deg", "wind_speed", "wind_up",
             "bearing", "bore_mm", "break_force", "break_torque", "collide", "factor", "follows", "friction", "lower", "max_force", "motor", "rest", "slide", "slide_drive", "slide_limit",   // [eklem-api]
             "spring", "swing_axis", "swing_deg", "tightening_torque", "turn", "turn_drive", "upper",
+            "infill", "soldered_a", "soldered_b",   // [nesne-api]
             "attempts",   // [b52-rota-en-iyi] pcb.edit route
             "display", "rows",   // [ekran-besleme] display.read
             "results", "subject",   // [hf-guvenilirlik] analysis.trust, validation.list

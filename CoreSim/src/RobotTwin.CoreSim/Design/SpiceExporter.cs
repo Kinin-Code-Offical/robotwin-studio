@@ -143,10 +143,6 @@ namespace RobotTwin.CoreSim.Design
             {
                 switch (device)
                 {
-                    case HeatedWire wire:
-                        Line(Element('R', device), Node(wire.A), Node(wire.B), F(wire.ResistanceNow));
-                        break;
-
                     case Coil coil:
                     {
                         string mid = Internal(device, "dcr");

@@ -2081,6 +2081,22 @@ namespace RobotTwin.CoreSim.Automation
             };
         }
 
+        /// <summary>[nesne-api] A layer's name, or its number where it has none.</summary>
+        private JsonNode LayerName(int layer) =>
+            World.LayerNames is { } names && layer < names.Count && !string.IsNullOrWhiteSpace(names[layer]) ? JsonValue.Create(names[layer])! : JsonValue.Create(layer)!;
+
+        /// <summary>The layers in use or named, and those their parts pass through; null when every part is in the one everything touches.</summary>
+        private JsonArray? DescribeLayers()
+        {
+            var used = WorldLayers.Used(World).Where(l => l > 0 || Enumerable.Range(0, WorldLayers.Count).Any(k => !WorldLayers.Collide(World, 0, k))).ToList();
+            if (used.Count == 0) return null;
+            return new JsonArray(used.Select(l => (JsonNode)new JsonObject
+            {
+                ["layer"] = l, ["name"] = l == 0 ? null : LayerName(l) is var n && n.GetValueKind() == System.Text.Json.JsonValueKind.String ? n : null,
+                ["passes"] = new JsonArray(Enumerable.Range(0, WorldLayers.Count).Where(k => !WorldLayers.Collide(World, l, k)).Select(k => k == 0 ? JsonValue.Create(0)! : LayerName(k)).ToArray())
+            }).ToArray());
+        }
+
         public override JsonObject Describe()
         {
             var objects = new JsonArray();
@@ -2100,6 +2116,11 @@ namespace RobotTwin.CoreSim.Automation
                     ["color"] = o.Color,
                     ["failed"] = Failed.Contains(o.Id)
                 };
+                // [nesne-api] what world.edit's set takes back
+                if (o.Infill < 1 && MechatronicSystem.IsPrinted(o.Material) && o.Kind is WorldObjectKind.Body or WorldObjectKind.Model) j["infill"] = J.N(o.Infill);
+                if (WorldLayers.LayerOf(o) is > 0 and var layer) j["layer"] = LayerName(layer);
+                if (o.Parameters.Any(p => p.Key != WorldLayers.LayerKey))
+                    j["params"] = new JsonObject(o.Parameters.Where(p => p.Key != WorldLayers.LayerKey).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
                 if (o.Kind == WorldObjectKind.Body)
                 {
                     j["shape"] = o.Shape;
@@ -2165,7 +2186,11 @@ namespace RobotTwin.CoreSim.Automation
             var cables = new JsonArray();
             foreach (var c in World.Cables)
             {
-                var listed = new JsonObject { ["id"] = c.Id, ["name"] = c.Name, ["a"] = c.A.ToString(), ["b"] = c.B.ToString(), ["awg"] = J.N(c.Awg) };
+                var listed = new JsonObject { ["id"] = c.Id, ["name"] = c.Name, ["a"] = c.A.ToString(), ["b"] = c.B.ToString(), ["awg"] = J.N(c.Awg), ["color"] = c.Color };
+                if (c.Length > 0) listed["length"] = J.N(c.Length);
+                if (c.Tied) listed["tied"] = true;
+                if (c.SolderedA) listed["soldered_a"] = true;
+                if (c.SolderedB) listed["soldered_b"] = true;
                 if (c.ElectricalOnly) listed["electrical_only"] = true;   // [yalniz-elektrik]
                 cables.Add(listed);
             }
@@ -2199,6 +2224,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["joints"] = joints,
                 ["couplings"] = couplings,
                 ["cables"] = cables,
+                ["layers"] = DescribeLayers(),
                 ["mechanism"] = Mechanism == null ? null : new JsonObject { ["joints"] = Mechanism.Joints, ["couplings"] = Mechanism.Couplings, ["problems"] = Mechanism.Problems.Count },   // [drive]
                 ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray()),
                 ["actuators"] = ListActuators(),

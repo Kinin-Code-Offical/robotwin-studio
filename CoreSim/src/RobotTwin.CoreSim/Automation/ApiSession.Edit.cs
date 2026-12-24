@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|disconnect|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -339,13 +339,16 @@ namespace RobotTwin.CoreSim.Automation
                     var a = End(doc, J.ReqStr(op, "a"), "a");
                     var b = End(doc, J.ReqStr(op, "b"), "b");
                     if (a.ObjectId == b.ObjectId && string.Equals(a.Pin, b.Pin, StringComparison.OrdinalIgnoreCase)) throw ApiException.BadParam("b", "a cable needs two different pins");
-                    double awg = J.Num(op, "awg", 10, 40) ?? 24;
-                    var c = doc.Connect(a, b, awg, J.Str(op, "color"));
-                    if (J.Num(op, "length", 0.005, 100) is { } length) c.Length = length;
-                    c.Tied = J.Bool(op, "tied", false);
-                    c.ElectricalOnly = J.Bool(op, "electrical_only", false);   // [yalniz-elektrik]
+                    var c = doc.Connect(a, b);
+                    if (J.Str(op, "name") is { Length: > 0 } named) c.Name = named;
+                    CableMake(c, op);
                     return c.Id;
                 }
+
+                case "cable":
+                    return EditCable(doc, op);   // [nesne-api]
+                case "layers":
+                    return EditLayers(doc, op);
 
                 case "add_rope":
                 {
@@ -399,9 +402,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 case "disconnect":
                 {
-                    string key = J.ReqStr(op, "cable");
-                    var c = doc.Cables.FirstOrDefault(x => x.Id == key) ?? doc.Cables.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))
-                        ?? throw ApiException.Missing("cable", key);
+                    var c = CableNamed(doc, op);
                     doc.Cables.Remove(c);
                     return c.Id;
                 }
@@ -415,8 +416,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "unjoin":
                 {
                     var joint = JointNamed(doc, J.ReqStr(op, "joint"), "joint");
-                    doc.Joints.Remove(joint);
-                    doc.PruneCouplings();   // the gear or belt on it goes with it, and what followed it is let go
+                    TakeOut(doc, joint);   // the gear or belt on it goes with it, and what followed it is let go
                     return joint.Id;
                 }
 
@@ -759,15 +759,17 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[api-fields] The fields each edit reads; any other is refused (a typo was quietly left out).</summary>
         private static readonly Dictionary<string, string[]> EditFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
-            ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "color", "layer", "position", "rpy_deg", "params" },
+            ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "infill", "color", "layer", "position", "rpy_deg", "params" },
             ["add_light"] = new[] { "op", "kind", "name", "position", "rpy_deg", "lumens", "lux", "kelvin", "range_m", "angle_deg", "inner_pct" },   // [isik]
-            ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "infill", "color", "layer", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
-            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "position", "rpy_deg", "params" },
+            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "size", "infill", "color", "layer", "position", "rpy_deg", "params" },
             ["remove"] = new[] { "op", "id" },
-            ["connect"] = new[] { "op", "a", "b", "awg", "color", "length", "tied", "electrical_only" },
+            ["connect"] = new[] { "op", "a", "b", "name" }.Concat(CableFields).ToArray(),
+            ["cable"] = new[] { "op", "cable", "name" }.Concat(CableFields).ToArray(),   // [nesne-api]
+            ["layers"] = new[] { "op", "a", "b", "collide" },
             ["disconnect"] = new[] { "op", "cable" },
             ["add_rope"] = new[] { "op", "name", "a", "b", "wraps", "length", "diameter", "modulus" },   // [dr-ip-makara]
             ["remove_rope"] = new[] { "op", "rope" },
@@ -908,11 +910,13 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Get(op, "fixed") is { }) o.IsStatic = J.Bool(op, "fixed", false);
             if (J.Num(op, "mass_g", 0, 1e9) is { } grams) o.MassKg = grams > 0 ? grams / 1000 : null;
             if (MaterialOf(op, doc: doc) is { } material && o.Kind == WorldObjectKind.Body) o.Material = material;
+            Make(doc, o, op);   // [nesne-api]
             if (J.Get(op, "position") is { } || J.Get(op, "rpy_deg") is { }) o.Pose = Pose(op, o.Pose.Clone());
             if (J.Get(op, "params") is { } raw)
             {
                 if (!(raw is JsonObject ps)) throw ApiException.BadParam("params", "expected {name: value}");
                 var def = o.PartId != null ? _host.Library.Find(o.PartId) : null;
+                var held = new Dictionary<string, string>(o.Parameters);   // [nesne-api] a value it already has is not looked at again
                 if (def != null)
                     ApiException.TypoInParams(ps, def.Id, def.Parameters.Select(x => x.Key).ToList());   // [api-fields]
                 foreach (var kv in ps)
@@ -932,7 +936,7 @@ namespace RobotTwin.CoreSim.Automation
                 // [api-parametre] each as the physics will read it, all of them set and the yes and no first (a vessel's water is litres, open water's a name)
                 if (o.PartId == null)
                     foreach (var kv in ps.OrderBy(x => BodyParameters.IsFlag(x.Key) ? 0 : 1))
-                        if (o.Parameters.TryGetValue(kv.Key, out var set)) CheckBodyParameter(o, kv.Key, set);
+                        if (o.Parameters.TryGetValue(kv.Key, out var set) && !(held.TryGetValue(kv.Key, out var had) && had == set)) CheckBodyParameter(o, kv.Key, set);
             }
         }
 

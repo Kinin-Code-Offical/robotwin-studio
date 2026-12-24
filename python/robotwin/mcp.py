@@ -211,8 +211,9 @@ TOOLS: List[Tool] = [
          "Edits the loaded world, all of the edits or none, then starts it again from its beginning. Start from the empty "
          "workshop (load_world example=empty) to build one. Each op: add_part {part, name?, position? [x,y,z] m, rpy_deg?, "
          "fixed?, params?}; add_body {shape: box|plate|cylinder|sphere|wheel, size [x,y,z] m, material?, ...}; move {id, "
-         "position?, rpy_deg?}; set {id, name?, fixed?, mass_g?, params?}; remove {id}; connect {a: 'object:pin', b: "
-         "'object:pin', awg?}; disconnect {cable}; join {a, b, kind?: fixed|hinge|slider|character|configurable, axis?, anchor?} "
+         "position?, rpy_deg?}; set {id, name?, fixed?, mass_g?, material?, size?, infill?, color?, layer?, params?}; remove {id}; "
+         "connect {a: 'object:pin', b: 'object:pin', awg?, length?, color?, soldered_a?, soldered_b?}; cable {cable, ...} changes "
+         "one; disconnect {cable}; layers {a, b, collide}; join {a, b, kind?: fixed|hinge|slider|character|configurable, axis?, anchor?} "
          "and joint {joint, ...} with lower, upper, break_force, motor {mode, target, max_force}, spring, bearing, follows; "
          "unjoin {joint}; couple; air {wind_speed, wind_direction_deg, ...}; field; behavior {id, type, params}; script "
          "{name, source}. api_call method \"methods\" tells each op's fields. Returns the ids made and the world's description.",

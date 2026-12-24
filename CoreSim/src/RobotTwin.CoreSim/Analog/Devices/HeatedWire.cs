@@ -216,8 +216,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double OuterDiameter => Diameter + (Insulation > 0 && _insulation < 3 ? 2 * Insulation : 0);
 
-        /// <summary>[spice-aygit] The resistance the circuit sees this step (Ω).</summary>
-        internal double ResistanceNow => _r;
+        /// <summary>[spice-aygit] [tel-direnci] The resistance the circuit sees this step (Ω): its conductor's as warm as it is, and what is in series with it.</summary>
+        public override double EffectiveResistance => _r > 0 ? _r : Math.Max(MinResistance, Resistance);
 
         private double ConductorResistance(double tempC) => Material.ResistivityAt(tempC) * Length / Area;
 
