@@ -1624,6 +1624,16 @@ namespace RobotWin.Studio
                     double drag = clock.Elapsed.TotalMilliseconds - from;
                     Simulation.SimThread.TurnsCamera = camera;
 
+                    // the drag that ends between two of a move's events: what follows from a free one is held, and given back
+                    System.Windows.Input.NotifyInputEventHandler end = (_, _) => Simulation.SimThread.TurnsCamera = () => false;
+                    System.Windows.Input.InputManager.Current.PostNotifyInput += end;
+                    Simulation.SimThread.TurnsCamera = () => true;
+                    System.Windows.Input.InputManager.Current.ProcessInput(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount)
+                    { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseMoveEvent });
+                    System.Windows.Input.InputManager.Current.PostNotifyInput -= end;
+                    Simulation.SimThread.TurnsCamera = camera;
+                    bool kept = System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
+
                     int read = 0, inStep = 0, without = 0;
                     void Read()
                     {
@@ -1656,8 +1666,8 @@ namespace RobotWin.Studio
                     }
 
                     // (a busy computer may put this thread off for tens of ms; a step is 400)
-                    bool stepOk = !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
-                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
+                    bool stepOk = !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
+                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
                     if (!stepOk) failures++;
                 }
                 finally

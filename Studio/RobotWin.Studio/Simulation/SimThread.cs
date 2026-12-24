@@ -145,6 +145,9 @@ namespace RobotWin.Studio.Simulation
                     return;
                 }
 
+                // (an input that follows from another carries what was said of that one: a button let go, of the free report it came in)
+                if (e.StagingItem.GetData(CameraMove) != null) e.StagingItem.SetData(CameraMove, null);
+
                 if (_profiling && _operations + _inputs == 0) _holder = "girdi";
                 Busy(ref _inputs, +1);
             };
