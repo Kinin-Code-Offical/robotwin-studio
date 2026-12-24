@@ -324,6 +324,24 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(first, Digest(true));
         }
 
+        /// <summary>
+        /// [buhar-bekle] The air over a boiling pot is solved beside the step: a checkpoint taken the moment the step has ended waits
+        /// for it, and holds the state itself.
+        /// </summary>
+        [Fact]
+        public void TheAirStillBeingSolvedIsWaitedFor()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"buhar-kapak\",\"world\":true,\"seed\":3,\"clock\":1700000000}");
+            for (int k = 0; k < 12; k++)
+            {
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":1}");
+                var kept = Ok(s, "sim.checkpoint", "{\"name\":\"k\"}");
+                Assert.False((bool)kept["replayed"]!, "after step " + (k + 1) + ": " + (string?)kept["replay_reason"]);
+                Assert.Equal((string)kept["hash"]!, (string)Ok(s, "sim.checkpoint", "{\"name\":\"again\"}")["hash"]!);
+            }
+        }
+
         /// <summary>A film goes on over a restore and a new episode, and is no part of the run's state.</summary>
         [Theory]
         [InlineData(false)]

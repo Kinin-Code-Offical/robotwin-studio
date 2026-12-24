@@ -61,16 +61,20 @@ namespace RobotTwin.CoreSim.Automation
             public long Bytes;
         }
 
-        private RunState Live() => new RunState
+        private RunState Live()
         {
-            Runner = Runner,
-            Session = new SessionPart
+            (Runner as WorldRunner)?.Physics?.WaitSteam();   // [buhar-bekle] read while it is written, a state is neither the one before nor the one after
+            return new RunState
             {
-                Journal = _journal, Undo = _undo, Redo = _redo, Pending = _pendingActions, Latency = _actionLatency, NoiseBase = _noiseBase,
-                PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams, Inputs = _inputs,
-                Twin = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twin : null, TwinPump = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twinPump : null,
-            },
-        };
+                Runner = Runner,
+                Session = new SessionPart
+                {
+                    Journal = _journal, Undo = _undo, Redo = _redo, Pending = _pendingActions, Latency = _actionLatency, NoiseBase = _noiseBase,
+                    PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams, Inputs = _inputs,
+                    Twin = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twin : null, TwinPump = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twinPump : null,
+                },
+            };
+        }
 
         /// <summary>The run's state now, its parts by name (for tests that compare two sessions).</summary>
         internal List<(string Part, object? Value)> StateParts() => PartsOf(Live());

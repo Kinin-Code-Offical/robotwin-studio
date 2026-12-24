@@ -900,6 +900,12 @@ namespace RobotTwin.CoreSim.Sandbox
             _steamBeside += (System.Diagnostics.Stopwatch.GetTimestamp() - began) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
+        /// <summary>[buhar-bekle] Waits for the air still being solved beside the step: for whoever reads the run's whole state now.</summary>
+        internal void WaitSteam()
+        {
+            foreach (var air in _steam) air.Join();
+        }
+
         /// <summary>[buhar-hava] How often the air had to be started afresh because its numbers were lost: never, if all is well.</summary>
         internal int SteamRestarts { get; private set; }
 
