@@ -16,6 +16,28 @@ namespace RobotTwin.CoreSim.Tests
 
         public LiquidSpeedTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>
+        /// [tasan-sira] The pushes of walls a particle has no slot for are summed in an order of their own: whichever thread brought them first, the sum is the same
+        /// to the last bit, for two pushes of one body on one particle too.
+        /// </summary>
+        [Fact]
+        public void SpilledPushesAddUpTheSameWhicheverCameFirst()
+        {
+            var r = new Random(5);
+            var pushes = new List<(int Particle, int Body, Vec3 Push)>();
+            for (int i = 0; i < 60; i++) pushes.Add((r.Next(12), r.Next(2), new Vec3(r.NextDouble() - 0.5, r.NextDouble() - 0.5, r.NextDouble() - 0.5)));
+            Vec3 Sum(List<(int Particle, int Body, Vec3 Push)> of)
+            {
+                of.Sort(LiquidBody.InTurn);
+                var sum = Vec3.Zero;
+                foreach (var x in of) sum += x.Push;
+                return sum;
+            }
+
+            var first = Sum(new List<(int, int, Vec3)>(pushes));
+            for (int k = 0; k < 40; k++) Assert.Equal(first, Sum(pushes.OrderBy(_ => r.Next()).ToList()));
+        }
+
         /// <summary>A column of water let go on the ground beside a wall, with a render's tolerance: it falls, spreads and splashes up the wall.</summary>
         private static LiquidBody Dam(int cores, int steps, double step = 1e-3)
         {

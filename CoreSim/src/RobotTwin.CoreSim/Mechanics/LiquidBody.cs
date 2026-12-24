@@ -2251,6 +2251,19 @@ namespace RobotTwin.CoreSim.Mechanics
         // slots for two, and the third's push was given to neither the body nor the books
         private readonly List<(int Particle, int Body, Vec3 Push)> _spilled = new List<(int, int, Vec3)>();
 
+        /// <summary>
+        /// The order the spilled pushes are summed in. One body can push a particle twice in a step, in a round and after the last: those two by the pushes themselves,
+        /// or their order, and the sum's last bit, would be the threads'.
+        /// </summary>
+        internal static int InTurn((int Particle, int Body, Vec3 Push) a, (int Particle, int Body, Vec3 Push) b)
+        {
+            int by = a.Particle.CompareTo(b.Particle);
+            if (by == 0) by = a.Body.CompareTo(b.Body);
+            if (by == 0) by = a.Push.X.CompareTo(b.Push.X);
+            if (by == 0) by = a.Push.Y.CompareTo(b.Push.Y);
+            return by == 0 ? a.Push.Z.CompareTo(b.Push.Z) : by;
+        }
+
         private void Spill(int i, int b, Vec3 push)
         {
             if (push.LengthSquared == 0) return;
@@ -2377,7 +2390,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             // [sivi-kose-itis] in the particles' order, however the threads came by them
-            if (_spilled.Count > 1) _spilled.Sort((a, b) => a.Particle != b.Particle ? a.Particle.CompareTo(b.Particle) : a.Body.CompareTo(b.Body));
+            if (_spilled.Count > 1) _spilled.Sort(InTurn);
             foreach (var (i, b, push) in _spilled)
             {
                 if (b < 0 || only >= 0 && _of[i] != only) continue;
