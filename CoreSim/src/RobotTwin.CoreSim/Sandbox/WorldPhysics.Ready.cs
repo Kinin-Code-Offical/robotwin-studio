@@ -124,27 +124,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 pm.Motor?.Motor?.Reset();
             }
 
-            // A rotor stands for the motor's own spinning parts: it is part of the motor's catalogue mass.
+            // What turns with a propeller is light, a fifth of the motor at most; the rest of the motor's mass stays in its housing.
             var done = new HashSet<Item>();
             foreach (var j in world.Joints)
             {
                 if (j.ObjectB == null || string.IsNullOrEmpty(j.PortB)) continue;
                 var spec = ReadyParts.Of(world.Find(j.ObjectA));
-                if (spec == null || !spec.MountsOnShaft || !_items.TryGetValue(j.ObjectB, out var parent)) continue;
+                if (spec?.Kind != ReadyPartKind.Propeller || !_items.TryGetValue(j.ObjectB, out var parent)) continue;
                 if (parent.Rotor == null || parent.PortName != j.PortB || !done.Add(parent)) continue;
                 var rotor = parent.Rotor;
-                if (spec.Kind == ReadyPartKind.Propeller)
-                {
-                    double light = Math.Max(0.0006, Math.Min(rotor.Mass, 0.2 * parent.Body.Mass));
-                    if (light < rotor.Mass) rotor.SetMassProperties(MassProperties.Cylinder(light, 0.006, 0.006));
-                }
-
-                if (parent.Body.Mass > 2.5 * rotor.Mass && !parent.Body.IsStatic)
-                {
-                    double k = Math.Max(0.3, Math.Min(1, (parent.Body.Mass - rotor.Mass) / parent.Body.Mass));
-                    parent.Body.Mass *= k;
-                    parent.Body.Inertia = parent.Body.Inertia * k;
-                }
+                double light = Math.Max(0.0006, Math.Min(rotor.Mass, 0.2 * (parent.Body.Mass + rotor.Mass))), back = rotor.Mass - light;
+                if (back <= 0) continue;
+                rotor.SetMassProperties(MassProperties.Cylinder(light, 0.006, 0.006));
+                if (parent.Body.IsStatic) continue;
+                double k = (parent.Body.Mass + back) / parent.Body.Mass;
+                parent.Body.Mass *= k;
+                parent.Body.Inertia = parent.Body.Inertia * k;
             }
         }
 

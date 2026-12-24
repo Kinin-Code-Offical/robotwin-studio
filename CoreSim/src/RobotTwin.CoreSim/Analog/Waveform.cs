@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Analog
 {
@@ -140,6 +141,9 @@ namespace RobotTwin.CoreSim.Analog
                 _values[i] = points[i].Value;
             }
         }
+
+        /// <summary>[spice-aygit] Its corners.</summary>
+        internal IEnumerable<(double Time, double Value)> Points => Enumerable.Range(0, _times.Length).Select(i => (_times[i], _values[i]));
 
         public override double Value(double time)
         {

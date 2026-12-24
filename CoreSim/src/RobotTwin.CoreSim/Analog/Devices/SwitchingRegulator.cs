@@ -29,7 +29,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _req, _veq;
         private bool _trap;
         private double _integral;
-        private double _u;           // the switch node's average (output side), as last solved
         private double _vin, _vout;
         private int _mode;           // 0 regulating, 1 out of duty (dropout), -1 freewheeling, 2 off (no current)
         private bool _limit;         // the current limit holds the reference
@@ -37,6 +36,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _onAt = double.NaN;
         private double _target;      // the soft-started reference
         private bool _hot;
+        private readonly OutputStage _dc = new OutputStage();   // [smps-dc] what the output does at an operating point
 
         public SwitchingRegulator(string id, ConverterTopology topology, int vin, int gnd, int vout) : base(id)
         {
@@ -120,8 +120,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            _i = _iPrev = _vlPrev = _integral = _u = _vin = _vout = 0;
+            _i = _iPrev = _vlPrev = _integral = _vin = _vout = 0;
             _mode = 2;
+            _dc.Mode = StageMode.Regulating;
+            _dc.LastCurrent = 0;
             _limit = false;
             _on = false;
             _hot = false;
@@ -168,8 +170,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (step.IsDc)
             {
                 _req = _veq = 0;
+                _dc.BeginStep();
+                return;
             }
-            else if (_trap)
+
+            if (_trap)
             {
                 _req = 2 * Inductance / step.Dt;
                 _veq = _req * _iPrev + _vlPrev;
@@ -216,9 +221,80 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _mode = mode;
         }
 
+        /// <summary>
+        /// [smps-dc] At an operating point the converter has run for long: its integral has taken the error away, so the output
+        /// is at its set point, or at what the duty cycle can make of the input, or at a boost's input less its diode, held to
+        /// between no current and the current limit. The input draws the balance's current at the voltages being solved for.
+        /// </summary>
+        private void StampSteady(StampContext ctx)
+        {
+            int k = BranchBase;
+            double vin = ctx.V(Vin, Gnd), vout = ctx.V(Vout, Gnd), i = ctx.Unknown(k);
+            var (_, gain, drop, r) = SteadyOutput(vin, i, out int region);
+            _dc.OutputResistance = r;
+            _dc.SourceLimit = region == -1 ? 1e6 : CurrentLimit;   // the switch's limit does not hold what passes by its diode
+            _dc.SinkLimit = Synchronous ? CurrentLimit : 0;
+            _dc.SetControl(0, Vin, gain);
+            _dc.SetControl(1, Gnd, 1 - gain);
+            double target = ctx.V(Gnd) + gain * vin - drop;
+            _dc.Reconcile(ctx, k, Vout, target);
+            _dc.Stamp(ctx, k, Gnd, Vout, target, 2);
+
+            _mode = _dc.Mode == StageMode.Off ? 2 : region;
+            double drawn = Balance(vin, vout, i, 0, out _);
+            const double dv = 1e-4, di = 1e-5;
+            double byVin = (Balance(vin + dv, vout, i, 0, out _) - drawn) / dv, byVout = (Balance(vin, vout + dv, i, 0, out _) - drawn) / dv,
+                byI = (Balance(vin, vout, i + di, 0, out _) - drawn) / di;
+            ctx.AddTransconductance(Vin, Gnd, Vin, Gnd, byVin);
+            ctx.AddTransconductance(Vin, Gnd, Vout, Gnd, byVout);
+            int rowIn = ctx.Row(Vin), rowGnd = ctx.Row(Gnd);
+            if (rowIn >= 0) ctx.AddMatrix(rowIn, k, byI);
+            if (rowGnd >= 0) ctx.AddMatrix(rowGnd, k, -byI);
+            ctx.AddCurrent(Vin, Gnd, drawn - byVin * vin - byVout * vout - byI * i);
+        }
+
+        /// <summary>[smps-dc] The steady output, V(out) = gain·V(in) − drop − r·i: 0 at its set point, 1 out of duty, −1 past the boost's diode.</summary>
+        private (double Volts, double Gain, double Drop, double R) SteadyOutput(double vin, double i, out int region)
+        {
+            const double Held = 1e-6;   // the loop's integral leaves no error; two of them side by side still have an answer
+            double gain = Topology == ConverterTopology.Buck ? MaxDuty : 1 / (1 - MaxDuty), drop = Topology == ConverterTopology.Buck ? SwitchDrop : 0;
+            double r = InductorResistance + SwitchResistance, diode = Synchronous ? 0 : DiodeDrop;
+            double most = _on ? gain * vin - drop - r * i : double.NegativeInfinity;
+            var best = (Volts: OutputVoltage - Held * i, Gain: 0.0, Drop: -OutputVoltage, R: Held);
+            region = 0;
+            if (most < best.Volts)
+            {
+                best = (most, gain, drop, r);
+                region = 1;
+            }
+
+            if (Topology == ConverterTopology.Boost && vin - diode - InductorResistance * i > best.Volts)
+            {
+                best = (vin - diode - InductorResistance * i, 1, diode, InductorResistance);
+                region = -1;
+            }
+
+            return best;
+        }
+
         public override void Stamp(StampContext ctx)
         {
             int k = BranchBase;
+            // [smps-dc] a stopped buck gives no current; a stopped boost still passes the input
+            if (ctx.IsDc && !IsFailed)
+            {
+                ctx.AddConductance(Vin, Gnd, 1e-6);
+                if (_on || Topology == ConverterTopology.Boost) StampSteady(ctx);
+                else
+                {
+                    _mode = 2;
+                    ctx.AddBranchCurrent(Gnd, Vout, k);
+                    ctx.AddMatrix(k, k, 1);
+                }
+
+                return;
+            }
+
             // The inductor current leaves the module's ground side and enters the output.
             ctx.AddBranchCurrent(Gnd, Vout, k);
             ctx.AddConductance(Vin, Gnd, 1e-6);
@@ -307,54 +383,76 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddCurrent(Vin, Gnd, InputCurrent);
         }
 
-        public override void Accept(AcceptContext ctx)
+        /// <summary>What it draws from its input (A): the output's power and its own losses over the input's voltage.</summary>
+        private double Balance(double vIn, double vOut, double i, double vInductor, out double losses)
         {
-            _vin = ctx.V(Vin, Gnd);
-            _vout = ctx.V(Vout, Gnd);
-            _i = ctx.Unknown(BranchBase);
-            if (ctx.IsDc)
-            {
-                _i = 0;
-                _vlPrev = 0;
-            }
-            else _vlPrev = _req > 0 ? _req * (_i - _iPrev) - (_trap ? _vlPrev : 0) : 0;   // the inductor's voltage over the step
-
-            _iPrev = _i;
-            // The switch node's average, from the inductor's equation: u = V(out) + R_L·i + L·di/dt.
-            _u = _vout + InductorResistance * _i + _vlPrev;
-            // The integral runs while regulating, and outside it only towards regulating again (conditional
-            // integration); a converter with a diode never asks for reverse current, so its integral does not go below
-            // zero. Without both, a boost whose soft-start begins under its diode-passed input winds down and never starts.
-            double error = _target - _vout;
-            bool integrate = _mode == 0 ? !_limit : (_mode == -1 && error > 0) || (_mode == 1 && error < 0) || (_mode == 2 && error > 0);
-            if (!ctx.IsDc && _on && integrate)
-                _integral = Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
-
-            // The duty cycle, for the losses; the input current from the power balance.
-            double vin = Math.Max(0.1, _vin);
+            double u = vOut + InductorResistance * i + vInductor;   // the switch node's average, from the inductor's equation: V(out) + R_L·i + L·di/dt
+            double vin = Math.Max(0.1, vIn);
             double vd = Synchronous ? 0 : DiodeDrop;
             double d, iSwitch, pLoss;
-            double iOut = Math.Max(0, _i);
+            double iOut = Math.Max(0, i);
             if (Topology == ConverterTopology.Buck)
             {
-                d = Math.Max(0, Math.Min(1, (_u + vd) / (vin + vd)));
+                d = Math.Max(0, Math.Min(1, (u + vd) / (vin + vd)));
                 iSwitch = iOut;
                 pLoss = d * iOut * iOut * SwitchResistance + d * SwitchDrop * iOut + (1 - d) * (Synchronous ? iOut * iOut * SwitchResistance : vd * iOut);
             }
             else
             {
-                d = Math.Max(0, Math.Min(MaxDuty, 1 - vin / Math.Max(vin, _u + vd)));
+                d = Math.Max(0, Math.Min(MaxDuty, 1 - vin / Math.Max(vin, u + vd)));
                 iSwitch = iOut / Math.Max(1 - MaxDuty, 1 - d);
                 pLoss = d * iSwitch * iSwitch * SwitchResistance + vd * iOut;
             }
 
-            double vSwitched = Topology == ConverterTopology.Buck ? vin : Math.Max(vin, _u);
+            double vSwitched = Topology == ConverterTopology.Buck ? vin : Math.Max(vin, u);
             double pSwitching = _on && _mode != 2 ? 0.5 * vSwitched * iSwitch * TransitionTime * Frequency : 0;
             double pQuiescent = _on ? vin * QuiescentCurrent : 0;
-            Losses = pLoss + pSwitching + pQuiescent;
-            double pOut = Math.Max(0, _u * _i);
-            InputCurrent = _mode == 2 ? (_on ? QuiescentCurrent : 0) : (pOut + pLoss + pSwitching) / vin + (_on ? QuiescentCurrent : 0);
-            if (Topology == ConverterTopology.Boost && !_on) InputCurrent = iOut;   // the diode passes it through
+            losses = pLoss + pSwitching + pQuiescent;
+            double pOut = Math.Max(0, u * i);
+            double drawn = _mode == 2 ? (_on ? QuiescentCurrent : 0) : (pOut + pLoss + pSwitching) / vin + (_on ? QuiescentCurrent : 0);
+            if (Topology == ConverterTopology.Boost && !_on) drawn = iOut;   // the diode passes it through
+            return drawn;
+        }
+
+        /// <summary>
+        /// [smps-dc] The operating point as the state the next step starts from: soft-start over, the integral at the current it
+        /// gives. Its lockout is looked at once the input is known, and another pass solves for what that changed.
+        /// </summary>
+        private void AcceptSteady(AcceptContext ctx)
+        {
+            bool on = !_hot && !IsFailed && (_on ? _vin > MinInput - UvloHysteresis : _vin > MinInput);
+            if (on != _on) ctx.RequestDiscontinuity();
+            _on = on;
+            _onAt = on ? ctx.Time - SoftStart : double.NaN;
+            _target = on ? OutputVoltage : 0;
+            if (IsFailed) return;
+            var (volts, _, _, _) = SteadyOutput(_vin, _i, out _);
+            if (_on || Topology == ConverterTopology.Boost)
+                if (_dc.Update(_i, _vout, volts + _dc.OutputResistance * _i)) ctx.RequestDiscontinuity();
+            _limit = _mode != 2 && _dc.Mode == StageMode.CurrentLimit;
+            _integral = _on ? Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _i)) : 0;
+        }
+
+        public override void Accept(AcceptContext ctx)
+        {
+            _vin = ctx.V(Vin, Gnd);
+            _vout = ctx.V(Vout, Gnd);
+            _i = ctx.Unknown(BranchBase);
+            if (ctx.IsDc) _vlPrev = 0;
+            else _vlPrev = _req > 0 ? _req * (_i - _iPrev) - (_trap ? _vlPrev : 0) : 0;   // the inductor's voltage over the step
+
+            _iPrev = _i;
+            // The integral runs while regulating, and outside it only towards regulating again (conditional
+            // integration); a converter with a diode never asks for reverse current, so its integral does not go below
+            // zero. Without both, a boost whose soft-start begins under its diode-passed input winds down and never starts.
+            if (ctx.IsDc) AcceptSteady(ctx);
+            double error = _target - _vout;
+            bool integrate = _mode == 0 ? !_limit : (_mode == -1 && error > 0) || (_mode == 1 && error < 0) || (_mode == 2 && error > 0);
+            if (!ctx.IsDc && _on && integrate)
+                _integral = Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
+
+            InputCurrent = Balance(_vin, _vout, _i, _vlPrev, out double losses);
+            Losses = losses;
 
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;

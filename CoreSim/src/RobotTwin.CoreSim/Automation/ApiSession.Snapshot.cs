@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Automation
             "sim.checkpoint", "sim.checkpoint_restore", "sim.checkpoint_diff", "sim.checkpoints", "sim.checkpoint_forget",
             "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run", "experiment.optimize", "project.diff",
             // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
-            "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.save", "circuit.run",
+            "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.export_spice", "circuit.save", "circuit.run",
         };
 
         private static bool Journaled(string method) => !Pure.Contains(method) && !method.StartsWith("analysis.", StringComparison.Ordinal);

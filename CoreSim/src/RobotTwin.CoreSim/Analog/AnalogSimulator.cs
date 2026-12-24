@@ -628,6 +628,9 @@ namespace RobotTwin.CoreSim.Analog
             }
         }
 
+        /// <summary>The last operating point's switches, relays and output stages agree with its voltages.</summary>
+        internal bool StatesSettled { get; private set; }
+
         /// <summary>Solves the DC operating point and loads it as the present state.</summary>
         public bool SolveOperatingPoint()
         {
@@ -636,16 +639,26 @@ namespace RobotTwin.CoreSim.Analog
 
             // Devices with discrete state (logic, relays) may change state once the
             // first solution is known; re-solve until the state is self-consistent.
+            // A device that takes a voltage from the last solution (what a module draws at its supply) is settled when the next
+            // solution is the same.
+            StatesSettled = false;
+            bool changed = false;
+            var before = new double[_nodeCount];
             for (int pass = 0; pass < 20; pass++)
             {
-                if (!SolveOperatingPointOnce()) return false;
-                bool changed = _accept.ConsumeDiscontinuity();
+                Array.Copy(_x, before, _nodeCount);
+                // [calisma-noktasi] states that keep changing one another are followed as in time, each node held near its last
+                // voltage and let go: a buzzer alone goes on changing
+                if (!SolveOperatingPointOnce(gradual: pass >= 10 && changed)) return false;
+                changed = _accept.ConsumeDiscontinuity();
                 foreach (var device in _devices)
                 {
                     if (device.ConsumeDiscontinuity()) changed = true;
                 }
 
-                if (!changed) break;
+                if (changed || Moved(before)) continue;
+                StatesSettled = true;
+                break;
             }
 
             _whole.ForceBackwardEuler = true;
@@ -655,17 +668,26 @@ namespace RobotTwin.CoreSim.Analog
             return true;
         }
 
-        private bool SolveOperatingPointOnce()
+        private bool Moved(double[] before)
+        {
+            for (int i = 0; i < before.Length; i++)
+                if (Math.Abs(_x[i] - before[i]) > 1e-6 + 1e-6 * Math.Abs(_x[i])) return true;
+            return false;
+        }
+
+        private bool SolveOperatingPointOnce(bool gradual)
         {
             _whole.IslandsStale = true;   // [islands] devices may have changed state since the last pass
-            bool ok = SolveDc(Options.Gmin, 1.0);
+            double[]? loose = null;
+            bool ok = gradual && SolvePseudoTransient() && Refine(ref loose);
+            if (!ok) ok = SolveDc(Options.Gmin, 1.0) && Refine(ref loose);
 
             if (!ok)
             {
                 // Pseudo-transient continuation: every node gets a shunt to its previous
                 // value that is relaxed away. Robust for saturating amplifiers/regulators.
                 FromRest();
-                ok = SolvePseudoTransient();
+                ok = SolvePseudoTransient() && Refine(ref loose);
             }
             if (!ok)
             {
@@ -683,7 +705,7 @@ namespace RobotTwin.CoreSim.Analog
                     KeepGuess();
                 }
 
-                if (ok) ok = SolveDc(Options.Gmin, 1.0);
+                if (ok) ok = SolveDc(Options.Gmin, 1.0) && Refine(ref loose);
             }
 
             if (!ok)
@@ -704,7 +726,13 @@ namespace RobotTwin.CoreSim.Analog
                     else step *= 0.25;
                 }
 
-                ok = at >= 1;
+                ok = at >= 1 && Refine(ref loose);
+            }
+
+            if (!ok && loose != null)
+            {
+                Array.Copy(loose, _x, _size);
+                ok = true;
             }
 
             if (!ok) return _singular != null ? throw _singular : false;
@@ -722,6 +750,28 @@ namespace RobotTwin.CoreSim.Analog
             _accept.Events.Clear();
             return true;
         }
+
+        /// <summary>
+        /// [calisma-noktasi] The operating point found is taken on to where it no longer moves. A step within
+        /// <see cref="AnalogOptions.RelTol"/> of its size ended the search: on a 12 V node that is 12 mV, and a transistor a few
+        /// millivolts past its threshold then carried five times its current. In time the next steps put that right; an
+        /// operating point has no next step, and an AC sweep takes its gains from it. One that keeps moving was none (a guess
+        /// thrown to -287 kV, where a thousandth is 287 V): the next way of looking is tried, and it is only given
+        /// (<paramref name="loose"/>, the first such) when no way finds better.
+        /// </summary>
+        private bool Refine(ref double[]? loose)
+        {
+            var found = new double[_size];
+            Array.Copy(_x, found, _size);
+            KeepGuess();
+            _dcRelTol = 1e-8;
+            bool ok = SolveDc(Options.Gmin, 1.0);
+            _dcRelTol = double.PositiveInfinity;
+            if (!ok) loose ??= found;
+            return ok;
+        }
+
+        private double _dcRelTol = double.PositiveInfinity;
 
         /// <summary>[newton-sonum] Another way of looking for the operating point starts with every node and junction at 0 V.</summary>
         private void FromRest()
@@ -923,9 +973,10 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 bool converged = !stamp.LimitingApplied;
-                if (converged && p.HasNonlinear)
+                bool nonlinear = p.HasNonlinear || stamp.IsDc;   // a converter's operating point is, its steps over time are not
+                if (converged && nonlinear)
                 {
-                    double relTol = Options.RelTol, voltageTol = Options.VoltageTol, currentTol = Options.CurrentTol;
+                    double relTol = Math.Min(Options.RelTol, stamp.IsDc ? _dcRelTol : double.PositiveInfinity), voltageTol = Options.VoltageTol, currentTol = Options.CurrentTol;
                     for (int i = 0; i < size; i++)
                     {
                         double a = scratch[i], b = _xNew[u[i]];
@@ -945,7 +996,7 @@ namespace RobotTwin.CoreSim.Analog
                 double part = converged || iterations < 14 ? 1.0 : iterations < 34 ? 0.5 : 0.2;
                 if (part == 1.0) for (int i = 0; i < size; i++) _xNew[u[i]] = scratch[i];
                 else for (int i = 0; i < size; i++) _xNew[u[i]] += part * (scratch[i] - _xNew[u[i]]);
-                if (!p.HasNonlinear) return true;
+                if (!nonlinear) return true;
                 if (converged && iterations > 1) return true;
             }
 

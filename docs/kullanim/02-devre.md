@@ -194,10 +194,14 @@ Devre sayfasından şunları dışa aktarabilirsiniz (araç çubuğunda **…** 
 
 - Malzeme listesi (BOM): aşağıda
 - KiCad netlist (`.net`)
-- SPICE netlist (`.cir`)
+- SPICE netlist (`.cir`): aşağıda
 - FMU (`.fmu`, FMI 2.0 ya da 3.0 ortak benzetim): aşağıda
 - Resim (PNG / SVG)
 - Yazdır / PDF (Ctrl+P)
+
+### SPICE
+
+`.cir` dosyası simülasyonun çözdüğü devredir: ısıtıcının direnci, pilin gerilimi ve iç direnci, transistörlerin modelleri aynı değerlerle yazılır; regülatör, işlemsel yükselteç ve röle davranışsal kaynaklarla anlatılır. ngspice'ta doğrudan çalışır (`.op` ve `.tran`). Motor, servo ve kart gibi SPICE'ta karşılığı olmayan parçalar dosyada `not exported` satırıyla adlandırılır. Yarı iletkenlerin akımla ısınması dosyada yoktur; ısınan bir transistör zamanla ayrışır. Betikten: `circuit.export_spice`.
 
 ### FMU
 

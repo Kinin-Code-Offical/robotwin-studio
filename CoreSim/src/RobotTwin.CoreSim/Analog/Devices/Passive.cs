@@ -625,6 +625,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double WiperVoltage { get; private set; }
 
+        /// <summary>[spice-aygit] The resistances from A to the wiper and from the wiper to B, with the wiper's own.</summary>
+        internal (double A, double B) Halves
+        {
+            get
+            {
+                double f = Fraction();
+                return (Math.Max(Resistance * f, 0.0) + WiperResistance, Math.Max(Resistance * (1.0 - f), 0.0) + WiperResistance);
+            }
+        }
+
         private double Fraction()
         {
             if (Taper == PotTaper.Linear) return _position;
@@ -634,9 +644,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Stamp(StampContext ctx)
         {
-            double f = Fraction();
-            double ra = Math.Max(Resistance * f, 0.0) + WiperResistance;
-            double rb = Math.Max(Resistance * (1.0 - f), 0.0) + WiperResistance;
+            var (ra, rb) = Halves;
             ctx.AddConductance(A, Wiper, 1.0 / ra);
             ctx.AddConductance(Wiper, B, 1.0 / rb);
         }

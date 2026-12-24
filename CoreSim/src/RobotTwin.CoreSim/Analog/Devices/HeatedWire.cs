@@ -213,6 +213,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double OuterDiameter => Diameter + (Insulation > 0 && _insulation < 3 ? 2 * Insulation : 0);
 
+        /// <summary>[spice-aygit] The resistance the circuit sees this step (Ω).</summary>
+        internal double ResistanceNow => _r;
+
         private double ConductorResistance(double tempC) => Material.ResistivityAt(tempC) * Length / Area;
 
         /// <summary>Heat capacity of the conductor and its insulation while it has it (J/K).</summary>

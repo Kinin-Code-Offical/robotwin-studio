@@ -695,6 +695,19 @@
    "type": "object"
   }
  },
+ "circuit.export_spice": {
+  "help": "{path?} → {netlist, left_out[]}, or {path, left_out[]} with a path — writes the circuit as a SPICE netlist (.cir); left_out: the parts it could not write",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path?",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.netlist": {
   "help": "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
   "params": {

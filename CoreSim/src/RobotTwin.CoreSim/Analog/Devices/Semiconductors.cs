@@ -712,6 +712,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double SwitchingEnergy { get; private set; }
 
+        /// <summary>[spice-aygit] The diode between its body and its drain, conducting when the drain-source voltage is reversed.</summary>
+        internal Diode NewBodyDiode()
+        {
+            bool n = Polarity == Polarity.N;
+            return new Diode(Id + "#body", n ? Source : Drain, n ? Drain : Source)
+            {
+                SaturationCurrent = 1e-11,
+                Ideality = 1.2,
+                SeriesResistance = 0.02
+            };
+        }
+
         private double _transitionEnergy;
         private bool _inTransition;
 
@@ -741,14 +753,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ThermalResistance > 0.0) Thermal = new ThermalState(ThermalResistance, ThermalCapacitance);
             if (BodyDiode)
             {
-                bool n = Polarity == Polarity.N;
-                var diode = new Diode(Id + "#body", n ? Source : Drain, n ? Drain : Source)
-                {
-                    SaturationCurrent = 1e-11,
-                    Ideality = 1.2,
-                    SeriesResistance = 0.02
-                };
-                circuit.Add(diode);
+                circuit.Add(NewBodyDiode());
             }
 
             if (GateSourceCapacitance > 0.0)

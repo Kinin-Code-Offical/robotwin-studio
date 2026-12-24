@@ -3,401 +3,429 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Libraries;
 
 namespace RobotTwin.CoreSim.Design
 {
     /// <summary>
-    /// SPICE3 netlist (.cir) of a schematic, for cross-checking our simulator with ngspice,
-    /// LTspice or KiCad's simulator. Every part is mapped with the same parameter keys,
-    /// defaults and derived values its <see cref="PartDefinition.Build"/> uses (parsed with
-    /// <see cref="SiValue"/>), so the two simulators see the same circuit:
-    /// R/C/L with their ESR/DCR/leakage, diodes/zeners/LEDs as D with a .model, BJTs as
-    /// Gummel-Poon Q models, MOSFETs as level-1 M models with the body diode, batteries and
-    /// supplies as V sources behind their series resistance, switches as resistors.
-    /// Ground nets become node 0. Parts without a SPICE equivalent (regulators, op-amps,
-    /// motors, boards, ...) are listed as "* &lt;RefDes&gt; &lt;PartId&gt; not exported" comments.
+    /// SPICE3 netlist (.cir) of a schematic, for cross-checking our simulator with ngspice, LTspice or KiCad's simulator.
+    /// [spice-aygit] It is written from the devices the circuit is simulated with (<see cref="CircuitCompiler"/>), not from
+    /// the parts' symbols, so both simulators solve the same circuit: a heater is its element's V²/P, a protected pack its
+    /// cells behind the board's transistors. Resistive parts, capacitors and inductors with their losses, diodes, LEDs,
+    /// Gummel-Poon transistors, level-1 MOSFETs with their body diode, sources and controlled sources have SPICE's own
+    /// elements; relays, regulators and op-amps are written with behavioural sources. A part with a device that has no such
+    /// form (motors, boards, sensors, ...) is a "* &lt;RefDes&gt; &lt;PartId&gt; not exported" comment.
+    /// Ground nets become node 0, and so does the reference of an island that has none.
     /// </summary>
     public static class SpiceExporter
     {
-        public static string ExportSpice(Schematic schematic, PartLibrary library)
+        public static string ExportSpice(Schematic schematic, PartLibrary library) => ExportSpice(schematic, library, out _);
+
+        /// <summary>The netlist, and the parts (designators) it had to leave out.</summary>
+        public static string ExportSpice(Schematic schematic, PartLibrary library, out IReadOnlyList<string> leftOut)
         {
             if (schematic == null) throw new ArgumentNullException(nameof(schematic));
             if (library == null) throw new ArgumentNullException(nameof(library));
-            return new Writer(schematic, library).Run();
+            var writer = new Writer(schematic, library);
+            string text = writer.Run();
+            leftOut = writer.LeftOut;
+            return text;
         }
 
         private sealed class Writer
         {
             private readonly Schematic _schematic;
             private readonly PartLibrary _library;
-            private readonly Netlist _netlist;
-            private readonly Dictionary<string, string> _nodeOfNet = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            private readonly Dictionary<string, string> _netOfPin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            private readonly CompiledCircuit _compiled;
+            private readonly Dictionary<int, string> _nodeOf = new Dictionary<int, string> { [AnalogCircuit.Ground] = "0" };
             private readonly HashSet<string> _nodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "0" };
             private readonly HashSet<string> _elements = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            private readonly Dictionary<VoltageSource, string> _sources = new Dictionary<VoltageSource, string>();
             private readonly Dictionary<string, string> _modelBySignature = new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly HashSet<string> _modelNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly List<string> _models = new List<string>();
             private readonly StringBuilder _body = new StringBuilder();
             private readonly List<double> _frequencies = new List<double>();
+            private double _lastCorner;
 
             // Current part.
             private SchematicPart _part = null!;
             private PartDefinition _def = null!;
             private IReadOnlyDictionary<string, string> _parameters = null!;
 
+            public List<string> LeftOut { get; } = new List<string>();
+
             public Writer(Schematic schematic, PartLibrary library)
             {
                 _schematic = schematic;
                 _library = library;
-                _netlist = schematic.BuildNetlist(library);
+                _compiled = CircuitCompiler.Compile(schematic, library);
             }
 
             public string Run()
             {
-                var grounds = _netlist.Nets.Where(n => n.IsGround).Select(n => n.Name).ToList();
-                foreach (var net in _netlist.Nets)
+                var nets = _compiled.Netlist.Nets;
+                var grounds = nets.Where(n => n.IsGround).Select(n => n.Name).ToList();
+                var references = nets.Where(n => !n.IsGround && _compiled.NodeByNet[n.Name] == AnalogCircuit.Ground).Select(n => n.Name).ToList();
+                foreach (var net in nets)
                 {
-                    _nodeOfNet[net.Name] = net.IsGround ? "0" : UniqueNode(NodeName(net.Name));
-                    foreach (var c in net.Connections) _netOfPin[Key(c.RefDes, c.Pin)] = net.Name;
+                    int node = _compiled.NodeByNet[net.Name];
+                    if (!_nodeOf.ContainsKey(node)) _nodeOf[node] = UniqueNode(NodeName(net.Name));
                 }
 
                 foreach (var part in _schematic.Parts)
                 {
                     var def = _library.Find(part.PartId);
-                    if (def == null)
+                    if (def != null && (def.Symbol == SymbolKind.Ground || def.Symbol == SymbolKind.PowerRail)) continue;   // net names only
+                    var devices = _compiled.DevicesOf(part.RefDes);
+                    if (def == null || devices.Count == 0 || !devices.All(CanWrite))
                     {
-                        _body.Append("* ").Append(part.RefDes).Append(' ').Append(part.PartId).Append(" not exported (unknown part)\n");
+                        _body.Append("* ").Append(part.RefDes).Append(' ').Append(part.PartId).Append(def == null ? " not exported (unknown part)\n" : " not exported\n");
+                        LeftOut.Add(part.RefDes);
                         continue;
                     }
 
-                    if (def.Symbol == SymbolKind.Ground || def.Symbol == SymbolKind.PowerRail) continue;   // net names only
                     _part = part;
                     _def = def;
                     _parameters = _schematic.ResolveParameters(_library, part);
-                    if (!Emit()) _body.Append("* ").Append(part.RefDes).Append(' ').Append(part.PartId).Append(" not exported\n");
+                    foreach (var device in devices)
+                    {
+                        device.Reset();
+                        device.BeginStep(new StepInfo(0, 0, true, false));   // its values at power-on, at 25 °C
+                        Write(device);
+                    }
                 }
 
                 var sb = new StringBuilder();
                 sb.Append("* ").Append(OneLine(_schematic.Title)).Append('\n');
                 sb.Append("* SPICE3 netlist exported by RobotWin Studio\n");
-                sb.Append(grounds.Count > 0
-                    ? "* Ground: " + string.Join(", ", grounds) + " -> node 0\n"
-                    : "* WARNING: no ground net (GND); SPICE needs a node 0 reference\n");
+                if (grounds.Count > 0) sb.Append("* Ground: ").Append(string.Join(", ", grounds)).Append(" -> node 0\n");
+                if (references.Count > 0) sb.Append("* No ground net; reference: ").Append(string.Join(", ", references)).Append(" -> node 0\n");
                 sb.Append(_body);
                 foreach (string model in _models) sb.Append(model).Append('\n');
 
+                sb.Append(".options TEMP=25 TNOM=27\n");
                 sb.Append(".op\n");
-                if (_frequencies.Count > 0)
-                {
-                    double fMin = _frequencies.Min(), fMax = _frequencies.Max();
-                    sb.Append(".tran ").Append(F(1.0 / (fMax * 100.0))).Append(' ').Append(F(5.0 / fMin)).Append('\n');
-                }
-                else
-                {
-                    sb.Append(".tran 1E-05 0.01\n");
-                }
-
+                // uic: from everything at rest with the supplies switched on at t = 0, as a run here starts
+                double step = _frequencies.Count > 0 ? 1.0 / (_frequencies.Max() * 100.0) : 1e-5;
+                double end = Math.Max(_frequencies.Count > 0 ? 5.0 / _frequencies.Min() : 0.01, 1.2 * _lastCorner);
+                sb.Append(".tran ").Append(F(step)).Append(' ').Append(F(end)).Append(" uic\n");
                 sb.Append(".end\n");
                 return sb.ToString();
             }
 
-            // ------------------------------------------------------------------ part mapping
+            // ------------------------------------------------------------------ devices
 
-            private bool Emit()
+            private static bool CanWrite(AnalogDevice device) => device switch
             {
-                switch (_def.Symbol)
+                Coil coil => coil.Couplings.Count == 0,
+                Inductor inductor => inductor.Couplings.Count == 0,
+                Resistor => true,
+                CurrentSource source => CanWrite(source.Waveform),
+                VoltageSource source => CanWrite(source.Waveform),
+                Potentiometer or Capacitor or Switch or FaultSwitch or Fuse or Diode or Bjt or Mosfet => true,
+                SpiceVcvs or SpiceVccs or SpiceCccs or SpiceCcvs => true,
+                Relay or LinearRegulator or OpAmp => true,
+                LithiumProtection or BreakerRelease or ResidualRelease => true,   // they only work a switch: it is written as it stands
+                _ => false
+            };
+
+            private static bool CanWrite(Waveform wave) => wave switch
+            {
+                DcWaveform or PulseWaveform or SineWaveform or PiecewiseLinearWaveform => true,
+                FunctionWaveform f => f.Shape == FunctionShape.Sine || f.PhaseDegrees == 0,
+                _ => false
+            };
+
+            private void Write(AnalogDevice device)
+            {
+                switch (device)
                 {
-                    case SymbolKind.Resistor:
-                        if (!Has("A", "B")) return false;
-                        Line(Element('R'), Pin("A"), Pin("B"), F(Num("resistance", 1000)));
-                        return true;
+                    case HeatedWire wire:
+                        Line(Element('R', device), Node(wire.A), Node(wire.B), F(wire.ResistanceNow));
+                        break;
 
-                    case SymbolKind.Potentiometer:
+                    case Coil coil:
                     {
-                        if (!Has("A", "W", "B")) return false;
-                        double r = Num("resistance", 10000), pos = Clamp(Num("position", 0.5), 0, 1);
-                        double f = Text("taper") == "log" ? (Math.Pow(81.0, pos) - 1.0) / 80.0 : pos;
-                        const double Wiper = 1.0;
-                        Line(Element('R', "A"), Pin("A"), Pin("W"), F(Math.Max(r * f, 0.0) + Wiper));
-                        Line(Element('R', "B"), Pin("W"), Pin("B"), F(Math.Max(r * (1.0 - f), 0.0) + Wiper));
-                        return true;
+                        string mid = Internal(device, "dcr");
+                        Line(Element('L', device), Node(coil.A), mid, F(coil.Inductance));
+                        Line(Element('R', device, "DCR"), mid, Node(coil.B), F(coil.EffectiveResistance));
+                        break;
                     }
 
-                    case SymbolKind.Thermistor:
+                    case Resistor resistor:
+                        Line(Element('R', device), Node(resistor.A), Node(resistor.B), F(resistor.EffectiveResistance));
+                        break;
+
+                    case Potentiometer pot:
                     {
-                        if (!Has("A", "B")) return false;
-                        double t = Num("temperature", 25) + 273.15, t0 = 25.0 + 273.15;
-                        double r = Num("resistance", 10000) * Math.Exp(Num("beta", 3950) * (1.0 / t - 1.0 / t0));
-                        Line(Element('R'), Pin("A"), Pin("B"), F(r));
-                        return true;
+                        var (a, b) = pot.Halves;
+                        Line(Element('R', device, "A"), Node(pot.A), Node(pot.Wiper), F(a));
+                        Line(Element('R', device, "B"), Node(pot.Wiper), Node(pot.B), F(b));
+                        break;
                     }
 
-                    case SymbolKind.Photoresistor:
+                    case Fuse fuse:
+                        Line(Element('R', device), Node(fuse.A), Node(fuse.B), F(fuse.ColdResistance));
+                        break;
+
+                    case Switch contact:
+                        Line(Element('R', device), Node(contact.A), Node(contact.B), F(contact.Closed ? contact.OnResistance : contact.OffResistance));
+                        break;
+
+                    case FaultSwitch fault:
+                        Line(Element('R', device), Node(fault.A), Node(fault.B), F(fault.InSeries != fault.Faulted ? fault.OnResistance : fault.OffResistance));
+                        break;
+
+                    case Capacitor capacitor:
+                        Plates(device, "", capacitor.A, capacitor.B, capacitor.EffectiveCapacitance, capacitor.SeriesResistance, capacitor.LeakageResistance, capacitor.InitialVoltage);
+                        break;
+
+                    case Inductor inductor:
                     {
-                        if (!Has("A", "B")) return false;
-                        const double Dark = 1e6;
-                        double lux = Num("lux", 100);
-                        double r = lux <= 0.01 ? Dark : Math.Min(Dark, Num("resistance", 10000) * Math.Pow(lux / 10.0, -Num("gamma", 0.7)));
-                        Line(Element('R'), Pin("A"), Pin("B"), F(r));
-                        return true;
+                        string mid = inductor.SeriesResistance > 0 ? Internal(device, "dcr") : Node(inductor.B);
+                        Line(Element('L', device), Node(inductor.A), mid, F(inductor.Inductance) + (inductor.InitialCurrent != 0 ? " IC=" + F(inductor.InitialCurrent) : string.Empty));
+                        if (inductor.SeriesResistance > 0) Line(Element('R', device, "DCR"), mid, Node(inductor.B), F(inductor.SeriesResistance));
+                        break;
                     }
 
-                    case SymbolKind.Fuse:
-                        if (!Has("A", "B")) return false;
-                        Line(Element('R'), Pin("A"), Pin("B"), F(0.05));   // Fuse.ColdResistance
-                        return true;
+                    case Diode diode:
+                        Line(Element('D', device), Node(diode.Anode), Node(diode.Cathode), Model("D", ModelName(device, DiodePrefix(diode)), DiodeBody(diode)));
+                        break;
 
-                    case SymbolKind.Capacitor:
-                    case SymbolKind.PolarCapacitor:
-                    {
-                        bool polar = _def.Symbol == SymbolKind.PolarCapacitor;
-                        string a = polar ? "+" : "A", b = polar ? "-" : "B";
-                        if (!Has(a, b)) return false;
-                        double esr = Num("esr", polar ? 0.1 : 0.0);
-                        string plate = Pin(a);
-                        if (esr > 0)
-                        {
-                            plate = Internal("esr");
-                            Line(Element('R', "ESR"), Pin(a), plate, F(esr));
-                        }
+                    case Bjt bjt:
+                        Transistor(bjt);
+                        break;
 
-                        Line(Element('C'), plate, Pin(b), F(Num("capacitance", polar ? 100e-6 : 100e-9)));
-                        if (polar) Line(Element('R', "LEAK"), plate, Pin(b), F(1e7));
-                        return true;
-                    }
+                    case Mosfet mosfet:
+                        Transistor(mosfet);
+                        break;
 
-                    case SymbolKind.Inductor:
-                    {
-                        if (!Has("A", "B")) return false;
-                        string mid = Internal("dcr");
-                        Line(Element('L'), Pin("A"), mid, F(Num("inductance", 100e-6)));
-                        Line(Element('R', "DCR"), mid, Pin("B"), F(Math.Max(1e-3, Num("dcr", 0.1))));
-                        return true;
-                    }
-
-                    case SymbolKind.Diode:
-                    case SymbolKind.Schottky:
-                    {
-                        if (!Has("A", "K")) return false;
-                        double bv = Num("bv", 0), cj = Num("cj", 0);
-                        string body = "IS=" + F(Num("is", 2.5e-9)) + " N=" + F(Num("n", 1.75)) + " RS=" + F(Num("rs", 0.5)) +
-                                      (bv > 0 ? " BV=" + F(bv) + " IBV=" + F(Num("ibv", 5e-3)) : string.Empty) +
-                                      (cj > 0 ? " CJO=" + F(cj) : string.Empty) + " EG=" + F(Num("eg", 1.11));
-                        Line(Element('D'), Pin("A"), Pin("K"), Model("D", "D_" + ModelBase(), body));
-                        return true;
-                    }
-
-                    case SymbolKind.Zener:
-                    {
-                        if (!Has("A", "K")) return false;
-                        string body = "IS=1E-14 N=1 RS=" + F(Num("rz", 2)) + " BV=" + F(Num("voltage", 5.1)) + " IBV=" + F(Num("izt", 5e-3));
-                        Line(Element('D'), Pin("A"), Pin("K"), Model("D", "DZ_" + Ident(Text("voltage")), body));
-                        return true;
-                    }
-
-                    case SymbolKind.Led:
-                    {
-                        if (!Has("A", "K")) return false;
-                        Led led;
-                        try
-                        {
-                            led = new Led(_part.RefDes, 0, 1, Num("vf", 2.0), Num("if", 0.02));
-                        }
-                        catch (ArgumentException)
-                        {
-                            return false;
-                        }
-
-                        string body = "IS=" + F(led.SaturationCurrent) + " N=" + F(led.Ideality) + " RS=" + F(led.SeriesResistance) + " EG=" + F(led.BandGap);
-                        Line(Element('D'), Pin("A"), Pin("K"), Model("D", "LED_" + Ident(Text("color").Length > 0 ? Text("color") : "generic"), body));
-                        return true;
-                    }
-
-                    case SymbolKind.Npn:
-                    case SymbolKind.Pnp:
-                    {
-                        if (!Has("C", "B", "E")) return false;
-                        double cje = Num("cje", 0), cjc = Num("cjc", 0), ikf = Num("ikf", 0), ise = Num("ise", 0);
-                        string body = "IS=" + F(Num("is", 1e-14)) + " BF=" + F(Num("bf", 200)) + " BR=" + F(Num("br", 2)) + " VAF=" + F(Num("va", 100)) +
-                                      (cje > 0 ? " CJE=" + F(cje) : string.Empty) + (cjc > 0 ? " CJC=" + F(cjc) : string.Empty) +
-                                      (ikf > 0 ? " IKF=" + F(ikf) : string.Empty) + (ise > 0 ? " ISE=" + F(ise) + " NE=" + F(Num("ne", 1.5)) : string.Empty);
-                        string kind = _def.Symbol == SymbolKind.Npn ? "NPN" : "PNP";
-                        Line(Element('Q'), Pin("C"), Pin("B"), Pin("E"), Model(kind, "Q_" + ModelBase(), body));
-                        return true;
-                    }
-
-                    case SymbolKind.Darlington:
-                    {
-                        if (!Has("C", "B", "E")) return false;
-                        string mid = Internal("mid");
-                        string input = Model("NPN", "Q_" + ModelBase() + "_IN", "IS=1E-14 BF=" + F(Num("bf1", 150)) + " BR=2 VAF=100");
-                        string output = Model("NPN", "Q_" + ModelBase() + "_OUT", "IS=1E-12 BF=" + F(Num("bf2", 40)) + " BR=2 VAF=100");
-                        Line(Element('Q', "1"), Pin("C"), Pin("B"), mid, input);
-                        Line(Element('Q', "2"), Pin("C"), mid, Pin("E"), output);
-                        Line(Element('R', "BE"), mid, Pin("E"), F(8000));
-                        return true;
-                    }
-
-                    case SymbolKind.Nmos:
-                    case SymbolKind.Pmos:
-                    {
-                        if (!Has("D", "G", "S")) return false;
-                        bool p = _def.Symbol == SymbolKind.Pmos;
-                        double vth = Num("vth", 2), overdrive = Math.Abs(Num("vgsrdson", 10)) - vth;
-                        if (overdrive <= 0) return false;   // Mosfet.SetOnResistance rejects it too
-                        double kp = 1.0 / (Num("rdson", 0.1) * overdrive);
-                        double cgs = Num("cgs", 0), cgd = Num("cgd", 0);
-
-                        // Level 1 with W = L = 1 m: KP is the device's K (A/V^2) and CGSO/CGDO (F/m) are
-                        // the gate capacitances in farads; no TOX, so no extra Meyer capacitance.
-                        string body = "LEVEL=1 VTO=" + F(p ? -vth : vth) + " KP=" + F(kp) + " LAMBDA=0.01" +
-                                      (cgs > 0 ? " CGSO=" + F(cgs) : string.Empty) + (cgd > 0 ? " CGDO=" + F(cgd) : string.Empty);
-                        string model = Model(p ? "PMOS" : "NMOS", "M_" + ModelBase(), body);
-                        Line(Element('M'), Pin("D"), Pin("G"), Pin("S"), Pin("S"), model, "W=1 L=1");
-                        string bodyDiode = Model("D", "D_BODY", "IS=1E-11 N=1.2 RS=0.02");
-                        Line(Element('D', "BODY"), p ? Pin("D") : Pin("S"), p ? Pin("S") : Pin("D"), bodyDiode);
-                        return true;
-                    }
-
-                    case SymbolKind.Battery:
-                    {
-                        if (!Has("+", "-")) return false;
-                        if (!Enum.TryParse(Text("chemistry"), true, out BatteryChemistry chemistry)) return false;
-                        int cells = (int)Math.Max(1, Num("cells", 1));
-                        double soc = Clamp(Num("soc", 1), 0, 1);
-                        var battery = new Battery(_part.RefDes, 0, 1, chemistry, cells, Num("capacity", 2.5));
-                        double rint = Num("rint", 0);
-                        if (rint > 0) battery.InternalResistance = rint;
-                        double depletion = 1.0 - soc;
-                        double rs = battery.InternalResistance * (1.0 + 3.0 * Math.Pow(depletion, 4)) + (soc <= 0 ? 1e6 : 0.0);
-                        double ocv = soc <= 0 ? 0.0 : cells * Battery.CellVoltage(chemistry, soc);
-                        SeriesSource("+", "-", "DC " + F(ocv), rs);
-                        return true;
-                    }
-
-                    case SymbolKind.VoltageSource:
-                        if (!Has("+", "-")) return false;
-                        SeriesSource("+", "-", "DC " + F(Num("voltage", 5)), Num("rs", 0.01));
-                        return true;
-
-                    case SymbolKind.SignalSource:
-                    {
-                        if (!Has("+", "-")) return false;
-                        double f = Num("frequency", 1000), amp = Num("amplitude", 5), offset = Num("offset", 0);
-                        if (!(f > 0)) return false;
-                        double period = 1.0 / f;
-                        string spec;
-                        switch (Text("shape"))
-                        {
-                            case "sine":
-                                spec = "SIN(" + F(offset) + " " + F(amp) + " " + F(f) + ")";
-                                break;
-                            case "triangle":
-                                spec = "PULSE(" + F(offset) + " " + F(offset + amp) + " 0 " + F(0.5 * period) + " " + F(0.5 * period) + " 0 " + F(period) + ")";
-                                break;
-                            default:
-                            {
-                                const double Edge = 1e-8;   // PulseWaveform.FromDuty
-                                double width = Clamp(Clamp(Num("duty", 0.5), 0, 1) * period - Edge, 0, Math.Max(0, period - 2 * Edge));
-                                spec = "PULSE(" + F(offset) + " " + F(offset + amp) + " 0 " + F(Edge) + " " + F(Edge) + " " + F(width) + " " + F(period) + ")";
-                                break;
-                            }
-                        }
-
-                        _frequencies.Add(f);
-                        SeriesSource("+", "-", spec, Num("rs", 50));
-                        return true;
-                    }
-
-                    case SymbolKind.CurrentSource:
-                        if (!Has("+", "-")) return false;
+                    case CurrentSource source:
                         // Ours pushes current out of "+"; SPICE's flows from N+ through the source to N-.
-                        Line(Element('I'), Pin("-"), Pin("+"), "DC " + F(Num("current", 0.01)));
-                        return true;
+                        Line(Element('I', device), Node(source.Minus), Node(source.Plus), Spec(source.Waveform));
+                        break;
 
-                    case SymbolKind.Ammeter:
-                        if (!Has("+", "-")) return false;
-                        Line(Element('V'), Pin("+"), Pin("-"), "DC 0");
-                        return true;
+                    case VoltageSource source:
+                    {
+                        // V source behind its series resistance: + → R → V → -.
+                        string top = Node(source.Plus);
+                        if (source.SeriesResistance > 0)
+                        {
+                            string inner = Internal(device, "rs");
+                            Line(Element('R', device, "RS"), top, inner, F(source.SeriesResistance));
+                            top = inner;
+                        }
 
-                    case SymbolKind.Voltmeter:
-                        if (!Has("+", "-")) return false;
-                        Line(Element('R'), Pin("+"), Pin("-"), F(10e6));
-                        return true;
+                        Line(SourceName(source), top, Node(source.Minus), source is Battery pack ? "DC " + F(pack.OpenCircuitVoltage) : Spec(source.Waveform));
+                        break;
+                    }
 
-                    case SymbolKind.PushButton:
-                    case SymbolKind.Switch:
-                        if (!Has("A", "B")) return false;
-                        Line(Element('R'), Pin("A"), Pin("B"), F(Flag("closed") ? 0.05 : 1e10));   // Switch On/OffResistance
-                        return true;
+                    case SpiceVcvs e:
+                        Line(Element('E', device), Node(e.Plus), Node(e.Minus), Node(e.ControlPlus), Node(e.ControlMinus), F(e.Gain));
+                        break;
 
-                    case SymbolKind.Buzzer:
-                        if (!Has("+", "-")) return false;
-                        Line(Element('R'), Pin("+"), Pin("-"), F(Num("voltage", 5) / Num("current", 0.03)));
-                        return true;
+                    case SpiceVccs g:
+                        Line(Element('G', device), Node(g.Plus), Node(g.Minus), Node(g.ControlPlus), Node(g.ControlMinus), F(g.Transconductance));
+                        break;
+
+                    case SpiceCccs f:
+                        Line(Element('F', device), Node(f.Plus), Node(f.Minus), SourceName(f.Control), F(f.Gain));
+                        break;
+
+                    case SpiceCcvs h:
+                        Line(Element('H', device), Node(h.Plus), Node(h.Minus), SourceName(h.Control), F(h.Transresistance));
+                        break;
+
+                    case Relay relay:
+                        Contacts(relay);
+                        break;
+
+                    case LinearRegulator regulator:
+                        Regulator(regulator);
+                        break;
+
+                    case OpAmp amp:
+                        Amplifier(amp);
+                        break;
+                }
+            }
+
+            private void Plates(AnalogDevice device, string suffix, int a, int b, double farads, double esr = 0, double leakage = 0, double initial = 0)
+            {
+                string tail = suffix.Length > 0 ? suffix + "_" : string.Empty, plate = Node(a);
+                if (esr > 0)
+                {
+                    plate = Internal(device, tail + "esr");
+                    Line(Element('R', device, tail + "ESR"), Node(a), plate, F(esr));
+                }
+
+                Line(Element('C', device, suffix), plate, Node(b), F(farads) + (initial != 0 ? " IC=" + F(initial) : string.Empty));
+                if (leakage > 0) Line(Element('R', device, tail + "LEAK"), plate, Node(b), F(leakage));
+            }
+
+            private static string DiodeBody(Diode d) =>
+                "IS=" + F(d.SaturationCurrent) + " N=" + F(d.Ideality) + (d.SeriesResistance > 0 ? " RS=" + F(d.SeriesResistance) : string.Empty) +
+                (d.BreakdownVoltage > 0 ? " BV=" + F(d.BreakdownVoltage) + " IBV=" + F(d.BreakdownCurrent) : string.Empty) +
+                (d.JunctionCapacitance > 0 ? " CJO=" + F(d.JunctionCapacitance) : string.Empty) + " EG=" + F(d.BandGap);
+
+            private string DiodePrefix(Diode diode) => diode is Led ? "LED_" : _def.Symbol == SymbolKind.Zener ? "DZ_" : "D_";
+
+            private void Transistor(Bjt q)
+            {
+                string body = "IS=" + F(q.SaturationCurrent) + " BF=" + F(q.ForwardBeta) + " BR=" + F(q.ReverseBeta) +
+                              (q.EarlyVoltage > 0 ? " VAF=" + F(q.EarlyVoltage) : string.Empty) +
+                              (q.BaseEmitterCapacitance > 0 ? " CJE=" + F(q.BaseEmitterCapacitance) : string.Empty) +
+                              (q.BaseCollectorCapacitance > 0 ? " CJC=" + F(q.BaseCollectorCapacitance) : string.Empty) +
+                              (q.KneeCurrent > 0 ? " IKF=" + F(q.KneeCurrent) : string.Empty) +
+                              (q.RecombinationCurrent > 0 ? " ISE=" + F(q.RecombinationCurrent) + " NE=" + F(q.RecombinationEmission) : string.Empty) +
+                              " EG=" + F(q.BandGap) + " XTI=" + F(q.SaturationTempExponent);
+                Line(Element('Q', q), Node(q.Collector), Node(q.Base), Node(q.Emitter), Model(q.Polarity == Polarity.N ? "NPN" : "PNP", ModelName(q, "Q_"), body));
+            }
+
+            private void Transistor(Mosfet m)
+            {
+                bool p = m.Polarity == Polarity.P;
+                // Level 1 with W = L = 1 m: KP is the device's K (A/V²) and CGSO/CGDO (F/m) are the gate capacitances in
+                // farads; no TOX, so no extra Meyer capacitance. IS: its own bulk junction off, the body diode is written beside it. TNOM: K is at 25 °C.
+                string body = "LEVEL=1 VTO=" + F(p ? -m.Threshold : m.Threshold) + " KP=" + F(m.Transconductance) + " LAMBDA=" + F(m.ChannelModulation) + " IS=1E-300 TNOM=25" +
+                              (m.GateSourceCapacitance > 0 ? " CGSO=" + F(m.GateSourceCapacitance) : string.Empty) +
+                              (m.GateDrainCapacitance > 0 ? " CGDO=" + F(m.GateDrainCapacitance) : string.Empty);
+                Line(Element('M', m), Node(m.Drain), Node(m.Gate), Node(m.Source), Node(m.Source), Model(p ? "PMOS" : "NMOS", ModelName(m, "M_"), body), "W=1 L=1");
+                if (m.BodyDiode)
+                    Line(Element('D', m, "BODY"), Node(p ? m.Drain : m.Source), Node(p ? m.Source : m.Drain), Model("D", "D_BODY", DiodeBody(m.NewBodyDiode())));
+                if (m.DrainSourceCapacitance > 0) Plates(m, "DS", m.Drain, m.Source, m.DrainSourceCapacitance);
+            }
+
+            private void Contacts(Relay relay)
+            {
+                // The coil with a sense source in it; the size of its current makes or breaks a 1 V level (pull-in and drop-out),
+                // which reaches the armature through R·C = the operate time: its contacts change at 1 − 1/e of the way.
+                string wound = Internal(relay, "coil"), sense = Internal(relay, "sense"), pull = Internal(relay, "pull");
+                string unit = Internal(relay, "unit"), want = Internal(relay, "want"), arm = Internal(relay, "arm");
+                string meter = Element('V', relay, "SENSE"), name = ModelName(relay, "S_");
+                Line(Element('R', relay, "COIL"), Node(relay.CoilA), wound, F(relay.CoilResistance));
+                Line(Element('L', relay, "COIL"), wound, sense, F(relay.CoilInductance));
+                Line(meter, sense, Node(relay.CoilB), "DC 0");
+                Line(Element('B', relay, "PULL"), pull, "0", "V=abs(I(" + meter + "))");
+                Line(Element('V', relay, "UNIT"), unit, "0", "DC 1");
+                Line(Element('S', relay, "PULL"), unit, want, pull, "0", Model("SW", name + "_PULL",
+                    "VT=" + F(0.5 * (relay.PullInCurrent + relay.DropOutCurrent)) + " VH=" + F(0.5 * (relay.PullInCurrent - relay.DropOutCurrent)) + " RON=1 ROFF=1E+10"), "OFF");
+                Line(Element('R', relay, "REST"), want, "0", F(1e4));
+                Line(Element('R', relay, "ARM"), want, arm, F(1e6));
+                Line(Element('C', relay, "ARM"), arm, "0", F(relay.OperateTime / 1e6));
+                string ends = " VH=0.1321 RON=" + F(relay.ContactResistance) + " ROFF=1E+10";
+                Line(Element('S', relay, "NO"), Node(relay.Common), Node(relay.NormallyOpen), arm, "0", Model("SW", name + "_NO", "VT=0.5" + ends), "OFF");
+                Line(Element('S', relay, "NC"), Node(relay.Common), Node(relay.NormallyClosed), "0", arm, Model("SW", name + "_NC", "VT=-0.5" + ends), "ON");
+            }
+
+            private void Regulator(LinearRegulator u)
+            {
+                string input = Node(u.Input), ground = Node(u.Ground), output = Node(u.Output), aim = Internal(u, "aim");
+                Line(Element('R', u, "Q"), input, ground, F(12.0 / Math.Max(1e-12, u.QuiescentCurrent)));
+                // the set point, or the input less the dropout when that is lower; never under its ground
+                string low = F(u.OutputVoltage) + "-" + Soft(F(u.OutputVoltage) + "-(V(" + input + "," + ground + ")-" + F(u.Dropout) + ")", 0.03);
+                Line(Element('B', u, "AIM"), aim, ground, "V=" + Soft("(" + low + ")", 0.03));
+                string pass = output;
+                if (u.OutputInductance > 0)
+                {
+                    pass = Internal(u, "loop");
+                    Line(Element('L', u, "LOOP"), pass, output, F(u.OutputInductance));
+                    if (u.OpenLoopResistance > 0) Line(Element('R', u, "LOOP"), pass, output, F(u.OpenLoopResistance));
+                }
+
+                Line(Element('B', u, "PASS"), input, pass, "I=max(0,min(" + F(u.CurrentLimit) + ",V(" + aim + "," + pass + ")/" + F(u.OutputResistance) + "))");
+            }
+
+            private void Amplifier(OpAmp u)
+            {
+                string plus = Node(u.NonInverting), minus = Node(u.Inverting), output = Node(u.Output), top = Node(u.PositiveRail), bottom = Node(u.NegativeRail);
+                string pole = Internal(u, "pole"), aim = Internal(u, "aim");
+                const double R1 = 1e5;
+                double c1 = 1.0 / (2.0 * Math.PI * R1 * u.GainBandwidth / u.OpenLoopGain), most = u.SlewRate * c1;
+                Line(Element('R', u, "IN"), plus, minus, F(u.InputResistance));
+                Line(Element('R', u, "Q"), top, bottom, F(5.0 / Math.Max(1e-12, u.QuiescentCurrent)));
+                Line(Element('B', u, "IN"), "0", pole, "I=" + F(most) + "*tanh(" + F(u.OpenLoopGain / R1 / most) + "*(V(" + plus + "," + minus + ")+" + F(u.OffsetVoltage) + "))");
+                Line(Element('R', u, "POLE"), pole, "0", F(R1));
+                Line(Element('C', u, "POLE"), pole, "0", F(c1));
+                Line(Element('B', u, "WINDUP"), pole, "0", "I=" + Soft("V(" + pole + "," + top + ")-1", 0.05) + "-" + Soft("V(" + bottom + "," + pole + ")-1", 0.05));
+                // the pole's voltage kept off the rails; rails too close together leave it half way between them
+                string lo = "(V(" + bottom + ")+" + F(u.SwingLow) + ")", hi = "(V(" + top + ")-" + F(u.SwingHigh) + ")", mid = "(0.5*(" + lo + "+" + hi + "))";
+                lo = "min(" + lo + "," + mid + ")";
+                hi = "max(" + hi + "," + mid + ")";
+                Line(Element('B', u, "AIM"), aim, "0", "V=" + lo + "+" + Soft("V(" + pole + ")-" + lo, 0.02) + "-" + Soft("V(" + pole + ")-" + hi, 0.02));
+                string drive = "V(" + aim + "," + output + ")/" + F(u.OutputResistance);
+                Line(Element('B', u, "UP"), top, output, "I=max(0,min(" + F(u.OutputCurrentLimit) + "," + drive + "))");
+                Line(Element('B', u, "DOWN"), bottom, output, "I=min(0,max(" + F(-u.OutputCurrentLimit) + "," + drive + "))");
+            }
+
+            /// <summary>s·ln(1 + e^(x/s)), written so that a large x does not overflow.</summary>
+            private static string Soft(string x, double s) => "(max(" + x + ",0)+" + F(s) + "*ln(1+exp(-abs(" + x + ")/" + F(s) + ")))";
+
+            private string Spec(Waveform wave)
+            {
+                switch (wave)
+                {
+                    case PulseWaveform p:
+                        _frequencies.Add(1.0 / p.Period);
+                        // a zero width means "to the end of the run" to SPICE
+                        return "PULSE(" + F(p.Low) + " " + F(p.High) + " " + F(p.Delay) + " " + F(p.Rise) + " " + F(p.Fall) + " " + F(Math.Max(p.Width, 1e-6 * p.Period)) + " " + F(p.Period) + ")";
+
+                    case SineWaveform s:
+                        return Sine(s.Offset, s.Amplitude, s.Frequency, s.Delay, s.PhaseRadians * 180.0 / Math.PI);
+
+                    case FunctionWaveform f when f.Shape == FunctionShape.Sine:
+                        return Sine(0.5 * (f.Low + f.High), 0.5 * (f.High - f.Low), f.Frequency, f.Delay, f.PhaseDegrees);
+
+                    case FunctionWaveform f:
+                    {
+                        double rise = f.Edge, fall = f.Edge, width = Math.Max(0.0, f.Duty * f.Period - f.Edge);
+                        if (f.Shape == FunctionShape.Triangle)
+                        {
+                            rise = f.Duty * f.Period;
+                            fall = f.Period - rise;
+                            width = 0;
+                        }
+                        else if (f.Shape == FunctionShape.Ramp)
+                        {
+                            rise = f.Period - f.Edge;
+                            width = 0;
+                        }
+
+                        return Spec(new PulseWaveform(f.Low, f.High, f.Period, width, f.Delay, rise, fall));
+                    }
+
+                    case PiecewiseLinearWaveform w:
+                        _lastCorner = Math.Max(_lastCorner, w.Points.Max(p => p.Time));
+                        return "PWL(" + string.Join(" ", w.Points.Select(p => F(p.Time) + " " + F(p.Value))) + ")";
 
                     default:
-                        return false;
+                        return "DC " + F(wave.Value(0));
                 }
             }
 
-            /// <summary>V source behind its series resistance: + → R → V → -.</summary>
-            private void SeriesSource(string plus, string minus, string spec, double rs)
+            private string Sine(double offset, double amplitude, double frequency, double delay, double phase)
             {
-                string top = Pin(plus);
-                if (rs > 0)
-                {
-                    string inner = Internal("rs");
-                    Line(Element('R', "RS"), top, inner, F(rs));
-                    top = inner;
-                }
-
-                Line(Element('V'), top, Pin(minus), spec);
+                if (frequency > 0) _frequencies.Add(frequency);
+                return "SIN(" + F(offset) + " " + F(amplitude) + " " + F(frequency) + (delay != 0 || phase != 0 ? " " + F(delay) + " 0 " + F(phase) : string.Empty) + ")";
             }
 
-            // ------------------------------------------------------------------ helpers
+            // ------------------------------------------------------------------ names
 
-            private bool Has(params string[] pins) => pins.All(p => _def.FindPin(p) != null);
-
-            private double Num(string key, double fallback) =>
-                _parameters.TryGetValue(key, out var value) ? SiValue.Parse(value, fallback) : fallback;
-
-            private string Text(string key) => _parameters.TryGetValue(key, out var value) ? value : string.Empty;
-
-            private bool Flag(string key)
+            /// <summary>A node: its net's name, one of its own for an unconnected pin ("NC_R4_A") and for a node inside a part ("N_BT1_cellp").</summary>
+            private string Node(int node)
             {
-                string v = Text(key).Trim().ToLowerInvariant();
-                return v == "1" || v == "true" || v == "yes" || v == "on" || v == "closed";
+                if (_nodeOf.TryGetValue(node, out var name)) return name;
+                string own = _compiled.Circuit.NodeNames[node];
+                const string Open = "#open";
+                name = UniqueNode(own.EndsWith(Open, StringComparison.Ordinal) ? "NC_" + Ident(own.Substring(0, own.Length - Open.Length)) : "N_" + Ident(own.Replace('+', 'p').Replace('-', 'n')));
+                _nodeOf[node] = name;
+                return name;
             }
 
-            private static double Clamp(double v, double lo, double hi) => v < lo ? lo : v > hi ? hi : v;
-
-            private string ModelBase()
-            {
-                string model = Text("model");
-                return Ident(model.Length > 0 ? model : _part.RefDes);
-            }
-
-            private static string Key(string refDes, string pin) => refDes + "\u0001" + pin;
-
-            /// <summary>Node of a pin: its net, or a private node for an unconnected pin.</summary>
-            private string Pin(string pin)
-            {
-                var def = _def.FindPin(pin)!;
-                if (_netOfPin.TryGetValue(Key(_part.RefDes, def.Name), out var net) && _nodeOfNet.TryGetValue(net, out var node)) return node;
-                string key = "NC:" + _part.RefDes + "." + def.Name;
-                if (!_nodeOfNet.TryGetValue(key, out node))
-                {
-                    node = UniqueNode("NC_" + Ident(_part.RefDes) + "_" + Ident(def.Name));
-                    _nodeOfNet[key] = node;
-                }
-
-                return node;
-            }
-
-            private string Internal(string suffix) => UniqueNode("N_" + Ident(_part.RefDes) + "_" + suffix);
+            private string Internal(AnalogDevice device, string suffix) => UniqueNode("N_" + Ident(device.Id) + "_" + suffix);
 
             private string UniqueNode(string name)
             {
@@ -413,15 +441,31 @@ namespace RobotTwin.CoreSim.Design
                 return id.All(char.IsDigit) ? "N" + id : id;
             }
 
-            /// <summary>Element name: the type letter followed by the designator ("BT1" → "VBT1").</summary>
-            private string Element(char letter, string suffix = "")
+            /// <summary>Element name: the type letter followed by the device's own name ("BT1" → "VBT1", "Q1.IN" → "Q1_IN").</summary>
+            private string Element(char letter, AnalogDevice device, string suffix = "")
             {
-                string name = Ident(_part.RefDes);
+                string name = Ident(device.Id);
                 if (char.ToUpperInvariant(name[0]) != letter) name = letter + name;
                 if (suffix.Length > 0) name += "_" + suffix;
                 string unique = name;
                 for (int k = 2; !_elements.Add(unique); k++) unique = name + "_" + k.ToString(CultureInfo.InvariantCulture);
                 return unique;
+            }
+
+            /// <summary>A voltage source's element, named once: others are controlled by its current.</summary>
+            private string SourceName(VoltageSource source)
+            {
+                if (!_sources.TryGetValue(source, out var name)) _sources[source] = name = Element('V', source);
+                return name;
+            }
+
+            private string ModelName(AnalogDevice device, string prefix)
+            {
+                string Text(string key) => _parameters.TryGetValue(key, out var value) ? value : string.Empty;
+                string part = prefix == "LED_" ? Text("color") : prefix == "DZ_" ? Text("voltage") : Text("model");
+                if (part.Length == 0) part = prefix == "LED_" ? "generic" : _part.RefDes;
+                string of = device.Id.StartsWith(_part.RefDes, StringComparison.OrdinalIgnoreCase) ? device.Id.Substring(_part.RefDes.Length) : string.Empty;   // ".IN"
+                return prefix + Ident(part + of);
             }
 
             /// <summary>Registers a .model card, reusing an identical one.</summary>

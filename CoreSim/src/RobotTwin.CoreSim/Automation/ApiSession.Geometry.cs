@@ -25,7 +25,8 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("geometry.mass", "{object} → {mass_kg, com[x,y,z], inertia_kg_m2[[3×3]] (about the centre of mass, world axes), volume_m3, material} — an object's mass properties as the physics holds them", p =>
             {
-                var (w, o, bodies) = Solids(p, "object");
+                var (w, o, solids) = Solids(p, "object");
+                var bodies = w.Physics!.MassesOf(o.Id);   // [mil-kutle] a motor's with its shaft
                 double m = bodies.Sum(b => b.Mass);
                 var com = m > 0 ? bodies.Aggregate(Vec3.Zero, (acc, b) => acc + b.Position * b.Mass) * (1 / m) : Vec3.Zero;
                 var I = new double[3, 3];
@@ -47,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 var rows = new JsonArray();
                 for (int i = 0; i < 3; i++) rows.Add(new JsonArray(J.N(I[i, 0]), J.N(I[i, 1]), J.N(I[i, 2])));
-                double volume = bodies.Sum(b => b.EffectiveShape?.Volume ?? 0);
+                double volume = solids.Sum(b => b.EffectiveShape?.Volume ?? 0);
                 return new JsonObject { ["object"] = o.Id, ["mass_kg"] = J.N(m), ["com"] = J.V(com), ["inertia_kg_m2"] = rows, ["volume_m3"] = J.N(volume), ["material"] = o.Material };
             });
             Add("geometry.distance", "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)", p =>

@@ -194,10 +194,14 @@ From the circuit page you can export:
 
 - Bill of materials (BOM): below
 - KiCad netlist (`.net`)
-- SPICE netlist (`.cir`)
+- SPICE netlist (`.cir`): below
 - FMU (`.fmu`, FMI 2.0 or 3.0 co-simulation): below
 - Image (PNG / SVG)
 - Print / PDF (Ctrl+P)
+
+### SPICE
+
+The `.cir` file is the circuit the simulation solves: a heater's resistance, a battery's voltage and internal resistance and the transistors' models are written with the same values; a regulator, an op-amp and a relay are behavioural sources. It runs in ngspice as it is (`.op` and `.tran`). Parts SPICE has nothing for, such as motors, servos and boards, are named in the file on a `not exported` line. Semiconductors do not warm up with their current in the file, so a transistor that gets hot drifts apart over time. From a script: `circuit.export_spice`.
 
 ### FMU
 

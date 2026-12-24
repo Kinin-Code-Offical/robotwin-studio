@@ -330,9 +330,10 @@ namespace RobotTwin.CoreSim.Sandbox
             var centre = (g.Min + g.Max) * 0.5;
             if (!Finite(centre)) centre = Vec3.Zero;
             double mass = SaneMass(o, size, g.MassKg);
-            // a hub heavy enough not to starve the joint solver between a motor and a wheel; [pot-mil] a knob is part of its part
-            double hub = 0.01;
-            if (KnobShaft.Is(g.PortName)) mass -= hub = 0.3 * mass;
+            // [mil-kutle] What turns is a part of the part: up to ten grams, heavy enough not to starve the joint solver between a
+            // motor and a wheel, taken from the rest. It stood beside it, and a servo of nine grams weighed nineteen.
+            double hub = 0;
+            if (g.PortName != null) mass -= hub = Math.Min(0.01, 0.3 * mass);
             string material = MaterialOf(o).Surface;
             var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
@@ -1082,6 +1083,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[geometri-sorgu] Every solid an object is made of (its body, a flexible body's pieces, a shell's walls), or none.</summary>
         public IReadOnlyList<SceneBody> BodiesOf(string objectId) =>
             _items.TryGetValue(objectId, out var it) && it.Body != null ? SolidsOf(it).Distinct().ToList() : (IReadOnlyList<SceneBody>)Array.Empty<SceneBody>();
+
+        /// <summary>[mil-kutle] Everything an object's mass is in: its solids and the shaft, horn or knob that turns in it.</summary>
+        public IReadOnlyList<SceneBody> MassesOf(string objectId)
+        {
+            var solids = BodiesOf(objectId);
+            return _items.TryGetValue(objectId, out var it) && it.Rotor is { } rotor ? solids.Append(rotor).ToList() : solids;
+        }
 
         private static IEnumerable<SceneBody> SolidsOf(Item it)
         {

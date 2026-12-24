@@ -176,6 +176,16 @@ namespace RobotTwin.CoreSim.Automation
                 _profileMark = null;
                 return R.Describe();
             });
+            // [spice-api] the draft's circuit for another simulator, from the very devices solved here
+            Add("circuit.export_spice", "{path?} → {netlist, left_out[]}, or {path, left_out[]} with a path — writes the circuit as a SPICE netlist (.cir); left_out: the parts it could not write", p =>
+            {
+                string? path = J.Str(p, "path");
+                if (path != null) path = SafePath(path, ".cir");
+                string netlist = SpiceExporter.ExportSpice(Draft.Schematic, _host.Library, out var leftOut);
+                if (path == null) return new JsonObject { ["netlist"] = netlist, ["left_out"] = J.Strs(leftOut) };
+                File.WriteAllText(path, netlist);
+                return new JsonObject { ["path"] = path, ["left_out"] = J.Strs(leftOut) };
+            });
             Add("circuit.save", "{path} → path — saves the draft as a .rwproj (the app opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ProjectPackage.Extension);

@@ -775,7 +775,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.StartsWith("D2 LEDA 0 LED_green", Line("D2"));
             Assert.Equal("MQ1 DRAIN GATE 0 0 M_IRLZ44N W=1 L=1", Line("MQ1"));
             Assert.Equal("DQ1_BODY 0 DRAIN D_BODY", Line("DQ1_BODY"));
-            Assert.Contains("* U1 regulator not exported", lines);
+            Assert.StartsWith("BU1_PASS VBAT N_U1_loop I=", Line("BU1_PASS"));          // the regulator, from its input to its output
             Assert.Contains("* M1 dc-motor not exported", lines);
             Assert.Contains("* J1 header-3 not exported", lines);
 
@@ -818,11 +818,13 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("I1 0 OPFB DC 0.01", Line("I1"));                         // pushes current out of "+"
             Assert.StartsWith("C2 5V 0 1E-07", Line("C2"));
             Assert.StartsWith("D1 LEDA 0 LED_red", Line("D1"));
-            foreach (string unsupported in new[] { "* U1 arduino-nano", "* U2 regulator", "* U3 hc-sr04", "* M1 servo", "* U4 opamp", "* J1 terminal-2" })
+            foreach (string unsupported in new[] { "* U1 arduino-nano", "* U3 hc-sr04", "* M1 servo", "* J1 terminal-2" })
             {
                 Assert.Contains(lines, l => l == unsupported + " not exported");
             }
 
+            Assert.StartsWith("BU2_PASS VIN N_U2_loop I=", Line("BU2_PASS"));            // the regulator and the op-amp are behavioural sources
+            Assert.Contains(lines, l => l.StartsWith("BU4_UP ", StringComparison.Ordinal));
             Assert.DoesNotContain(lines, l => l.Contains("#GND") || l.Contains("#PWR"));
             Assert.Contains(lines, l => l.StartsWith(".tran 1E-05 0.005", StringComparison.Ordinal));   // 100 points per period, 5 periods
         }

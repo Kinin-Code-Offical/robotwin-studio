@@ -161,7 +161,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     else if (current < -SinkLimit * 1.001 - 1e-6) next = SinkLimit > 0.0 ? StageMode.CurrentLimit : StageMode.Off;
                     break;
                 case StageMode.CurrentLimit:
-                    if (current >= 0.0 ? outputVoltage > target : outputVoltage < target) next = StageMode.Regulating;
+                    // [akim-siniri] back where the stage would give less than its limit: V > T − R·I (at V > T, an op-amp's 50 Ω
+                    // kept it at its 30 mA for loads that take 27)
+                    double drop = OutputResistance + ReactiveImpedance, limit = current >= 0.0 ? SourceLimit : -SinkLimit;
+                    double edge = target + ReactiveVoltage - drop * limit * 0.999;
+                    if (current >= 0.0 ? outputVoltage > edge : outputVoltage < edge) next = StageMode.Regulating;
                     break;
                 case StageMode.Off:
                     if (outputVoltage < target - 1e-3) next = StageMode.Regulating;
@@ -302,7 +306,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _stage.SetControl(1, PositiveRail, dVp);
             _stage.SetControl(2, NegativeRail, dVn);
             _stage.Reconcile(ctx, BranchBase, Output, target);
-            int supply = _stage.LastCurrent >= 0.0 ? PositiveRail : NegativeRail;
+            // [opamp-besleme] by the current being solved for: the last step's drew a sinking output's current from the wrong rail
+            int supply = ctx.Unknown(BranchBase) >= 0.0 ? PositiveRail : NegativeRail;
             _stage.Stamp(ctx, BranchBase, supply, Output, target, 3);
         }
 
@@ -1071,7 +1076,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx)
         {
-            double i = Math.Abs(CoilCurrent);
+            double i = Math.Abs(ctx.Unknown(_coil!.BranchBase));   // [role-calisma] the coil itself takes this current after its relay
             bool want = _energized ? i > DropOutCurrent : i >= PullInCurrent;
             if (want == _energized)
             {

@@ -84,6 +84,9 @@ namespace RobotTwin.CoreSim.Libraries
     {
         private readonly VoltageSource _control;
 
+        /// <summary>[spice-aygit] The source whose current controls it.</summary>
+        internal VoltageSource Control => _control;
+
         public SpiceCccs(string id, int plus, int minus, VoltageSource control, double gain) : base(id)
         {
             Plus = plus;
@@ -117,6 +120,9 @@ namespace RobotTwin.CoreSim.Libraries
     public sealed class SpiceCcvs : AnalogDevice
     {
         private readonly VoltageSource _control;
+
+        /// <summary>[spice-aygit] The source whose current controls it.</summary>
+        internal VoltageSource Control => _control;
 
         public SpiceCcvs(string id, int plus, int minus, VoltageSource control, double transresistance) : base(id)
         {

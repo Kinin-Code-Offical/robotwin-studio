@@ -193,7 +193,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double mass = it.Flex != null || it.Walls != null || it.Pieces != null
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-11, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.Mass)
                     : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-11, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
-                    : it.Body.Mass;
+                    : it.Body.Mass + (it.Rotor?.Mass ?? 0);   // [mil-kutle] its shaft is of it, and as warm
                 // [cf-parca-boyutu] a circuit part on its package's body holds the heat its package does (a resistor's ceramic
                 // under epoxy 850 J/kgK, a cartridge heater's stainless 500), unless a material was chosen for it: the ABS of
                 // a placed part is a placeholder, and gave a quarter-watt resistor a time constant of 120 s for its 72
