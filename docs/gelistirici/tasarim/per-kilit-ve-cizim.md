@@ -273,3 +273,61 @@ beklemiyor; borçlu okuma ve bırakılan hareket bir kez, adımın dışında ve
 raporlarıyla baştan sona verilip kilidin geri alındığına bakılıyor).
 
 Kalan: tıklama, tuş ve tekerlek bir adımın bitmesini bekler.
+
+## Koşu pencerenin yanında kurulur (24 Aralık 2026, `[baslat-arkada]`)
+
+Çalıştır'a basınca devre, kartlar, gövdeler, sıvılar ve kablolar kurulup dinlendiriliyor. Bu iş arayüzün iş parçacığındaydı,
+pencere sonuna kadar duruyordu.
+
+Başlatma üç parçadır (`World/WorldSession.Start.cs`):
+
+1. **Hazırlık** (arayüz): önceki koşu biter, ayarlar okunur, sahnenin çizdiği gövdeler ve kablo uçları alınır
+   (`CapturedGeometry`). Sahne WPF'nindir, başka bir iş parçacığından okunmaz.
+2. **Kurulum** (arka plan): `WorldRunner` kurulur, çöp toplayıcı bir kez tam çalışır.
+3. **Başlangıç** (arayüz): günlük, hata ayıklayıcı, sensörler bağlanır; saat ve adımlar başlar.
+
+- **Kilit tutulmaz.** Koşuyu başlayana kadar kurandan başkası görmez. Kilit tutulsaydı pencerenin sıraya koyduğu ilk iş onu
+  bekler, pencere yine dururdu.
+- **Belge değişirse** kurulan koşu atılır, dünya son hâliyle yeniden kurulur (`WorldPage.StartAnew`). Yarım okunmuş bir belge
+  hiçbir koşuya girmez.
+- **Durdur** başlatmadan vazgeçirir. Kurulum yarıda kesilmez, bitince atılır: kart süreçleri ve ağ kapıları düzgün kapanır.
+  O arada yeniden Çalıştır denirse ikinci kurulum birincinin bitmesini bekler.
+- **Koşunun başlamasını bekleyen iş** (kayıt, adım adım, robot kolunun düğmeleri) `Run(begun)` ile verilir ve ilk adımdan önce
+  yapılır: kayıt sıfırdan başlar, adım tam 10 ms'dir.
+- Anlık görüntü ve denetimlerde başlatma çağrıyla birlikte biter (`WorldPage.StartsBeside`).
+
+Çalıştır'a basınca pencerenin en uzun duruşu (önce → sonra, ms):
+
+| Dünya | Önce | Sonra |
+| --- | --- | --- |
+| Bardakta su | 2027 | 126 |
+| Kablolu araba | 1580 | 385 |
+| Üretim hattı | 662 | 168 |
+| Fabrika hücresi | 266 | 74 |
+
+Sınamalar: `--run-parity` 49 dünyayı arka plandaki kurulumla koşturup pencereli ve penceresiz sonucu bit bit karşılaştırır ve
+sonradan sorulan bir biçim olmadığına bakar; öz sınamada `start-beside`; `--journeys` her hazır dünyada başlatır, başlarken
+değiştirir, durdurur ve yeniden başlatır.
+
+## Çizimin süreci sırada beklemez (24 Aralık 2026, `[cizim-sirasi]`)
+
+ESP32, Pico ve STM32 çizimleri kendi süreçlerinde koşar, simülasyon her dilimde (0,1–1 ms) onların yanıtını bekler. Süreç
+normal öncelikteydi ve penceresi yoktu; başka programlar işlemciyi doldurunca sırası en sona kalıyor, araba bir seferde 70 ms'ye
+kadar duruyordu. Boş makinede görünmediği için ölçümler onu ancak yük altında gösterdi.
+
+Süreç artık uygulamanın bir öncelik basamağı üstünde başlar (`WindowsSketchLink.Native.OneAbove`). Arka plana alınmış bir
+uygulamanınki onunla birlikte arkada kalır. Çizim mikrosaniyelerle çalışıp yeniden uyuduğu için başka programların payını almaz.
+Linux'ta öncelik yükseltmek yetki ister, orada değişmedi.
+
+25 kablolu, ESP32'li araba, iki uygulama aynı anda ve başka işlerin yükü altında (5 çift):
+
+| | Önce | Sonra |
+| --- | --- | --- |
+| Gerçek zamana göre hız | ×0,34–0,53 | ×0,78–0,86 |
+| Çizimin payı (ms/s) | 290–1505 | 78–89 |
+| Geç kare (24 s'de) | 6–38 | 1–7 |
+
+Simülasyonun kendi iş parçacığını yükseltmek denendi, bir şey kazandırmadı (beş çiftte ortalama ×0,82 ve ×0,80).
+
+Yük altında iki sürüm ardı ardına değil **aynı anda** koşturularak karşılaştırılır: dışarıdaki yük ikisine de aynı düşer.
+Sınama: `Esp32IsolationTests.ASketchsProcessDoesNotWaitBehindTheOthers`.

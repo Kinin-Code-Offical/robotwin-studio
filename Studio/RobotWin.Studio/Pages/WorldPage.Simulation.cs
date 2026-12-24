@@ -55,7 +55,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>[code] Starts the world from the beginning (new code was written to one of its boards).</summary>
         public void RestartSimulation()
         {
-            if (_session.State != Simulation.SimState.Stopped) StopSimulation();
+            if (_starting || _session.State != Simulation.SimState.Stopped) StopSimulation();
             Run();
         }
 
@@ -70,13 +70,34 @@ namespace RobotWin.Studio.Pages
             UpdateRunButton();
         }
 
-        /// <summary>[k17] The world's sketches are being built before its start (a second press waits for it).</summary>
-        private bool _prebuilding;
+        // [baslat-arkada] The world is being started: its sketches built first ([k17]), then its run, the window going on. Stop gives
+        // the start up. An edit has it made anew, and so does a run asked for while one that was given up is still being built.
+        private bool _starting, _givenUp, _startAnew;
+        private Action? _begun;   // what waits for the run to begin
 
-        private async void Run()
+        /// <summary>Whether the window goes on while a run is made; a snapshot or a check keeps the start in step with its call.</summary>
+        internal bool StartsBeside { get; set; } = !Shell.Unattended.Active || Shell.Unattended.Benchmarking;
+
+        /// <summary>A run is being made.</summary>
+        internal bool Starting => _starting;
+
+        /// <summary>The page's run (the app's own checks).</summary>
+        internal WorldSession Session => _session;
+
+        /// <summary>
+        /// Runs the world, or pauses and resumes one that runs. <paramref name="begun"/>: done as a run that starts now begins,
+        /// before its first step; not at all when it does not start.
+        /// </summary>
+        private async void Run(Action? begun = null)
         {
             var world = World;
-            if (world == null || _prebuilding) return;
+            if (world == null) return;
+            if (_starting)
+            {
+                if (_givenUp) (_startAnew, _begun) = (true, begun);
+                return;
+            }
+
             switch (_session.State)
             {
                 case SimState.Running:
@@ -100,55 +121,101 @@ namespace RobotWin.Studio.Pages
 
                     Shell.CodeTrust.BeforeRun(W.ActiveDocument.FilePath);   // [isolation] an untrusted file's sketches never run unsandboxed
 
-                    // [k17] Sketches not built yet are built first, off the window's thread, with the progress in the status bar:
-                    // the start then finds them built. (A snapshot or a script keeps the start in step with its call.)
-                    var unbuilt = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, bool Rp2040)>() : _session.UnbuiltSketches(world, Scene.CableLength);
-                    var unbuiltAvr = Shell.Unattended.Active ? new System.Collections.Generic.List<(string Where, string Source, string Fqbn)>() : _session.UnbuiltAvrSketches(world, Scene.CableLength);   // [avr-basliksiz]
-                    if (unbuilt.Count + unbuiltAvr.Count > 0)
+                    void Began()
                     {
-                        _prebuilding = true;
-                        try
-                        {
-                            int total = unbuilt.Count + unbuiltAvr.Count;
-                            for (int k = 0; k < unbuilt.Count; k++)
-                            {
-                                var (where, source, rp2040) = unbuilt[k];
-                                W.Status = $"Çizim derleniyor: {where} ({k + 1}/{total})…";
-                                await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
-                            }
+                        _starting = false;
+                        _session.BeginJournal();   // [kayit-buradan] the inputs from the run's start: a recording begun later replays them
+                        LogDriveReport();
+                        NoteRunInputs();   // [d19-9] the values the run had to replace, in the problems list
 
-                            for (int k = 0; k < unbuiltAvr.Count; k++)
-                            {
-                                var (where, source, fqbn) = unbuiltAvr[k];
-                                W.Status = $"Çizim derleniyor: {where} ({unbuilt.Count + k + 1}/{total})…";
-                                await System.Threading.Tasks.Task.Run(() => Automation.StudioApiHost.BuildAvr(source, fqbn));
-                            }
-                        }
-                        finally
-                        {
-                            _prebuilding = false;
-                        }
-
-                        if (World != world || _session.State != SimState.Stopped) return;   // another world, or started meanwhile
+                        _serialShown = 0;
+                        SerialView.Clear();
+                        W.Status = RunningStatus(world);
+                        UpdateRunButton();
+                        TakeBegun()?.Invoke();
                     }
 
-                    if (!_session.Start(world, Automation.StudioApiHost.SceneGeometry.Of(Scene), out var message))
+                    _begun = begun;
+                    if (!StartsBeside)
                     {
+                        if (_session.Start(world, Automation.StudioApiHost.SceneGeometry.Of(Scene), out var message))
+                        {
+                            Began();
+                            return;
+                        }
+
+                        _begun = null;
                         W.Status = message;
                         return;
                     }
 
-                    _session.BeginJournal();   // [kayit-buradan] the inputs from the run's start: a recording begun later replays them
-                    LogDriveReport();
-                    NoteRunInputs();   // [d19-9] the values the run had to replace, in the problems list
+                    (_starting, _givenUp, _startAnew) = (true, false, false);
+                    UpdateRunButton();
+                    bool runs = false;
+                    string? why = null;
+                    try
+                    {
+                        (runs, why) = await StartBeside(world, Began);
+                    }
+                    finally
+                    {
+                        if (!runs)
+                        {
+                            _starting = false;
+                            UpdateRunButton();
+                        }
+                    }
 
-                    _serialShown = 0;
-                    SerialView.Clear();
-                    W.Status = RunningStatus(world);
-                    break;
+                    if (runs) return;   // (stopped and run again since, perhaps)
+                    var next = TakeBegun();
+                    if (_startAnew) Run(next);
+                    else if (why != null) W.Status = why;
+                    return;
             }
 
             UpdateRunButton();
+        }
+
+        /// <summary>
+        /// [k17] Sketches not built yet are built first, with the progress in the status bar: the start then finds them built.
+        /// [baslat-arkada] Then the run itself. Both off the window's thread.
+        /// </summary>
+        private async System.Threading.Tasks.Task<(bool Runs, string? Why)> StartBeside(WorldDocument world, Action began)
+        {
+            var unbuilt = _session.UnbuiltSketches(world, Scene.CableLength);
+            var unbuiltAvr = _session.UnbuiltAvrSketches(world, Scene.CableLength);   // [avr-basliksiz]
+            int total = unbuilt.Count + unbuiltAvr.Count, k = 0;
+            foreach (var (where, source, rp2040) in unbuilt)
+            {
+                W.Status = $"Çizim derleniyor: {where} ({++k}/{total})…";
+                await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
+                if (_givenUp) return (false, null);
+            }
+
+            foreach (var (where, source, fqbn) in unbuiltAvr)
+            {
+                W.Status = $"Çizim derleniyor: {where} ({++k}/{total})…";
+                await System.Threading.Tasks.Task.Run(() => Automation.StudioApiHost.BuildAvr(source, fqbn));
+                if (_givenUp) return (false, null);
+            }
+
+            W.Status = "Dünya kuruluyor…";
+            return await _session.StartBeside(world, Automation.StudioApiHost.SceneGeometry.Of(Scene), began);
+        }
+
+        private Action? TakeBegun()
+        {
+            var begun = _begun;
+            _begun = null;
+            return begun;
+        }
+
+        /// <summary>[baslat-arkada] The world changed while its run is being made: another is made of it as it is now.</summary>
+        private void StartAnew()
+        {
+            if (!_starting || _givenUp && !_startAnew) return;
+            (_givenUp, _startAnew) = (true, true);
+            _session.GiveUpStart();
         }
 
         private string RunningStatus(WorldDocument world) =>
@@ -156,11 +223,16 @@ namespace RobotWin.Studio.Pages
 
         private void OnStep(object sender, RoutedEventArgs e)
         {
-            if (_session.State == SimState.Stopped) Run();
-            if (_session.State == SimState.Running) _session.Pause();
-            _session.StepOnce(0.01);
-            if (_session.State == SimState.Paused) W.Status = $"Duraklatıldı · t = {_session.Time:0.00} s";   // (it went on saying the world was running)
-            UpdateRunButton();
+            void Step()
+            {
+                if (_session.State == SimState.Running) _session.Pause();
+                _session.StepOnce(0.01);
+                if (_session.State == SimState.Paused) W.Status = $"Duraklatıldı · t = {_session.Time:0.00} s";   // (it went on saying the world was running)
+                UpdateRunButton();
+            }
+
+            if (_session.State == SimState.Stopped) Run(Step);
+            else Step();
         }
 
         private void OnStop(object sender, RoutedEventArgs e) => StopSimulation();
@@ -179,7 +251,7 @@ namespace RobotWin.Studio.Pages
                 return m;
             }
 
-            menu.Items.Add(Item(_session.State == SimState.Running ? "Duraklat" : "Çalıştır", "F5", Run));
+            menu.Items.Add(Item(_session.State == SimState.Running ? "Duraklat" : "Çalıştır", "F5", () => Run()));
             menu.Items.Add(Item("Adım adım (10 ms ilerlet)", "", () => OnStep(this, new RoutedEventArgs())));
             menu.Items.Add(Item("Kayıtla çalıştır", "Ctrl+R", () => OnRecord(this, new RoutedEventArgs())));
             menu.Items.Add(Item("Analiz penceresinde çalıştır", "Ctrl+F5", () => OpenAnalysis()));
@@ -241,7 +313,7 @@ namespace RobotWin.Studio.Pages
             RunIcon.Data = (Geometry)FindResource(running ? "I.Pause" : "I.Play");
             RunText.Text = running ? "Duraklat" : _session.State == SimState.Paused ? "Devam" : World?.IsAssembly == true ? "Montajı çalıştır" : "Dünyayı çalıştır";
             RunButton.ToolTip = RobotWin.Studio.Shell.Lang.T(RunText.Text) + " (F5)";   // [toolbar] an icon: its word is the tooltip
-            SimStatus.Text = _session.State == SimState.Stopped ? string.Empty : $"t = {SiValue.Shown(_session.Time, "s")}";
+            SimStatus.Text = _starting && (!_givenUp || _startAnew) ? "Kuruluyor…" : _session.State == SimState.Stopped ? string.Empty : $"t = {SiValue.Shown(_session.Time, "s")}";
             ArmRunStateChanged();   // [kin]
         }
 

@@ -209,15 +209,20 @@ namespace RobotWin.Studio.Pages
             var run = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
             run.Children.Add(Small("▶ Başlat", () =>
             {
-                if (_session.State == SimState.Stopped) Run();
-                _session.Engine?.Arms.Start(o.Id);
-                UpdateCellLive();
+                void Start()
+                {
+                    _session.Engine?.Arms.Start(o.Id);
+                    UpdateCellLive();
+                }
+
+                if (_session.State == SimState.Stopped) Run(Start);
+                else Start();
             }, null, true));
             run.Children.Add(Small("⏸ Duraklat", () => _session.Engine?.Arms.Pause(o.Id)));
             run.Children.Add(Small("Adım", () =>
             {
-                if (_session.State == SimState.Stopped) Run();
-                _session.Engine?.Arms.Step(o.Id);
+                if (_session.State == SimState.Stopped) Run(() => _session.Engine?.Arms.Step(o.Id));
+                else _session.Engine?.Arms.Step(o.Id);
             }));
             run.Children.Add(Small("■ Durdur", () => _session.Engine?.Arms.Stop(o.Id)));
             run.Children.Add(Small("Sıfırla", () => _session.Engine?.Arms.Reset(o.Id)));

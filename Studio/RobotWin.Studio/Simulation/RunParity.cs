@@ -92,7 +92,8 @@ namespace RobotWin.Studio.Simulation
             var geometry = Automation.StudioApiHost.SceneGeometry.For(world);
             var session = new World.WorldSession(PartLibrary.Default) { Windowless = true };
             session.Sliced += _ => { };   // its serial lines are kept apart by board while somebody listens
-            if (!session.Start(world, geometry, out string why)) throw new InvalidOperationException(why);
+            if (!session.Start(world, geometry, out string why, beside: true)) throw new InvalidOperationException(why);   // [baslat-arkada] built as the page has it built
+            if (session.ShapesAskedLate > 0) throw new InvalidOperationException($"the build asked {session.ShapesAskedLate} shapes that had not been taken for it");
             clock = session.Clock;
             int n = (int)Math.Round(seconds / Piece);
             for (int i = 0; i < n; i++) session.StepOnce(Piece);

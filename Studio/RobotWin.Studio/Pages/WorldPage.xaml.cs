@@ -201,6 +201,7 @@ namespace RobotWin.Studio.Pages
             };
             W.WorldChanged += (_, _) =>
             {
+                if (W.ActiveWorld == _shown) StartAnew();   // [baslat-arkada]
                 if (W.ActiveWorld != null && W.ActiveWorld == _shown && !_terrainQuiet && !_hmiQuiet && !_loadsQuiet) Refresh(); // [terrain] strokes do not rebuild the scene; [hmi] nor do panel edits
                 if (_massShown) ShowMassCard();   // [montaj-ortami] the mass card follows the assembly
                 if (!_hmiQuiet) _hmiDesigner?.Rebind(W.ActiveWorld);   // [hmi-designer] an undo hands it the world as it is now
@@ -480,7 +481,8 @@ namespace RobotWin.Studio.Pages
             Scene.ForgetModels();   // [k16] a run lit, wrote on and charred models in place
             _liveRecording?.Cancel();   // [unified-timeline] a recording stopped before it ended is dropped
             _liveRecording = null;
-            if (_session.State != Simulation.SimState.Stopped) W.Status = "Simülasyon durdu";   // the status bar still said it ran
+            if (_starting || _session.State != Simulation.SimState.Stopped) W.Status = "Simülasyon durdu";   // the status bar still said it ran
+            (_givenUp, _startAnew, _begun) = (_starting, false, null);   // [baslat-arkada]
             _session.Stop();
             Scene.ClearEffects();
             UpdateRunButton();

@@ -135,82 +135,6 @@ namespace RobotWin.Studio.World
 
         // ================================================================ start / stop
 
-        /// <summary>[perf] Where the last start went, step by step (ms), for --bench and the event log.</summary>
-        public string LastStartProfile { get; private set; } = string.Empty;
-
-        /// <summary>Builds the world's run with the shapes and plug places the scene draws, and starts it; false with why when its circuit cannot be built.</summary>
-        public bool Start(WorldDocument world, IWorldGeometry geometry, out string message)
-        {
-            using var gate = SimThread.Hold();
-            var clock = Stopwatch.StartNew();
-            var steps = new List<(string Name, double Ms)>();
-            void Mark(string step)
-            {
-                steps.Add((step, clock.Elapsed.TotalMilliseconds));
-                clock.Restart();
-            }
-
-            Stop();
-            Log.Clear();
-            _serial.Clear();
-            _serialSource = string.Empty;
-            SerialTotal = 0;
-            ResetEvents();
-            ProbeReset();   // [unified-timeline]
-            ClearFaults();   // [u8]
-            world = world.ForRun();   // [active] [empty] switched-off objects (and what rides on them) are not in the run
-            World = world;
-            PrepareSdk(world);   // [sdk] World/WorldSession.Sdk.cs: plugins, scripts
-            if (world.Sdk.Scripts.Count > 0) Mark("betikler");
-            try
-            {
-                _run = new WorldRunner(world, OptionsOf(world, Mark), geometry);
-            }
-            catch (ApiException ex)
-            {
-                message = ex.Turkish ?? ex.Message;
-                return false;
-            }
-
-            _run.SerialWritten += OnSerial;
-            _run.Sliced += OnSliced;
-            TakeEvents();
-            FollowBoards();   // World/WorldSession.Code.cs: their states, the debugger
-            // [flex] each flexible body and the substep its pieces need (a finer beam costs more steps)
-            if (Engine is { } engine)
-                foreach (var o in world.Objects)
-                    if (engine.View.FlexPiecesLocal(o.Id) is { } pieces)
-                        AddLog(new SimLogEntry(0, o.Name, string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                            Lang.T("Esnek gövde: {0} parça; fizik alt adımı {1:0.###} ms"), pieces.Count, engine.Telemetry.Step.MaxSubstep * 1000), AnalogEventKind.StateChange));
-            SensingBegins();   // [sense] World/WorldSession.Sense.cs
-            AttachRos();   // [ros] a connection made before the run: its link to this physics
-            IndexHeat();
-            Mark("oturum");
-            // [basta-topla] One full pass of the collector now, as the run starts, the large objects moved together too: what
-            // opening the world and building its physics left behind goes before the first step. Left to itself the
-            // collector found the heap too full of holes some seconds into the run (30 MB of them among a car's 125 MB of
-            // large objects, where the loading's buffers had been) and took a full pass with every thread stopped, moving
-            // the heap: 85 to 97 ms, the longest stop of a drive, in five runs of six. After a pass made here the full
-            // passes of a run are made in the background.
-            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
-            GC.Collect(2, GCCollectionMode.Forced, true, true);
-            Mark("bellek");
-            LastStartProfile = string.Join(" · ", steps.Select(s => $"{s.Name} {s.Ms:0}" + (s.Name == "kablolar" && Engine?.Telemetry.CableStart is var (exits, routes, laying, relaxing)
-                ? $" [çıkış {exits:0} · yol {routes:0} · serme {laying:0} · gevşetme {relaxing:0}]" : string.Empty))) + " ms";
-            EngineWarmUp.End();   // [akicilik-olcum]
-            State = SimState.Running;
-            _wall.Restart();
-            _lastWall = 0;
-            Perf.Solvers = this;   // [perf] the performance indicator shows this run's solvers
-            _threaded = SimThread.Enabled;
-            _framesShown = 0;
-            RestartClock();
-            if (_threaded) SimThread.Add(this);
-            message = string.Empty;
-            StateChanged?.Invoke(this, EventArgs.Empty);
-            return true;
-        }
-
         /// <summary>[per-surec] The page's run: the app's settings and builds, its network open, its cameras drawn by the scene.</summary>
         private RunnerOptions OptionsOf(WorldDocument world, Action<string> stage)
         {
@@ -264,6 +188,7 @@ namespace RobotWin.Studio.World
         public void Stop()
         {
             using var gate = SimThread.Hold();
+            _starting = null;   // [baslat-arkada] a start under way is given up
             SimThread.Remove(this);
             Firmware.FirmwareDebugger.Unregister(this);   // [debug]
             _sounds.Reset();

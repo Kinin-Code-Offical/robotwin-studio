@@ -25,6 +25,69 @@ namespace RobotWin.Studio
     /// </summary>
     public partial class MainWindow
     {
+        /// <summary>
+        /// [baslat-arkada] The world run as its button runs it: the click comes back at once and the run is made beside the window;
+        /// changed meanwhile it runs as changed, stopped meanwhile it does not run, stopped and run again it does.
+        /// </summary>
+        private async Task RunJourney(string template, Func<string, Func<Task>, Task> step)
+        {
+            var session = _world.Session;
+            async Task Until(Func<bool> done, string what)
+            {
+                var clock = Stopwatch.StartNew();
+                while (!done())
+                {
+                    if (clock.Elapsed.TotalSeconds > 60) throw new InvalidOperationException(what);
+                    await Task.Delay(5);
+                }
+            }
+
+            bool Runs() => !_world.Starting && session.State == Simulation.SimState.Running;
+            _world.StartsBeside = true;
+            try
+            {
+                await step("çalıştır", async () =>
+                {
+                    _world.ToggleRun();
+                    if (!_world.Starting || session.State != Simulation.SimState.Stopped) throw new InvalidOperationException("koşu pencereyi bekletti");
+                    await Until(Runs, "koşu başlamadı");
+                    if (session.ShapesAskedLate > 0) throw new InvalidOperationException($"kurulum {session.ShapesAskedLate} biçimi sonradan sordu");
+                    await Until(() => session.Time > 0.01, "koşu ilerlemedi");
+                    _world.StopSimulation();
+                });
+                await step("başlarken değiştir", async () =>
+                {
+                    _world.ToggleRun();
+                    WorldObject? added = null;
+                    W.EditWorld("Kutu eklendi", () => added = W.ActiveWorld!.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { X = 3, Y = 3, Z = 0.5 }, "PLA"));
+                    await Until(Runs, "değişen dünya başlamadı");
+                    if (session.Engine?.View.DrawnPoseOf(added!.Id) == null) throw new InvalidOperationException("koşuda sonradan eklenen kutu yok");
+                    _world.StopSimulation();
+                    W.Undo();
+                });
+                await step("başlarken durdur", async () =>
+                {
+                    _world.ToggleRun();
+                    _world.StopSimulation();
+                    await Until(() => !_world.Starting, "vazgeçilen kurulum bitmedi");
+                    await Settle();
+                    if (session.State != Simulation.SimState.Stopped || session.Engine != null) throw new InvalidOperationException("durdurulan koşu başladı");
+                });
+                await step("durdurup yeniden", async () =>
+                {
+                    _world.ToggleRun();
+                    _world.StopSimulation();
+                    _world.ToggleRun();
+                    await Until(Runs, "yeniden istenen koşu başlamadı");
+                    _world.StopSimulation();
+                });
+            }
+            finally
+            {
+                _world.StartsBeside = false;
+            }
+        }
+
         public async Task<int> RunProjectJourneys(string reportPath, int most = int.MaxValue)
         {
             var report = new StringBuilder();
@@ -138,7 +201,11 @@ namespace RobotWin.Studio
                     foreach (var page in montaj ? new[] { "schematic", "pcb", "code", "assembly" } : new[] { "schematic", "pcb", "code" })
                         await Step("görünüm " + page, () => Do(() => NavigateStage(page)));
                 }
-                else if (main != null) await Step("dünya", () => Do(() => Navigate("world")));
+                else if (main != null)
+                {
+                    await Step("dünya", () => Do(() => Navigate("world")));
+                    await RunJourney(t.Key, Step);
+                }
 
                 string? circuit = null, part = null, world = null;
                 await Step("yeni devre", () => Do(() => circuit = AddAndFind("project")));

@@ -36,7 +36,6 @@ public class RawErrorTests
         ["Simulation/EngineWarmUp.cs"] = "a diagnosis nothing shows",
         ["Simulation/RunParity.cs"] = "a developer's report",
         ["Updates/UpdateService.cs"] = "an UpdateException's text is the app's own",
-        ["World/WorldSession.cs"] = "an ApiException's text is the engine's own",
     };
 
     [Fact]

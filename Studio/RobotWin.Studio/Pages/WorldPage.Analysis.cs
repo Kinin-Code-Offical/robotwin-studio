@@ -7,36 +7,13 @@ using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Analysis;
 using RobotWin.Studio.Simulation;
+using RobotWin.Studio.World;
 
 namespace RobotWin.Studio.Pages
 {
     /// <summary>[render] Record the live world and render it offline (full physics, stress, flow, heat) for replay.</summary>
     public partial class WorldPage
     {
-        /// <summary>Geometry captured on the UI thread so the render can run on a worker thread.</summary>
-        private sealed class CapturedGeometry : IWorldGeometry
-        {
-            private readonly Dictionary<string, WorldBodyGeometry> _bodies = new Dictionary<string, WorldBodyGeometry>(StringComparer.OrdinalIgnoreCase);
-            private readonly Dictionary<string, double> _cables = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-            private readonly Dictionary<string, RobotTwin.CoreSim.Sandbox.CablePins> _pins = new Dictionary<string, RobotTwin.CoreSim.Sandbox.CablePins>(StringComparer.OrdinalIgnoreCase);
-
-            public CapturedGeometry(WorldDocument world, Func<WorldObject, WorldBodyGeometry> body, Func<WorldCable, double> cable, Func<WorldCable, RobotTwin.CoreSim.Sandbox.CablePins?>? pins = null)
-            {
-                foreach (var o in world.Objects) _bodies[o.Id] = body(o);
-                foreach (var c in world.Cables)
-                {
-                    _cables[c.Id] = cable(c);
-                    if (pins?.Invoke(c) is { } p) _pins[c.Id] = p;   // [route] so a headless run lays the same ropes
-                }
-            }
-
-            public RobotTwin.CoreSim.Sandbox.CablePins? PinsOf(WorldCable cable) => _pins.TryGetValue(cable.Id, out var p) ? p : null;
-
-            public WorldBodyGeometry GeometryOf(WorldObject o) => _bodies.TryGetValue(o.Id, out var g) ? g : new WorldBodyGeometry { Min = new RobotTwin.CoreSim.Mechanics.Vec3(-0.01, -0.01, 0), Max = new RobotTwin.CoreSim.Mechanics.Vec3(0.01, 0.01, 0.02), MassKg = 0.01 };
-
-            public double CableLength(WorldCable cable) => _cables.TryGetValue(cable.Id, out var l) ? l : 0.2;
-        }
-
         private bool _recording;
         private double _recordStart;
         private RobotTwin.CoreSim.Analysis.Recording.LiveRecorder? _liveRecording;   // [unified-timeline] the timeline, recorded as the world runs
@@ -47,13 +24,12 @@ namespace RobotWin.Studio.Pages
             {
                 // [kayit-buradan] a running world is recorded from where it is: it goes on, and the render later steps from its
                 // start to here unrecorded, with the inputs journalled since the run began; a stopped world starts now
-                if (_session.State == SimState.Stopped) Run();
-                else if (_session.State == SimState.Paused) _session.Resume();
-                _recording = _session.State != SimState.Stopped;
-                _recordStart = _session.Time;
-                if (_recording && _session.Journal == null) _session.BeginJournal();   // [replay] controller reports and interventions, time-stamped
-                if (_recording) _liveRecording = new RobotTwin.CoreSim.Analysis.Recording.LiveRecorder(_session);   // [unified-timeline] no render needed for it
-                if (_recording) Shell.Workspace.Current.Status = "Kayıt alınıyor";
+                if (_session.State == SimState.Stopped) Run(BeginRecording);
+                else
+                {
+                    if (_session.State == SimState.Paused) _session.Resume();
+                    BeginRecording();
+                }
             }
             else
             {
@@ -67,6 +43,21 @@ namespace RobotWin.Studio.Pages
                 OpenRender(Math.Max(0.05, end - _recordStart), autoStart: true, inputs, live, _recordStart);
             }
 
+            ShowRecording();
+        }
+
+        private void BeginRecording()
+        {
+            _recording = true;
+            _recordStart = _session.Time;
+            if (_session.Journal == null) _session.BeginJournal();   // [replay] controller reports and interventions, time-stamped
+            _liveRecording = new RobotTwin.CoreSim.Analysis.Recording.LiveRecorder(_session);   // [unified-timeline] no render needed for it
+            Shell.Workspace.Current.Status = "Kayıt alınıyor";
+            ShowRecording();
+        }
+
+        private void ShowRecording()
+        {
             RecordButton.IsChecked = _recording;
             RecordText.Text = _recording ? "Kaydı bitir" : "Kayıt";
             RecordButton.ToolTip = RobotWin.Studio.Shell.Lang.T(_recording ? "Kaydı bitir (Ctrl+R)" : "Kayıt al (Ctrl+R)");

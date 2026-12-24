@@ -1624,7 +1624,8 @@ namespace RobotWin.Studio
                     void Until(Func<bool> done)
                     {
                         // drawing's priority: any other work of the window's waits for the gate
-                        while (!done() && clock.Elapsed.TotalSeconds < 20) Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Render);
+                        double until = clock.Elapsed.TotalSeconds + 20;   // (each wait its own: a busy computer spent them all on the first ones)
+                        while (!done() && clock.Elapsed.TotalSeconds < until) Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Render);
                     }
 
                     Until(() => slow.Steps > 0 && slow.InStep);
@@ -1713,8 +1714,8 @@ namespace RobotWin.Studio
                         timer.Stop();
                     });
                     timer.Start();
-                    double longest = 0;
-                    while (ticks == 0 && clock.Elapsed.TotalSeconds < 20)
+                    double longest = 0, latest = clock.Elapsed.TotalSeconds + 20;
+                    while (ticks == 0 && clock.Elapsed.TotalSeconds < latest)
                     {
                         from = clock.Elapsed.TotalMilliseconds;
                         Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Render);
@@ -1771,6 +1772,46 @@ namespace RobotWin.Studio
             catch (Exception exn)
             {
                 log.AppendLine("gate-long-step  EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
+                failures++;
+            }
+
+            // [baslat-arkada] A run is made beside the window, which goes on handling what comes; one that was given up leaves nothing.
+            try
+            {
+                if (System.Threading.SynchronizationContext.Current == null)
+                    System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                var session = new World.WorldSession(PartLibrary.Default);
+                double longest = 0;
+                (bool Runs, string? Why) Made(Action? meanwhile)
+                {
+                    var world = RobotTwin.CoreSim.Sandbox.WorldCatalog.Build("production-line", PartLibrary.Default)!;
+                    var start = session.StartBeside(world, new RobotTwin.CoreSim.Automation.ApproximateGeometry(world, PartLibrary.Default) { Pins = true });
+                    meanwhile?.Invoke();
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    while (!start.IsCompleted && clock.Elapsed.TotalSeconds < 60)
+                    {
+                        double from = clock.Elapsed.TotalMilliseconds;
+                        Dispatcher.CurrentDispatcher.Invoke(() => System.Threading.Thread.Sleep(1), DispatcherPriority.Background);
+                        if (!start.IsCompleted) longest = Math.Max(longest, clock.Elapsed.TotalMilliseconds - from);
+                    }
+
+                    return start.IsCompleted ? start.Result : (false, "not done in a minute");
+                }
+
+                var made = Made(null);
+                bool runs = made.Runs && session.State == Simulation.SimState.Running && session.Engine != null && session.ShapesAskedLate == 0;
+                double building = session.LastStartProfile.Length == 0 ? 0 : System.Text.RegularExpressions.Regex.Matches(session.LastStartProfile, @"(?:^|· )\S+ (\d+)").Sum(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
+                session.Stop();
+                longest = 0;
+                var given = Made(session.Stop);
+                bool gone = !given.Runs && given.Why == null && session.State == Simulation.SimState.Stopped && session.Engine == null;
+                bool wentOn = longest < Math.Max(150, building / 2);
+                log.AppendLine($"start-beside    runs={(runs ? "yes" : "NO " + made.Why)} given-up={(gone ? "gone" : "STAYS")} window={(wentOn ? "went on" : "WAITED")} {(runs && gone && wentOn ? "OK" : $"FAIL longest {longest:0} of {building:0} ms")}");
+                if (!(runs && gone && wentOn)) failures++;
+            }
+            catch (Exception exn)
+            {
+                log.AppendLine("start-beside    EXCEPTION " + exn.GetType().Name + ": " + exn.Message);
                 failures++;
             }
 

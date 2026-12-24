@@ -3,6 +3,8 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Dünya kuruluyor…": "Building the world…",
+  "Kuruluyor…": "Building…",
   "Sunucu": "Server",
   "// ESP-NOW verici: her 200 ms'de bir sayacı yayın adresine (FF:FF:FF:FF:FF:FF) gönderir.": "// ESP-NOW transmitter: sends a counter to the broadcast address (FF:FF:FF:FF:FF:FF) every 200 ms.",
   "// Yayının alındı onayı olmaz: gönderme geri çağrısı her zaman başarılı der (gerçek yongadaki gibi).": "// A broadcast is not acknowledged: the send callback always says success (as on the real chip).",

@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using RobotTwin.CoreSim.Robotics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Analysis;
+using RobotWin.Studio.World;
 
 namespace RobotWin.Studio.Pages
 {
