@@ -14,6 +14,20 @@ namespace RobotWin.Studio.World
         /// <summary>[kare-beklemez] The mouse drags the camera and nothing else.</summary>
         internal bool TurnsCamera => _orbit != null && _drag == null && !_pulling && !_stroking && _gizmoDrag == GizmoPart.None;
 
+        /// <summary>
+        /// [tekerlek-beklemez] The wheel, or the right or middle button, moves the camera now and does nothing else: no tool of the view
+        /// takes it, it stands on the view itself and not on a panel over it, and the keyboard is the view's already (a field left by the
+        /// press would write what was typed in it into the world).
+        /// </summary>
+        internal bool OnlyCamera(Simulation.SimThread.CameraAct act)
+        {
+            if (_pulling || _selectBrush || _liquidBrush || _heatBrush || _tapeBrush || _terrainEditing || _pendingProp != null || _drag != null || _stroking || _marquee != null
+                || _handleDrag != LightHandle.None || _gizmoDrag != GizmoPart.None || Shell.PieMenu.AnyOpen) return false;
+            if (act == Simulation.SimThread.CameraAct.Release) return _orbit != null && ReferenceEquals(Mouse.Captured, this);
+            if (Mouse.Captured != null || !(ReferenceEquals(Mouse.DirectlyOver, this) || ReferenceEquals(Mouse.DirectlyOver, _view))) return false;
+            return act == Simulation.SimThread.CameraAct.Wheel || _orbit == null && IsKeyboardFocused;
+        }
+
         private Theme.FrameZoom? _wheelZoom;
         /// <summary>[sonsuz-taban] How far the view goes back from what it looks at (m): the largest ground whole.</summary>
         private const double FarthestView = 5000;

@@ -64,6 +64,12 @@ namespace RobotWin.Studio
             DispatcherUnhandledException += OnUnhandled;
             Shell.WindowTitle.Install();   // every window's title bar in the theme's lightness (the render window's stood white)
             Simulation.SimThread.TurnsCamera = () => System.Windows.Input.Mouse.Captured is World.WorldScene { TurnsCamera: true };   // [kare-beklemez]
+            Simulation.SimThread.OnlyCamera = act => ((System.Windows.Input.Mouse.Captured ?? System.Windows.Input.Mouse.DirectlyOver) switch   // [tekerlek-beklemez]
+            {
+                World.WorldScene scene => scene,
+                System.Windows.Controls.Viewport3D view => System.Windows.Media.VisualTreeHelper.GetParent(view) as World.WorldScene,
+                _ => null
+            })?.OnlyCamera(act) == true;
             Simulation.SimThread.Install(Dispatcher);   // [perf] the UI thread holds the simulation gate while it handles anything
 
             var args = e.Args;
@@ -1799,8 +1805,40 @@ namespace RobotWin.Studio
                     Simulation.SimThread.TurnsCamera = camera;
                     kept |= System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
                     bool button = pressed && dragged && let;
-                    bool stepOk = raw && button && pointer && !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
-                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} pointer={(pointer ? "went on" : $"FAIL {moves:0} ms: {order}")} reports={(raw ? "read" : "FAIL")} button={(button ? "heard" : $"FAIL {pressed} {dragged} {let}")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
+
+                    // [tekerlek-beklemez] the wheel and the camera's button in the middle of a step, where they move a camera and nothing else
+                    int turned = 0, gated = 0;
+                    pad.MouseWheel += (_, _) => turned++;
+                    pad.MouseWheel += (_, _) => gated += System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate) ? 1 : 0;
+                    pad.MouseDown += (_, _) => gated += System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate) ? 1 : 0;
+                    var only = Simulation.SimThread.OnlyCamera;
+                    double wheel;
+                    try
+                    {
+                        Simulation.SimThread.OnlyCamera = _ => true;
+                        pad.CaptureMouse();   // (the pointer is wherever it is: what comes goes to the pad)
+                        System.Windows.Input.InputManager.Current.ProcessInput(Report(source, "Activate"));
+                        Until(() => !slow.InStep);
+                        Until(() => slow.InStep);
+                        from = clock.Elapsed.TotalMilliseconds;
+                        pressed = false;
+                        foreach (string what in new[] { "VerticalWheelRotate", "Button2Press", "Button2Release" })
+                            System.Windows.Input.InputManager.Current.ProcessInput(Report(source, what));
+                        wheel = clock.Elapsed.TotalMilliseconds - from;
+                        Simulation.SimThread.OnlyCamera = _ => false;
+                        pad.CaptureMouse();
+                        System.Windows.Input.InputManager.Current.ProcessInput(Report(source, "VerticalWheelRotate"));   // one that is a panel's: with the gate
+                        pad.ReleaseMouseCapture();
+                    }
+                    finally
+                    {
+                        Simulation.SimThread.OnlyCamera = only;
+                    }
+
+                    kept |= System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
+                    bool wheeled = pressed && turned == 2 && gated == 1 && wheel < 200;   // (a step is 400)
+                    bool stepOk = wheeled && raw && button && pointer && !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
+                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} pointer={(pointer ? "went on" : $"FAIL {moves:0} ms: {order}")} reports={(raw ? "read" : "FAIL")} button={(button ? "heard" : $"FAIL {pressed} {dragged} {let}")} wheel={(wheeled ? "went on" : $"FAIL {wheel:0} ms: {pressed} {turned} {gated}")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
                     if (!stepOk) failures++;
                 }
                 finally

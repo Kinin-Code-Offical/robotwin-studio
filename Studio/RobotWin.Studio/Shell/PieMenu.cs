@@ -38,6 +38,9 @@ namespace RobotWin.Studio.Shell
 
         public bool IsOpen { get; private set; }
 
+        /// <summary>[tekerlek-beklemez] One of them is open: a press belongs to it.</summary>
+        public static bool AnyOpen { get; private set; }
+
         /// <summary>Raised when it closes (whatever closed it).</summary>
         public event Action? Closed;
 
@@ -95,7 +98,7 @@ namespace RobotWin.Studio.Shell
             Panel.SetZIndex(_canvas, 2000);
             _host.MouseMove += OnMove;
             _host.PreviewMouseDown += OnClick;
-            IsOpen = true;
+            IsOpen = AnyOpen = true;
 
             void Put(UIElement e, double x, double y)
             {
@@ -157,7 +160,7 @@ namespace RobotWin.Studio.Shell
         public void Close(bool run)
         {
             if (!IsOpen) return;
-            IsOpen = false;
+            IsOpen = AnyOpen = false;
             _host.MouseMove -= OnMove;
             _host.PreviewMouseDown -= OnClick;
             _host.Children.Remove(_canvas);

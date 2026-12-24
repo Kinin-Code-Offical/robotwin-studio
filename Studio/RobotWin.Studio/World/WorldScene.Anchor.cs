@@ -50,7 +50,7 @@ namespace RobotWin.Studio.World
         private Point3D? AnchorNow(WorldObject o) =>
             AnchorOf(o) is { } local && _items.TryGetValue(o.Id, out var it) ? ExplodedMatrix(o.Id, it.Current).Transform(local) : null;
 
-        /// <summary>[cap-nokta] Records what a right click fell on (called as the right button goes down).</summary>
+        /// <summary>[cap-nokta] Records what a right click fell on (called once the button is let go where it went down).</summary>
         private void NoteRightClick(Point onView) => RightClickPoint = SurfacePointAt(onView);
     }
 }

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The wheel and the camera's button do not wait for a long step.** Nearing the World's view and taking hold of it to turn or pan it had stood still until the step under way was over; they act at once now, also while a heavy world runs.
 - **The DRV8833 heats up as a real one does:** its four outputs are one die, its switches' resistance grows with the temperature, and its board carries 1.5 A in each motor for about a minute and 1.2–1.3 A for good, as a maker of such boards measured.
 
 ### Fixed

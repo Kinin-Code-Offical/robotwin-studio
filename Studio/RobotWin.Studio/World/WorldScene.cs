@@ -2182,7 +2182,6 @@ namespace RobotWin.Studio.World
                 _orbit = p;
                 _pan = e.ChangedButton == MouseButton.Right || (e.ChangedButton == MouseButton.Middle && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 _rightDown = e.ChangedButton == MouseButton.Right ? p : null;   // [men-bos] a right-click that does not pan
-                if (e.ChangedButton == MouseButton.Right) NoteRightClick(e.GetPosition(_view));   // [cap-nokta]
                 CaptureMouse();
                 return;
             }
@@ -2441,6 +2440,8 @@ namespace RobotWin.Studio.World
                 var up = e.GetPosition(this);
                 if ((up - down).Length < 4 && !ReadOnly)
                 {
+                    using var gate = Simulation.SimThread.Hold();   // [tekerlek-beklemez] a click after all: the menu asks the run
+                    NoteRightClick(TranslatePoint(down, _view));   // [cap-nokta]
                     var under = Pick(up).ObjectId;
                     _orbit = null;
                     ReleaseMouseCapture();
