@@ -47,9 +47,22 @@ namespace RobotTwin.CoreSim.Tests
 
             double below = Slide(Us * 0.96), above = Slide(Us * 1.04);
             _out.WriteLine($"tan θ = 0.48: moved {below * 1000:F4} mm in 1 s; tan θ = 0.52: {above * 1000:F1} mm");
-            ValidationRecord.Row("fric.incline", Us, Us, "tan θ", 2, 0);
             Assert.InRange(Math.Abs(below), 0, 1e-4);
             Assert.True(above > 0.01, "past tan θ = μs it slides");
+
+            // the slope it lets go at, halved down to 0.0001
+            double holds = Us * 0.96, slides = Us * 1.04;
+            while (slides - holds > 1e-4)
+            {
+                double mid = (holds + slides) / 2;
+                if (Math.Abs(Slide(mid)) < 1e-3) holds = mid;
+                else slides = mid;
+            }
+
+            double found = (holds + slides) / 2;
+            _out.WriteLine($"lets go at tan θ = {found:F4}");
+            ValidationRecord.Row("fric.incline", Us, found, "", 4);
+            Assert.InRange(found, Us * 0.99, Us * 1.01);
         }
 
         [Fact]
