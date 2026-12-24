@@ -315,7 +315,7 @@ namespace RobotWin.Studio.Pages
             try
             {
                 if (!File.Exists(path)) return (null, null);
-                using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+                using var zip = PackedEntry.Open(path);
                 var summary = ReadSummary(zip);
                 var entry = zip.GetEntry("preview.png");
                 if (entry == null || entry.Length > 8 * 1024 * 1024) return (null, summary);

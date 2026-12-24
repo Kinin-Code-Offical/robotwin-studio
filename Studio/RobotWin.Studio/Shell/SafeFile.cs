@@ -26,8 +26,7 @@ namespace RobotWin.Studio.Shell
             try
             {
                 File.WriteAllBytes(tmp, bytes);
-                if (File.Exists(full)) File.Replace(tmp, full, null, true);
-                else File.Move(tmp, full);
+                RobotTwin.CoreSim.Formats.DocumentFile.Put(tmp, full);
             }
             finally
             {

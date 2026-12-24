@@ -78,7 +78,7 @@ namespace RobotTwin.CoreSim.Formats
 
         internal static bool IsZip(string path)
         {
-            using var fs = File.OpenRead(path);
+            using var fs = DocumentFile.Read(path);
             return fs.Length >= 4 && fs.ReadByte() == 'P' && fs.ReadByte() == 'K';
         }
 
@@ -111,18 +111,11 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>Writes through a temporary file so a crash never leaves a half-written document.</summary>
         internal static void SaveAtomically(string path, Action<ZipArchive> write)
         {
-            string full = Path.GetFullPath(path);
-            string dir = Path.GetDirectoryName(full)!;
-            Directory.CreateDirectory(dir);
-            string tmp = Path.Combine(dir, "." + Path.GetFileName(full) + ".tmp");
-            using (var fs = File.Create(tmp))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
+            DocumentFile.Write(path, file =>
             {
+                using var zip = new ZipArchive(file, ZipArchiveMode.Create);
                 write(zip);
-            }
-
-            if (File.Exists(full)) File.Replace(tmp, full, null);
-            else File.Move(tmp, full);
+            });
         }
 
         internal static Manifest ReadManifest(ZipArchive zip, string expectedFormat, int maxVersion)

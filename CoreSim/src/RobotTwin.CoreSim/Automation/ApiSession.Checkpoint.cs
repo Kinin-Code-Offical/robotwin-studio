@@ -198,8 +198,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (state != null) Put("state.bin", state, System.IO.Compression.CompressionLevel.Fastest);
             }
 
-            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
-            System.IO.File.Move(temp, path);
+            Formats.DocumentFile.Put(temp, path);
             return (new System.IO.FileInfo(path).Length, state != null, state != null ? null : why);
         }
 

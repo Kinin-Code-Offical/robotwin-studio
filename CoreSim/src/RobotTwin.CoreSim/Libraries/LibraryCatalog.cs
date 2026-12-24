@@ -156,8 +156,7 @@ namespace RobotTwin.CoreSim.Libraries
             string path = Path.Combine(Folder, FileName);
             string tmp = path + ".tmp";
             System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(new Stored { Libraries = Libraries, Resolutions = Resolutions }, Json), new UTF8Encoding(false));
-            if (System.IO.File.Exists(path)) System.IO.File.Replace(tmp, path, null);
-            else System.IO.File.Move(tmp, path);
+            DocumentFile.Put(tmp, path);
         }
 
         public InstalledLibrary? Find(string id) => Libraries.FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase));

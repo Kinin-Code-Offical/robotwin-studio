@@ -15,7 +15,7 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>Opens one of the app's own packages to read. An entry whose name is damaged in the package's list would be taken for one that was never there.</summary>
         public static ZipArchive Open(string path)
         {
-            var file = File.OpenRead(path);
+            var file = DocumentFile.Read(path);
             try
             {
                 return Open(file);

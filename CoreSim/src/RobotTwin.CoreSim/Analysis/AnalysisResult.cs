@@ -1394,8 +1394,7 @@ namespace RobotTwin.CoreSim.Analysis
                 }
             }
 
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            Formats.DocumentFile.Put(tmp, path);
         }
 
         /// <summary>[kayit-eksik] A number for the manifest: JSON has none that is not finite, and a result holding one could not be saved at all.</summary>
