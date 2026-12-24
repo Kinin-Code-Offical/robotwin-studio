@@ -779,8 +779,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public double LinearSlop { get; set; }
 
-        /// <summary>Contact stiffness of the soft step (clamped to a quarter of the substep rate).</summary>
+        /// <summary>Contact stiffness of the soft step (clamped to <see cref="MostOfRate"/> of the substep rate).</summary>
         public double ContactHertz { get; set; } = 480;
+
+        /// <summary>
+        /// The most a contact's or a joint's spring may be, of the substeps' own rate. [sakin-adim] Half: a contact is the same spring in substeps of half a
+        /// millisecond and of one. At a quarter it was 480 Hz in the one and 250 in the other, and three boxes on each other sank by 26 µm as the substep changed.
+        /// The springs are solved implicitly, and stand at any rate.
+        /// </summary>
+        private const double MostOfRate = 0.5;
+
         public double ContactDampingRatio { get; set; } = 10;
 
         public double JointHertz { get; set; } = 240;
@@ -1382,12 +1390,12 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareHolds(h);   // [yuk-cizelgesi] what is kept at a speed (Mechanics/PhysicsScene.Holds.cs)
             PrepareCouplings(h);   // [couple] gears, belts, lead screws (Mechanics/PhysicsScene.Couplings.cs)
 
-            Soft(Math.Min(ContactHertz * _clock, 0.25 / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
+            Soft(Math.Min(ContactHertz * _clock, MostOfRate / h), ContactDampingRatio, h, out double cBias, out double cMass, out double cImp);
             // [esnek-temas] A contact's spring is on the mass it sees, and a flexible body's piece weighs next to nothing: the edge of a
             // stand under a thin strip gave way by a hundred times what the strip bends there, and held 0.01 N of the 1.46 it carries.
             // Its springs give, so its contacts need not: they are held rigidly, and what went in comes out at a fifth a substep.
             _firm = (0.2 / h, 1, 0);
-            Soft(Math.Min(JointHertz * _clock, 0.25 / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
+            Soft(Math.Min(JointHertz * _clock, MostOfRate / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
 
             SpreadFaceFriction();   // [yuz-surtunme] Mechanics/PhysicsScene.FaceFriction.cs
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)

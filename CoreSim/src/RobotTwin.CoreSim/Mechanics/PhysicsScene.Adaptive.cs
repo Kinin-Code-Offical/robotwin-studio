@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <para>
     /// A body that touches something, is near the ground or a fixed body, or is joined (a joint, a weld, a wire, a
     /// coupling) keeps at most the fixed substep: contacts and joints are springs tuned to it (<see cref="ContactHertz"/>
-    /// is held under a quarter of the substep's rate), and a coarser one makes them softer, which no truncation estimate
+    /// is held under half of the substep's rate), and a coarser one makes them softer, which no truncation estimate
     /// sees (at 1 ms a box on a 20° steel ramp slid a fifth as far). Only a body in free flight takes longer substeps.
     /// The bodies' substeps are the multi-rate islands' (<see cref="MultiRate"/>): each island at its most demanding body's.
     /// </para>

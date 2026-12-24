@@ -109,7 +109,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_unitGripped.Length < _unitCount) _unitGripped = new bool[2 * _unitCount];
             if (_groupHangs.Length < Bodies.Count) _groupHangs = new bool[2 * Bodies.Count];
             Array.Clear(_unitGripped, 0, _unitCount);
-            double soft = 2 * Math.PI * Math.Min(ContactHertz * _clock, 0.25 / _h);
+            double soft = 2 * Math.PI * Math.Min(ContactHertz * _clock, MostOfRate / _h);
             for (int u = 0, end; u < _unitCount; u = end)
             {
                 // the two bodies' units follow one another
