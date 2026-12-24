@@ -909,6 +909,7 @@ def http_server(make: Callable[[], "McpServer"], host: str = "127.0.0.1", port: 
     sessions: Dict[str, Tuple["McpServer", threading.Lock]] = {}
     guard = threading.Lock()
     expected = ("Bearer " + token).encode("utf-8") if token else None
+    MOST_BODY = 16 * 1024 * 1024
 
     def error(code: int, message: str) -> dict:
         return {"jsonrpc": "2.0", "id": None, "error": {"code": code, "message": message}}
@@ -920,12 +921,47 @@ def http_server(make: Callable[[], "McpServer"], host: str = "127.0.0.1", port: 
         def log_message(self, fmt: str, *args: Any) -> None:   # quiet: one line for what was refused
             pass
 
+        def handle_one_request(self) -> None:
+            self._unread: Optional[int] = None   # the request's body still to be read; None: not looked at yet
+            super().handle_one_request()
+
+        def _length(self) -> int:
+            """The body's length by its header; -1 when that is no length (or the body comes in chunks, which are not read)."""
+            text = (self.headers.get("Content-Length") or "0").strip()
+            return -1 if self.headers.get("Transfer-Encoding") or not (text.isascii() and text.isdigit()) else int(text)
+
+        def _drain(self) -> None:
+            """Reads and drops what is left of the request before it is answered. A refusal that left the body unread broke the
+            connection under the client still sending it (the answer was lost), and on a connection that was kept the body
+            was taken for the next request. One too long, or of no known length, is not waited for: the connection closes."""
+            left = self._length() if self._unread is None else self._unread
+            self._unread = 0
+            if left < 0 or left > MOST_BODY:
+                self.close_connection = True
+                return
+            try:
+                self.connection.settimeout(10)   # a body that never comes does not hold the thread
+                while left > 0:
+                    piece = self.rfile.read(min(left, 65536))
+                    if not piece:
+                        break
+                    left -= len(piece)
+            except OSError:
+                pass
+            finally:
+                self.connection.settimeout(None)
+            if left > 0:
+                self.close_connection = True
+
         def _send(self, code: int, body: Any = None, headers: Optional[Dict[str, str]] = None) -> None:
+            self._drain()
             data = b"" if body is None else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             self.send_response(code)
             if body is not None:
                 self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
+            if self.close_connection:
+                self.send_header("Connection", "close")
             for k, v in (headers or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -953,12 +989,14 @@ def http_server(make: Callable[[], "McpServer"], host: str = "127.0.0.1", port: 
         def do_POST(self) -> None:
             if not self._allowed():
                 return
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0 or length > 16 * 1024 * 1024:
+            length = self._length()
+            if length <= 0 or length > MOST_BODY:
                 self._send(413 if length > 0 else 400, error(-32600, "A JSON-RPC message of up to 16 MB is expected"))
                 return
+            text = self.rfile.read(length)
+            self._unread = 0
             try:
-                msg = json.loads(self.rfile.read(length).decode("utf-8"))
+                msg = json.loads(text.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
                 self._send(400, error(-32700, "Parse error"))
                 return

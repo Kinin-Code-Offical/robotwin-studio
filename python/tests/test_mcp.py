@@ -384,6 +384,47 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(404, self.post(call, sid)[0])
         self.assertEqual(200, self.post(init)[0], "a place came free")
 
+    def test_a_refused_request_does_not_spoil_the_connection(self):
+        # a client that keeps its connection: the refused message's body must not be taken for the next request
+        import http.client
+        init = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}}})
+        ok = {"Content-Type": "application/json", "Authorization": "Bearer s3cret"}
+        for path, headers, code in (("/mcp", {**ok, "Authorization": "Bearer wrong"}, 401), ("/other", ok, 404),
+                                    ("/mcp", {**ok, "Origin": "https://evil.example"}, 403), ("/mcp", {**ok, "MCP-Protocol-Version": "1999-01-01"}, 400)):
+            c = http.client.HTTPConnection("127.0.0.1", self.httpd.server_address[1], timeout=10)
+            try:
+                c.request("POST", path, init, headers)
+                r = c.getresponse()
+                self.assertEqual((code, "2.0"), (r.status, json.loads(r.read())["jsonrpc"]))
+                c.request("GET", "/mcp", headers=ok)
+                r = c.getresponse()
+                self.assertEqual((405, "2.0"), (r.status, json.loads(r.read())["jsonrpc"]), "after a %d" % code)
+            finally:
+                c.close()
+
+    def test_a_refusal_reaches_a_client_still_sending(self):
+        # a long message refused by its headers: the answer has to arrive, not a broken connection
+        import socket
+        body = b"x" * (2 * 1024 * 1024)
+        head = ("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body)).encode()
+        for _ in range(5):
+            with socket.create_connection(("127.0.0.1", self.httpd.server_address[1]), timeout=10) as s:
+                s.sendall(head)
+                for i in range(0, len(body), 65536):
+                    s.sendall(body[i:i + 65536])
+                self.assertTrue(s.recv(65536).startswith(b"HTTP/1.1 401 "))
+
+    def test_a_length_that_is_no_number_is_refused(self):
+        import socket
+        for length in ("abc", "-5", "99999999999"):
+            with socket.create_connection(("127.0.0.1", self.httpd.server_address[1]), timeout=10) as s:
+                s.sendall(("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer s3cret\r\nContent-Length: %s\r\n\r\n" % length).encode())
+                code = s.recv(65536).split(b" ")[1:2]
+                self.assertEqual([b"413" if length.startswith("9") else b"400"], code, length)
+                rest = s.recv(65536)   # and the connection is closed: what follows cannot be told from a message
+                while rest:
+                    rest = s.recv(65536)
+
     def test_off_this_computer_it_needs_a_token(self):
         from robotwin.mcp import main
         self.assertEqual(2, main(["--http", "0.0.0.0:0"]))
