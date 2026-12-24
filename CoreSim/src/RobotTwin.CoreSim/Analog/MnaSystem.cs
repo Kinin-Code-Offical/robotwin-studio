@@ -99,6 +99,31 @@ namespace RobotTwin.CoreSim.Analog
             Array.Clear(_b, 0, _size);
         }
 
+        // [damga-taban] what the devices that do not look at the solution stamped in this step
+        private double[] _baseVals = Array.Empty<double>(), _baseB = Array.Empty<double>();
+        private int _baseCount;
+
+        /// <summary>[damga-taban] What has been stamped so far is kept, for <see cref="BackToBase"/> to start the step's next iteration from.</summary>
+        internal void KeepBase()
+        {
+            if (_baseVals.Length < _nnz) _baseVals = new double[_vals.Length];
+            if (_baseB.Length < _size) _baseB = new double[_size];
+            Array.Copy(_vals, _baseVals, _nnz);
+            Array.Copy(_b, _baseB, _size);
+            _baseCount = _nnz;
+        }
+
+        /// <summary>[damga-taban] The matrix and the right-hand side as <see cref="KeepBase"/> found them.</summary>
+        internal void BackToBase()
+        {
+            Array.Copy(_baseVals, _vals, _baseCount);
+            Array.Clear(_vals, _baseCount, _nnz - _baseCount);
+            Array.Copy(_baseB, _b, _size);
+        }
+
+        /// <summary>[lu-parca] Columns factored, and how many of them were made anew (<see cref="SparseLu.Columns"/>).</summary>
+        internal (long All, long Redone) FactoredColumns => _sparse.Columns;
+
         /// <summary>[durum-hata] While set, every unknown stamped is added to it (the simulator's numbering): what a device touches.</summary>
         internal List<int>? Log;
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 
@@ -52,9 +53,15 @@ namespace RobotTwin.CoreSim.Sandbox
                         Given += bench.Power * dt;
                         break;
                     default:
-                        _power = 0;
-                        Device.Report(this);
-                        Loss += _power * dt;
+                        double heat = Device.HeatNow;
+                        if (double.IsNaN(heat))   // only its report says it
+                        {
+                            _power = 0;
+                            Device.Report(this);
+                            heat = _power;
+                        }
+
+                        if (double.IsFinite(heat)) Loss += Math.Abs(heat) * dt;
                         break;
                 }
             }
@@ -102,12 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void Took(AnalogDevice[] devices, double dt)
         {
             if (_parts.Count > 256) _parts.Clear();   // the solver's parts changed over and over
-            var list = _parts.GetOrAdd(devices, ds =>
-            {
-                var all = new Entry[ds.Length];
-                for (int i = 0; i < all.Length; i++) all[i] = _entries.GetOrAdd(ds[i], d => new Entry(d));
-                return all;
-            });
+            var list = _parts.GetOrAdd(devices, ds => ds.Where(d => d.ReportsHeat).Select(d => _entries.GetOrAdd(d, x => new Entry(x))).ToArray());
             foreach (var e in list) e.Took(dt);
         }
 

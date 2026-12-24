@@ -133,8 +133,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal?.Reset(25.0);
         }
 
+        // [diyot-sicaklik] what the junction's temperature laws were last worked out for
+        private (double TempC, double Is, double N, double Eg, double Vz, double Iz, double Nz) _lawsFor = (double.NaN, 0, 0, 0, 0, 0, 0);
+
         private void UpdateTemperature(double tempC)
         {
+            // a power, two exponentials and two logarithms, and most junctions stand at the ambient from step to step
+            var now = (tempC, SaturationCurrent, Ideality, BandGap, BreakdownVoltage, BreakdownCurrent, BreakdownIdeality);
+            if (now == _lawsFor) return;
+            _lawsFor = now;
             double t = tempC + AnalogMath.ZeroCelsius;
             double tNom = NominalTempC + AnalogMath.ZeroCelsius;
             double vtPhysical = AnalogMath.ThermalVoltage(tempC);
@@ -193,8 +200,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vIter = vd;
 
             Evaluate(vd, ctx.Gmin, out double id, out double gd);
+            (_iLine, _gLine) = (id, gd);
             ctx.AddConductance(_junction, Cathode, gd);
             ctx.AddCurrent(_junction, Cathode, id - gd * vd);
+        }
+
+        private double _iLine, _gLine;   // the line it was last stamped as: its current at _vIter, and its slope
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (Failure != FailureMode.None) return true;   // a resistance, the same wherever it is
+            double vd = ctx.V(_junction, Cathode), off = vd - _vIter;
+            if (off == 0) return true;
+            Evaluate(vd, ctx.Gmin, out double id, out _);
+            return Math.Abs(id - (_iLine + _gLine * off)) <= relative * Math.Abs(id) + amperes;
         }
 
         private void Evaluate(double vd, double gmin, out double id, out double gd)
@@ -274,6 +295,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double t = _acceptedAt + OverloadTau * Math.Log((target - _overloadI2t) / (target - limit));
             return t > time ? t : double.PositiveInfinity;
         }
+
+        protected internal override double HeatNow => Power;
 
         public override void Report(ISignalSink sink)
         {
@@ -563,6 +586,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             Evaluate(vbe, vbc, ctx.Gmin, out double ibe, out double gbe, out double ibc, out double gbc,
                 out double ict, out double gmf, out double gmr);
+            _lines = (ibe, gbe, ibc, gbc, ict, gmf, gmr);
 
             // Base-emitter and base-collector junctions.
             ctx.AddConductance(b, e, gbe);
@@ -574,6 +598,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddTransconductance(c, e, b, e, gmf);
             ctx.AddTransconductance(c, e, b, c, gmr);
             ctx.AddCurrent(c, e, p * (ict - gmf * vbe - gmr * vbc));
+        }
+
+        // [ilk-tur] the lines it was last stamped as: its three currents at _vbeIter and _vbcIter, and their slopes
+        private (double Ibe, double Gbe, double Ibc, double Gbc, double Ict, double Gmf, double Gmr) _lines;
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (Failure != FailureMode.None) return true;
+            double p = (double)(int)Polarity;
+            double vbe = p * ctx.V(Base, Emitter), vbc = p * ctx.V(Base, Collector), offE = vbe - _vbeIter, offC = vbc - _vbcIter;
+            if (offE == 0 && offC == 0) return true;
+            Evaluate(vbe, vbc, ctx.Gmin, out double ibe, out _, out double ibc, out _, out double ict, out _, out _);
+            return Math.Abs(ibe - (_lines.Ibe + _lines.Gbe * offE)) <= relative * Math.Abs(ibe) + amperes &&
+                   Math.Abs(ibc - (_lines.Ibc + _lines.Gbc * offC)) <= relative * Math.Abs(ibc) + amperes &&
+                   Math.Abs(ict - (_lines.Ict + _lines.Gmf * offE + _lines.Gmr * offC)) <= relative * Math.Abs(ict) + amperes;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -623,6 +664,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     Invariant($"collector-emitter broke down at {Vce:F0} V"), ctx);
             }
         }
+
+        protected internal override double HeatNow => Power;
 
         public override void Report(ISignalSink sink)
         {
@@ -890,9 +933,24 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vdsIter = vds;
 
             Evaluate(vgs, vds, out double id, out double gm, out double gds);
+            _line = (id, gm, gds);
             ctx.AddTransconductance(Drain, Source, Gate, Source, gm);
             ctx.AddConductance(Drain, Source, gds + ctx.Gmin);
             ctx.AddCurrent(Drain, Source, p * (id - gm * vgs - gds * vds));
+        }
+
+        private (double Id, double Gm, double Gds) _line;   // [ilk-tur] the line it was last stamped as, at _vgsIter and _vdsIter
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (Failure != FailureMode.None) return true;
+            double p = (double)(int)Polarity;
+            double vgs = p * ctx.V(Gate, Source), vds = p * ctx.V(Drain, Source), offG = vgs - _vgsIter, offD = vds - _vdsIter;
+            if (offG == 0 && offD == 0) return true;
+            Evaluate(vgs, vds, out double id, out _, out _);
+            return Math.Abs(id - (_line.Id + _line.Gm * offG + _line.Gds * offD)) <= relative * Math.Abs(id) + amperes;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -987,6 +1045,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ModelLimitBack,
                     "yeniden anma değerlerinin içinde", "back within its ratings"));
         }
+
+        protected internal override double HeatNow => Power;
 
         public override void Report(ISignalSink sink)
         {

@@ -35,6 +35,13 @@ namespace RobotTwin.CoreSim.Analog
             internal MnaSystem Mna = null!;
             internal double[] Scratch = Array.Empty<double>();
             internal bool HasNonlinear;
+
+            /// <summary>[damga-taban] Per device: its stamp has read the solution (1), or did for the first time just now (2).</summary>
+            internal byte[]? ReadsIterate;
+            internal int[]? LookedAt;   // [ilk-tur] where in Unknowns the ones are that a stamp has read (AnalogSimulator.LooksHeld)
+            internal AnalogDevice[]? Askable;   // [ilk-tur] the devices that read and tell by themselves whether their stamp holds
+            internal bool BaseKept;   // this step's stamps of the devices that do not are kept in the matrix (MnaSystem.KeepBase)
+
             internal StampContext Stamp = null!;
             internal AcceptContext Accept = null!;
             internal StepStatistics Stats = null!;
@@ -42,7 +49,6 @@ namespace RobotTwin.CoreSim.Analog
             internal UnknownWatch? Watch;
             internal Action<double>[]? Observers;
             internal bool FloatingReported;   // [islands] its no-reference warning given
-            internal PartSignals? Signals;     // [perf] publishes its own nodes and devices
 
             // [islands] One reference per piece of the part that has no path to ground (Newton, FindIslandTies).
             internal bool IslandsStale = true;
@@ -409,7 +415,6 @@ namespace RobotTwin.CoreSim.Analog
                 mna.Resize(unknowns.Length);
                 parts[p] = new Part
                 {
-                    Signals = new PartSignals(this, unknowns, nodes[p].Count, devices[p].ToArray()),
                     Id = p,
                     Unknowns = unknowns,
                     NodeCount = nodes[p].Count,
@@ -476,7 +481,6 @@ namespace RobotTwin.CoreSim.Analog
                     {
                         p.Time = from;
                         Advance(p, tEnd, timeEps, dt);
-                        p.Signals!.Publish(false);
                     }
                 });
                 if (_aloneLane != null)
@@ -484,7 +488,6 @@ namespace RobotTwin.CoreSim.Analog
                     {
                         p.Time = from;
                         Advance(p, tEnd, timeEps, dt);
-                        p.Signals!.Publish(false);
                     }
             }
             else
@@ -493,14 +496,8 @@ namespace RobotTwin.CoreSim.Analog
                 {
                     p.Time = Time;
                     Advance(p, tEnd, timeEps, dt);
-                    p.Signals!.Publish(false);
                 }
             }
-
-            // a signal not where it was last time (a new one, a device that reports differently now): that part again, in
-            // turn, looking its names up
-            foreach (var p in parts)
-                if (p.Signals!.Missed) p.Signals.Publish(true);
 
             Measured(sideBySide, Stopwatch.GetTimestamp() - started);
             PartsSideBySide = sideBySide;
@@ -650,55 +647,6 @@ namespace RobotTwin.CoreSim.Analog
             for (int i = 0; i < count; i++) Joined(parts[i], members[i]);
             _parts = parts;
             AssignObservers();
-        }
-
-        /// <summary>
-        /// [perf] A part's own publishing: its node voltages and its devices' reports, by slot. It may run beside other
-        /// parts' (each has its own positional cache); a signal not found at its position is not looked up there, the part
-        /// is published again afterwards, in turn, with names (<see cref="Missed"/>).
-        /// </summary>
-        private sealed class PartSignals : ISignalSink
-        {
-            private readonly AnalogSimulator _sim;
-            private readonly int[] _unknowns;
-            private readonly int _nodes;
-            private readonly AnalogDevice[] _devices;
-            private readonly SignalKeyCache _keys = new SignalKeyCache();
-            private bool _lookUp;
-
-            internal PartSignals(AnalogSimulator sim, int[] unknowns, int nodes, AnalogDevice[] devices)
-            {
-                _sim = sim;
-                _unknowns = unknowns;
-                _nodes = nodes;
-                _devices = devices;
-            }
-
-            internal bool Missed { get; private set; }
-
-            internal void Publish(bool lookUp)
-            {
-                var table = _sim._signals;
-                var slots = _sim._netSlots;
-                var x = _sim._x;
-                for (int i = 0; i < _nodes; i++) table.Set(slots[_unknowns[i] + 1], x[_unknowns[i]]);
-                _lookUp = lookUp;
-                Missed = false;
-                _keys.Rewind();
-                foreach (var device in _devices) device.Report(this);
-            }
-
-            void ISignalSink.Write(string deviceId, string key, double value)
-            {
-                if (_lookUp)
-                {
-                    _sim._signals.Set(_keys.Slot(deviceId, key, _sim._signals), value);
-                    return;
-                }
-
-                if (_keys.TrySlot(deviceId, key, out int slot)) _sim._signals.Set(slot, value);
-                else Missed = true;
-            }
         }
 
         /// <summary>[ac] The stamps the AC analysis set up are the next real step's to set again.</summary>

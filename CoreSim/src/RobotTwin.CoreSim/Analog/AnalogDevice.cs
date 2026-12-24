@@ -150,6 +150,19 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Add this device's contribution for the current Newton iterate.</summary>
         public abstract void Stamp(StampContext ctx);
 
+        /// <summary>
+        /// [ilk-tur] It can tell by itself whether its last stamp still holds at a solution (<see cref="Held"/>). One that cannot
+        /// has it told from what it read: nothing of that may have moved.
+        /// </summary>
+        internal virtual bool TellsIfHeld => false;
+
+        /// <summary>
+        /// [ilk-tur] Whether its last stamp, a straight line through where it was, gives at the solution in
+        /// <paramref name="ctx"/> what the device itself would: a current within <paramref name="relative"/> of it (and
+        /// <paramref name="amperes"/>), a voltage within <paramref name="relative"/> (and <paramref name="volts"/>).
+        /// </summary>
+        internal virtual bool Held(StampContext ctx, double relative, double volts, double amperes) => false;
+
         /// <summary>Called after the step converged; commit history and integrate slow state.</summary>
         public virtual void Accept(AcceptContext ctx) { }
 
@@ -158,6 +171,16 @@ namespace RobotTwin.CoreSim.Analog
 
         /// <summary>Publish measurements (voltage, current, power, temperature...).</summary>
         public virtual void Report(ISignalSink sink) { }
+
+        /// <summary>
+        /// [devre-defteri] The power its report gives as heat now (W; its "P" or "PLOSS"), for whoever
+        /// adds it up over every step the circuit takes: a report writes each of its measurements by name, and a car's hundred
+        /// parts wrote all of theirs forty thousand times a second to have this one picked out. NaN: only its report says it.
+        /// </summary>
+        protected internal virtual double HeatNow => double.NaN;
+
+        /// <summary>[devre-defteri] False: its report never gives any heat (a pin, a capacitor), so nobody has to ask.</summary>
+        protected internal virtual bool ReportsHeat => true;
 
         /// <summary>[gurultu-analizi] Its noise sources at the operating point, as noise currents between nodes (see <see cref="NoiseContext"/>).</summary>
         public virtual void Noise(NoiseContext ctx) { }
@@ -276,6 +299,10 @@ namespace RobotTwin.CoreSim.Analog
         internal UnknownWatch? Watch;   // [split] what the devices read is checked too
         internal Dictionary<int, int>? Moved;   // [kirilma-kart] the stamping device's
         internal bool DtRead;   // [durum-hata] the step's length has been read since this was cleared
+        internal bool IterateRead;   // [damga-taban] so has the solution (or a junction was limited, which is told from it)
+        internal bool[] Looked = Array.Empty<bool>();   // [ilk-tur] the unknowns any device's stamp has read, ever
+        internal bool LookedMore;   // and one was read for the first time since this was cleared
+        internal bool Marking;      // the device stamping does not tell by itself whether its stamp still holds: what it reads is noted
         private double _dt;
 
         public double Time { get; internal set; }
@@ -296,20 +323,41 @@ namespace RobotTwin.CoreSim.Analog
         public double AmbientTempC { get; internal set; } = 25.0;
 
         /// <summary>Set by a device that had to limit a junction voltage; forces another iteration.</summary>
-        public bool LimitingApplied { get; set; }
+        public bool LimitingApplied
+        {
+            get => _limiting;
+            set
+            {
+                _limiting = value;
+                if (value) IterateRead = true;
+            }
+        }
+
+        private bool _limiting;
 
         public double V(int node)
         {
+            IterateRead = true;
             if (Moved != null) node = AnalogDevice.Now(Moved, node);
             if (node <= 0) return 0.0;
+            Look(node - 1);
             Watch?.Read(node - 1);
             return X[node - 1];
+        }
+
+        private void Look(int unknown)
+        {
+            if (!Marking || (uint)unknown >= (uint)Looked.Length || Looked[unknown]) return;
+            Looked[unknown] = true;
+            LookedMore = true;
         }
 
         public double V(int a, int b) => V(a) - V(b);
 
         public double Unknown(int index)
         {
+            IterateRead = true;
+            Look(index);
             Watch?.Read(index);
             return X[index];
         }

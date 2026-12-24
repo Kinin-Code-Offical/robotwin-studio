@@ -117,6 +117,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        protected internal override double HeatNow => Power;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
@@ -284,6 +286,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
@@ -406,6 +410,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Current = i;
             Voltage = terminal;
         }
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink)
         {
@@ -581,6 +587,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             : _arc is { Burning: true } ? time + 1e-4   // a burning arc changes as its gap does: slowly
             : _parting && _travelled < Travel ? time + 2e-6 : double.PositiveInfinity;
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
@@ -650,6 +658,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         public override void Accept(AcceptContext ctx) => WiperVoltage = ctx.V(Wiper);
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink)
         {
@@ -729,6 +739,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double t = _acceptedAt + TimeConstant * Math.Log((target - _heat) / (target - melt));
             return t > time ? t : double.PositiveInfinity;
         }
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink)
         {

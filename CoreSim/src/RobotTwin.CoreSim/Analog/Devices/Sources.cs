@@ -53,6 +53,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Current = -ctx.Unknown(BranchBase);
         }
 
+        protected internal override double HeatNow => Voltage * Current;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
@@ -90,6 +92,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Voltage = ctx.V(Plus, Minus);
             Current = Waveform.Value(ctx.Time);
         }
+
+        protected internal override double HeatNow => Voltage * Current;
 
         public override void Report(ISignalSink sink)
         {

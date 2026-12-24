@@ -236,6 +236,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     "emniyet rölesi açıldı: güvenlik zinciri kesildi", "safety relay opened: the safety chain broke"));
         }
 
+        protected internal override double HeatNow => Dissipation;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "STATE", (double)State);

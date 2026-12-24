@@ -80,6 +80,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);

@@ -190,6 +190,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             SupplyCurrent = SupplyVoltage * _current / NominalVoltage;
         }
 
+        protected internal override double HeatNow => double.IsFinite(SupplyVoltage) ? SupplyVoltage * SupplyCurrent : 0;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "VDD", SupplyVoltage);
@@ -268,6 +270,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 ctx.AddCurrent(Ground, Pin, _dacVoltage * g);
             }
         }
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink)
         {

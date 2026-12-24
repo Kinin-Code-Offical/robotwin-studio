@@ -51,6 +51,15 @@ namespace RobotTwin.CoreSim.Analog
 
         private double[] _x = Array.Empty<double>();
 
+        // [lu-parca] The values the present factors were made from (A's entries in permuted order), and which columns the
+        // factorisation in progress has made anew; the factors are whole when _held.
+        private double[] _seen = Array.Empty<double>();
+        private bool[] _redone = Array.Empty<bool>();
+        private bool _held;
+
+        /// <summary>[lu-parca] Columns factored since the start, and how many of them were made anew (the rest stood as they were).</summary>
+        internal (long All, long Redone) Columns { get; private set; }
+
         // [bigscene] Analysis work space: the active submatrix as a pool of entries listed by row and by column (only
         // touched when the pivot order is rebuilt). It was a dense n × n array searched whole at every pivot: n³ work, half
         // a second for a world of 25 robots (850 unknowns) and minutes for thousands.
@@ -74,7 +83,11 @@ namespace RobotTwin.CoreSim.Analog
 
         public bool IsAnalyzed { get; private set; }
 
-        public void Invalidate() => IsAnalyzed = false;
+        public void Invalidate()
+        {
+            IsAnalyzed = false;
+            _held = false;
+        }
 
         /// <summary>
         /// Chooses the pivot sequence for the matrix given as coordinate entries
@@ -466,6 +479,8 @@ namespace RobotTwin.CoreSim.Analog
                 _aRow = new int[nnz];
             }
 
+            if (_seen.Length < nnz) _seen = new double[nnz];
+            _held = false;
             var fill = _rowCount; // reuse as insertion cursor
             for (int c = 0; c < n; c++) fill[c] = _aPtr[c];
             for (int e = 0; e < nnz; e++)
@@ -528,6 +543,11 @@ namespace RobotTwin.CoreSim.Analog
         /// Numeric factorisation with the analysed pivot sequence. <paramref name="values"/>
         /// is indexed by the entry numbers given to <see cref="Analyze"/>. Returns false
         /// when a pivot fails the threshold test (re-analysis needed) or is singular.
+        /// <para>
+        /// [lu-parca] A column whose entries are those it was last made from, and whose elimination used only such columns,
+        /// stands as it is: between two iterations of a step only the junctions' entries change, and at the same step length
+        /// nothing else does either. What comes out is what the whole factorisation gives, to the last bit.
+        /// </para>
         /// </summary>
         public bool Refactor(double[] values)
         {
@@ -542,13 +562,35 @@ namespace RobotTwin.CoreSim.Analog
             var lPtr = _lPtr;
             var lRow = _lRow;
             var lVal = _lVal;
+            var seen = _seen;
+            var redone = _redone;
+            bool held = _held;
+            _held = false;   // until the last column is through
+            int made = 0;
 
             for (int c = 0; c < n; c++)
             {
+                if (held)
+                {
+                    bool same = true;
+                    for (int e = aPtr[c], end = aPtr[c + 1]; e < end; e++)
+                    {
+                        if (values[aSlot[e]] == seen[e]) continue;
+                        same = false;
+                        break;
+                    }
+
+                    for (int e = uPtr[c], end = uPtr[c + 1]; same && e < end; e++) same = !redone[uRow[e]];
+                    redone[c] = !same;
+                    if (same) continue;
+                }
+
+                made++;
                 double scale = 0.0;
                 for (int e = aPtr[c], end = aPtr[c + 1]; e < end; e++)
                 {
                     double v = values[aSlot[e]];
+                    seen[e] = v;
                     x[aRow[e]] += v;
                     double av = Math.Abs(v);
                     if (av > scale) scale = av;
@@ -602,6 +644,8 @@ namespace RobotTwin.CoreSim.Analog
                 }
             }
 
+            _held = true;
+            Columns = (Columns.All + n, Columns.Redone + made);
             return true;
         }
 
@@ -654,6 +698,7 @@ namespace RobotTwin.CoreSim.Analog
                 _p = new int[n];
                 _q = new int[n];
                 _diag = new double[n];
+                _redone = new bool[n];
                 _x = new double[n];
                 _rowCount = new int[n];
                 _colCount = new int[n];

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Analog
 {
@@ -206,7 +207,22 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Failures, warnings and state changes raised since the last call to <see cref="DrainEvents"/>.</summary>
         public IReadOnlyList<AnalogEvent> Events => _events;
 
-        public IReadOnlyDictionary<string, double> Signals => _signals;
+        /// <summary>
+        /// The measurements at the last step's end ("NET:node", "device:key"). [yayin-sorulunca] Written out when they are first
+        /// asked for after a step: ask for the table again after the next one.
+        /// </summary>
+        public IReadOnlyDictionary<string, double> Signals
+        {
+            get
+            {
+                if (_unpublished) PublishSignals();
+                return _signals;
+            }
+        }
+
+        // [yayin-sorulunca] a step has been taken since the signals were last written out: every part of a car wrote each of its
+        // measurements ten thousand times a second, for a recorder or a panel that reads them a few hundred times at most
+        private bool _unpublished;
 
         public int UnknownCount => _size;
 
@@ -338,10 +354,10 @@ namespace RobotTwin.CoreSim.Analog
         }
 
         public bool TryGetSignal(string deviceId, string key, out double value) =>
-            _signals.TryGetValue(deviceId + ":" + key, out value);
+            Signals.TryGetValue(deviceId + ":" + key, out value);
 
         public double Signal(string deviceId, string key) =>
-            _signals.TryGetValue(deviceId + ":" + key, out double value)
+            Signals.TryGetValue(deviceId + ":" + key, out double value)
                 ? value
                 : throw new KeyNotFoundException($"'{deviceId}:{key}' sinyali yayımlanmıyor.");
 
@@ -370,7 +386,7 @@ namespace RobotTwin.CoreSim.Analog
             else StepParts(tEnd, timeEps, dt);   // [split] AnalogSimulator.Split.cs
 
             Time = tEnd;
-            if (_parts == null) PublishSignals();   // [split] the parts publish their own, side by side
+            _unpublished = true;
             return Statistics;
         }
 
@@ -871,6 +887,7 @@ namespace RobotTwin.CoreSim.Analog
         private void ConfigureStamp(Part p, double time, double h, bool isDc, bool trapezoidal, double gmin, double sourceScale)
         {
             var stamp = p.Stamp;
+            if (stamp.Looked.Length < _size) Array.Resize(ref stamp.Looked, _size);
             stamp.Mna = p.Mna;
             stamp.Time = time;
             stamp.Dt = h;
@@ -919,6 +936,9 @@ namespace RobotTwin.CoreSim.Analog
             return pin == "K" || pin == "E" || pin == "S" ? 1 : 0;
         }
 
+        /// <summary>[damga-taban] Every device stamps in every iteration and no step ends at its first solve: what the tests hold the quicker way against.</summary>
+        internal bool Plain { get; set; }
+
         /// <summary>Newton-Raphson on the part's unknowns of the iterate held in <c>_xNew</c>.</summary>
         private bool Newton(Part p, int maxIterations, out int iterations)
         {
@@ -930,10 +950,9 @@ namespace RobotTwin.CoreSim.Analog
 
             for (iterations = 1; iterations <= maxIterations; iterations++)
             {
-                mna.Clear();
                 stamp.X = _xNew;
                 stamp.LimitingApplied = false;
-                StampAll(p, stamp);
+                StampAll(p, stamp, iterations > 1);
                 if (p.IslandsStale)
                 {
                     FindIslandTies(p);
@@ -974,6 +993,7 @@ namespace RobotTwin.CoreSim.Analog
 
                 bool converged = !stamp.LimitingApplied;
                 bool nonlinear = p.HasNonlinear || stamp.IsDc;   // a converter's operating point is, its steps over time are not
+                bool first = iterations == 1 && converged && nonlinear && !stamp.IsDc && !Plain && !p.Watching && _recording == null && LooksHeld(p, stamp, scratch);
                 if (converged && nonlinear)
                 {
                     double relTol = Math.Min(Options.RelTol, stamp.IsDc ? _dcRelTol : double.PositiveInfinity), voltageTol = Options.VoltageTol, currentTol = Options.CurrentTol;
@@ -998,16 +1018,80 @@ namespace RobotTwin.CoreSim.Analog
                 else for (int i = 0; i < size; i++) _xNew[u[i]] += part * (scratch[i] - _xNew[u[i]]);
                 if (!nonlinear) return true;
                 if (converged && iterations > 1) return true;
+                if (first && StampsHold(p, stamp)) return true;
             }
 
             iterations = maxIterations;
             return false;
         }
 
-        /// <summary>Every device of the part stamps; while the parts are being found, each one's touches are told apart.</summary>
-        private void StampAll(Part p, StampContext stamp)
+        /// <summary>[ilk-tur] How much of the iteration's own tolerance what the devices look at may move for the first solve to stand.</summary>
+        private const double FirstPassShare = 0.05;
+
+        /// <summary>
+        /// [ilk-tur] Whether the step's first solve is its answer: what the devices looked at while they stamped is where it was,
+        /// within a twentieth of what an iteration is held to. The rest of the circuit is linear, and one solve is exact for it
+        /// however far it moved; what is left out at a junction goes with the square of its own movement. A second solve only
+        /// said so again, at every step of a circuit whose motors and pins moved while its lamps and regulators stood. A diode
+        /// and a regulator are not judged by this but by themselves (<see cref="StampsHold"/>).
+        /// </summary>
+        private bool LooksHeld(Part p, StampContext stamp, double[] solved)
+        {
+            var u = p.Unknowns;
+            if (p.LookedAt == null || stamp.LookedMore)
+            {
+                stamp.LookedMore = false;
+                var at = new List<int>();
+                for (int i = 0; i < u.Length; i++)
+                    if (stamp.Looked[u[i]]) at.Add(i);
+                p.LookedAt = at.ToArray();
+            }
+
+            foreach (int i in p.LookedAt)
+            {
+                double a = solved[i], b = _xNew[u[i]];
+                double tol = Options.RelTol * Math.Max(Math.Abs(a), Math.Abs(b)) + (i < p.NodeCount ? Options.VoltageTol : Options.CurrentTol);
+                if (!(Math.Abs(a - b) <= FirstPassShare * tol)) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// [ilk-tur] Whether the devices that can tell (<see cref="AnalogDevice.TellsIfHeld"/>) find their stamps true at the
+        /// solution just taken: a blocked diode's node may go anywhere, and a regulator's input while it regulates.
+        /// </summary>
+        private bool StampsHold(Part p, StampContext stamp)
+        {
+            var reads = p.ReadsIterate!;
+            p.Askable ??= p.Devices.Where((d, i) => reads[i] != 0 && d.TellsIfHeld).ToArray();
+            double relative = FirstPassShare * Options.RelTol, volts = FirstPassShare * Options.VoltageTol, amperes = FirstPassShare * Options.CurrentTol;
+            foreach (var d in p.Askable)
+            {
+                stamp.Moved = d.Moved;
+                if (!d.Held(stamp, relative, volts, amperes)) return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Every device of the part stamps, into a cleared matrix; while the parts are being found, each one's touches are told
+        /// apart.
+        /// <para>
+        /// [damga-taban] A device whose stamp does not read the solution (a wire, a resistor, a pin, a capacitor) stamps the same
+        /// in every iteration of a step: what these gave in the first one is kept, and the next ones
+        /// (<paramref name="again"/>) start from it, only the devices that look stamping anew. Nobody declares it: the first
+        /// read tells, and from then on that device is one of those that look.
+        /// </para>
+        /// </summary>
+        private void StampAll(Part p, StampContext stamp, bool again)
         {
             var devices = p.Devices;
+            var mna = stamp.Mna;
+            if (!again) p.BaseKept = false;
+            if (again && p.BaseKept) mna.BackToBase();
+            else mna.Clear();
             if (_recording != null && ReferenceEquals(p, _whole))
             {
                 for (int i = 0; i < devices.Length; i++)
@@ -1027,11 +1111,64 @@ namespace RobotTwin.CoreSim.Analog
                 return;
             }
 
-            foreach (var device in devices)
+            if (Plain)
             {
-                stamp.Moved = device.Moved;
-                device.Stamp(stamp);
+                foreach (var device in devices)
+                {
+                    stamp.Moved = device.Moved;
+                    device.Stamp(stamp);
+                }
+
+                return;
             }
+
+            var reads = p.ReadsIterate;
+            if (reads == null || reads.Length != devices.Length)
+            {
+                p.ReadsIterate = reads = new byte[devices.Length];
+                p.Askable = null;
+                p.BaseKept = false;
+            }
+
+            if (!p.BaseKept)
+            {
+                bool learned = false;
+                for (int i = 0; i < devices.Length; i++)
+                {
+                    if (reads[i] != 0) continue;
+                    var device = devices[i];
+                    stamp.IterateRead = false;
+                    stamp.Marking = !device.TellsIfHeld;
+                    stamp.Moved = device.Moved;
+                    device.Stamp(stamp);
+                    if (!stamp.IterateRead) continue;
+                    reads[i] = 2;   // it has stamped already in this iteration
+                    learned = true;
+                }
+
+                if (learned) p.Askable = null;
+                else
+                {
+                    mna.KeepBase();
+                    p.BaseKept = true;
+                }
+            }
+
+            for (int i = 0; i < devices.Length; i++)
+            {
+                if (reads[i] == 0) continue;
+                if (reads[i] == 2)
+                {
+                    reads[i] = 1;
+                    continue;
+                }
+
+                stamp.Moved = devices[i].Moved;
+                stamp.Marking = !devices[i].TellsIfHeld;
+                devices[i].Stamp(stamp);
+            }
+
+            stamp.Marking = false;
         }
 
         /// <summary>
@@ -1114,6 +1251,7 @@ namespace RobotTwin.CoreSim.Analog
 
         private void PublishSignals()
         {
+            _unpublished = false;
             for (int n = 1; n <= _nodeCount; n++)
             {
                 _signals.Set(_netSlots[n], _x[n - 1]);

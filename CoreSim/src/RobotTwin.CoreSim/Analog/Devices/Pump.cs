@@ -52,6 +52,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The heat it makes (W): what it draws less what it gives the liquid.</summary>
         public double Heat => Math.Max(0, Voltage * Current - HydraulicPower);
 
+        protected internal override double HeatNow => Heat;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);

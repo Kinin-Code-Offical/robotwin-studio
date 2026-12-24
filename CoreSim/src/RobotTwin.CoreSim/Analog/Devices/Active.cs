@@ -153,6 +153,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public bool Update(double current, double outputVoltage, double target)
         {
             LastCurrent = current;
+            StageMode next = Next(current, outputVoltage, target);
+            if (next == Mode) return false;
+            Mode = next;
+            return true;
+        }
+
+        /// <summary>The mode it would be in with this current, output voltage and target.</summary>
+        public StageMode Next(double current, double outputVoltage, double target)
+        {
             StageMode next = Mode;
             switch (Mode)
             {
@@ -172,9 +181,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     break;
             }
 
-            if (next == Mode) return false;
-            Mode = next;
-            return true;
+            return next;
         }
     }
 
@@ -318,6 +325,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double target = Target(ctx.V(_pole), ctx.V(PositiveRail), ctx.V(NegativeRail), out _, out _, out _);
             if (_stage.Update(OutputCurrent, OutputVoltage, target)) ctx.RequestDiscontinuity();
         }
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink)
         {
@@ -492,7 +501,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            double target = Target(ctx.V(Input), ctx.V(Ground), out double dVin, out double dVg);
+            double vin = ctx.V(Input), vg = ctx.V(Ground);
+            double target = Target(vin, vg, out double dVin, out double dVg);
+            _line = (vin, vg, target, dVin, dVg);
             _stage.OutputResistance = OutputResistance;
             double z = Reactive(ctx.Dt, ctx.IsDc);
             _stage.ReactiveImpedance = z;
@@ -503,6 +514,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _stage.SetControl(1, Ground, dVg);
             _stage.Reconcile(ctx, k, Output, target);
             _stage.Stamp(ctx, k, Input, Output, target, 2);
+        }
+
+        private (double Vin, double Vg, double Target, double PerVin, double PerVg) _line;   // its set point as last stamped
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (Failure != FailureMode.None || _shutdown) return true;
+            double vin = ctx.V(Input), vg = ctx.V(Ground);
+            double target = Target(vin, vg, out _, out _);
+            double line = _line.Target + _line.PerVin * (vin - _line.Vin) + _line.PerVg * (vg - _line.Vg);
+            return Math.Abs(target - line) <= relative * Math.Abs(target) + volts &&
+                   _stage.Next(_stage.Mode == StageMode.Off ? 0.0 : ctx.Unknown(BranchBase), ctx.V(Output), target) == _stage.Mode;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -554,6 +579,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     Invariant($"input overvoltage {Vin:F1} V (at most {MaxInputVoltage:G3} V), the regulator failed short"), ctx);
             }
         }
+
+        protected internal override double HeatNow => Power;
 
         public override void Report(ISignalSink sink)
         {
@@ -1108,6 +1135,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 energized ? "çekti" : "bıraktı", energized ? "pulled in" : "released"));
         }
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "ICOIL", CoilCurrent);
@@ -1441,6 +1470,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[damage] Thermal time of the pin driver's silicon: how long an overload has to last to heat it.</summary>
         public double ThermalTime { get; set; } = 10e-3;
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
@@ -1600,6 +1631,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _conductance = vs > 0.5 ? SupplyCurrent / vs : 0.0;
         }
 
+        protected internal override bool ReportsHeat => false;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "ANGLE", AngleDeg);
@@ -1726,6 +1759,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         public override double NextBreakpoint(double time) => _pending && _pendingAt > time ? _pendingAt : double.PositiveInfinity;
+
+        protected internal override bool ReportsHeat => false;
 
         public override void Report(ISignalSink sink) => sink.Write(Id, "OUT", _output ? 1.0 : 0.0);
     }

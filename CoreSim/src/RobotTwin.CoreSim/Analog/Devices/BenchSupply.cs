@@ -248,6 +248,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        protected internal override double HeatNow => Power;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", OutputVoltage);

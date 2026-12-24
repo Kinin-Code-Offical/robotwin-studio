@@ -29,20 +29,6 @@ namespace RobotTwin.CoreSim.Analog
             _cursor = 0;
         }
 
-        /// <summary>[split] The slot remembered at this position, or false (and nothing remembered) when it is not that signal's.</summary>
-        public bool TrySlot(string deviceId, string key, out int slot)
-        {
-            int i = _cursor++;
-            if (i < _ids.Length && ReferenceEquals(_ids[i], deviceId) && ReferenceEquals(_keys[i], key))
-            {
-                slot = _slots[i];
-                return true;
-            }
-
-            slot = -1;
-            return false;
-        }
-
         public int Slot(string deviceId, string key, SignalTable table)
         {
             int i = _cursor++;

@@ -277,6 +277,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     Invariant($"winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)"), ctx);
         }
 
+        protected internal override double HeatNow => (_ia * _ia + _ib * _ib) * HotResistance + FrictionLoss;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "IA", _ia);
@@ -690,6 +692,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (!_hot && Thermal.TemperatureC > ShutdownC) _hot = true;
             else if (_hot && Thermal.TemperatureC < ShutdownC - 15) _hot = false;
         }
+
+        protected internal override double HeatNow => (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic;
 
         public override void Report(ISignalSink sink)
         {

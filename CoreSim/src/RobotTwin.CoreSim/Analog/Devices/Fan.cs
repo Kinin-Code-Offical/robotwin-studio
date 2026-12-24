@@ -78,6 +78,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The heat it makes (W): what it draws less what goes into the air.</summary>
         public double Heat => Math.Max(0, Voltage * Current - AirPower);
 
+        protected internal override double HeatNow => Heat;
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);

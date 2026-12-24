@@ -95,10 +95,11 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 var votes = new Dictionary<string, Dictionary<string, int>>(StringComparer.OrdinalIgnoreCase);
                 var ours = new HashSet<string>(_board.Components.SelectMany(c => c.PadNets.Values).Concat(_board.Tracks.Select(t => t.Net)), StringComparer.OrdinalIgnoreCase);
+                var named = new Dictionary<string, BoardComponent>(StringComparer.OrdinalIgnoreCase);   // the first of each name, as the board finds it
+                foreach (var c in _board.Components) named.TryAdd(c.RefDes, c);
                 foreach (var k in _layout.Components)
                 {
-                    var comp = _board.Find(k.RefDes);
-                    if (comp == null) continue;
+                    if (!named.TryGetValue(k.RefDes, out var comp)) continue;
                     foreach (var (pad, net) in k.PadNets.Select(p => (p.Key, p.Value)))
                     {
                         if (!comp.PadNets.TryGetValue(pad, out var own) || string.IsNullOrEmpty(own)) continue;
@@ -428,21 +429,24 @@ namespace RobotTwin.CoreSim.Pcb
             private Matched<T> Match<T>(IReadOnlyList<T> ours, IReadOnlyList<T> theirs, Func<T, T, bool> same, Func<T, string?> group, Action<T, string?> regroup)
             {
                 var m = new Matched<T>();
-                var left = new List<T>(theirs);
+                var taken = new bool[theirs.Count];
+                int first = 0;   // everything before it is taken: a layout in the board's own order is gone through once
                 foreach (var a in ours)
                 {
-                    int i = left.FindIndex(b => same(a, b));
-                    if (i < 0)
+                    while (first < taken.Length && taken[first]) first++;
+                    int i = first;
+                    while (i < taken.Length && (taken[i] || !same(a, theirs[i]))) i++;
+                    if (i == taken.Length)
                     {
                         m.Gone.Add(a);
                         continue;
                     }
 
-                    Group(group(a), group(left[i]), g => regroup(a, g));
-                    left.RemoveAt(i);
+                    taken[i] = true;
+                    Group(group(a), group(theirs[i]), g => regroup(a, g));
                 }
 
-                m.New = left;
+                m.New = theirs.Where((_, i) => !taken[i]).ToList();
                 return m;
             }
 

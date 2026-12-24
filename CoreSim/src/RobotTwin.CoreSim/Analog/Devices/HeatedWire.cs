@@ -138,6 +138,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Material = material;
             Diameter = Math.Max(1e-6, diameter);
             Length = Math.Max(1e-5, length);
+            _area = Math.PI * Diameter * Diameter / 4;
             Resistance = ConductorResistance(20) + ContactResistance;
         }
 
@@ -209,7 +210,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The arc's voltage across the present gap (V).</summary>
         public double ArcVoltageNow => ArcColumn.VoltageAt(Material.ArcVoltage, _gap);
 
-        private double Area => Math.PI * Diameter * Diameter / 4;
+        private double Area => _area;
+
+        private readonly double _area;
 
         private double OuterDiameter => Diameter + (Insulation > 0 && _insulation < 3 ? 2 * Insulation : 0);
 
@@ -247,13 +250,44 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// Heat it gives the air at a temperature (W): free convection off its outer surface (Churchill–Chu for a horizontal
         /// cylinder, the air's properties at the film temperature) and radiation.
         /// </summary>
-        public double HeatLoss(double tempC, double ambientC)
+        public double HeatLoss(double tempC, double ambientC) => SurfaceLoss(tempC, ambientC) + EndLoss(tempC, ambientC);
+
+        /// <summary>What leaves along the conductor's ends (W).</summary>
+        private double EndLoss(double tempC, double ambientC) =>
+            EndConductance * (tempC - (CapHeatCapacity > 0 && !double.IsNaN(_cap) ? _cap : ambientC));   // [sigorta-uc-kapak] into the caps
+
+        // [tel-kayip] the surface's loss where it was last worked out, how it changes per kelvin there, and what it held for
+        private double _lossAt = double.NaN, _loss, _lossPerK, _lossAmbient, _lossDiameter;
+        private bool _lossInVacuum;
+
+        /// <summary>
+        /// [tel-kayip] <see cref="SurfaceLoss"/> for the wire's own step. A wire takes seconds to warm and the circuit steps in
+        /// microseconds: its loss was raised to four powers at every one of them, for a temperature a millionth of a kelvin
+        /// further. Within a hundredth of its excess over the air (a kelvin at most) it is followed along its slope: 10⁻⁵ of
+        /// the loss off at most, where the coefficients themselves hold to a few per cent.
+        /// </summary>
+        internal double SurfaceLossNear(double tempC, double ambientC)
+        {
+            double off = tempC - _lossAt, d = OuterDiameter;
+            double span = 1e-6 + Math.Min(1, 0.01 * Math.Abs(_lossAt - ambientC));
+            if (!(Math.Abs(off) <= span) || ambientC != _lossAmbient || d != _lossDiameter || InVacuum != _lossInVacuum)
+            {
+                (_lossAt, _lossAmbient, _lossDiameter, _lossInVacuum) = (tempC, ambientC, d, InVacuum);
+                _lossPerK = double.NaN;   // worked out when it is first asked for: a wire that heats fast never does
+                return _loss = SurfaceLoss(tempC, ambientC);
+            }
+
+            if (off == 0) return _loss;
+            if (double.IsNaN(_lossPerK)) _lossPerK = (SurfaceLoss(_lossAt + span, ambientC) - SurfaceLoss(_lossAt - span, ambientC)) / (2 * span);
+            return _loss + _lossPerK * off;
+        }
+
+        internal double SurfaceLoss(double tempC, double ambientC)
         {
             double d = OuterDiameter, area = Math.PI * d * Length;
             double t = tempC + 273.15, ta = ambientC + 273.15;
             double eps = Insulation > 0 && _insulation < 3 ? 0.9 : Material.Emissivity;
-            double ends = CapHeatCapacity > 0 && !double.IsNaN(_cap) ? _cap : ambientC;   // [sigorta-uc-kapak] into the caps
-            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta) + EndConductance * (tempC - ends);
+            double rad = eps * Sigma * area * (t * t * t * t - ta * ta * ta * ta);
             if (InVacuum) return rad;
             double dt = t - ta;
             if (Math.Abs(dt) < 1e-9) return rad;
@@ -283,6 +317,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _insulation = 0;
             _acceptedAt = double.NaN;
             _rate = 0;
+            _lossAt = double.NaN;
             Voltage = Current = Power = 0.0;
             Thermal?.Reset(25.0);
         }
@@ -363,7 +398,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             while (left > 0 && guard++ < 2000)
             {
                 if (CapHeatCapacity > 0 && double.IsNaN(_cap)) _cap = ambient;
-                double loss = HeatLoss(_temp, ambient);
+                double loss = SurfaceLossNear(_temp, ambient) + EndLoss(_temp, ambient);
                 // the step a tenth of the time it takes to move 20 K (or to lose its excess)
                 double net = power - loss;
                 double h = left;
