@@ -144,12 +144,41 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     if (!_calm[n]) KeepCalm(n);
                     (_calm[n], _blow[n]) = (true, met);
+                    StayPushes(k);
                     Settle(k, BlowPass.Bouncing, met);
+                    PushAgain();
                 }
                 else
                     for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++) BounceOnce(cf, ct, ci);
             }
         }
+
+        /// <summary>
+        /// [itilen-sekme] What pushes a body with a force does no more while its struck points are thrown back: a blow takes no time, and only what holds
+        /// rigidly answers it. Pushing on, 700 N on a 4 g piece of a board drove its one corner into the floor at 1.2 m/s as the other was thrown back at 0.6, that
+        /// one was thrown back in the next substep, each time a little faster, and the piece flew off at 7 m/s.
+        /// </summary>
+        private void StayPushes(int k)
+        {
+            if (Holds.Count == 0) return;
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+            for (int t = rf; t < rt; t++)
+            {
+                ref var r = ref _rows[order[t]];
+                if (!IsHold(in r) || !HoldOf(in r).Pushes) continue;
+                _stayed.Add((order[t], r.Lo, r.Hi));
+                (r.Lo, r.Hi) = (r.Acc, r.Acc);
+            }
+        }
+
+        private void PushAgain()
+        {
+            foreach (var (row, low, high) in _stayed) (_rows[row].Lo, _rows[row].Hi) = (low, high);
+            _stayed.Clear();
+        }
+
+        private readonly List<(int Row, double Low, double High)> _stayed = new List<(int, double, double)>();
 
         private void BlowRound(int k, BlowPass pass)
         {

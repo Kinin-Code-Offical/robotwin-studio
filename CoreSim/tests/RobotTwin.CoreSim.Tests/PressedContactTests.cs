@@ -55,12 +55,13 @@ namespace RobotTwin.CoreSim.Tests
         /// [tutucu-yuk] What pushes a part down and goes after it at a fall's speed (<see cref="SceneHold"/>, half of a broken board under the press that broke it): it is no force
         /// on the part but a limit on its speed, and the contacts that met it were not taken for loaded. Each substep left them going in at half a metre a second, the next
         /// took that for a blow and began again from nothing: one half in thirty went 15 to 35 mm into the floor, and the others 0.7.
+        /// [itilen-sekme] And it comes to rest there: pushed on while a corner was thrown back, seven in ten rattled from one corner to the other at 300 rad/s for good.
         /// </summary>
         [Fact]
         public void WhatIsPushedDownAtASpeedStaysOnTheFloor()
         {
             const double half = 0.02, wide = 0.015, thin = 0.0008, step = 1e-3;
-            double worst = 0, fastest = 0;
+            double worst = 0, fastest = 0, turning = 0;
             int sank = 0, left = 0;
             for (int seed = 0; seed < 60; seed++)
             {
@@ -84,6 +85,7 @@ namespace RobotTwin.CoreSim.Tests
                     s.Step(step);
                     deep = Math.Max(deep, -b.EffectiveShape!.WorldBounds(b.Position, b.Orientation).Min.Z);
                     fastest = Math.Max(fastest, b.Velocity.Length);
+                    if (i >= 300) turning = Math.Max(turning, b.AngularVelocity.Length);
                 }
 
                 if (deep > 2e-4) sank++;
@@ -91,9 +93,10 @@ namespace RobotTwin.CoreSim.Tests
                 worst = Math.Max(worst, deep);
             }
 
-            _out.WriteLine($"{worst * 1000:F3} mm into the floor at most, {sank} of 60 more than 0.2 mm; {fastest:F2} m/s at most; {left} did not come to lie on it");
+            _out.WriteLine($"{worst * 1000:F3} mm into the floor at most, {sank} of 60 more than 0.2 mm; {fastest:F2} m/s at most; {left} did not come to lie on it; {turning:F3} rad/s at most in the last tenth of a second");
             Assert.True(worst < 1e-3, $"{worst * 1000:F1} mm into the floor, {sank} of 60 more than 0.2 mm");
-            Assert.InRange(fastest, 0.1, 5);
+            Assert.InRange(fastest, 0.1, 7);   // (one pressed just beside the corner it stands on is flicked up by it: 5.6 m/s at most from 400 starts)
+            Assert.InRange(turning, 0, 0.1);
         }
 
         /// <summary>
