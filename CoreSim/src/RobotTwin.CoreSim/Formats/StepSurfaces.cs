@@ -222,26 +222,10 @@ namespace RobotTwin.CoreSim.Formats
             Settle();
         }
 
-        /// <summary>
-        /// A round patch beside flats that stand for something round nobody named (a thread's flanks by its crest) is written flat too:
-        /// the true surface and the flats part between their corners. Until none is left; then each face's patch is set.
-        /// </summary>
+        /// <summary>Each face's patch. (A round patch beside flats that stand for something round nobody named meets them where the
+        /// true surface does: their planes cut it. Where that outline would cross itself the writer finds it.)</summary>
         private void Settle()
         {
-            for (bool again = true; again;)
-            {
-                again = false;
-                foreach (var kv in _made.ToList())
-                {
-                    bool loose = kv.Value.Any(i => _beside[i].Keys.Any(j => !_made.ContainsKey(_final[j])
-                        && _beside[j].Keys.Any(k => !_made.ContainsKey(_final[k]) && Turn(j, k) is > 2e-4 and <= WidestTurn)));
-                    if (!loose) continue;
-                    foreach (int i in kv.Value) _final[i] = Flat(i);
-                    _made.Remove(kv.Key);
-                    again = true;
-                }
-            }
-
             for (int f = 0; f < PatchOf.Length; f++) PatchOf[f] = _final[_flat[f]];
         }
 
@@ -259,6 +243,14 @@ namespace RobotTwin.CoreSim.Formats
             _made.Remove(patch);
             Settle();
             return true;
+        }
+
+        /// <summary>Every round patch given up; false when there is none left.</summary>
+        public bool GiveUpAll()
+        {
+            bool any = false;
+            foreach (int p in _made.Keys.ToList()) any |= GiveUp(p);
+            return any;
         }
 
         private void FindPlanes()
@@ -394,14 +386,38 @@ namespace RobotTwin.CoreSim.Formats
                 if (!used[i] && Math.Abs(Math.Abs(_bands[i].Surface.Axis.Dot(axis)) - 1) < 1e-9 && Distance(_bands[i].Surface.At, s0.At, axis) < 20 * _tol)
                     foreach (int m in _bands[i].Members) bandOf[m] = i;
             // a band's two edges in the half plane through the axis: how far out, how far along
-            List<Vec2> Edges(int band)
+            var ends = new Dictionary<int, List<Vec2>>();
+            List<Vec2> Edges(int band) => ends.TryGetValue(band, out var known) ? known : ends[band] = Whole(band) is { Count: 2 } w ? w : Shared(band);
+            Vec2 At(int v)
+            {
+                var d = _m.Vertices[v] - s0.At;
+                double t = d.Dot(axis);
+                return new Vec2((d - axis * t).Length, t);
+            }
+
+            // [halka-kesik] a band something cut into has corners all over it: its edges are where the next bands of the ring join it,
+            // as far out as the ring's own corners stand on them
+            List<Vec2> Shared(int band)
+            {
+                var pts = new List<Vec2>();
+                foreach (var side in _bands[band].Members.SelectMany(i => _beside[i].Where(kv => bandOf.TryGetValue(kv.Key, out int j) && j != band && Turn(i, kv.Key) <= WidestTurn)
+                    .SelectMany(kv => kv.Value.Select(e => (Next: bandOf[kv.Key], A: At(e.A), B: At(e.B))))).GroupBy(x => x.Next).OrderBy(g => g.Key))
+                {
+                    var on = side.SelectMany(x => new[] { x.A, x.B }).ToList();
+                    if (on.Any(p => Math.Abs(p.Y - on[0].Y) > 20 * _tol)) return new List<Vec2>();   // not joined along a circle about the axis
+                    var far = on.OrderByDescending(p => p.X).First();
+                    if (pts.All(q => (q - far).Length > 20 * _tol)) pts.Add(far);
+                }
+
+                return pts;
+            }
+
+            List<Vec2> Whole(int band)
             {
                 var pts = new List<Vec2>();
                 foreach (int v in _bands[band].Members.SelectMany(i => _faces[i]).SelectMany(f => _m.Faces[f]).Distinct())
                 {
-                    var d = _m.Vertices[v] - s0.At;
-                    double t = d.Dot(axis);
-                    var p = new Vec2((d - axis * t).Length, t);
+                    var p = At(v);
                     if (pts.All(q => (q - p).Length > 20 * _tol)) pts.Add(p);
                 }
 
@@ -409,6 +425,14 @@ namespace RobotTwin.CoreSim.Formats
             }
 
             HashSet<int> Beside(int band) => new HashSet<int>(_bands[band].Members.SelectMany(i => _beside[i].Keys.Where(j => bandOf.ContainsKey(j) && bandOf[j] != band && Turn(i, j) <= WidestTurn)).Select(j => bandOf[j]));
+            // every corner of the band as near the ring's tube as its flats are: chords round the axis stand inside it on the outer
+            // half and outside it on the inner one
+            bool Under(int band, Vec2 centre, double tube)
+            {
+                double deep = _bands[band].Surface.Sagitta + tube * (1 - Math.Cos(WidestTurn / 2)) + 20 * _tol;
+                return _bands[band].Members.SelectMany(i => _faces[i]).SelectMany(f => _m.Faces[f]).Distinct().All(v => Math.Abs((At(v) - centre).Length - tube) < deep);
+            }
+
             var first = Edges(seed);
             if (first.Count != 2) return;
             foreach (int next in Beside(seed))
@@ -427,7 +451,7 @@ namespace RobotTwin.CoreSim.Formats
                 var seen = new HashSet<int> { seed };
                 for (int k = 0; k < run.Count; k++)
                     foreach (int j in Beside(run[k]))
-                        if (!seen.Contains(j) && Edges(j) is { Count: 2 } e && e.All(p => Math.Abs((p - centre).Length - tube) < 20 * _tol))
+                        if (!seen.Contains(j) && Edges(j) is { Count: 1 or 2 } e && e.All(p => Math.Abs((p - centre).Length - tube) < 20 * _tol) && (e.Count == 2 || Under(j, centre, tube)))
                         {
                             seen.Add(j);
                             run.Add(j);
@@ -441,14 +465,15 @@ namespace RobotTwin.CoreSim.Formats
                 var members = run.SelectMany(i => _bands[i].Members).ToList();
                 foreach (int i in run) used[i] = true;
                 // all the way round its tube: the inner half and the outer one
-                bool whole = run.All(i => Edges(i).All(p => run.Any(j => j != i && Edges(j).Any(q => (p - q).Length < 20 * _tol))));
+                var round = members.SelectMany(i => _faces[i]).Select(f => _m.FaceCenter(f) - s0.At).Select(d => Math.Atan2(d.Dot(axis) - centre.Y, (d - axis * d.Dot(axis)).Length - centre.X)).OrderBy(x => x).ToList();
+                bool whole = round[0] + 2 * Math.PI - round[round.Count - 1] < 1.5 * WidestTurn && Enumerable.Range(1, round.Count - 1).All(i => round[i] - round[i - 1] < 1.5 * WidestTurn);
                 if (!whole)
                 {
                     Take(members, s);
                     return;
                 }
 
-                bool Outer(int band) => Edges(band).Average(p => p.X) > centre.X;
+                bool Outer(int band) => _bands[band].Members.SelectMany(i => _faces[i]).Average(f => (_m.FaceCenter(f) - s0.At) is var d ? (d - axis * d.Dot(axis)).Length : 0) > centre.X;
                 Take(run.Where(Outer).SelectMany(i => _bands[i].Members).ToList(), s);
                 Take(run.Where(i => !Outer(i)).SelectMany(i => _bands[i].Members).ToList(), s);
                 return;
@@ -467,14 +492,14 @@ namespace RobotTwin.CoreSim.Formats
                     {
                         if (Round(around[i], f1, around[j]) is not { } s) continue;
                         var members = Grow(f1, s);
-                        if (members.Count < 4) continue;
+                        if (Ways(members) < 4) continue;
                         if (!Holds(members, s))
                         {
                             // on a thread's chamfer a corner may stand a hair outside: the flats at it are taken with the slivers
                             int all = members.Count;
                             if (!_helices.Any(x => Math.Abs(Math.Abs(x.Axis.Dot(s.Axis)) - 1) < 1e-9 && Distance(x.At, s.At, s.Axis) < 50 * _tol)) continue;
                             members.RemoveAll(m => !Holds(new List<int> { m }, s));
-                            if (members.Count < 4 || members.Count < 0.75 * all || !members.Contains(f1)) continue;
+                            if (Ways(members) < 4 || members.Count < 0.75 * all || !members.Contains(f1)) continue;
                         }
 
                         foreach (int i1 in members) _final[i1] = 0;
@@ -482,6 +507,18 @@ namespace RobotTwin.CoreSim.Formats
                         found = true;
                     }
             }
+        }
+
+        /// <summary>
+        /// How many ways the flats face, to four: any three lie on some cylinder (a narrow flat across a bar and the chord on each side
+        /// of it), and one of them cut in two by a hole is still one.
+        /// </summary>
+        private int Ways(List<int> flats)
+        {
+            var ways = new List<Vec3>();
+            foreach (int i in flats)
+                if (ways.Count < 4 && ways.All(n => (n - _normal[i]).LengthSquared > 1e-8)) ways.Add(_normal[i]);
+            return ways.Count;
         }
 
         /// <summary>The cylinder or cone three neighbouring flats were cut from, or null.</summary>
@@ -511,7 +548,10 @@ namespace RobotTwin.CoreSim.Formats
                 return new StepSurface { Kind = StepSurfaceKind.Cylinder, Axis = a, At = centre, Radius = radius, Outward = h > 0, Sagitta = Math.Max(0, radius - Math.Abs(h)) };
             }
 
-            // a cone: every flat runs through its point
+            // a cone: every flat runs through its point. Each takes a small turn about the axis: four flats a quarter turn apart are
+            // the corner of something else (any corner of a ball's net has a flat cone of its own)
+            Vec3 Out(Vec3 n) => (n - a * n.Dot(a)).Normalized();
+            if (Math.Min(Out(n0).Dot(Out(n1)), Out(n1).Dot(Out(n2))) < Math.Cos(WidestTurn)) return null;
             double dd = n0.Dot(n1.Cross(n2));
             if (Math.Abs(dd) < 1e-12) return null;
             var apex = (n1.Cross(n2) * _d[f0] + n2.Cross(n0) * _d[f1] + n0.Cross(n1) * _d[f2]) * (1 / dd);
@@ -677,6 +717,22 @@ namespace RobotTwin.CoreSim.Formats
 
                 Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) >= at).ToList(), s);
                 Put(list.Where(i => (_m.FaceCenter(_faces[i][0]) - s.At).Dot(n) < at).ToList(), s);
+            }
+
+            // [kure-artik] a few flats cut off from the rest of a ball say little by themselves, but lie on the one that was found
+            foreach (var s in _made.OrderBy(k => k.Key).Select(k => Surfaces[k.Key]).Where(s => s.Kind == StepSurfaceKind.Sphere).ToList())
+            {
+                double tol = 20 * _tol;
+                var mine = new List<int>();
+                for (int i = 0; i < _faces.Count; i++)
+                {
+                    if (_final[i] >= 0) continue;
+                    var out1 = (_m.FaceCenter(_faces[i][0]) - s.At).Normalized() * (s.Outward ? 1 : -1);
+                    if (out1.Dot(_normal[i]) < Math.Cos(WidestTurn) || s.Radius - Math.Abs(_d[i] - _normal[i].Dot(s.At)) is var deep && (deep < -tol || deep > s.Sagitta * 1.05 + tol)) continue;
+                    if (_faces[i].SelectMany(f => _m.Faces[f]).All(v => s.Off(_m.Vertices[v]) is var off && off < tol && off > -s.Sagitta * 1.05 - tol)) mine.Add(i);
+                }
+
+                if (mine.Count > 0) Put(mine, s);
             }
         }
 

@@ -218,6 +218,9 @@ namespace RobotTwin.CoreSim.Formats
             public int Curve;
             public bool Gone;
             public Vec3[] Points = Array.Empty<Vec3>();
+
+            /// <summary>The curve itself as short straight pieces, close enough to tell whether two of them cross.</summary>
+            public Vec3[] Fine = Array.Empty<Vec3>();
         }
 
         private sealed class Unfit : Exception
@@ -255,7 +258,7 @@ namespace RobotTwin.CoreSim.Formats
                     // a border no curve fits on both sides: its round patches written flat by flat
                     bool any = false;
                     foreach (int p in ex.Patches.Distinct()) any |= patches.GiveUp(p);
-                    if (!any) throw new InvalidDataException("the part's outline could not be followed");
+                    if (!any && !patches.GiveUpAll()) throw new InvalidDataException("the part's outline could not be followed");
                 }
             }
         }
@@ -421,8 +424,10 @@ namespace RobotTwin.CoreSim.Formats
             foreach (int v in place.Keys.ToList()) place[v] = place[Root(v)];
             foreach (var (patch, rings) in made)
             {
+                // the patch first; if no neighbour can take it, the round ones that left it nothing
+                var beside = rings.SelectMany(r => r).SelectMany(x => new[] { x.Item1.Left, x.Item1.Right }).Where(p => p >= 0 && p != patch && surfaces[p].Kind != StepSurfaceKind.Plane).Distinct().ToList();
                 foreach (var ring in rings) ring.RemoveAll(x => x.Item1.Gone);
-                if (rings.Any(r => r.Count < 2)) throw new Unfit(new[] { patch }, "a patch with no face left") { Gone = true };
+                if (rings.Any(r => r.Count < 2)) throw new Unfit(beside.Prepend(patch), "a patch with no face left") { Gone = true };
             }
 
             all.RemoveAll(s => s.Gone);
@@ -443,6 +448,15 @@ namespace RobotTwin.CoreSim.Formats
                 foreach (var (patch, rings) in made)
                     if (rings.Count == 1 && rings[0].Count == 2 && !kept.Contains(patch) && Apart(rings[0][0].Item1.Points, rings[0][1].Item1.Points) < 5 * tol)
                         throw new Unfit(new[] { patch }, "a patch with no width") { Gone = true, Narrow = true };
+                foreach (var (patch, rings) in made)
+                {
+                    // [step-kesisim] an outline that crosses itself is no face: a reader leaves it out and the solid open
+                    var near = rings.SelectMany(r => r).SelectMany(x => new[] { x.Item1.Left, x.Item1.Right }).Where(p => p >= 0 && surfaces[p].Kind != StepSurfaceKind.Plane).Distinct().ToList();
+                    if (near.Count == 0 || Crossing(surfaces[patch], rings, tol) is not var (s1, s2)) continue;
+                    var theirs = new[] { s1.Left, s1.Right, s2.Left, s2.Right }.Where(near.Contains).ToList();
+                    throw new Unfit(theirs.Count > 0 ? theirs : near, "an outline that crosses itself");
+                }
+
                 var faces = new List<int>();
                 int round = 0;
                 foreach (var (patch, rings) in made)
@@ -536,20 +550,25 @@ namespace RobotTwin.CoreSim.Formats
 
         private static double Area(StepSurface s, List<(Seam, bool)> ring)
         {
+            var pts = Unrolled(s, ring.Select(x => x.Item2 ? x.Item1.Points : Enumerable.Reverse(x.Item1.Points).ToArray()));
+            return pts.Count < 3 ? 0 : Triangulator.SignedArea(pts);
+        }
+
+        /// <summary>The points of a loop's edges laid out flat, one after another: each edge's first point is the last one's end.</summary>
+        private static List<Vec2> Unrolled(StepSurface s, IEnumerable<Vec3[]> edges)
+        {
             var pts = new List<Vec2>();
             if (s.Swept)
             {
-                foreach (var (seam, forward) in ring) pts.AddRange((forward ? seam.Points : Enumerable.Reverse(seam.Points)).Skip(1).Select(s.Place));
-                return pts.Count < 3 ? 0 : Triangulator.SignedArea(pts);
+                foreach (var edge in edges) pts.AddRange(edge.Skip(1).Select(s.Place));
+                return pts;
             }
 
             var u = Across(s.Axis);
             var v = s.Axis.Cross(u);
             double turn = 0;
             bool any = false;
-            foreach (var (seam, forward) in ring)
-            {
-                var along = forward ? seam.Points : Enumerable.Reverse(seam.Points).ToArray();
+            foreach (var along in edges)
                 for (int i = 0; i + 1 < along.Length; i++)
                 {
                     var d = along[i] - s.At;
@@ -570,9 +589,78 @@ namespace RobotTwin.CoreSim.Formats
                         pts.Add(new Vec2(a, across));
                     }
                 }
+
+            return pts;
+        }
+
+        /// <summary>Two edges of a face that cross one another on its surface, or null.</summary>
+        private static (Seam, Seam)? Crossing(StepSurface s, List<List<(Seam Seam, bool Forward)>> rings, double tol)
+        {
+            var pieces = new List<(Vec2 A, Vec2 B, Seam Of, int Ring, int At)>();
+            var lengths = new List<int>();
+            var pole = s.Kind == StepSurfaceKind.Sphere ? Clear(s, rings) : Vec3.Zero;
+            foreach (var ring in rings)
+            {
+                var edges = ring.Select(x => x.Forward ? x.Seam.Fine : Enumerable.Reverse(x.Seam.Fine).ToArray()).ToList();
+                var of = ring.SelectMany((x, i) => Enumerable.Repeat(x.Seam, edges[i].Length - 1)).ToList();
+                List<Vec2> pts;
+                if (s.Kind == StepSurfaceKind.Sphere)
+                {
+                    // seen from a point of the ball that is far from the outline: one to one, and round all the way
+                    Vec3 u = Across(pole), v = pole.Cross(u);
+                    pts = edges.SelectMany(e => e.Take(e.Length - 1)).Select(p => (p - s.At).Normalized()).Select(d => new Vec2(d.Dot(u), d.Dot(v)) * (2 * s.Radius / Math.Max(1e-9, 1 - d.Dot(pole)))).ToList();
+                }
+                else pts = Unrolled(s, edges);
+                double wide = s.Swept || s.Kind is StepSurfaceKind.Plane or StepSurfaceKind.Sphere ? 1 : s.Kind == StepSurfaceKind.Cone ? 1 : s.Radius;
+                int n = pts.Count;
+                var end = pts[0];
+                if (s.Kind is StepSurfaceKind.Cylinder or StepSurfaceKind.Cone or StepSurfaceKind.Torus && n > 1)
+                {
+                    // a loop right round the axis ends a turn on from where it began
+                    double turns = Math.Round((pts[n - 1].X - pts[0].X) / (2 * Math.PI));
+                    end = new Vec2(pts[0].X + 2 * Math.PI * turns, pts[0].Y);
+                }
+
+                for (int i = 0; i < n; i++)
+                {
+                    Vec2 a = pts[i], b = i + 1 < n ? pts[i + 1] : end;
+                    pieces.Add((new Vec2(a.X * wide, a.Y), new Vec2(b.X * wide, b.Y), of[i], lengths.Count, i));
+                }
+
+                lengths.Add(n);
             }
 
-            return pts.Count < 3 ? 0 : Triangulator.SignedArea(pts);
+            pieces.Sort((p, q) => Math.Min(p.A.X, p.B.X).CompareTo(Math.Min(q.A.X, q.B.X)));
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                var p = pieces[i];
+                double right = Math.Max(p.A.X, p.B.X), low = Math.Min(p.A.Y, p.B.Y), high = Math.Max(p.A.Y, p.B.Y);
+                for (int j = i + 1; j < pieces.Count && Math.Min(pieces[j].A.X, pieces[j].B.X) <= right; j++)
+                {
+                    var q = pieces[j];
+                    if (Math.Min(q.A.Y, q.B.Y) > high || Math.Max(q.A.Y, q.B.Y) < low || p.Of == q.Of) continue;
+                    if (p.Ring == q.Ring && (Math.Abs(p.At - q.At) <= 1 || Math.Abs(p.At - q.At) == lengths[p.Ring] - 1)) continue;   // they follow one another
+                    Vec2 dp = p.B - p.A, dq = q.B - q.A;
+                    double lp = dp.Length, lq = dq.Length;
+                    if (lp < tol || lq < tol) continue;
+                    double a = dp.Cross(q.A - p.A) / lp, b = dp.Cross(q.B - p.A) / lp, c = dq.Cross(p.A - q.A) / lq, d = dq.Cross(p.B - q.A) / lq;
+                    if (a * b < 0 && c * d < 0 && Math.Min(Math.Min(Math.Abs(a), Math.Abs(b)), Math.Min(Math.Abs(c), Math.Abs(d))) > tol) return (p.Of, q.Of);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>The way from a ball's middle that is farthest from the face's outline.</summary>
+        private static Vec3 Clear(StepSurface ball, List<List<(Seam Seam, bool Forward)>> rings)
+        {
+            var outline = rings.SelectMany(r => r).SelectMany(x => x.Seam.Fine).Select(p => (p - ball.At).Normalized()).ToList();
+            const int spread = 200;
+            return Enumerable.Range(0, spread).Select(i =>
+            {
+                double z = 1 - (2 * i + 1.0) / spread, a = i * Math.PI * (3 - Math.Sqrt(5)), w = Math.Sqrt(1 - z * z);
+                return new Vec3(w * Math.Cos(a), w * Math.Sin(a), z);
+            }).OrderBy(way => outline.Max(p => p.Dot(way))).First();
         }
 
         private int Surface(StepSurface s)
@@ -609,7 +697,7 @@ namespace RobotTwin.CoreSim.Formats
             {
                 // an open border may bend on one plane alone
                 if (right == null && n > 2) throw new InvalidDataException("the part is open along a curve");
-                seam.Points = new[] { a, b };
+                seam.Fine = seam.Points = new[] { a, b };
                 return Line(a, b);
             }
 
@@ -624,8 +712,8 @@ namespace RobotTwin.CoreSim.Formats
                 if (!StepSurface.Solve(on, ref pts[i], reach)) throw new Unfit(both, "a point of an edge");
             }
 
-            if (on.Any(s => s.Slide > 0)) pts = InOrder(pts, seam, m, on);
-            seam.Points = pts;
+            pts = on.Any(s => s.Slide > 0) ? InOrder(pts, seam, m, on) : BetweenEnds(pts, seam, m, tol);
+            seam.Fine = seam.Points = pts;
             if ((a - b).Length < tol) throw new Unfit(both, "an edge of no length");
 
             // straight: along a cylinder, up a cone
@@ -639,13 +727,55 @@ namespace RobotTwin.CoreSim.Formats
             {
                 if (pts.Any(p => Math.Abs((p - centre).Dot(axis)) > 10 * tol)) throw new Unfit(both, "an edge off its plane");
                 int at = Placement(centre, axis, major);
+                seam.Fine = Arc(centre, axis, major, r1, kind == "CIRCLE" ? r1 : r2, a, b);
                 return kind == "CIRCLE" ? Entity($"CIRCLE('',#{at},{N(r1)})") : Entity($"ELLIPSE('',#{at},{N(r1)},{N(r2)})");
             }
 
             // two round surfaces: a circle where they share an axis (a bore and its countersink), else a smooth curve through points on both
-            if (Circle(pts, on, tol, out centre, out axis, out double radius)) return Entity($"CIRCLE('',#{Placement(centre, axis, Across(axis))},{N(radius)})");
+            if (Circle(pts, on, tol, out centre, out axis, out double radius))
+            {
+                seam.Fine = Arc(centre, axis, Across(axis), radius, radius, a, b);
+                return Entity($"CIRCLE('',#{Placement(centre, axis, Across(axis))},{N(radius)})");
+            }
+
             if (Wound(pts, on, tol, out int helix)) return helix;
             return Smooth(seam, on, reach, both);
+        }
+
+        /// <summary>A circle's or an ellipse's stretch from a to b, counter-clockwise about its axis, in steps of three degrees.</summary>
+        private static Vec3[] Arc(Vec3 centre, Vec3 axis, Vec3 major, double r1, double r2, Vec3 a, Vec3 b)
+        {
+            var minor = axis.Cross(major);
+            double Angle(Vec3 p) => Math.Atan2((p - centre).Dot(minor) / r2, (p - centre).Dot(major) / r1);
+            double from = Angle(a), sweep = Angle(b) - from;
+            if (sweep <= 0) sweep += 2 * Math.PI;
+            int n = Math.Max(2, (int)Math.Ceiling(sweep / (3 * Math.PI / 180)));
+            var pts = new Vec3[n + 1];
+            for (int i = 1; i < n; i++)
+            {
+                double at = from + sweep * i / n;
+                pts[i] = centre + major * (r1 * Math.Cos(at)) + minor * (r2 * Math.Sin(at));
+            }
+
+            (pts[0], pts[n]) = (a, b);
+            return pts;
+        }
+
+        /// <summary>
+        /// [step-uc] An edge's points without those its ends went past. A corner put on the true surfaces moves along the edge by
+        /// more than the first stretch at times; the point left behind it turned the edge round, and an arc went the long way.
+        /// </summary>
+        private static Vec3[] BetweenEnds(Vec3[] pts, Seam seam, PolyMesh m, double tol)
+        {
+            int n = pts.Length, first = 1, last = n - 2;
+            Vec3 Step(int i) => (m.Vertices[seam.Along[i + 1]] - m.Vertices[seam.Along[i]]).Normalized();
+            while (first <= last && (pts[first] - pts[0]).Dot(Step(first - 1)) <= tol) first++;
+            while (last >= first && (pts[n - 1] - pts[last]).Dot(Step(last)) <= tol) last--;
+            if (first == 1 && last == n - 2) return pts;
+            var kept = new List<Vec3> { pts[0] };
+            for (int i = first; i <= last; i++) kept.Add(pts[i]);
+            kept.Add(pts[n - 1]);
+            return kept.ToArray();
         }
 
         /// <summary>
@@ -789,6 +919,7 @@ namespace RobotTwin.CoreSim.Formats
 
             seam.Points = pts.ToArray();
             int n = pts.Count;
+            seam.Fine = Enumerable.Range(0, n - 1).SelectMany(i => new[] { pts[i], Between(pts, dir, i, 0.25), Between(pts, dir, i, 0.5), Between(pts, dir, i, 0.75) }).Append(pts[n - 1]).ToArray();
             var poles = new List<Vec3> { pts[0] };
             var knots = new double[n];
             for (int i = 1; i < n; i++) knots[i] = knots[i - 1] + (pts[i] - pts[i - 1]).Length;
