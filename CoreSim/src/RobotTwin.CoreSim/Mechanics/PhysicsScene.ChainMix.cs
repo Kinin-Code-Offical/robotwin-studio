@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Mixed = Array.Empty<double>();   // by round: what it changed (the bodies' speeds, weighed), then its end: speeds, contacts' pushes, axes'
             public int MixCount, MixAt, MixWide;   // rounds kept, where the newest is, and how wide their ends are
             public double MixLeft;   // the newest's change, squared
-            public long RoundsDone, AxisRoundsDone;   // over its rows, and over its axes in them
+            public long RoundsDone, AxisRoundsDone, LoadsDone;   // over its rows, and over its axes in them; and how often what it stands on was worked out
         }
 
         /// <summary>[tur-karisim] Tests: how many rounds the chains' rows have taken since the scene began, and their axes' in them.</summary>
@@ -31,6 +31,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 (long rows, long axes) = (0, 0);
                 foreach (var ch in _jointChains) (rows, axes) = (rows + (ch?.RoundsDone ?? 0), axes + (ch?.AxisRoundsDone ?? 0));
                 return (rows, axes);
+            }
+        }
+
+        /// <summary>[durus-kalkis] Tests: how many times what the chains stand on was worked out since the scene began.</summary>
+        internal long ChainLoads
+        {
+            get
+            {
+                long loads = 0;
+                foreach (var ch in _jointChains) loads += ch?.LoadsDone ?? 0;
+                return loads;
             }
         }
 

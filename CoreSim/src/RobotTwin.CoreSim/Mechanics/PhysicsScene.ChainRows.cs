@@ -310,6 +310,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double ease = useBias && ch.Aimed == 1 ? 100 : 1;   // (the first pass's aims are the substep's start: the next one's move it by more than that)
             (ch.Stands, ch.Loose) = (n == 0, false);
             ch.MixCount = 0;
+            ch.AsPushed = false;
             Span<byte> holds = stackalloc byte[Math.Min(n, MostGrips)];
             for (int round = 0; round < rounds; round++)
             {
@@ -319,6 +320,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // what it stands on first, to the end, then what rubs: a wheel set down before the others tips the car, and what that rubs
                 // off the floor stayed in its gears, one wheel's pull against the next
                 bool met = true;
+                double turned = double.PositiveInfinity;
                 for (int sweep = 0; ; sweep++)
                 {
                     if (ch.AxisCount > 0)
@@ -327,11 +329,26 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));
                         SolveAxes(ch, speed, useBias, biasRate, invH);
                         moved |= Reyield(ch, ref begun, !starts);   // (what is to hold once the loads are on it is not to be told before)
-                        if (n > 0 && sweep > 0 && Changed(speed, ch.SpeedMet, m) < StillMet) break;   // (the loads are as solved with them)
+                        if (n > 0 && sweep > 0)
+                        {
+                            double by = Changed(speed, ch.SpeedMet, m);
+                            if (by < StillMet) break;   // (the loads are as solved with them)
+                            met = sweep < 3 || by < 0.5 * turned;   // (they go after each other: what rubs next moves both)
+                            if (!met) break;
+                            turned = by;
+                        }
                     }
 
                     bool loaded = n > 0 && SolveLoads(ch, n, w, relax);
-                    for (int more = 0; n > 0 && more < MostTurns && SlipsAside(ch) > TurnsMet; more++) SolveLoads(ch, n, w, relax);   // [yon-ici]
+                    double aside = n > 0 ? SlipsAside(ch) : 0;   // [yon-ici]
+                    for (int more = 0; more < MostTurns && aside > TurnsMet; more++)
+                    {
+                        SolveLoads(ch, n, w, relax);
+                        double left = SlipsAside(ch);
+                        if (!(left < 0.5 * aside)) break;   // (it comes to nothing by this)
+                        aside = left;
+                    }
+
                     if (!loaded && starts && Reyield(ch, ref begun, true)) loaded = moved = true;   // (they are: what it began with holds no more)
                     starts = false;
                     if (!loaded || ch.AxisCount == 0) break;
@@ -602,6 +619,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 return any;
             }
 
+            if (ch.AsPushed) return SolveLoads(ch, n, w, relax, false);
+            NoteLoads(ch, n, w);
+            bool moved = SolveLoads(ch, n, w, relax, true);
+            if (!GoesWithPush(ch, n)) return moved;
+            TakeLoadsBack(ch, n, w);   // [kayma-geri]
+            ch.AsPushed = true;
+            return SolveLoads(ch, n, w, relax, false);
+        }
+
+        /// <summary>The loads together, what rubs and what holds going with them. <paramref name="slides"/>: what cannot hold slides from now (<see cref="Slide"/>); else it is left as it pushes.</summary>
+        private bool SolveLoads(JointChain ch, int n, int w, bool relax, bool slides)
+        {
             Span<int> rows = stackalloc int[n];
             Span<double> v = stackalloc double[n], was = stackalloc double[n], own = stackalloc double[n], r = stackalloc double[n], x = stackalloc double[n];
             uint on, free = 0;   // [yuk-tutus] (free: what holds no longer with these loads) Mechanics/PhysicsScene.LoadRubs.cs
@@ -610,7 +639,8 @@ namespace RobotTwin.CoreSim.Mechanics
             uint stood = StandsOn(ch, n);
             ch.Begun = 0;
         again:
-            FindHeld(ch, n, w, free);
+            ch.LoadsDone++;
+            FindHeld(ch, n, w, free, slides);
             on = 0;
             var speeds = RowSpeeds(ch);   // (the normals first)
             for (int t = 0; t < n; t++)
@@ -718,7 +748,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (PastHolding(ch, n, was, ref free))
             {
                 Back(ch, n, w, was);
-                for (int t = 0; t < n; t++)
+                for (int t = 0; slides && t < n; t++)
                     if (((free & ~freed) >> t & 1) != 0 && !(_contacts[ch.Touch[t]].Drag > 0)) Slide(ch, t, ch.SlideWay[2 * t], ch.SlideWay[2 * t + 1], w);
                 goto again;
             }

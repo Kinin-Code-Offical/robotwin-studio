@@ -20,6 +20,12 @@ namespace RobotTwin.CoreSim.Mechanics
     /// Both only while it stands on the same places: where one comes down or lifts, the loads come first and what rubs after them, as they always did. (A cart
     /// that stood on two wheels and came down on four was held by those two alone while the loads moved: what they pushed against each other stayed in its gears.)
     /// </para>
+    /// <para>
+    /// [kayma-geri] And what cannot hold slides against its push. A car that comes to rest in a bend leans two wheels of one shaft against the other two, each near
+    /// the most it holds: neither of a pair could hold, both were let go at once, and the four of them went along with what pushed them, 4 mm/s of it, where one that
+    /// lets go is all it takes. The friction after the loads held them again, the loads after that let go again: 72 000 times in 10 ms of a car that stopped, half a
+    /// second of work. Where one would go with its push, the loads are worked out again with those that cannot hold left as they push, for the friction to settle.
+    /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
@@ -49,15 +55,17 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] HeldRubs = Array.Empty<double>();   // by place that rubs: the same for a load of one on it
             public int HeldCount;
             public uint Begun;   // [kayma-basi] what was found not to hold as the loads were solved: it slides from now
+            public bool AsPushed;   // [kayma-geri] that went with its push, in this pass: what cannot hold is left as it pushes
+            public double[] LoadsWere = Array.Empty<double>();   // and what to go back to: by contact, then the speeds
             public readonly double[] SlideWay = new double[2 * MostGrips];   // and which way it pushed for all it had
             public ulong HeldKey;
         }
 
         /// <summary>
         /// What holds among a chain's contacts, stopped where it slips; what each load is held back by there. What holds is as it was found last: within the most it can push
-        /// (what slides is at it), and still so once stopped; <paramref name="free"/>: the contacts that are not to be taken for it.
+        /// (what slides is at it), and still so once stopped; <paramref name="free"/>: the contacts that are not to be taken for it. <paramref name="slides"/>: what cannot slides from now.
         /// </summary>
-        private void FindHeld(JointChain ch, int n, int w, uint free)
+        private void FindHeld(JointChain ch, int n, int w, uint free, bool slides)
         {
             int count = 0, m = 0;
             ulong key = 0;
@@ -116,7 +124,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double n1 = p1 + x[o], n2 = wide > 1 ? p2 + x[o + 1] : 0;
                     o += wide;
                     if (Math.Sqrt(n1 * n1 + n2 * n2) < most[i] * (1 - 1e-12)) (set[left], most[left++]) = (set[i], most[i]);
-                    else if (wide > 1) Slide(ch, set[i] / GripsOfContact, n1, n2, w);
+                    else if (wide > 1 && slides) Slide(ch, set[i] / GripsOfContact, n1, n2, w);
                 }
 
                 if (left == count)
@@ -160,6 +168,49 @@ namespace RobotTwin.CoreSim.Mechanics
             PushGrip(ch, 5 * t, by * p1 - c.Pt1, w);
             PushGrip(ch, 5 * t + 1, by * p2 - c.Pt2, w);
             ch.Begun |= 1u << t;
+        }
+
+        /// <summary>[kayma-geri] Whether one of those that slide from now goes with its push, not against it: it did not have to.</summary>
+        private bool GoesWithPush(JointChain ch, int n)
+        {
+            if (ch.Begun == 0) return false;
+            var speeds = RowSpeeds(ch);
+            for (int t = 0; t < n; t++)
+            {
+                if ((ch.Begun >> t & 1) == 0) continue;
+                ref var c = ref _contacts[ch.Touch[t]];
+                int at = ch.LiveAt[RowsOfContact * t + 1];
+                if (c.Pt1 * speeds[at] + c.Pt2 * speeds[at + 1] > SettledSpeed * Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2)) return true;
+            }
+
+            return false;
+        }
+
+        private const int LoadsNoted = 7;   // a contact's six pushes, and the most it pushed
+
+        private void NoteLoads(JointChain ch, int n, int w)
+        {
+            Grow(ref ch.LoadsWere, LoadsNoted * n + w);
+            var were = ch.LoadsWere;
+            for (int t = 0, q = 0; t < n; t++, q += LoadsNoted)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                (were[q], were[q + 1], were[q + 2], were[q + 3], were[q + 4], were[q + 5], were[q + 6]) = (c.Pn, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps, c.MaxPn);
+            }
+
+            Array.Copy(ch.Speed, 0, were, LoadsNoted * n, w);
+        }
+
+        private void TakeLoadsBack(JointChain ch, int n, int w)
+        {
+            var were = ch.LoadsWere;
+            for (int t = 0, q = 0; t < n; t++, q += LoadsNoted)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                (c.Pn, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps, c.MaxPn) = (were[q], were[q + 1], were[q + 2], were[q + 3], were[q + 4], were[q + 5], were[q + 6]);
+            }
+
+            Array.Copy(were, LoadsNoted * n, ch.Speed, 0, w);
         }
 
         /// <summary>One of the grips' rows, pushed by <paramref name="by"/> more (as <see cref="Reckoned"/>).</summary>

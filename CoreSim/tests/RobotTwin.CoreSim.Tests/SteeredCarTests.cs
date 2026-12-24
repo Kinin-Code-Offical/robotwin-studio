@@ -170,6 +170,63 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [durus-kalkis] A car that rolls to rest in a bend, and drives off again. Its wheels, geared together, lean on each other there, each near the most it
+        /// holds. What could not hold was let go all at once and taken to slide the way it pushed; it went with its push instead, the friction held it again, and
+        /// so on for all the rounds there are: up to 19 000 times in 10 ms, where driving straight takes 40, and a car in a window stood still for a third of a second.
+        /// </summary>
+        [Theory]
+        [InlineData("rubber", 0.36)]
+        [InlineData("rubber", 1.0)]
+        [InlineData("", 1.0)]
+        public void ACarThatComesToRestInABendIsNoWorkWithoutEnd(string tyre, double mass)
+        {
+            long most = 0;
+            for (int nudge = 0; nudge < 4; nudge++)
+            {
+                var car = Build(tyre, mass * (1 + 1e-6 * nudge));
+                car.Shaft.Friction = nudge % 2 * 0.002;
+                foreach (var (speed, drive, steer, ms) in new[] { (0.0, true, 0.0, 100), (60, true, 0.3, 500), (0, false, 0.3, 1200), (-60, true, -0.3, 300) })
+                {
+                    car.Shaft.Drive = drive ? JointDrive.Velocity : JointDrive.None;
+                    (car.Shaft.TargetSpeed, car.Horn.TargetAngle) = (speed, steer);
+                    for (int i = 0; i < ms; i += 10)
+                    {
+                        long before = car.Scene.ChainLoads;
+                        for (int k = 0; k < 10; k++) car.Scene.Step(1e-3);
+                        most = Math.Max(most, car.Scene.ChainLoads - before);
+                    }
+                }
+            }
+
+            _out.WriteLine($"{tyre} {mass} kg: what it stands on was worked out {most} times in 10 ms at most");
+            Assert.True(most < 4000, $"{most} times in 10 ms");   // (of 64 such runs 2265 at most now; half of them over 5800 before, up to 19 231)
+        }
+
+        /// <summary>
+        /// [durus-kalkis] A motor too weak for its car in a bend shoves it on by some 6 mm and stalls. Where it stands then is a matter of what each wheel holds,
+        /// not of a millionth of its weight: four such cars came to stand up to 0.8 mm apart, 6.4 to 7.1 mm on. In steps of a sixteenth it is 5.64 mm.
+        /// </summary>
+        [Fact]
+        public void ACarItsMotorCannotMoveStandsInOnePlace()
+        {
+            double least = double.PositiveInfinity, most = 0;
+            foreach (int nudge in new[] { 1, 3, 5, 7 })
+            {
+                var car = Build("rubber", 1 + 1e-6 * nudge);
+                car.Shaft.Friction = 0.002;
+                for (int i = 0; i < 100; i++) car.Scene.Step(1e-3);
+                (car.Shaft.TargetSpeed, car.Horn.TargetAngle) = (60, 0.3);
+                for (int i = 0; i < 500; i++) car.Scene.Step(1e-3);
+                double x = car.Chassis.Position.X * 1e3;
+                _out.WriteLine($"{nudge} ppm heavier: {x:F3} mm on");
+                (least, most) = (Math.Min(least, x), Math.Max(most, x));
+            }
+
+            Assert.InRange(least, 5.1, 6.3);
+            Assert.True(most - least < 0.1, $"{least:F3} to {most:F3} mm");
+        }
+
+        /// <summary>
         /// [zincir-birim] A chain's table of its units' Jacobians gives every entry of its system as the rows and points themselves do,
         /// to the bit, straight and turning, with its inertias as they are and with each body counted as of unit mass.
         /// </summary>

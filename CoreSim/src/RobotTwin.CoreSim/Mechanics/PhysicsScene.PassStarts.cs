@@ -306,7 +306,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!goes) return;
-            if (n == 1) FindHeld(ch, n, ch.Width, 0);
+            if (n == 1) FindHeld(ch, n, ch.Width, 0, true);
             var loads = ch.Loads;
             ulong key = soft ? on | 1ul << MostLoads : on;   // (as rigid as they are: not the set they were solved by)
             bool known = loads.Knows(key);
