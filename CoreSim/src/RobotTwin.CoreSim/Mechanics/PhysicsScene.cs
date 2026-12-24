@@ -618,6 +618,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Drag;   // [rulo-cekisi] above 0: on a wheel's free roller, what that takes to turn (along T2, of the load); T1 is along the roller
             public bool Firm;      // [esnek-temas] of a flexible body's piece: as stiff as the substep bears
             public double SpinK;   // [hertz-leke] its patch: SpinK·∛Pn
+            public bool Far;       // [temas-payi] looked for as far ahead as each of its two goes: it holds them on their way in this substep, and no more
             public bool Ahead;     // [degmeden-sekme] its bodies have not met in this substep
             public double VnMet;   // [acisal-momentum] the approach its bounce is of: at the point it has after the positions
             public double Wet;   // [f-islak-surtunme] its friction's wet share of the dry
@@ -1367,8 +1368,11 @@ namespace RobotTwin.CoreSim.Mechanics
             PhaseTimes.Other += Lap();
 
             // ---------------------------------------------------------- contacts & joints
+            _farMet.Clear();
+        again:
             _contactCount = 0;
             Detect(h);
+            KeepFar(count);   // [temas-payi] Mechanics/PhysicsScene.FarPairs.cs
             PrepareFilms(h);   // [f-sikisma-filmi] a wet contact's squeeze film (Mechanics/PhysicsScene.Films.cs)
             NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)
             PhaseTimes.Contacts += Lap();
@@ -1402,6 +1406,8 @@ namespace RobotTwin.CoreSim.Mechanics
             else ForIslands(_iterate ??= IterateIsland);
             SettleBlows(BlowPass.Moving);   // [birlikte-sekme] a blow on a jointed part, to the end (Mechanics/PhysicsScene.Restitution.cs)
             PhaseTimes.Solve += Lap();
+            if (MeetFar(count, h)) goto again;   // [temas-payi]
+            NoteFarSpins(count);   // [kiymik-kose]
 
             // ---------------------------------------------------------- positions
             CoupleRotors(h);   // [rotor-girdap] each frame and its fast rotors turned as one by the rotors' momentum
@@ -1463,6 +1469,7 @@ namespace RobotTwin.CoreSim.Mechanics
             WeighTurned();
             BeginSecondHalves(count);   // [darbe-defteri] and what the rest is given from
             NoteContactsAhead();
+            LetFarGo();   // [temas-payi] Mechanics/PhysicsScene.FarPairs.cs
             RefactorJointChains();   // [d2-1] with the arms turned
             PrepareAnswers(1);   // [zincir-yanit]
             CoupleThroughChains();   // [tasiyici]
@@ -1545,7 +1552,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double Margin(int a, int b, double h)
         {
-            double v = _state[a].V.Length + (b >= 0 ? _state[b].V.Length : 0);
+            double v = b < 0 ? _state[a].V.Length : Narrow.Ahead ? _state[a].V.Length + _state[b].V.Length : (_state[a].V - _state[b].V).Length;   // [temas-payi] Mechanics/PhysicsScene.FarPairs.cs
             return 0.002 + 1.5 * v * h;
         }
 
@@ -1791,6 +1798,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int first = Narrow.Count;
             CollidePieces(a, b, h);
+            if (Narrow.Count == first && GoTogether(a, b, h)) LookFar(a, b, h);   // [temas-payi]
             if ((Bodies[a].Seams | Bodies[b].Seams) != 0) DropSeams(first, Bodies[a], Bodies[b]);
         }
 
@@ -2672,6 +2680,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.MaxPn = 0;
             c.Film = 0;   // [f-sikisma-filmi]
             c.Ahead = false;
+            c.Far = false;
             c.Key = key;
             double began = BeganOf(c.A, c.B);   // [agir-yuk]
             c.Began = double.IsPositiveInfinity(began) ? Math.Max(0, -c.Sep) : began;
@@ -3038,6 +3047,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int i = 0; i < _contactCount; i++)
             {
+                if (_contacts[i].Far) continue;   // [temas-payi]
                 Meet(_contacts[i].SA, _contacts[i].SB);
                 Meet(_contacts[i].SB, _contacts[i].SA);
             }

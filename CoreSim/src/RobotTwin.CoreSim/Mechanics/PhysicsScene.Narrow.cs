@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 
 namespace RobotTwin.CoreSim.Mechanics
@@ -23,6 +24,8 @@ namespace RobotTwin.CoreSim.Mechanics
             internal double[] Oa = new double[32], Ob = new double[32];
             internal readonly Vec3[] Candidates = new Vec3[16];
             internal Vec3[] PieceCentres = Array.Empty<Vec3>();
+            internal bool Ahead;   // [temas-payi] this pair is looked for as far ahead as each of the two goes
+            internal readonly List<(int A, int B)> Far = new List<(int A, int B)>();   // and those that were not
 
             /// <summary>Added to contact feature ids while a pair of convex pieces of concave bodies is tested (keeps warm starts apart).</summary>
             internal int FeatureBase;

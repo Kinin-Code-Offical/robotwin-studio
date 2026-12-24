@@ -150,7 +150,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.SB < 0) continue;
                 ref var a = ref _state[c.SA];
                 ref var b = ref _state[c.SB];
-                if (a.InvMass == 0 || b.InvMass == 0 || _far[c.SA] || _far[c.SB]) continue;
+                if (a.InvMass == 0 || b.InvMass == 0 || !c.Far && (_far[c.SA] || _far[c.SB])) continue;
                 var apart = (a.X + a.DX + c.RA - b.X - b.DX - c.RB) * 0.5;
                 if (apart.LengthSquared == 0) continue;
                 c.RA -= apart;
@@ -212,7 +212,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[i];
                 bool two = c.SB >= 0, fa = _far[c.SA], fb = two && _far[c.SB];
-                if (!fa && !fb) continue;
+                if (!fa && !fb || c.Far) continue;
                 ref var a = ref _state[c.SA];
                 _farContacts.Add((i, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps));
                 Vec3 Solved(int s, bool far, Vec3 arm) => _state[s].V + (far ? _solvedSpin[s] : _state[s].W).Cross(arm);
