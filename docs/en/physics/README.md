@@ -63,7 +63,7 @@ The solvers step one after another, and each coupling between them is its own co
 
 | Account | What it holds |
 | --- | --- |
-| Electrical | nothing kept: what comes in goes on (a capacitor's or a coil's millijoules aside) |
+| Electrical | what the capacitors, coils and the motors' turning rotors hold: ½CV², ½LI², ½Jω² |
 | Mechanical | the bodies' motion and height: ½mv² + ½ωᵀIω + m·g·z |
 | Thermal | the parts' and liquids' heat above the room: Σ C·(T − T_room) |
 | Chemical | the cells' charge × their open-circuit voltage along its curve |
@@ -97,7 +97,8 @@ Measured (EnergyLedgerTests):
 - a 120 °C steel block cooling for 20 s: 118.70 J to the room, nothing short;
 - four AA cells on a 10 Ω resistor for a minute: 212.50 J into the circuit, 185.33 J into the resistor, 24.84 J into the cells' own resistance, 2.33 J into the wires, 0.008 J (0.004 %) short;
 - a PET cylinder 20° off dropped at 16 and 25 m/s: 144 and 295 J of motion lost, each short by 0.04 J (it was 9.1 and 7.9 J);
-- every example world over 10 s: each account short by under 1 % of the energy moved (10 mJ in a quiet world); the most, the water rocket's nose-first landing, 0.05 % (it was 1.05 %).
+- every example world over 10 s: each account short by under 1 % of the energy moved (10 mJ in a quiet world); the most, the water rocket's nose-first landing, 0.05 % (it was 1.05 %);
+- the circuit's account alone, against what the cells and supplies gave it: short by under 0.1 % in every example world (it was up to 4 % in the worlds with motors: their rotors' motion was in no account, and many parts told none of their heat). What each catalogue part tells as heat is held against V·I over its pins in random circuits (ToldPowerTests).
 
 What the ledger found, now fixed: a source's power counted as heat in its own part (a board's USB supply warmed the board by all the board drew, 0.28 W on an Arduino; a bench supply by all it gave); an ESP32's own 0.26 W and a WS2812's draw heated nothing; a stepper driver handed its winding more than it drew, its switches' R_on·i² (0.55 W holding at 0.7 A) coming from nowhere, and its and its motor's losses heated nothing; a linear regulator reported its quiescent draw as V_in·I_q while the circuit drew V_in²·I_q/12 V; a holding servo turned 85 % of its draw into heat and the rest into nothing; a bearing's heat was its friction × the speed at the heat step's end, now all of a joint's friction as the solver took it over the step; rolling resistance and spin friction took motion and heated nothing; a liquid's heat at the start was missed until its first heat step, the vapour leaving it took its warmth unbooked, and a condensate drop joined its pool at the pool's temperature instead of its own (a 75 mg drop off a 60 °C lid into 90 °C water: 9 J); a slanted impact's friction was charged at the slip the edge left with, not over the slip it went through (a PET cylinder 20° off at 16 m/s booked 9.1 J more heat than the motion it lost); a tumbling body's implicit gyroscopic step bled its energy off, which nothing took (a PET cylinder tumbling at 70 rad/s lost 6.5 W); a body bounced off the floor alone while a rigid joint held it to another, and the joint stopped the two against each other a step later, an inelastic collision no force moved anything through, and a ball joint's point was not metered at all (the water rocket's nose cone on its bottle: 8.2 J of its 19.1 J landing); a turn read from a body's orientation fell short of ω·h as it grew, so a prop's drag torque read 16 % low against its motor's drive at 2650 rad/s (the prop stand 1.8 % short); a faceted wheel's small impacts under the threshold took motion and heated nothing (the mecanum car 1.4 % short); an HC-SR04's 75 mW heated nothing.
 

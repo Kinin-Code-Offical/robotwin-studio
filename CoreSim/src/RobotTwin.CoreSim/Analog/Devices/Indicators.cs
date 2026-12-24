@@ -144,6 +144,46 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override int BranchCount => 1;
 
+        private bool _sinks;    // [devre-isi] its output takes current in, which goes to ground (it went up into the supply)
+        private SupplySide _side;
+        private double _lost;
+
+        public override void Reset()
+        {
+            _sinks = false;
+            _side = default;
+            _lost = 0.0;
+        }
+
+        public override void Accept(AcceptContext ctx)
+        {
+            double i = ctx.Unknown(BranchBase), supply = ctx.V(Supply, Ground);
+            _lost = supply * supply * SupplyCurrent / 5.0 + ctx.V(Feeds, Output) * i;
+            if (_side.Update(supply, ctx)) ctx.RequestDiscontinuity();
+            bool sinks = i < -1e-6 || i <= 1e-6 && _sinks;
+            if (sinks == _sinks) return;
+            _sinks = sinks;
+            if (!_side.Off) ctx.RequestDiscontinuity();
+        }
+
+        protected internal override double HeatNow => _lost;
+
+        /// <summary>The side of its supply its output's current comes from, or goes to.</summary>
+        private int Feeds => _sinks || _side.Off ? Ground : Supply;
+
+        /// <summary>
+        /// [devre-isi] Its output as a share of the supply plus a fixed voltage. No output stands outside its supply: a level
+        /// above it is the supply's own voltage, and an unpowered module gives none.
+        /// </summary>
+        private (double Share, double Volts) Aims(double level, double supply)
+        {
+            if (Ratiometric) return (Math.Max(0.0, Math.Min(1.0, level)), 0.0);
+            if (!(supply > 0.0) || !(level > 0.0)) return (0.0, 0.0);
+            // (under 2.5 V it comes up with its supply)
+            if (supply <= 2.5) return (Math.Min(1.0, level / 2.5), 0.0);
+            return level > supply ? (1.0, 0.0) : (0.0, level);
+        }
+
         public override void Stamp(StampContext ctx)
         {
             ctx.AddConductance(Supply, Ground, SupplyCurrent / 5.0);
@@ -151,22 +191,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double level = ToneAmplitude != 0 && ToneFrequency > 0 ? _level + ToneAmplitude * Math.Sin(2 * Math.PI * ToneFrequency * ctx.Time) : _level;
             if (Wave != null) level += Wave(ctx.Time);
 
-            // The output only works while the module is powered.
-            ctx.AddBranchCurrent(Supply, Output, k);
+            ctx.AddBranchCurrent(Feeds, Output, k);
+            if (_side.Off)
+            {
+                ctx.AddRowNode(k, Output, 1.0);
+                ctx.AddRowNode(k, Ground, -1.0);
+                ctx.AddMatrix(k, k, SupplySide.LetGo);
+                return;
+            }
+
             ctx.AddRowNode(k, Output, 1.0);
             ctx.AddRowNode(k, Ground, -1.0);
-            ctx.AddMatrix(k, k, -OutputResistance);
-            if (Ratiometric)
-            {
-                ctx.AddRowNode(k, Supply, -level);
-                ctx.AddRowNode(k, Ground, level);
-            }
-            else
-            {
-                double vs = ctx.V(Supply, Ground);
-                double gate = vs > 2.5 ? 1.0 : Math.Max(0.0, vs / 2.5);
-                ctx.AddRhs(k, level * gate);
-            }
+            ctx.AddMatrix(k, k, OutputResistance);   // [devre-isi] V = level − R·i, i going out: with the other sign its output rose with what it gave
+            var (share, volts) = Aims(level, ctx.V(Supply, Ground));
+            ctx.AddRowNode(k, Supply, -share);
+            ctx.AddRowNode(k, Ground, share);
+            ctx.AddRhs(k, volts);
         }
 
         public override void Report(ISignalSink sink) => sink.Write(Id, "LEVEL", _level);

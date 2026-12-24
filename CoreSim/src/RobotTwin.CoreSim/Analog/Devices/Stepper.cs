@@ -76,6 +76,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double AngularVelocity => _w;
 
+        /// <summary>[devre-isi] Its windings' field and, turning by itself, its rotor's motion.</summary>
+        internal override double Stored => 0.5 * Inductance * (_ia * _ia + _ib * _ib) + (MechanicallyDriven ? 0.0 : 0.5 * TotalInertia * _w * _w);
+
         public double Rpm => _w * 60.0 / (2.0 * Math.PI);
 
         public double CurrentA => _ia;
@@ -325,12 +328,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private readonly int[] _out1, _out2;
         private readonly double[] _i = new double[2], _u = new double[2], _ff = new double[2], _target = new double[2];
-        private double _logic = 0.04;   // [cf-enerji-defteri] its logic supply's draw (W)
+        private double _loss;   // [cf-enerji-defteri] all it turns into heat (W)
         private readonly int[] _mode = new int[2];   // 0 regulating, ±1 bridge full on
         private readonly int[] _decay = new int[2];   // switched off with current flowing: ∓1 while the body diodes return it to VMOT
         // [sifira-inis] when each winding's current, carried down by the diodes, reaches zero (∞: not on its way there)
         private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity };
         private bool _stepHigh, _hot;
+        private bool _logicMade;   // a DRV8825's own 3.3 V, there while VMOT is
         private double _vmot, _edgeTime = double.NaN, _interval, _from;
 
         public StepperDriver(string id, StepperChip chip, int vmot, int gnd, int out1A, int out1B, int out2A, int out2B, int vdd, int step, int dir, int enable, int ms1, int ms2, int ms3, int sleep, int reset) : base(id)
@@ -543,9 +547,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (Vdd > 0) ctx.AddConductance(pin, Vdd, 1e-4);
                 else
                 {
-                    // The DRV8825's own 3.3 V through the carrier's 10 kΩ (its Norton equivalent).
+                    // The DRV8825's own 3.3 V through the carrier's 10 kΩ (its Norton equivalent), [devre-isi] made from VMOT.
                     ctx.AddConductance(pin, Gnd, 1e-4);
-                    ctx.AddCurrent(Gnd, pin, 3.3e-4);
+                    if (_logicMade) ctx.AddCurrent(Vmot, pin, 3.3e-4);
                 }
             }
 
@@ -556,11 +560,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// Where a phase's two outputs sit together. The equations above fix only their difference; a real bridge has each
         /// leg on VMOT or GND, so the pair averages half the supply. Left floating, the pair wandered by hundreds of volts on
         /// round-off and the step-size control chased it down to nothing. The same current goes into both outputs (none
-        /// through the winding), back to GND; VMOT is only sensed.
+        /// through the winding), [devre-isi] half of it back to GND and half to VMOT, as legs that spend half their time on
+        /// each take it (all of it went to GND, and a load across one output was fed by nothing).
         /// </summary>
         private void StampCommonMode(StampContext ctx, int a, int b)
         {
-            const double g = 0.1;
+            const double g = CommonMode;
             void G(int row, int col, double v)
             {
                 if (row > 0 && col > 0) ctx.AddMatrix(row - 1, col - 1, v);
@@ -574,11 +579,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 G(row, Gnd, -0.5 * g);
             }
 
-            G(Gnd, a, -g);
-            G(Gnd, b, -g);
-            G(Gnd, Vmot, g);
-            G(Gnd, Gnd, g);
+            foreach (int rail in new[] { Gnd, Vmot })
+            {
+                G(rail, a, -0.5 * g);
+                G(rail, b, -0.5 * g);
+                G(rail, Vmot, 0.5 * g);
+                G(rail, Gnd, 0.5 * g);
+            }
         }
+
+        private const double CommonMode = 0.1;   // S, each output of a pair to the middle of the supply
 
         /// <summary>[sifira-inis] The next instant a winding's current, let go by the bridge, reaches zero.</summary>
         public override double NextBreakpoint(double time)
@@ -593,6 +603,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double vdd = Vdd > 0 ? ctx.V(Vdd, Gnd) : 3.3;
             _vmot = ctx.V(Vmot, Gnd);
+            bool logic = Vdd <= 0 && _vmot > 3.3;
+            if (logic != _logicMade)
+            {
+                _logicMade = logic;
+                ctx.RequestDiscontinuity();
+            }
+
             bool High(int pin, bool was)
             {
                 if (pin <= 0) return false;
@@ -600,10 +617,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return Chip == StepperChip.Drv8825 ? v > (was ? 0.8 : 2.2) : v > (was ? 0.3 : 0.7) * Math.Max(vdd, 1e-3);
             }
 
+            double lost = 0;   // [devre-isi] in the bridges as they were solved: their switches, the diodes a winding let go runs through, or what is left of it at the end
             for (int p = 0; p < 2; p++)
             {
                 double was = _i[p];
                 _i[p] = ctx.Unknown(BranchBase + p);
+                lost += Failure == FailureMode.Open ? 0 : !Enabled && _decay[p] == 0 ? OffResistance * _i[p] * _i[p]
+                    : OnResistance * _i[p] * _i[p] + (Enabled ? 0 : 1.4 * Math.Abs(_i[p]));
+                double middle = 0.5 * (ctx.V(p == 0 ? _out1[0] : _out2[0], Gnd) + ctx.V(p == 0 ? _out1[1] : _out2[1], Gnd) - _vmot);
+                lost += 2 * CommonMode * middle * middle;
                 int a = p == 0 ? _out1[0] : _out2[0], b = p == 0 ? _out1[1] : _out2[1];
                 _u[p] = ctx.V(a, b);
                 // The decaying current has reached zero: the diodes stop conducting.
@@ -683,17 +705,26 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             Enabled = on;
             if (ctx.IsDc) return;
-            // [cf-enerji-defteri] its switches' on-resistance and its logic's draw (8 mA at 5 V, a conductance)
-            _logic = Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0.04;
-            double loss = (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic;
+            // [cf-enerji-defteri] its switches' on-resistance and its logic's draw (8 mA at 5 V, a conductance), [devre-isi] and
+            // what it draws from VMOT standing
+            // ... and in its carrier's resistors on the logic pins
+            double Down(int pin) => pin > 0 ? 1e-5 * ctx.V(pin, Gnd) * ctx.V(pin, Gnd) : 0;
+            double Up(int pin)
+            {
+                if (pin <= 0) return 0;
+                double v = ctx.V(pin, Gnd);
+                return Vdd > 0 ? 1e-4 * (v - vdd) * (v - vdd) : 1e-4 * v * v + (_logicMade ? 3.3e-4 * (_vmot - v) : 0);
+            }
+
+            _loss = lost + Down(Ms1) + Down(Ms2) + Down(Ms3) + Down(Enable) + Up(Sleep) + Up(ResetPin) + (Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0) + _vmot * _vmot * (Vdd > 0 ? 1e-4 : 5e-4);
             Thermal.ThermalResistance = ThermalResistance;
-            Thermal.Advance(loss, ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance(_loss, ctx.Dt, ctx.AmbientTempC);
             // Thermal shutdown, back on 15 °C cooler.
             if (!_hot && Thermal.TemperatureC > ShutdownC) _hot = true;
             else if (_hot && Thermal.TemperatureC < ShutdownC - 15) _hot = false;
         }
 
-        protected internal override double HeatNow => (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic;
+        protected internal override double HeatNow => _loss;
 
         public override void Report(ISignalSink sink)
         {
@@ -703,7 +734,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "STEPS", Steps);
             sink.Write(Id, "EN", Enabled ? 1 : 0);
             sink.Write(Id, "T", Thermal.TemperatureC);
-            sink.Write(Id, "PLOSS", (_i[0] * _i[0] + _i[1] * _i[1]) * OnResistance + _logic);   // [cf-enerji-defteri]
+            sink.Write(Id, "PLOSS", _loss);   // [cf-enerji-defteri]
         }
     }
 }

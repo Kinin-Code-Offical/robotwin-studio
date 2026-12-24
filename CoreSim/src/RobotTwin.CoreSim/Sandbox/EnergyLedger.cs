@@ -6,7 +6,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>[cf-enerji-defteri] Where energy is kept, or comes from and goes to, in a world.</summary>
     public enum EnergyAccount
     {
-        /// <summary>The circuit (its capacitors' and coils' few millijoules are not kept: what comes in goes on).</summary>
+        /// <summary>The circuit: what its capacitors, coils and motors' rotors hold.</summary>
         Electrical,
 
         /// <summary>The bodies' motion and height: ½mv² + ½ωᵀIω + m·g·z.</summary>
@@ -126,6 +126,12 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         public bool Started => _started;
+
+        /// <summary>[devre-isi] A store set anew before anything moved (a motor's model put where its shaft is): it starts from there.</summary>
+        internal void Restate(EnergyAccount a, double joules)
+        {
+            if (_started) _start[(int)a] += joules;
+        }
 
         /// <summary>An account's store at the start (J).</summary>
         public double StartStore(EnergyAccount a) => _start[(int)a];

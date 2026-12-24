@@ -110,6 +110,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OutputVoltageNow => _vout;
         public double InputCurrent { get; private set; }
         public double Losses { get; private set; }
+
+        /// <summary>[devre-isi] All it turns into heat now (W): its losses and its inductor's winding, or what a shorted switch drops.</summary>
+        public double Dissipation => Failure == FailureMode.Short ? 0.05 * _i * _i + 1e-6 * _vin * _vin : Losses + InductorResistance * _i * _i + 1e-6 * _vin * _vin;
+
+        protected internal override double HeatNow => Dissipation;
+
+        /// <summary>[devre-isi] Its inductor's field.</summary>
+        internal override double Stored => IsFailed ? 0.0 : 0.5 * Inductance * _i * _i;
         public bool Running => _on && !_hot && !IsFailed;
         public bool InCurrentLimit => _limit && _mode == 0;
         public bool InDropout => _mode == 1;
@@ -215,6 +223,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (mode == 0 && _mode != 0 && _mode != 2 && Math.Abs(want - (_mode == 1 ? high : low)) < 0.02 * Math.Max(1, Math.Abs(want))) mode = _mode;   // no flipping at the edge
             }
 
+            // [devre-isi] nor does a converter with a diode take any in from an output held above all it could make
+            if (mode == 1 && !Synchronous && _i <= 1e-6 && _vout >= Bounds(_vin, 0).High) mode = 2;
             // A diode does not carry current backwards: a freewheeling current that has run out stays out.
             if (mode == -1 && !Synchronous && _i <= 1e-6 && (Topology == ConverterTopology.Buck || _vout > _vin - DiodeDrop)) mode = 2;
             if (mode != _mode) PendingDiscontinuity = true;
@@ -295,8 +305,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            // The inductor current leaves the module's ground side and enters the output.
-            ctx.AddBranchCurrent(Gnd, Vout, k);
+            // The inductor current leaves the module's ground side and enters the output; [devre-isi] through a shorted switch it
+            // comes from the input (it came from ground, and the input gave nothing).
+            ctx.AddBranchCurrent(Failure == FailureMode.Short ? Vin : Gnd, Vout, k);
             ctx.AddConductance(Vin, Gnd, 1e-6);
             if (Failure == FailureMode.Open || _mode == 2)
             {
@@ -390,7 +401,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vin = Math.Max(0.1, vIn);
             double vd = Synchronous ? 0 : DiodeDrop;
             double d, iSwitch, pLoss;
-            double iOut = Math.Max(0, i);
+            double iOut = Synchronous ? Math.Abs(i) : Math.Max(0, i);
             if (Topology == ConverterTopology.Buck)
             {
                 d = Math.Max(0, Math.Min(1, (u + vd) / (vin + vd)));
@@ -408,7 +419,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double pSwitching = _on && _mode != 2 ? 0.5 * vSwitched * iSwitch * TransitionTime * Frequency : 0;
             double pQuiescent = _on ? vin * QuiescentCurrent : 0;
             losses = pLoss + pSwitching + pQuiescent;
-            double pOut = Math.Max(0, u * i);
+            double pOut = Synchronous ? u * i : Math.Max(0, u * i);   // [devre-isi] a synchronous one's reverse current gives back to the input
             double drawn = _mode == 2 ? (_on ? QuiescentCurrent : 0) : (pOut + pLoss + pSwitching) / vin + (_on ? QuiescentCurrent : 0);
             if (Topology == ConverterTopology.Boost && !_on) drawn = iOut;   // the diode passes it through
             return drawn;
@@ -456,7 +467,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
-            Thermal.Advance(Losses + InductorResistance * _i * _i, ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance(Dissipation, ctx.Dt, ctx.AmbientTempC);
             if (!_hot && Thermal.TemperatureC > ShutdownC)
             {
                 _hot = true;
@@ -482,6 +493,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "IOUT", _i);
             sink.Write(Id, "IIN", InputCurrent);
             sink.Write(Id, "EFF", Efficiency);
+            sink.Write(Id, "PLOSS", Dissipation);
             sink.Write(Id, "T", Thermal.TemperatureC);
         }
     }

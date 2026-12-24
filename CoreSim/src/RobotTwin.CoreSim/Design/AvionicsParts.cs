@@ -56,9 +56,14 @@ namespace RobotTwin.CoreSim.Design
 
         public override void Stamp(StampContext ctx) => ctx.AddConductance(A, B, Fired ? 1e-9 : 1.0 / Resistance);
 
+        private double _lost;   // [devre-isi]
+
+        protected internal override double HeatNow => _lost;
+
         public override void Accept(AcceptContext ctx)
         {
             Current = Fired ? 0 : ctx.V(A, B) / Resistance;
+            _lost = ctx.V(A, B) * (Fired ? 1e-9 * ctx.V(A, B) : Current);
             if (ctx.IsDc || Fired) return;
             double target = Current * Current;
             _heat = target + (_heat - target) * Math.Exp(-ctx.Dt / TimeConstant);

@@ -585,8 +585,14 @@ namespace RobotTwin.CoreSim.Instruments
             ctx.AddCurrent(_com, _vOhm, openVoltage / resistance);
         }
 
+        /// <summary>[devre-isi] What its shunts and its input resistance take from the circuit (W): 0.73 W in the 0.03 Ω jack at 5 A.</summary>
+        protected internal override double HeatNow => _taken;
+
+        private double _taken;
+
         public override void Accept(AcceptContext ctx)
         {
+            _taken = 0;
             if (_com < 0)
             {
                 LastVoltage = LastCurrent = 0.0;
@@ -605,6 +611,8 @@ namespace RobotTwin.CoreSim.Instruments
             double iA = _a >= 0 && !AmpFuseBlown ? ctx.V(_a, _com) / MultimeterSpec.AmpShunt : 0.0;
             LastVoltage = v;
             LastCurrent = iMa + iA;
+            bool feeds = _mode == MultimeterMode.Resistance || _mode == MultimeterMode.Diode || _mode == MultimeterMode.Continuity || _mode == MultimeterMode.Capacitance;
+            _taken = iMa * iMa * MilliAmpShunt + iA * iA * MultimeterSpec.AmpShunt + (feeds ? 0 : v * v / InputResistance);
             if (ctx.IsDc) return;
 
             double t = ctx.Time, dt = ctx.Dt;

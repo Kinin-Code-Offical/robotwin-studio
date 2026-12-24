@@ -231,6 +231,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double OutputVoltage { get; private set; }
         public double OutputCurrent { get; private set; }
+        private double _lost;   // [devre-isi] what its rails gave less what its output passed on (W)
+        private SupplySide _side;
 
         public override bool IsNonlinear => true;
 
@@ -255,6 +257,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _stage.Mode = StageMode.Regulating;
             _stage.LastCurrent = 0.0;
+            _side = default;
             OutputVoltage = OutputCurrent = 0.0;
         }
 
@@ -263,8 +266,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double lo = vn + SwingLow, hi = vp - SwingHigh;
             if (hi < lo)
             {
+                // Too little supply to work with: somewhere between its rails, [devre-isi] never outside them (at 1 V it stood
+                // 0.2 V under its negative one, and turned round it gave power from nowhere).
                 double mid = 0.5 * (lo + hi);
                 dp = 0.0;
+                if (mid < Math.Min(vn, vp) || mid > Math.Max(vn, vp))
+                {
+                    bool low = Math.Abs(mid - vn) <= Math.Abs(mid - vp);
+                    dvn = low ? 1.0 : 0.0;
+                    dvp = low ? 0.0 : 1.0;
+                    return low ? vn : vp;
+                }
+
                 dvp = 0.5;
                 dvn = 0.5;
                 return mid;
@@ -304,6 +317,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.AddCurrent(_pole, AnalogCircuit.Ground, ic - dPole * pv - dRp * vp - dRn * vn);
             }
 
+            if (_side.Off)
+            {
+                ctx.AddBranchCurrent(NegativeRail, Output, BranchBase);
+                ctx.AddRowNode(BranchBase, Output, 1.0);
+                ctx.AddRowNode(BranchBase, NegativeRail, -1.0);
+                ctx.AddMatrix(BranchBase, BranchBase, SupplySide.LetGo);
+                return;
+            }
+
             // Output stage: rail-clamped copy of the pole voltage.
             double target = Target(pv, vp, vn, out double dP, out double dVp, out double dVn);
             _stage.OutputResistance = OutputResistance;
@@ -323,10 +345,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             OutputVoltage = ctx.V(Output);
             OutputCurrent = ctx.Unknown(BranchBase);
             double target = Target(ctx.V(_pole), ctx.V(PositiveRail), ctx.V(NegativeRail), out _, out _, out _);
-            if (_stage.Update(OutputCurrent, OutputVoltage, target)) ctx.RequestDiscontinuity();
+            if (!_side.Off && _stage.Update(OutputCurrent, OutputVoltage, target)) ctx.RequestDiscontinuity();
+            bool let = _side.Off;   // (as the step was solved)
+            if (_side.Update(ctx.V(PositiveRail, NegativeRail), ctx)) ctx.RequestDiscontinuity();
+            double rails = ctx.V(PositiveRail, NegativeRail);
+            _lost = rails * rails * QuiescentCurrent / 5.0 + (ctx.V(OutputCurrent >= 0.0 && !let ? PositiveRail : NegativeRail) - OutputVoltage) * OutputCurrent;
         }
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => _lost;
 
         public override void Report(ISignalSink sink)
         {
@@ -465,7 +491,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal?.Reset(25.0);
         }
 
-        /// <summary>Smooth minimum of the set point and (Vin - dropout), never below ground.</summary>
+        /// <summary>
+        /// Smooth minimum of the set point and (Vin - dropout), never below ground; [devre-isi] nor above the input where that is
+        /// below ground: a pass transistor only lets current down (fed backwards it held its output at 0 V and gave a load
+        /// 0.2 A up from −5.7 V, 1.1 W out of nothing).
+        /// </summary>
         private double Target(double vin, double vg, out double dVin, out double dVg)
         {
             double a = vg + OutputVoltage;
@@ -474,10 +504,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double t = a - sp;
             dVin = ds;
             dVg = 1.0 - ds;
-            double floor = Smooth.Softplus(t - vg, 0.03, out double df);
-            dVin *= df;
-            dVg = dVg * df + (1.0 - df);
-            return vg + floor;
+            double least = vg - Smooth.Softplus(vg - vin, 0.03, out double byVin);
+            double above = Smooth.Softplus(t - least, 0.03, out double df);
+            dVin = dVin * df + (1.0 - df) * byVin;
+            dVg = dVg * df + (1.0 - df) * (1.0 - byVin);
+            return least + above;
         }
 
         public override void Stamp(StampContext ctx)
@@ -547,7 +578,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             // [cf-enerji-defteri] what its quiescent conductance (Iq at 12 V) draws, not Vin·Iq: the ledger found a 5 V
             // regulator reporting 15 mW more than the circuit gave it
-            Power = Math.Max(0.0, (Vin - Vout) * Current) + Vin * Vin * QuiescentCurrent / 12.0;
+            Power = (Vin - Vout) * Current + (Failure == FailureMode.Short ? 0.0 : Vin * Vin * QuiescentCurrent / 12.0);
             if (ctx.IsDc) return;
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
 
@@ -635,7 +666,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double HotResistance => Resistance * Math.Max(0.5, 1.0 + CopperTempCo * (Thermal.TemperatureC - 25.0));
 
         /// <summary>Copper loss in the winding right now (W), at the hot resistance.</summary>
-        public double CopperLoss => Current * Current * HotResistance;
+        /// <remarks>[devre-isi] Fed by a bridge that conducts a share of the time, the winding carries its current in that share: I²·R / s.</remarks>
+        public double CopperLoss => Current * Current * HotResistance / _share;
+
+        private double _share = 1.0;   // the share it was solved with last
+
+        /// <summary>[devre-isi] Its turning rotor's energy and its winding's field.</summary>
+        internal override double Stored => 0.5 * TotalInertia * AngularVelocity * AngularVelocity + 0.5 * Inductance * Current * Current;
 
         /// <summary>Friction loss right now (W): brushes and bearings, and a gear train's running friction (Coulomb and viscous).</summary>
         public double FrictionLoss { get; private set; }
@@ -978,6 +1015,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 // V(A) - V(B) - (R + Req) i / s - Ke w = Veq / s, s the share of the time a feeding bridge conducts
                 double s = Conducting();
+                _share = s;
                 ctx.AddRowNode(ki, A, 1.0);
                 ctx.AddRowNode(ki, B, -1.0);
                 ctx.AddMatrix(ki, ki, -(HotResistance + _req) / s);
@@ -1003,7 +1041,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double i = ctx.Unknown(BranchBase);
             double w = ctx.Unknown(BranchBase + 1);
             double v = ctx.V(A, B);
-            double share = Conducting();
+            double share = _share;
             double vL = share < 1.0 ? share * (v - K * w) - HotResistance * i : v - HotResistance * i - K * w;   // [bridge] the winding's own drop
             double wDot = TotalInertia > 0.0
                 ? (K * i - ViscousFriction * w - _friction) / TotalInertia
@@ -1025,7 +1063,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             FrictionLoss = Math.Abs(_dry * turned) + ViscousFriction * w * w;
             GearLoss = _loadUsed * w / GearRatio * (_shareUsed - 1);
             _teeth = Slide(_teeth, w * ctx.Dt);
-            AdvanceThermal(i * i * HotResistance, FrictionLoss + GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
+            AdvanceThermal(CopperLoss, FrictionLoss + GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
             {
                 Fail(FailureMode.Open, EventCodes.MotorWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, motor zorlanıyor/kilitli olabilir)",
@@ -1139,7 +1177,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 energized ? "çekti" : "bıraktı", energized ? "pulled in" : "released"));
         }
 
-        protected internal override bool ReportsHeat => false;
+        /// <summary>[devre-isi] Its coil's and its contacts': they are devices of their own in the circuit, but no part's.</summary>
+        protected internal override double HeatNow => _coilR == null ? 0.0 : _coilR.HeatNow + _no!.HeatNow + _nc!.HeatNow;
 
         public override void Report(ISignalSink sink)
         {
@@ -1389,9 +1428,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (Failure == FailureMode.Open) return;
             if (DrivingAverage)
             {
-                // [h13] high for duty of the time, low for the rest: on average its two halves in parallel, each weighted
-                ctx.AddConductance(Supply, Pin, _pwmDuty / DriveResistance);
-                ctx.AddConductance(Pin, Ground, (1.0 - _pwmDuty) / DriveResistance);
+                // [h13] high for duty of the time, low for the rest: on average i = (d·Vs + (1 − d)·Vg − V) / R out of the pin,
+                // d·i of it from the supply and (1 − d)·i from ground. [devre-isi] As two halves in parallel they let d·(1 − d)·Vs/R
+                // straight through from the supply to ground: an unloaded pin at half duty drew 50 mA from its 5 V.
+                double g = 1.0 / DriveResistance, d = _pwmDuty, l = 1.0 - d;
+                ctx.AddConductance(Supply, Pin, d * d * g);
+                ctx.AddConductance(Pin, Ground, l * l * g);
+                ctx.AddTransconductance(Supply, Pin, Ground, Pin, d * l * g);
+                ctx.AddTransconductance(Ground, Pin, Supply, Pin, d * l * g);
                 return;
             }
 
@@ -1420,13 +1464,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool was = _level;
             Voltage = v;
             Time = ctx.Time;
-            Current = DrivingAverage ? ((ctx.V(Supply) - ctx.V(Pin)) * _pwmDuty - v * (1.0 - _pwmDuty)) / DriveResistance : EffectiveMode switch
+            // [devre-isi] what is left of a burnt driver, not what a whole one would give: it told its last 12 A for ever
+            Current = Failure == FailureMode.Short ? -(v / 50.0) : Failure == FailureMode.Open ? 0.0
+                : DrivingAverage ? ((ctx.V(Supply) - ctx.V(Pin)) * _pwmDuty - v * (1.0 - _pwmDuty)) / DriveResistance : EffectiveMode switch
             {
                 PinMode.OutputHigh => (ctx.V(Supply) - ctx.V(Pin)) / DriveResistance,
                 PinMode.OutputLow => -(v / DriveResistance),
                 PinMode.InputPullup => (ctx.V(Supply) - ctx.V(Pin)) / PullupResistance,
                 _ => 0.0
             };
+            double r = Failure == FailureMode.Short ? 50.0 : EffectiveMode == PinMode.InputPullup && !DrivingAverage ? PullupResistance : DriveResistance;
+            _lost = Current * Current * r + v * v * InputLeakage / 5.0;
 
             if (_level && v < 0.3 * vcc) _level = false;
             else if (!_level && v > 0.6 * vcc) _level = true;
@@ -1447,7 +1495,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [damage] The driver dies of heat, not of a moment's current: the power it dissipates, smoothed over the
             // silicon's thermal time, against what its rating allows. A dead short or an LED without a resistor burns it in
             // milliseconds; a microsecond spike (interference, a fault injector's glitch) leaves it whole.
-            double r = EffectiveMode == PinMode.InputPullup ? PullupResistance : DriveResistance;
             double power = Current * Current * r, rated = AbsoluteMaxCurrent * AbsoluteMaxCurrent * DriveResistance;
             _heat += (power - _heat) * (1 - Math.Exp(-Math.Max(0, ctx.Dt) / ThermalTime));
             if (_heat > rated * 6.25)   // as hot as 2.5 × the rated current held
@@ -1468,13 +1515,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        private double _lost;        // [devre-isi] what its driver and its leakage turn into heat now, W
         private double _heat;        // the driver's dissipation smoothed over ThermalTime, W
         private bool _overRated;     // warned for this stretch above the rating
 
         /// <summary>[damage] Thermal time of the pin driver's silicon: how long an overload has to last to heat it.</summary>
         public double ThermalTime { get; set; } = 10e-3;
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => _lost;
 
         public override void Report(ISignalSink sink)
         {
@@ -1728,8 +1776,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddConductance(_output ? Supply : Ground, Output, 1.0 / OutputResistance);
         }
 
+        private double _lost;   // [devre-isi]
+
         public override void Accept(AcceptContext ctx)
         {
+            double drop = ctx.V(_output ? Supply : Ground, Output), rails = ctx.V(Supply, Ground);
+            _lost = drop * drop / OutputResistance + rails * rails * 1e-6;
             bool next = Evaluate(ctx);
             if (ctx.IsDc)
             {
@@ -1764,7 +1816,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override double NextBreakpoint(double time) => _pending && _pendingAt > time ? _pendingAt : double.PositiveInfinity;
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => _lost;
 
         public override void Report(ISignalSink sink) => sink.Write(Id, "OUT", _output ? 1.0 : 0.0);
     }

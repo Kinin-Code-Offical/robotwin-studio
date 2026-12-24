@@ -63,7 +63,7 @@ sequenceDiagram
 
 | Hesap | Tuttuğu |
 | --- | --- |
-| Elektrik | hiçbir şey: gelen geçer (kondansatörün ve bobinin milijoule'leri dışında) |
+| Elektrik | kondansatörlerin, bobinlerin ve dönen motor rotorlarının tuttuğu: ½CV², ½LI², ½Jω² |
 | Mekanik | gövdelerin hareketi ve yüksekliği: ½mv² + ½ωᵀIω + m·g·z |
 | Isıl | parçaların ve sıvıların odanın üstündeki ısısı: Σ C·(T − T_oda) |
 | Kimyasal | hücrelerin yükü × eğrisi boyunca açık devre gerilimi |
@@ -97,7 +97,8 @@ Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin
 - 20 s soğuyan 120 °C çelik blok: odaya 118,70 J, açık yok;
 - bir dakika 10 Ω direnç besleyen dört AA pil: devreye 212,50 J; dirence 185,33 J, pillerin kendi direncine 24,84 J, kablolara 2,33 J; açık 0,008 J (%0,004);
 - 20° yatık bırakılan PET silindir 16 ve 25 m/s'de: 144 ve 295 J hareket gidiyor, ikisinde de açık 0,04 J (9,1 ve 7,9 J idi);
-- bütün örnek dünyalar 10 s: her hesabın açığı taşınan enerjinin %1'inden az (sakin bir dünyada 10 mJ); en çoğu, su roketinin burnunun üstüne inişi, %0,05 (%1,05 idi).
+- bütün örnek dünyalar 10 s: her hesabın açığı taşınan enerjinin %1'inden az (sakin bir dünyada 10 mJ); en çoğu, su roketinin burnunun üstüne inişi, %0,05 (%1,05 idi);
+- yalnız devrenin hesabı, hücrelerin ve beslemelerin verdiğine göre: her örnek dünyada %0,1'in altında eksik (motorlu dünyalarda %4'e varıyordu: rotorların hareketi hiçbir hesapta değildi, birçok parça da ısısını hiç söylemiyordu). Her katalog parçasının ısı diye söylediği, rastgele devrelerde uçlarındaki V·I ile karşılaştırılır (ToldPowerTests).
 
 Defterin bulduğu, artık düzeltilmiş olanlar: bir beslemenin gücü kendi parçasında ısı sayılıyordu (kartın USB beslemesi kartı kartın çektiği her şeyle ısıtıyordu, bir Arduino'da 0,28 W; tezgâh beslemesi verdiği her şeyle); ESP32'nin kendi 0,26 W'ı ve WS2812'nin çektiği hiçbir şeyi ısıtmıyordu; step sürücüsü sargıya beslemeden çektiğinden fazlasını veriyordu, anahtarlarının R_on·i²'si (0,7 A'de tutarken 0,55 W) yoktan geliyordu, onun ve motorunun kayıpları hiçbir şeyi ısıtmıyordu; doğrusal regülatör boştaki akımını V_in·I_q diye bildiriyor, devre V_in²·I_q/12 V çekiyordu; tutan bir servo çektiğinin %85'ini ısıya, kalanını hiçbir şeye çeviriyordu; yatağın ısısı sürtünmesi × ısı adımının sonundaki hızdı, artık eklemin bütün sürtünmesi, çözücünün adım boyunca aldığı kadar; yuvarlanma direnci ve dönme sürtünmesi hareketi alıp hiçbir şeyi ısıtmıyordu; sıvının başlangıçtaki ısısı ilk ısı adımına kadar kaçıyordu, ondan ayrılan buhar sıcaklığını yazılmadan götürüyordu, bir yoğuşma damlası havuzuna kendi sıcaklığıyla değil havuzunkiyle katılıyordu (60 °C kapaktan 90 °C suya düşen 75 mg damla: 9 J); eğik bir çarpmanın sürtünmesi, kenarın geçtiği kaymanın üzerinden değil ayrıldığı kaymadan hesaplanıyordu (16 m/s'de 20° yatık PET silindir yitirdiği hareketten 9,1 J fazla ısı yazıyordu); takla atan bir gövdenin örtük jiroskopik adımı enerjisini eritiyor, bunu hiçbir şey almıyordu (70 rad/s ile takla atan PET silindir 6,5 W kaybediyordu); rijit bir eklemle başka bir gövdeye bağlı bir gövde yerden tek başına sekiyor, eklem ikisini bir adım sonra birbirine karşı durduruyordu: hiçbir kuvvetin bir şeyi yerinden oynatmadığı esnek olmayan bir çarpışma, küresel bir eklemin noktası da hiç ölçülmüyordu (su roketinin şişesindeki burun konisi: 19,1 J'lük inişinin 8,2 J'ü); gövdenin yönelimden okunan dönüşü büyüdükçe ω·h'nin gerisinde kalıyordu, 2650 rad/s'de pervanenin sürükleme torkunun işi motorun sürüşüne göre %16 eksik okunuyordu (pervane standı %1,8 açık); tırtıklı tekerleğin eşik altındaki küçük çarpmaları hareketi alıp hiçbir şeyi ısıtmıyordu (mekanum araba %1,4 açık); HC-SR04'ün 75 mW'ı hiçbir şeyi ısıtmıyordu.
 

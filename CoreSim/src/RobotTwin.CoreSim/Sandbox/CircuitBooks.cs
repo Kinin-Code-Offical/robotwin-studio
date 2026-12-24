@@ -21,16 +21,41 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Given, Loss, Copper, Friction, Gear;   // J since the last close
             public double LastGiven, LastLoss, LastCopper, LastFriction, LastGear;   // J between the last two closes
             private double _power;
+            private readonly bool _loses;   // neither a cell, a motor nor a source: all it takes, it turns into heat
 
-            public Entry(AnalogDevice device) => Device = device;
+            public Entry(AnalogDevice device)
+            {
+                Device = device;
+                _loses = !(device is Battery || device is DcMotor || device is VoltageSource || device is CurrentSource || device is BenchSupply);
+            }
 
             public void Write(string device, string key, double value)
             {
                 if ((key == "P" || key == "PLOSS") && double.IsFinite(value)) _power += Math.Abs(value);
             }
 
+            /// <summary>The heat it makes now (W).</summary>
+            public double Heat()
+            {
+                double heat = Device.HeatNow;
+                if (double.IsNaN(heat))   // only its report says it
+                {
+                    _power = 0;
+                    Device.Report(this);
+                    heat = _power;
+                }
+
+                return double.IsFinite(heat) ? Math.Abs(heat) : 0;
+            }
+
             public void Took(double dt)
             {
+                if (_loses)
+                {
+                    Loss += Heat() * dt;
+                    return;
+                }
+
                 switch (Device)
                 {
                     case Battery b:
@@ -51,17 +76,6 @@ namespace RobotTwin.CoreSim.Sandbox
                         break;
                     case BenchSupply bench:
                         Given += bench.Power * dt;
-                        break;
-                    default:
-                        double heat = Device.HeatNow;
-                        if (double.IsNaN(heat))   // only its report says it
-                        {
-                            _power = 0;
-                            Device.Report(this);
-                            heat = _power;
-                        }
-
-                        if (double.IsFinite(heat)) Loss += Math.Abs(heat) * dt;
                         break;
                 }
             }
@@ -118,6 +132,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>The energy (J) a device turned into heat between the last two closes (a cell's resistance and polarisation).</summary>
         public double LostIn(AnalogDevice d) => _entries.TryGetValue(d, out var e) ? e.LastLoss : 0;
+
+        /// <summary>[devre-isi] The heat a device makes now (W), while nothing is counted yet.</summary>
+        public static double HeatNow(AnalogDevice d) => d.ReportsHeat ? new Entry(d).Heat() : 0;
 
         /// <summary>A motor's copper, friction and gear losses (J) between the last two closes.</summary>
         public (double Copper, double Friction, double Gear) MotorLoss(AnalogDevice d) =>

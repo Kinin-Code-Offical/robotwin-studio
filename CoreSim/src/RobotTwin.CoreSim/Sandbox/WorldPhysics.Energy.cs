@@ -22,13 +22,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// Each account's store now (J), by <see cref="EnergyAccount"/>: the bodies' motion and height, the parts' and
-        /// liquids' heat above the room, the cells' charge × their open-circuit voltage (the circuit, vapour and the room
-        /// keep none here).
+        /// liquids' heat above the room, the cells' charge × their open-circuit voltage, and in the circuit what its
+        /// capacitors, coils and motors' rotors hold (vapour and the room keep none here).
         /// </summary>
         public double[] EnergyStores()
         {
             var s = new double[Enum.GetValues(typeof(EnergyAccount)).Length];
             s[(int)EnergyAccount.Mechanical] = MechanicalEnergy();
+            if (_circuit != null)
+                foreach (var d in _circuit.Compiled.Circuit.Devices) s[(int)EnergyAccount.Electrical] += d.Stored;   // [devre-isi]
 
             foreach (var n in _thermalNodes)
             {

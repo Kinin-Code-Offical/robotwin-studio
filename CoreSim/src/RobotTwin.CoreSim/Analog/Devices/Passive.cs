@@ -197,7 +197,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Current { get; private set; }
 
         /// <summary>Energy stored in the dielectric, joules.</summary>
-        public double Energy => 0.5 * Capacitance * _vPrev * _vPrev;
+        public double Energy => 0.5 * EffectiveCapacitance * _vPrev * _vPrev;
+
+        internal override double Stored => IsFailed ? 0.0 : Energy;
 
         public override void Setup(AnalogCircuit circuit)
         {
@@ -287,7 +289,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        protected internal override bool ReportsHeat => false;
+        /// <summary>[devre-isi] An ideal one (an op-amp's pole, a transistor's gate) loses nothing, and none that cannot fail will.</summary>
+        protected internal override bool ReportsHeat => SeriesResistance > 0.0 || LeakageResistance > 0.0 || VoltageRating > 0.0 || Polarized;
+
+        /// <summary>[devre-isi] Its series resistance's and its leakage's loss; a burst one is a 50 mΩ short.</summary>
+        protected internal override double HeatNow
+        {
+            get
+            {
+                double leak = Failure != FailureMode.Short && LeakageResistance > 0.0 ? Voltage / LeakageResistance : 0.0, through = Current + leak;
+                double heat = through * through * (SeriesResistance > 0.0 ? _esrEff > 0.0 ? _esrEff : SeriesResistance : 0.0) + Voltage * leak;
+                return Failure == FailureMode.Short ? heat + Voltage * Current : heat;
+            }
+        }
 
         public override void Report(ISignalSink sink)
         {
@@ -328,6 +342,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Current { get; private set; }
         public double Voltage { get; private set; }
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
+
+        internal override double Stored => Energy;
 
         /// <summary>
         /// [dr-bobin-induksiyon] The voltage the world induces in it from outside (V), driving current from A to B: a magnet
@@ -412,7 +428,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Voltage = terminal;
         }
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override bool ReportsHeat => SeriesResistance > 0.0;
+
+        protected internal override double HeatNow => Current * Current * SeriesResistance;   // [devre-isi]
 
         public override void Report(ISignalSink sink)
         {
@@ -588,7 +606,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             : _arc is { Burning: true } ? time + 1e-4   // a burning arc changes as its gap does: slowly
             : _parting && _travelled < Travel ? time + 2e-6 : double.PositiveInfinity;
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => Voltage * Current;   // [devre-isi] its contacts' resistance, or its arc
 
         public override void Report(ISignalSink sink)
         {
@@ -658,9 +676,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddConductance(Wiper, B, 1.0 / rb);
         }
 
-        public override void Accept(AcceptContext ctx) => WiperVoltage = ctx.V(Wiper);
+        private double _lost;   // [devre-isi] in the track's two halves and the wiper (W)
 
-        protected internal override bool ReportsHeat => false;
+        public override void Accept(AcceptContext ctx)
+        {
+            WiperVoltage = ctx.V(Wiper);
+            var (ra, rb) = Halves;
+            double a = ctx.V(A, Wiper), b = ctx.V(Wiper, B);
+            _lost = a * a / ra + b * b / rb;
+        }
+
+        protected internal override double HeatNow => _lost;
 
         public override void Report(ISignalSink sink)
         {
@@ -741,7 +767,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             return t > time ? t : double.PositiveInfinity;
         }
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => Current * Current * ColdResistance;   // [devre-isi]
 
         public override void Report(ISignalSink sink)
         {

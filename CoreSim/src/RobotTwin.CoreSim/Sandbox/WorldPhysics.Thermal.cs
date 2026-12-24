@@ -1305,7 +1305,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                         break;
                     default:
-                        double lost = _booksKept ? _circuitBooks.LostIn(d) / dt : ReportedLoss(d);
+                        double lost = _booksKept ? _circuitBooks.LostIn(d) / dt : CircuitBooks.HeatNow(d);
                         p += lost;
                         if (n.DeviceJ != null) n.DeviceJ[d] = (n.DeviceJ.TryGetValue(d, out double j) ? j : 0) + lost * dt;   // [render-isi]
                         break;
@@ -1313,26 +1313,6 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return Math.Max(0, p);
-        }
-
-        private readonly LossSink _lossSink = new LossSink();
-
-        private double ReportedLoss(AnalogDevice d)
-        {
-            _lossSink.Power = 0;
-            d.Report(_lossSink);
-            return _lossSink.Power;
-        }
-
-        /// <summary>Collects the "P" / "PLOSS" signals a device reports (its dissipation).</summary>
-        private sealed class LossSink : ISignalSink
-        {
-            public double Power;
-
-            public void Write(string device, string key, double value)
-            {
-                if ((key == "P" || key == "PLOSS") && double.IsFinite(value)) Power += Math.Abs(value);
-            }
         }
 
         /// <summary>Material response to the new temperature: softening events, weaker joints, melting.</summary>

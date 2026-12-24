@@ -166,6 +166,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx) => Current = ctx.V(A, B) / (Conducts ? OnResistance : OffResistance);
 
+        protected internal override double HeatNow => Current * Current * (Conducts ? OnResistance : OffResistance);   // [devre-isi]
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "FAULT", _faulted ? 1.0 : 0.0);

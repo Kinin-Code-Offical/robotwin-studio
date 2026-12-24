@@ -643,7 +643,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 BaseCurrent = p * (ibe + ibc);
             }
 
-            Power = Math.Abs(Vce * CollectorCurrent) + Math.Abs(Vbe * BaseCurrent);
+            Power = Vce * CollectorCurrent + Vbe * BaseCurrent;   // [devre-isi] each with its sign: turned round, its base gives back part of what its collector takes
             if (ctx.IsDc) return;
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
             if (!ctx.EnableDamage || IsFailed) return;
@@ -740,7 +740,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double DrainCurrent { get; private set; }
         public double Vgs { get; private set; }
         public double Vds { get; private set; }
-        public double Power { get; private set; }
+
+        /// <summary>What its channel and, [devre-isi] in the same die, its body diode turn into heat (W).</summary>
+        public double Power => _channel + (_body?.Power ?? 0.0);
+
+        private double _channel;
+        private Diode? _body;
 
         /// <summary>
         /// [anahtarlama-kaybi] The energy (J) lost in its last switching transition: between off and fully on the channel is
@@ -796,7 +801,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ThermalResistance > 0.0) Thermal = new ThermalState(ThermalResistance, ThermalCapacitance);
             if (BodyDiode)
             {
-                circuit.Add(NewBodyDiode());
+                _body = circuit.Add(NewBodyDiode());
             }
 
             if (GateSourceCapacitance > 0.0)
@@ -819,7 +824,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _vgsIter = _vdsIter = _vgsAcc = _vdsAcc = 0.0;
             Thermal?.Reset(25.0);
-            DrainCurrent = Vgs = Vds = Power = 0.0;
+            DrainCurrent = Vgs = Vds = _channel = 0.0;
             LastSwitchingEnergy = SwitchingEnergy = _transitionEnergy = 0.0;
             Transitions = 0;
             _inTransition = false;
@@ -975,7 +980,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 DrainCurrent = p * id;
             }
 
-            Power = Math.Abs(Vds * DrainCurrent);
+            _channel = Math.Abs(Vds * DrainCurrent) + (Failure == FailureMode.Short ? 0.01 * Vgs * Vgs : 0);   // [devre-isi] and through its pierced gate
             if (ctx.IsDc) return;
             CountTransition(ctx.Dt);
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
@@ -1007,7 +1012,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool switching = !IsFailed && vov > 0.0 && vd >= vov && Math.Abs(DrainCurrent) > 1e-6;
             if (switching)
             {
-                _transitionEnergy += Power * dt;
+                _transitionEnergy += _channel * dt;
                 _inTransition = true;
             }
             else if (_inTransition)

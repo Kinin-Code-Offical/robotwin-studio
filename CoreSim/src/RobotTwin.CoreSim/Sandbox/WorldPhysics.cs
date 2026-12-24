@@ -918,7 +918,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         // the shaft's speed from the bodies themselves: the joint has not been solved yet and reads none
                         var hinge = it.RotorJoint;
                         double turns = ((hinge.ChildBody.AngularVelocity - (hinge.ParentBody?.AngularVelocity ?? Vec3.Zero))).Dot(hinge.WorldAxis);
+                        double held = it.Motor.Stored;
                         it.Motor.Shaft(turns - it.Motor.AngularVelocity / gear, 0);
+                        Energy.Restate(EnergyAccount.Electrical, it.Motor.Stored - held);   // [devre-isi]
                         it.Motor.TakeFreeGain();
                         hinge.DriveRun = hinge.SpinGiven = turns;
                     }

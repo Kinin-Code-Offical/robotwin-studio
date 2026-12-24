@@ -77,7 +77,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             double v = ctx.V(Collector, Emitter);
             _vLast = v;
             Current = Characteristic(v).I;
+            _lost = (Current + 1e-9 * v) * v;
         }
+
+        private double _lost;   // [devre-isi]
+
+        protected internal override double HeatNow => _lost;
 
         /// <summary>I_C(V_CE): i_ph·(1 − e^(−v/knee)) forward, a small resistance (knee / i_ph) when reversed.</summary>
         private (double I, double G) Characteristic(double v)
@@ -137,7 +142,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public override void Accept(AcceptContext ctx)
         {
-            double vs = ctx.V(Supply, Ground);
+            double vs = ctx.V(Supply, Ground), vo = ctx.V(Output, Ground);
+            _lost = vs * vs * 0.4e-3 / 5.0 + vo * vo * (_low ? 1.0 / OnResistance : 1e-9);
             if (vs < 1.8)
             {
                 Set(false);
@@ -148,6 +154,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             double h = (_low ? 1 : -1) * Hysteresis * vs / 2;
             Set(vin < Threshold * vs + h);
         }
+
+        private double _lost;   // [devre-isi]
+
+        protected internal override double HeatNow => _lost;
 
         private void Set(bool low)
         {
@@ -228,12 +238,22 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             StampOutput(ctx, BranchBase + 1, B, LevelB);
         }
 
+        private double _lost;   // [devre-isi]
+
+        public override void Accept(AcceptContext ctx)
+        {
+            double vs = ctx.V(Supply, Ground), a = ctx.Unknown(BranchBase), b = ctx.Unknown(BranchBase + 1);
+            _lost = vs * vs * SupplyCurrent / 5.0 + (a * a + b * b) * OutputResistance;
+        }
+
+        protected internal override double HeatNow => _lost;
+
         private void StampOutput(StampContext ctx, int k, int node, bool high)
         {
-            ctx.AddBranchCurrent(Supply, node, k);
+            ctx.AddBranchCurrent(high ? Supply : Ground, node, k);   // [devre-isi] a low output takes its current to ground, not up into the supply
             ctx.AddRowNode(k, node, 1.0);
             ctx.AddRowNode(k, Ground, -1.0);
-            ctx.AddMatrix(k, k, -OutputResistance);
+            ctx.AddMatrix(k, k, OutputResistance);   // [devre-isi] V = level − R·i, i going out: with the other sign its output rose with what it gave
             double level = high ? 1.0 : 0.0;
             ctx.AddRowNode(k, Supply, -level);
             ctx.AddRowNode(k, Ground, level);

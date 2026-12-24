@@ -87,6 +87,28 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double _partner, _own;
 
+        /// <summary>
+        /// [devre-isi] Which way its current goes through the bipolar switches: out (1), in (−1), or neither (0: the output between
+        /// the two, where no transistor or diode conducts). The drop is against the current; taken as for one going out, a
+        /// braking motor's got 1.4 V in its favour, and the bridge made power.
+        /// </summary>
+        private int _side = 1;
+
+        private int Side(StampContext ctx)
+        {
+            double drop = _duty * SaturationVoltage;
+            if (drop <= 0.0 || Failure != FailureMode.None || _gate != Gate.Driven || Conduction <= 1e-9) return 1;
+            double i = ctx.Unknown(BranchBase), over = ctx.V(Output) - _duty * ctx.V(Input) - (1.0 - _duty) * ctx.V(Ground);
+            return _side switch
+            {
+                1 => i < 0.0 ? 0 : 1,
+                -1 => i > 0.0 ? 0 : -1,
+                _ => over < -drop - 1e-9 ? 1 : over > drop + 1e-9 ? -1 : 0
+            };
+        }
+
+        private double _solvedShare, _solvedDraw;   // [devre-isi] the share of the current from the supply, and the switching draw, it was solved with
+
         // ---------------------------------------------------------------- [anahtarlama-kaybi] switching loss
 
         /// <summary>
@@ -221,11 +243,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private bool Protected => OverCurrentTrip > 0.0 || !double.IsPositiveInfinity(ShutdownTempC);
 
-        public override bool IsNonlinear => Protected;
+        public override bool IsNonlinear => Protected || SaturationVoltage > 0.0;
 
         internal override bool TellsIfHeld => true;
 
-        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => Fits(ctx).Gate == _gate;
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => Fits(ctx).Gate == _gate && Side(ctx) == _side;
 
         public override void BeginStep(StepInfo step) => _turns = 0;
 
@@ -490,6 +512,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private void Restart()
         {
             _gate = Gate.Driven;
+            _side = 1;
             _rise = 1.0;
             _offUntil = _onAgain = _limitedSince = -1;
             _lastTrip = double.NegativeInfinity;
@@ -510,7 +533,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.LimitingApplied = true;
             }
 
+            if (_turns < 8 && Side(ctx) is var side && side != _side)
+            {
+                _turns++;
+                _side = side;
+                ctx.LimitingApplied = true;
+            }
+
             double d = FromSupply;
+            (_solvedShare, _solvedDraw) = (d, 0.0);
             double share = Failure == FailureMode.Short ? 1.0 : CarryingShare;
             if (Failure == FailureMode.Open || Failure != FailureMode.Short && _gate == Gate.Open || share <= 1e-9)   // [bridge] a coasting output conducts nothing
             {
@@ -530,6 +561,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
+            if (_switchDraw > 0.0)
+            {
+                ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
+                _solvedDraw = _switchDraw;
+            }
+
+            if (_side == 0)
+            {
+                ctx.AddMatrix(k, k, 1.0);   // [devre-isi] between its two drops nothing conducts
+                return;
+            }
+
             // V(out) = d·(V(in) − Vsat) + (1−d)·V(gnd) − (R / share)·i, i the current it sends out of OUT. [bridge] The switch's
             // resistance stood here with the other sign: the output rose with the current it gave (a 10 Ω load on a 12 V
             // bridge got 15 V through 2 Ω, a TT motor ran 1 % over its no-load speed), and the driver made energy.
@@ -538,14 +581,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRowNode(k, Ground, -(1.0 - d));
             ctx.AddMatrix(k, k, HotResistance / share);
             if (_gate == Gate.Freewheeling && Failure == FailureMode.None) ctx.AddRhs(k, -_way * BodyDiodeVoltage);
-            else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
-            if (_switchDraw > 0.0) ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
+            else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -_side * d * SaturationVoltage);
         }
 
         public override void Accept(AcceptContext ctx)
         {
             OutputCurrent = ctx.Unknown(BranchBase);
             OutputVoltage = ctx.V(Output, Ground);
+            // [devre-isi] what it took from its supply less what its output gave, at the solution: its switch's resistance and
+            // saturation (or all that a limited switch or a diode drops) and the switching loss the supply paid for
+            double given = ctx.V(Input, Ground);
+            Power = (_solvedShare * given - OutputVoltage) * OutputCurrent + given * _solvedDraw;
             if (PulseNode >= 0 && !ctx.IsDc) DecodePulse(ctx);   // [esc]
             else if (ControlNode >= 0 && PartnerNode >= 0 && !ctx.IsDc)
             {
@@ -575,12 +621,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vSupply = Math.Max(0.0, ctx.V(Input, Ground));
             double iSwitched = Math.Abs(OutputCurrent) / conducting;
             SwitchingFrequencyNow = ctx.IsDc || ShutDown ? 0.0 : SwitchingFrequencyAt(ctx);
-            _switchDraw = 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow;
+            _switchDraw = vSupply > 0.0 ? 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow : 0.0;
             SwitchingLoss = vSupply * _switchDraw;
-            Power = OutputCurrent * OutputCurrent * HotResistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + SwitchingLoss;
-            double d = FromSupply;
-            if (_gate != Gate.Driven && Failure == FailureMode.None) Power = (d * vSupply - OutputVoltage) * OutputCurrent + SwitchingLoss;   // [surucu-koruma] all that the limited switch or the diode drops
-            InputPower = vSupply * (d * OutputCurrent + _switchDraw);   // duty·i leaves the supply, and the switching draw
+            InputPower = vSupply * (_solvedShare * OutputCurrent + _solvedDraw);   // duty·i leaves the supply, and the switching draw
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(DiePower, ctx.Dt, ctx.AmbientTempC);
@@ -600,7 +643,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        protected internal override bool ReportsHeat => false;
+        protected internal override double HeatNow => Power;   // [devre-isi]
 
         public override void Report(ISignalSink sink)
         {
@@ -609,6 +652,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "V", OutputVoltage);
             sink.Write(Id, "T", Thermal.TemperatureC);
             sink.Write(Id, "PSW", SwitchingLoss);
+            sink.Write(Id, "PLOSS", Power);
             sink.Write(Id, "EFF", Efficiency);
             if (Protected) sink.Write(Id, "SHUTDOWN", ShutDown ? 1 : 0);
             if (PulseNode >= 0)

@@ -49,6 +49,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The magnetic energy in its own inductance (J).</summary>
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
 
+        internal override double Stored => Energy;
+
         public override int BranchCount => 1;
         public override bool IntegratesInBranches => true;   // [durum-hata] its current
 

@@ -173,14 +173,17 @@ namespace RobotTwin.CoreSim.Analog
         public virtual void Report(ISignalSink sink) { }
 
         /// <summary>
-        /// [devre-defteri] The power its report gives as heat now (W; its "P" or "PLOSS"), for whoever
+        /// [devre-defteri] The power it turns into heat now (W; its report's "P" or "PLOSS", where it has one), for whoever
         /// adds it up over every step the circuit takes: a report writes each of its measurements by name, and a car's hundred
         /// parts wrote all of theirs forty thousand times a second to have this one picked out. NaN: only its report says it.
         /// </summary>
         protected internal virtual double HeatNow => double.NaN;
 
-        /// <summary>[devre-defteri] False: its report never gives any heat (a pin, a capacitor), so nobody has to ask.</summary>
+        /// <summary>[devre-defteri] False: it never turns any into heat (an ideal capacitor), so nobody has to ask.</summary>
         protected internal virtual bool ReportsHeat => true;
+
+        /// <summary>[devre-isi] The energy it holds now (J): a capacitor's field, a coil's, a turning rotor's.</summary>
+        internal virtual double Stored => 0.0;
 
         /// <summary>[gurultu-analizi] Its noise sources at the operating point, as noise currents between nodes (see <see cref="NoiseContext"/>).</summary>
         public virtual void Noise(NoiseContext ctx) { }

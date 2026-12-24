@@ -261,7 +261,10 @@ namespace RobotTwin.CoreSim.Tests
         public static IEnumerable<object[]> Worlds() => new[] { "car", "servo-arm", "displays", "production-line", "mini-drone", "ps5-car", "factory-cell", "motor-glider" }
             .Where(n => WorldCatalog.Names.Contains(n)).Select(n => new object[] { n });
 
-        /// <summary>[devre-defteri] The heat a device is asked for is what its report says, and one said to give none reports none.</summary>
+        /// <summary>
+        /// [devre-defteri] The heat a device is asked for is what its report says, and one said to give none reports none.
+        /// (Whether it is what the device takes from the circuit, reported or not: ToldPowerTests.)
+        /// </summary>
         [Theory]
         [MemberData(nameof(Worlds))]
         public void TheHeatAskedForIsTheHeatReported(string name)
@@ -277,7 +280,7 @@ namespace RobotTwin.CoreSim.Tests
                     d.Report(said);
                     if (!d.ReportsHeat) Assert.True(said.Times == 0, $"{d.Id} ({d.GetType().Name}) reports heat and is said not to");
                     double now = d.HeatNow;
-                    if (double.IsNaN(now)) continue;
+                    if (double.IsNaN(now) || said.Times == 0) continue;
                     asked.Add(d.GetType().Name);
                     Assert.True(Math.Abs(Math.Abs(now) - said.Power) <= 1e-12 * Math.Max(1, said.Power), $"{d.Id} ({d.GetType().Name}): {now:R} W asked, {said.Power:R} W reported");
                 }
