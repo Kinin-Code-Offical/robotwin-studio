@@ -34,7 +34,13 @@ namespace RobotTwin.CoreSim.Fluids
 
         internal Vec3[] V = Array.Empty<Vec3>();
         internal int[] T = Array.Empty<int>();
-        internal Vec3[] World = Array.Empty<Vec3>();
+
+        /// <summary>
+        /// [ortak-kose] The corners in the world, of the shape this thread asked for last. A shape is one for all the worlds that have the
+        /// part (a ready part's is made once): kept with it, the corners of one world's part were written over by another's, and two
+        /// underwater worlds run at once each floated on the other's.
+        /// </summary>
+        [ThreadStatic] private static Vec3[]? t_world;
 
         public bool IsSphere { get; private set; }
         public double Radius { get; private set; }
@@ -127,7 +133,6 @@ namespace RobotTwin.CoreSim.Fluids
         {
             V = m.Vertices.ToArray();
             T = m.Indices.ToArray();
-            World = new Vec3[V.Length];
         }
 
         private (Vec3 Min, Vec3 Max) Bounds()
@@ -219,16 +224,18 @@ namespace RobotTwin.CoreSim.Fluids
             }
 
             if (T.Length == 0) return new Submersion(0, position, 0);
-            for (int i = 0; i < V.Length; i++) World[i] = position + orientation.Rotate(V[i]);
+            var world = t_world;
+            if (world == null || world.Length < V.Length) t_world = world = new Vec3[V.Length];
+            for (int i = 0; i < V.Length; i++) world[i] = position + orientation.Rotate(V[i]);
             var o = planePoint;
             double total = 0;
             var moment = Vec3.Zero;
             Span<Vec3> poly = stackalloc Vec3[4];
             for (int t = 0; t < T.Length; t += 3)
             {
-                var a = World[T[t]];
-                var b = World[T[t + 1]];
-                var c = World[T[t + 2]];
+                var a = world[T[t]];
+                var b = world[T[t + 1]];
+                var c = world[T[t + 2]];
                 double da = (a - o).Dot(n), db = (b - o).Dot(n), dc = (c - o).Dot(n);
                 if (da >= 0 && db >= 0 && dc >= 0) continue;
                 int k;
@@ -276,11 +283,12 @@ namespace RobotTwin.CoreSim.Fluids
         /// <summary>Submerged triangles' areas, centroids and outward normals in world space (after <see cref="Submerge"/>), for face-wise damping.</summary>
         internal void ForEachWetFace(Vec3 planePoint, Vec3 n, Action<Vec3, Vec3, double> face)
         {
+            var world = t_world!;
             for (int t = 0; t < T.Length; t += 3)
             {
-                var a = World[T[t]];
-                var b = World[T[t + 1]];
-                var c = World[T[t + 2]];
+                var a = world[T[t]];
+                var b = world[T[t + 1]];
+                var c = world[T[t + 2]];
                 var cen = (a + b + c) / 3;
                 if ((cen - planePoint).Dot(n) > 0) continue;
                 var cr = (b - a).Cross(c - a);

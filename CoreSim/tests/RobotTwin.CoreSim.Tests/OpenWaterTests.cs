@@ -153,5 +153,35 @@ namespace RobotTwin.CoreSim.Tests
             ValidationRecord.Row("water.buoy-heave", A * rao * 1000, heave * 1000, "mm", 2, 1);
             Assert.InRange(heave, 0.9 * A * rao, 1.1 * A * rao);
         }
+
+        /// <summary>
+        /// [ortak-kose] Two worlds in the water at the same time leave each other alone. A ready part's shape is one for every world
+        /// that has it, and its corners in the world were kept with the shape: of 400 runs of the underwater robot, sixteen at a
+        /// time, 393 came out each its own way.
+        /// </summary>
+        [Fact]
+        public void WorldsRunAtTheSameTimeDoNotFloatOnOneAnothersCorners()
+        {
+            string Run()
+            {
+                var w = WorldCatalog.Build("su-alti-robotu", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
+                using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w, new RobotTwin.CoreSim.Automation.RunnerOptions { Firmware = false });
+                for (int k = 0; k < 40; k++) r.Step(0.001);
+                return string.Join(" ", r.Physics!.Scene.Bodies.Select(b => $"{b.Id}:{b.Position.X:R},{b.Position.Y:R},{b.Position.Z:R},{b.Velocity.Z:R},{b.AngularVelocity.X:R}"));
+            }
+
+            string alone = Run();
+            const int Threads = 4, Each = 12;
+            var others = new string[Threads * Each];
+            var team = Enumerable.Range(0, Threads).Select(t => new System.Threading.Thread(() =>
+            {
+                for (int i = 0; i < Each; i++) others[t * Each + i] = Run();
+            })).ToArray();
+            foreach (var t in team) t.Start();
+            foreach (var t in team) t.Join();
+            int apart = others.Count(o => o != alone);
+            _out.WriteLine($"{others.Length} runs, {Threads} at a time: {apart} other than the one run alone");
+            Assert.Equal(0, apart);
+        }
     }
 }

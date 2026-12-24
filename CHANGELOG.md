@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A recording, a virtual IMU and the odometry see whole steps.** With `side_by_side` on they could read the bodies in the middle of a step; the run is stepped in a row while one of them is on. Test: `SideBySideTests.WhoSamplesEverySliceFindsWholeSteps`.
 - **A stepper motor keeps its steps with the bodies on their own core.** The circuit heard of its rotor's angle a millisecond late, which fed the rotor's own ringing: a printer's axis lost all of its 160 steps. The rotor is taken on at its speed to the moment the circuit is at. Test: `SideBySideTests.AStepperBesideTheCircuitKeepsItsSteps`.
 - **PWM on a motor driver gives the motor the pulse's share, without a ripple of its own.** The averaged driver filtered the edges of its input, so the current of a held motor swung by 2–6 % with every pulse, which neither the average nor a real driver does, and the circuit took shorter steps to follow it. The share is the pin's own duty now. Test: `MotorDriverTests.APinsPwmGivesTheMotorItsDutysShareWithoutARippleOfItsOwn`. [darbe-payi]
+- **Worlds run at the same time no longer float on one another's corners.** Runs of a world with a ready part in open water, made side by side (parameter sweeps, robustness and design studies), could each come out a little different, because the part's corners were kept once for all of them. They now come out exactly as they do alone.
 
 ## [0.15.12] - 2026-12-24 (Early access)
 
