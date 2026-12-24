@@ -203,11 +203,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // Small light parts see large accelerations on ordinary touches; report real knocks only.
             p.Scene.ImpactReportG = 87;   // of the blow's peak
             p.ConfigureGround(env); // [phys] material-pair floor friction scaled to the tyre grip μ, regions, sleeping
-            foreach (var ob in env.Obstacles)
-            {
-                p.Scene.AddBody(SceneBody.StaticBox("obstacle", new Vec3(ob.SizeX, ob.SizeY, ob.Height), new Vec3(ob.X, ob.Y, ob.Height / 2), Quat.Identity));
-            }
-
+            p.BuildRoom(env);   // [oda-duvari] the walls round the floor and the obstacles on it (Sandbox/WorldPhysics.Room.cs)
             p.TellUnknownMaterials(world);   // [b41-montaj-eksiksiz] Sandbox/WorldPhysics.Inputs.cs
             p.ConfigureTerrain(world); // [terrain] sculpted ground, painted layers
             var shapes = SplitHollowAhead(world, geometry);   // [kapali-ag]

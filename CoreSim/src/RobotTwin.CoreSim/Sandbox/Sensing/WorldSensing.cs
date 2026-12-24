@@ -430,9 +430,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private (double Distance, double Reflectance) RoomAndFloor(Vec3 origin, Vec3 dir, double max, double best, double refl)
         {
             var env = _world.Environment;
-            if (env.HasWalls)
+            if (_physics == null && env.HasWalls)   // [oda-duvari] with a physics they are among its bodies
             {
-                foreach (var (min, mx) in RoomWalls(env))
+                foreach (var (min, mx) in WorldPhysics.RoomWalls(env))
                 {
                     double t = RayBox(origin, dir, min, mx);
                     if (t >= 0 && t < best && t <= max)
@@ -455,20 +455,6 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             return (best, refl);
-        }
-
-        /// <summary>
-        /// The room's walls (when it has them): four boxes 2 cm thick round its floor, as high as
-        /// <see cref="WorldSpec.WallHeight"/> — the walls the robot collides with (World3D), so a beam over them goes on.
-        /// </summary>
-        internal static (Vec3 Min, Vec3 Max)[] RoomWalls(WorldSpec env)
-        {
-            double w = env.Width / 2, d = env.Depth / 2, h = Math.Max(0.01, env.WallHeight);
-            return new[]
-            {
-                (new Vec3(-w - 0.02, -d - 0.02, 0), new Vec3(w + 0.02, -d, h)), (new Vec3(-w - 0.02, d, 0), new Vec3(w + 0.02, d + 0.02, h)),
-                (new Vec3(-w - 0.02, -d, 0), new Vec3(-w, d, h)), (new Vec3(w, -d, 0), new Vec3(w + 0.02, d, h))
-            };
         }
 
         /// <summary>Where a ray enters a box (its distance), or −1 when it misses.</summary>

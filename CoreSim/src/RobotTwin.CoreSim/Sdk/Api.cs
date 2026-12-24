@@ -186,12 +186,12 @@ namespace RobotTwin.CoreSim.Sdk
     /// <summary>A rigid body of the world. Forces you apply act for the current step only.</summary>
     public interface ISimBody
     {
-        /// <summary>World object id ("O3"), or "O3:horn" for a moving port, or "obstacle".</summary>
+        /// <summary>World object id ("O3"), or "O3:horn" for a moving port, or "obstacle", or "wall" (the room's).</summary>
         string Id { get; }
 
         string Name { get; }
 
-        /// <summary>The world object this body belongs to (null for obstacles).</summary>
+        /// <summary>The world object this body belongs to (null for obstacles and the room's walls).</summary>
         WorldObject? Object { get; }
 
         bool IsStatic { get; }

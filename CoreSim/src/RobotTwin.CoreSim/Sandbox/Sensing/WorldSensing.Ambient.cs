@@ -484,9 +484,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 s = new Surface { Hit = true, Distance = cloth.Distance, Point = cloth.Point, Normal = cloth.Normal, Reflectance = MechatronicSystem.Reflectance(cloth.Material ?? string.Empty), ObjectId = sheet.Id };
 
             var env = _world.Environment;
-            if (env.HasWalls)
+            if (_physics == null && env.HasWalls)
             {
-                foreach (var (min, mx) in RoomWalls(env))
+                foreach (var (min, mx) in WorldPhysics.RoomWalls(env))
                 {
                     double t = RayBox(origin, dir, min, mx);
                     if (t >= 0 && t < s.Distance && t <= max)

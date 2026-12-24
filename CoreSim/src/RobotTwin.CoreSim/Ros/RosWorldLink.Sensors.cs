@@ -178,21 +178,12 @@ namespace RobotTwin.CoreSim.Ros
             };
         }
 
-        /// <summary>The nearest surface along a ray: the bodies (but the robot's own), the ground and the room's walls.</summary>
+        /// <summary>The nearest surface along a ray: the bodies but the robot's own (the room's walls among them) and the ground.</summary>
         private double Cast(Vec3 origin, Vec3 dir, double max, Func<SceneBody, bool> filter)
         {
             double best = double.PositiveInfinity;
             if (_physics.Scene.Raycast(origin, dir, max, out var hit, filter, true)) best = hit.Distance;
             if (_physics.ClothAlong(origin, dir, Math.Min(best, max), out var cloth, out _)) best = cloth.Distance;
-            if (_room is { HasWalls: true } room)   // [robot-algilayici] an endless floor has none round it
-            {
-                foreach (var (lo, hi) in WorldSensing.RoomWalls(room))
-                {
-                    double t = WorldSensing.RayBox(origin, dir, lo, hi);
-                    if (t >= 0 && t < best && t <= max) best = t;
-                }
-            }
-
             return best;
         }
 

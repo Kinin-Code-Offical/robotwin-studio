@@ -118,7 +118,7 @@ At a steady speed the camera has no lag, and knocks and rattle do not shake the 
 
 The ground's grid runs to the horizon; farther away the fine lines fade and those ten times as far apart remain. The **Environment › Ground** row of the scene tree opens its settings:
 
-- **Limited:** ground with a width and a depth. Its material, and what the sensors see of it, end at its edge; walls can stand round it.
+- **Limited:** ground with a width and a depth. Its material, and what the sensors see of it, end at its edge; walls can stand round it. The walls are part of the world: what runs into them stops, liquids stay behind them, and cameras and distance sensors see them.
 - **Endless:** ground everywhere, for vehicles that go far; it has no walls.
 - **Material:** grid, concrete, asphalt, wood, tile, carpet, grass, sand, ice, steel or rubber. It also decides how parts slide on it.
 

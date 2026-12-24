@@ -118,7 +118,7 @@ Kamera sabit hızda geride kalmaz; çarpma ve titreşim görüntüyü sarsmaz. D
 
 Zemin karoları ufka kadar uzar; uzaklaştıkça ince çizgiler söner, on katı aralıklı olanlar kalır. Sahne ağacında **Ortam › Zemin** satırı ayarlarını açar:
 
-- **Sınırlı:** genişliği ve derinliği olan bir taban. Malzemesi ve algılayıcıların gördüğü zemin kenarında biter; çevresine duvar konabilir.
+- **Sınırlı:** genişliği ve derinliği olan bir taban. Malzemesi ve algılayıcıların gördüğü zemin kenarında biter; çevresine duvar konabilir. Duvarlar dünyanın parçasıdır: çarpan durur, sıvı arkalarında kalır, kamera ve uzaklık algılayıcıları görür.
 - **Sonsuz:** her yerde zemin. Uzağa giden araçlar için; duvarı yoktur.
 - **Malzeme:** ızgara, beton, asfalt, ahşap, fayans, halı, çim, kum, buz, çelik ya da kauçuk. Parçaların zeminde nasıl kaydığını da belirler.
 

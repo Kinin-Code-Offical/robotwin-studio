@@ -11,6 +11,7 @@
      "tab", "menu" … in the English guide) is a text the app shows too.
   7. Pictures and links: every picture and every link to a file of the repository finds one (a guide went out with a picture
      that had not been taken yet).
+  8. The changelog: the newest release's part is what its tag holds (a rebase over a release sets a new line down in it).
   The app's texts are its string literals and XAML values, comments left out (a name kept only in a comment, such as the
   old "Özellik ekle", is not on screen), and for the English guide the language pack's translations of those texts.
 
@@ -21,6 +22,7 @@ Exit code 1 with --check when anything is off (CI). Intentional exceptions are l
 import json
 import pathlib
 import re
+import subprocess
 import sys
 import urllib.parse
 
@@ -170,6 +172,34 @@ def roadmap_problems():
     return out
 
 
+def changelog_problems():
+    """
+    [surum-bolumu] The newest release's part of the changelog is what its tag holds. A rebase over a release sets a new line down under
+    the same heading of the released part, and nothing complains. Without the tag here (a shallow clone, a release
+    not tagged yet) there is nothing to compare.
+    """
+    def part(text, version):
+        lines = text.replace("\r\n", "\n").split("\n")
+        begin = next((i for i, l in enumerate(lines) if l.startswith(f"## [{version}]")), None)
+        if begin is None:
+            return []
+        end = next((i for i in range(begin + 1, len(lines)) if lines[i].startswith("## [")), len(lines))
+        return [(i + 1, l) for i, l in enumerate(lines) if begin <= i < end and l.strip()]
+
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    newest = re.search(r"^## \[(\d[^\]]*)\]", text, re.M)
+    if not newest:
+        return []
+    version = newest.group(1)
+    tagged = subprocess.run(["git", "show", f"v{version}:CHANGELOG.md"], cwd=ROOT, capture_output=True)
+    if tagged.returncode:
+        return []
+    now, then = part(text, version), part(tagged.stdout.decode("utf-8"), version)
+    had, has = {l for _, l in then}, {l for _, l in now}
+    return ([f"CHANGELOG.md:{no}: not in {version} as it was released, belongs under [Unreleased]: {l[:80]}" for no, l in now if l not in had]
+            + [f"CHANGELOG.md: gone from {version} as it was released: {l[:80]}" for _, l in then if l not in has])
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
     check = "--check" in sys.argv[1:]
@@ -248,6 +278,7 @@ def main():
                             problems.append(f"{rel}:{no}: menu step '{step}' is not a text the app shows")
 
     problems.extend(roadmap_problems())
+    problems.extend(changelog_problems())
 
     # [b18-kilavuz-goruntu] the guide's pictures nobody looked at since the last release (doc_images.py); told, not a fault
     pictures = ROOT / "docs" / "images"

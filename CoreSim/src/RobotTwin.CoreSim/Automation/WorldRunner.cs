@@ -1299,7 +1299,7 @@ namespace RobotTwin.CoreSim.Automation
             if (body == null) return (0.55, 0.55, 0.57);
             if (body.Tag is SpawnedPart) return Cardboard;
             var o = body.Tag as WorldObject ?? World.Find(body.Id.Split(':')[0]);
-            if (o == null) return body.Id == "obstacle" ? (0.62, 0.36, 0.25) : (0.6, 0.6, 0.62);
+            if (o == null) return body.Id == "obstacle" ? (0.62, 0.36, 0.25) : body.Id == WorldPhysics.WallId ? (0.30, 0.31, 0.33) : (0.6, 0.6, 0.62);
             return ColorOfObject(o);
         }
 
