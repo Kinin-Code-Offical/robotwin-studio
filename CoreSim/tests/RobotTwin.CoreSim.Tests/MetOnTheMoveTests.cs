@@ -117,11 +117,48 @@ namespace RobotTwin.CoreSim.Tests
 
             double left = s.Bodies.Sum(b => b.IsStatic ? 0 : b.KineticEnergy);
             _out.WriteLine($"{thick * 1e3} mm thick, {speed} m/s, {between * 1e3} mm between them: {deepest * 1e3:F3} mm into each other at the most, solved again {s.FarMeetings} times, {left / energy:P1} of the energy left");
-            // [darbe-yayi] (the plate at the wall already rests on a spring there, and gives under the blow of the one behind it: 1.04 mm at 40 m/s)
-            Assert.True(deepest < 0.06 * thick, $"{deepest * 1e3:F3} mm into each other");
+            Assert.True(deepest < 0.02 * thick, $"{deepest * 1e3:F3} mm into each other");   // ([darbe-yayi] the plate at the wall rests on a spring there: 1.04 mm, 5 %)
             Vec3 given = s.MomentumFrom(MomentumSource.Ground), got = s.BodiesMomentum().Linear - began;
             Assert.True((given - got).Length < 1e-9 * began.Length, $"the wall gave {given.X:F6} N·s by its book, and they have {got.X:F6}");   // (a solve that comes again is in no book)
             Assert.InRange(left / energy, 0.35, 0.6);   // (in steps of 5 µs 51 % of it, however far apart they fly)
+        }
+
+        /// <summary>
+        /// [darbe-yayi] What rests on the floor is struck from above by its like. A contact at rest is a spring, and let a thirtieth of the blow's speed
+        /// through in the substep it came: 0.6 mm at 40 m/s, where the same part a hair above the floor would have gone in by nothing.
+        /// </summary>
+        [Theory]
+        [InlineData("box")]
+        [InlineData("ball")]
+        [InlineData("hinged")]
+        [InlineData("welded")]
+        public void WhatRestsIsStruckAndDoesNotGoIntoTheFloor(string what)
+        {
+            foreach (double speed in new[] { 1.0, 5, 15, 40 })
+            {
+                var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false };
+                SceneBody Part(string id, double z) => s.AddBody(what == "ball" ? SceneBody.Sphere(id, 0.02, 0.26, new Vec3(0, 0, z), "steel") : SceneBody.Box(id, new Vec3(0.05, 0.05, 0.04), 0.78, new Vec3(0, 0, z), "steel"));
+                var rests = Part("rests", 0.02);
+                if (what is "hinged" or "welded")
+                {
+                    var beside = s.AddBody(SceneBody.Box("beside", new Vec3(0.05, 0.05, 0.04), 0.78, new Vec3(0.06, 0, 0.02), "steel"));
+                    s.AddJoint(what == "hinged" ? JointKind.Hinge : JointKind.Fixed, rests, beside, new Vec3(0.03, 0, 0.02), Vec3.UnitY, "j").Weld = what == "welded";
+                }
+
+                for (int i = 0; i < 100; i++) s.Step(1e-3);
+                var comes = Part("comes", 0.0601 + 1e-3);
+                comes.Velocity = new Vec3(0, 0, -speed);
+                double deepest = 0;
+                for (int i = 0; i < 10; i++)
+                {
+                    s.Step(5e-4);
+                    deepest = Math.Max(deepest, 0.02 - rests.Position.Z);
+                }
+
+                _out.WriteLine($"{what}, {speed} m/s: {deepest * 1e6:F1} µm into the floor");
+                // (a pair struck beside its middle: three faces solved in turn, which leave a hundredth of the way it came in a substep)
+                Assert.True(deepest < 2e-5 + (what == "welded" ? 0.01 * speed * 5e-4 : 0), $"{what}, {speed} m/s: {deepest * 1e6:F1} µm into the floor");
+            }
         }
     }
 }

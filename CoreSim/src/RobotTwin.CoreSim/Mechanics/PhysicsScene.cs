@@ -2953,6 +2953,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     lambda = -(vn + bias + softer * c.Pn) / (1 / c.MassN + softer);
                 }
 
+                // [darbe-yayi] under a blow the spring lets it in no faster than this, and it is held rigidly from there
+                if (isc > 0 && HoldsBlows(in c)) lambda = Math.Max(lambda, -c.MassN * (vn + SpringGives));
                 double pn = Math.Max(c.Pn + lambda, 0);
                 lambda = pn - c.Pn;
                 c.Pn = pn;

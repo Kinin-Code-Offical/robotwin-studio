@@ -287,7 +287,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Solves a patch's normal impulses together for one pass (see the class remarks), points that would pull letting go
         /// (the active set); false only when its system cannot be read.
         /// </summary>
-        private bool SolvePatchNormals(int t, int n, int[]? index, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax)
+        private bool SolvePatchNormals(int t, int n, int[]? index, bool useBias, double biasRate, double massScale, double impulseScale, double invH, bool relax, bool struck = false)
         {
             int Idx(int q) => index == null ? t + q : index[t + q];
             var w = Work;
@@ -321,6 +321,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // the others closed rigidly, and it tipped
             bool gap = mean > (useBias ? Touching : 0), soft = !gap && useBias && mean < Touching - LinearSlop;
             if (soft && _contacts[Idx(0)].Firm) (biasRate, massScale, impulseScale) = _firm;   // [esnek-temas]
+            soft &= !struck;
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
@@ -333,7 +334,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     isc = impulseScale;
                 }
 
-                w.Rhs[q] = -(RelativeVelocity(c).Dot(c.N) + bias);
+                double vn = RelativeVelocity(c).Dot(c.N);
+                if (struck) bias = Math.Min(SpringGives, -vn);   // [darbe-yayi] (a corner that comes in slower goes on as its spring lets it)
+                w.Rhs[q] = -(vn + bias);
                 w.Ms[q] = ms;
                 w.Isc[q] = isc;
             }
@@ -379,6 +382,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (c.Pn > c.MaxPn) c.MaxPn = c.Pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
             }
+
+            if (soft && HoldsBlows(in _contacts[Idx(0)]))
+                for (int q = 0; q < n; q++)
+                {
+                    // [darbe-yayi] a blow its springs would let in is held rigidly from the speed they may let in
+                    ref var c = ref _contacts[Idx(q)];
+                    if (!(RelativeVelocity(c).Dot(c.N) < -SpringGives * (1 + 1e-9))) continue;
+                    SolvePatchNormals(t, n, index, useBias, biasRate, massScale, impulseScale, invH, relax, true);
+                    break;
+                }
 
             return true;
         }

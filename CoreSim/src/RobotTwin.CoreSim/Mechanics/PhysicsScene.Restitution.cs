@@ -25,6 +25,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A contact closing faster than this (m/s) is a blow.</summary>
         private const double BlowSpeed = 0.01;
 
+        /// <summary>
+        /// [darbe-yayi] The fastest (m/s) a contact's spring lets a part in. A load of <see cref="HeavyLoad"/> times its weight goes in at 7 mm/s; what comes faster
+        /// is a blow, of which the springs let through a thirtieth: a plate resting on a wall and struck from behind at 40 m/s went 1 mm into it.
+        /// </summary>
+        private double SpringGives => BlowSpeed * _clock;
+
+        /// <summary>
+        /// Whether a contact is held against a blow its spring would let in: a flexible sheet's is rigid as it is, and parts built into each other
+        /// (<see cref="BuiltIn"/>) part gently: a shaft drawn half a millimetre into its coupling's bore was pushed out with 1.2 kN, not 0.4.
+        /// </summary>
+        private static bool HoldsBlows(in Contact c) => !c.Firm && !(c.Began > BuiltIn);
+
         /// <summary>Most rounds over a struck island, and how little (a share of the blow's speed) a round changes when it has settled.</summary>
         private const int MostBlowRounds = 60;
 

@@ -354,6 +354,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     bool loaded = n > 0 && SolveLoads(ch, n, w, relax);
+                    while (n > 0 && useBias && HoldBlows(ch, n)) loaded |= SolveLoads(ch, n, w, relax);   // [darbe-yayi]
                     double aside = n > 0 ? SlipsAside(ch) : 0;   // [yon-ici]
                     for (int more = 0; more < MostTurns && aside > TurnsMet; more++)
                     {
@@ -552,6 +553,27 @@ namespace RobotTwin.CoreSim.Mechanics
                 ch.TouchSofter[t] = isc > 0 ? isc / (ms * SoftMass(ch, t, in c)) : 0;
                 ch.TouchAim[2 * t] = bias;
             }
+        }
+
+        /// <summary>
+        /// [darbe-yayi] Of a chain's contacts, those whose spring would let a part in faster than <see cref="SpringGives"/> with what it carries now: a blow.
+        /// They are held rigidly from that speed on. Whether there were any.
+        /// </summary>
+        private bool HoldBlows(JointChain ch, int n)
+        {
+            bool any = false;
+            for (int t = 0; t < n; t++)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                double softer = ch.TouchSofter[t];
+                if (!(softer > 0) || !HoldsBlows(in c) || !(softer * c.Pn + ch.TouchAim[2 * t] > SpringGives * (1 + 1e-9))) continue;
+                any = true;
+                ch.TouchSofter[t] = 0;
+                ch.TouchAim[2 * t] = SpringGives;
+                (ch.TouchBias[3 * t], ch.TouchBias[3 * t + 1], ch.TouchBias[3 * t + 2]) = (SpringGives + ch.TouchAim[2 * t + 1], 1, 0);
+            }
+
+            return any;
         }
 
         /// <summary>
