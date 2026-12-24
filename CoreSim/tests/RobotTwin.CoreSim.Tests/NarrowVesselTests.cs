@@ -28,6 +28,69 @@ namespace RobotTwin.CoreSim.Tests
 
         private static WorldPhysics Build(WorldDocument w) => WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
 
+        /// <summary>A glass of water in a room of 20 °C, standing on the ground: its bore's radius, its height and its water's depth (m).</summary>
+        private static WorldDocument GlassOfWater(double bore, double high, double deep)
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var glass = w.AddBody("cylinder", 2 * bore + 0.004, 2 * bore + 0.004, high, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            glass.Parameters["tube.wall"] = "0.002";
+            glass.Parameters["tube.bottom"] = "0.005";
+            var water = w.AddBody("cylinder", 2 * bore - 0.001, 2 * bore - 0.001, deep, new WorldPose { Z = 0.0055 }, "PLA");
+            water.Parameters["liquid"] = "water";
+            water.Parameters["liquid.spacing"] = "0.0035";
+            return w;
+        }
+
+        /// <summary>
+        /// [ici-kapak-degil] A steel cube let go in a glass over its water falls into it as it falls anywhere, and lies on the bottom. It was taken for
+        /// the glass's lid, shutting in the air under it: cubes stood over the water for half a second, one was thrown 13 cm up.
+        /// </summary>
+        [Theory]
+        [InlineData(0.016, 0.031, 0.019)]
+        [InlineData(0.020, 0.042, 0.044)]
+        [InlineData(0.034, 0.041, 0.021)]
+        public void WhatFallsIntoAGlassOfWaterIsNoLidOfIt(double side, double bore, double deep)
+        {
+            var w = GlassOfWater(bore, 0.09, deep);
+            double from = Math.Max(0.0675, 0.0055 + deep + 0.02), surface = 0.0055 + deep;
+            w.AddBody("box", side, side, side, new WorldPose { Z = from }, "steel").MassKg = 7850 * side * side * side;
+            var p = Build(w);
+            var cube = p.Scene.Bodies.Single(b => !b.IsStatic);
+            int wet = 0;
+            double highest = 0;
+            for (int i = 1; i <= 500; i++)
+            {
+                p.Advance(1e-3, null);
+                if (wet == 0 && cube.Position.Z - side / 2 < surface) wet = i;
+                if (wet > 0) highest = Math.Max(highest, cube.Position.Z - side / 2);
+            }
+
+            double due = 1e3 * Math.Sqrt(2 * (from - surface) / 9.81);
+            _out.WriteLine($"at the water after {wet} ms (falling freely {due:F0}), no higher than {highest * 1e3:F1} mm since; it lies at {(cube.Position.Z - side / 2) * 1e3:F1} mm");
+            Assert.InRange(wet, due - 2, due + 4);
+            Assert.InRange(highest, 0, surface);
+            Assert.InRange(cube.Position.Z - side / 2, 0.0045, 0.006);
+        }
+
+        /// <summary>[ici-kapak-degil] What hangs in a covered glass is not its cover: the lid over it is, and the air up to the lid is shut in.</summary>
+        [Fact]
+        public void ALidCoversAGlassWithSomethingHangingInIt()
+        {
+            var w = GlassOfWater(0.03, 0.09, 0.02);
+            var hung = w.AddBody("box", 0.012, 0.012, 0.012, new WorldPose { Z = 0.045 }, "steel");
+            var lid = w.AddBody("box", 0.08, 0.08, 0.004, new WorldPose { Z = 0.09 }, "steel");
+            hung.IsStatic = lid.IsStatic = true;
+            var p = Build(w);
+            for (int i = 0; i < 200; i++) p.Advance(1e-3, null);
+            var air = p.HeadspaceOf(p.Liquids.Single())!;
+            _out.WriteLine($"covered at {air.Top * 1e3:F1} mm, {air.Radius * 1e3:F1} mm wide, vented: {air.Vented}");
+            Assert.InRange(air.Top, 0.0899, 0.0901);
+            Assert.InRange(air.Radius, 0.029, 0.031);
+            Assert.False(air.Vented);
+        }
+
         /// <summary>
         /// A press of two legs, 7 to 12 particles wide, joined under the wall between them: let go from the same height, the small leg's piston rises over
         /// the big one's by what the big one weighs more on its area. They come to it within a particle's spacing (±3 mm in 16 presses);

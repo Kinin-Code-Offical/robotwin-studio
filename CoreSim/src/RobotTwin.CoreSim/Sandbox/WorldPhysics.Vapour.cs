@@ -201,7 +201,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [vapour] The air closed in over a liquid: its container's walls all round it and something over it (a lid, a cap).
         /// Found by rays from its surface: one up to the cover (half a metre at most), eight across at half that height to the
         /// walls; open on any side, or with nothing over it, it has none and evaporates into the room. Its volume is the
-        /// walls' area there (64 rays) times the height to the cover.
+        /// walls' area there (64 rays) times the height to the cover. What is in the vessel with a way up beside it (a stone
+        /// falling in, a spoon) covers nothing: the way up goes on past it.
         /// </summary>
         public sealed class Headspace
         {
@@ -218,6 +219,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public SceneBody? Cover { get; internal set; }
 
             public SceneBody? Vessel { get; internal set; }
+
+            /// <summary>[ici-kapak-degil] What stands or falls over the liquid within the vessel, under the cover, with a way up beside it.</summary>
+            internal List<SceneBody>? Within { get; set; }
+
+            /// <summary>Whether a ray through its gas stops at a body: all but what is within it.</summary>
+            internal bool Stops(SceneBody b) => Within == null || !Within.Contains(b);
 
             /// <summary>
             /// [e-buhar-basinc] Its gas's pressure (Pa): the air shut in when the cover came down, at its temperature and
@@ -264,14 +271,22 @@ namespace RobotTwin.CoreSim.Sandbox
 
             if (n == 0) return null;
             var start = new Vec3(sx / n, sy / n, top + l.Body.Radius + 1e-4);
-            if (!Scene.Raycast(start, Vec3.UnitZ, 0.5, out var up, ground: false) || up.Body == null) return null;
             double reach = 3 * Math.Sqrt(Math.Max(l.Surface, l.Body.Spacing * l.Body.Spacing) / Math.PI) + 0.05;
+            var hs = new Headspace();
+            SceneRayHit up;
+            while (true)
+            {
+                if (!Scene.Raycast(start, Vec3.UnitZ, 0.5, out up, hs.Stops, ground: false) || up.Body == null) return null;
+                if (!PassedBy(hs, up.Body, start + Vec3.UnitZ * up.Distance, reach)) break;
+                (hs.Within ??= new List<SceneBody>()).Add(up.Body);
+            }
+
             var middle = start + Vec3.UnitZ * (up.Distance / 2);
             SceneBody? vessel = null;
             for (int k = 0; k < 8; k++)
             {
                 double a = k * Math.PI / 4;
-                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
+                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, hs.Stops, ground: false) || side.Body == null) return null;
                 vessel ??= side.Body;
             }
 
@@ -281,7 +296,7 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int k = 0; k < round; k++)
             {
                 double a = k * 2 * Math.PI / round;
-                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, ground: false) || side.Body == null) return null;
+                if (!Scene.Raycast(middle, new Vec3(Math.Cos(a), Math.Sin(a), 0), reach, out var side, hs.Stops, ground: false) || side.Body == null) return null;
                 squares += side.Distance * side.Distance / round;
             }
 
@@ -298,11 +313,34 @@ namespace RobotTwin.CoreSim.Sandbox
 
             foreach (double z in _levels.Values) level += z / _levels.Count;
             level += l.Body.Spacing / 2;
-            return new Headspace
+            (hs.Centre, hs.Radius, hs.Bottom, hs.Top) = (start, Math.Sqrt(squares), Math.Min(level, start.Z + up.Distance), start.Z + up.Distance);
+            (hs.Cover, hs.Vessel, hs.Pressure, hs.AirPressure) = (up.Body, vessel, _pressure, _pressure);
+            return hs;
+        }
+
+        /// <summary>
+        /// [ici-kapak-degil] Whether the gas has a way up beside a body over the liquid: in a quarter of the directions or more the vessel's wall
+        /// goes on beside it with over 4 mm between them, and straight up along that wall it is not there. Every body over the middle of the
+        /// liquid was taken for its lid: a cube let go over a glass of water came down on the air under it as on a sealed cushion, stood
+        /// there or was thrown out of the glass.
+        /// </summary>
+        private bool PassedBy(Headspace hs, SceneBody body, Vec3 under, double reach)
+        {
+            if (body.EffectiveShape is not { HasSolid: true } shape) return false;
+            const int rays = 16;
+            int past = 0;
+            var from = under - Vec3.UnitZ * LidSeat;
+            for (int k = 0; k < rays; k++)
             {
-                Centre = start, Radius = Math.Sqrt(squares), Bottom = Math.Min(level, start.Z + up.Distance), Top = start.Z + up.Distance,
-                Cover = up.Body, Vessel = vessel, Pressure = _pressure, AirPressure = _pressure,
-            };
+                double a = k * 2 * Math.PI / rays;
+                var across = new Vec3(Math.Cos(a), Math.Sin(a), 0);
+                if (!Scene.Raycast(from, across, reach, out var side, b => b != body && hs.Stops(b), ground: false) || side.Body == null) continue;   // over the rim: the gap under a lid
+                var by = side.Point - across * Math.Min(1e-3, side.Distance / 2);
+                if (body.SignedDistanceSolid(shape, body.Orientation.InverseRotate(by - body.Position), 4e-3, out double room, out _) && room <= 4e-3) continue;
+                if (!Scene.Raycast(by, Vec3.UnitZ, 0.5, out var over, hs.Stops, ground: false) || over.Body != body) past++;
+            }
+
+            return past >= rays / 4;
         }
 
         /// <summary>[e-buhar-basinc] How far its cover may lift off where it came down before the gas goes out round it (m).</summary>
@@ -420,7 +458,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 double a = (k + 0.5) * 2 * Math.PI / rays;
                 var across = new Vec3(Math.Cos(a), Math.Sin(a), 0);
-                if (!Scene.Raycast(from, across, reach, out var side, ground: false) || side.Body == null || ReferenceEquals(side.Body, hs.Cover)) return false;
+                if (!Scene.Raycast(from, across, reach, out var side, hs.Stops, ground: false) || side.Body == null || ReferenceEquals(side.Body, hs.Cover)) return false;
                 if (hs.Cover is not { } cover || shape is not { HasSolid: true } || side.Body.EffectiveShape is not { HasSolid: true } walls) continue;
                 // how wide the room between them is at a height over the cover's underside; none where the wall has ended (the rim), or the cover has (its top, a neck)
                 bool Between(double z, out double room)

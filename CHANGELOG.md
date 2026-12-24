@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What falls into a glass of water falls into it.** A body over the water inside a vessel was taken for the vessel's lid, shutting in the air under it: a steel cube let go in a glass stood over the water for up to half a second or was thrown out, with a hot one's steam at hundreds of metres a second. A body with a way up beside it covers nothing now; cubes reach the water in the time of their free fall. Test: `NarrowVesselTests` [ici-kapak-degil]
 - **What condenses on dew stays what it is.** Steam meeting a part that had already gathered another liquid's drops was taken for that liquid: ethanol condensing on a lid wet with the room's dew was counted, dried and dripped as water, 1.8 mg of it in 2 s in the test. Each liquid's drops are kept apart now. Test: `VapourTests` [iki-yogusma]
 - **Steel keeps its heat through its Curie peak.** The specific heat of steel rises elevenfold at 735 °C; a part cooling fast past the corners of that peak had up to 1.5 J unaccounted for in its heat books. A heat step now ends exactly where the curve holds what the step gave. Test: `MaterialTemperatureTests` [isi-kosesi]
 - A fixed course piece (a wall, stairs, a ramp, a tree) has a pose in the API: `object.get_pose` said it had no body, and a sensor could not be put on it.
