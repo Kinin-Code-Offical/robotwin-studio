@@ -581,7 +581,7 @@ ve montajın hesapları (`assembly.fit`, `assembly.tolerance`, `assembly.bolt`, 
 | `model.get` | – | `title`, `parameters?`, `objects` [{`id`, `name`, `kind`, `template?`, `params`, `formulas?`, `features?`, `position`, `rotation`, `scale`, `size` (mm), `volume_mm3`}], `size` |
 | `model.save` | `path` (.rwmodel) | yol: Parça sayfası açar |
 | `model.export` | `path` (.stl, .obj, .ply, .step, .stp), `objects?` [] | `{path, triangles}`: yazıcı ya da dünya için mm cinsinden ağ (`add_body` ağ dosyası alır); STEP'te `{path, solids, faces, curved, open}`: düz yüzleri bütün, silindiri, konisi, küresi ve yuvarlatılmış kenarı gerçek yüzey olan katılar, her işletim sisteminde |
-| `model.import` | `path` (.stl, .obj, .ply, .dae; Windows'ta .step, .stp, .iges, .igs, .brep), `name?`, `at?`, `units?` (mm, cm, m, inch; söylenmezse STL mm, OBJ ve PLY m), `deflection_mm?` (CAD dosyasının inceliği) | `{id, faces, closed, size, volume_mm3, repaired}`: dosya taslağın bir nesnesi olur |
+| `model.import` | `path` (.stl, .obj, .ply, .dae; Windows'ta .step, .stp, .iges, .igs, .brep), `name?`, `at?`, `units?` (mm, cm, m, inch; söylenmezse OBJ ve PLY dosyasının içinde yazan birim, `model.export` böyle yazar; o da yoksa STL mm, OBJ ve PLY m), `deflection_mm?` (CAD dosyasının inceliği) | `{id, faces, closed, size, volume_mm3, repaired}`: dosya taslağın bir nesnesi olur |
 | `assembly.open` | – | taslağın montajı (Montaj'ı ya da boş bir montaj) oturumun dünyası olarak (`world.describe` gibi): `world.edit` ile kurulur |
 | `assembly.save` | – | `{objects, joints}`: dünyanın şimdiki hâli taslağa Montaj'ı olarak geri konur; `circuit.save` onu .rwproj'a yazar |
 

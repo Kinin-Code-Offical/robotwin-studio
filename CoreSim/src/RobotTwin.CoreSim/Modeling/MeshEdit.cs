@@ -500,7 +500,8 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>
         /// Makes face orientation consistent across every connected part and points it outwards
-        /// (positive volume). Returns the number of faces flipped.
+        /// (positive volume); [ic-bosluk] a closed shell inside another keeps the side it had to it, so a hollow stays a
+        /// hollow. Returns the number of faces flipped.
         /// </summary>
         public static int RecalculateNormals(PolyMesh m)
         {
@@ -508,12 +509,14 @@ namespace RobotTwin.CoreSim.Modeling
             var edgeFaces = m.EdgeFaces();
             var flip = new bool[fc];
             var visited = new bool[fc];
+            var shells = new List<Shell>();
             int flipped = 0;
             for (int seed = 0; seed < fc; seed++)
             {
                 if (visited[seed]) continue;
                 var component = new List<int>();
                 var queue = new Queue<int>();
+                bool closed = true;
                 queue.Enqueue(seed);
                 visited[seed] = true;
                 while (queue.Count > 0)
@@ -526,7 +529,12 @@ namespace RobotTwin.CoreSim.Modeling
                         int a = loop[k], b = loop[(k + 1) % loop.Length];
                         if (flip[f]) (a, b) = (b, a);
                         var nb = edgeFaces[PolyMesh.EdgeKey(a, b)];
-                        if (nb.Count != 2) continue;
+                        if (nb.Count != 2)
+                        {
+                            closed &= nb.Count > 2;
+                            continue;
+                        }
+
                         int g = nb[0] == f ? nb[1] : nb[0];
                         if (g == f || visited[g]) continue;
                         // g must traverse the edge b→a
@@ -558,10 +566,18 @@ namespace RobotTwin.CoreSim.Modeling
                     vol += n.Dot(m.FaceCenter(f) - c);
                 }
 
-                if (vol < 0)
-                {
-                    foreach (int f in component) flip[f] = !flip[f];
-                }
+                var box = Aabb.Empty;
+                foreach (int f in component)
+                    foreach (int v in m.Faces[f]) box = box.Union(new Aabb(m.Vertices[v], m.Vertices[v]));
+                shells.Add(new Shell { Faces = component, Closed = closed, Volume = vol, Outward = vol < 0 == component.Count(f => flip[f]) * 2 > component.Count, Box = box });
+            }
+
+            foreach (var shell in shells)
+            {
+                // outwards; inside another closed shell, on the side it has there in the file: a hollow, or a body in a body
+                bool outward = !shell.Closed || Around(m, flip, shell, shells) is not { } outer || shell.Outward == outer.Outward;
+                if (shell.Volume < 0 == outward)
+                    foreach (int f in shell.Faces) flip[f] = !flip[f];
             }
 
             for (int f = 0; f < fc; f++)
@@ -572,6 +588,49 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             return flipped;
+        }
+
+        private sealed class Shell
+        {
+            public List<int> Faces = new List<int>();
+            public bool Closed;
+            public double Volume;   // six times it, in the orientation the walk gave
+            public bool Outward;    // as most of its faces are given
+            public Aabb Box;
+        }
+
+        /// <summary>The outermost closed shell around this one, where the two may look different ways; null when there is none, or when it changes nothing.</summary>
+        private static Shell? Around(PolyMesh m, bool[] flip, Shell shell, List<Shell> shells)
+        {
+            var around = shells.Where(s => s != shell && s.Closed && Math.Abs(s.Volume) > Math.Abs(shell.Volume)
+                && s.Box.Min.X <= shell.Box.Min.X && s.Box.Min.Y <= shell.Box.Min.Y && s.Box.Min.Z <= shell.Box.Min.Z
+                && s.Box.Max.X >= shell.Box.Max.X && s.Box.Max.Y >= shell.Box.Max.Y && s.Box.Max.Z >= shell.Box.Max.Z).ToList();
+            if (shell.Outward && around.All(s => s.Outward)) return null;
+            int step = Math.Max(1, shell.Faces.Count / 5);
+            var points = Enumerable.Range(0, Math.Min(5, shell.Faces.Count)).Select(i => m.FaceCenter(shell.Faces[i * step])).ToList();
+            return around.OrderByDescending(s => Math.Abs(s.Volume)).FirstOrDefault(s => points.Count(p => Encloses(m, flip, s, p)) * 2 > points.Count);
+        }
+
+        /// <summary>Whether a closed shell goes round a point: the solid angle its faces take up from there, all of it or none.</summary>
+        private static bool Encloses(PolyMesh m, bool[] flip, Shell shell, Vec3 p)
+        {
+            double sum = 0;
+            foreach (int f in shell.Faces)
+            {
+                var loop = m.Faces[f];
+                Vec3 a = m.Vertices[loop[0]] - p;
+                double la = a.Length, part = 0;
+                for (int i = 1; i + 1 < loop.Length; i++)
+                {
+                    Vec3 b = m.Vertices[loop[i]] - p, c = m.Vertices[loop[i + 1]] - p;
+                    double lb = b.Length, lc = c.Length;
+                    part += 2 * Math.Atan2(a.Dot(b.Cross(c)), la * lb * lc + a.Dot(b) * lc + b.Dot(c) * la + c.Dot(a) * lb);
+                }
+
+                sum += flip[f] ? -part : part;
+            }
+
+            return Math.Abs(sum) > 2 * Math.PI;
         }
 
         private static bool HasDirected(int[] loop, int a, int b)

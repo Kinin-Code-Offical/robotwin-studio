@@ -84,10 +84,11 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else
                 {
-                    string ext = Path.GetExtension(path).ToLowerInvariant(), unit = (J.Str(p, "units") ?? (ext == ".stl" ? "mm" : "m")).Trim().ToLowerInvariant();
-                    double scale = unit switch { "mm" => 0.001, "cm" => 0.01, "m" => 1, "inch" or "in" => 0.0254, _ => throw ApiException.Missing("units", unit, new[] { "mm", "cm", "m", "inch" }) };
-                    mesh = ext is ".stl" or ".obj" or ".ply" ? MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter }) : PartModelFiles.LoadMesh(path);
-                    if (ext is ".stl" or ".obj" or ".ply" || J.Has(p, "units")) mesh.Scale(scale);
+                    // without a unit given, the one the file names (what model.export writes), else its format's own: mm for STL, m for OBJ and PLY
+                    string? unit = J.Str(p, "units")?.Trim().ToLowerInvariant();
+                    double scale = unit switch { null => 1, "mm" => 0.001, "cm" => 0.01, "m" => 1, "inch" or "in" => 0.0254, _ => throw ApiException.Missing("units", unit, new[] { "mm", "cm", "m", "inch" }) };
+                    mesh = unit != null && (Path.GetExtension(path).ToLowerInvariant() is ".stl" or ".obj" or ".ply") ? MeshModel.Load(path, new MeshLoadOptions { Units = MeshUnits.Meter }) : PartModelFiles.LoadMesh(path);
+                    if (unit != null) mesh.Scale(scale);
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException || ex is FormatException || ex is NotSupportedException || ex is IOException)
