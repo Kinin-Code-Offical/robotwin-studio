@@ -186,7 +186,7 @@ namespace RobotTwin.CoreSim.Design
                     var halves = new List<AveragedPwmDriver>();
                     foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ThermalResistance = 60, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot, ShutdownHysteresis = 45 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ResistanceTempCo = 0.0019, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot, ShutdownHysteresis = 45 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
                         halves.Add(d);
                         d.ControlNode = c.Pin(input);
                         d.PartnerNode = c.Pin(pair);
@@ -197,7 +197,8 @@ namespace RobotTwin.CoreSim.Design
                     }
 
                     var chip = halves.ToArray();
-                    foreach (var d in chip) d.Chip = chip;
+                    // [tek-yonga] its carrier's own test (Pololu 2130, still air): 1.2–1.3 A in each motor for as long as wanted, 1.5 A for about a minute
+                    AveragedPwmDriver.OnOneDie(chip, 88, 0.42);
                     chip[0].Bridge = chip[1].Bridge = new[] { chip[0], chip[1] };
                     chip[2].Bridge = chip[3].Bridge = new[] { chip[2], chip[3] };
                     c.Add(new Resistor(c.Sub("IQ"), vm, gnd, 10.0 / 1.6e-3));

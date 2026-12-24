@@ -177,6 +177,71 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(q.IsFailed);
         }
 
+        /// <summary>
+        /// [tek-yonga] A carrier's maker tried it (Pololu 2130, at room temperature in still air, fully on): 1.5 A in each of the two motors for about
+        /// a minute before the chip turned them off, 1.2 to 1.3 A for as long as they looked. The chip's four outputs warm one die for that.
+        /// </summary>
+        [Fact]
+        public void ACarrierCarriesWhatItsMakerMeasured()
+        {
+            double Seconds(double amperes, bool both, out double hottest)
+            {
+                double ohms = Vm / amperes - 1.2 * Rds;   // with the switches warm
+                var (sim, halves) = Chip((c, a1, a2, b1, b2) =>
+                {
+                    c.Add(new Resistor("RA", a1, a2, ohms) { PowerRating = 1000 });
+                    c.Add(new Resistor("RB", b1, b2, ohms) { PowerRating = 1000 });
+                }, both ? "3.3" : "0");
+                hottest = 0;
+                for (int k = 0; k < 18000; k++)
+                {
+                    sim.Step(0.05);
+                    Assert.Equal(halves[0].Thermal.TemperatureC, halves[3].Thermal.TemperatureC);
+                    hottest = Math.Max(hottest, halves[0].Thermal.TemperatureC);
+                    if (halves[0].InThermalShutdown) return sim.Time;
+                }
+
+                return double.PositiveInfinity;
+            }
+
+            double most = Seconds(1.5, true, out _), kept = Seconds(1.25, true, out double warm), one = Seconds(1.5, false, out double half);
+            _out.WriteLine($"1.5 A in each: off after {most:F0} s; 1.25 A in each: {warm:F0} °C after a quarter of an hour; 1.5 A in one: {half:F0} °C");
+            Assert.InRange(most, 45, 80);
+            Assert.True(double.IsInfinity(kept) && warm > 120, $"{kept} s, {warm:F0} °C");   // hot enough to burn a finger, says its maker
+            Assert.True(double.IsInfinity(one));
+            Assert.InRange((half - 25) / (warm - 25), 0.6, 0.72);   // half the outputs, (1.5 / 1.25)² the loss in each, cooler switches
+        }
+
+        /// <summary>[tek-yonga] Too hot, the whole chip waits until it has cooled by 45 K, as the DRV8833's sheet says, and tells of it once.</summary>
+        [Fact]
+        public void TheWholeChipWaitsUntilItHasCooled()
+        {
+            Resistor? other = null;
+            var (sim, halves) = Chip((c, a1, a2, b1, b2) =>
+            {
+                c.Add(new Resistor("RA", a1, a2, Vm / 2.6 - Rds) { PowerRating = 1000 });
+                other = c.Add(new Resistor("RB", b1, b2, 20) { PowerRating = 1000 });
+            }, "3.3");
+            int stops = 0;
+            double on = 0, off = 0;
+            bool was = false;
+            for (int k = 0; k < 60000 && stops < 3; k++)
+            {
+                sim.Step(5e-3);
+                bool now = halves[0].InThermalShutdown;
+                if (now && !was) (stops, off) = (stops + 1, halves[0].Thermal.TemperatureC);
+                if (!now && was) on = halves[0].Thermal.TemperatureC;
+                if (now && was) Assert.True(Math.Abs(other!.Current) < 1e-3, $"the other bridge gives {other.Current:F3} A");
+                was = now;
+            }
+
+            _out.WriteLine($"off at {off:F1} °C, on again at {on:F1} °C");
+            Assert.Equal(3, stops);
+            Assert.InRange(off, 159.9, 160.5);
+            Assert.InRange(on, 114, 115.1);
+            Assert.Equal(3, sim.Events.Count(e => e.Code == EventCodes.DriverThermalShutdown));
+        }
+
         [Fact]
         public void TheCheckSaysWhyTheMotorStands()
         {

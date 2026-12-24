@@ -34,6 +34,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double ThermalResistance { get; set; } = 80.0;
         public ThermalState Thermal { get; } = new ThermalState(80.0, 0.05);
 
+        /// <summary>[tek-yonga] How much the switch's resistance grows with its temperature (1/K from 25 °C). DRV8833: 0.0019 (its sheet's figure 4).</summary>
+        public double ResistanceTempCo { get; set; }
+
+        /// <summary>[tek-yonga] The switch's resistance at its temperature now (Ω).</summary>
+        public double HotResistance => Resistance * _rise;
+
+        private double _rise = 1.0;   // taken over in steps of a thousandth: the circuit's system stays as it is while the chip warms by a kelvin or two
+
         public double Duty
         {
             get => _duty;
@@ -134,7 +142,37 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public AveragedPwmDriver[] Bridge { get; set; } = Array.Empty<AveragedPwmDriver>();
 
         /// <summary>[surucu-koruma] The outputs of its chip, itself among them: one die, so one that is too hot stops them all.</summary>
-        public AveragedPwmDriver[] Chip { get; set; } = Array.Empty<AveragedPwmDriver>();
+        public AveragedPwmDriver[] Chip { get; private set; } = Array.Empty<AveragedPwmDriver>();
+
+        /// <summary>
+        /// [tek-yonga] Makes the outputs one chip, given in the order they stand in the circuit: what all of them lose warms the one die, whose
+        /// temperature each of them has. The last keeps it, as the others' losses in a step are known once it has its turn.
+        /// </summary>
+        public static void OnOneDie(AveragedPwmDriver[] outputs, double thermalResistance, double heatCapacity)
+        {
+            var die = outputs[outputs.Length - 1];
+            foreach (var d in outputs)
+            {
+                d.Chip = outputs;
+                d.ThermalResistance = thermalResistance;
+                (d.Thermal.ThermalResistance, d.Thermal.ThermalCapacitance) = (thermalResistance, d == die ? heatCapacity : 0.0);
+                if (d == die) continue;
+                d.Thermal.Driven = true;
+                d.Thermal.Follow(() => die.Thermal.TemperatureC);
+            }
+        }
+
+        /// <summary>[tek-yonga] What warms its die (W): its own loss, or all its chip's.</summary>
+        private double DiePower
+        {
+            get
+            {
+                if (Chip.Length == 0) return Power;
+                double p = 0.0;
+                foreach (var d in Chip) p += d.Power;
+                return p;
+            }
+        }
 
         private enum Gate
         {
@@ -207,7 +245,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     return OverCurrentTrip > 0.0 && Conduction > 1e-9 && Math.Abs(i) > Most * (1 + 1e-9) ? (Gate.Limited, Math.Sign(i)) : (_gate, _way);
                 default:
                     // a limited switch drops more than one fully on would; once it does not, the load no longer asks for that much
-                    double on = _duty * (ctx.V(Input) - SaturationVoltage) + (1.0 - _duty) * ctx.V(Ground) - Resistance / Math.Max(1e-9, Conduction) * i;
+                    double on = _duty * (ctx.V(Input) - SaturationVoltage) + (1.0 - _duty) * ctx.V(Ground) - HotResistance / Math.Max(1e-9, Conduction) * i;
                     return (v - on) * _way > 0.0 ? (Gate.Driven, _way) : (_gate, _way);
             }
         }
@@ -246,9 +284,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             InCurrentShutdown = ctx.Time - _lastTrip < 10 * OverCurrentRetry;
             bool hot = _hot ? Thermal.TemperatureC > ShutdownTempC - ShutdownHysteresis : Thermal.TemperatureC >= ShutdownTempC;
-            if (hot && !_hot)
+            if (hot && !_hot && !Thermal.Driven)   // told by the output that keeps the die's temperature
                 ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.DriverThermalShutdown,
-                    $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({Power:F1} W)", Invariant($"thermal shutdown: {Thermal.TemperatureC:F0} °C ({Power:F1} W)")));
+                    $"ısıl kapanma: {Thermal.TemperatureC:F0} °C ({DiePower:F1} W)", Invariant($"thermal shutdown: {Thermal.TemperatureC:F0} °C ({DiePower:F1} W)")));
             _hot = hot;
             InThermalShutdown = hot;
             foreach (var other in Chip) InThermalShutdown |= other._hot;
@@ -452,6 +490,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private void Restart()
         {
             _gate = Gate.Driven;
+            _rise = 1.0;
             _offUntil = _onAgain = _limitedSince = -1;
             _lastTrip = double.NegativeInfinity;
             _hot = InThermalShutdown = InCurrentShutdown = false;
@@ -497,7 +536,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRowNode(k, Output, 1.0);
             ctx.AddRowNode(k, Input, -d);
             ctx.AddRowNode(k, Ground, -(1.0 - d));
-            ctx.AddMatrix(k, k, Resistance / share);
+            ctx.AddMatrix(k, k, HotResistance / share);
             if (_gate == Gate.Freewheeling && Failure == FailureMode.None) ctx.AddRhs(k, -_way * BodyDiodeVoltage);
             else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -d * SaturationVoltage);
             if (_switchDraw > 0.0) ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
@@ -538,13 +577,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             SwitchingFrequencyNow = ctx.IsDc || ShutDown ? 0.0 : SwitchingFrequencyAt(ctx);
             _switchDraw = 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow;
             SwitchingLoss = vSupply * _switchDraw;
-            Power = OutputCurrent * OutputCurrent * Resistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + SwitchingLoss;
+            Power = OutputCurrent * OutputCurrent * HotResistance / conducting + Math.Abs(OutputCurrent) * _duty * SaturationVoltage + SwitchingLoss;
             double d = FromSupply;
             if (_gate != Gate.Driven && Failure == FailureMode.None) Power = (d * vSupply - OutputVoltage) * OutputCurrent + SwitchingLoss;   // [surucu-koruma] all that the limited switch or the diode drops
             InputPower = vSupply * (d * OutputCurrent + _switchDraw);   // duty·i leaves the supply, and the switching draw
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
-            Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance(DiePower, ctx.Dt, ctx.AmbientTempC);
+            double rise = Math.Max(0.5, 1.0 + ResistanceTempCo * (Thermal.TemperatureC - 25.0));
+            if (Math.Abs(rise - _rise) > 1e-3) _rise = rise;
             if (Protected) Protect(ctx);
             if (!ctx.EnableDamage || IsFailed) return;
             if (Thermal.TemperatureC > (double.IsPositiveInfinity(ShutdownTempC) ? 160.0 : ShutdownTempC + 25.0))
