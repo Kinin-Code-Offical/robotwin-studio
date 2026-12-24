@@ -677,7 +677,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void Carry(SceneCoupling c, double m)
         {
             if (double.IsNaN(m) || double.IsInfinity(m)) return;
-            c.Load = m;
+            (c.Load, c.PushOnA, c.PushOnB) = (m, c.Ratio * m, -m);
             double h = c.WarmStep > 0 ? c.WarmStep : _couplingStep;   // its impulses are that substep's (Mechanics/PhysicsScene.WarmStarts.cs)
             if (c.Backlash > 0 && c.Stiffness <= 0)
             {

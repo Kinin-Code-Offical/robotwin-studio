@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["collision"] = (0.10, 0.78, 0.86), ["contacts"] = (1.00, 0.85, 0.10), ["joints"] = (0.93, 0.30, 0.85), ["com"] = (0.08, 0.08, 0.10),
             ["inertia_1"] = (0.90, 0.22, 0.20), ["inertia_2"] = (0.25, 0.75, 0.30), ["inertia_3"] = (0.25, 0.45, 0.95),
-            ["weight"] = (0.30, 0.55, 1.00), ["contact"] = (1.00, 0.35, 0.22), ["joint"] = (1.00, 0.62, 0.10), ["rope"] = (0.35, 0.82, 0.35), ["applied"] = (0.98, 0.78, 0.12), ["rest"] = (0.72, 0.52, 0.98)
+            ["weight"] = (0.30, 0.55, 1.00), ["contact"] = (1.00, 0.35, 0.22), ["joint"] = (1.00, 0.62, 0.10), ["coupling"] = (0.62, 0.42, 0.90), ["rope"] = (0.35, 0.82, 0.35), ["applied"] = (0.98, 0.78, 0.12), ["rest"] = (0.72, 0.52, 0.98)
         };
 
         private sealed class Mark
@@ -260,7 +260,7 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         if (l.By != null && own.Contains(l.By)) continue;   // within the object
                         string? by = l.By != null ? w.LabelOf(l.By).Id : l.Source == LoadSource.Contact ? "floor" : null;
-                        string? id = l.Joint?.Id ?? (l.Rope != null ? physics.RopeIdOf(l.Rope) : null);
+                        string? id = l.Joint?.Id ?? l.Coupling?.Id ?? (l.Rope != null ? physics.RopeIdOf(l.Rope) : null);
                         Add(l.Source.ToString().ToLowerInvariant(), by, id, l.Point, l.Force, l.Torque);
                     }
                 }

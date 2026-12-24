@@ -641,6 +641,68 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private readonly List<BodyLoad> _pulls = new List<BodyLoad>();
+
+        /// <summary>
+        /// [bag-yuku] What ropes, holds and couplings gave the parts in weld groups over the step. The solver has them as rows of their own, no joint's
+        /// and no force's, so a weld was given all of the rope's pull on the part beside it: a load hung by a hook welded on read four times what it is.
+        /// </summary>
+        private void NotePulls(double dt)
+        {
+            if (_weldGroups.Count == 0) return;
+            foreach (var r in Tethers)
+            {
+                if (!r.Enabled || !(r.Tension > 0)) continue;
+                Note(r.A, r, null);
+                if (!ReferenceEquals(r.B, r.A)) Note(r.B, r, null);
+                for (int i = 0; i < r.Wraps.Count; i++)
+                {
+                    var on = r.Wraps[i].Body;
+                    bool told = ReferenceEquals(on, r.A) || ReferenceEquals(on, r.B);
+                    for (int k = 0; k < i && !told; k++) told = ReferenceEquals(on, r.Wraps[k].Body);
+                    if (!told) Note(on, r, null);
+                }
+            }
+
+            foreach (var o in Holds)
+            {
+                if (!o.Enabled || o.Force == 0 || !InWeldGroup(o.Body.Slot)) continue;
+                _pulls.Clear();
+                _pulls.Add(BodyLoads.OfHold(o));
+                Give(o.Body);
+            }
+
+            foreach (var c in Couplings)
+            {
+                // (a held one was not solved: its load is found from the welds', not the other way round)
+                if (!c.Given || !c.A.Enabled || c.A.Broken || !c.B.Enabled || c.B.Broken) continue;
+                SceneBody a = c.A.ChildBody, b = c.B.ChildBody;
+                SceneBody? pa = c.A.Through ?? c.A.ParentBody, pb = c.B.Through ?? c.B.ParentBody;
+                Note(a, null, c);
+                if (!ReferenceEquals(b, a)) Note(b, null, c);
+                if (!ReferenceEquals(pa, a) && !ReferenceEquals(pa, b)) Note(pa, null, c);
+                if (!ReferenceEquals(pb, a) && !ReferenceEquals(pb, b) && !ReferenceEquals(pb, pa)) Note(pb, null, c);
+            }
+
+            void Note(SceneBody? body, SceneTether? rope, SceneCoupling? coupling)
+            {
+                if (body == null || !InWeldGroup(body.Slot)) return;
+                _pulls.Clear();
+                if (rope != null) BodyLoads.OfRope(rope, body, _pulls);
+                if (coupling != null) BodyLoads.OfCoupling(coupling, body, _pulls);
+                Give(body);
+            }
+
+            void Give(SceneBody body)
+            {
+                foreach (var l in _pulls)
+                {
+                    body.StepJointImpulse += l.Force * dt;
+                    body.StepJointAngular += (l.Torque + (l.Point - body.Position).Cross(l.Force)) * dt;
+                }
+            }
+        }
+
         /// <summary>
         /// Loads carried by the welds inside each group over the step (inverse dynamics on a spanning tree of
         /// its welds): for the parts beyond a weld, momentum change minus every outside impulse.
@@ -742,6 +804,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     j.TorqueFilter = torque.Length;
                     j.DriveTorque = 0;
                     j.Carried = true;
+                    j.Totalled = true;
                     if (!held || !j.Held) continue;
                     var groundF = subG[v];
                     var groundT = subH[v] - anchor.Cross(groundF);

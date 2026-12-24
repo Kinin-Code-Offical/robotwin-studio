@@ -473,6 +473,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         internal Vec3 StepMotorImpulse;
 
+        /// <summary>[bag-yuku] Its reaction was found this step as a weld's, with whatever its couplings give in it.</summary>
+        internal bool Totalled;
+
         /// <summary>Alias of <see cref="MotorTorque"/> for sliders.</summary>
         public double MotorForce
         {
@@ -1041,6 +1044,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_stepContacts != null) KeepStepStart(b);   // [canli-kirilma] Mechanics/PhysicsScene.Parting.cs
             }
 
+            BeginCouplingLoads();   // [bag-yuku]
             foreach (var j in Joints)
             {
                 j.ChildSlot = j.ChildBody.Slot;
@@ -1062,7 +1066,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!SitsOut(c.A) || !SitsOut(c.B)) c.KeepBooks();   // [bag-defteri]
 
             foreach (var t in Tethers)
-                if (!SitsOut(t.A, t.B)) t.StepImpulse = 0;   // [d20-8]
+            {
+                if (SitsOut(t.A, t.B)) continue;   // [d20-8]
+                t.StepImpulse = 0;
+                foreach (var w in t.Wraps) w.GivenA = w.GivenB = 0;
+            }
+
             BeginHolds();   // [yuk-cizelgesi] Mechanics/PhysicsScene.Holds.cs
             if (moved || apart != _apartKey || NoCollide.Version != _apartVersion || !_apartKeyed) KeyApart(apart);
 
@@ -1099,6 +1108,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.ReactionTorque = j.StepTorqueImpulse / dt;
             }
 
+            EndCouplingLoads(dt);   // [bag-yuku]
+
             // [lab-mekanizma] The joints' places as the step ends, with the bodies': taken only as the substep's rows were made, they
             // were a substep old (1.7° at 60 rad/s), and an encoder, a drive or the API read a shaft where it had been
             foreach (var j in Joints)
@@ -1110,11 +1121,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 int ta = TetherSlot(t.A), tb = TetherSlot(t.B);
                 if (t.Enabled && ta >= -1 && tb >= -1 && (ta >= 0 || tb >= 0) && TetherAsleep(ta, tb)) continue;
                 t.Tension = t.StepImpulse / dt;
+                foreach (var w in t.Wraps) (w.TensionA, w.TensionB) = (w.GivenA / dt, w.GivenB / dt);   // [bag-yuku] over the step, as the rope's own pull (they were its last substep's)
             }
 
             EndHolds(dt);   // [yuk-cizelgesi]
+            NotePulls(dt);   // [bag-yuku]
             WeldReactions(dt);   // [weld] loads of the welds inside the groups, by inverse dynamics
             if (_again == null) ReleaseHeld();   // [tutulan-eklem] and the held joints whose load passed what holds them
+            TakeCouplingsOutOfHeld();   // [bag-yuku]
             LockedDrives();   // [kilitli-surucu] a drive inside one rigid body still pushes (Mechanics/PhysicsScene.Welds.cs)
 
             EndPairPushes();   // [cift-itis]

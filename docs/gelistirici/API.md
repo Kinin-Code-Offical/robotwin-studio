@@ -385,7 +385,7 @@ piksel (`px`, okun ucunda `tip_px`) ve önünün açık olup olmadığı (`visib
 | --- | --- | --- |
 | `collision` | temasların bulunduğu biçimlerin kenarları | `object`, `name`, `shapes` [{`shape`: box, sphere, cylinder, hull, mesh ya da points, boyuyla}] |
 | `contacts` | her temas noktası ve normali | `contacts.list`'in verdiği gibi |
-| `forces` | hareketli her parçaya etkiyen her kuvvet bir ok, kayda değer bir moment dönen bir ok olarak | `object`, `source`: `weight`, `contact`, `joint`, `rope` ya da `rest`, `by` ve `id` (öteki parça, eklem ya da ip), `point`, `force` [N], `force_n`, noktaya göre `torque` [N·m], `torque_nm` |
+| `forces` | hareketli her parçaya etkiyen her kuvvet bir ok, kayda değer bir moment dönen bir ok olarak | `object`, `source`: `weight`, `contact`, `joint`, `coupling` (dişli, kayış, vida ya da kam), `rope`, `applied` ya da `rest`, `by` ve `id` (öteki parça, eklem, bağlaşım ya da ip), `point`, `force` [N], `force_n`, noktaya göre `torque` [N·m], `torque_nm` |
 | `com` | hareketli her parçanın kütle merkezi ve morla birbirine bağlı parçaların ortak merkezi | `object` (ya da `objects`), `point`, `mass_kg` |
 | `inertia` | asal eksenler, her biri kendi jirasyon yarıçapı kadar uzun | `point`, `moments_kg_m2`, `axes`, `gyration_m`, en küçükten büyüğe |
 | `joints` | eksen, açı ya da yol ve sınırları | `id`, `kind`, `a`, `b`, `moving`, `point`, `axis`, `angle_deg` ya da `position_m`, `lower_…` ve `upper_…` ile, hız, hareketli parçaya etkiyen `force` ve `torque` |

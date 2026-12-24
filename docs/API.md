@@ -435,7 +435,7 @@ read off the picture.
 | --- | --- | --- |
 | `collision` | the edges of the shapes the contacts are found on | `object`, `name`, `shapes` [{`shape`: box, sphere, cylinder, hull, mesh or points, with its size}] |
 | `contacts` | each contact point and its normal | as `contacts.list` gives it |
-| `forces` | every force on each moving part as an arrow, a moment worth the name as a turning one | `object`, `source`: `weight`, `contact`, `joint`, `rope` or `rest`, `by` and `id` (the other part, the joint or rope), `point`, `force` [N], `force_n`, `torque` [N·m] about the point, `torque_nm` |
+| `forces` | every force on each moving part as an arrow, a moment worth the name as a turning one | `object`, `source`: `weight`, `contact`, `joint`, `coupling` (a gear, a belt, a screw or a cam), `rope`, `applied` or `rest`, `by` and `id` (the other part, the joint, coupling or rope), `point`, `force` [N], `force_n`, `torque` [N·m] about the point, `torque_nm` |
 | `com` | each moving part's centre of mass, and in magenta that of the parts joined together | `object` (or `objects`), `point`, `mass_kg` |
 | `inertia` | the principal axes, each as long as its radius of gyration | `point`, `moments_kg_m2`, `axes`, `gyration_m`, from the smallest up |
 | `joints` | the axis, the angle or the slide and its limits | `id`, `kind`, `a`, `b`, `moving`, `point`, `axis`, `angle_deg` or `position_m` with `lower_…` and `upper_…`, the speed, `force` and `torque` on the moving part |

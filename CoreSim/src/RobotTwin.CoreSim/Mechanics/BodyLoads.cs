@@ -11,13 +11,16 @@ namespace RobotTwin.CoreSim.Mechanics
         Rope,
 
         /// <summary>[yuk-cizelgesi] A timed load: a push, a twist or a hold from outside.</summary>
-        Applied
+        Applied,
+
+        /// <summary>[bag-yuku] A gear pair, a belt, a screw or a cam: along the axis of the joint it turns or slides.</summary>
+        Coupling
     }
 
     /// <summary>[ai-katman] One load on a body: a force at a point and a torque beside it (world frame, N and N·m).</summary>
     public readonly struct BodyLoad
     {
-        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null, Vec3 normal = default, double when = double.NaN, int contact = -1)
+        public BodyLoad(LoadSource source, Vec3 point, Vec3 force, Vec3 torque, SceneBody? by, SceneJoint? joint = null, SceneTether? rope = null, Vec3 normal = default, double when = double.NaN, int contact = -1, SceneCoupling? coupling = null)
         {
             Source = source;
             Point = point;
@@ -29,6 +32,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Normal = normal;
             When = when;
             Contact = contact;
+            Coupling = coupling;
         }
 
         public LoadSource Source { get; }
@@ -41,6 +45,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public SceneJoint? Joint { get; }
         public SceneTether? Rope { get; }
+
+        /// <summary>[bag-yuku]</summary>
+        public SceneCoupling? Coupling { get; }
 
         /// <summary>[hf-render] A contact's normal, the way it pushes the body (world frame); zero for the others.</summary>
         public Vec3 Normal { get; }
@@ -67,7 +74,7 @@ namespace RobotTwin.CoreSim.Mechanics
     }
 
     /// <summary>
-    /// [ai-katman] Every contact, joint, weld, rope and timed load on a body with its force: one list for the strength analysis, for the
+    /// [ai-katman] Every contact, joint, weld, coupling, rope and timed load on a body with its force: one list for the strength analysis, for the
     /// forces drawn on a picture and for their numbers. With its weight, and what the air, a liquid or a magnet does to it,
     /// they make up its mass times its acceleration.
     /// </summary>
@@ -109,23 +116,54 @@ namespace RobotTwin.CoreSim.Mechanics
                 into.Add(new BodyLoad(LoadSource.Joint, anchor, f, torque, other, j));
             }
 
+            foreach (var c in scene.Couplings)
+                if (c.A.Enabled && !c.A.Broken && c.B.Enabled && !c.B.Broken) OfCoupling(c, body, into);
+
             foreach (var r in scene.Tethers)
                 if (r.Enabled && r.Tension > 0) OfRope(r, body, into);
 
             foreach (var a in scene.Applied)
                 if (ReferenceEquals(a.Body, body)) into.Add(new BodyLoad(LoadSource.Applied, a.Point, a.Force, a.Torque, null));
             foreach (var o in scene.Holds)
-                if (o.Enabled && o.Force != 0 && ReferenceEquals(o.Body, body))
-                    into.Add(new BodyLoad(LoadSource.Applied, o.WorldPoint, o.Angular ? Vec3.Zero : o.Direction * o.Force, o.Angular ? o.Direction * o.Force : Vec3.Zero, null));
+                if (o.Enabled && o.Force != 0 && ReferenceEquals(o.Body, body)) into.Add(OfHold(o));
+        }
+
+        internal static BodyLoad OfHold(SceneHold o) =>
+            new BodyLoad(LoadSource.Applied, o.WorldPoint, o.Angular ? Vec3.Zero : o.Direction * o.Force, o.Angular ? o.Direction * o.Force : Vec3.Zero, null);
+
+        /// <summary>[bag-yuku] What a coupling gives one of its two joints: the joint's second body takes it, its first one the opposite.</summary>
+        internal static void OfCoupling(SceneCoupling c, SceneBody body, List<BodyLoad> into)
+        {
+            OfCoupling(c, c.A, c.PushOnA, c.B, body, into);
+            OfCoupling(c, c.B, c.PushOnB, c.A, body, into);
+        }
+
+        private static void OfCoupling(SceneCoupling c, SceneJoint j, double push, SceneJoint other, SceneBody body, List<BodyLoad> into)
+        {
+            if (push == 0) return;
+            double sign;
+            if (ReferenceEquals(j.ChildBody, body)) sign = 1;
+            else if (ReferenceEquals(j.Through ?? j.ParentBody, body)) sign = -1;
+            else return;
+            var along = j.WorldAxis * (push * sign);
+            bool slides = j.Kind == JointKind.Slider;
+            // it comes from the part at the coupling's other end; on what carries both joints, from the part this one carries
+            var its = sign > 0 ? j.ParentBody : j.ChildBody;
+            bool Has(SceneJoint o, SceneBody? b) => ReferenceEquals(o.ChildBody, b) || ReferenceEquals(o.ParentBody, b);
+            var by = Has(other, body) ? its : Has(j, other.ChildBody) ? other.ParentBody : other.ChildBody;
+            into.Add(new BodyLoad(LoadSource.Coupling, j.WorldAnchor, slides ? along : Vec3.Zero, slides ? Vec3.Zero : along, by, coupling: c));
         }
 
         /// <summary>The pull at a rope's end towards where its way goes from there, and its press on each part it runs round.</summary>
-        private static void OfRope(SceneTether r, SceneBody body, List<BodyLoad> into)
+        internal static void OfRope(SceneTether r, SceneBody body, List<BodyLoad> into)
         {
             const int arc = 9;   // the way's points on each arc (PhysicsScene.Ropes.cs)
             int n = r.Wraps.Count;
             bool wrapped = n > 0 && r.WayPoints.Count == 2 + arc * n;
             var way = r.WayPoints;
+
+            // [bag-yuku] a wrapped rope is solved in the plane of its first pulley, wherever its ends stand beside that plane
+            var flat = !wrapped ? Vec3.Zero : (r.Wraps[0].Body is SceneBody on ? on.Orientation.Rotate(r.Wraps[0].LocalAxis) : r.Wraps[0].LocalAxis).Normalized();
 
             // the pull differs from one side of a pulley to the other as much as the rope holds on it
             double Before(int i) => r.Wraps[i].TensionA > 0 ? r.Wraps[i].TensionA : r.Tension;
@@ -133,6 +171,7 @@ namespace RobotTwin.CoreSim.Mechanics
             void Pull(Vec3 from, Vec3 to, double tension, SceneBody? by)
             {
                 var along = to - from;
+                along -= flat * along.Dot(flat);
                 if (along.Length > 1e-9) into.Add(new BodyLoad(LoadSource.Rope, from, along.Normalized() * tension, Vec3.Zero, by, null, r));
             }
 

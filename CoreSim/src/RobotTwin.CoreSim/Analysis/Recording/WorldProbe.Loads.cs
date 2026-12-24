@@ -320,7 +320,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 var l = _loads[i];
                 if (l.Source == LoadSource.Applied && l.Torque.LengthSquared == 0 && (l.Point - body.Position).LengthSquared < 1e-18) continue;   // [yuk-cizelgesi] all through the part, as its weight
                 // [yuz-surtunme] a face's friction acts over it, not at its corners: its couple beside its force
-                byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source == LoadSource.Joint ? LoadSample.KindJoint : LoadSample.KindRope;
+                byte kind = l.Source is LoadSource.Contact or LoadSource.Applied ? LoadSample.KindContact : l.Source is LoadSource.Joint or LoadSource.Coupling ? LoadSample.KindJoint : LoadSample.KindRope;
                 int of = kind == LoadSample.KindJoint ? 0 : TouchOf(l);
                 byte turns = kind == LoadSample.KindJoint ? LoadSample.KindJointTorque : kind;
                 if (kind == LoadSample.KindJoint) FindMeets(body, l);

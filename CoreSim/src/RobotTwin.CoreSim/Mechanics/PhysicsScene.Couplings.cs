@@ -74,6 +74,20 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The generalised force the coupling carries on <see cref="B"/> (N·m or N), averaged over the last step.</summary>
         public double Load { get; internal set; }
 
+        /// <summary>
+        /// [bag-yuku] What it pushes <see cref="A"/>'s second body with along that joint's axis (N·m at a hinge, N at a slide),
+        /// averaged over the last step; the joint's first body takes the opposite.
+        /// </summary>
+        public double PushOnA { get; internal set; }
+
+        /// <summary><see cref="PushOnA"/>, on <see cref="B"/>.</summary>
+        public double PushOnB { get; internal set; }
+
+        /// <summary>The impulses of the step's substeps on the two, and whether any was solved (a sleeping or a held one keeps what it had).</summary>
+        internal double GivenA, GivenB;
+
+        internal bool Given;
+
         internal double StepImpulse;
 
         /// <summary>[bag-defteri] The work it has done on the bodies since last taken (J), and what it was stretched by then; as the step began, for one taken back.</summary>
@@ -227,7 +241,13 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var c in Couplings)
             {
                 c.StepImpulse = 0;
-                if (!c.A.Enabled || c.A.Broken || !c.B.Enabled || c.B.Broken) continue;
+                if (!c.A.Enabled || c.A.Broken || !c.B.Enabled || c.B.Broken)
+                {
+                    c.Impulse = c.ImpulseHi = 0;   // [bag-yuku] nothing goes through it, nor rubs in its mesh
+                    c.Given = true;
+                    continue;
+                }
+
                 if (JointAsleep(c.A) && JointAsleep(c.B)) continue;
                 if (c.Profile != null)
                 {
@@ -358,15 +378,56 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _couplingRows[k];
                 r.Coupling.AddWork(PushWork(k, ref r));   // [bag-defteri]
+                double given = r.Coupling.Impulse - r.Coupling.ImpulseHi;   // [bag-yuku]
+                r.Coupling.GivenA += r.Coupling.Ratio * given;
+                r.Coupling.GivenB -= given;
+                r.Coupling.Given = true;
             }
 
             foreach (var c in Couplings) c.A.MeshFriction = 0;
             foreach (var c in Couplings)
             {
-                c.Load = (c.Impulse - c.ImpulseHi) / h;
+                double carried = (c.Impulse - c.ImpulseHi) / h;
                 // The mesh's friction for the next substep: Coulomb, proportional to the torque (force) it carries on the
                 // driving joint. On either joint it is the same, the two move together.
-                if (c.Efficiency < 1) c.A.MeshFriction += (1 / c.Efficiency - 1) * Math.Abs(c.Load * c.Ratio);
+                if (c.Efficiency < 1) c.A.MeshFriction += (1 / c.Efficiency - 1) * Math.Abs(carried * c.Ratio);
+            }
+        }
+
+        private void BeginCouplingLoads()
+        {
+            foreach (var c in Couplings)
+            {
+                (c.GivenA, c.GivenB, c.Given) = (0, 0, false);
+                c.A.Totalled = c.B.Totalled = false;
+            }
+        }
+
+        /// <summary>[bag-yuku] What each coupling pushed its two joints with, over the whole step.</summary>
+        private void EndCouplingLoads(double dt)
+        {
+            foreach (var c in Couplings)
+                if (c.Given) (c.PushOnA, c.PushOnB, c.Load) = (c.GivenA / dt, c.GivenB / dt, -c.GivenB / dt);
+        }
+
+        /// <summary>
+        /// [bag-yuku] A held joint's load is found as a weld's: all that keeps its part where it is, what its gear, belt or screw gives with it.
+        /// Of a solved joint that is the coupling's own load, so it is taken out of a held one's too (once its train has been weighed by the whole).
+        /// </summary>
+        private void TakeCouplingsOutOfHeld()
+        {
+            foreach (var c in Couplings)
+            {
+                if (c.Given) continue;
+                Take(c.A, c.PushOnA);
+                Take(c.B, c.PushOnB);
+            }
+
+            static void Take(SceneJoint j, double push)
+            {
+                if (!j.Totalled || push == 0) return;
+                if (j.Kind == JointKind.Slider) j.ReactionForce -= j.WorldAxis * push;
+                else j.ReactionTorque -= j.WorldAxis * push;
             }
         }
     }

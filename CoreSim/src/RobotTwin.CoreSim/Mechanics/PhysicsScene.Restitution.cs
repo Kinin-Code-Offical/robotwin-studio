@@ -149,7 +149,23 @@ namespace RobotTwin.CoreSim.Mechanics
                     PushAgain();
                 }
                 else
+                {
+                    // [sekme-payi] Beside a rope over a pulley or a flexible body the joints are not solved again, but what a struck part passes
+                    // on to them is theirs: unbooked, a pulley's axle read a quarter of the blow it held.
+                    bool held = _answers && JointsHold(k);
+                    if (held)
+                    {
+                        if (!_calm[n]) KeepCalm(n);
+                        (_calm[n], _blow[n]) = (true, met);
+                    }
+
                     for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++) BounceOnce(cf, ct, ci);
+                    if (!held) continue;
+                    TakeAllGiven(k);   // [zincir-yanit]
+                    var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+                    var order = k < 0 ? _rowPassAll : _islRowPassIndex;
+                    for (int t = rf; t < rt; t++) KeepRowImpulse(order[t]);
+                }
             }
         }
 
@@ -179,6 +195,14 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private readonly List<(int Row, double Low, double High)> _stayed = new List<(int, double, double)>();
+
+        /// <summary>Whether a joint holds anything in an island.</summary>
+        private bool JointsHold(int k)
+        {
+            var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
+            var (pf, pt, _) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
+            return rf < rt || pf < pt;
+        }
 
         private void BlowRound(int k, BlowPass pass)
         {

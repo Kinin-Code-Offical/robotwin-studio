@@ -39,10 +39,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The angle the rope lay on it at the last substep (rad).</summary>
         public double Angle { get; internal set; }
 
-        /// <summary>The pull on the side towards end A and on the side towards end B at the last substep (N).</summary>
+        /// <summary>The pull on the side towards end A and on the side towards end B, averaged over the last step (N).</summary>
         public double TensionA { get; internal set; }
 
         public double TensionB { get; internal set; }
+
+        /// <summary>[bag-yuku] The two sides' impulses over the step so far (N·s).</summary>
+        internal double GivenA, GivenB;
     }
 
     /// <summary>
@@ -361,13 +364,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (t.RopeImpulse.Length != rows) t.RopeImpulse = new double[rows];
                 for (int q = 0; q < rows; q++) t.RopeImpulse[q] = _ropePool[i + q].Acc;
                 t.StepImpulse -= len.Acc;
-                double h = _pass.H > 0 ? _pass.H : 1;
                 for (int q = 1; q < rows; q++)
                 {
                     var r = _ropePool[i + q];
                     var w = t.Wraps[r.Wrap - 1];
-                    w.TensionB = RopePull(r, r.Wrap) / h;
-                    w.TensionA = RopePull(r, r.Wrap - 1) / h;
+                    w.GivenB += RopePull(r, r.Wrap);
+                    w.GivenA += RopePull(r, r.Wrap - 1);
                 }
 
                 i += rows;
