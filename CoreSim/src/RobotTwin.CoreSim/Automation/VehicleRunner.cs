@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Automation
 
             SeedCircuit(Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
-            Simulator = StartSolver(Compiled.Circuit, Schematic.Assembly?.World?.AmbientC ?? 25.0);
+            Simulator = StartSolver(Compiled.Circuit, AmbientC);
             AttachBoards(Schematic.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
@@ -181,6 +181,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         public override Vec3 Gravity => Mechanics?.World.Gravity ?? new Vec3(0, 0, -9.81);
+
+        /// <summary>[arac-hava] A custom arena's own air temperature; the ready arenas are at 25 °C.</summary>
+        protected override double AmbientC => Schematic.Assembly is { Arena: "custom", World: { } world } ? world.AmbientC : base.AmbientC;
+
+        /// <summary>[arac-hava] Its parts ride on it: a barometer climbs with the aircraft.</summary>
+        protected override double AltitudeOf(string fullRef) => Mechanics?.Body.Position.Z ?? 0;
 
         public override RunnerFloor? Floor => Mechanics?.Arena is { } arena ? RunnerFloor.Of(arena) : null;
 

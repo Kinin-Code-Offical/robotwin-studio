@@ -1605,7 +1605,7 @@ namespace RobotTwin.CoreSim.Automation
                     "lcd-i2c" => new Firmware.Devices.Pcf8574Lcd(
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
-                    "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index)),
+                    "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
                     SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null },
                     _ => null
@@ -1812,11 +1812,12 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private static Firmware.Devices.Mpu6050 SeededMpu(byte address, double gravity, int seed)
+        private static Firmware.Devices.Mpu6050 SeededMpu(byte address, double gravity, int seed, double celsius)
         {
             var m = new Firmware.Devices.Mpu6050(address) { AccelNoise = 0.02, GyroNoise = 0.002, NoiseSeed = seed };
             m.Reset();
             m.AccelZ = gravity;
+            m.TemperatureC = celsius;   // [arac-hava] TEMP_OUT was 25 °C in every room
             return m;
         }
 

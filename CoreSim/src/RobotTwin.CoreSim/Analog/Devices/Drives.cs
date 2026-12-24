@@ -716,8 +716,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int Echo { get; }
         public int Ground { get; }
 
-        /// <summary>[air] Temperature of the air the pulse crosses (°C, set by the world).</summary>
-        public double AirTemperatureC { get; set; } = 20.0;
+        /// <summary>[air] Temperature of the air the pulse crosses (°C, set by the world); NaN: the circuit's room.</summary>
+        public double AirTemperatureC { get; set; } = double.NaN;
 
         /// <summary>
         /// [sensorspec] Spread (1σ, m) of the distance the echo times: its receiver's threshold catches the returning burst a
@@ -783,7 +783,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     d += RangeNoise * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
                 }
 
-                double width = d >= MinRange && d <= MaxRange ? 2.0 * d / RobotTwin.CoreSim.Sdk.Atmosphere.SpeedOfSound(AirTemperatureC) : 0.038;
+                double width = d >= MinRange && d <= MaxRange ? 2.0 * d / RobotTwin.CoreSim.Sdk.Atmosphere.SpeedOfSound(double.IsNaN(AirTemperatureC) ? ctx.AmbientTempC : AirTemperatureC) : 0.038;
                 _echoStart = t + 450e-6;
                 _echoEnd = _echoStart + width;
                 LastPulseWidth = width;
