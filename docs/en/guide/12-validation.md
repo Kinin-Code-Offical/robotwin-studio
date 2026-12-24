@@ -62,7 +62,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
 | <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.670 m/s | −0.022 m/s | −1.3 % | ±0.1 m/s |
+| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.744 m/s | +0.052 m/s | +3.0 % | ±0.1 m/s |
 | <!--v:mech.strip-spring-->The same on the tip of the strip clamped at one end, against a separate finite-element beam | 1.803 m/s | 1.820 m/s | +0.017 m/s | +1.0 % | ±0.1 m/s |
 | <!--v:mech.strip-free-->The same on a strip free in space: the speed the ball goes on at | 1.077 m/s | 1.081 m/s | +0.004 m/s | +0.4 % | ±0.1 m/s |
 | <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6744 N for 56.2 µs / 42 N for 1255.1 µs | +6 N; 0 | +0.1 %; 0 % | ±5 % |
@@ -140,8 +140,8 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.1 N | −2 % | ±10 % |
-| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.247 mm | −0.003 mm | −0.2 % | ±5 % |
+| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.7 N | −0.3 N | −5 % | ±10 % |
+| <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.248 mm | −0.002 mm | −0.2 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
 | <!--v:flex.plate-sag-->The same plate's free-edge middle sag: between the wide plate's q·a⁴/(8D) and the strip's q·a⁴/(8D(1−ν²)) | 0.2116–0.2310 mm | 0.2147 mm | — | in the range | range |
@@ -159,7 +159,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.brazier-collapse-->The same tube's collapse load against Brazier's limit (0.987·E·r·t²/√(1−ν²)) | 1.000 | 1.013 | +0.013 | +1.3 % | ±3 % |
 | <!--v:flex.local-buckling-->A Ø66 × 0.1 mm aluminium tube's local buckling load against σcr·I/ro (NASA SP-8007's knockdown) | 1.000 | 1.0010 | +0.0010 | +0.10 % | ±3 % |
 | <!--v:flex.plate-warm-->A 200 × 200 × 2 mm aluminium plate clamped along one edge, +99.3 K: its free edge's move along it / across (α·ΔT·L) | 0.4579 / 0.4579 mm | 0.4580 / 0.4580 mm | +0.0001 mm | ≈0 % | ±5 % |
-| <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −150.5 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
+| <!--v:flex.plate-held-->The same plate held at both ends: its stress along them (−E(T)·α·ΔT) and its free edge's move | −151 MPa / 0 | −150.4 MPa / 0.0000 mm | — | ≈0 % | −5 / +3 %, ±5 % of α·ΔT·L |
 | <!--v:flex.bar-grows-->A 300 mm aluminium bar clamped at one end, +100 K: its tip's move along it (α·ΔT·L) | 0.6900 mm | 0.6898 mm | −0.0002 mm | −0.03 % | −5 / +3 % |
 | <!--v:flex.bar-held-->A 100 × 10 × 10 mm steel bar clamped at both ends, +50 K: its thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.02 MPa | +0.01 % | ±1 % |
 | <!--v:flex.strip-buckling-->A 300 × 25 × 1 mm steel strip clamped at both ends, +30 K: its buckling stress (π²·E·I/(L/2)²/A) | −7.31 MPa | −7.31 MPa | 0 MPa | ≈0 % | ±0.1 % |
@@ -209,9 +209,9 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->Box on a 20° slope, distance moved in 30 s | 0 | 0.000 mm | 0.000 mm |
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.000 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
-| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.033 mm | 0.183 mm |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.032 mm | 0.183 mm |
 | <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.00 mm | — |
-| <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
+| <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.004 / 0.001 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.810° | — |
 | <!--v:rest.fourbar-hinges-->… its hinges' opening: the most in the first / the last 10 s, at the end | 0 | 0.00 / 0.00 / 0.000 mm | — |
 | <!--v:rest.gears-minute-->Ten gears (20 and 40 teeth) turned for a minute under a load: the last one's angle off the ratio's, the most in the first / the last 10 s | 0 | 0.0 / 0.0 mrad | — |
@@ -576,7 +576,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liquid.capillary-ptfe-->The same in PTFE legs | −1.13 mm | −1.18 mm | −0.05 mm | −4 % | ±0.4 mm |
 | <!--v:liquid.drop-swing-->A weightless water drop 5 mm in radius let go 15 % stretched: its swing's period (Rayleigh) | 92 ms | 87 ms | −5 ms | −5 % | goes round; 0.9–1.1 of it |
 | <!--v:liquid.source-flow-->A 1 L/min tap: its flow as measured over its window (ten of its layers) while it pours | 1.0000 L/min | 1.0002 L/min | +0.0002 L/min | +0.02 % | ±10 % |
-| <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 93 % | — | — | > 60 % |
+| <!--v:liq.pour-->Glass of water template: water poured into the bowl (ESP32 + SG90) | — | 94 % | — | — | > 60 % |
 | <!--v:liq.dam-break-->Dam break, front x/a (Martin & Moyce 1952), T = 0.84 … 2.98 | 1.22 … 3.67 | 1.25 … 3.82 | — | +2.3 … +8.6 % | ±12 % |
 | <!--v:liq.surface-tension-->Surface tension with temperature: water at 0 / 20 / 50 / 80 / 100 °C (IAPWS); ethanol at 50 °C (Vázquez et al. 1995); a pool of water kept at 80 °C in the solver | 75.65 / 72.74 / 67.94 / 62.67 / 58.91 mN/m; 19.89 mN/m; ×0.8616 | within 0.1 %; 19.80 mN/m; ×0.8617 | — | ≤ 0.1 %; −0.4 %; +0.01 % | ±0.2 %; ±1 %; ±1 % |
 | A 20 mm steel block let go into a glass of water, eight nudged runs: the water's highest / the fastest particle | in the glass (< 120 mm) | 74–99 mm / 2.7–9.8 m/s | — | — | < 120 mm / < 10 m/s |
@@ -590,7 +590,7 @@ A body that separates at sharp edges (the plate, the cube) is right within a fif
 | <!--v:liq.evaporation-share-->A glass of 80 °C water, room at 20 °C and 50 %: share of the heat it gives the air that goes by evaporating | — | 66 % | — | — | 50–90 % |
 | <!--v:liq.block-glass-->A 20 mm steel block let go in a glass of water: its bounce on the floor / fastest water / highest water (glass 100 mm) | stays in the glass | 0.0 mm / 1.8 m/s / 93 mm (the median of four runs nudged by 10⁻⁷ m) | — | — | each < 1 mm / each < 5 m/s / all of it in the glass but for a drop or two |
 | <!--v:liq.hull-draft-->A hollow 100 × 60 × 40 mm PLA hull carrying 100 g, in a tank (5 mm particles): draft (Archimedes m / ρLB) | 24.09 mm | 24.24 mm | +0.2 mm | +0.6 % | ±1 mm |
-| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.7° / 115° | — | — | < 4° / > 45° |
+| <!--v:liq.hull-tip-->The same hull tipped 10°, 1.2 s (7 mm particles): load on its floor / on a 60 mm post | rights itself / capsizes | 0.7° / 116° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->The same hull in open water (a lake, no particles): its draft against m/(ρ·L·B) | 24.09 mm | 24.09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->The same barge upright: its metacentric height about its long axis (KB + B²/(12T) − KG) | 125.00 mm | 125.00 mm | 0 mm | ≈0 % | ±1 % |
 | <!--v:pipe.turbulent-->Water through 100 m of 50 mm steel pipe (ε 0.045 mm) under a 10 m head: its discharge (Swamee–Jain's explicit form, within 2 % of Colebrook's) | 4.174 L/s | 4.174 L/s | 0 L/s | ≈0 % | ±2 % |
