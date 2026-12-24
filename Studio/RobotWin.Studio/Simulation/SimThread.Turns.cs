@@ -36,7 +36,9 @@ namespace RobotWin.Studio.Simulation
         /// gate is not to be had within <see cref="FrameWait"/>. A second one asking in the same frame does not wait again.
         /// </summary>
         public static bool TryHold(bool reading, out Holding hold, [System.Runtime.CompilerServices.CallerFilePath] string file = "",
-            [System.Runtime.CompilerServices.CallerMemberName] string member = "")
+            [System.Runtime.CompilerServices.CallerMemberName] string member = "") => TryHold(reading, FrameWait, out hold, file, member);
+
+        private static bool TryHold(bool reading, double patience, out Holding hold, string file, string member)
         {
             if (_isSimThread || Monitor.IsEntered(Gate))
             {
@@ -45,7 +47,7 @@ namespace RobotWin.Studio.Simulation
             }
 
             long asked = Stopwatch.GetTimestamp();
-            double wait = asked - _missedAt < 2 * FrameWait * Stopwatch.Frequency ? 0 : FrameWait;
+            double wait = asked - _missedAt < 2 * FrameWait * Stopwatch.Frequency ? 0 : patience;
             if (!Counted.TryEnter(wait, () => Settled(reading)))
             {
                 _missedAt = Stopwatch.GetTimestamp();
@@ -104,22 +106,6 @@ namespace RobotWin.Studio.Simulation
 
             Turns.Paid(work);
             using (hold) work();
-        }
-
-        private static readonly object CameraMove = new object();
-
-        /// <summary>Whether the pointer's moves turn or pan a view's camera and do nothing else now (the app says how it is known).</summary>
-        public static Func<bool>? TurnsCamera { get; set; }
-
-        /// <summary>
-        /// A move of the mouse, or the report it came from, while a view's camera is dragged: it touches no simulation, the frame
-        /// moves the camera. Holding the gate for it, a camera turned over a heavy run waited for a step at every move.
-        /// </summary>
-        private static bool MovesCamera(System.Windows.Input.InputEventArgs input)
-        {
-            // (the raw report raises nothing the app hears: what it means comes after it, a button's release as an input of its own)
-            bool move = input.RoutedEvent?.Name is "PreviewInputReport" or "InputReport" or "PreviewMouseMove" or "MouseMove" or "QueryCursor";
-            return move && TurnsCamera?.Invoke() == true;
         }
 
         // the timers that ask for the gate themselves (OnTick): the UI thread does not take it for them

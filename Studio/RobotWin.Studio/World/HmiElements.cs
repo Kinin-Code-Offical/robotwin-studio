@@ -84,7 +84,8 @@ namespace RobotWin.Studio.World
                     button.PreviewMouseLeftButtonUp += (_, _) => Write(w.Variable, 0);
                     button.MouseLeave += (_, e) =>
                     {
-                        if (e.LeftButton == MouseButtonState.Pressed) Write(w.Variable, 0);
+                        if (e.LeftButton != MouseButtonState.Pressed) return;
+                        using (Simulation.SimThread.Hold()) Write(w.Variable, 0);   // [kare-beklemez] the pointer comes and goes without the gate
                     };
                     body = button;
                     break;
@@ -231,7 +232,8 @@ namespace RobotWin.Studio.World
                 b.PreviewMouseLeftButtonUp += (_, _) => write(w.Role(role), 0);
                 b.MouseLeave += (_, e) =>
                 {
-                    if (e.LeftButton == MouseButtonState.Pressed) write(w.Role(role), 0);
+                    if (e.LeftButton != MouseButtonState.Pressed) return;
+                    using (Simulation.SimThread.Hold()) write(w.Role(role), 0);
                 };
                 return b;
             }

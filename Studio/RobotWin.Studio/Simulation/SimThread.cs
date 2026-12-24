@@ -137,24 +137,7 @@ namespace RobotWin.Studio.Simulation
 
                 if (Handles(e.Operation)) Busy(ref _operations, -1);
             };
-            InputManager.Current.PreNotifyInput += (_, e) =>
-            {
-                if (MovesCamera(e.StagingItem.Input))
-                {
-                    e.StagingItem.SetData(CameraMove, CameraMove);   // [kare-beklemez] (said here for its end too: a handler may end the drag)
-                    return;
-                }
-
-                // (an input that follows from another carries what was said of that one: a button let go, of the free report it came in)
-                if (e.StagingItem.GetData(CameraMove) != null) e.StagingItem.SetData(CameraMove, null);
-
-                if (_profiling && _operations + _inputs == 0) _holder = "girdi";
-                Busy(ref _inputs, +1);
-            };
-            InputManager.Current.PostNotifyInput += (_, e) =>
-            {
-                if (e.StagingItem.GetData(CameraMove) == null) Busy(ref _inputs, -1);
-            };
+            WatchInput(InputManager.Current);   // SimThread.Input.cs
         }
 
         /// <summary>
@@ -215,7 +198,8 @@ namespace RobotWin.Studio.Simulation
             if (op.Priority != DispatcherPriority.Input) return true;
             // [per-kilit] a render pass WPF runs at input priority (when it falls behind) is drawing too: its frame handlers
             // take the gate themselves (one held it 376 ms in the production line while the scene built)
-            return !(type == typeof(InputManager) && d.Method.Name == "HitTestInvalidatedAsyncCallback"
+            // ([kare-beklemez] and so is the look for input left over: each it finds takes the gate for itself)
+            return !(type == typeof(InputManager) && d.Method.Name is "HitTestInvalidatedAsyncCallback" or "ContinueProcessingStagingArea"
                      || type?.FullName == "System.Windows.Media.MediaContext" && d.Method.Name is "InputMarkerMessageHandler" or "RenderMessageHandler"
                          or "AnimatedRenderMessageHandler");   // the same render pass with animations (20 ms a second in the sugar motor)
         }

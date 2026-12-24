@@ -854,6 +854,8 @@ namespace RobotWin.Studio
             return all;
         }
 
+        private System.Threading.Timer? _benchMouse;
+
         /// <summary>
         /// Frame-rate benchmark: every world template runs live for a few seconds in a real
         /// 1600×960 window (off screen) and the frame times and per-subsystem costs are written out.
@@ -932,6 +934,20 @@ namespace RobotWin.Studio
             bool panEvents = Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_PAN") == "event";   // [kamera-akis]
             var panTimer = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(8) };   // a mouse's moves, faster than frames
             panTimer.Tick += (_, _) => window.PanWorldForBench(++panStep % 240 < 120 ? 6 : -6);
+            // [kare-beklemez] ROBOTWIN_BENCH_MOUSE=1: the pointer moves over the window all the while, 125 times a second, as the
+            // window's own messages bring it (they are no work of the dispatcher's: drawing's priority is the nearest to that)
+            int moving = 0;
+            void Move()
+            {
+                moving = 0;
+                System.Windows.Input.InputManager.Current.ProcessInput(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount)
+                { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseMoveEvent });
+            }
+
+            _benchMouse = Environment.GetEnvironmentVariable("ROBOTWIN_BENCH_MOUSE") != "1" ? null : new System.Threading.Timer(_ =>
+            {
+                if (System.Threading.Interlocked.Exchange(ref moving, 1) == 0) Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(Move));
+            }, null, 0, 8);
             Simulation.SimThread.OnTick(timer, () =>
             {
                 double elapsed = (DateTime.Now - phaseStart).TotalSeconds;
@@ -1634,6 +1650,46 @@ namespace RobotWin.Studio
                     Simulation.SimThread.TurnsCamera = camera;
                     bool kept = System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
 
+                    // a pointer that moves in the middle of a step: its moves pass, the last is raised when the step is over, once
+                    // and with the gate; what comes after a move is handled after it
+                    var heard = new System.Collections.Generic.List<string>();
+                    System.Windows.Input.NotifyInputEventHandler hear = (_, n) =>
+                    {
+                        if (!n.StagingItem.Input.Handled && n.StagingItem.Input.RoutedEvent?.Name is "MouseMove" or "PreviewMouseWheel")
+                            heard.Add(n.StagingItem.Input.RoutedEvent.Name + (System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate) && !slow.InStep ? "" : "!"));
+                    };
+                    void Raise(System.Windows.Input.InputEventArgs input, RoutedEvent what)
+                    {
+                        input.RoutedEvent = what;
+                        System.Windows.Input.InputManager.Current.ProcessInput(input);
+                    }
+
+                    void Point() => Raise(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount), System.Windows.Input.Mouse.PreviewMouseMoveEvent);
+                    System.Windows.Input.InputManager.Current.PostNotifyInput += hear;
+                    double moves;
+                    try
+                    {
+                        Until(() => !slow.InStep);
+                        Until(() => slow.InStep);
+                        from = clock.Elapsed.TotalMilliseconds;
+                        for (int k = 0; k < 5; k++) Point();
+                        moves = clock.Elapsed.TotalMilliseconds - from;
+                        Until(() => heard.Count > 0);
+                        Until(() => !slow.InStep);
+                        Until(() => slow.InStep);
+                        Point();
+                        Raise(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, 0), System.Windows.Input.Mouse.PreviewMouseWheelEvent);
+                    }
+                    finally
+                    {
+                        System.Windows.Input.InputManager.Current.PostNotifyInput -= hear;
+                    }
+
+                    string order = string.Join(" ", heard);
+                    // (the window asks where the pointer is after a layout too: a move of its own may stand between)
+                    int resent = heard.Count(h => h == "MouseMove");
+                    bool pointer = moves < 200 && resent is >= 2 and <= 4 && heard.Count == resent + 1 && heard[^1] == "PreviewMouseWheel";
+
                     int read = 0, inStep = 0, without = 0;
                     void Read()
                     {
@@ -1666,8 +1722,44 @@ namespace RobotWin.Studio
                     }
 
                     // (a busy computer may put this thread off for tens of ms; a step is 400)
-                    bool stepOk = !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
-                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
+                    // the window's raw reports, made as WPF makes them: a move is known by them, a button's press is no move
+                    System.Windows.Input.InputEventArgs Report(PresentationSource source, string actions)
+                    {
+                        var made = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                        var wpf = typeof(System.Windows.Input.InputManager).Assembly;
+                        var kinds = wpf.GetType("System.Windows.Input.RawMouseActions", true)!;
+                        var report = Activator.CreateInstance(wpf.GetType("System.Windows.Input.RawMouseInputReport", true)!, made, null,
+                            new object[] { System.Windows.Input.InputMode.Foreground, 0, source, Enum.Parse(kinds, actions), 5, 5, 0, IntPtr.Zero }, null);
+                        var raised = (System.Windows.Input.InputEventArgs)Activator.CreateInstance(wpf.GetType("System.Windows.Input.InputReportEventArgs", true)!, made, null,
+                            new[] { null, report }, null)!;   // (WPF's own say no device either: the mouse takes them for its own)
+                        raised.RoutedEvent = (RoutedEvent)typeof(System.Windows.Input.InputManager).GetField("PreviewInputReportEvent", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
+                        return raised;
+                    }
+
+                    using var source = new System.Windows.Interop.HwndSource(0, unchecked((int)0x90000000), 0x08000080, -900, -900, 40, 40, "gate-long-step", IntPtr.Zero);
+                    bool Reports(string actions) => Simulation.SimThread.ReportsMove(Report(source, actions));
+                    bool raw = Reports("AbsoluteMove") && Reports("QueryCursor") && !Reports("Button1Press") && !Reports("AbsoluteMove, Button1Release");
+
+                    // a camera's drag as the window reports it, from the press to the release: the gate is given back after it
+                    bool pressed = false, dragged = false, let = false;
+                    var pad = new System.Windows.Controls.Border { Width = 40, Height = 40, Background = System.Windows.Media.Brushes.Transparent };
+                    pad.MouseDown += (_, _) => pressed = pad.CaptureMouse();
+                    pad.MouseMove += (_, _) => dragged |= pressed;
+                    pad.MouseUp += (_, _) =>
+                    {
+                        let = System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
+                        pad.ReleaseMouseCapture();
+                    };
+                    source.RootVisual = pad;
+                    pad.UpdateLayout();
+                    Simulation.SimThread.TurnsCamera = () => pad.IsMouseCaptured;
+                    foreach (string what in new[] { "Activate, AbsoluteMove", "Button3Press", "AbsoluteMove", "Button3Release" })
+                        System.Windows.Input.InputManager.Current.ProcessInput(Report(source, what));
+                    Simulation.SimThread.TurnsCamera = camera;
+                    kept |= System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
+                    bool button = pressed && dragged && let;
+                    bool stepOk = raw && button && pointer && !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
+                    log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} pointer={(pointer ? "went on" : $"FAIL {moves:0} ms: {order}")} reports={(raw ? "read" : "FAIL")} button={(button ? "heard" : $"FAIL {pressed} {dragged} {let}")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
                     if (!stepOk) failures++;
                 }
                 finally

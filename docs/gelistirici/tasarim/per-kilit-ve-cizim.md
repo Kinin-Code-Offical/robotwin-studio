@@ -244,8 +244,13 @@ temaslı bir an) bir adım 10–150 ms sürebiliyor; kare, panellerin zamanlayı
   kamerası koşunun yayımladığı durumlardan, karenin kendi saatiyle çizilir. Sıcaklık, sıvı, kırılan ve bükülen parçalar son
   okunduğu gibi, bir adım geriden kalır.
 - **Zamanlayıcılar** `SimThread.OnTick` ile çalışır: kilit yoksa borç yazılır, pencere durmaz.
-- **Kamera sürüklenirken** farenin hareketi kilit istemez (`SimThread.TurnsCamera`): kamerayı zaten kare döndürüyor. Öteki
-  girdiler (tıklama, tuş, tekerlek, parça sürükleme) kilidi eskisi gibi alır.
+- **Farenin hareketi** kilidi en çok 1 ms bekler (`SimThread.Input.cs`). Alamayan hareket bırakılır, adım bitince farenin o
+  anki yeriyle bir kez yeniden verilir: her hareket söyleyeceğinin hepsini söyler, aradakiler bir şey kaybettirmez. Ondan
+  sonra gelen tıklama, tuş ya da tekerlek ondan sonra işlenir. Pencerenin ham hareket raporu ve imleç sorusu kilit istemez;
+  kamera sürüklenirken hareketin kendisi de istemez (`SimThread.TurnsCamera`), kamerayı zaten kare döndürüyor.
+- **Tıklama, tuş ve tekerlek** kilidi eskisi gibi alır: koşuyu değiştirebilirler.
+- WPF bir girdiye konan işareti ondan türeyenlere kopyalıyor. İşaret her girdide yeniden yazılmalı: yazılmayınca kamera
+  bırakılırken kilit arayüzde kalıyor, koşu duruyordu.
 
 Ölçüm, makine doluyken (hazır dünya, 8 s; önce → sonra):
 
@@ -260,7 +265,11 @@ temaslı bir an) bir adım 10–150 ms sürebiliyor; kare, panellerin zamanlayı
 Yalnız borçla (yayımlanan durum çizilmeden) su sahnesinde karelerin %43'ü duruyor, kumandadan harekete 23,5 ms geçiyordu;
 yayımlanan durumla %13 ve 11,1 ms. Kalan duran kareler, koşu gerçek zamanın %15'inde yürürken yeni durum gelmeyen anlar.
 
-Sınamalar: `OwedTurnsTests`, öz sınamada `gate-long-step` (400 ms'lik adımlar koşarken kare, kamera ve zamanlayıcı beklemiyor;
-borçlu okuma bir kez, adımın dışında ve kilitle yapılıyor).
+Fare pencerenin üstünde gezerken (saniyede 125 hareket, bardakta su): 162 → 231 kare/s, geç kare 6 → 1, en kötü kare
+24,6 → 12,3 ms, arayüzün kilidi en uzun bekleyişi 19,8 → 0,0 ms. Tezgâh: `ROBOTWIN_BENCH_MOUSE=1`.
 
-Kalan: öteki girdiler. Bunun için motora kilitsiz soru sorulmadığını gösteren bir denetim gerekiyor.
+Sınamalar: `OwedTurnsTests`, öz sınamada `gate-long-step` (400 ms'lik adımlar koşarken kare, kamera, zamanlayıcı ve fare
+beklemiyor; borçlu okuma ve bırakılan hareket bir kez, adımın dışında ve kilitle; bir kamera sürüklemesi pencerenin kendi
+raporlarıyla baştan sona verilip kilidin geri alındığına bakılıyor).
+
+Kalan: tıklama, tuş ve tekerlek bir adımın bitmesini bekler.
