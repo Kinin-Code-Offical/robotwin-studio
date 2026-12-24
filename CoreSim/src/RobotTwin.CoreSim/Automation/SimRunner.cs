@@ -1718,7 +1718,7 @@ namespace RobotTwin.CoreSim.Automation
                         board.Firmware = System.IO.Path.GetFileName(idf.Elf);
                         if (AttachEsp32Elf(board, idf.Elf, idf.Image) is { } built)
                         {
-                            AttachI2c(built.I2c, part.RefDes, 9.81);
+                            AttachI2c(built.I2c, part.RefDes, Gravity.Length);
                             AttachSpi(built, part.RefDes);
                         }
 
@@ -1736,7 +1736,7 @@ namespace RobotTwin.CoreSim.Automation
                     board.Firmware = embedded?.FileName ?? fw ?? string.Empty;
                     if (AttachEsp32(board, source, part.Parameters) is { } e)
                     {
-                        AttachI2c(e.I2c, part.RefDes, 9.81);
+                        AttachI2c(e.I2c, part.RefDes, Gravity.Length);
                         AttachSpi(e, part.RefDes);
                     }
                     continue;
@@ -1772,7 +1772,7 @@ namespace RobotTwin.CoreSim.Automation
                 string refDes = part.RefDes;
                 var cosim = AttachAvr(board, hex, () => Simulator == null ? 0 : Compiled!.PinVoltage(Simulator, refDes, "5V"));
                 if (cosim == null) continue;
-                AttachI2c(cosim.I2c, part.RefDes, 9.81);
+                AttachI2c(cosim.I2c, part.RefDes, Gravity.Length);
                 AttachSpi(cosim.Spi, part.RefDes, AvrPin);
                 AttachLedStrips(cosim, part.RefDes);   // [neopixel-avr]
             }

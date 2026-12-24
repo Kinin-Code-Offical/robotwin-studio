@@ -103,7 +103,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null || I2cDevices.Count == 0 || dt <= 0) return;
             var body = Mechanics.Body;
             var accelWorld = _imuAcceleration.Update(body.Velocity, Mechanics.Time);
-            var specific = body.Orientation.InverseRotate(accelWorld - new Vec3(0, 0, -9.81));
+            var specific = body.Orientation.InverseRotate(accelWorld - Gravity);
             var rates = body.BodyRates;
             foreach (var s in Mechanics.Sensors)
             {

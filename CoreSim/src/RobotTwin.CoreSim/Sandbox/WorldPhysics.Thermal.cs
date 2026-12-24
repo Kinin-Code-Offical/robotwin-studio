@@ -491,14 +491,14 @@ namespace RobotTwin.CoreSim.Sandbox
             return Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
         }
 
-        internal static double SolidConvection(double across, double surfaceC, double airC, double speed, double pressurePa, double humidity, out double still, double rest = 0.36, bool ball = false)
+        internal static double SolidConvection(double across, double surfaceC, double airC, double speed, double pressurePa, double humidity, out double still, double rest = 0.36, bool ball = false, double gravity = 9.81)
         {
             double tf = (surfaceC + airC) / 2;
             double rho = RobotTwin.CoreSim.Sdk.Atmosphere.Density(tf, pressurePa, humidity);
             double k = 0.0241 + 7.6e-5 * tf;
             double nu = RobotTwin.CoreSim.Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006), pr = nu / alpha;
             double d = Math.Max(1e-4, across);
-            double ra = 9.81 * Math.Abs(surfaceC - airC) / (tf + 273.15) * d * d * d / (nu * alpha);
+            double ra = gravity * Math.Abs(surfaceC - airC) / (tf + 273.15) * d * d * d / (nu * alpha);
             var (natural, forced) = Moved(ra, Math.Max(0, speed) * d / nu, pr, ball);
             still = Math.Max(2, (rest + natural) * k / d);
             return Math.Max(2, (rest + Math.Cbrt(natural * natural * natural + forced * forced * forced)) * k / d);
@@ -528,13 +528,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// room's (a closed container's headspace filling with it): evaporation stops once that air holds as much as the
         /// surface does.
         /// </remarks>
-        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation, double extraVapour = 0, double column = 0)
+        internal static double SurfaceExchange(LiquidKind kind, double tempC, double airC, double humidity, double pressurePa, double area, out double evaporation, double extraVapour = 0, double column = 0, double gravity = 9.81)
         {
             var f = AirFilm(kind, tempC, airC, humidity, pressurePa, extraVapour);
             double film = (tempC + airC) / 2 + 273.15;
             double buoyancy = (tempC - airC) / film + (kind.MolarMass > 0 ? (0.028965 / kind.MolarMass - 1) * (f.AtSurface - f.InRoom) / f.Rho : 0);
             double lc = Math.Max(1e-3, Math.Sqrt(Math.Max(area, 1e-8) / Math.PI) / 2);
-            double ra = 9.81 * Math.Abs(buoyancy) * lc * lc * lc / (f.Nu * f.Alpha);
+            double ra = gravity * Math.Abs(buoyancy) * lc * lc * lc / (f.Nu * f.Alpha);
             double nusselt = buoyancy > 0 ? (ra < 1e7 ? 0.54 * Math.Pow(ra, 0.25) : 0.15 * Math.Pow(ra, 1.0 / 3)) : 0.27 * Math.Pow(ra, 0.25);
             double hc = Math.Max(2, nusselt * f.K / lc);
             evaporation = 0;
@@ -554,7 +554,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     // Dropkin's layer heated from below, Sh = 0.069·Ra^⅓·Pr^0.074, never under 1), in series with the rim's
                     // h_m. A cup of 40 °C water 85 mm down in a 40 °C room evaporated as from a bare surface, ~40 times its
                     // diffusion limit.
-                    double raColumn = 9.81 * Math.Max(0, buoyancy) * column * column * column / (f.Nu * f.Alpha);
+                    double raColumn = gravity * Math.Max(0, buoyancy) * column * column * column / (f.Nu * f.Alpha);
                     double sh = Math.Max(1, 0.069 * Math.Cbrt(raColumn) * Math.Pow(f.Nu / f.Alpha, 0.074));
                     hm = 1 / (1 / hm + column / (sh * f.D));
                 }
@@ -959,19 +959,32 @@ namespace RobotTwin.CoreSim.Sandbox
             SolveHeat(h);
         }
 
+        /// <summary>[cekim-isi] [hava-basinci] The circuit's heated wires lose their warmth to the world's own air, under its own gravity.</summary>
+        private void HangWires(double fall)
+        {
+            if (_circuit == null || (_wiresFall == fall && _wiresAir == _pressure)) return;
+            (_wiresFall, _wiresAir) = (fall, _pressure);
+            foreach (var d in _circuit.Compiled.Circuit.Devices)
+                if (d is Analog.Devices.HeatedWire wire) (wire.Gravity, wire.AirPressure) = (fall, _pressure);
+        }
+
+        private double _wiresFall = 9.81, _wiresAir = 101325;
+
         /// <summary>The second half of a thermal step: the parts' heat as it stands, through the network, the liquids and the air, over <paramref name="h"/>.</summary>
         private void SolveHeat(double h)
         {
             // Convection (natural → forced by the real air speed) and linearised radiation to ambient; [shared] the part of its
             // surface a liquid wets gives its heat to the liquid instead (still water ~500 W/m²K against the air's ~10).
             const double sigma = 5.670374419e-8;
+            double fall = Scene.Gravity.Length;   // [cekim-isi] warm air rises by the world's own gravity: on the Moon it cools a part less
+            HangWires(fall);
             UpdateTouching();   // [temas-isi] what rests on what, and how well it conducts (Sandbox/WorldPhysics.TouchHeat.cs)
             UpdateRadiation(h);   // [d4-11] the parts' view of each other as they now stand (Sandbox/WorldPhysics.Radiation.cs)
             foreach (var n in _thermalNodes)
             {
                 double v = AirSpeedAt(n);
                 double across = n.Across > 0 ? n.Across : Math.Sqrt(n.Area / Math.PI), rest = n.Rest > 0 ? n.Rest : 0.36;
-                double hc = SolidConvection(across, n.T, _ambient, v, _pressure, _humidity, out double hStill, rest, n.Ball);   // [convection]
+                double hc = SolidConvection(across, n.T, _ambient, v, _pressure, _humidity, out double hStill, rest, n.Ball, fall);   // [convection]
                 double tk = n.T + 273.15, ta = _ambient + 273.15;
                 double hr = n.Material.Emissivity * sigma * (tk * tk + ta * ta) * (tk + ta);
                 double stillAir = hStill + hr;
@@ -982,7 +995,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     sunk = true;
                     v = AirSpeedAt(n, open);
-                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), across, n.T, _ambient, v, rest, n.Ball, _pressure);
+                    hc = WaterConvection(OpenLiquidAt(n.Item.Body.Position), across, n.T, _ambient, v, rest, n.Ball, _pressure, fall);
                     hr = 0;
                 }
 
@@ -1102,7 +1115,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 l.Column = OpenColumn(l);   // [vapour] an open vessel's air column to its rim
                 // under a lid the vapour crosses the air to the headspace's well-mixed middle: half the height to the lid
                 double column = l.Column > 0 ? l.Column : HeadspaceOf(l) is { } closed ? (closed.Top - closed.Bottom) / 2 : 0;
-                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, extra, column);
+                double hc = SurfaceExchange(l.Body.Kind, l.T, _ambient, _humidity, _pressure, surface, out double evaporation, extra, column, fall);
                 l.GAir = (hc + 0.95 * sigma * (tk * tk + ta * ta) * (tk + ta)) * surface;
                 l.Evaporation = evaporation;
                 l.EvaporationHeat = evaporation * l.Body.Kind.LatentHeatAt(l.T);

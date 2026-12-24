@@ -161,6 +161,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public bool InVacuum { get; set; }
 
+        /// <summary>[cekim-isi] [hava-basinci] The gravity (m/s²) its warm air rises by and that air's pressure (Pa): its world's.</summary>
+        public double Gravity { get; set; } = 9.81;
+
+        public double AirPressure { get; set; } = 101325;
+
         /// <summary>Whether a melted wire may strike an arc (a fuse's sand quenches it: false).</summary>
         public bool CanArc { get; set; } = true;
 
@@ -257,7 +262,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             EndConductance * (tempC - (CapHeatCapacity > 0 && !double.IsNaN(_cap) ? _cap : ambientC));   // [sigorta-uc-kapak] into the caps
 
         // [tel-kayip] the surface's loss where it was last worked out, how it changes per kelvin there, and what it held for
-        private double _lossAt = double.NaN, _loss, _lossPerK, _lossAmbient, _lossDiameter;
+        private double _lossAt = double.NaN, _loss, _lossPerK, _lossAmbient, _lossDiameter, _lossGravity, _lossPressure;
         private bool _lossInVacuum;
 
         /// <summary>
@@ -270,9 +275,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double off = tempC - _lossAt, d = OuterDiameter;
             double span = 1e-6 + Math.Min(1, 0.01 * Math.Abs(_lossAt - ambientC));
-            if (!(Math.Abs(off) <= span) || ambientC != _lossAmbient || d != _lossDiameter || InVacuum != _lossInVacuum)
+            if (!(Math.Abs(off) <= span) || ambientC != _lossAmbient || d != _lossDiameter || InVacuum != _lossInVacuum || Gravity != _lossGravity || AirPressure != _lossPressure)
             {
                 (_lossAt, _lossAmbient, _lossDiameter, _lossInVacuum) = (tempC, ambientC, d, InVacuum);
+                (_lossGravity, _lossPressure) = (Gravity, AirPressure);
                 _lossPerK = double.NaN;   // worked out when it is first asked for: a wire that heats fast never does
                 return _loss = SurfaceLoss(tempC, ambientC);
             }
@@ -293,9 +299,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (Math.Abs(dt) < 1e-9) return rad;
             double film = Math.Max(200, 0.5 * (t + ta));
             double k = 0.0241 * Math.Pow(film / 273.15, 0.81);          // air's conductivity
-            double nu = 1.33e-5 * Math.Pow(film / 273.15, 1.75);        // its kinematic viscosity
+            double nu = 1.33e-5 * Math.Pow(film / 273.15, 1.75) * (101325 / Math.Max(1, AirPressure));   // its kinematic viscosity
             const double pr = Prandtl;
-            double ra = 9.81 / film * Math.Abs(dt) * d * d * d / (nu * nu) * pr;
+            double ra = Gravity / film * Math.Abs(dt) * d * d * d / (nu * nu) * pr;
             double nuss = 0.6 + 0.387 * Math.Pow(ra, 1.0 / 6) / ChurchillChuDivisor;
             nuss *= nuss;
             return rad + nuss * k / d * area * dt;
