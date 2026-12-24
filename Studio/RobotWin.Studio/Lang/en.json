@@ -14809,6 +14809,8 @@
   "Oynatma hızı (×{…} = {…} kat ağır çekim)": "Playback speed (×{0} = {1}× slow motion)",
   "PCB SVG okunamadı: {…}": "Couldn't read the PCB SVG: {0}",
   "PCB görünümünden pad konumları çıkarılamadı; 1×{…} header (2.54 mm) kılıfı üretildi — Parça oluşturucuda değiştirebilirsiniz.": "Couldn't extract pad positions from the PCB view; a 1×{0} header (2.54 mm) footprint was generated — you can change it in the Part creator.",
+  "Parçanın içinde birbirine bağlı bacaklar: {…} grup, {…} bacak.": "Legs joined inside the part: {0} groups, {1} legs.",
+  "PCB görünümünde pedi olmayan bağlantı noktaları: {…}": "Connectors without a pad in the PCB view: {0}",
   "PCB görünümünden {…} pad konumu okundu ({…}×{…} mm).": "{0} pad positions read from the PCB view ({1}×{2} mm).",
   "PCB güncellendi: {board.Components.Count} bileşen": "PCB updated: {0} components",
   "PCB güncellendi: {…} bileşen": "PCB updated: {0} components",
