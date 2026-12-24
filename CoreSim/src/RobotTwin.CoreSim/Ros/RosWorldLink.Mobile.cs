@@ -127,22 +127,20 @@ namespace RobotTwin.CoreSim.Ros
         {
             var b = _bases.FirstOrDefault(x => x.CmdVelTopic == topic);
             if (b == null || b.Wheels.Count == 0) return;
-            double v = Number(msg["linear"]?["x"]), w = Number(msg["angular"]?["z"]);
-            if (double.IsNaN(v) || double.IsNaN(w)) return;
+            double v = RosJson.Number(RosJson.Field(msg, "linear"), "x"), w = RosJson.Number(RosJson.Field(msg, "angular"), "z");
+            double Rate((WorldJoint Joint, double Lateral, double DegPerMetre) wheel) => (v - w * wheel.Lateral) * wheel.DegPerMetre;
+            if (b.Wheels.Any(x => double.IsNaN(Rate(x)) || double.IsInfinity(Rate(x))))
+            {
+                Refuse(topic + ": hız sayı değil.", topic + ": the speed is not a number.");   // (the base stops by itself when no other comes in time)
+                return;
+            }
+
             b.Speed = v;
             b.TurnRate = w;
             b.TwistTime = time;
             b.Twists++;
             b.Driving = true;
-            foreach (var (joint, lateral, degPerMetre) in b.Wheels) _physics.SetJointTarget(joint.Id, (v - w * lateral) * degPerMetre);
-        }
-
-        private static double Number(JsonNode? n)
-        {
-            if (n is not JsonValue value) return 0;
-            if (value.TryGetValue(out double d)) return d;
-            if (value.TryGetValue(out long l)) return l;
-            return double.NaN;
+            foreach (var x in b.Wheels) _physics.SetJointTarget(x.Joint.Id, Rate(x));
         }
 
         /// <summary>Stops the wheels of a base whose last twist is too old (a teleop that went away must not drive on).</summary>

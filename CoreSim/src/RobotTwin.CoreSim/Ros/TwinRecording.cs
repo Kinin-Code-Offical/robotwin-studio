@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace RobotTwin.CoreSim.Ros
@@ -27,7 +26,7 @@ namespace RobotTwin.CoreSim.Ros
         /// <summary>Whether every message has been played.</summary>
         public bool Done => _next >= _lines.Count;
 
-        /// <summary>Reads a recording; a line that is not JSON is skipped and counted in <paramref name="skipped"/>.</summary>
+        /// <summary>Reads a recording; a line that holds no message is skipped and counted in <paramref name="skipped"/>.</summary>
         public static TwinRecording Load(string path, out int skipped) => Parse(File.ReadAllLines(path), out skipped);
 
         public static TwinRecording Parse(IEnumerable<string> lines, out int skipped)
@@ -40,26 +39,18 @@ namespace RobotTwin.CoreSim.Ros
             {
                 string line = raw.Trim();
                 if (line.Length == 0) continue;
-                JsonObject? o;
-                try
-                {
-                    o = JsonNode.Parse(line) as JsonObject;
-                }
-                catch (JsonException)
-                {
-                    o = null;
-                }
-
-                if (o == null)
+                var o = RosJson.Parse(line);
+                bool wrapped = o != null && o.ContainsKey("message");
+                var message = wrapped ? o!["message"] as JsonObject : o;
+                string? topic = wrapped ? RosJson.Text(o!["topic"]) : null;
+                if (message == null || wrapped && topic == null && o!["topic"] != null)
                 {
                     skipped++;
                     continue;
                 }
 
-                var message = o["message"] as JsonObject ?? o;
-                string? topic = o["message"] != null ? (string?)o["topic"] : null;
-                double t = n / 20.0;
-                if (o["t"] is JsonValue tv && tv.TryGetValue(out double stamp))
+                double t = n / 20.0, stamp = RosJson.Number(o!["t"]);
+                if (!double.IsNaN(stamp))
                 {
                     first ??= stamp;
                     t = stamp - first.Value;

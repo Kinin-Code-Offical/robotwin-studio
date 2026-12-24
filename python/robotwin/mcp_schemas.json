@@ -2636,7 +2636,7 @@
   }
  },
  "twin.status": {
-  "help": "{} → {robot, source, connected, joints_topic, pose_topic, messages, joints[{name, kind, real, sim, diff}], pose_diff_m, age_ms, diverged, threshold_rad, threshold_m, unknown[]} — the real robot beside the simulated one",
+  "help": "{} → {robot, source, connected, joints_topic, pose_topic, messages, joints[{name, kind, real, sim, diff}], pose_diff_m, age_ms, error (why the ROS link was lost), server_error (what rosbridge last complained of), unreadable (messages passed over), diverged, threshold_rad, threshold_m, unknown[]} — the real robot beside the simulated one",
   "params": {
    "additionalProperties": false,
    "properties": {},

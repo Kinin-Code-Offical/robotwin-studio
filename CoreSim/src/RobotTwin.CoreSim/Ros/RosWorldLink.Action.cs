@@ -51,8 +51,8 @@ namespace RobotTwin.CoreSim.Ros
 
         private void ActionOp(string op, JsonNode msg, double time)
         {
-            string id = (string?)msg["id"] ?? string.Empty;
-            if ((string?)msg["action"] != TrajectoryAction) return;
+            string id = RosJson.Text(RosJson.Field(msg, "id")) ?? string.Empty;
+            if (RosJson.Text(RosJson.Field(msg, "action")) != TrajectoryAction) return;
             if (op == "@cancel_action_goal")
             {
                 if (_goal == null || _goal.Id != id) return;
@@ -64,43 +64,42 @@ namespace RobotTwin.CoreSim.Ros
             }
 
             Goals++;
-            var trajectory = msg["args"]?["trajectory"];
-            if (trajectory?["joint_names"] is not JsonArray names || trajectory["points"] is not JsonArray points)
+            var args = RosJson.Field(msg, "args");
+            var trajectory = RosJson.Field(args, "trajectory");
+            if (!(RosJson.Field(trajectory, "joint_names") is JsonArray names))
             {
                 Reject(id, InvalidGoal, "the goal has no trajectory");
                 return;
             }
 
-            var unknown = names.Select(n => (string?)n ?? string.Empty).Where(n => !_byName.TryGetValue(n, out var x) || x.Joint.Drive != Sandbox.WorldJoint.DrivePosition).ToList();
+            var unknown = names.Select(n => RosJson.Text(n) ?? string.Empty).Where(n => !_byName.TryGetValue(n, out var x) || x.Joint.Drive != Sandbox.WorldJoint.DrivePosition).ToList();
             if (unknown.Count > 0)
             {
                 Reject(id, InvalidJoints, "joints not in this world (or without a position motor): " + string.Join(", ", unknown));
                 return;
             }
 
-            var before = _trajectory;
-            FollowTrajectory(trajectory, time);
-            if (_trajectory == null || _trajectory == before)
+            if (FollowTrajectory(trajectory, time) is { } why)
             {
-                Reject(id, InvalidGoal, points.Count == 0 ? "the trajectory has no points" : "no usable point (positions for every joint, time going forward)");
+                Reject(id, InvalidGoal, why.English);
                 return;
             }
 
             if (_goal != null) Finish(StatusAborted, Successful, "preempted by a new goal");   // the controller takes the newest
-            var t = _trajectory;
+            var t = _trajectory!;
             var tolerances = new double[t.Joints.Count];
-            if (msg["args"]?["goal_tolerance"] is JsonArray given)
+            if (RosJson.Field(args, "goal_tolerance") is JsonArray given)
             {
                 foreach (var g in given)
                 {
-                    int k = t.Joints.FindIndex(j => j.Joint.RosName == (string?)g?["name"]);
-                    double tol = Number(g?["position"]);
+                    int k = t.Joints.FindIndex(j => j.Joint.RosName == RosJson.Text(RosJson.Field(g, "name")));
+                    double tol = RosJson.Number(RosJson.Field(g, "position"));
                     if (k >= 0 && tol > 0) tolerances[k] = tol;
                 }
             }
 
             double end = t.Start + t.Points[t.Points.Count - 1].Time;
-            double slack = Seconds(msg["args"]?["goal_time_tolerance"]);
+            double slack = Seconds(RosJson.Field(args, "goal_time_tolerance"));
             _goal = new Goal
             {
                 Id = id, Trajectory = t, End = end, Deadline = end + (slack > 0 ? slack : 1.0), NextFeedback = time, Tolerances = tolerances

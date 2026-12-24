@@ -127,32 +127,37 @@ namespace RobotTwin.CoreSim.Ros
             return set;
         }
 
-        /// <summary>A message from the real robot (from ROS, or given directly).</summary>
-        public void Feed(string topic, JsonNode message)
+        /// <summary>
+        /// A message from the real robot (from ROS, or given directly); false when it is neither the joints' nor the base's.
+        /// A value that is no number leaves its joint, or the base, where it was: a real driver sends NaN for what it does not know.
+        /// </summary>
+        public bool Feed(string topic, JsonNode message)
         {
-            if (topic == JointsTopic && message["name"] is JsonArray names && message["position"] is JsonArray positions)
+            if (topic == JointsTopic && RosJson.Field(message, "name") is JsonArray names && RosJson.Field(message, "position") is JsonArray positions)
             {
                 for (int i = 0; i < names.Count && i < positions.Count; i++)
                 {
-                    string name = (string?)names[i] ?? string.Empty;
-                    if (positions[i] is null) continue;
-                    if (_joints.Any(j => j.RosName == name)) _real[name] = (double)positions[i]!;
-                    else UnknownNames.Add(name);
+                    string name = RosJson.Text(names[i]) ?? string.Empty;
+                    double value = RosJson.Number(positions[i]);
+                    if (double.IsNaN(value)) continue;
+                    if (_joints.Any(j => j.RosName == name)) _real[name] = value;
+                    else if (UnknownNames.Count < 1000) UnknownNames.Add(name);
                 }
             }
-            else if (topic == PoseTopic && (message["pose"]?["pose"] ?? message["pose"]) is JsonObject pose && pose["position"] is JsonObject at)
+            else if (topic == PoseTopic && (RosJson.Field(RosJson.Field(message, "pose"), "pose") ?? RosJson.Field(message, "pose")) is JsonObject pose && pose["position"] is JsonObject at)
             {
                 var q = pose["orientation"] as JsonObject;
-                _realPose = (new Vec3(Num(at, "x"), Num(at, "y"), Num(at, "z")),
-                    q == null ? Quat.Identity : new Quat(Num(q, "w", 1), Num(q, "x"), Num(q, "y"), Num(q, "z")).Normalized());
+                var position = new Vec3(RosJson.Number(at, "x"), RosJson.Number(at, "y"), RosJson.Number(at, "z"));
+                var turn = q == null ? Quat.Identity : new Quat(q.ContainsKey("w") ? RosJson.Number(q, "w") : 1, RosJson.Number(q, "x"), RosJson.Number(q, "y"), RosJson.Number(q, "z")).Normalized();
+                double all = position.X + position.Y + position.Z + turn.W + turn.X + turn.Y + turn.Z;
+                if (!double.IsNaN(all) && !double.IsInfinity(all)) _realPose = (position, turn);
             }
-            else return;
+            else return false;
 
             Messages++;
             _lastMessage = Stopwatch.GetTimestamp();
+            return true;
         }
-
-        private static double Num(JsonObject o, string key, double fallback = 0) => o[key] is JsonValue v && v.TryGetValue(out double d) ? d : fallback;
 
         /// <summary>Takes what ROS sent and checks the difference (with each step slice of the run).</summary>
         public void Pump(double simTime)
@@ -219,6 +224,7 @@ namespace RobotTwin.CoreSim.Ros
             return new JsonObject
             {
                 ["robot"] = _host.World.Find(_root)?.Name, ["source"] = _ros != null ? _ros.Address.ToString() : "feed", ["connected"] = _ros?.Connected,
+                ["error"] = _ros?.Failure?.English, ["server_error"] = _ros?.ServerError, ["unreadable"] = _ros?.Unreadable ?? 0,
                 ["joints_topic"] = JointsTopic, ["pose_topic"] = PoseTopic, ["messages"] = Messages, ["joints"] = joints,
                 ["pose_diff_m"] = PoseDiff() is double pd ? J.N(pd) : null, ["age_ms"] = age is double a ? J.N(a) : null,
                 ["diverged"] = _diverged, ["threshold_rad"] = J.N(ThresholdRad), ["threshold_m"] = J.N(ThresholdM),

@@ -37,8 +37,12 @@ namespace RobotTwin.CoreSim.Tests
 
             public readonly int Port;
 
-            public FakeRosbridge()
+            private readonly bool _reads;
+
+            /// <summary>One that does not read (<paramref name="reads"/> false) is a network that cannot keep up.</summary>
+            public FakeRosbridge(bool reads = true)
             {
+                _reads = reads;
                 var probe = new TcpListener(IPAddress.Loopback, 0);
                 probe.Start();
                 Port = ((IPEndPoint)probe.LocalEndpoint).Port;
@@ -60,6 +64,7 @@ namespace RobotTwin.CoreSim.Tests
                     var ctx = await _http.GetContextAsync();
                     var ws = await ctx.AcceptWebSocketAsync(null);
                     _socket = ws.WebSocket;
+                    if (!_reads) return;
                     while (_socket.State == WebSocketState.Open)
                     {
                         var r = await _socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
@@ -84,11 +89,14 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
 
-            public async Task Send(JsonObject op)
+            public Task Send(JsonObject op) => Send(op.ToJsonString());
+
+            /// <summary>Any text, or a part of one (<paramref name="end"/> false: more of it is to come).</summary>
+            public async Task Send(string text, bool end = true)
             {
                 for (int i = 0; i < 200 && _socket == null; i++) await Task.Delay(10);
-                var bytes = Encoding.UTF8.GetBytes(op.ToJsonString());
-                await _socket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+                var bytes = Encoding.UTF8.GetBytes(text);
+                await _socket!.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, end, CancellationToken.None);
             }
 
             public void Dispose()

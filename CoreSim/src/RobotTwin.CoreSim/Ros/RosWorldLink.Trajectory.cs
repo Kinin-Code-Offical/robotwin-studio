@@ -11,6 +11,8 @@ namespace RobotTwin.CoreSim.Ros
     /// positions and velocities (or a straight line when the points give no velocities), after the last one they hold it.
     /// The joints' motors track the moving target with their own torque and speed limits, so a trajectory faster than the
     /// robot can go lags as the real one would. A new trajectory replaces the one running (from now, as an empty stamp asks).
+    /// As the controller does, one with a point that cannot be followed (too few values, a value that is no number, a time that
+    /// does not go forward) is refused whole: following the rest would cut through where the bad point stood.
     /// </summary>
     public sealed partial class RosWorldLink
     {
@@ -31,40 +33,49 @@ namespace RobotTwin.CoreSim.Ros
 
         public bool Following => _trajectory != null;
 
-        private void FollowTrajectory(JsonNode msg, double time)
+        /// <summary>Takes the trajectory; else why not (also kept as <see cref="Refusal"/>).</summary>
+        private Told? FollowTrajectory(JsonNode? msg, double time)
         {
-            if (msg["joint_names"] is not JsonArray names || msg["points"] is not JsonArray points || points.Count == 0) return;
+            Told? why = TakeTrajectory(msg, time);
+            if (why is { } w) Refuse(w.Turkish, w.English);
+            return why;
+        }
+
+        private Told? TakeTrajectory(JsonNode? msg, double time)
+        {
+            if (!(RosJson.Field(msg, "joint_names") is JsonArray names) || !(RosJson.Field(msg, "points") is JsonArray points)) return new Told("Yörüngede eklem adları ya da noktalar yok.", "The trajectory has no joint names or no points.");
+            if (points.Count == 0) return new Told("Yörüngede nokta yok.", "The trajectory has no points.");
             var t = new Trajectory { Start = time };
             for (int c = 0; c < names.Count; c++)
             {
-                string name = (string?)names[c] ?? string.Empty;
+                string name = RosJson.Text(names[c]) ?? string.Empty;
                 if (_byName.TryGetValue(name, out var x) && x.Joint.Drive == Sandbox.WorldJoint.DrivePosition)
                 {
                     if (x.Joint.MimicOf == null) t.Joints.Add((x.Joint, x.Hinge, c));   // a mimic follows its master
                 }
                 else
                 {
-                    UnknownNames.Add(name);
+                    Unknown(name);
                 }
             }
 
-            if (t.Joints.Count == 0) return;
-            foreach (var p in points)
+            if (t.Joints.Count == 0) return new Told("Yörüngenin eklemlerinden hiçbiri bu dünyada yok.", "None of the trajectory's joints is in this world.");
+            for (int i = 0; i < points.Count; i++)
             {
-                if (p?["positions"] is not JsonArray q || q.Count < names.Count) continue;
-                double at = Seconds(p["time_from_start"]);
-                var positions = t.Joints.Select(j => Number(q[j.Column])).ToArray();
-                double[]? velocities = p["velocities"] is JsonArray v && v.Count >= names.Count ? t.Joints.Select(j => Number(v[j.Column])).ToArray() : null;
-                if (positions.Any(double.IsNaN) || double.IsNaN(at)) continue;
+                if (!(RosJson.Field(points[i], "positions") is JsonArray q) || q.Count < names.Count) return new Told($"Yörüngenin {i + 1}. noktasında her eklem için konum yok.", $"Point {i + 1} of the trajectory does not give a position for every joint.");
+                var positions = t.Joints.Select(j => RosJson.Number(q[j.Column])).ToArray();
+                if (positions.Any(x => double.IsNaN(x) || double.IsInfinity(x * 180 / Math.PI))) return new Told($"Yörüngenin {i + 1}. noktasında sayı olmayan bir konum var.", $"Point {i + 1} of the trajectory has a position that is not a number.");
+                double at = Seconds(RosJson.Field(points[i], "time_from_start"));
+                if (double.IsNaN(at) || t.Points.Count > 0 && at <= t.Points[t.Points.Count - 1].Time) return new Told($"Yörüngenin {i + 1}. noktasının süresi ileri gitmiyor.", $"The time of point {i + 1} of the trajectory does not go forward.");
+                double[]? velocities = RosJson.Field(points[i], "velocities") is JsonArray v && v.Count >= names.Count ? t.Joints.Select(j => RosJson.Number(v[j.Column])).ToArray() : null;
                 if (velocities != null && velocities.Any(double.IsNaN)) velocities = null;
-                if (t.Points.Count > 0 && at <= t.Points[t.Points.Count - 1].Time) continue;   // time must go forward
                 t.Points.Add((at, positions, velocities));
             }
 
-            if (t.Points.Count == 0) return;
             t.From = t.Joints.Select(j => JointPosition(j.Joint)).ToArray();
             _trajectory = t;
             Trajectories++;
+            return null;
         }
 
         /// <summary>Sets the joints' targets where the running trajectory is at simulated <paramref name="time"/>.</summary>
@@ -118,9 +129,7 @@ namespace RobotTwin.CoreSim.Ros
         private static double Seconds(JsonNode? duration)
         {
             if (duration == null) return double.NaN;
-            double sec = Number(duration["sec"]), nanosec = Number(duration["nanosec"]);
-            if (double.IsNaN(nanosec)) nanosec = 0;
-            return double.IsNaN(sec) ? double.NaN : sec + nanosec * 1e-9;
+            return RosJson.Number(duration, "sec") + RosJson.Number(duration, "nanosec") * 1e-9;
         }
     }
 }

@@ -186,7 +186,10 @@ class RobotWinBridge(Node):
             fn(*args)
 
     def _on_cmd_vel(self, m: Twist):
-        self._locked(self.bridge.cmd_vel, (m.linear.x, m.linear.y, m.linear.z), (m.angular.x, m.angular.y, m.angular.z))
+        with self.lock:
+            taken = self.bridge.cmd_vel((m.linear.x, m.linear.y, m.linear.z), (m.angular.x, m.angular.y, m.angular.z))
+        if not taken:
+            self.get_logger().warning("/cmd_vel: the speed is not a number, left out", throttle_duration_sec=5.0)
 
     def _on_command(self, m: String):
         with self.lock:

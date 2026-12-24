@@ -322,8 +322,11 @@ class SimBridge:
 
     # ------------------------------------------------------------------ inputs
 
-    def cmd_vel(self, linear: Tuple[float, float, float], angular: Tuple[float, float, float]) -> None:
-        """geometry_msgs/Twist: differential drive for ground robots, stick setpoints for the quadcopter."""
+    def cmd_vel(self, linear: Tuple[float, float, float], angular: Tuple[float, float, float]) -> bool:
+        """geometry_msgs/Twist: differential drive for ground robots, stick setpoints for the quadcopter. False: a value is
+        NaN or infinite and the command is left out (the robot stops by itself when no other comes in time)."""
+        if not all(math.isfinite(v) for v in (*linear, *angular)):
+            return False
         if self.uav:
             vmax = max(1e-3, self.cfg.max_speed)
             self._cmd = (self._now(), {"flight": {
@@ -331,12 +334,17 @@ class SimBridge:
                 "throttle": _clamp(0.5 + linear[2] / 1.6, 1, 0), "yaw": _clamp(angular[2] / 3.0, 1)}})
         else:
             self._cmd = (self._now(), {"drive": {"v": float(linear[0]), "w": float(angular[2]), "max_speed": self.cfg.max_speed}})
+        return True
 
-    def actuator(self, name: str, value: float, mode: Optional[str] = None) -> None:
+    def actuator(self, name: str, value: float, mode: Optional[str] = None) -> bool:
+        """An actuator's value for the next step. False: it is NaN or infinite, and left out."""
+        if not math.isfinite(value):
+            return False
         a = {"actuator": name, "value": float(value)}
         if mode:
             a["mode"] = mode
         self._pending.append(a)
+        return True
 
     def arm(self, armed: bool) -> None:
         self._pending.append({"flight": {"armed": bool(armed), **({"mode": "altitude"} if armed else {})}})

@@ -58,11 +58,27 @@ namespace RobotTwin.CoreSim.Ros
 
         public HashSet<string> UnknownNames { get; } = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>[ros-dayanikli] Commands not followed because a value in them is no number (rosbridge sends NaN as null) or a trajectory is not one, and why the last was not (null: none).</summary>
+        public long Refused { get; private set; }
+
+        public Told? Refusal { get; private set; }
+
+        private void Refuse(string turkish, string english)
+        {
+            Refused++;
+            Refusal = new Told(turkish, english);
+        }
+
+        private void Unknown(string name)
+        {
+            if (UnknownNames.Count < 1000) UnknownNames.Add(name);
+        }
+
         /// <summary>[per-surec] What the link carries, as it is now.</summary>
         public RosLinkReading Read() => new RosLinkReading(
             JointNames.ToList(), UnknownNames.ToList(),
             _bases.Select(b => new RosBaseReading(b.Frame, b.OdomTopic, b.CmdVelTopic, b.WheelNames.ToList(), b.WheelSeparation, b.WheelRadius, b.Twists, b.Speed, b.TurnRate)).ToList(),
-            SensorTopics.ToList());
+            SensorTopics.ToList(), Refused, Refusal);
 
         /// <summary>Publishes what is due at simulated <paramref name="time"/> (s) and applies the commands that came.</summary>
         public void Step(double time)
@@ -127,26 +143,37 @@ namespace RobotTwin.CoreSim.Ros
         /// <summary>A <c>/joint_command</c>: each named joint's motor to its position (rad or m), or a speed motor to its velocity.</summary>
         private void Command(JsonNode msg)
         {
-            if (msg["name"] is not JsonArray names) return;
+            if (!(RosJson.Field(msg, "name") is JsonArray names))
+            {
+                Refuse(JointCommandTopic + ": eklem adları yok.", JointCommandTopic + ": there are no joint names.");
+                return;
+            }
+
             _trajectory = null;   // a direct command takes over from a trajectory
             var positions = msg["position"] as JsonArray;
             var velocities = msg["velocity"] as JsonArray;
             for (int i = 0; i < names.Count; i++)
             {
-                string name = (string?)names[i] ?? string.Empty;
+                string name = RosJson.Text(names[i]) ?? string.Empty;
                 if (!_byName.TryGetValue(name, out var x))
                 {
-                    UnknownNames.Add(name);
+                    Unknown(name);
                     continue;
                 }
 
                 if (x.Joint.MimicOf != null) continue;   // it follows its master
                 bool speed = x.Joint.Drive == WorldJoint.DriveSpeedMode;
                 var values = speed ? velocities : positions;
-                if (values == null || i >= values.Count || values[i] is null) continue;
-                double v = (double)values[i]!;
-                if (double.IsNaN(v)) continue;
-                if (_physics.SetJointTarget(x.Joint.Id, x.Hinge ? v * 180 / Math.PI : v)) Commands++;
+                if (values == null || i >= values.Count) continue;
+                double v = RosJson.Number(values[i]);
+                if (x.Hinge) v = v * 180 / Math.PI;
+                if (double.IsNaN(v) || double.IsInfinity(v))
+                {
+                    Refuse($"{JointCommandTopic}: {name} için verilen değer sayı değil.", $"{JointCommandTopic}: the value given for {name} is not a number.");
+                    continue;
+                }
+
+                if (_physics.SetJointTarget(x.Joint.Id, v)) Commands++;
             }
         }
 

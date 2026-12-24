@@ -20,14 +20,20 @@ import json
 import math
 import socket
 import struct
+import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set
+from collections import deque
+from typing import Any, Deque, Dict, List, Optional, Set
 
-from .client import RobotWinClient, launch
+from .client import RobotWinClient, RobotWinError, launch
 from .ros import BridgeConfig, SimBridge
 
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+MAX_MESSAGE = 32 << 20      # a message from a client: a longer one ends its connection
+MAX_TOPIC_BYTES = 8 << 20   # what waits of one topic for a client that reads too slowly, and how many messages in all
+MAX_WAITING = 4096
 
 # Minimal ROS 2 message definitions for tools that ask rosapi for raw types (best effort).
 _DEFS = {
@@ -101,29 +107,96 @@ def _finite(x: Any) -> Any:
     return x
 
 
+def _frame(opcode: int, data: bytes) -> bytes:
+    n = len(data)
+    if n < 126:
+        return struct.pack("!BB", 0x80 | opcode, n) + data
+    if n < 65536:
+        return struct.pack("!BBH", 0x80 | opcode, 126, n) + data
+    return struct.pack("!BBQ", 0x80 | opcode, 127, n) + data
+
+
 class _Client:
+    """One connection: what goes to it waits here and is sent from a thread of its own, so a client that reads slowly, or
+    not at all, holds up neither the simulation nor the others. It loses the oldest messages of a topic instead."""
+
     def __init__(self, sock: socket.socket, addr):
         self.sock = sock
         self.addr = addr
         self.subs: Dict[str, float] = {}       # topic → throttle (s)
         self.last: Dict[str, float] = {}
-        self.lock = threading.Lock()
         self.alive = True
+        self.dropped = 0
+        self._ready = threading.Condition()
+        self._outbox: Deque[list] = deque()    # [topic or None, frame or None when it was left out]
+        self._topics: Dict[str, Deque[list]] = {}
+        self._bytes: Dict[str, int] = {}
+        self._waiting = 0
 
-    def send_text(self, text: str) -> None:
-        data = text.encode("utf-8")
-        n = len(data)
-        if n < 126:
-            head = struct.pack("!BB", 0x81, n)
-        elif n < 65536:
-            head = struct.pack("!BBH", 0x81, 126, n)
-        else:
-            head = struct.pack("!BBQ", 0x81, 127, n)
-        with self.lock:
+    @property
+    def waiting_bytes(self) -> int:
+        with self._ready:
+            return sum(self._bytes.values())
+
+    def send_text(self, text: str, topic: Optional[str] = None) -> None:
+        self.send_frame(_frame(0x1, text.encode("utf-8")), topic)
+
+    def send_frame(self, frame: bytes, topic: Optional[str] = None) -> None:
+        """Queues a frame; one of a topic may be left out later for a newer one, an answer never is."""
+        with self._ready:
+            if not self.alive:
+                return
+            item = [topic, frame]
+            if topic is None:
+                if self._waiting >= 4 * MAX_WAITING:   # it asks and asks and reads no answer
+                    self.close()
+                    return
+            else:
+                line = self._topics.setdefault(topic, deque())
+                while line and (self._bytes[topic] + len(frame) > MAX_TOPIC_BYTES or self._waiting >= MAX_WAITING):
+                    old = line.popleft()
+                    self._bytes[topic] -= len(old[1])
+                    old[1] = None
+                    self._waiting -= 1
+                    self.dropped += 1
+                line.append(item)
+                self._bytes[topic] = self._bytes.get(topic, 0) + len(frame)
+            self._outbox.append(item)
+            self._waiting += 1
+            self._ready.notify()
+
+    def write_loop(self) -> None:
+        while True:
+            with self._ready:
+                while self.alive and not self._outbox:
+                    self._ready.wait()
+                if not self.alive:
+                    return
+                topic, frame = self._outbox.popleft()
+                if frame is None:
+                    continue
+                self._waiting -= 1
+                if topic is not None:
+                    self._topics[topic].popleft()
+                    self._bytes[topic] -= len(frame)
             try:
-                self.sock.sendall(head + data)
+                self.sock.sendall(frame)
             except OSError:
-                self.alive = False
+                self.close()
+                return
+
+    def close(self) -> None:
+        """Ends the connection; both its threads see it."""
+        with self._ready:
+            self.alive = False
+            self._outbox.clear()
+            self._topics.clear()
+            self._bytes.clear()
+            self._ready.notify_all()
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
 
 class RosbridgeServer:
@@ -137,6 +210,7 @@ class RosbridgeServer:
         self._stop = threading.Event()
         self.topics: Dict[str, str] = bridge.topic_types()
         self.ticks = 0
+        self.error: Optional[BaseException] = None   # what ended the simulation loop, when it was not stop()
 
     # ------------------------------------------------------------------ websocket plumbing
 
@@ -159,6 +233,8 @@ class RosbridgeServer:
                 break
             threading.Thread(target=self._serve, args=(sock, addr), daemon=True).start()
         srv.close()
+        for client in list(self.clients):
+            client.close()
 
     def start(self) -> "RosbridgeServer":
         threading.Thread(target=self.serve_forever, daemon=True).start()
@@ -172,12 +248,14 @@ class RosbridgeServer:
         self._stop.set()
 
     def _handshake(self, sock: socket.socket) -> bool:
+        sock.settimeout(10)   # a connection that asks for nothing does not stay
         data = b""
         while b"\r\n\r\n" not in data:
             chunk = sock.recv(4096)
-            if not chunk:
+            if not chunk or len(data) > 65536:
                 return False
             data += chunk
+        sock.settimeout(None)
         headers = {}
         for line in data.decode("latin-1").split("\r\n")[1:]:
             if ":" in line:
@@ -194,26 +272,30 @@ class RosbridgeServer:
 
     @staticmethod
     def _recv_exact(sock: socket.socket, n: int) -> bytes:
-        buf = b""
+        buf = bytearray()
         while len(buf) < n:
-            chunk = sock.recv(n - len(buf))
+            chunk = sock.recv(min(n - len(buf), 1 << 16))   # room is made for what came, not for what was announced
             if not chunk:
                 raise ConnectionError
             buf += chunk
-        return buf
+        return bytes(buf)
 
     def _read_frame(self, sock: socket.socket):
+        """→ (the message's last part, opcode, payload)."""
         b1, b2 = self._recv_exact(sock, 2)
         opcode, masked, n = b1 & 0x0F, b2 & 0x80, b2 & 0x7F
         if n == 126:
             n = struct.unpack("!H", self._recv_exact(sock, 2))[0]
         elif n == 127:
             n = struct.unpack("!Q", self._recv_exact(sock, 8))[0]
-        mask = self._recv_exact(sock, 4) if masked else b"\0\0\0\0"
-        payload = bytearray(self._recv_exact(sock, n))
-        for i in range(n):
-            payload[i] ^= mask[i % 4]
-        return opcode, bytes(payload)
+        if n > MAX_MESSAGE:
+            raise OverflowError
+        mask = self._recv_exact(sock, 4) if masked else b""
+        payload = self._recv_exact(sock, n)
+        if mask:
+            key = (mask * (n // 4 + 1))[:n]
+            payload = (int.from_bytes(payload, "little") ^ int.from_bytes(key, "little")).to_bytes(n, "little")
+        return bool(b1 & 0x80), opcode, payload
 
     def _serve(self, sock: socket.socket, addr) -> None:
         try:
@@ -225,28 +307,30 @@ class RosbridgeServer:
             return
         client = _Client(sock, addr)
         self.clients.add(client)
-        fragments = b""
+        threading.Thread(target=client.write_loop, daemon=True).start()
+        parts = bytearray()
         try:
             while client.alive and not self._stop.is_set():
-                opcode, payload = self._read_frame(sock)
+                last, opcode, payload = self._read_frame(sock)
                 if opcode == 0x8:      # close
                     break
                 if opcode == 0x9:      # ping → pong
-                    with client.lock:
-                        sock.sendall(struct.pack("!BB", 0x8A, len(payload)) + payload)
+                    client.send_frame(_frame(0xA, payload[:125]))
                     continue
                 if opcode in (0x1, 0x0, 0x2):
-                    fragments += payload
-                    try:
-                        msg = json.loads(fragments.decode("utf-8"))
-                    except ValueError:
-                        continue
-                    fragments = b""
-                    self._handle(client, msg)
-        except (ConnectionError, OSError, struct.error):
+                    if opcode != 0x0:
+                        parts.clear()   # a message begins
+                    if len(parts) + len(payload) > MAX_MESSAGE:
+                        break
+                    parts += payload
+                    if last:
+                        text = bytes(parts)
+                        parts.clear()
+                        self._take(client, text)
+        except (ConnectionError, OSError, OverflowError, struct.error):
             pass
         finally:
-            client.alive = False
+            client.close()
             self.clients.discard(client)
             try:
                 sock.close()
@@ -255,16 +339,46 @@ class RosbridgeServer:
 
     # ------------------------------------------------------------------ rosbridge protocol
 
+    def _take(self, client: _Client, text: bytes) -> None:
+        """One message as it came. One that cannot be followed is answered with an error status, as rosbridge does."""
+        msg: Any = None
+        try:
+            msg = json.loads(text.decode("utf-8"))
+            if not isinstance(msg, dict) or not isinstance(msg.get("op"), str):
+                raise ValueError("a JSON object with an 'op' string")
+            self._handle(client, msg)
+        except (KeyError, TypeError, ValueError, AttributeError, OverflowError, RecursionError, RobotWinError) as exc:
+            op = msg.get("op") if isinstance(msg, dict) else None
+            why = f"no {exc}" if isinstance(exc, KeyError) else str(exc)
+            if op == "call_service":
+                self._reply(client, msg, why, False)
+            else:
+                client.send_text(json.dumps({"op": "status", "level": "error", "msg": f"{op or 'message'}: {why}"}))
+
+    @staticmethod
+    def _text(msg: dict, key: str) -> str:
+        value = msg[key]
+        if not isinstance(value, str):
+            raise ValueError(f"'{key}' is not a string")
+        return value
+
+    @staticmethod
+    def _reply(client: _Client, msg: dict, values: Any, ok: bool) -> None:
+        reply = {"op": "service_response", "service": msg.get("service", ""), "values": values, "result": ok}
+        if "id" in msg:
+            reply["id"] = msg["id"]
+        client.send_text(json.dumps(reply))
+
     def _handle(self, client: _Client, msg: dict) -> None:
         op = msg.get("op")
         if op == "subscribe":
-            client.subs[msg["topic"]] = float(msg.get("throttle_rate", 0)) / 1000.0
+            client.subs[self._text(msg, "topic")] = float(msg.get("throttle_rate") or 0) / 1000.0
         elif op == "unsubscribe":
             client.subs.pop(msg.get("topic"), None)
         elif op == "advertise":
-            self.topics.setdefault(msg["topic"], msg.get("type", "std_msgs/msg/String"))
+            self.topics.setdefault(self._text(msg, "topic"), str(msg.get("type") or "std_msgs/msg/String"))
         elif op == "publish":
-            self._publish_in(msg.get("topic", ""), msg.get("msg", {}))
+            self._publish_in(self._text(msg, "topic"), msg.get("msg", {}))
         elif op == "call_service":
             self._service(client, msg)
 
@@ -272,12 +386,14 @@ class RosbridgeServer:
         with self._gate:
             if topic == "/cmd_vel":
                 lin, ang = m.get("linear", {}), m.get("angular", {})
-                self.bridge.cmd_vel((lin.get("x", 0.0), lin.get("y", 0.0), lin.get("z", 0.0)),
-                                    (ang.get("x", 0.0), ang.get("y", 0.0), ang.get("z", 0.0)))
+                # a field left out is zero; one that is null (how JSON says NaN) is no speed
+                if not self.bridge.cmd_vel(tuple(float(lin.get(k, 0.0)) for k in "xyz"), tuple(float(ang.get(k, 0.0)) for k in "xyz")):
+                    raise ValueError("the speed is not a number")
             elif topic == "/robotwin/arm":
                 self.bridge.arm(bool(m.get("data", True)))
             elif topic.startswith("/robotwin/actuator/"):
-                self.bridge.actuator(topic.rsplit("/", 1)[1], float(m.get("data", 0.0)))
+                if not self.bridge.actuator(topic.rsplit("/", 1)[1], float(m.get("data", 0.0))):
+                    raise ValueError("the value is not a number")
             elif topic == "/robotwin/command":
                 self.bridge.call(m.get("data", "{}"))
 
@@ -301,10 +417,7 @@ class RosbridgeServer:
                 values = {"response": self.bridge.call(args.get("request", "{}"))}
         else:
             ok, values = False, f"unknown service {service}"
-        reply = {"op": "service_response", "service": service, "values": values, "result": ok}
-        if "id" in msg:
-            reply["id"] = msg["id"]
-        client.send_text(json.dumps(reply))
+        self._reply(client, msg, values, ok)
 
     # ------------------------------------------------------------------ simulation loop
 
@@ -313,19 +426,25 @@ class RosbridgeServer:
             with self._gate:
                 try:
                     messages = self.bridge.tick()
-                except (ConnectionError, OSError):
+                except Exception as exc:  # noqa: BLE001 - whatever ends the simulation ends the server, and says so
+                    if not self._stop.is_set():
+                        self.error = exc
+                        print(f"rosbridge: the simulation ended: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
                     self._stop.set()
                     return
             self.ticks += 1
             now = time.monotonic()
             for topic, rtype, m in messages:
                 self.topics.setdefault(topic, rtype)
+                frame = None   # written once, for whoever takes it
                 for c in list(self.clients):
                     throttle = c.subs.get(topic)
                     if throttle is None or now - c.last.get(topic, 0.0) < throttle:
                         continue
                     c.last[topic] = now
-                    c.send_text(json.dumps({"op": "publish", "topic": topic, "msg": _finite(m)}, ensure_ascii=False))
+                    if frame is None:
+                        frame = _frame(0x1, json.dumps({"op": "publish", "topic": topic, "msg": _finite(m)}, ensure_ascii=False).encode("utf-8"))
+                    c.send_frame(frame, topic)
 
 
 def main(argv: Optional[List[str]] = None) -> None:

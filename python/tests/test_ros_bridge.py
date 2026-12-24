@@ -59,10 +59,15 @@ class _WsClient:
         self.buf = resp.split(b"\r\n\r\n", 1)[1]
 
     def send(self, obj):
-        data = json.dumps(obj).encode()
+        self.text(json.dumps(obj))
+
+    def text(self, text, end=True, first=True):
+        self.frame((0x80 if end else 0) | (0x1 if first else 0x0), text.encode())
+
+    def frame(self, first_byte, data):
         mask = os.urandom(4)
         n = len(data)
-        head = struct.pack("!BB", 0x81, 0x80 | n) if n < 126 else struct.pack("!BBH", 0x81, 0x80 | 126, n)
+        head = struct.pack("!BB", first_byte | (0x80 if first_byte > 7 else 0), 0x80 | n) if n < 126 else struct.pack("!BBH", first_byte, 0x80 | 126, n)
         self.sock.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
     def _exact(self, n):
@@ -81,7 +86,8 @@ class _WsClient:
             n = struct.unpack("!H", self._exact(2))[0]
         elif n == 127:
             n = struct.unpack("!Q", self._exact(8))[0]
-        return json.loads(self._exact(n).decode())
+        data = self._exact(n)
+        return self.recv() if b1 & 0x0F == 0xA else json.loads(data.decode())   # (a pong is no message)
 
     def close(self):
         self.sock.close()
@@ -224,8 +230,143 @@ class RobotSensorTests(unittest.TestCase):
         self.assertNotIn("/bumper", topics)
 
 
+class _StillBridge:
+    """A bridge without a simulation: a clock and a picture of 1 MB each tick; it notes what it is told."""
+
+    def __init__(self, picture=1_000_000):
+        self.told, self.ticks, self.picture = [], 0, "x" * picture
+
+    def topic_types(self):
+        return {"/clock": "rosgraph_msgs/msg/Clock", "/picture": "sensor_msgs/msg/Image"}
+
+    def tick(self):
+        time.sleep(0.005)
+        self.ticks += 1
+        return [("/clock", "rosgraph_msgs/msg/Clock", {"n": self.ticks}), ("/picture", "sensor_msgs/msg/Image", {"n": self.ticks, "data": self.picture})]
+
+    def cmd_vel(self, linear, angular):
+        if not all(math.isfinite(v) for v in (*linear, *angular)):
+            return False
+        self.told.append((linear[0], angular[2]))
+        return True
+
+    def arm(self, armed):
+        self.told.append(armed)
+
+    def actuator(self, name, value):
+        self.told.append((name, value))
+        return True
+
+    def call(self, request):
+        return json.dumps({"got": request})
+
+    def reset(self, seed=None):
+        self.told.append(("reset", seed))
+
+
+class ServerRobustnessTests(unittest.TestCase):
+    """[ros-dayanikli] What one client sends, or does not read, is that client's affair alone."""
+
+    def setUp(self):
+        self.bridge = _StillBridge()
+        self.server = RosbridgeServer(self.bridge, port=0).start()
+        self.addCleanup(self.server.stop)
+
+    def client(self):
+        ws = _WsClient(self.server.port)
+        self.addCleanup(ws.close)
+        return ws
+
+    def until(self, done, seconds=10):
+        end = time.monotonic() + seconds
+        while not done() and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertTrue(done())
+
+    def drive(self, ws, speed):
+        ws.send({"op": "publish", "topic": "/cmd_vel", "msg": {"linear": {"x": speed}}})
+        self.until(lambda: (speed, 0.0) in self.bridge.told)
+
+    def test_a_message_of_another_shape_is_answered_and_passed_over(self):
+        ws = self.client()
+        strange = ["hello", "7", "[1]", '{"op":5}', '{"op":"subscribe"}', '{"op":"subscribe","topic":5}', '{"op":"subscribe","topic":"/clock","throttle_rate":"x"}',
+                   '{"op":"publish","topic":"/cmd_vel","msg":5}', '{"op":"publish","topic":"/cmd_vel","msg":{"linear":5}}',
+                   '{"op":"publish","topic":"/cmd_vel","msg":{"linear":{"x":null}}}', '{"op":"publish","topic":"/cmd_vel","msg":{"linear":{"x":NaN}}}',
+                   '{"op":"publish","topic":"/cmd_vel","msg":{"linear":{"x":1e999}}}', '{"op":"publish","topic":"/cmd_vel","msg":{"linear":{"x":"fast"}}}',
+                   '{"op":"publish","topic":5,"msg":{}}', '{"op":"publish","topic":"/robotwin/actuator/m","msg":{"data":{}}}', '{"op":"advertise"}']
+        for i, text in enumerate(strange):
+            with self.subTest(text):
+                ws.text(text)
+                answer = ws.recv()
+                self.assertEqual((answer["op"], answer["level"]), ("status", "error"))
+                self.drive(ws, 0.5 + i)   # and the next one is read
+        self.assertEqual(len(self.bridge.told), len(strange))
+        for args in ("5", '{"seed":{}}'):
+            ws.text('{"op":"call_service","service":"/robotwin/reset","id":"a","args":' + args + "}")
+            answer = ws.recv()
+            self.assertEqual((answer["op"], answer["id"]), ("service_response", "a"))
+            self.assertEqual(answer["result"], args != "5")
+
+    def test_a_message_in_parts_is_one_message(self):
+        ws = self.client()
+        text = json.dumps({"op": "publish", "topic": "/cmd_vel", "msg": {"linear": {"x": 0.25}}})
+        ws.text(text[:20], end=False)
+        ws.frame(0x9, b"still there?")   # a ping may come between the parts
+        ws.text(text[20:30], end=False, first=False)
+        ws.text(text[30:], first=False)
+        self.until(lambda: (0.25, 0.0) in self.bridge.told)
+
+    def test_a_client_that_does_not_read_holds_up_nobody(self):
+        stopped, ws = self.client(), self.client()
+        for topic in ("/clock", "/picture"):
+            stopped.send({"op": "subscribe", "topic": topic})
+        time.sleep(1)
+        ws.send({"op": "subscribe", "topic": "/clock"})
+        numbers = [ws.recv()["msg"]["n"] for _ in range(100)]
+        self.assertEqual(numbers, sorted(numbers))
+        ticks = self.bridge.ticks
+        time.sleep(0.5)
+        self.assertGreater(self.bridge.ticks, ticks + 20)   # the simulation goes on
+        waiting = max(c.waiting_bytes for c in self.server.clients)
+        self.assertGreater(waiting, 1_000_000)
+        self.assertLess(waiting, 10_000_000)
+
+    def test_a_size_nobody_sends_is_refused(self):
+        ws, other = self.client(), self.client()
+        for size in (2 ** 62, 2 ** 31, 40_000_000):
+            bad = self.client()
+            bad.sock.sendall(struct.pack("!BBQ", 0x81, 0x80 | 127, size) + b"\0\0\0\0")
+            with self.assertRaises((ConnectionError, UnicodeDecodeError, ValueError)):   # closed, whatever its last frame says
+                for _ in range(3):
+                    bad.recv()
+        self.drive(ws, 0.1)
+        self.drive(other, 0.2)
+
+    def test_stopping_lets_the_clients_go(self):
+        ws = self.client()
+        self.drive(ws, 0.1)
+        self.server.stop()
+        with self.assertRaises((ConnectionError, ValueError, UnicodeDecodeError)):
+            for _ in range(3):
+                ws.recv()
+
+
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class BridgeTests(unittest.TestCase):
+    def test_a_speed_that_is_no_number_is_left_out(self):
+        with launch(example="car") as server:
+            client = server.client()
+            bridge = ros.SimBridge(client, ros.BridgeConfig(realtime=False, scan=None))
+            self.assertTrue(bridge.cmd_vel((0.2, 0, 0), (0, 0, 0)))
+            for bad in (math.nan, math.inf):
+                self.assertFalse(bridge.cmd_vel((bad, 0, 0), (0, 0, 0)))
+                self.assertFalse(bridge.cmd_vel((0.2, 0, 0), (0, 0, bad)))
+                self.assertFalse(bridge.actuator("left", bad))
+            before = [m for t, _, m in bridge.tick() if t == "/clock"][0]
+            after = [m for t, _, m in bridge.tick() if t == "/clock"][0]
+            self.assertNotEqual(before, after)
+            client.close()
+
     def test_bridge_tick_produces_topics(self):
         with launch(example="car") as server:
             client = server.client()
