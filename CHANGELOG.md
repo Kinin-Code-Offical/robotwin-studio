@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A liquid's surface pulls as hard as it does, and no harder.** The surface tension of every liquid was 5.7 % too high and a wall's pull on it 2.7 % too weak: a puddle on PLA stood 6 to 7 % too deep and a drop swung too fast. Puddles are within 3 % of Young and Laplace now, the edge of a drying one within 15 %. Test: `SurfaceTensionValidationTests` [sivi-gerilim]
+- **A render's liquid does not depend on which thread was first.** What more walls than a particle has room for push on it was added up in the order the threads came. Test: `SpilledPushesAddUpTheSameWhicheverCameFirst` [tasan-sira]
 - **UA_READ and UA_WRITE always show BUSY.** An answer that came back within the scan that asked went straight to DONE, so a program waiting for BUSY to fall waited for ever, on a busy computer now and then.
 - **A ladder's or a block diagram's fault says where it is drawn.** A division by zero said "Line 35" of text that nobody has written; it says "Rung 2" or "Network 2, 'div1'" now, and so do the ladder's compile errors. A restart counts neither the step nor the cycle it broke off, a downloaded program starts its step times afresh, and a ladder's timer declared beside another variable on one line is no longer declared twice.
 - **A PLC variable with an address starts at its first value.** `Speed AT %MW3 : INT := 50` was 0 from the first scan on, a restart left the memory as it was, two names of one address did not see each other's writes within a scan, and an unsigned word above 32,767 read as a negative number. A panel reads a word that no line of the program names too.

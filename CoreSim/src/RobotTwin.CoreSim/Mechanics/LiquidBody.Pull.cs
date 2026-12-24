@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private const double PullReach = 4;
 
         private double _pullH;       // (m)
+        private double _wallRows = 1; // how much harder a wall pulls for the liquid's lying in rows by it
         private double _pullLack;    // Σ over the layers under a flat surface of what each lacks of the kernel, over a particle's volume (1/m³)
 
         private double[] _pull = Array.Empty<double>();        // each particle's pull, as an acceleration (m/s²)
@@ -39,15 +40,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private void PullAtRest()
         {
             _pullH = PullReach * Spacing;
-            int r = (int)PullReach;
-            double c = 315 / (64 * Math.PI * _pullH * _pullH * _pullH);
-            for (int i = -r; i <= r; i++)
-            for (int j = -r; j <= r; j++)
-            for (int k = 1; k <= r; k++)
-            {
-                double u = 1 - (i * i + j * j + k * k) / (PullReach * PullReach);
-                if (u > 0) _pullLack += k * c * u * u * u;   // a plane k layers up is missing to the k layers nearest the surface
-            }
+            // what a flat surface leaves out of the kernel, ρ·∫ z·w over the half space past it: a quarter of its mean reach, 63/512 of H. Summed over the rows of a
+            // cubic lattice under its own face it is 5.4 % less, and no liquid lies so: its tension came out that much too high
+            _pullLack = 63.0 / 512 * PullReach / (Spacing * Spacing * Spacing);
+            // by a wall it does lie in rows, half a spacing off it and one apart: their shares of it add up to 2.6 % less than the same liquid's laid evenly
+            double rows = 0;
+            for (int k = 0; k < PullReach; k++) rows += PullShare((k + 0.5) * Spacing);
+            _wallRows = 63.0 / 512 * PullReach / rows;
         }
 
         /// <summary>The share of the pull's kernel beyond a flat wall at distance d.</summary>
@@ -554,7 +553,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double by = w[a].Wets;
                 for (int b = 0; b < m; b++)
                     if (b != a) by -= 0.5 * (w[a].Wets + w[b].Wets) * PastBoth(w[b].Share, Less(w, a, b), w[a].N.Dot(w[b].N));
-                by *= kappa;
+                by *= kappa * _wallRows;
                 double x = by * w[a].X, y = by * w[a].Y, z = by * w[a].Z, hh = h * h;
                 if (a == most && draws != 0)
                 {

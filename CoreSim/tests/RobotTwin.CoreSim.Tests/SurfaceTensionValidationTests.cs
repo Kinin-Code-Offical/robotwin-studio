@@ -60,15 +60,54 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [sivi-gerilim] How deep the middle of 0.7 mL of water lies, twice its particles' mean height, against the drop of its volume. Set by the rows of a lattice,
+        /// the pull of a liquid's surface was 5.7 % too hard and a wall's, by the rows it does lie in there, 2.7 % too weak: on PLA it stood 6 to 7 % too deep.
+        /// </summary>
+        [Theory]
+        [InlineData("pla")]
+        [InlineData("acrylic")]
+        [InlineData("ptfe")]
+        public void ASmallPuddleLiesAsDeepAsItsAngleAndItsTensionSay(string material)
+        {
+            const double s = 0.75e-3, middle = 5e-3;
+            double angle = LiquidBody.ContactAngle(material, LiquidKind.Water) * Math.PI / 180, lc = Math.Sqrt(LiquidKind.Water.SurfaceTension / (LiquidKind.Water.Density * 9.81));
+            double high = Math.Round(2 * lc * Math.Sin(angle / 2) / s) * s, wide = 2 * Math.Sqrt(0.72e-6 / (Math.PI * high));
+            var scene = new PhysicsScene { GroundEnabled = false };
+            scene.AddBody(new SceneBody { Shape = CollisionShape.Box(new Vec3(0.08, 0.08, 0.004)), Position = new Vec3(0, 0, -0.002), IsStatic = true, Material = material });
+            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false, ContactHoldFactor = 0 };   // (one angle, as above)
+            water.Add(LiquidBody.Lattice(new Vec3(-wide / 2, -wide / 2, s / 2), new Vec3(wide / 2, wide / 2, high), s, p => p.X * p.X + p.Y * p.Y < wide * wide / 4));
+            double depth = 0;
+            for (int i = 1; i <= 1000; i++)
+            {
+                scene.Step(1e-3);
+                water.Step(scene, 1e-3);
+                water.ApplyForces();
+                if (i <= 500 || i % 20 != 0) continue;
+                var all = Enumerable.Range(0, water.Count).Select(water.Position).ToList();
+                double x = all.Average(p => p.X), y = all.Average(p => p.Y);
+                depth += 2 * all.Where(p => (p.X - x) * (p.X - x) + (p.Y - y) * (p.Y - y) < middle * middle).Average(p => p.Z) / 25;
+            }
+
+            SessileHeight(water.Count * Math.Pow(s / lc, 3), angle, middle / lc, out double says);
+            says *= lc;
+            _out.WriteLine($"{material}: {water.Count} particles lie {depth * 1e3:0.00} mm deep in the middle, Young and Laplace {says * 1e3:0.00} mm ({100 * (depth / says - 1):+0.0;-0.0} %)");
+            if (material is "pla" or "ptfe") ValidationRecord.Row(material == "pla" ? "liq.puddle" : "liq.puddle-ptfe", says * 1e3, depth * 1e3, "mm", 2, 0);
+            Assert.InRange(depth / says, 0.95, 1.05);
+        }
+
+        /// <summary>
         /// The height of a drop of the given volume that meets its floor at the given angle, all in capillary lengths: from its top, where both
         /// curvatures are 1/b, the outline turns by dφ/ds = 2/b + z − sin φ/r until it stands at the angle; b is found by halving.
         /// </summary>
-        private static double SessileHeight(double volume, double angle)
+        private static double SessileHeight(double volume, double angle) => SessileHeight(volume, angle, 1, out _);
+
+        /// <summary>And twice the mean height of what lies within <paramref name="middle"/> of its axis.</summary>
+        private static double SessileHeight(double volume, double angle, double middle, out double deep)
         {
-            (double Height, double Volume) Outline(double b)
+            (double Height, double Volume, double Deep) Outline(double b)
             {
                 const double ds = 5e-4;
-                double r = 0, z = 0, phi = 0, v = 0;
+                double r = 0, z = 0, phi = 0, v = 0, w = 0, m = 0, n = 0;   // (w, m, n: 2∫r dr, and its z and z² within the middle)
                 double Turn(double r, double z, double phi) => 2 / b + z - (r > 1e-9 ? Math.Sin(phi) / r : 1 / b);
                 while (phi < angle)
                 {
@@ -77,9 +116,14 @@ namespace RobotTwin.CoreSim.Tests
                     r += ds * Math.Cos(half);
                     z += ds * Math.Sin(half);
                     v += Math.PI * rm * rm * ds * Math.Sin(half);
+                    if (rm > middle || half > Math.PI / 2) continue;
+                    double ring = 2 * rm * ds * Math.Cos(half);
+                    w += ring;
+                    m += ring * zm;
+                    n += ring * zm * zm;
                 }
 
-                return (z, v);
+                return (z, v, (z * z * w - 2 * z * m + n) / (z * w - m));
             }
 
             double small = 0.05, large = 1000;
@@ -89,7 +133,9 @@ namespace RobotTwin.CoreSim.Tests
                 if (Outline(b).Volume < volume) small = b; else large = b;
             }
 
-            return Outline(large).Height;
+            var at = Outline(large);
+            deep = at.Deep;
+            return at.Height;
         }
     }
 }

@@ -86,7 +86,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back at Rayleigh's √(8σ/ρR³), 88 ms for 92, its swing dies away
+        /// A weightless drop 5 mm in radius let go 15 % longer one way: it goes past round and back at Rayleigh's √(8σ/ρR³), 90 ms for 92, its swing dies away
         /// and it stays round. With a pull that reached two spacings it rang at 71 ms, and at 60 while its surface's skin held its own shear ([sivi-deri]);
         /// without the pressure's evening its packing holds shear like a soft solid (it stays 17 % long and shakes at 60 ms, G ≈ 39 Pa).
         /// </summary>
