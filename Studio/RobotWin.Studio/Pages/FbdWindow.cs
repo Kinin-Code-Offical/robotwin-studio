@@ -238,7 +238,7 @@ namespace RobotWin.Studio.Pages
             _networks.SelectedIndex = Math.Max(0, Math.Min(select, _fbd.Networks.Count - 1));
         }
 
-        private void SaveNow()
+        internal void SaveNow()
         {
             _fbd.Declarations = _declarations.Text.Replace("\r", string.Empty);
             _save(FbdProgram.Load(_fbd.Save()));

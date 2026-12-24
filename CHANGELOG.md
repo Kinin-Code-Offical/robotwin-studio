@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A command run without a window ends when it meets an error.** `RobotWinStudio.exe --run-parity`, `--perf-check`, `--render-test` and the other windowless commands stood open for good after an unexpected error, and whoever waited for them waited too; now they end with exit code 1 and write the error to standard error. [komut-biter]
 - **The collision shapes shown in the World follow the run.** A part that broke kept the shape it had at the start, and what a run brought in had none. The pieces show theirs as they come apart, and cartons show theirs.
 - **The jog keys of a robot arm fit the panel.** The "+" keys of the joints were cut off at the right edge of the narrow panel. [per-surec]
 - **The ready worlds with a PLC run in the English interface too.** The hydraulic cylinder's and the production line's PLC programs were put into English by the robot programs' rules, no longer compiled and left the PLC in fault. They now have their own: variables and comments in English, the program the same scan by scan. A PLC placed in the world comes with its example in the language in use, and seven more ready worlds' sketches, comments and names are in English. Tests: `EnglishProgramTests`; the self-test opens every ready world in English and compiles its programs. [ornek-dil]

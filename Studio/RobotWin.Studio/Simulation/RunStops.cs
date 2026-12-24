@@ -82,7 +82,7 @@ namespace RobotWin.Studio.Simulation
                 asked = session.Time;
                 Advance(session, 1, threaded);
                 if (session.State != SimState.Paused) return ("durmadı", string.Empty);
-                double stopped = session.Time, clock = mcu.Cycles / mcu.ClockHz;
+                double stopped = session.Time, clock = mcu.Cycles / mcu.ClockHz;   // it stands: nobody else is at it
                 if (!program.IsHalted || told != 1) return ($"{told} kez söyledi, durmuş görünüyor: {program.IsHalted}", string.Empty);
                 if (mcu.ProgramCounter != at) return ($"0x{mcu.ProgramCounter:X} adresinde durdu, istenen 0x{at:X}", string.Empty);
                 if (Math.Abs(clock - stopped) > 1e-3) return (Text("kartın saati {0:0.000000} s, dünyanınki {1:0.000000} s", clock, stopped), string.Empty);
@@ -90,8 +90,12 @@ namespace RobotWin.Studio.Simulation
                 session.StepOnce(0.02);
                 if (mcu.Cycles != cycles) return ("dururken ilerledi", string.Empty);
 
-                using (SimThread.Hold()) program.Debugger.SetBreakpoints(Array.Empty<int>());
-                FirmwareDebugger.Continue(program);
+                using (SimThread.Hold())
+                {
+                    program.Debugger.SetBreakpoints(Array.Empty<int>());
+                    FirmwareDebugger.Continue(program);
+                }
+
                 Advance(session, 0.1, threaded);
                 if (session.State != SimState.Running || program.IsHalted) return ("sürdürülünce ilerlemedi", string.Empty);
                 double ran = session.Time - stopped;
@@ -117,6 +121,7 @@ namespace RobotWin.Studio.Simulation
             try
             {
                 Advance(session, 1, threaded);
+                using var gate = session.State == SimState.Running ? SimThread.Hold() : default;   // the run that went on is still going
                 if (session.FaultOf(led.Id) is not { } fault) return ("LED yanmadı", string.Empty);
                 if ((session.State == SimState.Paused) != pauses) return (pauses ? "durmadı" : "istenmeden durdu", string.Empty);
                 double after = session.Time - fault.Time;
@@ -142,7 +147,11 @@ namespace RobotWin.Studio.Simulation
             return session;
         }
 
-        /// <summary>On by <paramref name="seconds"/>, or to where the run pauses: in pieces of a frame, or with the frames of a window while the simulation thread runs it.</summary>
+        /// <summary>
+        /// On by <paramref name="seconds"/>, or to where the run pauses: in pieces of a frame, or with the frames of a window while the
+        /// simulation thread runs it. A frame reads the run as the window's does, with the simulation thread held off (without, the
+        /// list of what sounds changed under it now and then).
+        /// </summary>
         private static void Advance(World.WorldSession session, double seconds, bool threaded)
         {
             double end = session.Time + seconds - 1e-9;
@@ -155,7 +164,7 @@ namespace RobotWin.Studio.Simulation
                     continue;
                 }
 
-                session.Frame();
+                using (SimThread.Hold()) session.Frame();
                 Thread.Sleep(5);
             }
         }

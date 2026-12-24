@@ -40,6 +40,8 @@ namespace RobotWin.Studio.Automation
                 var blocks = new Pages.FbdWindow(fbd, _ => { }, null, "selftest");
                 blocks.ShowForSnapshot(0);
                 Try("fbd", blocks.Canvas.Commands, () => blocks.Canvas.Commands.SelectAll!(), () => blocks.Canvas.Nodes.Count, 2, wrong);
+                blocks.SaveNow();   // changes left in it would be asked about as the app ends
+                blocks.Close();
 
                 var ladder = new LdProgram();
                 ladder.Rungs.Add(new LdRung());

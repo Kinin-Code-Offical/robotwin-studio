@@ -72,6 +72,8 @@ namespace RobotWin.Studio
                 return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
             }
 
+            _endsOnError = args.Any(a => a.StartsWith("--", StringComparison.Ordinal));   // the commands from here to the API's show nothing
+
             // Called by the installer / uninstaller.
             if (args.Contains("--register-file-types") || args.Contains("--unregister-file-types"))
             {
@@ -224,6 +226,7 @@ namespace RobotWin.Studio
                 return;
             }
 
+            _endsOnError = false;
             if (Automation.StudioApiHost.TryRun(this, args)) return;   // [api] --api <port> / --bake-geometry: windowless automation server
 
             Shell.Themes.Apply();   // [theme] before any window takes the brushes
@@ -353,6 +356,7 @@ namespace RobotWin.Studio
                 window.ShowActivated = false;
                 window.ShowInTaskbar = false;
                 window.Show();
+                _endsOnError = true;
                 string coverReport = Arg("--covers-report") ?? Path.Combine(coversFolder, "kapaklar.txt");
                 window.Dispatcher.BeginInvoke(new Action(async () =>
                 {
@@ -452,8 +456,11 @@ namespace RobotWin.Studio
         private long _allocMark, _allocUi, _allocRun;
         private (int Carried, int Rebuilt) _cablesMark;
 
-        /// <summary>A snapshot run is writing what it was started for: an error then ends it, with 1 (it stood there until it was killed).</summary>
-        private static bool _snapshotEnds;
+        /// <summary>
+        /// Nobody is there to see an error or to close the app: a command without a window, or a snapshot run that is writing what it
+        /// was started for. An error then ends the run, with 1 (it stood there until it was killed).
+        /// </summary>
+        private static bool _endsOnError;
 
         private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
@@ -485,9 +492,9 @@ namespace RobotWin.Studio
             {
             }
 
-            if (_snapshotEnds)
+            if (_endsOnError)
             {
-                Console.Error.WriteLine(e.Exception.GetBaseException().Message);
+                Console.Error.WriteLine(e.Exception.GetBaseException().ToString());
                 e.Handled = true;
                 Shutdown(1);
                 return;
@@ -660,7 +667,7 @@ namespace RobotWin.Studio
                 }
 
                 timer.Stop();
-                _snapshotEnds = true;   // an error from here on has nobody to wait for
+                _endsOnError = true;   // an error from here on has nobody to wait for
                 window.UpdateLayout();
                 var root = SnapshotTarget ?? (FrameworkElement)window.Content;
                 root.UpdateLayout();
@@ -1394,7 +1401,7 @@ namespace RobotWin.Studio
             }
 
             // [b56-arayuz-kucukler] a closed render window leaves memory; two versions of a circuit compared as drawings
-            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("english-examples", Shell.EnglishExamplesSelfTest.Check()) })
+            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("english-examples", Shell.EnglishExamplesSelfTest.Check()), ("command-ends", Shell.CommandEndsSelfTest.Check()) })
             {
                 log.AppendLine($"{name,-15} {(found.Length == 0 ? "OK" : "FAIL " + found)}");
                 if (found.Length > 0) failures++;
