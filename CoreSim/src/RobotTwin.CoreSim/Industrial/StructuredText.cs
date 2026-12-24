@@ -722,6 +722,15 @@ namespace RobotTwin.CoreSim.Industrial
             /// <summary>On a worker thread: one read or write, connecting first when there is no open connection to URL.</summary>
             private (uint, double, string) Request(string url, string node, double value, string text, string user, string password, string security)
             {
+                var answer = Ask(url, node, value, text, user, password, security, out bool kept);
+                // [opcua-dayanikli] a connection kept from the last request may be over (the server was started again, or closed a session
+                // nothing came from in its time): once more on a new one
+                return kept && _client == null ? Ask(url, node, value, text, user, password, security, out _) : answer;
+            }
+
+            private (uint, double, string) Ask(string url, string node, double value, string text, string user, string password, string security, out bool kept)
+            {
+                kept = false;
                 if (!OpcUa.UaClient.TryParseNodeId(node, out var id)) return (0x80330000, 0, string.Empty);   // BadNodeIdInvalid
                 var mode = security switch
                 {
@@ -741,10 +750,15 @@ namespace RobotTwin.CoreSim.Industrial
                         _client = OpcUa.UaClient.Connect(url, 3000, ClientSecurity(mode, user, password));
                         _clientKey = key;
                     }
+                    else
+                    {
+                        kept = true;
+                    }
 
                     if (!_write)
                     {
                         var d = _client.Read(id);
+                        if (SessionOver(d.Status)) return (d.Status, 0, string.Empty);
                         if (!d.HasValue || (d.Status & 0x80000000) != 0) return (d.Status == 0 ? 0x80000000 : d.Status, 0, string.Empty);
                         _types[node] = d.Value.Type;
                         return (0, Number(d.Value), Shown(d.Value));
@@ -753,11 +767,14 @@ namespace RobotTwin.CoreSim.Industrial
                     if (!_types.TryGetValue(node, out var type))
                     {
                         var d = _client.Read(id);   // the node's own type, once
+                        if (SessionOver(d.Status)) return (d.Status, 0, string.Empty);
                         if (!d.HasValue || (d.Status & 0x80000000) != 0) return (d.Status == 0 ? 0x80000000 : d.Status, 0, string.Empty);
                         _types[node] = type = d.Value.Type;
                     }
 
-                    return (_client.Write(id, Typed(type, value, text)), 0, string.Empty);
+                    uint written = _client.Write(id, Typed(type, value, text));
+                    SessionOver(written);
+                    return (written, 0, string.Empty);
                 }
                 catch (OpcUa.UaServiceException ex)
                 {
@@ -772,6 +789,15 @@ namespace RobotTwin.CoreSim.Industrial
                     _client = null;
                     return (0x80050000, 0, string.Empty);   // BadCommunicationError
                 }
+            }
+
+            /// <summary>Whether the server says it no longer knows the session or its channel: the client is given up, the next request opens another.</summary>
+            private bool SessionOver(uint status)
+            {
+                if (status is not (0x80220000 or 0x80250000 or 0x80260000 or 0x80270000)) return false;   // BadSecureChannelIdInvalid, BadSessionIdInvalid, -Closed, -NotActivated
+                _client?.Dispose();
+                _client = null;
+                return true;
             }
 
             private static readonly object CertificateGate = new object();

@@ -13,20 +13,29 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             Namespace = ns;
             Numeric = id;
             Text = null;
+            Kind = UaIdKind.Numeric;
         }
 
-        public NodeId(ushort ns, string text)
+        public NodeId(ushort ns, string text) : this(ns, text, UaIdKind.String)
+        {
+        }
+
+        /// <summary>A string, a GUID (its usual hexadecimal form) or bytes (base64). One kind is not another: a server knows its GUID node only as a GUID.</summary>
+        public NodeId(ushort ns, string text, UaIdKind kind)
         {
             Namespace = ns;
             Numeric = 0;
             Text = text;
+            Kind = kind;
         }
 
         public ushort Namespace { get; }
         public uint Numeric { get; }
 
-        /// <summary>The string identifier, or null for a numeric one.</summary>
+        /// <summary>The identifier as text, or null for a numeric one.</summary>
         public string? Text { get; }
+
+        public UaIdKind Kind { get; }
 
         public bool IsNull => Namespace == 0 && Text == null && Numeric == 0;
 
@@ -34,12 +43,21 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         public static NodeId Ns0(uint id) => new NodeId(0, id);
 
-        public bool Equals(NodeId other) => Namespace == other.Namespace && Numeric == other.Numeric && string.Equals(Text, other.Text, StringComparison.Ordinal);
+        public bool Equals(NodeId other) => Namespace == other.Namespace && Kind == other.Kind && Numeric == other.Numeric && string.Equals(Text, other.Text, StringComparison.Ordinal);
         public override bool Equals(object? obj) => obj is NodeId n && Equals(n);
         public override int GetHashCode() => unchecked(Namespace * 397 ^ (Text?.GetHashCode() ?? (int)Numeric));
         public static bool operator ==(NodeId a, NodeId b) => a.Equals(b);
         public static bool operator !=(NodeId a, NodeId b) => !a.Equals(b);
-        public override string ToString() => (Namespace == 0 ? string.Empty : $"ns={Namespace};") + (Text != null ? "s=" + Text : "i=" + Numeric);
+        public override string ToString() => (Namespace == 0 ? string.Empty : $"ns={Namespace};") + (Text == null ? "i=" + Numeric : (Kind == UaIdKind.Guid ? "g=" : Kind == UaIdKind.Opaque ? "b=" : "s=") + Text);
+    }
+
+    /// <summary>[opcua] What a node's identifier is (Part 3 §8.2).</summary>
+    public enum UaIdKind : byte
+    {
+        Numeric = 0,
+        String = 1,
+        Guid = 2,
+        Opaque = 3
     }
 
     /// <summary>[opcua] Built-in type ids of a Variant (Part 6 §5.1.2).</summary>
@@ -196,9 +214,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         {
             if (id.Text != null)
             {
-                Byte(3);
+                Byte((byte)(id.Kind == UaIdKind.Guid ? 4 : id.Kind == UaIdKind.Opaque ? 5 : 3));
                 UInt16(id.Namespace);
-                String(id.Text);
+                if (id.Kind == UaIdKind.Guid) Bytes(System.Guid.Parse(id.Text).ToByteArray());
+                else if (id.Kind == UaIdKind.Opaque) ByteString(Convert.FromBase64String(id.Text));
+                else String(id.Text);
             }
             else if (id.Namespace == 0 && id.Numeric <= 255)
             {
@@ -370,7 +390,19 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         private void Need(int n)
         {
-            if (n < 0 || _i + n > _end) throw new InvalidDataException("OPC UA iletisi beklenenden kısa.");
+            if (n < 0 || n > _end - _i) throw new InvalidDataException("OPC UA iletisi beklenenden kısa.");   // not _i + n: a length near 2³¹ went round to a negative one
+        }
+
+        /// <summary>
+        /// [opcua-dayanikli] A value in a value in a value: a hundred deep, as Part 6 §5.2.2 asks of a decoder. A message of nothing else
+        /// overflowed the stack, which no catch stops.
+        /// </summary>
+        private const int MaxDepth = 100;
+        private int _depth;
+
+        private void Enter()
+        {
+            if (++_depth > MaxDepth) throw new InvalidDataException("OPC UA iletisi çok iç içe.");
         }
 
         public byte Byte()
@@ -469,13 +501,13 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 case 4:
                 {
                     ushort ns = UInt16();
-                    return new NodeId(ns, Guid().ToString());
+                    return new NodeId(ns, Guid().ToString(), UaIdKind.Guid);
                 }
 
                 case 5:
                 {
                     ushort ns = UInt16();
-                    return new NodeId(ns, Convert.ToBase64String(ByteString() ?? System.Array.Empty<byte>()));
+                    return new NodeId(ns, Convert.ToBase64String(ByteString() ?? System.Array.Empty<byte>()), UaIdKind.Opaque);
                 }
 
                 default:
@@ -518,6 +550,14 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         public Variant Variant()
         {
+            Enter();
+            var v = VariantHere();
+            _depth--;
+            return v;
+        }
+
+        private Variant VariantHere()
+        {
             byte mask = Byte();
             var type = (UaType)(mask & 0x3F);
             if (type == UaType.Null) return OpcUa.Variant.Null;
@@ -525,6 +565,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             {
                 int n = Int32();
                 if (n > 1_000_000) throw new InvalidDataException("Dizi çok uzun.");
+                if (n > Remaining) throw new InvalidDataException("OPC UA iletisi beklenenden kısa.");   // a byte each at the least: no room is made for what is not there
                 var items = new object?[Math.Max(0, n)];
                 for (int i = 0; i < items.Length; i++) items[i] = Scalar(type);
                 if ((mask & 0x40) != 0)
@@ -584,6 +625,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         public object? SkipDiagnostics()
         {
+            Enter();
             byte mask = Byte();
             if ((mask & 0x01) != 0) Int32();
             if ((mask & 0x02) != 0) Int32();
@@ -592,6 +634,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             if ((mask & 0x10) != 0) String();
             if ((mask & 0x20) != 0) StatusCode();
             if ((mask & 0x40) != 0) SkipDiagnostics();
+            _depth--;
             return null;
         }
 

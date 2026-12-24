@@ -33,6 +33,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("01 05 01 04", Hex(w => w.NodeId(new NodeId(5, 1025))));
             Assert.Equal("03 01 00 05 00 00 00 48 6F 74 C3 A6", Hex(w => w.NodeId(new NodeId(1, "Hotæ"))));   // UTF-8, its byte count first
             Assert.Equal("02 0A 00 40 42 0F 00", Hex(w => w.NodeId(new NodeId(10, 1_000_000))));
+            // [opcua-dayanikli] the standard's own GUID, and bytes: written back as they came (a server's session key is often one of these)
+            var guid = new NodeId(1, "72962b91-fa75-4ae6-8d28-b404dc7daf63", UaIdKind.Guid);
+            Assert.Equal("04 01 00 91 2B 96 72 75 FA E6 4A 8D 28 B4 04 DC 7D AF 63", Hex(w => w.NodeId(guid)));
+            var opaque = new NodeId(2, Convert.ToBase64String(new byte[] { 1, 2, 250 }), UaIdKind.Opaque);
+            Assert.Equal("05 02 00 03 00 00 00 01 02 FA", Hex(w => w.NodeId(opaque)));
+            foreach (var id in new[] { guid, opaque, new NodeId(1, "72962b91-fa75-4ae6-8d28-b404dc7daf63"), new NodeId(3, 70000) })
+            {
+                var one = new UaWriter();
+                one.NodeId(id);
+                Assert.Equal(id, new UaReader(one.ToArray()).NodeId());
+                Assert.True(UaClient.TryParseNodeId(id.ToString(), out var parsed));
+                Assert.Equal(id, parsed);
+            }
+
+            Assert.NotEqual(guid, new NodeId(1, "72962b91-fa75-4ae6-8d28-b404dc7daf63"));
+            Assert.False(UaClient.TryParseNodeId("ns=1;g=72962b91", out _));
+            Assert.False(UaClient.TryParseNodeId("ns=1;b=***", out _));
             Assert.Equal("FF FF FF FF", Hex(w => w.String(null)));
             Assert.Equal("01 01", Hex(w => w.Variant(new Variant(UaType.Boolean, true))));
             Assert.Equal("86 02 00 00 00 01 00 00 00 02 00 00 00", Hex(w => w.Variant(new Variant(UaType.Int32, new object?[] { 1, 2 }))));
@@ -56,12 +73,13 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A small client of our own, enough for the conversation a SCADA has: UA TCP, security None, anonymous.</summary>
-        private sealed class Client : IDisposable
+        internal sealed class Client : IDisposable
         {
             private readonly TcpClient _tcp = new TcpClient();
             private readonly NetworkStream _s;
             private uint _channel, _token, _sequence = 1, _request = 1, _handle = 1;
             public NodeId Auth;
+            public TcpClient Tcp => _tcp;
 
             public Client(int port, string url)
             {
@@ -121,9 +139,9 @@ namespace RobotTwin.CoreSim.Tests
                 w.ExtensionObject(null);
             }
 
-            private void Frame(string type, byte[] body)
+            public void Frame(string type, byte[] body, char chunk = 'F')
             {
-                var head = Encoding.ASCII.GetBytes(type + "F");
+                var head = Encoding.ASCII.GetBytes(type + chunk);
                 _s.Write(head, 0, 4);
                 _s.Write(BitConverter.GetBytes((uint)body.Length + 8), 0, 4);
                 _s.Write(body, 0, body.Length);
@@ -196,7 +214,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A session opened and activated on a client.</summary>
-        private static void Session(Client c, string url)
+        internal static void Session(Client c, string url, double timeout = 60000)
         {
             var r = c.Call(461, w =>
             {
@@ -212,7 +230,7 @@ namespace RobotTwin.CoreSim.Tests
                 w.String("s");
                 w.ByteString(new byte[32]);
                 w.ByteString(null);
-                w.Double(60000);
+                w.Double(timeout);
                 w.UInt32(0);
             }, out uint type, out uint status);
             Assert.Equal((464u, 0u), (type, status));

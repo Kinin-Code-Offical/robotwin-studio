@@ -54,7 +54,20 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             BadNothingToDo = 0x800F0000, BadTcpMessageTypeInvalid = 0x807E0000, BadNoSubscription = 0x80790000, BadMessageNotAvailable = 0x807B0000,
             BadSecurityPolicyRejected = 0x80550000, BadIdentityTokenInvalid = 0x80200000, BadSessionNotActivated = 0x80270000, BadTooManyPublishRequests = 0x80780000,
             BadSecurityModeRejected = 0x80540000, BadCertificateUriInvalid = 0x80170000, BadUserAccessDenied = 0x801F0000, BadIdentityTokenRejected = 0x80210000,
-            BadApplicationSignatureInvalid = 0x80580000, BadNonceInvalid = 0x80240000, BadCertificateInvalid = 0x80120000;
+            BadApplicationSignatureInvalid = 0x80580000, BadNonceInvalid = 0x80240000, BadCertificateInvalid = 0x80120000,
+            BadSecurityChecksFailed = 0x80130000, BadSecureChannelIdInvalid = 0x80220000, BadTooManySessions = 0x80560000, BadTcpSecureChannelUnknown = 0x807F0000,
+            BadTcpMessageTooLarge = 0x80800000;
+
+        /// <summary>[opcua-dayanikli] The longest message taken, in one chunk or in many, as the ACK tells the client.</summary>
+        private const int MaxMessage = 16 * 1024 * 1024;
+
+        /// <summary>What may wait to go out to a client that reads slowly (bytes); beyond it the connection is closed.</summary>
+        private const long MaxWaiting = 64L * 1024 * 1024;
+
+        private const int MaxConnections = 100, MaxSessions = 100;
+
+        /// <summary>The shortest session a client can ask for (ms); a session no request came for within its time is closed.</summary>
+        internal double ShortestSession { get; set; } = 10000;
 
         public const string SecurityPolicyNone = "http://opcfoundation.org/UA/SecurityPolicy#None";
         public const string TransportProfile = "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary";
@@ -66,6 +79,10 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         private readonly Thread _publisher;
         private volatile bool _running;
         private int _nextChannel, _nextSession = 1, _nextSubscription = 1;
+
+        /// <summary>The time intervals are counted on: the computer's clock set back an hour would have stopped every subscription for that hour.</summary>
+        private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
+        private DateTime Now => Space.Started + _clock.Elapsed;
 
         public UaServer(UaAddressSpace space, IPAddress address, int port, string name = "RobotWin Studio", UaServerSecurity? security = null)
         {
@@ -142,9 +159,30 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     return;
                 }
 
-                var c = new Connection(this, client);
-                lock (_gate) _connections.Add(c);
+                Connection c;
+                try
+                {
+                    c = new Connection(this, client);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException || ex is SocketException || ex is IOException)
+                {
+                    client.Close();   // gone again before it was looked at
+                    continue;
+                }
+
+                lock (_gate)
+                {
+                    if (_connections.Count >= MaxConnections)
+                    {
+                        client.Close();
+                        continue;
+                    }
+
+                    _connections.Add(c);
+                }
+
                 new Thread(c.Run) { IsBackground = true, Name = "OPC UA client" }.Start();
+                new Thread(c.WriteLoop) { IsBackground = true, Name = "OPC UA client, sending" }.Start();
             }
         }
 
@@ -176,6 +214,12 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             public byte[]? ClientCertificate;
             public string? User;
             public bool CanWrite = true;
+
+            /// <summary>[opcua-dayanikli] How long it lives without a request (ms), the last one's time, and whether it was opened on a secured channel.</summary>
+            public double Timeout;
+            public DateTime LastRequest;
+            public bool Secured;
+
             public readonly Dictionary<uint, Subscription> Subscriptions = new Dictionary<uint, Subscription>();
             public readonly Queue<(Connection Channel, uint RequestId, uint Handle)> Publishes = new Queue<(Connection, uint, uint)>();
             public readonly Dictionary<uint, List<uint>> Acks = new Dictionary<uint, List<uint>>();
@@ -187,6 +231,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             public double Interval;
             public uint KeepAlive;
             public uint Lifetime;
+
+            /// <summary>Publishing intervals in a row with something to say and no Publish request to say it in; at <see cref="Lifetime"/> it ends.</summary>
+            public uint Unasked;
             public bool Enabled = true;
             public uint NextSequence = 1;
             public DateTime Due;
@@ -220,66 +267,92 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 lock (_gate) sessions = _sessions.Values.ToList();
                 foreach (var s in sessions)
                 {
-                    lock (s)
+                    try
                     {
-                        // the time read under the session's lock: an item created while this loop waited for it is sampled
-                        // now (its first value goes out with the first publish), not left for the next cycle behind a keep-alive
-                        var now = DateTime.UtcNow;
-                        foreach (var sub in s.Subscriptions.Values)
+                        PublishFor(s);
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        // [opcua-dayanikli] one client's subscription must not end the others', nor the program
+                        Note("publish:" + ex.GetType().Name, ($"OPC UA: bir abonelik beklenmeyen bir hatayla kapatıldı ({Told.Of(ex).Turkish})",
+                            $"OPC UA: a subscription was closed after an unexpected error ({Told.Of(ex).English})"));
+                        lock (_gate) _sessions.Remove(s.Id);
+                    }
+                }
+            }
+        }
+
+        private void PublishFor(Session s)
+        {
+            lock (s)
+            {
+                if ((Now - s.LastRequest).TotalMilliseconds > s.Timeout)
+                {
+                    lock (_gate) _sessions.Remove(s.Id);   // its client is gone (Part 4 §5.6.2)
+                    return;
+                }
+
+                // the time read under the session's lock: an item created while this loop waited for it is sampled
+                // now (its first value goes out with the first publish), not left for the next cycle behind a keep-alive
+                var now = Now;
+                foreach (var sub in s.Subscriptions.Values.ToList())
+                {
+                    foreach (var m in sub.Items.Values)
+                    {
+                        if (m.Mode == 0 || now < m.NextSample) continue;
+                        m.NextSample = now.AddMilliseconds(Math.Max(1, m.Sampling));
+                        var v = ReadAttribute(m.Node, m.Attribute);
+                        if (m.Last != null && SameValue(m.Last, v)) continue;
+                        m.Last = v;
+                        if (m.Mode != 2) continue;
+                        m.Queue.Enqueue(v);
+                        while (m.Queue.Count > m.QueueSize) m.Queue.Dequeue();
+                    }
+
+                    if (now < sub.Due) continue;
+                    sub.Due = now.AddMilliseconds(sub.Interval);
+                    var changes = sub.Enabled ? sub.Items.Values.Where(m => m.Queue.Count > 0).ToList() : new List<Monitored>();
+                    bool keepAlive = changes.Count == 0 && (sub.FirstPublish || ++sub.IdleIntervals >= sub.KeepAlive);
+                    if (changes.Count == 0 && !keepAlive) continue;
+                    if (s.Publishes.Count == 0)   // nothing to answer with yet: it stays queued
+                    {
+                        if (++sub.Unasked >= sub.Lifetime) s.Subscriptions.Remove(sub.Id);
+                        continue;
+                    }
+
+                    var (channel, requestId, handle) = s.Publishes.Dequeue();
+                    sub.IdleIntervals = 0;
+                    sub.FirstPublish = false;
+                    var notifications = changes.SelectMany(m => m.Queue.Select(dv => (m.ClientHandle, dv))).ToList();
+                    foreach (var m in changes) m.Queue.Clear();
+                    uint sequence = changes.Count > 0 ? sub.NextSequence++ : sub.NextSequence;
+                    var acks = s.Acks.TryGetValue(handle, out var a) ? a : new List<uint>();
+                    s.Acks.Remove(handle);
+                    channel.Send(829, requestId, handle, 0, w =>
+                    {
+                        w.UInt32(sub.Id);
+                        w.Array(changes.Count > 0 ? new[] { sequence } : Array.Empty<uint>(), w.UInt32);   // available sequence numbers
+                        w.Boolean(false);   // more notifications
+                        w.UInt32(sequence);
+                        w.DateTime(DateTime.UtcNow);
+                        if (notifications.Count == 0) w.Int32(0);
+                        else
                         {
-                            foreach (var m in sub.Items.Values)
+                            w.Int32(1);
+                            w.ExtensionObject(NodeId.Ns0(811), b =>   // DataChangeNotification
                             {
-                                if (m.Mode == 0 || now < m.NextSample) continue;
-                                m.NextSample = now.AddMilliseconds(Math.Max(1, m.Sampling));
-                                var v = ReadAttribute(m.Node, m.Attribute);
-                                if (m.Last != null && SameValue(m.Last, v)) continue;
-                                m.Last = v;
-                                if (m.Mode != 2) continue;
-                                m.Queue.Enqueue(v);
-                                while (m.Queue.Count > m.QueueSize) m.Queue.Dequeue();
-                            }
-
-                            if (now < sub.Due) continue;
-                            sub.Due = now.AddMilliseconds(sub.Interval);
-                            var changes = sub.Enabled ? sub.Items.Values.Where(m => m.Queue.Count > 0).ToList() : new List<Monitored>();
-                            bool keepAlive = changes.Count == 0 && (sub.FirstPublish || ++sub.IdleIntervals >= sub.KeepAlive);
-                            if (changes.Count == 0 && !keepAlive) continue;
-                            if (s.Publishes.Count == 0) continue;   // nothing to answer with yet: it stays queued
-                            var (channel, requestId, handle) = s.Publishes.Dequeue();
-                            sub.IdleIntervals = 0;
-                            sub.FirstPublish = false;
-                            var notifications = changes.SelectMany(m => m.Queue.Select(dv => (m.ClientHandle, dv))).ToList();
-                            foreach (var m in changes) m.Queue.Clear();
-                            uint sequence = changes.Count > 0 ? sub.NextSequence++ : sub.NextSequence;
-                            var acks = s.Acks.TryGetValue(handle, out var a) ? a : new List<uint>();
-                            s.Acks.Remove(handle);
-                            channel.Send(829, requestId, handle, 0, w =>
-                            {
-                                w.UInt32(sub.Id);
-                                w.Array(changes.Count > 0 ? new[] { sequence } : Array.Empty<uint>(), w.UInt32);   // available sequence numbers
-                                w.Boolean(false);   // more notifications
-                                w.UInt32(sequence);
-                                w.DateTime(DateTime.UtcNow);
-                                if (notifications.Count == 0) w.Int32(0);
-                                else
+                                b.Array(notifications, n =>
                                 {
-                                    w.Int32(1);
-                                    w.ExtensionObject(NodeId.Ns0(811), b =>   // DataChangeNotification
-                                    {
-                                        b.Array(notifications, n =>
-                                        {
-                                            b.UInt32(n.ClientHandle);
-                                            b.DataValue(n.dv);
-                                        });
-                                        b.Int32(0);   // diagnostic infos
-                                    });
-                                }
-
-                                w.Array(acks, x => w.StatusCode(x));
-                                w.Int32(0);
+                                    b.UInt32(n.ClientHandle);
+                                    b.DataValue(n.dv);
+                                });
+                                b.Int32(0);   // diagnostic infos
                             });
                         }
-                    }
+
+                        w.Array(acks, x => w.StatusCode(x));
+                        w.Int32(0);
+                    });
                 }
             }
         }
@@ -312,9 +385,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     {
                         return n.Read?.Invoke() ?? new DataValue { HasValue = false };
                     }
-                    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
                     {
-                        return new DataValue { HasValue = false, Status = 0x80010000 };
+                        return new DataValue { HasValue = false, Status = 0x80010000 };   // BadUnexpectedError
                     }
 
                 case 14 when n.Class is UaNodeClass.Variable or UaNodeClass.VariableType: v = new Variant(UaType.NodeId, n.DataType); break;
@@ -350,6 +423,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             private uint _channelId, _tokenId, _sequence = 1;
             private uint _sendBuffer = 65536;
             private readonly MemoryStream _chunks = new MemoryStream();
+            private readonly Queue<byte[]> _out = new Queue<byte[]>();
+            private long _waiting;
+            private bool _open, _closed;
             private UaChannelSecurity _sec = UaChannelSecurity.Unsecured;
 
             /// <summary>[opcua-sec] The channel's policy, mode and the client's certificate.</summary>
@@ -360,11 +436,23 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 _server = server;
                 _client = client;
                 _client.NoDelay = true;
+                _client.SendTimeout = 10000;
+                _client.ReceiveTimeout = 30000;   // until a channel is open: then as long as the channel lives
                 _stream = client.GetStream();
+            }
+
+            /// <summary>[opcua-dayanikli] Whether answers still reach this client.</summary>
+            public bool Alive
+            {
+                get
+                {
+                    lock (_send) return !_closed;
+                }
             }
 
             public void Close()
             {
+                Finish();
                 try
                 {
                     _client.Close();
@@ -372,6 +460,64 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 catch (ObjectDisposedException)
                 {
                 }
+            }
+
+            /// <summary>Takes nothing more to send; what waits still goes out (an error's own message), then the connection closes.</summary>
+            private void Finish()
+            {
+                lock (_send)
+                {
+                    _closed = true;
+                    Monitor.PulseAll(_send);
+                }
+            }
+
+            /// <summary>
+            /// [opcua-dayanikli] Sends what waits, on the connection's own thread. The publisher and the client's answers only queue it: a client
+            /// that stopped reading held up every other client's values, and one whose cable was pulled ended the program.
+            /// </summary>
+            public void WriteLoop()
+            {
+                try
+                {
+                    while (true)
+                    {
+                        byte[] next;
+                        lock (_send)
+                        {
+                            while (_out.Count == 0 && !_closed) Monitor.Wait(_send);
+                            if (_out.Count == 0) break;
+                            next = _out.Dequeue();
+                        }
+
+                        _stream.Write(next, 0, next.Length);
+                        lock (_send) _waiting -= next.Length;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is InvalidOperationException)
+                {
+                }
+
+                Close();
+            }
+
+            /// <summary>Queues bytes to send, with <see cref="_send"/> held: the order they are queued in is the order they go.</summary>
+            private void Post(byte[] data)
+            {
+                if (_closed) return;
+                _waiting += data.Length;
+                if (_waiting > MaxWaiting)
+                {
+                    _closed = true;
+                    _out.Clear();
+                    _client.Close();   // it does not read what it asked for
+                }
+                else
+                {
+                    _out.Enqueue(data);
+                }
+
+                Monitor.PulseAll(_send);
             }
 
             public void Run()
@@ -385,9 +531,15 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                         string type = System.Text.Encoding.ASCII.GetString(header, 0, 3);
                         char chunk = (char)header[3];
                         uint size = BitConverter.ToUInt32(header, 4);
-                        if (size < 8 || size > 16 * 1024 * 1024) break;
-                        var body = new byte[size - 8];
-                        if (!ReadExactly(body, body.Length)) break;
+                        if (size < 8) break;
+                        if (size > MaxMessage)
+                        {
+                            Error(BadTcpMessageTooLarge, "The message is too long.");
+                            break;
+                        }
+
+                        var body = ReadBody((int)size - 8);
+                        if (body == null) break;
                         switch (type)
                         {
                             case "HEL":
@@ -399,10 +551,16 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                             case "CLO":
                                 return;
                             case "MSG":
+                                if (!_open)
+                                {
+                                    Error(BadTcpSecureChannelUnknown, "Open a secure channel first.");
+                                    return;
+                                }
+
                                 if (!Message(UaChannelSecurity.Concat(header, body), chunk)) return;
                                 break;
                             default:
-                                Error(BadTcpMessageTypeInvalid, "Bilinmeyen ileti türü " + type);
+                                Error(BadTcpMessageTypeInvalid, "Unknown message type " + type);
                                 return;
                         }
                     }
@@ -410,11 +568,33 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 catch (Exception ex) when (ex is IOException || ex is SocketException || ex is ObjectDisposedException || ex is InvalidDataException)
                 {
                 }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // [opcua-dayanikli] a message we did not foresee closes its own connection, not the program with every other client
+                    _server.Note("message:" + ex.GetType().Name, ($"OPC UA: bir istemcinin iletisi işlenirken hata oldu, bağlantısı kapatıldı ({Told.Of(ex).Turkish})",
+                        $"OPC UA: a client's message caused an error, its connection was closed ({Told.Of(ex).English})"));
+                }
                 finally
                 {
-                    Close();
+                    Finish();
                     lock (_server._gate) _server._connections.Remove(this);
                 }
+            }
+
+            /// <summary>A message's bytes, room made as they come: sixty connections that announced 16 MB and sent nothing took a gigabyte.</summary>
+            private byte[]? ReadBody(int count)
+            {
+                var b = new byte[Math.Min(count, 1 << 16)];
+                int got = 0;
+                while (got < count)
+                {
+                    if (got == b.Length) System.Array.Resize(ref b, (int)Math.Min(count, 2L * b.Length));
+                    int n = _stream.Read(b, got, b.Length - got);
+                    if (n <= 0) return null;
+                    got += n;
+                }
+
+                return b;
             }
 
             private bool ReadExactly(byte[] buffer, int count)
@@ -443,11 +623,12 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 w.UInt32(0);
                 w.UInt32(1u << 20);   // receive buffer
                 w.UInt32(_sendBuffer);
-                w.UInt32(16u * 1024 * 1024);   // max message size
+                w.UInt32(MaxMessage);   // max message size
                 w.UInt32(0);   // max chunk count: no limit
                 Frame("ACK", 'F', w.ToArray());
             }
 
+            /// <summary>Tells the client why, in English: it is another program's log that shows it.</summary>
             private void Error(uint status, string reason)
             {
                 var w = new UaWriter();
@@ -458,15 +639,12 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
             private void Frame(string type, char chunk, byte[] body)
             {
-                var head = new byte[8];
+                var head = new byte[8 + body.Length];
                 System.Text.Encoding.ASCII.GetBytes(type, 0, 3, head, 0);
                 head[3] = (byte)chunk;
                 BitConverter.GetBytes((uint)(body.Length + 8)).CopyTo(head, 4);
-                lock (_send)
-                {
-                    _stream.Write(head, 0, 8);
-                    _stream.Write(body, 0, body.Length);
-                }
+                body.CopyTo(head, 8);
+                lock (_send) Post(head);
             }
 
             /// <summary>
@@ -481,6 +659,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 UaChannelSecurity opening;
                 if (policy == SecurityPolicyNone)
                 {
+                    // [opcua-dayanikli] a renewal without security would go on in the clear with the session the certificate opened
+                    if (_sec.Secured) return Refuse(BadSecurityChecksFailed, "A secured channel cannot be renewed without security.");
                     opening = UaChannelSecurity.Unsecured;
                 }
                 else if (policy == UaSecurityPolicy.Basic256Sha256 && sec.Secure)
@@ -492,30 +672,30 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     }
                     catch (CryptographicException)
                     {
-                        return Refuse(BadCertificateInvalid, "İstemci sertifikası okunamadı.");
+                        return Refuse(BadCertificateInvalid, "The client certificate could not be read.");
                     }
 
                     if (thumb == null || !UaChannelSecurity.FixedTimeEquals(thumb, UaCertificates.Thumbprint(sec.Certificate!)))
-                        return Refuse(BadCertificateInvalid, "İleti bu sunucunun sertifikası için şifrelenmemiş.");
+                        return Refuse(BadCertificateInvalid, "The message is not encrypted for this server's certificate.");
                     int bits = UaCertificates.KeyBits(client);
                     if (bits < UaSecurityPolicy.MinKeyBits || bits > UaSecurityPolicy.MaxKeyBits)
-                        return Refuse(BadCertificateInvalid, "İstemci anahtarı " + bits + " bit; Basic256Sha256 2048–4096 bit ister.");
+                        return Refuse(BadCertificateInvalid, "The client's key has " + bits + " bits; Basic256Sha256 needs 2048 to 4096.");
                     if (_sec.Secured && !UaChannelSecurity.FixedTimeEquals(_sec.Remote!.RawData, client.RawData))
-                        return Refuse(UaSecurityException.BadSecurityChecksFailed, "Kanal başka bir sertifikayla yenilenemez.");
+                        return Refuse(UaSecurityException.BadSecurityChecksFailed, "The channel cannot be renewed with another certificate.");
                     if (sec.Pki != null && !sec.Pki.Trusts(client))
                     {
                         string who = client.GetNameInfo(X509NameType.SimpleName, false);
                         _server.Note("untrusted:" + UaCertificates.ThumbprintHex(client),
                             ($"OPC UA: '{who}' istemcisinin sertifikası güvenilir değil, bağlantı reddedildi; güvenmek için sertifikayı {sec.Pki.RejectedFolder} klasöründen {sec.Pki.TrustedFolder} klasörüne taşıyın",
                                 $"OPC UA: the certificate of client '{who}' is not trusted, the connection was refused; to trust it, move the certificate from {sec.Pki.RejectedFolder} to {sec.Pki.TrustedFolder}"));
-                        return Refuse(UaSecurityException.BadCertificateUntrusted, "İstemci sertifikası güvenilir değil.");
+                        return Refuse(UaSecurityException.BadCertificateUntrusted, "The client certificate is not trusted.");
                     }
 
                     opening = new UaChannelSecurity(policy, UaSecurityMode.SignAndEncrypt, sec.Certificate, client);
                 }
                 else
                 {
-                    return Refuse(BadSecurityPolicyRejected, "Bu güvenlik ilkesi desteklenmiyor: " + policy);
+                    return Refuse(BadSecurityPolicyRejected, "This security policy is not supported: " + policy);
                 }
 
                 byte[] inner;
@@ -525,7 +705,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
                 catch (UaSecurityException ex)
                 {
-                    return Refuse(ex.Status, ex.Message);
+                    return Refuse(ex.Status, Told.Of(ex).English);
                 }
 
                 var r = new UaReader(inner);
@@ -541,13 +721,13 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 if (opening.Secured)
                 {
                     bool allowed = mode == UaSecurityMode.Sign ? sec.AllowSign : mode == UaSecurityMode.SignAndEncrypt && sec.AllowSignAndEncrypt;
-                    if (!allowed) return Refuse(BadSecurityModeRejected, "Bu güvenlik kipi sunulmuyor.");
-                    if (clientNonce.Length != UaSecurityPolicy.NonceLength) return Refuse(BadNonceInvalid, "İstemci rastgele sayısı 32 bayt olmalı.");
-                    if (_sec.Secured && _sec.Mode != mode) return Refuse(BadSecurityModeRejected, "Kanal başka bir kiple yenilenemez.");
+                    if (!allowed) return Refuse(BadSecurityModeRejected, "This security mode is not offered.");
+                    if (clientNonce.Length != UaSecurityPolicy.NonceLength) return Refuse(BadNonceInvalid, "The client nonce must be 32 bytes.");
+                    if (_sec.Secured && _sec.Mode != mode) return Refuse(BadSecurityModeRejected, "The channel cannot be renewed in another mode.");
                 }
                 else if (mode != UaSecurityMode.None)
                 {
-                    return Refuse(BadSecurityModeRejected, "Güvenlik ilkesi None iken kip None olmalı.");
+                    return Refuse(BadSecurityModeRejected, "With the security policy None the mode must be None.");
                 }
 
                 if (requestType == 0) _channelId = (uint)Interlocked.Increment(ref _server._nextChannel);
@@ -566,21 +746,28 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 w.UInt32(_channelId);
                 w.UInt32(_tokenId);
                 w.DateTime(DateTime.UtcNow);
-                w.UInt32(Math.Max(10000u, Math.Min(lifetime, 3_600_000u)));
+                lifetime = Math.Max(10000u, Math.Min(lifetime, 3_600_000u));
+                w.UInt32(lifetime);
                 w.ByteString(serverNonce);
                 byte[] reply = (opening.Secured ? new UaChannelSecurity(policy, mode, sec.Certificate, opening.Remote) : UaChannelSecurity.Unsecured).EncodeAsymmetric(_channelId, w.ToArray());
-                if (channel.Secured)
+                _client.ReceiveTimeout = (int)(lifetime * 1.25);   // a client that has not renewed by then has no channel left (Part 4 §5.5.2)
+                _open = true;
+                lock (_send)   // the answer goes before the first message with the new token's keys
                 {
-                    // the client's keys from (server nonce, client nonce), the server's from (client nonce, server nonce)
-                    channel.SetKeys(_tokenId, UaChannelKeys.Derive(clientNonce, serverNonce), UaChannelKeys.Derive(serverNonce, clientNonce));
-                }
-                else
-                {
-                    channel.SetToken(_tokenId);
+                    if (channel.Secured)
+                    {
+                        // the client's keys from (server nonce, client nonce), the server's from (client nonce, server nonce)
+                        channel.SetKeys(_tokenId, UaChannelKeys.Derive(clientNonce, serverNonce), UaChannelKeys.Derive(serverNonce, clientNonce));
+                    }
+                    else
+                    {
+                        channel.SetToken(_tokenId);
+                    }
+
+                    _sec = channel;
+                    Post(reply);
                 }
 
-                _sec = channel;
-                lock (_send) _stream.Write(reply, 0, reply.Length);
                 return true;
             }
 
@@ -618,9 +805,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             {
                 // Chunks within the client's receive buffer: the sequence header and the payload's part, [opcua-sec] signed and
                 // encrypted as the channel is.
-                int room = _sec.MaxBodyPerChunk((int)_sendBuffer);
                 lock (_send)
                 {
+                    int room = _sec.MaxBodyPerChunk((int)_sendBuffer);
                     for (int at = 0; at < payload.Length || at == 0; at += room)
                     {
                         int n = Math.Min(room, payload.Length - at);
@@ -632,8 +819,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                         System.Array.Copy(payload, at, part, 0, n);
                         w.Bytes(part);
                         byte[] chunk = _sec.EncodeSymmetric("MSG", last ? 'F' : 'C', _channelId, w.ToArray());
-                        _stream.Write(chunk, 0, chunk.Length);
-                        if (last) break;
+                        Post(chunk);
+                        if (last || _closed) break;
                     }
                 }
             }
@@ -647,12 +834,13 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
                 catch (UaSecurityException ex)
                 {
-                    return Refuse(ex.Status, ex.Message);
+                    return Refuse(ex.Status, Told.Of(ex).English);
                 }
 
                 var r = new UaReader(inner);
                 r.UInt32();   // sequence number
                 uint requestId = r.UInt32();
+                if (_chunks.Length + r.Remaining > MaxMessage) return Refuse(BadTcpMessageTooLarge, "The message is too long.");   // chunk after chunk without an end filled the memory
                 _chunks.Write(inner, r.Position, r.Remaining);
                 if (chunk == 'C') return true;
                 if (chunk == 'A')
@@ -754,9 +942,16 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 return;
             }
 
+            lock (s) s.LastRequest = Now;
             if (type == 467)
             {
                 ActivateSession(c, requestId, h, r, s);
+                return;
+            }
+
+            if (s.Channel != c)
+            {
+                c.Reply(requestId, h.Handle, BadSecureChannelIdInvalid);   // [opcua-dayanikli] a session answers on its own channel only (Part 4 §5.6.2)
                 return;
             }
 
@@ -891,19 +1086,41 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 signature = UaCertificates.Sign(Security.Certificate!, UaChannelSecurity.Concat(clientCertificate, clientNonce));
             }
 
-            Session s;
+            Session? s = null;
+            timeout = timeout > ShortestSession ? Math.Min(timeout, 3_600_000) : ShortestSession;   // also for a time that is no number
             lock (_gate)
             {
-                uint id = (uint)_nextSession++;
-                s = new Session { Id = id, Token = new NodeId(1, 0x10000u + id * 7919u), Channel = c, ServerNonce = NewNonce(), ClientCertificate = clientCertificate };
-                _sessions[id] = s;
+                if (_sessions.Count >= MaxSessions)
+                {
+                    // one whose client is gone makes room before its time is up
+                    var gone = _sessions.Values.Where(x => x.Channel == null || !x.Channel.Alive).OrderBy(x => x.LastRequest).FirstOrDefault();
+                    if (gone != null) _sessions.Remove(gone.Id);
+                }
+
+                if (_sessions.Count < MaxSessions)
+                {
+                    uint id = (uint)_nextSession++;
+                    // [opcua-dayanikli] the token is the session's only key: it cannot be guessed from another one's
+                    s = new Session
+                    {
+                        Id = id, Token = new NodeId(1, Convert.ToBase64String(NewNonce()), UaIdKind.Opaque), Channel = c, ServerNonce = NewNonce(), ClientCertificate = clientCertificate,
+                        Timeout = timeout, LastRequest = Now, Secured = channel.Secured
+                    };
+                    _sessions[id] = s;
+                }
+            }
+
+            if (s == null)
+            {
+                c.Reply(requestId, h.Handle, BadTooManySessions);
+                return;
             }
 
             c.Send(464, requestId, h.Handle, 0, w =>
             {
                 w.NodeId(new NodeId(1, s.Id));
                 w.NodeId(s.Token);
-                w.Double(Math.Max(10000, Math.Min(timeout, 3_600_000)));
+                w.Double(timeout);
                 w.ByteString(s.ServerNonce);
                 w.ByteString(Security.Certificate?.RawData);
                 w.Array(Endpoints(), e => Endpoint(w, e));
@@ -955,6 +1172,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     return;
                 }
             }
+            else if (s.Secured)
+            {
+                c.Reply(requestId, h.Handle, BadSecurityChecksFailed);   // [opcua-dayanikli] not moved to a channel anyone can read
+                return;
+            }
 
             string? user = null;
             bool canWrite = true;
@@ -986,6 +1208,14 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             lock (s)
             {
                 s.Activated = true;
+                if (s.Channel != c)
+                {
+                    // [opcua-dayanikli] its requests on the old connection have nobody to answer; what is watched is told again on the new one
+                    s.Publishes.Clear();
+                    s.Acks.Clear();
+                    foreach (var m in s.Subscriptions.Values.SelectMany(x => x.Items.Values)) m.Last = null;
+                }
+
                 s.Channel = c;
                 s.User = user;
                 s.CanWrite = canWrite;
@@ -1188,15 +1418,18 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             c.Send(563, requestId, h.Handle, 0, w => w.Array(nodes, w.NodeId));
         }
 
+        /// <summary>[opcua-dayanikli] A publishing or sampling interval a client asks for (ms), within 10 ms and an hour; 1e300 ms ended the publisher, and the program.</summary>
+        private static double Interval(double asked) => asked > 10 ? Math.Min(asked, 3_600_000) : 10;
+
         private void CreateSubscription(Connection c, uint requestId, RequestInfo h, UaReader r, Session s)
         {
-            double interval = Math.Max(10, Math.Min(r.Double(), 3_600_000));
+            double interval = Interval(r.Double());
             uint lifetime = r.UInt32();
-            uint keepAlive = Math.Max(1, r.UInt32());
+            uint keepAlive = Math.Min(Math.Max(1, r.UInt32()), 1_000_000);
             r.UInt32();   // max notifications per publish
             bool enabled = r.Boolean();
             r.Byte();   // priority
-            var sub = new Subscription { Interval = interval, KeepAlive = keepAlive, Lifetime = Math.Max(lifetime, keepAlive * 3), Enabled = enabled, Due = DateTime.UtcNow };
+            var sub = new Subscription { Interval = interval, KeepAlive = keepAlive, Lifetime = Math.Max(lifetime, keepAlive * 3), Enabled = enabled, Due = Now };
             lock (_gate) sub.Id = (uint)_nextSubscription++;
             s.Subscriptions[sub.Id] = sub;
             c.Send(790, requestId, h.Handle, 0, w =>
@@ -1211,9 +1444,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         private void ModifySubscription(Connection c, uint requestId, RequestInfo h, UaReader r, Session s)
         {
             uint id = r.UInt32();
-            double interval = Math.Max(10, Math.Min(r.Double(), 3_600_000));
+            double interval = Interval(r.Double());
             uint lifetime = r.UInt32();
-            uint keepAlive = Math.Max(1, r.UInt32());
+            uint keepAlive = Math.Min(Math.Max(1, r.UInt32()), 1_000_000);
             if (!s.Subscriptions.TryGetValue(id, out var sub))
             {
                 c.Reply(requestId, h.Handle, BadSubscriptionIdInvalid);
@@ -1299,9 +1532,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     Node = node,
                     Attribute = attribute,
                     Mode = mode,
-                    Sampling = sampling < 0 ? sub.Interval : Math.Max(10, sampling),
+                    Sampling = sampling < 0 ? sub.Interval : Interval(sampling),
                     QueueSize = Math.Max(1, Math.Min(queue, 100)),
-                    NextSample = DateTime.UtcNow
+                    NextSample = Now
                 };
                 sub.Items[m.Id] = m;
                 results.Add((0, m.Id, m.Sampling, m.QueueSize));
@@ -1354,7 +1587,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                         return;
                     }
 
-                    m.Sampling = x.sampling < 0 ? sub.Interval : Math.Max(10, x.sampling);
+                    m.Sampling = x.sampling < 0 ? sub.Interval : Interval(x.sampling);
                     m.QueueSize = Math.Max(1, Math.Min(x.queue, 100));
                     w.StatusCode(0);
                     w.Double(m.Sampling);
@@ -1411,6 +1644,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         private void Publish(Connection c, uint requestId, RequestInfo h, UaReader r, Session s)
         {
             var acks = r.Array(() => (Subscription: r.UInt32(), Sequence: r.UInt32()));
+            foreach (var sub in s.Subscriptions.Values) sub.Unasked = 0;
             if (s.Subscriptions.Count == 0)
             {
                 c.Reply(requestId, h.Handle, BadNoSubscription);

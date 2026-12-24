@@ -218,6 +218,20 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 return true;
             }
 
+            if (s.StartsWith("g=", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(s.Substring(2), out var guid))
+            {
+                id = new NodeId(ns, guid.ToString(), UaIdKind.Guid);
+                return true;
+            }
+
+            if (s.StartsWith("b=", StringComparison.OrdinalIgnoreCase) && s.Length > 2)
+            {
+                var bytes = new byte[s.Length];
+                if (!Convert.TryFromBase64String(s.Substring(2), bytes, out int length)) return false;
+                id = new NodeId(ns, Convert.ToBase64String(bytes, 0, length), UaIdKind.Opaque);
+                return true;
+            }
+
             return false;
         }
 

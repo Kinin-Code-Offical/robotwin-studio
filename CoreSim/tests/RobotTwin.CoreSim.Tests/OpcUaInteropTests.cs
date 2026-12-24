@@ -118,8 +118,10 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(0, p.ExitCode);
                 Assert.Contains("read 1.5", output);
                 Assert.Contains("read2 3.5", output);
+                Assert.Contains("told 3.5 4.5 5.5", output);   // its subscription: the value there is, then each one written
                 Assert.Contains("Basic256Sha256:SignAndEncrypt", output);
-                Assert.Equal(3.5, speed);
+                Assert.Equal(5.5, speed);
+                Assert.Equal(0, server.Sessions);   // it closed its own
             }
         }
 
