@@ -42,6 +42,8 @@ namespace RobotTwin.CoreSim.Automation
             public TaskTracker? Task;
             public JsonObject? LoadParams;
             public InputJournal? Inputs;   // [api-girdi-oynat] what was given to the run by then
+            public Ros.TwinShadow? Twin;   // the live shadow and its ear on the run: a restore left it listening to the run before
+            public Action<double>? TwinPump;
         }
 
         private sealed class RunCheckpoint
@@ -66,6 +68,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Journal = _journal, Undo = _undo, Redo = _redo, Pending = _pendingActions, Latency = _actionLatency, NoiseBase = _noiseBase,
                 PhysicalBase = _physicalBase, ProfileMark = _profileMark, Task = _task, LoadParams = _loadParams, Inputs = _inputs,
+                Twin = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twin : null, TwinPump = _twin != null && ReferenceEquals(_twin.Runner, Runner) ? _twinPump : null,
             },
         };
 
@@ -107,6 +110,7 @@ namespace RobotTwin.CoreSim.Automation
         private void Apply(RunState s, byte[]? loadedFile)
         {
             _loadedFile = loadedFile;
+            bool filmed = Filming;
             var old = Runner;
             Runner = s.Runner;
             if (old != null && !ReferenceEquals(old, Runner)) old.Dispose();
@@ -126,7 +130,15 @@ namespace RobotTwin.CoreSim.Automation
             _task = part.Task;
             _loadParams = part.LoadParams;
             _inputs = part.Inputs ?? new InputJournal();
+            if (!ReferenceEquals(_twin, part.Twin))
+            {
+                StopTwin();
+                _twin = part.Twin;
+                _twinPump = part.TwinPump;
+            }
+
             _published = R.EventCount;   // what was raised before the checkpoint was heard then
+            if (filmed) FilmGoesOn();
         }
 
         /// <summary>What a state file names rather than holds: this session's own.</summary>
@@ -152,7 +164,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [gercek-checkpoint] A .rwstate file: a zip of manifest.json, the state (state.bin, when the run's state could be
         /// written), the world as loaded (world.bin) and the calls since (calls.json), so a file of another build, or of a run
-        /// that holds something outside the program, can still be made again by its calls.
+        /// that holds something outside the program, can still be made again by its calls. [durum-imza] A signature over all of
+        /// them says who wrote it: the state of a file from somebody else is never read.
         /// </summary>
         private (long Bytes, bool Written, string? Why) WriteFile(RunCheckpoint c, string path)
         {
@@ -186,29 +199,36 @@ namespace RobotTwin.CoreSim.Automation
             string temp = path + ".tmp";
             using (var zip = new System.IO.Compression.ZipArchive(System.IO.File.Create(temp), System.IO.Compression.ZipArchiveMode.Create))
             {
+                var said = System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+                var made = System.Text.Encoding.UTF8.GetBytes(recorded.ToJsonString());
                 void Put(string name, byte[] bytes, System.IO.Compression.CompressionLevel level)
                 {
                     using var s = zip.CreateEntry(name, level).Open();
                     s.Write(bytes, 0, bytes.Length);
                 }
 
-                Put("manifest.json", System.Text.Encoding.UTF8.GetBytes(manifest.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true })), System.IO.Compression.CompressionLevel.Optimal);
-                Put("calls.json", System.Text.Encoding.UTF8.GetBytes(recorded.ToJsonString()), System.IO.Compression.CompressionLevel.Optimal);
+                Put("manifest.json", said, System.IO.Compression.CompressionLevel.Optimal);
+                Put("calls.json", made, System.IO.Compression.CompressionLevel.Optimal);
                 if (c.LoadedFile != null) Put("world.bin", c.LoadedFile, System.IO.Compression.CompressionLevel.Optimal);
                 if (state != null) Put("state.bin", state, System.IO.Compression.CompressionLevel.Fastest);
+                Put(StateSeal.Entry, StateSeal.Of(said, made, c.LoadedFile, state), System.IO.Compression.CompressionLevel.NoCompression);
             }
 
             Formats.DocumentFile.Put(temp, path);
             return (new System.IO.FileInfo(path).Length, state != null, state != null ? null : why);
         }
 
-        /// <summary>A .rwstate file read whole before anything changes: its state put in place, or its calls made again.</summary>
-        private (string Id, bool Replayed) RestoreFile(string path, bool replay)
+        /// <summary>
+        /// A .rwstate file read whole before anything changes: its state put in place, or its calls made again (LeftOut: those of
+        /// somebody else's file that would have reached outside the program).
+        /// </summary>
+        private (string Id, bool Replayed, List<string> LeftOut) RestoreFile(string path, bool replay)
         {
             if (!System.IO.File.Exists(path)) throw ApiException.Missing("checkpoint", path);
             JsonObject manifest;
             byte[]? state = null, world = null;
             JsonObject recorded;
+            bool mine;
             try
             {
                 using var zip = Formats.PackedEntry.Open(path);
@@ -218,21 +238,26 @@ namespace RobotTwin.CoreSim.Automation
                     return e == null ? null : Formats.PackedEntry.Bytes(e);
                 }
 
-                manifest = JsonNode.Parse(Get("manifest.json") ?? throw new System.IO.InvalidDataException("no manifest.json"))!.AsObject();
-                recorded = JsonNode.Parse(Get("calls.json") ?? throw new System.IO.InvalidDataException("no calls.json"))!.AsObject();
+                byte[] said = Get("manifest.json") ?? throw new System.IO.InvalidDataException("no manifest.json");
+                byte[] made = Get("calls.json") ?? throw new System.IO.InvalidDataException("no calls.json");
                 state = Get("state.bin");
                 world = Get("world.bin");
+                mine = StateSeal.Mine(Get(StateSeal.Entry), said, made, world, state);
+                manifest = (JsonNode.Parse(said) ?? throw new System.IO.InvalidDataException("no manifest.json")).AsObject();
+                recorded = (JsonNode.Parse(made) ?? throw new System.IO.InvalidDataException("no calls.json")).AsObject();
             }
             catch (Exception ex) when (ex is System.IO.InvalidDataException || ex is System.Text.Json.JsonException || ex is InvalidOperationException || ex is System.IO.IOException)
             {
                 throw new ApiException(ApiException.InvalidParams, "Not a checkpoint file: " + Told.Of(ex).English, "bad_checkpoint", null);
             }
 
-            string id = (string?)manifest["id"] ?? System.IO.Path.GetFileNameWithoutExtension(path);
+            string id = J.Str(manifest, "id") ?? System.IO.Path.GetFileNameWithoutExtension(path);
             bool sameBuild = JsonNode.DeepEquals(manifest["build"], Build());
             if (!sameBuild && !replay)
                 throw new ApiException(ApiException.InvalidParams, "The checkpoint was written by another build (" + manifest["build"]?.ToJsonString() + "): its state is not this build's; replay: true makes its calls again", "checkpoint_version", null);
-            if (state != null && sameBuild)
+            if (!mine && !replay)
+                throw new ApiException(ApiException.InvalidParams, "The checkpoint was not written by this user on this computer, or was changed since: its state is not read; replay: true makes its calls again", "checkpoint_foreign", null);
+            if (state != null && sameBuild && mine)
             {
                 RunState s;
                 try
@@ -245,17 +270,18 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 Apply(s, world);
-                return (id, false);
+                return (id, false, new List<string>());
             }
 
+            var calls = new List<(string, JsonObject?)>();
+            foreach (var x in recorded["calls"] as JsonArray ?? new JsonArray())
+                calls.Add((J.Str(x as JsonObject, "method") ?? throw new ApiException(ApiException.InvalidParams, "Not a checkpoint file: a call without its method", "bad_checkpoint", null), J.Get(x as JsonObject, "params") as JsonObject));
             var snap = new Snapshot
             {
                 Id = id, Load = recorded["load"] as JsonObject ?? throw new ApiException(ApiException.InvalidParams, "The checkpoint holds no world", "bad_checkpoint", null),
-                File = world, Taken = DateTime.UtcNow,
-                Calls = ((recorded["calls"] as JsonArray) ?? new JsonArray()).Select(x => ((string)x!["method"]!, x["params"] as JsonObject)).ToList(),
+                File = world, Taken = DateTime.UtcNow, Calls = calls,
             };
-            RestoreSnapshot(snap);
-            return (id, true);
+            return (id, true, RestoreSnapshot(snap, !mine));
         }
 
         private void AddCheckpointMethods()
@@ -269,9 +295,11 @@ namespace RobotTwin.CoreSim.Automation
                 var c = new RunCheckpoint { Id = id, Time = r.Time, Taken = DateTime.UtcNow, LoadedFile = _loadedFile };
                 try
                 {
-                    c.State = StateCopy.Copy(Live(), SharedWithRun(), out var copier);
-                    c.Objects = copier.Objects;
-                    c.Bytes = copier.Bytes;
+                    (c.State, c.Objects, c.Bytes) = Unfilmed(() =>
+                    {
+                        var copy = StateCopy.Copy(Live(), SharedWithRun(), out var copier);
+                        return (copy, copier.Objects, copier.Bytes);
+                    });
                 }
                 catch (StateCopy.NotCopyable ex)
                 {
@@ -284,7 +312,7 @@ namespace RobotTwin.CoreSim.Automation
                     };
                 }
 
-                (c.Hash, c.Parts) = Digest(c.State ?? Live());
+                (c.Hash, c.Parts) = Unfilmed(() => Digest(c.State ?? Live()));
                 if (_checkpoints.Count >= MaxCheckpoints && !_checkpoints.ContainsKey(id))
                     _checkpoints.Remove(_checkpoints.Values.OrderBy(x => x.Taken).First().Id);
                 _checkpoints[id] = c;
@@ -307,14 +335,15 @@ namespace RobotTwin.CoreSim.Automation
                 answer["took_s"] = J.N(watch.Elapsed.TotalSeconds);
                 return answer;
             });
-            Add("sim.checkpoint_restore", "{id | path, replay?=false} → {id, time, hash, took_s, replayed} — the run back at its checkpoint, its state itself (or its calls made again); a .rwstate file of another build only with replay", p =>
+            Add("sim.checkpoint_restore", "{id | path, replay?=false} → {id, time, hash, took_s, replayed, left_out?[]} — the run back at its checkpoint, its state itself (or its calls made again); a .rwstate file of another build, user or computer only with replay; left_out: the calls of somebody else's file that would have connected to a port or an address", p =>
             {
                 var watch = Stopwatch.StartNew();
                 string id;
                 bool replayed;
+                var leftOut = new List<string>();
                 if (J.Str(p, "path") is { } file)
                 {
-                    (id, replayed) = RestoreFile(SafePath(file, StateExtension), J.Bool(p, "replay", false));
+                    (id, replayed, leftOut) = RestoreFile(SafePath(file, StateExtension), J.Bool(p, "replay", false));
                 }
                 else
                 {
@@ -326,12 +355,14 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 double took = watch.Elapsed.TotalSeconds;
-                return new JsonObject
+                var answer = new JsonObject
                 {
-                    ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Digest(Live()).Hash, ["took_s"] = J.N(took), ["replayed"] = replayed,
+                    ["id"] = id, ["time"] = J.N(R.Time), ["hash"] = Unfilmed(() => Digest(Live()).Hash), ["took_s"] = J.N(took), ["replayed"] = replayed,
                 };
+                if (leftOut.Count > 0) answer["left_out"] = J.Strs(leftOut);
+                return answer;
             });
-            Add("sim.checkpoint_diff", "{a: name, b: name, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p =>
+            Add("sim.checkpoint_diff", "{a: name, b: name, tolerance?=0} → {equal, parts: {part: {equal, max_abs, differences, first: {key, a, b}}}} — two checkpoints (or \"now\") value by value", p => Unfilmed(() =>
             {
                 double tol = J.Num(p, "tolerance", 0, double.MaxValue) ?? 0;
                 RunState Find(string key)
@@ -359,8 +390,8 @@ namespace RobotTwin.CoreSim.Automation
                     equal &= d.Equal;
                 }
 
-                return new JsonObject { ["equal"] = equal, ["parts"] = parts };
-            });
+                return (JsonNode)new JsonObject { ["equal"] = equal, ["parts"] = parts };
+            }));
             Add("sim.checkpoints", "→ [{id, time, hash, replayed}]", p => new JsonArray(_checkpoints.Values.OrderBy(c => c.Taken)
                 .Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["time"] = J.N(c.Time), ["hash"] = c.Hash, ["replayed"] = c.State == null }).ToArray()));
             Add("sim.checkpoint_forget", "{id?} → bool — drops one checkpoint, or every one", p =>

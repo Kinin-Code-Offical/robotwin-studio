@@ -30,7 +30,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>Built-in vehicles: line-follower, obstacle-avoider, quadcopter.</summary>
-        public static Schematic? Template(string name, PartLibrary lib) => name.ToLowerInvariant() switch
+        public static Schematic? Template(string name, PartLibrary lib)
+        {
+            using (Schematic.NamedUids("ornek/" + name.ToLowerInvariant())) return Made(name, lib);   // [ayni-ozet]
+        }
+
+        private static Schematic? Made(string name, PartLibrary lib) => name.ToLowerInvariant() switch
         {
             "line-follower" or "linefollower" or "cizgi-izleyen" => VehicleTemplates.LineFollower(lib),
             "obstacle-avoider" or "engelden-kacan" => VehicleTemplates.ObstacleAvoider(lib),

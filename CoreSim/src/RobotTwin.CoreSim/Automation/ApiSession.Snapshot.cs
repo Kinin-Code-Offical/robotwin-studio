@@ -173,7 +173,8 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// Calls that do not change the run (or change only a copy of it): not journaled, not made again on a restore. Every
-        /// other call is, a sensor's reading too (its noise draws from the run's random numbers).
+        /// other call is, a sensor's reading too (its noise draws from the run's random numbers). [geri-donus-dosya] One that
+        /// writes a file belongs here, or in <see cref="WritesFile"/>: made again, it wrote over what the file had become since.
         /// </summary>
         private static readonly HashSet<string> Pure = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -183,12 +184,30 @@ namespace RobotTwin.CoreSim.Automation
             "sim.status", "sim.cancel", "sim.snapshot", "sim.restore", "sim.snapshots", "sim.forget", "events.codes",
             // [gercek-checkpoint] a checkpoint holds the journal as it was; a restore puts that one back
             "sim.checkpoint", "sim.checkpoint_restore", "sim.checkpoint_diff", "sim.checkpoints", "sim.checkpoint_forget",
-            "events.subscribe", "events.unsubscribe", "render.frame", "experiment.run", "experiment.optimize", "project.diff",
+            "events.subscribe", "events.unsubscribe", "project.diff", "project.validate",
+            // [geri-donus-dosya] pictures, reports, files and calculations made from the run, which stays as it is
+            "doc.render", "report.build", "dataset.generate", "world.export_fmu", "cloth.export", "cfd.solve", "board.solder_life", "material.calibrate", "parts.import",
+            // the draft's assembly: opened, it is a world of its own that the load holds; saved, it is the draft's
+            "assembly.open", "assembly.save",
+            // an edit taken back: a world's is in the load that follows it, a draft's is not the run's
+            "edit.undo", "edit.redo", "world.undo", "world.redo",
             // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
             "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.export_spice", "circuit.save", "circuit.run",
         };
 
-        private static bool Journaled(string method) => !Pure.Contains(method) && !method.StartsWith("analysis.", StringComparison.Ordinal);
+        /// <summary>Whole families that leave the run as it is: studies on worlds of their own, pictures, the part's and the board's drafts.</summary>
+        private static readonly string[] PureFamilies = { "analysis.", "experiment.", "render.", "model.", "pcb." };
+
+        /// <summary>[geri-donus-dosya] Calls that move the run and also write a file: made again without the file.</summary>
+        internal static readonly Dictionary<string, string> WritesFile = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["sensors.record"] = "path", ["fusion.slam"] = "path", ["fusion.ekf"] = "path",
+        };
+
+        internal static bool Journaled(string method) => !Pure.Contains(method) && !PureFamilies.Any(f => method.StartsWith(f, StringComparison.Ordinal));
+
+        /// <summary>[durum-imza] Does the call reach outside the program: a real board on a port, a PLC or a robot at an address?</summary>
+        private static bool ReachesOut(string method, JsonObject? p) => method == "hil.connect" || method == "modbus.client" || (method == "twin.shadow" && J.Has(p, "url"));
 
         private void AddSnapshotMethods()
         {
@@ -240,19 +259,34 @@ namespace RobotTwin.CoreSim.Automation
             Add("events.unsubscribe", "→ bool", p => _caller != null && Unsubscribe(_caller));
         }
 
-        /// <summary>The run as it was at a snapshot: its world loaded again and its calls made again.</summary>
-        private void RestoreSnapshot(Snapshot snap)
+        /// <summary>
+        /// The run as it was at a snapshot: its world loaded again and its calls made again. <paramref name="foreign"/>: the
+        /// calls come from somebody else's file, and those that would reach outside the program are left out (returned).
+        /// </summary>
+        private List<string> RestoreSnapshot(Snapshot snap, bool foreign = false)
         {
+            var leftOut = new List<string>();
+            bool filmed = Filming;
             _replaying = true;
             try
             {
                 Load((JsonObject)snap.Load.DeepClone(), snap.File);
                 Fresh();   // [api-0.13] nothing of the run after the snapshot: no command on its way, no latency
-                _undo.Clear();   // [api-atomik] the replayed calls build the snapshot's own undo history again
-                _redo.Clear();
+                // [api-atomik] another world's edits are not this one's to undo; the drafts' stay, which a restore does not touch
+                _undo.RemoveAll(e => e.Kind == "world");
+                _redo.RemoveAll(e => e.Kind == "world");
                 _journal.Clear();
-                foreach (var (method, prm) in snap.Calls)
+                foreach (var (method, asked) in snap.Calls)
                 {
+                    if (!Journaled(method)) continue;   // a file's list may hold any call (an older version's its exports): only the run's are made
+                    if (foreign && ReachesOut(method, asked))
+                    {
+                        leftOut.Add(method);
+                        continue;
+                    }
+
+                    var prm = (JsonObject?)asked?.DeepClone();
+                    if (WritesFile.TryGetValue(method, out var file)) prm?.Remove(file);
                     try
                     {
                         Call(method, (JsonObject?)prm?.DeepClone());
@@ -262,7 +296,7 @@ namespace RobotTwin.CoreSim.Automation
                         // it failed the same way the first time, having changed what it changed then (data.time)
                     }
 
-                    _journal.Add((method, (JsonObject?)prm?.DeepClone()));
+                    _journal.Add((method, prm));
                 }
             }
             finally
@@ -271,6 +305,8 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             _published = R.EventCount;   // what the calls made again raised was heard the first time
+            if (filmed) FilmGoesOn();
+            return leftOut;
         }
 
         /// <summary>[api-anlik] A connection that went away hears nothing more.</summary>

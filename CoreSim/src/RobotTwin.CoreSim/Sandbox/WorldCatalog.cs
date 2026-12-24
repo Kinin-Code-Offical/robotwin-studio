@@ -94,7 +94,11 @@ namespace RobotTwin.CoreSim.Sandbox
         public static WorldDocument? Build(string name, PartLibrary lib)
         {
             foreach (var (n, build) in Worlds)
-                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return build(lib);
+            {
+                if (!string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) continue;
+                using (Design.Schematic.NamedUids("ornek/" + n)) return build(lib);   // [ayni-ozet]
+            }
+
             return null;
         }
     }

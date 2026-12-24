@@ -13,7 +13,19 @@ namespace RobotTwin.CoreSim.Sandbox
             var surface = new TerrainSurface(map);
             Scene.Terrain = surface;
             // [e-toprak] loose ground keeps what the run does to it (ruts, pits, heaps, moisture) beside the map, never in it
-            if (surface.HasLooseGround) map.Run = _terrainRun = new TerrainRun(map);
+            if (!surface.HasLooseGround) return;
+            _terrainRun = new TerrainRun(map);
+            // [zemin-kosunun] the ground is the running world's: a second physics on the same document (a picture laying its
+            // cables, a check, a flow's solids) smoothed the ruts and pits the run stood in
+            if (world.Ground.Running is not { } running || !ReferenceEquals(map.Run, running)) map.Run = _terrainRun;
+        }
+
+        /// <summary>[zemin-kosunun] This physics is the world's run: the ground is its own until <see cref="EndRun"/>.</summary>
+        public void HoldGround()
+        {
+            if (_terrainRun is not { } run) return;
+            _world.Ground.Running = run;
+            run.Map.Run = run;
         }
 
         private TerrainRun? _terrainRun;
@@ -25,6 +37,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public void EndRun()
         {
             if (_terrainRun is { } run && ReferenceEquals(run.Map.Run, run)) run.Map.Run = null;
+            if (_terrainRun != null && ReferenceEquals(_world.Ground.Running, _terrainRun)) _world.Ground.Running = null;
             _terrainRun = null;
         }
 

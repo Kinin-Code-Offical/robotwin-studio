@@ -608,7 +608,37 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>[integrity] A new part identity (<see cref="SchematicPart.Uid"/>).</summary>
-        public static string NewPartUid() => Guid.NewGuid().ToString("N");
+        public static string NewPartUid() => _named is { } named ? named.Next() : Guid.NewGuid().ToString("N");
+
+        /// <summary>
+        /// [ayni-ozet] The part identities made on this thread until it is disposed follow from <paramref name="name"/> and their
+        /// order: a ready-made world is the same world every time it is built, and two runs of it are the same state.
+        /// </summary>
+        internal static IDisposable NamedUids(string name) => new Named(name);
+
+        [ThreadStatic] private static Named? _named;
+
+        private sealed class Named : IDisposable
+        {
+            private readonly string _name;
+            private readonly Named? _outer = _named;
+            private int _made;
+
+            public Named(string name)
+            {
+                _name = name;
+                _named = this;
+            }
+
+            public string Next()
+            {
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                var h = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(_name + "/" + (++_made).ToString(CultureInfo.InvariantCulture)));
+                return new Guid(h.Take(16).ToArray()).ToString("N");
+            }
+
+            public void Dispose() => _named = _outer;
+        }
 
         /// <summary>
         /// [integrity] Gives every part an identity: one from a file saved before identities existed gets a new one, and of

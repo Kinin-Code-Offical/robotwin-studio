@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A run file from somebody else cannot run code.** A `.rwstate` file names the types and methods the run is put back together from, and a file made by hand had any method it named called when it was opened. The file is now signed with a key of the user's own, and the state of a file that somebody else wrote, or that was changed since, is not read (`checkpoint_foreign`); `replay: true` makes its calls again, without the ones that would connect to a port or an address (`left_out`). Test: `CheckpointSafetyTests`.
+- **Going back leaves files alone.** `sim.restore`, and a checkpoint kept by its calls, made every call again, those that only write a file too: a Gerber set, a drawing or a recording changed since was written over with the older one. Drafts of circuits, boards and parts, a film being recorded and a robot's live shadow now stay as they are as well.
+- **A picture leaves the run as it is.** The first realistic picture of a world with loose ground smoothed the ruts the run had made, and the vehicle went on over flat ground. Test: `APictureLeavesTheGroundTheRunStandsOn`.
+- **Two runs of one world have the same digest.** `sim.checkpoint`'s `hash` differed between two loads of the same world with the same `seed` and `clock`, since it took in the order things lay in memory, timings and the random identities of a ready-made world's parts. It is now the same in every ready-made world, in another process too.
+
 ## [0.15.12] - 2026-12-24 (Early access)
 
 ### Added

@@ -30,6 +30,7 @@ namespace RobotTwin.CoreSim.Tests
             // the process's own variables, which Path.GetTempPath reads each time and child processes inherit
             Environment.SetEnvironmentVariable("TMP", Run);
             Environment.SetEnvironmentVariable("TEMP", Run);
+            Automation.StateSeal.FolderOverride = Path.Combine(Run, "key");   // [durum-imza] the run's own, not the user's
             AppDomain.CurrentDomain.ProcessExit += (_, _) => TryDelete(Run);
         }
 

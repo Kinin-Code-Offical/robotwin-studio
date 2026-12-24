@@ -280,7 +280,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False((bool)st["diverged"]!);
             events = (JsonArray)Ok(s, "events.poll", "{}");
             Assert.Contains(events, e => (string?)e!["code"] == EventCodes.TwinBack);
+
+            // a new episode: the shadow goes on hearing the real robot (a reset let go of everything that listened to the steps)
+            Ok(s, "world.reset");
+            Ok(s, "sim.step", "{\"dt\":0.002,\"steps\":5}");
+            long heard = (long)Ok(s, "twin.status")["messages"]!;
+            server.Send(Joints(0.6));
+            st = StepUntil(x => (long)x["messages"]! > heard && (bool)x["diverged"]!);
+            Assert.True((bool)st["diverged"]!);
             Assert.True((bool)Ok(s, "twin.stop")["stopped"]!);
+        }
+
+        /// <summary>A checkpoint holds the shadow with the run: brought back, it shows what it showed then and hears on.</summary>
+        [Fact]
+        public void TheShadowComesBackWithItsRun()
+        {
+            using var s = new ApiSession();
+            var world = Arm();
+            Ok(s, "world.load", new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = false }.ToJsonString());
+            Ok(s, "twin.shadow", new JsonObject { ["object"] = world.Find(world.Joints.First(j => j.Axial).ObjectA)!.Name }.ToJsonString());
+            double Real() => (double)((JsonArray)Ok(s, "twin.status")["joints"]!).First(j => (string)j!["name"]! == "j1_yaw")!["real"]!;
+            Ok(s, "twin.feed", "{\"message\":{\"name\":[\"j1_yaw\"],\"position\":[0.02]}}");
+            Assert.False((bool)Ok(s, "sim.checkpoint", "{\"name\":\"a\"}")["replayed"]!);
+            Ok(s, "twin.feed", "{\"message\":{\"name\":[\"j1_yaw\"],\"position\":[0.03]}}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+            Ok(s, "sim.checkpoint_restore", "{\"id\":\"a\"}");
+            Assert.Equal(0.02, Real(), 9);
+            Ok(s, "twin.feed", "{\"message\":{\"name\":[\"j1_yaw\"],\"position\":[0.04]}}");
+            Assert.Equal(0.04, Real(), 9);
+            Ok(s, "twin.stop");
+            Ok(s, "sim.checkpoint_restore", "{\"id\":\"a\"}");
+            Assert.Equal(0.02, Real(), 9);
         }
 
         [Fact]

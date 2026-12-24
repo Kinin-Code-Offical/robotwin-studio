@@ -169,6 +169,36 @@ namespace RobotTwin.CoreSim.Automation
             return result;
         }
 
+        /// <summary>Is the loaded run being filmed?</summary>
+        private bool Filming => _video != null && Runner != null && ReferenceEquals(_video.Runner, Runner);
+
+        /// <summary>
+        /// [geri-donus-dosya] The film is not the run's: a checkpoint is taken without it (its copy filmed on for nobody, and an
+        /// open file kept a run from being copied at all).
+        /// </summary>
+        private T Unfilmed<T>(Func<T> read)
+        {
+            if (!Filming || !_video!.Runner.RemovePump(_video.Pump)) return read();
+            try
+            {
+                return read();
+            }
+            finally
+            {
+                _video.Runner.AddPump(_video.Pump);
+            }
+        }
+
+        /// <summary>The run was put back to an earlier moment or to its start: the film goes on with it from there.</summary>
+        private void FilmGoesOn()
+        {
+            if (_video == null) return;
+            _video.Runner.RemovePump(_video.Pump);
+            _video.Runner = R;
+            _video.Start = _video.Next = R.Time;
+            R.AddPump(_video.Pump);
+        }
+
         private void StopVideo()
         {
             if (_video == null) return;

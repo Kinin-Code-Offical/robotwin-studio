@@ -1065,7 +1065,9 @@ namespace RobotTwin.CoreSim.Automation
                     var world = WorldCatalog.Build(example, options.Library)
                         ?? throw ApiException.BadParam("example", WorldCatalog.AppOnly.Contains(example, StringComparer.OrdinalIgnoreCase)
                             ? "'" + example + "' is built only in the app for now; one of " + string.Join(" | ", Examples)
-                            : "one of " + string.Join(" | ", Examples));
+                            : J.Bool(p, "world", false) && Examples.Contains(example, StringComparer.OrdinalIgnoreCase)
+                                ? "'" + example + "' is a vehicle, not a world: leave 'world' out, or one of " + string.Join(" | ", WorldCatalog.Names)
+                                : "one of " + string.Join(" | ", J.Bool(p, "world", false) ? WorldCatalog.Names : Examples));
                     ApplyEnvironment(world, p);
                     runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
                 }
@@ -1241,7 +1243,10 @@ namespace RobotTwin.CoreSim.Automation
             _pendingActions.Clear();
             _actionLatency = latencyHi > latencyLo ? latencyLo + (latencyHi - latencyLo) * new NoiseSource((seed ?? r.Seed) * 7919 + 59).Uniform() : latencyLo;
             if (_actionLatency > 0) (drawn ??= new JsonObject())["action_latency_ms"] = J.N(_actionLatency * 1000);
-            r.Reset(seed);
+            bool filmed = Filming, shadowed = _twin != null && ReferenceEquals(_twin.Runner, r);
+            r.Reset(seed);   // (it lets go of whatever listened to its steps)
+            if (filmed) FilmGoesOn();
+            if (shadowed && _twinPump != null) r.AddPump(_twinPump);
             if (rnd != null) r.Randomize(new NoiseSource(r.Seed * 7919 + 17), position, yaw * Math.PI / 180);
             var result = new JsonObject { ["time"] = J.N(r.Time), ["seed"] = r.Seed };
             if (drawn != null) result["randomized"] = drawn;

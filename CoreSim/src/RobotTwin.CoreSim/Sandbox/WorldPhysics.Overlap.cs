@@ -60,8 +60,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var other in depth.Keys)
                 {
                     if (ReferenceEquals(other, start)) continue;
-                    var key = start.GetHashCode() <= other.GetHashCode() ? (start, other) : (other, start);
-                    if (seen.Add(key)) Scene.NoCollide.Add(key);
+                    // [ayni-ozet] in the order they are come to: which of the two came first followed where they lay in memory, and two loads
+                    // of one world were not the same state
+                    if (!seen.Contains((other, start)) && seen.Add((start, other))) Scene.NoCollide.Add((start, other));
                 }
             }
         }
@@ -142,7 +143,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int x = 0; x < bodies.Count; x++)
                     for (int y = x + 1; y < bodies.Count; y++)
                     {
-                        var key = bodies[x].GetHashCode() <= bodies[y].GetHashCode() ? (bodies[x], bodies[y]) : (bodies[y], bodies[x]);
+                        var key = (bodies[x], bodies[y]);
                         if (!seen.Contains(key) && !seen.Contains((key.Item2, key.Item1)) && seen.Add(key)) Scene.NoCollide.Add(key);
                     }
             }

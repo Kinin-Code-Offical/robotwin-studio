@@ -782,6 +782,14 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore]
         public TerrainMap? Terrain { get; set; } // [terrain]
 
+        /// <summary>[zemin-kosunun] Whose the ground is while the world runs (<see cref="WorldPhysics.HoldGround"/>); one for this document and the copies a run is built from.</summary>
+        internal HeldGround Ground { get; } = new HeldGround();
+
+        internal sealed class HeldGround
+        {
+            public TerrainRun? Running;
+        }
+
         /// <summary>
         /// [active] The world as a run sees it: switched-off objects (Unity's inactive GameObjects) and what is mounted
         /// on them are not there, nor their cables, joints, mates and couplings. The objects are the same instances, so

@@ -178,7 +178,9 @@ class RobotWinClient:
 
     def checkpoint_restore(self, checkpoint: Optional[str] = None, path: Optional[str] = None, replay: bool = False) -> dict:
         """The run back at ``checkpoint(...)`` (by its id, or from its .rwstate file); it goes on to the bit as it did from
-        there. ``replay`` makes the calls of another build's file again. {id, time, hash, took_s, replayed}."""
+        there. The state is read only from a file this user wrote on this computer with the same build; ``replay`` makes
+        the calls of any other file again. {id, time, hash, took_s, replayed, left_out?} (left_out: the calls of somebody
+        else's file that would have connected to a port or an address)."""
         return self.call("sim.checkpoint_restore", id=checkpoint, path=path, replay=replay or None)
 
     def checkpoint_diff(self, a: str, b: str = "now", tolerance: float = 0) -> dict:

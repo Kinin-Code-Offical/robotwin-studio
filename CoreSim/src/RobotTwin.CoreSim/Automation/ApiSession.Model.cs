@@ -71,6 +71,8 @@ namespace RobotTwin.CoreSim.Automation
                 var world = draft.Montaj != null ? Sandbox.WorldDocument.FromBytes(draft.Montaj)
                     : new Sandbox.WorldDocument { Title = (string.IsNullOrWhiteSpace(draft.Schematic.Title) ? "Proje" : draft.Schematic.Title) + " · Montaj" };
                 Load(new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = false });
+                Fresh();
+                _journal.Clear();   // a snapshot from here on is this world, as of world.load
                 return R.Describe();
             });
             Add("assembly.save", "→ {objects, joints} — writes the session's world as the draft's assembly (circuit.save puts it in the .rwproj)", p =>
