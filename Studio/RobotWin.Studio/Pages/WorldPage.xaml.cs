@@ -205,6 +205,7 @@ namespace RobotWin.Studio.Pages
             W.WorldChanged += (_, _) =>
             {
                 if (W.ActiveWorld == _shown) StartAnew();   // [baslat-arkada]
+                HmiAlarmsFollow();   // [panel-pencere] Pages/WorldPage.Hmi.cs
                 if (W.ActiveWorld != null && W.ActiveWorld == _shown && !_terrainQuiet && !_hmiQuiet && !_loadsQuiet) Refresh(); // [terrain] strokes do not rebuild the scene; [hmi] nor do panel edits
                 if (_massShown) ShowMassCard();   // [montaj-ortami] the mass card follows the assembly
                 if (!_hmiQuiet) _hmiDesigner?.Rebind(W.ActiveWorld);   // [hmi-designer] an undo hands it the world as it is now

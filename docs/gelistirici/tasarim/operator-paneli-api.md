@@ -27,6 +27,10 @@ API: `Automation/ApiSession.Panel.cs`.
    etiketten iki tane varsa numara istenir. Türler ve roller İngilizce sözcüklerdir (`lamp`, `button`, …); dosyada kalan adlar değişmez.
 6. **Programda olmayan değişken reddedilmez, söylenir.** Aynı istekte program sonra yazılabilir. Düzenlemenin sonunda kalan her
    sorun `warnings` içinde, en yakın adla birlikte verilir; `panel.get` de `problems` içinde gösterir.
+7. **Pencere kendi izleyicisini tutmaz, koşununkini okur** (25 Aralık 2026). `IEnginePlcs.Alarms` o anın değerlerini verir,
+   `AcknowledgeAlarms` ve `WatchAlarms` komuttur; üçü de bir adımın bitmesini beklemez. Koşu, dünyanın listesini değil kendi
+   kopyasını gezer: tasarımcı aynı listeye koşu sürerken ekleme yapabilir. Değişen listede aynı kalan alarm (geri almanın
+   koyduğu kopya da) ve yerinde değiştirilen alarm geçmişini korur, silinen alarm kayıtlarıyla gider.
 
 ## Sınama
 
@@ -35,3 +39,5 @@ API: `Automation/ApiSession.Panel.cs`.
 - Denetim noktasına dönülünce alarmların durumu da döner.
 - 5000 sınırını aşan çırpınan alarm, süren alarmı düşürmez.
 - Yanlış değişken en yakın adıyla söylenir; aynı etiketli iki öğe numara ister.
+- Başka bir iş parçacığı alarmları okurken, onaylarken ve değiştirirken koşu sürer: tek tarama süren alarm yine 5 kez sayılır.
+- Öz sınama `panel-alarms`: penceredeki liste bir saniyede bir kez bakar, kısa alarmı gösterir; satıra basınca koşu onaylanmış sayar.

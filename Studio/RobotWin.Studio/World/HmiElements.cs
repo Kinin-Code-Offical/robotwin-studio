@@ -28,7 +28,11 @@ namespace RobotWin.Studio.World
         /// <summary>Operated by the user (the running panel), or laid out (the designer: elements take no input).</summary>
         public bool Live { get; init; }
 
-        public HmiAlarmMonitor Alarms { get; init; } = new HmiAlarmMonitor();
+        /// <summary>The alarms as they are now.</summary>
+        public Func<PanelAlarmsReading> Alarms { get; init; } = () => PanelAlarmsReading.None;
+
+        /// <summary>The operator has seen the alarm of that number, or every one with null.</summary>
+        public Action<long?> Acknowledge { get; init; } = _ => { };
 
         /// <summary>A PLC's display name by its object id.</summary>
         public Func<string, string> PlcName { get; init; } = id => id;
@@ -258,7 +262,7 @@ namespace RobotWin.Studio.World
             var dock = new DockPanel();
             var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
             var ackAll = new Button { Content = Lang.T("Onayla"), ToolTip = Lang.T("Tümünü onayla"), Style = (Style)Application.Current.FindResource("Btn.Ghost"), Padding = new Thickness(6, 1, 6, 1), MinHeight = 22 };
-            ackAll.Click += (_, _) => ctx.Alarms.AcknowledgeAll(ctx.Time());
+            ackAll.Click += (_, _) => ctx.Acknowledge(null);
             DockPanel.SetDock(ackAll, Dock.Right);
             bar.Children.Add(ackAll);
             var count = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = Res("B.TextSecondary"), FontSize = TypeScale.Caption, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -267,25 +271,25 @@ namespace RobotWin.Studio.World
             dock.Children.Add(bar);
             var list = new StackPanel();
             dock.Children.Add(new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-            int shown = -1;
+            IReadOnlyList<PanelAlarmReading>? shown = null;
             refresh.Add(() =>
             {
-                var items = ctx.Alarms.Shown.Take(50).ToList();
-                count.Text = Lang.T($"{ctx.Alarms.ActiveCount} etkin · {ctx.Alarms.UnacknowledgedCount} onaysız");
-                int stamp = items.Sum(e => e.GetHashCode() ^ (e.Active ? 1 : 0) ^ (e.Acked ? 2 : 0));
-                if (stamp == shown && list.Children.Count == items.Count) return;
-                shown = stamp;
+                var now = ctx.Alarms();
+                var items = now.Shown;
+                count.Text = Lang.T($"{now.Active} etkin · {now.Unacknowledged} onaysız");
+                if (shown != null && items.SequenceEqual(shown)) return;
+                shown = items;
                 list.Children.Clear();
                 if (items.Count == 0) list.Children.Add(new TextBlock { Text = Lang.T("Alarm yok"), Foreground = Res("B.TextSecondary") });
                 foreach (var e in items)
                 {
                     var ev = e;
-                    var row = new ActivatableDock { Activate = () => ctx.Alarms.Acknowledge(ev, ctx.Time()), Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                    var row = new ActivatableDock { Activate = () => ctx.Acknowledge(ev.Number), Margin = new Thickness(0, 1, 0, 1), Background = Brushes.Transparent, Cursor = Cursors.Hand };
                     var level = new Border
                     {
-                        Background = ev.Alarm.Severity <= 1 ? Res("B.Danger") : ev.Alarm.Severity <= 3 ? Res("B.Warning") : Res("B.AccentText"),
+                        Background = ev.Severity <= 1 ? Res("B.Danger") : ev.Severity <= 3 ? Res("B.Warning") : Res("B.AccentText"),
                         CornerRadius = new CornerRadius(3), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0, 0, 6, 0),
-                        Child = new TextBlock { Text = ev.Alarm.Level, Foreground = Res("B.OnPrimary"), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold },
+                        Child = new TextBlock { Text = ev.Level, Foreground = Res("B.OnPrimary"), FontSize = TypeScale.Caption, FontWeight = FontWeights.SemiBold },
                     };
                     DockPanel.SetDock(level, Dock.Left);
                     row.Children.Add(level);
@@ -294,7 +298,7 @@ namespace RobotWin.Studio.World
                     row.Children.Add(time);
                     row.Children.Add(Own(new TextBlock
                     {
-                        Text = ev.Alarm.Describe(), TextTrimming = TextTrimming.CharacterEllipsis,
+                        Text = ev.Text, TextTrimming = TextTrimming.CharacterEllipsis,
                         FontWeight = ev.Acked ? FontWeights.Normal : FontWeights.SemiBold,
                         Foreground = ev.Active ? Res("B.Text") : Res("B.TextSecondary"),
                     }));

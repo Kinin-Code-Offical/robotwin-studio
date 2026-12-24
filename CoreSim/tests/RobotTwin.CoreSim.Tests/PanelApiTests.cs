@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -183,6 +184,103 @@ namespace RobotTwin.CoreSim.Tests
                 Ok(s, "sim.step", "{\"duration\":2}");
                 Assert.Equal(on, Ok(s, "alarm.list", "{\"history\":50}").ToJsonString());
             }
+        }
+
+        private static (WorldDocument World, HmiAlarm Blip, HmiAlarm Level) Line()
+        {
+            var w = WorldCatalog.Build("empty", RobotTwin.CoreSim.Design.PartLibrary.Default)!;
+            var plc = w.AddComponent(RobotTwin.CoreSim.Design.PartLibrary.Default, "plc-st-8di8do", new WorldPose { Z = 0.02 });
+            (plc.Name, plc.Parameters["program"], plc.Parameters["cycle"]) = ("Line", Program, "10");
+            var blip = new HmiAlarm { Variable = "Blip", Condition = "=", Level = HmiAlarm.Message, Text = "Blip" };
+            var level = new HmiAlarm { Variable = "Level", Threshold = 15, Text = "Tank" };
+            w.HmiAlarms = new List<HmiAlarm> { blip, level };
+            return (w, blip, level);
+        }
+
+        private static List<PanelAlarm> Told(WorldDocument w) => (w.HmiAlarms ?? new List<HmiAlarm>()).Select(a => a.Told()).ToList();
+
+        /// <summary>
+        /// [panel-pencere] A window reads, acknowledges and changes the alarms while the run steps on another thread. (The run went through
+        /// the world's own list: an alarm added in the designer meanwhile ended the step in an error.)
+        /// </summary>
+        [Fact]
+        public void AWindowChangesTheAlarmsWhileTheRunGoesOn()
+        {
+            var (w, _, _) = Line();
+            using var run = new WorldRunner(w, new RunnerOptions());
+            IEngine engine = new RunnerEngine(run);
+            Exception? wrong = null;
+            bool done = false;
+            long looks = 0, most = 0;
+            var window = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    for (int i = 0; !System.Threading.Volatile.Read(ref done); i++)
+                    {
+                        var extra = new HmiAlarm { Variable = "Level", Threshold = i % 40, Text = "extra " + i };
+                        w.HmiAlarms!.Add(extra);
+                        engine.Plcs.WatchAlarms(Told(w));
+                        var now = engine.Plcs.Alarms;
+                        most = Math.Max(most, now.Shown.Count);
+                        if (now.Shown.FirstOrDefault(e => e.Text.StartsWith("extra", StringComparison.Ordinal)) is { } seen) engine.Plcs.AcknowledgeAlarms(seen.Number);
+                        w.HmiAlarms!.Remove(extra);
+                        looks++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    wrong = ex;
+                }
+            });
+            window.Start();
+            for (int k = 0; k < 5000; k++) run.Step(0.001);
+            System.Threading.Volatile.Write(ref done, true);
+            window.Join();
+            Assert.Null(wrong);
+            engine.Plcs.WatchAlarms(Told(w));
+            var end = engine.Plcs.Alarms;
+            Assert.True(looks > 100 && most >= 2, $"{looks} looks, at most {most} rows");
+            Assert.Equal(5, run.Physics!.PanelAlarms.CountOf(run.Physics.PanelAlarmsWatched[0]));   // each of the scans it lasted, none lost and none twice
+            Assert.Equal(new[] { "Tank" }, end.Shown.Where(e => e.Active).Select(e => e.Text));
+            Assert.DoesNotContain(end.Shown, e => e.Text.StartsWith("extra", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void WhatCameOfAnAlarmStaysWithItWhenThePanelIsChanged()
+        {
+            var (w, blip, level) = Line();
+            using var run = new WorldRunner(w, new RunnerOptions());
+            IEngine engine = new RunnerEngine(run);
+            void Steps(double seconds) { for (int k = 0; k < (int)Math.Round(seconds * 1000); k++) run.Step(0.001); }
+            PanelAlarmReading Row(string text) => engine.Plcs.Alarms.Shown.Single(e => e.Text == text);
+            Steps(0.8);
+            var first = engine.Plcs.Alarms;
+            Assert.Equal((1, 2), (first.Active, first.Unacknowledged));
+            Assert.InRange(Row("Blip").Cleared - Row("Blip").Raised, 0.0099, 0.0101);
+
+            // an undo puts another copy of the same alarms in their place, here in another order
+            w.HmiAlarms = new List<HmiAlarm> { HmiAlarm.From(level.Told()), HmiAlarm.From(blip.Told()) };
+            engine.Plcs.WatchAlarms(Told(w));
+            Assert.Equal(first.Shown, engine.Plcs.Alarms.Shown);
+            engine.Plcs.AcknowledgeAlarms(Row("Blip").Number);
+            Assert.Equal(new[] { "Tank" }, engine.Plcs.Alarms.Shown.Select(e => e.Text));
+
+            // changed where it stands: the same alarm, gone as soon as its condition does not hold
+            double raised = Row("Tank").Raised;
+            (w.HmiAlarms[0].Threshold, w.HmiAlarms[0].Text) = (50, "Tank high");
+            engine.Plcs.WatchAlarms(Told(w));
+            Steps(0.1);
+            Assert.Equal((raised, false), (Row("Tank high").Raised, Row("Tank high").Active));
+
+            // taken out: off the list, whether it was seen or not
+            w.HmiAlarms.RemoveAt(0);
+            engine.Plcs.WatchAlarms(Told(w));
+            Assert.Empty(engine.Plcs.Alarms.Shown);
+            Steps(1);
+            Assert.Equal(2, run.Physics!.PanelAlarms.CountOf(run.Physics.PanelAlarmsWatched[0]));
+            engine.Plcs.AcknowledgeAlarms(null);
+            Assert.Equal((0, 0), (engine.Plcs.Alarms.Active, engine.Plcs.Alarms.Unacknowledged));
         }
 
         [Fact]

@@ -160,5 +160,8 @@ namespace RobotTwin.CoreSim.Automation
         IReadOnlyList<StError> IEnginePlcs.Load(string objectId, string structuredText) => _world.LoadPlcProgram(objectId, structuredText);
         IReadOnlyList<StError> IEnginePlcs.Load(string objectId, LdProgram ladder) => _world.LoadPlcLadder(objectId, ladder);
         IReadOnlyList<StError> IEnginePlcs.Load(string objectId, FbdProgram blocks) => _world.LoadPlcFbd(objectId, blocks);
+        PanelAlarmsReading IEnginePlcs.Alarms => _world.PanelAlarms.Read();
+        void IEnginePlcs.AcknowledgeAlarms(long? number) => _world.PanelAlarms.Acknowledge(number, _world.Scene.Time);
+        void IEnginePlcs.WatchAlarms(IReadOnlyList<PanelAlarm> alarms) => _world.WatchPanelAlarms(alarms);
     }
 }

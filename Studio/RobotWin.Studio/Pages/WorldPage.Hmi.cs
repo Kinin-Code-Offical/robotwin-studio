@@ -24,7 +24,6 @@ namespace RobotWin.Studio.Pages
         private Border? _hmiPanel;
         private readonly List<Action> _hmiRefresh = new List<Action>();
         private DateTime _lastHmi = DateTime.MinValue;
-        private readonly HmiAlarmMonitor _hmiAlarms = new HmiAlarmMonitor();
         private TextBlock? _hmiAlarmText;
         private HmiDesigner? _hmiDesigner;
         private bool _hmiFit;   // the panel scaled to the tab, or at its own size with scroll bars
@@ -52,12 +51,11 @@ namespace RobotWin.Studio.Pages
             {
                 if ((DateTime.Now - _lastHmi).TotalMilliseconds < 100) return;
                 _lastHmi = DateTime.Now;
-                UpdateHmiAlarms();   // alarms come and go whether the tab is open or not
+                ShowAlarmSummary();   // alarms come and go whether the tab is open or not
                 if (DockShowing("hmi", _dockHmi)) foreach (var refresh in _hmiRefresh) refresh();
             };
             _session.StateChanged += (_, _) => Dispatcher.BeginInvoke(new Action(() =>
             {
-                if (_session.State == SimState.Stopped) _hmiAlarms.Reset();
                 if (DockShowing("hmi", _dockHmi)) BuildHmiPanel();
             }));
         }
@@ -73,17 +71,24 @@ namespace RobotWin.Studio.Pages
             }
         }
 
-        private void UpdateHmiAlarms()
+        /// <summary>
+        /// [panel-pencere] The alarms as the run has them. (The window looked at the variables ten times a second itself: an alarm that
+        /// lasted one scan of the PLC was not in its list, though the run had it.)
+        /// </summary>
+        private PanelAlarmsReading HmiAlarmsNow() => _session.State == SimState.Stopped ? PanelAlarmsReading.None : _session.Engine?.Plcs.Alarms ?? PanelAlarmsReading.None;
+
+        /// <summary>The world changed: a run that goes on watches the panel's alarms as they are now.</summary>
+        private void HmiAlarmsFollow()
         {
-            if (World?.HmiAlarms is not { Count: > 0 } alarms || _session.State == SimState.Stopped) return;
-            _hmiAlarms.Update(alarms, HmiRead, _session.Time);
-            if (_hmiAlarmText != null) ShowAlarmSummary();
+            if (_session.State == SimState.Stopped || _session.Engine is not { } engine || World != _shown) return;
+            engine.Plcs.WatchAlarms((World?.HmiAlarms ?? new List<HmiAlarm>()).Select(a => a.Told()).ToList());
         }
 
         private void ShowAlarmSummary()
         {
             if (_hmiAlarmText == null) return;
-            int active = _hmiAlarms.ActiveCount, open = _hmiAlarms.UnacknowledgedCount;
+            var now = HmiAlarmsNow();
+            int active = now.Active, open = now.Unacknowledged;
             _hmiAlarmText.Text = World?.HmiAlarms is not { Count: > 0 } ? string.Empty
                 : active == 0 && open == 0 ? Shell.Lang.T("Alarm yok")
                 : Shell.Lang.T($"{active} etkin alarm · {open} onaysız");
@@ -196,7 +201,8 @@ namespace RobotWin.Studio.Pages
             var canvas = new Canvas { Width = panel.Width, Height = panel.Height, Background = (Brush)FindResource("B.Base") };
             var ctx = new HmiContext
             {
-                Live = true, Read = HmiRead, Write = HmiWrite, Time = () => _session.Time, Alarms = _hmiAlarms,
+                Live = true, Read = HmiRead, Write = HmiWrite, Time = () => _session.Time, Alarms = HmiAlarmsNow,
+                Acknowledge = number => _session.Engine?.Plcs.AcknowledgeAlarms(number),
                 PlcName = id => world.Find(id)?.Name ?? id,
                 ShowScreen = name =>
                 {
@@ -380,7 +386,6 @@ namespace RobotWin.Studio.Pages
             {
                 _hmiScreenShot = _snapshotModes.Contains("screen");   // the panel alone, live, at its own size (the docs' picture)
                 RevealDock("hmi", _dockHmi);
-                UpdateHmiAlarms();
                 BuildHmiPanel();
             }
         }

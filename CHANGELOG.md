@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The operator panel's alarm list misses none.** The window looked at the PLC's variables ten times a second itself: an alarm that lasted one scan was not in its list. It now shows the alarms the run keeps after every scan, and an alarm added, changed or taken out while the world runs keeps or loses what came of it.
 - **An alarm that holds stays on the panel's list.** The list keeps 5000 occurrences and dropped the oldest whatever it was: one alarm that came and went all the time took another that still held off it. One that went goes first now, one the operator has seen before the others. Tests: `PanelApiTests`.
 - **A refused request to the MCP server over HTTP gets its answer.** A message refused by its headers (no token, another origin, a wrong path) was answered before its body was read: the connection could break under the client, which then never saw the 401, and on a connection that was kept the refused body was taken for the next request. A length that is no number is refused too. Tests: `test_mcp`.
 - **A vacuum cup's vacuum reads as what it is.** `machine.get`, observations and recordings gave its kPa divided by a thousand once more: 60 kPa read 0.06. A script written to the old number sees one a thousand times larger. A robot's linear axis, read in metres, said radians. Tests: `MachineReadoutTests`.

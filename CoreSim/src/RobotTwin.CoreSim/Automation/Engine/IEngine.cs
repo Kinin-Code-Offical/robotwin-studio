@@ -194,5 +194,14 @@ namespace RobotTwin.CoreSim.Automation
         IReadOnlyList<StError> Load(string objectId, string structuredText);
         IReadOnlyList<StError> Load(string objectId, LdProgram ladder);
         IReadOnlyList<StError> Load(string objectId, FbdProgram blocks);
+
+        /// <summary>[panel-pencere] The operator panel's alarms as the run itself has them. These three wait for no step.</summary>
+        PanelAlarmsReading Alarms { get; }
+
+        /// <summary>The operator has seen the occurrence of that number, or every one with null.</summary>
+        void AcknowledgeAlarms(long? number);
+
+        /// <summary>The panel's alarms were changed while it runs; those that stay keep what came of them.</summary>
+        void WatchAlarms(IReadOnlyList<PanelAlarm> alarms);
     }
 }
