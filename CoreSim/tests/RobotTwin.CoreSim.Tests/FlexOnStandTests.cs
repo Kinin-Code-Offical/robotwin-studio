@@ -110,5 +110,42 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(load / bears, 0.9, 1.1);
             Assert.InRange(sag / down, 0.9, 1.1);
         }
+
+        /// <summary>
+        /// [esnek-kenar] The same sheet, thin and thick: what is under the seam of its held piece and the next bears nothing, for the held one keeps that seam where it is.
+        /// Each piece taken for a plate by itself, its seam was borne with half of what the edge bore.
+        /// </summary>
+        [Theory]
+        [InlineData(0.001)]
+        [InlineData(0.002)]
+        [InlineData(0.003)]
+        public void OnlyTheEdgeBearsASheetThatLeansOnIt(double thick)
+        {
+            const double wide = 0.06, stand = 0.015;
+            var w = new WorldDocument();
+            w.AddBody("box", stand, wide + 0.01, High, new WorldPose { X = -Long / 2 + stand / 2 }, "AHŞAP").IsStatic = true;
+            var o = w.AddBody("box", Long, wide, thick, new WorldPose { Z = High }, "ALÜMİNYUM");
+            o.IsStatic = true;
+            o.MassKg = 2700 * Long * wide * thick;
+            o.Parameters["flex"] = "true";
+            o.Parameters["flex.segments"] = "20";
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            p.Scene.MaxSubstep = 2.5e-4;
+            p.Scene.SleepEnabled = false;
+            var contacts = new List<ContactSample>();
+            double seam = 0, edge = 0;
+            for (int i = 0; i < 48; i++)
+            {
+                p.Advance(1e-3, null);
+                contacts.Clear();
+                p.Scene.CopyContacts(contacts);
+                seam += contacts.Where(c => c.Point.X < -Long / 2 + 0.01).Sum(c => c.NormalForce);
+                edge += contacts.Where(c => c.Point.X >= -Long / 2 + 0.01).Sum(c => c.NormalForce);
+            }
+
+            _out.WriteLine($"{thick * 1000:F0} mm: on average {edge / 48:F2} N on the edge, {seam / 48:F3} N under the seam");
+            Assert.True(edge / 48 > 1, "it does not lean on it");
+            Assert.InRange(seam / edge, 0, 0.1);
+        }
     }
 }

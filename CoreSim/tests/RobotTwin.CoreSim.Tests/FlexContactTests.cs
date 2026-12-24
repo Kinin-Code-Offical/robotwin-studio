@@ -51,11 +51,11 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void ARulerOnTwoKnifeEdgesSagsAsASimplySupportedBeam()
         {
-            const double Length = 0.4, B = 0.025, H = 0.001, Span = 0.38, Top = 0.5;
+            const double Length = 0.4, B = 0.025, H = 0.001, Span = 0.38, Edge = 0.004, Top = 0.5;
             var w = new WorldDocument();
             foreach (double x in new[] { -Span / 2, Span / 2 })
             {
-                var edge = w.AddBody("box", 0.004, 0.06, Top, new WorldPose { X = x }, "steel");
+                var edge = w.AddBody("box", Edge, 0.06, Top, new WorldPose { X = x + Math.Sign(x) * Edge / 2 }, "steel");   // (sagging, it lies on their inner sides)
                 edge.IsStatic = true;
             }
 

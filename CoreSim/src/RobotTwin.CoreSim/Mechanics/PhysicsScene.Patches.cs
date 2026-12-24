@@ -300,6 +300,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 mean += s / n;
             }
 
+            // [esnek-kenar] a flexible sheet's piece by its points, in turn with what holds it to the next: as a plate by itself it was borne at its seam too,
+            // and what stood under a bent sheet bore 1.4 times what lay on it
+            if (_contacts[Idx(0)].Firm) return false;
             if (relax && _contacts[Idx(0)].Ahead) return false;   // [degmeden-sekme] (its points one by one: none of them does anything)
             var cache = CachedPatch(Idx(0), n);
             for (int q = 1; q < n && cache != null; q++)
@@ -320,7 +323,6 @@ namespace RobotTwin.CoreSim.Mechanics
             // resting at exactly nought had its corners split by rounding, a 10⁻¹⁸ m either way, some pushed out softly while
             // the others closed rigidly, and it tipped
             bool gap = mean > (useBias ? Touching : 0), soft = !gap && useBias && mean < Touching - LinearSlop;
-            if (soft && _contacts[Idx(0)].Firm) (biasRate, massScale, impulseScale) = _firm;   // [esnek-temas]
             soft &= !struck;
             for (int q = 0; q < n; q++)
             {
