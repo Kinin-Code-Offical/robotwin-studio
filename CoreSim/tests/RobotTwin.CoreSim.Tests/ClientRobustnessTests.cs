@@ -162,8 +162,15 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { true, false, true, false, false, true, false, true }, plc.Outputs());
 
             Volatile.Write(ref wrong, true);
-            Until(() => plc.Errors > 2, "the wrong answers counted");
-            Assert.True(plc.LastError.Contains(reason), plc.LastError);
+            // (on a busy computer a connection may time out in between: the reason comes, whatever came before it; the system's own words never do)
+            var told = new HashSet<string>();
+            Until(() =>
+            {
+                string last = plc.LastError;
+                told.Add(last);
+                return plc.Errors > 2 && last.Contains(reason);
+            }, "the wrong answers counted, " + reason);
+            Assert.True(told.All(t => !t.Contains("transport connection")), string.Join(" | ", told));
             Assert.DoesNotContain(true, plc.Outputs());
 
             Volatile.Write(ref wrong, false);
