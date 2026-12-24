@@ -687,6 +687,8 @@ namespace RobotTwin.CoreSim.Industrial
                     this["BUSY"] = 1;
                     this["ERROR"] = 0;
                     this["STATUS"] = 0;
+                    _last = true;
+                    return;   // its answer is looked at from the next scan on: BUSY is seen whether the network took a millisecond or a second
                 }
 
                 _last = req;

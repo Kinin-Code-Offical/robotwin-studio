@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **UA_READ and UA_WRITE always show BUSY.** An answer that came back within the scan that asked went straight to DONE, so a program waiting for BUSY to fall waited for ever, on a busy computer now and then.
 - **A ladder's or a block diagram's fault says where it is drawn.** A division by zero said "Line 35" of text that nobody has written; it says "Rung 2" or "Network 2, 'div1'" now, and so do the ladder's compile errors. A restart counts neither the step nor the cycle it broke off, a downloaded program starts its step times afresh, and a ladder's timer declared beside another variable on one line is no longer declared twice.
 - **A PLC variable with an address starts at its first value.** `Speed AT %MW3 : INT := 50` was 0 from the first scan on, a restart left the memory as it was, two names of one address did not see each other's writes within a scan, and an unsigned word above 32,767 read as a negative number. A panel reads a word that no line of the program names too.
 - **Water drags a ball the same whichever way it has turned.** The drag of a body in the environment's water was added up along its own axes, right for a box alone: a ball turned to 45° felt 1.4 times its drag, turned corner on 1.7 times, and a cylinder across the stream swung with its turning. A round section shows the stream one width now.
