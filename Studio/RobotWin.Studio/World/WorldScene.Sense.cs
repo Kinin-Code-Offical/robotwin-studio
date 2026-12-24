@@ -468,9 +468,12 @@ namespace RobotWin.Studio.World
             return DrawOffscreen(width, height, eye, forward, up, hfovDeg);
         }
 
-        private void SyncOffscreen()
+        /// <param name="places">Where the objects are, as read with the run held; null: as they are now.</param>
+        private void SyncOffscreen(IReadOnlyDictionary<string, Matrix3D>? places = null)
         {
-            _offscreen.Sync(EnvironmentModel, LiveItems().Select(x => (x.Content, x.Matrix)).ToList(), _senseGeneration, TerrainModel);
+            var items = places == null ? LiveItems().Select(x => (x.Content, x.Matrix)).ToList()
+                : _items.Values.Select(it => ((Model3D)it.Visual.Content, places.TryGetValue(it.Object.Id, out var at) ? at : it.Current)).ToList();
+            _offscreen.Sync(EnvironmentModel, items, _senseGeneration, TerrainModel);
             _offscreen.Media = SteamMedia;   // [buhar-hacim]
         }
 
@@ -483,6 +486,7 @@ namespace RobotWin.Studio.World
         // drawn in FrameBuild with no gate held (the simulation holds for them meanwhile, World/WorldSession.Sense.cs) and
         // handed to the cameras under the gate.
         private IReadOnlyList<CameraShot> _dueShots = Array.Empty<CameraShot>();
+        private Dictionary<string, Matrix3D>? _duePlaces;   // [kapi-nobetcisi] the objects of the same moment: the run waits for a picture half a second, no longer
         private WorldSession? _dueSession;
 
         /// <summary>
@@ -503,6 +507,7 @@ namespace RobotWin.Studio.World
             }
 
             _dueSession = session;
+            _duePlaces = _items.Values.ToDictionary(it => it.Object.Id, CurrentMatrix);
             if (!_inFrame) DrawDueCameras();   // stepped outside a frame (a step, a snapshot's run): drawn at once, as the step waits for it
         }
 
@@ -518,13 +523,14 @@ namespace RobotWin.Studio.World
                 // [d15-2] every due frame is drawn: the simulation waits for it (World/WorldSession.Sense.cs); only a frame
                 // that would freeze the window for half a second is left for the next one
                 if (sw.Elapsed.TotalMilliseconds > 500) break;
-                if (drawn.Count == 0) SyncOffscreen();
+                if (drawn.Count == 0) SyncOffscreen(_duePlaces);
                 // from just in front of the lens: the camera's own body is not in the picture
                 var cam = shot.View;
                 drawn.Add((shot, DrawOffscreen(cam.Width, cam.Height, cam.Eye + cam.Forward * 0.001, cam.Forward, cam.Up, cam.HorizontalFovDeg)));
             }
 
             _dueShots = Array.Empty<CameraShot>();
+            _duePlaces = null;
             using (Simulation.SimThread.Hold())
             {
                 if (session.Engine?.Sensing is { } sensing)

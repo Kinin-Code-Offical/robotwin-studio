@@ -53,7 +53,15 @@ namespace RobotWin.Studio
                     await Until(Runs, "koşu başlamadı");
                     if (session.ShapesAskedLate > 0) throw new InvalidOperationException($"kurulum {session.ShapesAskedLate} biçimi sonradan sordu");
                     await Until(() => session.Time > 0.01, "koşu ilerlemedi");
+                    // [kapi-nobetcisi] each kind of object chosen while it runs, its panel filled from the run
+                    foreach (var o in W.ActiveWorld!.Objects.GroupBy(o => (o.Kind, o.PartId)).Select(g => g.First()).Take(16).ToList())
+                    {
+                        _world.Scene.Select(o.Id);
+                        await Task.Delay(120);
+                    }
+
                     _world.StopSimulation();
+                    if (Simulation.GateGuard.Take() is { Count: > 0 } loose) throw new InvalidOperationException("kapısız sorulanlar: " + string.Join(" ; ", loose));
                 });
                 await step("başlarken değiştir", async () =>
                 {
@@ -112,6 +120,7 @@ namespace RobotWin.Studio
             }
 
             _journeying = true;
+            Simulation.GateGuard.On = true;
             var dialogs = new List<string>();
             Dialog.Unanswered = d => dialogs.Add(d.Replace('\n', ' '));   // a question the user would have had to answer
             Application.Current.DispatcherUnhandledException += OnError;

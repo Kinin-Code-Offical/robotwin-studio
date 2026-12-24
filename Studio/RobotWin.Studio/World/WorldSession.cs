@@ -107,7 +107,7 @@ namespace RobotWin.Studio.World
         private IEngine? _engine;
 
         /// <summary>[per-surec] The running world as the app sees it (null when stopped): values and commands, none of its objects.</summary>
-        public IEngine? Engine => _run == null ? null : _engine ??= new RunnerEngine(_run);
+        public IEngine? Engine => _run == null ? null : _engine ??= Simulation.GateGuard.Over(new RunnerEngine(_run), () => State == SimState.Running);
 
         private RobotTwin.CoreSim.Sandbox.Radio.RadioMedium? Radio => _run?.Radio;
         private SupplyMonitor? Supply => _run?.Supply;

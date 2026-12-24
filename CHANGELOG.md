@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A board whose program is not where its setting says tells so.** An ESP32 idled, or ran its own sketch, and named no file. Through the API a relative `firmware` was looked for in the folder the server was started in, not in its workspace. Test: `ApiWorkspaceTests` [calisma-klasoru]
 - **What a world or a robot description names stays in the API's workspace.** Only paths given to a method were held to `--workdir`. A board's `firmware` setting, the project of a placed robot or board, a URDF's meshes and a xacro's includes and `load_yaml` tables were opened wherever they led, and what a table held came back in the parts' names. Test: `ApiWorkspaceTests` [calisma-klasoru]
 - **Opening a robot or a model does not call another computer.** A mesh, an include or a material file given as a network path (`\\host\share`) signed the user in to that host. It is followed only on the computer the file itself is on. Test: `ApiWorkspaceTests` [ag-yolu]
+- **A camera's picture shows one moment.** Where drawing a world camera's picture took over half a second, the run went on and the objects in it could be read while they moved; they are read together with the lens now, with the run held.
 
 ## [0.15.12] - 2026-12-24 (Early access)
 
