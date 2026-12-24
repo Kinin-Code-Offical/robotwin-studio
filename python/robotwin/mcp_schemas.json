@@ -1809,7 +1809,7 @@
   }
  },
  "hil.status": {
-  "help": "{board?} → {links[{board, transport, firmware, alive, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock",
+  "help": "{board?} → {links[{board, transport, firmware, alive, error, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock",
   "params": {
    "additionalProperties": false,
    "properties": {

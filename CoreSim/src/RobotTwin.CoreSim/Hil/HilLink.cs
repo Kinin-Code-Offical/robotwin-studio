@@ -22,6 +22,7 @@ namespace RobotTwin.CoreSim.Hil
         public const double LostAfterSeconds = 0.5;
         private const int EchoEveryMs = 100;
         private const int MaxRoundTrips = 256;
+        private const int MaxReadsPerSlice = 16;   // [istemci-dayanikli] 64 KB: a board that never stops sending does not hold the step
 
         private readonly SimRunner _runner;
         private readonly IHilTransport _line;
@@ -66,7 +67,10 @@ namespace RobotTwin.CoreSim.Hil
         /// <summary>Echoes sent that never came back within a second (lost lines).</summary>
         public long Lost { get; private set; }
 
-        public bool Alive => !double.IsNaN(_lastFrameWall) && Now - _lastFrameWall < LostAfterSeconds;
+        /// <summary>[istemci-dayanikli] Why the line to the board is gone (its cable pulled, its connection closed); null while it stands. The run goes on without it.</summary>
+        public Told? Failure { get; private set; }
+
+        public bool Alive => Failure == null && !double.IsNaN(_lastFrameWall) && Now - _lastFrameWall < LostAfterSeconds;
 
         internal bool StoodIn { get; set; }
 
@@ -80,6 +84,7 @@ namespace RobotTwin.CoreSim.Hil
             {
                 Read(0);
                 if (Firmware.Length > 0) return true;
+                if (Failure != null) return false;
                 System.Threading.Thread.Sleep(5);
             }
 
@@ -89,7 +94,9 @@ namespace RobotTwin.CoreSim.Hil
         /// <summary>One slice of the world: what the board wrote takes hold, inputs that changed (or are due) go out.</summary>
         internal void Pump(double simTime)
         {
+            if (Failure != null) return;
             Read(simTime);
+            if (Failure != null) return;
             if (simTime >= _nextRefresh - 1e-12)
             {
                 SendInputs(true);
@@ -111,7 +118,16 @@ namespace RobotTwin.CoreSim.Hil
                 }
             }
 
-            Flush();
+            try
+            {
+                Flush();
+            }
+            catch (Exception ex) when (LineFault(ex))
+            {
+                Broke(ex, simTime);
+                return;
+            }
+
             if (!double.IsNaN(_lastFrameWall))
             {
                 bool silent = now - _lastFrameWall >= LostAfterSeconds;
@@ -126,13 +142,40 @@ namespace RobotTwin.CoreSim.Hil
 
         private void Read(double simTime)
         {
-            int n;
-            while ((n = _line.Read(_buffer)) > 0)
+            Exception? broke = null;
+            try
             {
-                _reader.Feed(_buffer, n, _frames);
-                _lastFrameWall = _frames.Count > 0 ? Now : _lastFrameWall;
+                int n;
+                for (int k = 0; k < MaxReadsPerSlice && (n = _line.Read(_buffer)) > 0; k++)
+                {
+                    _reader.Feed(_buffer, n, _frames);
+                    _lastFrameWall = _frames.Count > 0 ? Now : _lastFrameWall;
+                }
+            }
+            catch (Exception ex) when (LineFault(ex))
+            {
+                broke = ex;
             }
 
+            Take(simTime);   // what it sent before the line broke holds
+            if (broke != null) Broke(broke, simTime);
+        }
+
+        private static bool LineFault(Exception ex) =>
+            ex is System.IO.IOException || ex is System.Net.Sockets.SocketException || ex is TimeoutException || ex is InvalidOperationException || ex is UnauthorizedAccessException;
+
+        /// <summary>The line is gone: said once, and the world goes on with the pins as the board left them.</summary>
+        private void Broke(Exception ex, double simTime)
+        {
+            var why = Told.Of(ex);
+            Failure = why;
+            _lostReported = true;
+            _runner.AddEvent(new RunnerEvent(simTime, Board.RefDes, RunnerEventKind.Warning, Board.RefDes + ": gerçek kartın bağlantısı koptu: " + why.Turkish)
+                { Code = EventCodes.HilLost, English = Board.RefDes + ": the line to the real board broke: " + why.English });
+        }
+
+        private void Take(double simTime)
+        {
             if (_frames.Count == 0) return;
             if (_lostReported)
             {
@@ -175,6 +218,7 @@ namespace RobotTwin.CoreSim.Hil
                     return;
             }
 
+            if (f.Type is not ('D' or 'P' or 'S')) return;   // an input's line come back (a board that echoes) does not make the pin an output
             string? name = PinName(f.Pin);
             if (name == null) return;
             _outputs.Add(f.Pin);
@@ -232,6 +276,7 @@ namespace RobotTwin.CoreSim.Hil
                 ["transport"] = Transport,
                 ["firmware"] = Firmware,
                 ["alive"] = Alive,
+                ["error"] = Failure?.English,
                 ["frames_in"] = FramesIn,
                 ["frames_out"] = FramesOut,
                 ["crc_errors"] = CrcErrors,

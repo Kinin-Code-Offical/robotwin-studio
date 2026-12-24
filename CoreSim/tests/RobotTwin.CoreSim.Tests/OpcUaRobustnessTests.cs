@@ -247,7 +247,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(notices.Count == 0, string.Join("; ", notices.Select(n => n.English)));   // refused by the reader, not caught at the end
         }
 
-        /// <summary>Requests with some bytes changed, three seconds of them: the server serves on, and meets nothing it did not foresee.</summary>
+        /// <summary>Requests with some bytes changed, three seconds of them and 300 at least (a loaded machine takes longer over them): the server serves on, and meets nothing it did not foresee.</summary>
         [Fact]
         public void DamagedRequestsAreRefused()
         {
@@ -256,7 +256,7 @@ namespace RobotTwin.CoreSim.Tests
             server.Notice += n => { lock (notices) notices.Add(n); };
             var rnd = new Random(5);
             int sent = 0, answered = 0;
-            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 3;)
+            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 3 || (answered <= 300 && clock.Elapsed.TotalSeconds < 60);)
             {
                 using var c = Open(server);
                 try

@@ -430,7 +430,7 @@ namespace RobotTwin.CoreSim
             [ArmProgramDone] = "An arm program came to its end.",
             [ArmPalletFull] = "An arm filled its pallet pattern; the pallet is changed.",
             [HilConnected] = "A real board on a serial line or TCP stands in for a world board: its pin writes drive the world, the world's inputs go to it.",
-            [HilLost] = "The real board in the loop sent nothing for half a second (unplugged, reset, or its sketch stopped polling).",
+            [HilLost] = "The real board in the loop sent nothing for half a second, or the line to it broke (unplugged, reset, its connection closed, or its sketch stopped polling).",
             [HilBack] = "The real board in the loop is sending again after a silence.",
             [HilSlow] = "The real board's echo round trip passed its limit; the value is the round trip in ms.",
             [RealtimeBehind] = "The run locked to the wall clock fell behind it by more than its limit; the value is the lag in ms.",

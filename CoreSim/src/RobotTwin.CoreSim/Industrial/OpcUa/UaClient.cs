@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -25,6 +26,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         public string? User { get; set; }
         public string? Password { get; set; }
+
+        /// <summary>[istemci-dayanikli] How long the channel's key is asked to last (ms); it is renewed at three quarters of what the server gives.</summary>
+        internal uint ChannelLifetimeMs { get; set; } = 600000;
     }
 
     /// <summary>[opcua-sec] The server answered with a bad status (a refused certificate, user or policy): its code.</summary>
@@ -46,13 +50,19 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
     /// </summary>
     public sealed class UaClient : IDisposable
     {
-        private readonly TcpClient _tcp = new TcpClient();
+        private readonly TcpClient _tcp = new TcpClient { NoDelay = true };
         private NetworkStream _s = null!;
         private uint _channel, _token, _sequence = 1, _request = 1, _handle = 1;
         private NodeId _auth;
         private UaChannelSecurity _sec = UaChannelSecurity.Unsecured;
         private readonly UaClientSecurity _options;
         private byte[] _serverNonce = Array.Empty<byte>();
+
+        /// <summary>[istemci-dayanikli] A whole answer's most bytes, and the time it has (ms), which the request tells the server too.</summary>
+        internal const int MaxAnswer = 64 * 1024 * 1024;
+        private int _answerMs = 10000;
+        private readonly Stopwatch _asked = Stopwatch.StartNew(), _channelAge = Stopwatch.StartNew();
+        private double _renewAfterMs = double.PositiveInfinity;
 
         private UaClient(string url, UaClientSecurity? security)
         {
@@ -66,6 +76,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
         public string Url { get; }
 
         public bool Connected => _tcp.Connected;
+
+        /// <summary>The channel's key in use: another after each renewal.</summary>
+        internal uint Token => _token;
 
         /// <summary>
         /// Connects to opc.tcp://host:port[/path], opens a secure channel (None, or [opcua-sec] Basic256Sha256 as asked) and a
@@ -126,6 +139,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 if (!connector.Join(timeoutMs)) throw new IOException($"{url} yanıt vermedi.");
                 if (failed != null) throw new IOException($"{url}: {failed.Message}", failed);
                 c._tcp.ReceiveTimeout = c._tcp.SendTimeout = timeoutMs;
+                c._answerMs = Math.Max(c._answerMs, timeoutMs);
                 c._s = c._tcp.GetStream();
                 c.Hello();
                 c.OpenChannel();
@@ -288,10 +302,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             if (type != "ACK") throw new IOException($"{Url}: OPC UA sunucusu değil.");
         }
 
-        private void OpenChannel()
+        /// <summary>Opens the channel, or [istemci-dayanikli] gives the open one a new key (Part 4 §5.5.2): a server ends a channel whose key has run out.</summary>
+        private void OpenChannel(bool renew = false)
         {
             bool secure = _options.Mode != UaSecurityMode.None && _options.ServerCertificate != null;
-            var sec = secure
+            var sec = renew ? _sec : secure
                 ? new UaChannelSecurity(UaSecurityPolicy.Basic256Sha256, _options.Mode, _options.Certificate, _options.ServerCertificate)
                 : new UaChannelSecurity(UaSecurityPolicy.None, UaSecurityMode.None, null, null);
             byte[] clientNonce = secure ? Nonce() : Array.Empty<byte>();
@@ -301,11 +316,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             w.NodeId(NodeId.Ns0(446));
             Header(w);
             w.UInt32(0);
-            w.Int32(0);   // issue
+            w.Int32(renew ? 1 : 0);   // renew, or issue
             w.Int32((int)sec.Mode);
             w.ByteString(clientNonce);
-            w.UInt32(600000);
-            Send(sec.EncodeAsymmetric(0, w.ToArray()));
+            w.UInt32(_options.ChannelLifetimeMs);
+            Send(sec.EncodeAsymmetric(renew ? _channel : 0, w.ToArray()));
             var (t, _, message) = Receive();
             if (t == "ERR") throw new UaServiceException(new UaReader(message, 8).UInt32(), $"{Url}: güvenli kanal açılmadı (0x{new UaReader(message, 8).UInt32():X8}).");
             if (t != "OPN") throw new IOException($"{Url}: güvenli kanal açılmadı ({t}).");
@@ -330,7 +345,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             _channel = r.UInt32();
             _token = r.UInt32();
             r.DateTime();
-            r.UInt32();
+            uint lifetime = r.UInt32();
+            _renewAfterMs = lifetime == 0 ? double.PositiveInfinity : lifetime * 0.75;
+            _channelAge.Restart();
             byte[] serverNonce = r.ByteString() ?? Array.Empty<byte>();
             if (secure)
             {
@@ -441,7 +458,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             w.UInt32(_handle++);
             w.UInt32(0);
             w.String(null);
-            w.UInt32(10000);
+            w.UInt32((uint)_answerMs);
             w.ExtensionObject(null);
         }
 
@@ -457,6 +474,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         private UaReader Call(uint type, Action<UaWriter> body, uint expected, out uint status)
         {
+            if (_channelAge.Elapsed.TotalMilliseconds > _renewAfterMs) OpenChannel(renew: true);
             var w = new UaWriter();
             w.UInt32(_sequence++);
             w.UInt32(_request++);
@@ -480,6 +498,8 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                     throw new IOException($"{Url}: sunucunun iletisi doğrulanamadı ({Told.Of(ex).Turkish}).");
                 }
 
+                if (inner.Length < 8) throw new IOException($"{Url}: geçersiz ileti boyu {message.Length}.");
+                if (payload.Length + inner.Length - 8 > MaxAnswer) throw new IOException($"{Url}: sunucunun yanıtı çok uzun.");
                 payload.Write(inner, 8, inner.Length - 8);
                 if (chunk == 'F') break;
                 if (chunk == 'A') throw new IOException($"{Url}: sunucu yanıtı yarıda kesti.");
@@ -497,11 +517,16 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             var head = new byte[8];
             Encoding.ASCII.GetBytes(type + "F", 0, 4, head, 0);
             BitConverter.GetBytes((uint)body.Length + 8).CopyTo(head, 4);
+            _asked.Restart();
             _s.Write(head, 0, 8);
             _s.Write(body, 0, body.Length);
         }
 
-        private void Send(byte[] message) => _s.Write(message, 0, message.Length);
+        private void Send(byte[] message)
+        {
+            _asked.Restart();
+            _s.Write(message, 0, message.Length);
+        }
 
         /// <summary>One whole message: its type, chunk flag and every byte (header included).</summary>
         private (string Type, char Chunk, byte[] Message) Receive()
@@ -514,11 +539,13 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
 
         private byte[] Take(int n)
         {
-            var b = new byte[n];
+            var b = new byte[Math.Min(n, 65536)];   // grown as the bytes come: a length announced is not yet a message
             int got = 0;
             while (got < n)
             {
-                int k = _s.Read(b, got, n - got);
+                if (got == b.Length) Array.Resize(ref b, Math.Min(n, 2 * b.Length));
+                if (_asked.ElapsedMilliseconds > _answerMs) throw new IOException($"{Url} yanıt vermedi.");
+                int k = _s.Read(b, got, b.Length - got);
                 if (k <= 0) throw new IOException($"{Url}: bağlantı kapandı.");
                 got += k;
             }

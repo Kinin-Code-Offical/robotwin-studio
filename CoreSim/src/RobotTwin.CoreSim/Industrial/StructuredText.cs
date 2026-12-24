@@ -662,7 +662,7 @@ namespace RobotTwin.CoreSim.Industrial
         /// number or BOOL as 0/1) and TEXT (a String's text, any value's as text); UA_WRITE writes VALUE, or TEXT to a String
         /// node, converted to the node's own type. BUSY while the request is on the network (beside the scan: the scan never
         /// waits), then DONE for one scan, or ERROR with STATUS: the OPC UA status code's upper word (0x8034 = 32820 the node
-        /// is not there, 0x803B not writable, 0x8074 wrong type, 0x8005 = 32773 no connection). The connection stays open
+        /// is not there, 0x803B not writable, 0x8074 wrong type, 0x8005 = 32773 no connection, 0x8007 an answer that cannot be read). The connection stays open
         /// between requests and is made again after a failure.
         /// </summary>
         private sealed class UaClientBlock : Block
@@ -782,12 +782,11 @@ namespace RobotTwin.CoreSim.Industrial
                     _client = null;
                     return (ex.Status, 0, string.Empty);   // [opcua-sec] the server's own reason: a refused user, certificate or policy
                 }
-                catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or FormatException or AggregateException or ObjectDisposedException or
-                                               InvalidOperationException or System.Security.Cryptography.CryptographicException or OpcUa.UaSecurityException or ArgumentException)
+                catch (Exception ex) when (ex is not OutOfMemoryException)   // [istemci-dayanikli] whatever a server sends is this request's error, not the scan's
                 {
                     _client?.Dispose();
                     _client = null;
-                    return (0x80050000, 0, string.Empty);   // BadCommunicationError
+                    return (ex is InvalidDataException ? 0x80070000u : 0x80050000u, 0, string.Empty);   // BadDecodingError: an answer that cannot be read; BadCommunicationError
                 }
             }
 

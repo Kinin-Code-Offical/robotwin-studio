@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -13,9 +14,23 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed class ApiPush
     {
+        /// <summary>[istemci-dayanikli] The most characters kept for a subscriber that does not read: past it the oldest are left out, and it is told how many.</summary>
+        internal const int MaxWaiting = 8 * 1024 * 1024;
+
         private readonly Action<string> _send;
+        private readonly Queue<(string Line, int Events, double Time)>? _waiting;
+        private long _characters;
+        private int _missed;
+        private double _missedTime;
+        private bool _writing, _closed;
 
         public ApiPush(Action<string> send) => _send = send;
+
+        /// <summary>[istemci-dayanikli] A network connection's: its lines wait for a thread of their own, a run never waits for a client to read.</summary>
+        internal ApiPush(Action<string> send, bool beside) : this(send)
+        {
+            if (beside) _waiting = new Queue<(string, int, double)>();
+        }
 
         /// <summary>The connection's writer: a pushed line and an answer never interleave.</summary>
         public object Gate { get; } = new object();
@@ -27,9 +42,101 @@ namespace RobotTwin.CoreSim.Automation
         internal bool Wants(RunnerEvent e) =>
             (Codes == null || Codes.Contains(e.Code)) && (Kinds == null || Kinds.Contains(e.Kind.ToString().ToLowerInvariant()));
 
-        internal void Send(string line)
+        internal void Send(string line, int events, double time)
         {
-            lock (Gate) _send(line);
+            if (_waiting == null)
+            {
+                lock (Gate) _send(line);
+                return;
+            }
+
+            lock (_waiting)
+            {
+                if (_closed) throw new ObjectDisposedException(nameof(ApiPush));
+                while (_waiting.Count > 0 && _characters + line.Length > MaxWaiting)
+                {
+                    var old = _waiting.Dequeue();
+                    _characters -= old.Line.Length;
+                    _missed += old.Events;
+                    _missedTime = old.Time;
+                }
+
+                _waiting.Enqueue((line, events, time));
+                _characters += line.Length;
+                if (!_writing)
+                {
+                    _writing = true;
+                    new Thread(WriteLoop) { IsBackground = true, Name = "RobotWin API events" }.Start();
+                }
+
+                Monitor.Pulse(_waiting);
+            }
+        }
+
+        /// <summary>Writes what waits, oldest first, with <see cref="Gate"/> held: before an answer too, so the events of a step come before it.</summary>
+        internal void Flush()
+        {
+            if (_waiting == null) return;
+            while (true)
+            {
+                string line;
+                lock (_waiting)
+                {
+                    if (_missed > 0)
+                    {
+                        line = new JsonObject
+                        {
+                            ["jsonrpc"] = "2.0", ["method"] = "events",
+                            ["params"] = new JsonObject { ["time"] = J.N(_missedTime), ["events"] = new JsonArray(), ["missed"] = _missed },
+                        }.ToJsonString(J.Wire);
+                        _missed = 0;
+                    }
+                    else if (_waiting.Count == 0)
+                    {
+                        return;
+                    }
+                    else
+                    {
+                        line = _waiting.Dequeue().Line;
+                        _characters -= line.Length;
+                    }
+                }
+
+                _send(line);
+            }
+        }
+
+        private void WriteLoop()
+        {
+            try
+            {
+                while (true)
+                {
+                    lock (_waiting!)
+                    {
+                        while (_waiting.Count == 0 && _missed == 0 && !_closed) Monitor.Wait(_waiting);
+                        if (_closed) return;
+                    }
+
+                    lock (Gate) Flush();
+                }
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is ObjectDisposedException || ex is InvalidOperationException || ex is System.Net.Sockets.SocketException)
+            {
+                Close();   // the connection is gone: the next event finds out and it is unsubscribed
+            }
+        }
+
+        /// <summary>The connection is over: nothing is kept for it any more.</summary>
+        internal void Close()
+        {
+            if (_waiting == null) return;
+            lock (_waiting)
+            {
+                _closed = true;
+                _waiting.Clear();
+                Monitor.PulseAll(_waiting);
+            }
         }
     }
 
@@ -115,7 +222,7 @@ namespace RobotTwin.CoreSim.Automation
                 _snapshots.Clear();
                 return true;
             });
-            Add("events.subscribe", "{codes?[], kinds?[]} → {subscribed} — events pushed as notifications {method: \"events\", params: {time, events}} while steps run", p =>
+            Add("events.subscribe", "{codes?[], kinds?[]} → {subscribed} — events pushed as notifications {method: \"events\", params: {time, events, missed?}} while steps run; missed: how many were left out because this connection did not read them", p =>
             {
                 var push = _caller ?? throw new ApiException(ApiException.Unsupported, "events.subscribe needs a connection that can be written to", "unsupported", null);
                 var codes = J.StrList(p, "codes");
@@ -230,7 +337,7 @@ namespace RobotTwin.CoreSim.Automation
                 }.ToJsonString(J.Wire);
                 try
                 {
-                    push.Send(line);
+                    push.Send(line, mine.Count, r.Time);
                 }
                 catch (Exception ex) when (ex is System.IO.IOException || ex is ObjectDisposedException || ex is InvalidOperationException)
                 {

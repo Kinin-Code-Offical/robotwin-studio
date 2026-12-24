@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddHilMethods()
         {
             Add("hil.connect", "{board, port? (COM5, /dev/ttyACM0), tcp? (host:port), baud=115200, wait_hello=true, slow_ms=50, realtime=true} → {board, transport, firmware, connected} — a real board with the RobotWinHil sketch stands in for a world board: its pin writes drive the world, the world board's inputs go to it; the run keeps to the wall clock (errors: port_unavailable, no_hello, already_connected)", HilConnect);
-            Add("hil.status", "{board?} → {links[{board, transport, firmware, alive, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock", HilStatus);
+            Add("hil.status", "{board?} → {links[{board, transport, firmware, alive, error, frames_in, frames_out, crc_errors, garbage, lost, round_trip_ms{mean, p95, max, samples}, last_frame_age_ms, outputs[]}], realtime{locked, lag_ms, worst_lag_ms, max_lag_ms, behind, behind_s, slowest{subsystem, ms_per_sim_s}}} — the real boards in the loop and the wall clock lock", HilStatus);
             Add("hil.disconnect", "{board?} → {disconnected} — the real board leaves; the world board's own firmware runs again", p => new JsonObject { ["disconnected"] = R.DisconnectHil(J.Str(p, "board")) });
             Add("hil.ports", "{} → {ports[]} — the serial ports this computer has", _ => new JsonObject { ["ports"] = new JsonArray(SerialHilTransport.Ports().Select(x => (JsonNode)x).ToArray()) });
             Add("modbus.client", "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20, timeout_ms=1000} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)", ModbusClient);
@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim.Automation
             if (wait && !link.WaitHello(2.0))
             {
                 r.DisconnectHil(board);
+                if (link.Failure is { } broke) throw new ApiException(ApiException.NotFound, "the line to " + name + " broke: " + broke.English, "port_unavailable", port != null ? "port" : "tcp");
                 throw new ApiException(ApiException.NotFound, "the board on " + name + " did not say hello in 2 s: is the RobotWinHil sketch on it, at " + baud + " baud?", "no_hello", "port");
             }
 

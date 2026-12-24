@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -150,12 +151,23 @@ namespace RobotTwin.CoreSim.Tests
                 var own = UaCertificates.CreateSelfSigned("urn:robotwin:plc", "RobotWin PLC");
                 using var c = UaClient.Connect(url, 10000, new UaClientSecurity
                 {
-                    Mode = UaSecurityMode.SignAndEncrypt, Certificate = own, ServerCertificate = serverCert, User = "operator", Password = "op-pass"
+                    Mode = UaSecurityMode.SignAndEncrypt, Certificate = own, ServerCertificate = serverCert, User = "operator", Password = "op-pass",
+                    ChannelLifetimeMs = 2000
                 });
                 Assert.True(UaClient.TryParseNodeId($"ns={ns};s=Plant.Level", out var node));
                 Assert.Equal(4.5, Convert.ToDouble(c.Read(node).Value.Value));
                 Assert.Equal(0u, c.Write(node, new Variant(UaType.Double, 6.0)));
                 Assert.Equal(6.0, Convert.ToDouble(c.Read(node).Value.Value));
+
+                // [istemci-dayanikli] the channel outlives its key: another every 1.5 s, on the same connection and session
+                var keys = new HashSet<uint>();
+                for (var w = Stopwatch.StartNew(); w.Elapsed.TotalSeconds < 5; System.Threading.Thread.Sleep(50))
+                {
+                    Assert.Equal(6.0, Convert.ToDouble(c.Read(node).Value.Value));
+                    keys.Add(c.Token);
+                }
+
+                Assert.InRange(keys.Count, 3, 5);
             }
             finally
             {

@@ -188,7 +188,8 @@ class RobotWinClient:
     def subscribe(self, codes: Optional[Sequence[str]] = None, kinds: Optional[Sequence[str]] = None,
                   callback: Optional[Callable[[dict], None]] = None) -> dict:
         """Events pushed while steps run, without polling: ``callback({"time", "events"})`` as each batch arrives, or kept
-        for :meth:`notifications`. ``codes`` and ``kinds`` narrow them (``events.codes`` lists the codes)."""
+        for :meth:`notifications`. A run does not wait for a program that does not read: ``missed`` in a batch says how many
+        events were left out. ``codes`` and ``kinds`` narrow them (``events.codes`` lists the codes)."""
         self._on_events = callback
         return self.call("events.subscribe", codes=list(codes) if codes else None, kinds=list(kinds) if kinds else None)
 

@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Automation
                     writer.Write(text);
                     writer.Write('\n');
                     writer.Flush();
-                });
+                }, beside: true);
                 var pushTo = push;
                 bool first = true;
                 while (!_stopping)
@@ -178,6 +178,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (response == null) continue;
                     lock (pushTo.Gate)
                     {
+                        pushTo.Flush();   // what the step raised comes before its answer
                         writer.Write(response);
                         writer.Write('\n');
                         writer.Flush();
@@ -196,6 +197,7 @@ namespace RobotTwin.CoreSim.Automation
             finally
             {
                 if (push != null) _session.Unsubscribe(push);
+                push?.Close();
                 lock (_clients) _clients.Remove(client);
                 client.Dispose();
                 ClientChanged?.Invoke(endpoint, false);

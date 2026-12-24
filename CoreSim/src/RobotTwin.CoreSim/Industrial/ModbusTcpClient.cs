@@ -42,6 +42,7 @@ namespace RobotTwin.CoreSim.Industrial
     {
         private readonly TcpClient _client;
         private readonly NetworkStream _stream;
+        private readonly int _timeoutMs;
         private ushort _transaction;
 
         public ModbusTcpClient(string host, int port, int timeoutMs = 1000)
@@ -49,6 +50,7 @@ namespace RobotTwin.CoreSim.Industrial
             // off the thread pool: a running world's physics can keep it busy past the timeout even for a PLC on this machine
             _client = PoolFree.Connect(host, port, timeoutMs, c => { c.ReceiveTimeout = timeoutMs; c.SendTimeout = timeoutMs; });
             _stream = _client.GetStream();
+            _timeoutMs = timeoutMs;
         }
 
         public bool Connected => _client.Connected;
@@ -56,13 +58,13 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>How long the last request took (ms).</summary>
         public double LastRoundTripMs { get; private set; }
 
-        public bool[] ReadCoils(byte unit, int address, int count) => Bits(Ask(unit, 1, address, count), count);
+        public bool[] ReadCoils(byte unit, int address, int count) => Bits(Ask(unit, 1, address, count, (count + 7) / 8), count);
 
-        public bool[] ReadDiscreteInputs(byte unit, int address, int count) => Bits(Ask(unit, 2, address, count), count);
+        public bool[] ReadDiscreteInputs(byte unit, int address, int count) => Bits(Ask(unit, 2, address, count, (count + 7) / 8), count);
 
-        public ushort[] ReadHoldingRegisters(byte unit, int address, int count) => Words(Ask(unit, 3, address, count), count);
+        public ushort[] ReadHoldingRegisters(byte unit, int address, int count) => Words(Ask(unit, 3, address, count, 2 * count), count);
 
-        public ushort[] ReadInputRegisters(byte unit, int address, int count) => Words(Ask(unit, 4, address, count), count);
+        public ushort[] ReadInputRegisters(byte unit, int address, int count) => Words(Ask(unit, 4, address, count, 2 * count), count);
 
         public void WriteCoil(byte unit, int address, bool value) => Ask(unit, 5, address, value ? 0xFF00 : 0);
 
@@ -93,6 +95,15 @@ namespace RobotTwin.CoreSim.Industrial
         private byte[] Ask(byte unit, byte function, int address, int value) =>
             Send(unit, new[] { function, (byte)(address >> 8), (byte)address, (byte)(value >> 8), (byte)value });
 
+        /// <summary>[istemci-dayanikli] A reading: its answer holds as many data bytes as were asked for, or it is no answer.</summary>
+        private byte[] Ask(byte unit, byte function, int address, int count, int bytes)
+        {
+            var reply = Ask(unit, function, address, count);
+            if (reply.Length < 2 + bytes || reply[1] != (byte)bytes)
+                throw new System.IO.IOException(string.Format(CultureInfo.InvariantCulture, "a Modbus answer with {0} data bytes to a reading of {1}", Math.Min(reply.Length > 1 ? reply[1] : 0, Math.Max(0, reply.Length - 2)), bytes));
+            return reply;
+        }
+
         /// <summary>One request and its answer's PDU (function code first).</summary>
         private byte[] Send(byte unit, byte[] pdu)
         {
@@ -108,22 +119,25 @@ namespace RobotTwin.CoreSim.Industrial
             _stream.Write(frame, 0, frame.Length);
             while (true)
             {
-                var header = ReadExactly(7);
+                var header = ReadExactly(7, watch);
                 int length = (header[4] << 8 | header[5]) - 1;
                 if (length < 1 || length > 260) throw new System.IO.IOException("a Modbus answer with a length of " + length);
-                var reply = ReadExactly(length);
+                var reply = ReadExactly(length, watch);
                 if ((header[0] << 8 | header[1]) != tid) continue;   // a late answer to an earlier request
                 LastRoundTripMs = watch.Elapsed.TotalMilliseconds;
+                if ((reply[0] & 0x7F) != pdu[0]) throw new System.IO.IOException("a Modbus answer to function " + (reply[0] & 0x7F) + ", asked for " + pdu[0]);
                 if ((reply[0] & 0x80) != 0) throw new ModbusException(reply[0] & 0x7F, reply.Length > 1 ? reply[1] : 0);
                 return reply;
             }
         }
 
-        private byte[] ReadExactly(int n)
+        /// <summary>[istemci-dayanikli] The whole answer has the timeout, not each of its bytes: a server that sends without answering ends too.</summary>
+        private byte[] ReadExactly(int n, Stopwatch watch)
         {
             var buf = new byte[n];
             for (int got = 0; got < n;)
             {
+                if (watch.ElapsedMilliseconds > _timeoutMs) throw new System.IO.IOException("the Modbus server did not answer in " + _timeoutMs + " ms");
                 int k = _stream.Read(buf, got, n - got);
                 if (k <= 0) throw new System.IO.IOException("the Modbus server closed the connection");
                 got += k;
@@ -253,7 +267,7 @@ namespace RobotTwin.CoreSim.Industrial
                     Connected = true;
                     Polls++;
                 }
-                catch (Exception ex) when (ex is ModbusException or System.IO.IOException or SocketException or TimeoutException or ObjectDisposedException or AggregateException)
+                catch (Exception ex) when (ex is not OutOfMemoryException)   // [istemci-dayanikli] nothing a device sends ends the program: this thread has no one above it
                 {
                     Errors++;
                     LastError = ex.Message;

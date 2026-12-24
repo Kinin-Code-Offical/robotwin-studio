@@ -17675,6 +17675,8 @@
   "{…}: sunucunun iletisi doğrulanamadı ({…}).": "{0}: the server's message could not be verified ({1}).",
   "{…}: sunucu yanıtı yarıda kesti.": "{0}: the server broke its answer off.",
   "{…}: geçersiz ileti boyu {…}.": "{0}: invalid message length {1}.",
+  "{…}: sunucunun yanıtı çok uzun.": "{0}: the server's answer is too long.",
+  "{…}: gerçek kartın bağlantısı koptu: {…}": "{0}: the line to the real board broke: {1}",
   "{…}: bağlantı kapandı.": "{0}: the connection closed.",
   "OBJ satır {…}: köşe indisi {…} aralık dışında (toplam {…}).": "OBJ line {0}: vertex index {1} is out of range ({2} in all).",
   "OBJ satır {…}: normal indisi {…} aralık dışında (toplam {…}).": "OBJ line {0}: normal index {1} is out of range ({2} in all).",
