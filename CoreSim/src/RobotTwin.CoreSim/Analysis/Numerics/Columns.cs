@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>Σ a·b, four lanes' sums added at the end.</summary>
         public static double Dot(double[] a, double[] b) => Dot(a.AsSpan(), b.AsSpan());
 
-        private static double Dot(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
+        public static double Dot(ReadOnlySpan<double> a, ReadOnlySpan<double> b)
         {
             int w = Vector<double>.Count, k = 0, n = a.Length;
             double sum = 0;
@@ -43,7 +43,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>to += c·from.</summary>
         public static void Add(double[] to, double c, double[] from) => Add(to.AsSpan(), c, from.AsSpan());
 
-        private static void Add(Span<double> to, double c, ReadOnlySpan<double> from)
+        public static void Add(Span<double> to, double c, ReadOnlySpan<double> from)
         {
             if (c == 0) return;
             var vt = MemoryMarshal.Cast<double, Vector<double>>(to);

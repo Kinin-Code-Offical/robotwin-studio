@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RobotTwin.CoreSim.Analysis.Numerics;
 
 namespace RobotTwin.CoreSim.Modeling
 {
@@ -58,42 +59,184 @@ namespace RobotTwin.CoreSim.Modeling
 
             return x;
         }
+    }
 
-        /// <summary>J·Jᵀ whole, and for each row the last column in it that is not nought (as its columns' last rows: it is symmetric).</summary>
-        public (double[][] A, int[] Last) Gram()
+    /// <summary>
+    /// [cizim-buyume] J·Jᵀ with something on its diagonal, factored as L·D·Lᵀ. The rows are taken in an order that keeps those sharing
+    /// unknowns together, and each is kept from its first entry to the diagonal: a drawing's time grows with the drawing, whatever order
+    /// it was drawn in, and parts that share nothing are solved apart. Many rows on one unknown (dimensions all from one corner)
+    /// fill it whatever the order; the inner products go in vector lanes.
+    /// </summary>
+    internal sealed class RowProducts
+    {
+        private readonly int[] _place;     // each row's place in the order
+        private readonly int[] _first;     // by place: the first place it meets
+        private readonly double[][] _a;    // by place, from there to the diagonal
+        private readonly double[][] _l;
+        private readonly double[] _d, _b;
+
+        /// <summary>The largest entry on the diagonal.</summary>
+        public double Scale { get; }
+
+        /// <param name="j">The rows.</param>
+        /// <param name="place">Their order, from <see cref="Order"/> (of rows like these: any order is right, a good one is quick).</param>
+        public RowProducts(SparseRows j, int[] place)
         {
-            int m = Count;
-            var a = new double[m][];
-            var last = new int[m];
-            var at = new List<(int Row, double Value)>[Unknowns];
+            int m = j.Count;
+            _place = place;
+            _first = new int[m];
+            _a = new double[m][];
+            _l = new double[m][];
+            _d = new double[m];
+            _b = new double[m];
+            var row = new int[m];
+            for (int r = 0; r < m; r++) row[place[r]] = r;
+
+            // the unknowns' rows, by place
+            var at = new List<(int Place, double Value)>?[j.Unknowns];
             for (int p = 0; p < m; p++)
             {
-                a[p] = new double[m];
-                last[p] = p;
-                for (int k = 0; k < Columns[p].Length; k++)
-                    if (Values[p][k] != 0) (at[Columns[p][k]] ??= new List<(int, double)>()).Add((p, Values[p][k]));
-            }
-
-            foreach (var rows in at)
-            {
-                if (rows == null) continue;
-                for (int i = 0; i < rows.Count; i++)
+                _first[p] = p;
+                var c = j.Columns[row[p]];
+                var v = j.Values[row[p]];
+                for (int k = 0; k < c.Length; k++)
                 {
-                    var (p, v) = rows[i];
-                    var row = a[p];
-                    for (int j = i; j < rows.Count; j++) row[rows[j].Row] += v * rows[j].Value;
-                    last[p] = Math.Max(last[p], rows[rows.Count - 1].Row);
+                    if (v[k] == 0) continue;
+                    var met = at[c[k]] ??= new List<(int, double)>();
+                    met.Add((p, v[k]));
+                    _first[p] = Math.Min(_first[p], met[0].Place);
                 }
             }
 
             for (int p = 0; p < m; p++)
-                for (int q = p + 1; q <= last[p]; q++)
+            {
+                _a[p] = new double[p - _first[p] + 1];
+                _l[p] = new double[p - _first[p] + 1];
+            }
+
+            foreach (var met in at)
+            {
+                if (met == null) continue;
+                for (int i = 0; i < met.Count; i++)
                 {
-                    if (a[p][q] == 0) continue;
-                    a[q][p] = a[p][q];
+                    var (p, v) = met[i];
+                    var to = _a[p];
+                    int first = _first[p];
+                    for (int k = 0; k <= i; k++) to[met[k].Place - first] += v * met[k].Value;
+                }
+            }
+
+            for (int p = 0; p < m; p++) Scale = Math.Max(Scale, _a[p][p - _first[p]]);
+        }
+
+        /// <summary>Factors J·Jᵀ + <paramref name="share"/>·(its diagonal + 1e-9 of the largest) + <paramref name="more"/>·I; a pivot is at least <paramref name="least"/>.</summary>
+        public void Factor(double share, double more, double least)
+        {
+            for (int p = 0; p < _a.Length; p++)
+            {
+                int first = _first[p], own = p - first;
+                var row = _l[p];
+                Array.Copy(_a[p], row, own);
+                double d = _a[p][own];
+                d += share * (d + 1e-9 * Scale) + more;
+
+                // row[k] is L·D until the row is done
+                for (int q = first + 1; q < p; q++)
+                {
+                    int from = Math.Max(first, _first[q]);
+                    if (from < q) row[q - first] -= Columns.Dot(row.AsSpan(from - first, q - from), _l[q].AsSpan(from - _first[q], q - from));
                 }
 
-            return (a, last);
+                for (int k = 0; k < own; k++)
+                {
+                    double ld = row[k];
+                    row[k] = ld / _d[first + k];
+                    d -= ld * row[k];
+                }
+
+                _d[p] = Math.Max(d, least);
+            }
+        }
+
+        /// <summary>The answer for <paramref name="b"/>, in its place.</summary>
+        public void Solve(double[] b)
+        {
+            int m = _a.Length;
+            for (int r = 0; r < m; r++) _b[_place[r]] = b[r];
+            for (int p = 1; p < m; p++)
+                if (_first[p] < p) _b[p] -= Columns.Dot(_l[p].AsSpan(0, p - _first[p]), _b.AsSpan(_first[p], p - _first[p]));
+            for (int p = 0; p < m; p++) _b[p] /= _d[p];
+            for (int p = m - 1; p > 0; p--)
+                if (_first[p] < p) Columns.Add(_b.AsSpan(_first[p], p - _first[p]), -_b[p], _l[p].AsSpan(0, p - _first[p]));
+            for (int r = 0; r < m; r++) b[r] = _b[_place[r]];
+        }
+
+        /// <summary>
+        /// The rows' places: breadth first over the unknowns they share, from a row at an end of what hangs together, turned round
+        /// (Cuthill–McKee). <paramref name="part"/>: which of the parts that share no unknown each row is in.
+        /// </summary>
+        public static int[] Order(SparseRows j, out int[] part)
+        {
+            int m = j.Count, stamp = 0, done = 0, parts = 0;
+            var rows = new List<int>?[j.Unknowns];
+            for (int r = 0; r < m; r++)
+                foreach (int c in j.Columns[r]) (rows[c] ??= new List<int>()).Add(r);
+            var near = new int[m];
+            for (int r = 0; r < m; r++)
+                foreach (int c in j.Columns[r]) near[r] += rows[c]!.Count;
+            Comparison<int> fewer = (p, q) => near[p] != near[q] ? near[p].CompareTo(near[q]) : p.CompareTo(q);
+            var byNear = new int[m];
+            for (int r = 0; r < m; r++) byNear[r] = r;
+            Array.Sort(byNear, fewer);
+
+            var place = new int[m];
+            var of = new int[m];
+            int[] seen = new int[m], read = new int[j.Unknowns];
+            var walk = new List<int>();
+            var next = new List<int>();
+            void Walk(int from)
+            {
+                stamp++;
+                walk.Clear();
+                walk.Add(from);
+                seen[from] = stamp;
+                for (int h = 0; h < walk.Count; h++)
+                {
+                    next.Clear();
+                    foreach (int c in j.Columns[walk[h]])
+                    {
+                        if (read[c] == stamp) continue;
+                        read[c] = stamp;
+                        foreach (int r in rows[c]!)
+                        {
+                            if (seen[r] == stamp) continue;
+                            seen[r] = stamp;
+                            next.Add(r);
+                        }
+                    }
+
+                    next.Sort(fewer);
+                    walk.AddRange(next);
+                }
+            }
+
+            foreach (int start in byNear)
+            {
+                if (of[start] != 0) continue;
+                Walk(start);
+                for (int k = 0; k < 2 && walk.Count > 2; k++) Walk(walk[walk.Count - 1]);
+                parts++;
+                for (int k = 0; k < walk.Count; k++)
+                {
+                    of[walk[k]] = parts;
+                    place[walk[k]] = done + walk.Count - 1 - k;
+                }
+
+                done += walk.Count;
+            }
+
+            part = of;
+            return place;
         }
     }
 
@@ -102,7 +245,7 @@ namespace RobotTwin.CoreSim.Modeling
     /// (dual) form, δ = −Jᵀ·(J·Jᵀ + λ·D)⁻¹·r, so whatever no equation holds stays where it was; λ grows when a step does
     /// not pay and keeps repeated equations, whose rows make J·Jᵀ singular, solvable. And the rank of the equations,
     /// which tells the freedom left and the rows that repeat earlier ones. It works on what each row holds alone
-    /// [seyrek-cozum]: a row's noughts are neither computed nor carried, which changes no bit of the answer.
+    /// [seyrek-cozum], in an order that keeps it together [cizim-buyume].
     /// </summary>
     internal static class LeastSquares
     {
@@ -164,32 +307,18 @@ namespace RobotTwin.CoreSim.Modeling
             var r = Values(e, x);
             double cost = Sum(r), lambda = 1e-6;
             int n = x.Length, it = 0;
+            int[]? place = null;
             for (; it < maxIterations && Max(r) > tolerance; it++)
             {
-                int m = r.Length;
                 var j = Jacobian(e, x);
-                var (a, last) = j.Gram();
-                double scale = 0;
-                for (int p = 0; p < m; p++) scale = Math.Max(scale, a[p][p]);
-
+                if (place?.Length != j.Count) place = RowProducts.Order(j, out _);
+                var held = new RowProducts(j, place);
                 bool improved = false;
-                var damped = new double[m][];
-                for (int p = 0; p < m; p++) damped[p] = new double[m];
                 for (int tries = 0; tries < 16; tries++)
                 {
-                    for (int p = 0; p < m; p++)
-                    {
-                        Array.Copy(a[p], damped[p], m);
-                        damped[p][p] += lambda * (a[p][p] + 1e-9 * scale) + 1e-14 * scale;
-                    }
-
-                    var y = SolveLinear(damped, (double[])r.Clone(), (int[])last.Clone());
-                    if (y == null)
-                    {
-                        lambda = Math.Max(1e-9, lambda * 10);
-                        continue;
-                    }
-
+                    held.Factor(lambda, 1e-14 * held.Scale, 1e-15 * held.Scale);
+                    var y = (double[])r.Clone();
+                    held.Solve(y);
                     var trial = j.Across(y);
                     for (int c = 0; c < n; c++) trial[c] = x[c] - trial[c];
                     var rt = Values(e, trial);
@@ -227,59 +356,23 @@ namespace RobotTwin.CoreSim.Modeling
             return s;
         }
 
-        /// <summary>
-        /// Gaussian elimination with partial pivoting; null when singular. <paramref name="last"/>: each row's last column that is
-        /// not nought, of a matrix whose noughts lie symmetric; no row below the furthest of them has anything in the columns done.
-        /// </summary>
-        private static double[]? SolveLinear(double[][] a, double[] b, int[] last)
-        {
-            int n = b.Length, reach = 0;
-            var below = (int[])last.Clone();
-            for (int c = 0; c < n; c++)
-            {
-                reach = Math.Max(reach, below[c]);
-                int piv = c;
-                for (int r = c + 1; r <= reach; r++)
-                    if (Math.Abs(a[r][c]) > Math.Abs(a[piv][c])) piv = r;
-                if (Math.Abs(a[piv][c]) < 1e-300) return null;
-                if (piv != c)
-                {
-                    (a[c], a[piv]) = (a[piv], a[c]);
-                    (b[c], b[piv]) = (b[piv], b[c]);
-                    (last[c], last[piv]) = (last[piv], last[c]);
-                }
-
-                var top = a[c];
-                int end = last[c];
-                for (int r = c + 1; r <= reach; r++)
-                {
-                    var row = a[r];
-                    double f = row[c] / top[c];
-                    if (f == 0) continue;
-                    for (int k = c; k <= end; k++) row[k] -= f * top[k];
-                    last[r] = Math.Max(last[r], end);
-                    b[r] -= f * b[c];
-                }
-            }
-
-            var x = new double[n];
-            for (int r = n - 1; r >= 0; r--)
-            {
-                double s = b[r];
-                var row = a[r];
-                for (int k = r + 1; k <= last[r]; k++) s -= row[k] * x[k];
-                x[r] = s / row[r];
-            }
-
-            return x;
-        }
-
         /// <summary>The rows of J (in order) that are combinations of earlier ones, by Gram–Schmidt; and J's rank.</summary>
         public static List<int> DependentRows(SparseRows j, out int rank)
         {
-            var basis = new List<(int First, double[] V)>();   // each from its first unknown to its last
+            // The unknowns numbered as the ordered rows meet them: each row reaches over few. Parts that share none are looked at apart.
+            var place = RowProducts.Order(j, out var part);
+            var row = new int[j.Count];
+            for (int r = 0; r < row.Length; r++) row[place[r]] = r;
+            var number = new int[j.Unknowns];
+            int numbered = 0;
+            foreach (int r in row)
+                foreach (int c in j.Columns[r])
+                    if (number[c] == 0) number[c] = ++numbered;
+
+            var bases = new Dictionary<int, List<(int First, double[] V)>>();   // each from its first unknown to its last
             var dependent = new List<int>();
-            var v = new double[j.Unknowns];
+            var v = new double[numbered + 1];
+            rank = 0;
             for (int r = 0; r < j.Count; r++)
             {
                 var columns = j.Columns[r];
@@ -289,23 +382,25 @@ namespace RobotTwin.CoreSim.Modeling
                 {
                     double value = j.Values[r][k];
                     if (value == 0) continue;
-                    v[columns[k]] = value;
+                    int c = number[columns[k]];
+                    v[c] = value;
                     norm0 += value * value;
-                    lo = Math.Min(lo, columns[k]);
-                    hi = columns[k];
+                    lo = Math.Min(lo, c);
+                    hi = Math.Max(hi, c);
                 }
 
                 norm0 = Math.Sqrt(norm0);
+                if (!bases.TryGetValue(part[r], out var basis)) bases[part[r]] = basis = new List<(int, double[])>();
                 for (int pass = 0; pass < 2; pass++)
                 {
                     foreach (var (first, b) in basis)
                     {
                         int end = first + b.Length - 1;
                         if (first > hi || end < lo) continue;
-                        double d = 0;
-                        for (int c = Math.Max(first, lo), to = Math.Min(end, hi); c <= to; c++) d += v[c] * b[c - first];
+                        int from = Math.Max(first, lo), to = Math.Min(end, hi);
+                        double d = Columns.Dot(v.AsSpan(from, to - from + 1), b.AsSpan(from - first, to - from + 1));
                         if (d == 0) continue;
-                        for (int k = 0; k < b.Length; k++) v[first + k] -= d * b[k];
+                        Columns.Add(v.AsSpan(first, b.Length), -d, b);
                         lo = Math.Min(lo, first);
                         hi = Math.Max(hi, end);
                     }
@@ -322,12 +417,12 @@ namespace RobotTwin.CoreSim.Modeling
                     var own = new double[hi - lo + 1];
                     for (int c = lo; c <= hi; c++) own[c - lo] = v[c] / norm;
                     basis.Add((lo, own));
+                    rank++;
                 }
 
                 Array.Clear(v, 0, v.Length);
             }
 
-            rank = basis.Count;
             return dependent;
         }
     }
@@ -340,45 +435,13 @@ namespace RobotTwin.CoreSim.Modeling
     internal sealed class FreeSpace
     {
         private readonly SparseRows _j;
-        private readonly double[][] _l;   // J·Jᵀ + ε = L·D·Lᵀ: each row from its first column
-        private readonly int[] _first;
-        private readonly double[] _d;
+        private readonly RowProducts _held;
 
         public FreeSpace(SparseRows j)
         {
             _j = j;
-            int m = j.Count;
-            var (a, _) = j.Gram();
-            double scale = 0;
-            for (int p = 0; p < m; p++) scale = Math.Max(scale, a[p][p]);
-            _l = a;
-            _first = new int[m];
-            _d = new double[m];
-            for (int r = 0; r < m; r++)
-            {
-                var row = a[r];
-                int f = 0;
-                while (f < r && row[f] == 0) f++;
-                _first[r] = f;
-                double d = row[r] + 1e-10 * scale;
-                for (int c = f; c < r; c++)
-                {
-                    // row[c] holds L·D until the row is done
-                    var other = a[c];
-                    double s = row[c];
-                    for (int k = Math.Max(f, _first[c]); k < c; k++) s -= row[k] * other[k];
-                    row[c] = s;
-                }
-
-                for (int c = f; c < r; c++)
-                {
-                    double ld = row[c];
-                    row[c] = ld / _d[c];
-                    d -= ld * row[c];
-                }
-
-                _d[r] = Math.Max(d, 1e-14 * scale);
-            }
+            _held = new RowProducts(j, RowProducts.Order(j, out _));
+            _held.Factor(0, 1e-10 * _held.Scale, 1e-14 * _held.Scale);
         }
 
         /// <summary>The free part of a move.</summary>
@@ -390,7 +453,7 @@ namespace RobotTwin.CoreSim.Modeling
             for (int pass = 0; pass < 40; pass++)
             {
                 var y = _j.Times(x);
-                Solve(y);
+                _held.Solve(y);
                 var held = _j.Across(y);
                 double off = 0;
                 for (int i = 0; i < x.Length; i++)
@@ -403,26 +466,6 @@ namespace RobotTwin.CoreSim.Modeling
             }
 
             return x;
-        }
-
-        private void Solve(double[] b)
-        {
-            int m = b.Length;
-            for (int r = 0; r < m; r++)
-            {
-                double s = b[r];
-                var row = _l[r];
-                for (int k = _first[r]; k < r; k++) s -= row[k] * b[k];
-                b[r] = s;
-            }
-
-            for (int r = 0; r < m; r++) b[r] /= _d[r];
-            for (int r = m - 1; r >= 0; r--)
-            {
-                var row = _l[r];
-                double x = b[r];
-                for (int k = _first[r]; k < r; k++) b[k] -= row[k] * x;
-            }
         }
     }
 }

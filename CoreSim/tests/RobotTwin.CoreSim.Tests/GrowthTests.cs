@@ -133,6 +133,46 @@ namespace RobotTwin.CoreSim.Tests
             return () => s.Solve(explain: false, freedom: false);
         }, most: 5);
 
+        /// <summary>[cizim-buyume] The rules of a drawing in the order they were thought of, not along its outline.</summary>
+        private static ConstrainedSketch DrawnInAnyOrder(int n, int seed)
+        {
+            var s = new ConstrainedSketch();
+            var order = new Random(seed);
+            s.AddPoint(0, 0);
+            for (int i = 0; i < n; i++) s.AddLine(s.Points[i], s.AddPoint(s.Points[i].X + (i % 2 == 0 ? 10 : 0.3), s.Points[i].Y + (i % 2 == 0 ? 0.2 : 7)));
+            foreach (int i in Enumerable.Range(0, n).OrderBy(_ => order.Next()))
+            {
+                s.Constrain(i % 2 == 0 ? SketchConstraintKind.Horizontal : SketchConstraintKind.Vertical, s.Entities[i].Id);
+                if (i % 3 == 0) s.Constrain(SketchConstraintKind.Length, s.Entities[i].Id, value: 9.5);
+            }
+
+            s.Constrain(SketchConstraintKind.Fix, s.Points[0].Id);
+            return s;
+        }
+
+        [Fact]
+        public void ASketchsRulesTakeNoLongerInAnyOrder() => GrowsEvenly("sketch in any order", 400, n =>
+        {
+            var s = DrawnInAnyOrder(n, 3);
+            return () => s.Solve(explain: false);
+        }, most: 5);
+
+        [Fact]
+        public void ASketchIsTheSameWhateverOrderItsRulesCameIn()
+        {
+            ConstrainedSketch first = DrawnInAnyOrder(60, 1), second = DrawnInAnyOrder(60, 2);
+            var a = first.Solve();
+            var b = second.Solve();
+            Assert.Equal(a.State, b.State);
+            Assert.Equal(a.Freedom, b.Freedom);
+            Assert.Equal(40, a.Freedom);   // 60 lines, each its length; every third given
+            for (int i = 0; i < first.Points.Count; i++)
+            {
+                Assert.Equal(first.Points[i].X, second.Points[i].X, 1e-6);
+                Assert.Equal(first.Points[i].Y, second.Points[i].Y, 1e-6);
+            }
+        }
+
         [Fact]
         public void AFrequencySweepGrowsWithTheCircuit() => GrowsEvenly("AC sweep", 150, n =>
         {
