@@ -57,7 +57,15 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(one.Runs.Select(r => string.Join(",", r.Levels)), many.Runs.Select(r => string.Join(",", r.Levels)));
             for (int i = 0; i < one.Runs.Count; i++)
                 Assert.Equal(one.Runs[i].Values, many.Runs[i].Values);   // to the bit
-            if (cores >= 4) Assert.True(speedup > 1.8, $"side by side it should be faster: ×{speedup:F2}");
+            // how many ran at a time, by the runs' own times: the two passes' wall times are of two moments, and on a machine with other
+            // work ×1.37 was once all that was left. A lock they all wait for would still leave nothing of the speed.
+            double atATime = many.Runs.Sum(r => r.Seconds) / many.Elapsed.TotalSeconds;
+            _out.WriteLine($"{atATime:F1} at a time");
+            if (cores >= 4)
+            {
+                Assert.True(atATime > 2, $"they run side by side: {atATime:F2} at a time");
+                Assert.True(speedup > 1.05, $"side by side it should be faster: ×{speedup:F2}");
+            }
         }
     }
 }

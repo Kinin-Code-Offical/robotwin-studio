@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"empty\",\"firmware\":false}");
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"position\":[0,0,0.6],\"name\":\"Kutu\"}]}");
-            JsonNode Run(string how) => Ok(s, "experiment.run", "{\"spec\":{\"name\":\"drop\",\"duration\":0.4,\"repeats\":1,\"firmware\":false," + how
+            JsonNode Run(string how) => Ok(s, "experiment.run", "{\"spec\":{\"name\":\"drop\",\"duration\":6,\"repeats\":1,\"firmware\":false," + how
                 + "\"factors\":[{\"target\":\"environment.Gravity\",\"values\":[1.62,3.7,9.81,24.8,5,6,7,8]}],"
                 + "\"metrics\":[{\"name\":\"z\",\"source\":\"Kutu.z\",\"reduce\":\"final\"}]}}");
             var serial = Run("\"parallel\":false,");
