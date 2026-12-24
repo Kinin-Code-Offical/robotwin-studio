@@ -429,6 +429,7 @@ namespace RobotTwin.CoreSim.Automation
         protected readonly List<FirmwareCoSimulation> Avr = new List<FirmwareCoSimulation>();
         protected readonly List<IEsp32Board> Esp = new List<IEsp32Board>();
         protected readonly Dictionary<string, II2cDevice> I2cDevices = new Dictionary<string, II2cDevice>(StringComparer.OrdinalIgnoreCase);
+        private readonly SupplyWatch _supplies = new SupplyWatch();
 
         /// <summary>Firmware replacing a board's own (board refdes or object id → Intel HEX text), applied on reset.</summary>
         public Dictionary<string, string> FirmwareOverrides { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -569,6 +570,7 @@ namespace RobotTwin.CoreSim.Automation
             _dutyOverrides.Clear();
             Boards.Clear();
             I2cDevices.Clear();
+            _supplies.Clear();
             StepCalls = 0;
             TotalSim = TotalWall = LastStepSim = LastStepWall = 0;
             Build();
@@ -742,6 +744,7 @@ namespace RobotTwin.CoreSim.Automation
                     ApplyOverrides(sim);
                     RadioSeconds += (Stopwatch.GetTimestamp() - t1) / (double)Stopwatch.Frequency;
                     sim.Step(dt);
+                    _supplies.Look();
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
                     long t3 = Stopwatch.GetTimestamp(), b3 = GC.GetAllocatedBytesForCurrentThread();
@@ -1493,8 +1496,9 @@ namespace RobotTwin.CoreSim.Automation
                 if (device == null) continue;
                 string r = fullRef;
                 var wired = StillJoined((Sda, () => c.PinNode(r, "SDA")), (Scl, () => c.PinNode(r, "SCL")));
-                bus.Devices.Add(new GatedI2cDevice(device, () => Simulator != null && wired() &&
-                    c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND") > 2.7));
+                bool Powered() => Simulator != null && c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND") > 2.7;
+                bus.Devices.Add(new GatedI2cDevice(device, () => wired() && Powered()));
+                _supplies.Add(device, Powered);
                 I2cDevices[r] = device;
                 AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})") { Code = EventCodes.I2cAttached, English = $"Attached to the I2C bus ({boardRef}, 0x{device.Address:X2})" });
             }
@@ -1559,6 +1563,7 @@ namespace RobotTwin.CoreSim.Automation
                 },
                 ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);
             bus.Slaves.AddRange(slaves);
+            foreach (var slave in slaves) _supplies.Add(slave.Device, slave.Powered);
         }
 
         /// <summary>The boards of a schematic with their code (the project's own, a file, or an API override), and what they reach.</summary>

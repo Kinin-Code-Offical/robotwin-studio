@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// compensation formulas (applied by the sketch's library) return the true pressure and
     /// temperature of the world at the sensor; noise follows the datasheet's RMS per oversampling.
     /// </summary>
-    public sealed class Bmp280 : II2cDevice, ISpiDevice
+    public sealed class Bmp280 : II2cDevice, ISpiDevice, ISuppliedDevice
     {
         // Datasheet example trimming values (section 3.12): a real part has its own; these are valid ones.
         private const ushort T1 = 27504;
@@ -41,6 +41,19 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         /// <summary>Number of completed measurements (forced or normal mode).</summary>
         public int Measurements { get; private set; }
+
+        private bool _supplied = true;
+
+        /// <summary>Without its supply the chip forgets its registers.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) Reset();
+                _supplied = value;
+            }
+        }
 
         public void Reset()
         {

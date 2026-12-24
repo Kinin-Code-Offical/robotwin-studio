@@ -643,6 +643,10 @@ class RobotWinClient:
         """mode: high | low | input | pullup | pwm (duty, frequency) | servo (angle) | release."""
         return self.call("pin.write", pin=pin, mode=mode, board=board, **kw)
 
+    def displays(self, display: Optional[str] = None, rows: bool = False) -> list:
+        """What the run's displays show: size, light, a character display's text and, with rows, the dots."""
+        return self.call("display.read", display=display, rows=rows)["displays"]
+
     def pin_read(self, pin: str, board: Optional[str] = None) -> dict:
         return self.call("pin.read", pin=pin, board=board)
 

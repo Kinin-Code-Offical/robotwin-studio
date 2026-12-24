@@ -48,8 +48,8 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public int Columns { get; }
         public int Rows { get; }
 
-        public bool Backlight => (Port & Bl) != 0;
-        public bool DisplayOn => _displayOn;
+        public bool Backlight => Supplied && (Port & Bl) != 0;
+        public bool DisplayOn => Supplied && _displayOn;
         public bool CursorOn => _cursorOn;
         public bool BlinkOn => _blinkOn;
         public bool FourBitMode => !_eightBit;

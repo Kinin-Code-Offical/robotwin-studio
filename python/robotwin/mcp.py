@@ -439,7 +439,7 @@ TOOLS: List[Tool] = [
          _schema({"max": {"type": "integer", "minimum": 1}}), lambda sim, a: sim.call("events.poll", **_pick(a, "max"))),
     Tool("call", "Call any API method",
          "Calls any method of the RobotWin automation API by name with its parameters, e.g. method \"machine.get\" "
-         "with params {\"id\": \"O3\"}, \"plc.get\", \"plc.set\", \"pin.write\", \"serial.read\", \"circuit.voltage\", \"world.save\". The "
+         "with params {\"id\": \"O3\"}, \"plc.get\", \"plc.set\", \"pin.write\", \"serial.read\", \"display.read\", \"circuit.voltage\", \"world.save\". The "
          "method \"methods\" lists them all; docs/API.md describes each.",
          _schema({"method": {"type": "string"}, "params": {"type": "object"}}, ["method"]),
          lambda sim, a: sim.call(a["method"], **(a.get("params") or {}))),

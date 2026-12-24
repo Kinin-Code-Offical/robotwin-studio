@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// multiplex ratio, inverse, entire-display-on and display/charge-pump power.
     /// Scroll commands are accepted and recorded but not animated.
     /// </summary>
-    public sealed class Ssd1306 : II2cDevice
+    public sealed class Ssd1306 : II2cDevice, ISuppliedDevice
     {
         public const int RamColumns = 128;
         public const int RamPages = 8;
@@ -92,8 +92,23 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public int VerticalScrollTop { get; private set; }
         public int VerticalScrollRows { get; private set; }
 
-        /// <summary>True when the panel is lit at all: display on and powered (charge pump or external VCC).</summary>
-        public bool PanelPowered => DisplayOn && (ChargePumpEnabled || ExternalVcc);
+        /// <summary>True when the panel is lit at all: supplied, display on and its own supply up (charge pump or external VCC).</summary>
+        public bool PanelPowered => _supplied && DisplayOn && (ChargePumpEnabled || ExternalVcc);
+
+        private bool _supplied = true;
+
+        /// <summary>Whether the module has its supply: without it nothing shows, and what was written to it is gone.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied == value) return;
+                _supplied = value;
+                if (value) Version++;
+                else Reset();
+            }
+        }
 
         /// <summary>Power-on reset state (RES# pulse).</summary>
         public void Reset()

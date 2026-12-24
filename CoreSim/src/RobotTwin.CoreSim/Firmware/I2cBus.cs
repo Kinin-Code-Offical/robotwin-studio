@@ -84,17 +84,18 @@ namespace RobotTwin.CoreSim.Firmware
     /// <summary>Wraps a bus device so it only answers while its module is powered.</summary>
     public sealed class GatedI2cDevice : II2cDevice
     {
-        private readonly Func<bool> _powered;
+        private readonly Func<bool> _answers;
 
-        public GatedI2cDevice(II2cDevice inner, Func<bool> powered)
+        /// <param name="answers">Whether the module has its supply and its two lines are on the bus.</param>
+        public GatedI2cDevice(II2cDevice inner, Func<bool> answers)
         {
             Inner = inner;
-            _powered = powered;
+            _answers = answers;
         }
 
         public II2cDevice Inner { get; }
         public byte Address => Inner.Address;
-        public bool Start(bool read) => _powered() && Inner.Start(read);
+        public bool Start(bool read) => _answers() && Inner.Start(read);
         public bool Write(byte value) => Inner.Write(value);
         public byte Read(bool ack) => Inner.Read(ack);
         public void Stop() => Inner.Stop();

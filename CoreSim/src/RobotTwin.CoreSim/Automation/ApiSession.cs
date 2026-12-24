@@ -516,6 +516,7 @@ namespace RobotTwin.CoreSim.Automation
             AddHilMethods();   // [hil-seri] [hil-zaman] hil.*, sim.realtime (Automation/ApiSession.Hil.cs)
             AddGamepadMethods();   // [api-kumanda] gamepad.* (Automation/ApiSession.Gamepad.cs)
             AddIrMethods();   // [api-ir] ir.* (Automation/ApiSession.Ir.cs)
+            AddDisplayMethods();   // display.read (Automation/ApiSession.Display.cs)
             AddRadioMethods();   // [api-radyo] radio.list (Automation/ApiSession.Radio.cs)
             AddTwinMethods();   // [ikiz-ros-canli] twin.* (Automation/ApiSession.Twin.cs)
             AddLifeMethods();   // [rulman-asinma] world.life (Automation/ApiSession.Life.cs)

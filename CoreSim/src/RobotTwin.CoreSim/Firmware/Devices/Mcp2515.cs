@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// with their masks, six filters and rollover, CANINTF's flags and the transmit error counter. The bus carries the
     /// frames (CanBus); the controller's clock is the simulation's.
     /// </summary>
-    public sealed class Mcp2515 : ISpiDevice, ICanNode
+    public sealed class Mcp2515 : ISpiDevice, ICanNode, ISuppliedDevice
     {
         public const byte CanStat = 0x0E, CanCtrl = 0x0F, Tec = 0x1C, Rec = 0x1D, Cnf3 = 0x28, Cnf2 = 0x29, Cnf1 = 0x2A,
             CanIntE = 0x2B, CanIntF = 0x2C, Eflg = 0x2D, TxB0Ctrl = 0x30, RxB0Ctrl = 0x60, RxB1Ctrl = 0x70;
@@ -63,6 +63,19 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public double BitRate => Mode == ModeNormal || Mode == ModeListen ? ConfiguredBitRate : 0;
 
         public bool Acknowledges => Mode == ModeNormal;
+
+        private bool _supplied = true;
+
+        /// <summary>Without its supply the chip forgets its registers.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) Reset();
+                _supplied = value;
+            }
+        }
 
         private void Reset()
         {

@@ -7,7 +7,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// sets the output latch; a read returns the pin levels: a pin whose latch bit is 1
     /// is only weakly pulled up, so it reads low when something outside pulls it low.
     /// </summary>
-    public class Pcf8574 : II2cDevice
+    public class Pcf8574 : II2cDevice, ISuppliedDevice
     {
         private byte _latch = 0xFF;
         private byte _externalInputs = 0xFF;
@@ -44,6 +44,21 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         /// <summary>Raised after every byte written to the port: (previous latch, new latch).</summary>
         public event Action<byte, byte>? PortWritten;
+
+        private bool _supplied = true;
+
+        /// <summary>Whether the module has its supply: without it nothing shows, and what was written to it is gone.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied == value) return;
+                _supplied = value;
+                if (value) Touch();
+                else Reset();
+            }
+        }
 
         public virtual void Reset()
         {

@@ -408,7 +408,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// gain table 1370…230 LSB/Ga, overflow reads −4096. The field is the Earth's field turned
     /// into the module's frame plus a hard-iron offset and ≈2 mGa noise.
     /// </summary>
-    public sealed class Hmc5883l : II2cDevice
+    public sealed class Hmc5883l : II2cDevice, Firmware.ISuppliedDevice
     {
         private static readonly int[] LsbPerGauss = { 1370, 1090, 820, 660, 440, 390, 330, 230 };
         private readonly byte[] _regs = new byte[13];
@@ -437,6 +437,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public string? HardIron { get; set; }
 
         public bool Powered { get; set; } = true;
+
+        private bool _supplied = true;
+
+        /// <summary>Without its supply the chip forgets its registers.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) Reset();
+                _supplied = value;
+            }
+        }
 
         public void Reset()
         {

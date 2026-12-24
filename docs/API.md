@@ -552,6 +552,7 @@ Extending (C#): other modules register part sensors with
 | `actuator.release` | `name?` (all when omitted) | `true` — back to the circuit/firmware |
 | `pin.write` | `board?` (object id/name/refdes; optional with one board), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin state |
 | `pin.read` | `board?`, `pin` | `voltage`, `level`, `mode`, `current`, `pwm_frequency`, `pwm_duty`, `overridden` |
+| `display.read` | `display?` (object id, name or designator), `rows`=false | `displays` [{`ref`, `name`, `kind` (`graphic` or `character`), `width`, `height` in dots, `powered`, `light` (contrast or backlight, 0–1), `lit` (dots on), `version` (changes with the picture), `text` (a character display's lines), `rows` (the dots, a string of `#` and `.` a row)}] — a display that loses its supply is dark and forgets what was written to it |
 | `drive.differential` | `v` m/s, `w` rad/s (+ = left), `left?`/`right?` motor ids, `base?`, `wheel_radius?`, `track?`, `mode`: `speed` (default) / `voltage`, `max_torque?`, `supply?`; vehicle: `max_speed`=0.6 | wheels used (motor, side, wheel speed / duty); `warnings?`: what was given and this kind of model has no use for (a vehicle's `wheel_radius` or `supply`, a world's `max_speed`) |
 | `drive.stop` | – | releases everything |
 

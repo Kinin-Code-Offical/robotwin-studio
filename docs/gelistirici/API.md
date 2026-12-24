@@ -479,6 +479,7 @@ Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.Registe
 | `actuator.release` | `name?` (yoksa hepsi) | `true`; denetim devreye/yazılıma geri döner |
 | `pin.write` | `board?` (nesne kimliği/adı/refdes; tek kart varsa gerekmez), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin durumu |
 | `pin.read` | `board?`, `pin` | `voltage`, `level`, `mode`, `current`, `pwm_frequency`, `pwm_duty`, `overridden` |
+| `display.read` | `display?` (nesne kimliği, adı ya da refdes), `rows`=false | `displays` [{`ref`, `name`, `kind` (`graphic` ya da `character`), nokta olarak `width`, `height`, `powered`, `light` (karşıtlık ya da arka ışık, 0–1), `lit` (yanan nokta), `version` (resimle değişir), `text` (karakter ekranının satırları), `rows` (noktalar, satır başına `#` ve `.` dizisi)}]; beslemesi kesilen ekran kararır ve yazılanları unutur |
 | `drive.differential` | `v` m/s, `w` rad/s (+ = sola), `left?`/`right?` motor kimlikleri, `base?`, `wheel_radius?`, `track?`, `mode`: `speed` (varsayılan) / `voltage`, `max_torque?`, `supply?`; araç: `max_speed`=0,6 | kullanılan tekerlekler (motor, taraf, tekerlek hızı / görev oranı); `warnings?`: verilip de bu modelde kullanılmayanlar (araçta `wheel_radius` ya da `supply`, dünyada `max_speed`) |
 | `drive.stop` | – | her şeyi bırakır |
 

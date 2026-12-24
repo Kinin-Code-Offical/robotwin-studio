@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// the chip sleeps (PWR_MGMT_1 = 0x40) and the output registers hold their last value.
     /// FIFO, DMP, auxiliary I²C master, self-test and the INT pin are not modelled.
     /// </summary>
-    public sealed class Mpu6050 : II2cDevice
+    public sealed class Mpu6050 : II2cDevice, ISuppliedDevice
     {
         public const double StandardGravity = 9.80665;
 
@@ -87,6 +87,19 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             _expectPointer = false;
             _random = new Random(NoiseSeed);
             Version++;
+        }
+
+        private bool _supplied = true;
+
+        /// <summary>Without its supply the chip forgets its registers.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) Reset();
+                _supplied = value;
+            }
         }
 
         // ================================================================ II2cDevice

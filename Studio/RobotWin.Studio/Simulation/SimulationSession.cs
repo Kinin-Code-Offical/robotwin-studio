@@ -578,6 +578,7 @@ namespace RobotWin.Studio.Simulation
                     }
 
                     Simulator.Step(dt);
+                    _supplies.Look();
                     if (Simulator.Time - _lastStressSample >= 2e-3 || Simulator.Time < _lastStressSample)
                     {
                         Stress.Sample(Simulator.Circuit, Simulator.Time, AmbientC);
@@ -1049,6 +1050,7 @@ namespace RobotWin.Studio.Simulation
             _serial.Clear();
             SerialTotal = 0;
             _i2c.Clear();
+            _supplies.Clear();
             if (Compiled == null || Simulator == null) return;
             foreach (var part in _workspace.Schematic.Parts)
             {
@@ -1108,6 +1110,7 @@ namespace RobotWin.Studio.Simulation
         }
 
         private readonly Dictionary<string, II2cDevice> _i2c = new Dictionary<string, II2cDevice>(StringComparer.OrdinalIgnoreCase);
+        private readonly SupplyWatch _supplies = new SupplyWatch();
 
         /// <summary>Protocol models of I²C modules on a running board's bus (by module RefDes).</summary>
         public IReadOnlyDictionary<string, II2cDevice> I2cDevices => _i2c;
@@ -1163,9 +1166,11 @@ namespace RobotWin.Studio.Simulation
         private void AttachSpi(SpiBus bus, SchematicPart board, Func<int, string?> gpioPin)
         {
             if (Compiled is not { } c) return;
-            bus.Slaves.AddRange(RobotTwin.CoreSim.Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(board.RefDes, pin) : -1, n => new HashSet<int> { n },
+            var slaves = RobotTwin.CoreSim.Firmware.SpiWiring.Attach(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(board.RefDes, pin) : -1, n => new HashSet<int> { n },
                 r => (c.PinNode(r, "VDD") > 0 ? PinVoltage(r, "VDD") - PinVoltage(r, "DGND") : PinVoltage(r, "VCC") - PinVoltage(r, "GND")) > 2.5,
-                SensorContext(), m => AddLog(new SimLogEntry(0, board.RefDes, m, AnalogEventKind.StateChange)), gpioPin));
+                SensorContext(), m => AddLog(new SimLogEntry(0, board.RefDes, m, AnalogEventKind.StateChange)), gpioPin);
+            bus.Slaves.AddRange(slaves);
+            foreach (var slave in slaves) _supplies.Add(slave.Device, slave.Powered);
         }
 
         /// <summary>[neopixel] The WS2812B strips whose DIN one of an ESP32's GPIOs drives: its frames reach them.</summary>
@@ -1255,7 +1260,9 @@ namespace RobotWin.Studio.Simulation
 
                 if (device == null) continue;
                 string r = part.RefDes;
-                bus.Devices.Add(new GatedI2cDevice(device, () => PinVoltage(r, "VCC") - PinVoltage(r, "GND") > 2.7));
+                bool Powered() => PinVoltage(r, "VCC") - PinVoltage(r, "GND") > 2.7;
+                bus.Devices.Add(new GatedI2cDevice(device, Powered));
+                _supplies.Add(device, Powered);
                 _i2c[r] = device;
                 AddLog(new SimLogEntry(0, r, $"I²C veri yoluna bağlandı ({board.RefDes}, adres 0x{device.Address:X2})", AnalogEventKind.StateChange));
             }
