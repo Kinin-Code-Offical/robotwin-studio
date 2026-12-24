@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 w.Joints.Add(new WorldJoint
                 {
-                    Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = part.Id, ObjectB = plate.Id, Fastening = "screws",
+                    Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = part.Id, ObjectB = plate.Id,
                     AnchorX = part.Pose.X, AnchorY = part.Pose.Y, AnchorZ = part.Pose.Z
                 });
             }

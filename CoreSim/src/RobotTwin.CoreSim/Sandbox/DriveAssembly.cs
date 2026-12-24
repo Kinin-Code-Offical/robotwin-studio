@@ -387,7 +387,6 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Id = world.NextId("J"), Kind = kind, ObjectA = child.Id, ObjectB = parent.Id, PortB = port,
                 AnchorX = anchor.X, AnchorY = anchor.Y, AnchorZ = anchor.Z, AxisX = axis.X, AxisY = axis.Y, AxisZ = axis.Z,
-                Fastening = kind == WorldJointKind.Fixed ? "screws" : string.Empty,
                 Bearing = bearing, BearingBore = bore > 0 ? bore * 1000 : 0
             });
             report.Joints++;

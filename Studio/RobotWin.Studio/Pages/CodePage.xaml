@@ -90,7 +90,7 @@
                     <ed:CodeEditor x:Name="Editor"/>
                     <Border x:Name="NoBoard" Background="{DynamicResource B.Scrim}" Visibility="Collapsed">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
-                            <TextBlock Text="Kod açık değil" Style="{StaticResource Text.Subtitle}"/>
+                            <TextBlock Text="Kod açık değil" Style="{StaticResource Text.Subtitle}" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Yeni kod klasörü" Click="OnNewFolder"/>
                                 <Button Content="Klasör aç…" Margin="8,0,0,0" Click="OnOpenFolder"/>

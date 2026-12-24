@@ -594,6 +594,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 anchor = child.Body.Position;
             }
 
+            // [kopma-torku] the torque that parts a fixed joint is taken where the two meet: about the held part's own middle its
+            // weight would never bend the joint, however far it stood out
+            if (j.Kind == WorldJointKind.Fixed && j.BreakTorque > 0 && parent != null && j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0 && BodyLoads.Meeting(child.Body, parent) is { } meet)
+                anchor = child.Body.ToWorld(meet);
+
             // [flex] a joint on a flexible body holds the piece at its anchor (a mass hung at the tip pulls the tip)
             var childBody = PieceNear(child, anchor);
             if (parent != null && j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var pf) && parent == pf.Body) parent = PieceNear(pf, anchor);

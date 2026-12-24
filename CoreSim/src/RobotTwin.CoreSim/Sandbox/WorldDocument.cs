@@ -704,11 +704,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public List<ExplodeStep>? Explode { get; set; }
 
         /// <summary>
-        /// [couple] Drops the couplings whose joints are gone; an empty list becomes null again. [eklem-api] A joint that followed one of
-        /// them keeps its motor, and is held where that says.
+        /// [couple] Drops what hung on joints that are gone: couplings and loads; an empty list becomes null again. [eklem-api] A joint
+        /// that followed one of them keeps its motor, and is held where that says.
         /// </summary>
         public void PruneCouplings()
         {
+            if (Loads != null && Loads.RemoveAll(l => l.OfJoint && !Joints.Any(j => string.Equals(j.Id, l.Target, StringComparison.OrdinalIgnoreCase))) > 0 && Loads.Count == 0) Loads = null;   // [yuk-cizelgesi] [yuk-eklem]
             foreach (var j in Joints)
                 if (j.MimicOf != null && Joints.All(x => x.Id != j.MimicOf)) (j.MimicOf, j.MimicFactor, j.MimicOffset) = (null, null, 0);
             if (Couplings == null) return;
@@ -1132,12 +1133,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 Ropes.RemoveAll(r => Gone(r.A.ObjectId) || Gone(r.B.ObjectId));
                 foreach (var r in Ropes) r.Wraps.RemoveAll(w => Gone(w.ObjectId));
                 if (Ropes.Count == 0) Ropes = null;
-            }
-            if (Loads != null)
-            {
-                var joints = new HashSet<string>(Joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
-                Loads.RemoveAll(l => l.OfJoint && !joints.Contains(l.Target));   // [yuk-cizelgesi] [yuk-eklem]
-                if (Loads.Count == 0) Loads = null;
             }
 
             WorldMates.Prune(this);

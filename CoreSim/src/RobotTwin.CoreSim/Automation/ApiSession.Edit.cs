@@ -411,7 +411,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "join":
                     return EditJoin(doc, op);
                 case "joint":
-                    return EditJoint(doc, op, _host.Library);
+                    return EditJoint(doc, op);
 
                 case "unjoin":
                 {

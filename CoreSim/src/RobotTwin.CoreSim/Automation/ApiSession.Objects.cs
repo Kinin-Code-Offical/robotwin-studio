@@ -121,9 +121,6 @@ namespace RobotTwin.CoreSim.Automation
         {
             doc.Joints.Remove(joint);
             doc.PruneCouplings();
-            if (doc.Loads == null) return;
-            doc.Loads.RemoveAll(l => l.OfJoint && string.Equals(l.Target, joint.Id, StringComparison.OrdinalIgnoreCase));
-            if (doc.Loads.Count == 0) doc.Loads = null;
         }
     }
 }

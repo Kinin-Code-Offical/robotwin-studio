@@ -1004,13 +1004,7 @@ namespace RobotWin.Studio.Pages
                 {
                     w.EditWorld(tab, () =>
                     {
-                        foreach (var o in gone)
-                        {
-                            world.Objects.Remove(o);
-                            world.Cables.RemoveAll(c => c.A.ObjectId == o.Id || c.B.ObjectId == o.Id);
-                            world.Joints.RemoveAll(j => j.ObjectA == o.Id || j.ObjectB == o.Id);
-                        }
-
+                        world.Remove(gone);   // with what hangs on them: cables, joints, mates, ropes, loads
                         return true;
                     });
                     notes.Add($"{gone.Count} silinen parça kaldırıldı");

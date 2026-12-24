@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        internal static JsonNode EditJoint(WorldDocument doc, JsonObject op, PartLibrary library)
+        internal static JsonNode EditJoint(WorldDocument doc, JsonObject op)
         {
             var j = JointNamed(doc, J.ReqStr(op, "joint"), "joint");
             if (op.ContainsKey("name")) j.Name = J.Str(op, "name") is { Length: > 0 } name ? name : null;
@@ -90,7 +90,6 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             JointSettings.Take(doc, j, op, (key, param) => JointNamed(doc, key, param), Warn);
-            if (J.Has(op, "break_torque")) TakeTorqueWhereTheyMeet(doc, j, library);
             return j.Id;
         }
 
@@ -98,15 +97,6 @@ namespace RobotTwin.CoreSim.Automation
         {
             var g = geometry.GeometryOf(o);
             return g.Max.X > g.Min.X ? (g.Min, g.Max) : (new Vec3(-0.01, -0.01, 0), new Vec3(0.01, 0.01, 0.02));
-        }
-
-        /// <summary>A fixed joint without a point of its own: its break torque is taken where the two parts meet, not about the held part's middle.</summary>
-        private static void TakeTorqueWhereTheyMeet(WorldDocument doc, WorldJoint j, PartLibrary library)
-        {
-            if (j.Kind != WorldJointKind.Fixed || !(j.BreakTorque > 0) || j.AnchorX != 0 || j.AnchorY != 0 || j.AnchorZ != 0) return;
-            if (doc.Find(j.ObjectA) is not { } child || j.ObjectB == null || doc.Find(j.ObjectB) is not { } parent) return;
-            var geometry = new ApproximateGeometry(doc, library);
-            j.Anchor = JointFrames.Meeting(child, parent, BoundsOf(child, geometry), BoundsOf(parent, geometry));
         }
 
         private static void Warn(string what) => (_warnings ??= new List<string>()).Add(what);
@@ -157,7 +147,6 @@ namespace RobotTwin.CoreSim.Automation
 
             joint.Id = doc.NextId("J");
             JointSettings.Take(doc, joint, op, (key, param) => JointNamed(doc, key, param), Warn);
-            TakeTorqueWhereTheyMeet(doc, joint, _host.Library);
             if (kind != WorldJointKind.Fixed)
             {
                 doc.Joints.RemoveAll(j => j.ObjectA == a.Id && j.ObjectB == b.Id && j.Kind != WorldJointKind.Fixed);   // one moving joint between the two

@@ -35,27 +35,6 @@ namespace RobotTwin.CoreSim.Sandbox
             return (axis, (e1 - centreP).Length <= (e2 - centreP).Length ? e1 : e2);
         }
 
-        /// <summary>
-        /// [eklem-api] Where two parts meet (world, m): the middle of what their boxes share, or of the gap between them. A fixed
-        /// joint's break torque is taken about it: about the held part's own middle its weight would never bend the joint.
-        /// </summary>
-        public static Vec3 Meeting(WorldObject child, WorldObject parent, (Vec3 Min, Vec3 Max) childBounds, (Vec3 Min, Vec3 Max) parentBounds)
-        {
-            var (a, b) = (World(child, childBounds), World(parent, parentBounds));
-            double Middle(double min1, double max1, double min2, double max2) => (Math.Max(min1, min2) + Math.Min(max1, max2)) / 2;
-            return new Vec3(Middle(a.Min.X, a.Max.X, b.Min.X, b.Max.X), Middle(a.Min.Y, a.Max.Y, b.Min.Y, b.Max.Y), Middle(a.Min.Z, a.Max.Z, b.Min.Z, b.Max.Z));
-        }
-
-        private static (Vec3 Min, Vec3 Max) World(WorldObject o, (Vec3 Min, Vec3 Max) box)
-        {
-            var q = o.Pose.Orientation;
-            var half = (box.Max - box.Min) * 0.5;
-            Vec3 x = q.Rotate(Vec3.UnitX) * half.X, y = q.Rotate(Vec3.UnitY) * half.Y, z = q.Rotate(Vec3.UnitZ) * half.Z;
-            var reach = new Vec3(Math.Abs(x.X) + Math.Abs(y.X) + Math.Abs(z.X), Math.Abs(x.Y) + Math.Abs(y.Y) + Math.Abs(z.Y), Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z));
-            var middle = o.Pose.Position + q.Rotate((box.Min + box.Max) * 0.5);
-            return (middle - reach, middle + reach);
-        }
-
         /// <summary>A part's own turning axis (its frame): a mate's axis, a round part's axis, or a plate's thin side; null for a block.</summary>
         public static Vec3? OwnAxis(WorldObject o, Vec3 half)
         {

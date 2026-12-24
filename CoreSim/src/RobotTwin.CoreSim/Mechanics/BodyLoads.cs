@@ -166,14 +166,25 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         internal static Vec3 Meeting(SceneBody body, SceneBody other, Vec3 anchor)
         {
-            if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return anchor;
-            var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
-            var b = its.WorldBounds(body.Orientation.InverseRotate(other.Position - body.Position), (body.Orientation.Conjugate * other.Orientation).Normalized());
-            if (a.IsEmpty || b.IsEmpty) return anchor;
-            Vec3 lo = Vec3.Max(a.Min, b.Min), hi = Vec3.Min(a.Max, b.Max), min = Vec3.Min(lo, hi), max = Vec3.Max(lo, hi);   // apart along an axis: the gap between them
-            double room = 0.02 * a.Size.Length;
+            if (!Meet(body, other, out var min, out var max, out double size)) return anchor;
+            double room = 0.02 * size;
             bool there = anchor.X > min.X - room && anchor.Y > min.Y - room && anchor.Z > min.Z - room && anchor.X < max.X + room && anchor.Y < max.Y + room && anchor.Z < max.Z + room;
             return there ? anchor : (min + max) * 0.5;
+        }
+
+        /// <summary>[kopma-torku] The middle of where two parts meet, or of the gap between them (the first's frame); null when one has no shape.</summary>
+        internal static Vec3? Meeting(SceneBody body, SceneBody other) => Meet(body, other, out var min, out var max, out _) ? (min + max) * 0.5 : (Vec3?)null;
+
+        private static bool Meet(SceneBody body, SceneBody other, out Vec3 min, out Vec3 max, out double size)
+        {
+            (min, max, size) = (Vec3.Zero, Vec3.Zero, 0);
+            if (!(body.EffectiveShape is { } own) || !(other.EffectiveShape is { } its)) return false;
+            var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
+            var b = its.WorldBounds(body.Orientation.InverseRotate(other.Position - body.Position), (body.Orientation.Conjugate * other.Orientation).Normalized());
+            if (a.IsEmpty || b.IsEmpty) return false;
+            Vec3 lo = Vec3.Max(a.Min, b.Min), hi = Vec3.Min(a.Max, b.Max);
+            (min, max, size) = (Vec3.Min(lo, hi), Vec3.Max(lo, hi), a.Size.Length);   // apart along an axis: the gap between them
+            return true;
         }
 
         /// <summary>[kabuk-gerilme] How far apart two bodies' boxes are (m, 0: they touch), the middle of where they face each other and how wide that is (the first's frame).</summary>

@@ -280,7 +280,7 @@ namespace RobotTwin.CoreSim.Tests
                     var op = JointSettings.Read(j);
                     foreach (string name in new[] { "id", "kind", "child", "parent", "parent_port" }) op.Remove(name);
                     op["joint"] = j.Id;
-                    ApiSession.EditJoint(doc, op, PartLibrary.Default);
+                    ApiSession.EditJoint(doc, op);
                     Assert.Equal(before, JsonSerializer.Serialize(j));
                     joints++;
                 }

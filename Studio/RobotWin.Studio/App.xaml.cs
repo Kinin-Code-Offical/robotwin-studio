@@ -48,7 +48,7 @@ namespace RobotWin.Studio
                 // [e-ayri-surec] someone else's code runs at low integrity when asked: it cannot write the user's files
                 if (e.Args.Contains("--low") && !RobotTwin.CoreSim.Fmi.SandboxSecurity.LowerSelf()) Console.Error.WriteLine("could not lower the process's integrity");
                 var input = new System.IO.StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
-                var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(false));
+                var output = RobotTwin.CoreSim.Fmi.AnswerStream.Take();   // [fmu-saglam] what the code prints stays out of the answers
                 if (e.Args.Contains("--script-sandbox")) Environment.Exit(RobotTwin.CoreSim.Sdk.Scripting.ScriptSandboxHost.Serve(input, output));   // [e-ayri-surec] a world's C# scripts
                 RobotTwin.CoreSim.Fmi.FmuInstance.Isolate = false;
                 Environment.Exit(RobotTwin.CoreSim.Fmi.FmuSandboxHost.Serve(input, output));

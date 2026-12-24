@@ -1020,6 +1020,7 @@ namespace RobotWin.Studio.Shell
             if (doc.World == null) return false;
             var before = new WorldDocument.Snapshot(doc.World);
             if (!edit()) return false;
+            doc.World.PruneCouplings();   // [couple]
             doc.WorldUndo.Push(before);
             Trim(doc.WorldUndo);
             doc.WorldRedo.Clear();
@@ -1058,6 +1059,7 @@ namespace RobotWin.Studio.Shell
         public void CommitWorldChange(string? status = null)
         {
             if (_active.World == null) return;
+            _active.World.PruneCouplings();   // [couple] whichever way a joint went, its gear, its followers and its loads go with it
             if (_objectsBefore != null) RobotTwin.CoreSim.Sandbox.WorldBuilding.AdoptByDefaultParent(_active.World, _objectsBefore);   // [default-parent]
             _objectsBefore = null;
             RobotTwin.CoreSim.Sandbox.WorldConstraints.Apply(_active.World);   // [constraints] constrained parts follow their sources

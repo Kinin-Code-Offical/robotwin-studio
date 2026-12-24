@@ -54,6 +54,7 @@ namespace RobotWin.Studio.Automation
                 Esp32Builder = BuildEsp32,
                 Rp2040Builder = BuildRp2040,   // [rp2040] a Pico's sketch, built as an RP2040
                 AvrBuilder = BuildAvr,   // [avr-basliksiz] an Uno's or a Nano's sketch that came as source only
+                Scripts = Array.Exists(args, a => a == "--scripts"),   // [davranis-api] the worlds' C# scripts, as in the headless tool
                 Shutdown = () => dispatcher.BeginInvoke(new Action(() => app.Shutdown(0)), DispatcherPriority.Background)
             };
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));

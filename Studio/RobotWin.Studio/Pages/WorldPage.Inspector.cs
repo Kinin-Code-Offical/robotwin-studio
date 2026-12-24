@@ -875,11 +875,7 @@ namespace RobotWin.Studio.Pages
                 var grid = new Shell.ActivatableDock { Margin = new Thickness(0, 0, 0, 4) };
                 var joint = j;
                 var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Bağlantıyı çöz", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
-                del.Click += (_, _) => Edit("Bağlantı çözüldü", () =>
-                {
-                    world.Joints.Remove(joint);
-                    world.PruneCouplings();   // [couple] its gears go with it
-                });
+                del.Click += (_, _) => Edit("Bağlantı çözüldü", () => world.Joints.Remove(joint));
                 DockPanel.SetDock(del, Dock.Right);
                 grid.Children.Add(del);
                 grid.Children.Add(new TextBlock

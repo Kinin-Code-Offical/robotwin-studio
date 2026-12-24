@@ -184,11 +184,7 @@ namespace RobotWin.Studio.Pages
 
             if (link.Kind == "joint" && world.Joints.FirstOrDefault(j => j.Id == link.Id) is { } joint)
             {
-                Edit("Bağlantı çözüldü", () =>
-                {
-                    world.Joints.Remove(joint);
-                    world.PruneCouplings();   // [couple] its gears go with it
-                });
+                Edit("Bağlantı çözüldü", () => world.Joints.Remove(joint));
                 return true;
             }
 
