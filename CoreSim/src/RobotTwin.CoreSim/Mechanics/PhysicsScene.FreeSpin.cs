@@ -112,9 +112,15 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                if (c.TreadCount == 0 || _far[c.SA]) continue;
+                if (_far[c.SA]) continue;
                 ref var st = ref _state[c.SA];
                 if (!(st.DTheta.LengthSquared > 1e-24)) continue;
+                if (c.TreadCount == 0)
+                {
+                    if (c.Runs.LengthSquared > 0 && !(_answers && _touchOf[i] >= 0) && !(_stackCount > 0 && _stackOf[i] >= 0)) TurnRim(ref c, i);
+                    continue;
+                }
+
                 var axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ);
                 var middle = Bodies[c.A].Position - st.X - st.DX;
                 double turn = st.DTheta.Length;
@@ -135,6 +141,46 @@ namespace RobotTwin.CoreSim.Mechanics
                     Weigh(k, false);
                 }
             }
+        }
+
+        /// <summary>
+        /// [yuvarlanan-para] A tilted disc touches with the lowest place of its rim, which runs on along the rim as its axle leans round: over the substep the floor holds the one it had
+        /// halfway. Held at the one it began with, a coin wobbling flat at 150 rad/s was braked with six times what rolling takes, at 0.5 ms, and hopped 0.4 mm.
+        /// </summary>
+        private void TurnRim(ref Contact c, int i)
+        {
+            ref var st = ref _state[c.SA];
+            double turn = st.DTheta.Length;
+            Vec3 axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ), was = Quat.FromAxisAngle(st.DTheta / turn, -turn).Rotate(axis);
+            c.Runs = Vec3.Zero;
+            double radius = _shapes[c.A]!.Radius, half = _shapes[c.A]!.HalfHeight;
+            if (LowOf(was, c.N, radius, half) is not { } from || LowOf(axis, c.N, radius, half) is not { } to || LowOf((was + axis).Normalized(), c.N, radius, half) is not { } halfway
+                || (to - from).LengthSquared > radius * radius) return;
+            c.Left += (to - from - st.DTheta.Cross(from)).Dot(c.N);
+            var moved = halfway - from;
+            c.RA += moved;
+            c.RB += moved;
+            Weigh(i, false);
+        }
+
+        /// <summary>Where, from its middle, a disc is lowest as its axle lies (null: flat).</summary>
+        private static Vec3? LowOf(Vec3 axle, Vec3 n, double radius, double half)
+        {
+            double up = axle.Dot(n);
+            var low = axle * up - n;
+            double level = low.Length;
+            return level > 1e-6 ? low * (radius / level) - axle * (up > 0 ? half : -half) : (Vec3?)null;
+        }
+
+        /// <summary>
+        /// And how far it gets by halfway through the substep, as it turns now. What holds it is given where the substep begins, and it is that halfway place which is not to slip: so what the
+        /// floor gives does no work, half of it before and half after. Held where it began, a steel coin gained 2 % of its energy in 0.2 s; given and held halfway, 1 %.
+        /// </summary>
+        private Vec3 RunsBy(in Contact c, double radius, double half, double h)
+        {
+            Vec3 axle = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ), turn = _state[c.SA].W * (0.5 * h);
+            return LowOf(axle, c.N, radius, half) is { } from && LowOf((axle + turn.Cross(axle)).Normalized(), c.N, radius, half) is { } halfway
+                && (halfway - from).LengthSquared < 0.25 * radius * radius ? halfway - from : Vec3.Zero;
         }
 
         /// <summary>

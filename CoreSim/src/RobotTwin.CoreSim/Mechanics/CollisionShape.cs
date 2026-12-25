@@ -864,6 +864,19 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
+        /// [yuvarlanan-para] Which of <see cref="CylinderCandidates"/>'s rim samples lies beside the lowest rim point (<paramref name="lowest"/>), and says over again what that says: -1 for none.
+        /// They turn with the body: on a coin rolling on its rim one after the other came down past the place it stands on, at 30 mm/s, was taken for a blow, and the coin hopped.
+        /// Standing on its end all of them hold it, and which way it leans is chance.
+        /// </summary>
+        internal int BesideLowest(Vec3 dir, out int lowest)
+        {
+            lowest = dir.Z > 0 ? 0 : 1;
+            double len = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y), dl = dir.Length;
+            if (!(Math.Abs(dir.Z) > 0.2 * dl) || !(len * Radius > 5e-6 * dl)) return -1;
+            return 3 + ((int)Math.Round(Math.Atan2(dir.Y, dir.X) * 3 / Math.PI) + 6) % 6;
+        }
+
+        /// <summary>
         /// [tel-ucuz] <see cref="SignedDistance"/> of an open surface (<see cref="TwoSided"/>), asked of the triangles kept near the
         /// place alone.
         /// </summary>

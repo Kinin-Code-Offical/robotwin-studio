@@ -144,7 +144,8 @@ namespace RobotTwin.CoreSim.Mechanics
             t.DropBehind();
             if (t.Count == 1)
             {
-                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius, h);
+                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius * RollsBy(a, b, t.N0), h);
+                nw.Contacts[nw.Count - 1].Runs = RunsBy(in nw.Contacts[nw.Count - 1], radius, halfWidth, h);
                 return;
             }
 
@@ -178,14 +179,48 @@ namespace RobotTwin.CoreSim.Mechanics
             ref var c = ref nw.Contacts[nw.Count - 1];
             c.TreadFirst = first;
             c.TreadCount = count;
-            // The patch also resists turning on the spot (scrub): a line of uniform pressure across the tread, μ·N·w/4.
+            // The patch also resists turning on the spot (scrub): a line of uniform pressure across a level tread, μ·N·w/4.
             var sa = _state[c.SA];
             var invI = sa.InvI;
             if (c.SB >= 0) invI = invI + _state[c.SB].InvI;
             double k = c.N.Dot(invI * c.N);
             c.MassS = k > 0 ? 1 / k : 0;
-            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? halfWidth / 2 : 0;   // (a roller touches at one place)
+            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? ScrubArm(first, c.N, halfWidth, h) : 0;   // (a roller touches at one place)
             if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.In(_h).Ps;
+        }
+
+        /// <summary>
+        /// [egik-tekerlek] How far from its middle the patch of a tread rubs as it turns on the spot. It presses as deep as its load does what the two are made of (a steel coin 70 nm,
+        /// a tyre 0.2 mm), and what a tilt lifts one side by, that much less there: across its whole width while level (w/4), a triangle at its lower edge when tilted
+        /// further. A coin rolling 15° to 30° off upright had the couple of one flat on the floor: it lost energy six times as fast as on a slab, and rolled another way.
+        /// </summary>
+        private double ScrubArm(int first, Vec3 n, double halfWidth, double h)
+        {
+            var nw = Narrow;
+            double load = 0;
+            for (int i = first; i < nw.Count; i++) load += nw.Contacts[i].Pn;
+            ref var c = ref nw.Contacts[first];
+            double lift = 2 * halfWidth * Math.Abs(Bodies[c.A].Orientation.Rotate(Vec3.UnitZ).Dot(n)), deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
+            if (lift > deep) return 2 * halfWidth * (16.0 / 81) * deep / lift;
+            double less = lift > 0 ? lift / deep : 0, whole = 1 - less / 2, middle = (0.5 - less / 3) / whole;
+            return 2 * halfWidth * middle * middle * (1 - less * middle / 3) / whole;
+        }
+
+        /// <summary>
+        /// [devrilme-direnci] How much of a cylinder's turning on its rim is rolling: about its axle, where the rim runs along what it stands on. Tipping over the corner takes
+        /// it nowhere along the rim, and rolling resistance held that back too: a can fell 1 to 2 % slower than the closed form.
+        /// </summary>
+        private double RollsBy(int a, int b, Vec3 n)
+        {
+            var axle = Bodies[a].Orientation.Rotate(Vec3.UnitZ);
+            axle -= n * axle.Dot(n);
+            double level = axle.Length;
+            if (level < 1e-9) return 1;
+            var turn = _state[SolverIndex(a)].W - (b >= 0 && SolverIndex(b) is var o && o >= 0 ? _state[o].W : Vec3.Zero);
+            turn -= n * turn.Dot(n);
+            double rolls = turn.Dot(axle) / level;
+            const double Still = 1e-3;   // rad/s: at rest it is held from rolling as it was
+            return Math.Sqrt((rolls * rolls + Still * Still) / (turn.LengthSquared + Still * Still));
         }
 
         /// <summary>A tread's friction contact: its own normal load and its points'.</summary>

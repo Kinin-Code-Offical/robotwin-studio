@@ -610,6 +610,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int A, B, SA, SB;
             public Vec3 RA, RB, N, T1, T2;
             public Vec3 In;   // [yuz-surtunme] from its point to where its friction acts (0: at the point)
+            public Vec3 Runs;   // [yuvarlanan-para] how far along its rim a tilted disc's lowest place gets by the middle of the substep
             public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Left;   // [kalan-aralik] how far apart they are at its point after the positions
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
@@ -1789,11 +1790,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     int k = shape.CylinderCandidates(dirLocal, nw.Candidates);
                     bool support = Math.Sqrt(dirLocal.X * dirLocal.X + dirLocal.Y * dirLocal.Y) > 1e-6 * dirLocal.Length;
                     var tread = new TreadPoints();
+                    int beside = shape.BesideLowest(dirLocal, out int lowest);
+                    var under = Vec3.Zero;   // the lowest one's normal, once it is there
                     for (int i = 0; i < k; i++)
                     {
                         var p = x + q.Rotate(nw.Candidates[i]);
                         double sep = TerrainSeparation(p, out var n);
-                        if (sep >= margin) continue;
+                        if (sep >= margin || i == beside && n.Dot(under) > 0.999) continue;
+                        if (i == lowest) under = n;
                         var props = GroundProperties(body.MaterialIndex, p.X, p.Y);
                         if (support && i < CollisionShape.TreadPoints) tread.Add(p, n, sep, i, props);   // [phys] the tread shares one patch
                         else AddContact(a, -1, p, n, sep, i, props, 0, h);
@@ -2572,6 +2576,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 int nc = si.CylinderCandidates(dl, nw.Candidates);
                 bool support = Math.Sqrt(dl.X * dl.X + dl.Y * dl.Y) > 1e-6;
                 var tread = new TreadPoints();
+                int besideLowest = si.BesideLowest(dl, out int lowest);
+                var under = Vec3.Zero;   // the lowest one's normal, once it is there
                 for (int c = 0; c < nc; c++)
                 {
                     var p = xi + qi.Rotate(nw.Candidates[c]);
@@ -2585,6 +2591,8 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (z == 0 ? Math.Abs(up) > 0.2 : up * Math.Sign(z) < -0.2) continue;
                     }
 
+                    if (c == besideLowest && n.Dot(under) > 0.999) continue;
+                    if (c == lowest) under = n;
                     if (support && c < CollisionShape.TreadPoints)
                     {
                         tread.Add(p, flip ? -n : n, d, featureBase + c, props);   // [phys] the tread shares one patch
@@ -2781,7 +2789,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             SetupSpin(ref c, sa.InvI, invIB, props, rollRadius); // [phys]
             if (c.Drag > 0) c.SpinR = 0;
-            c.In = Vec3.Zero;
+            c.In = c.Runs = Vec3.Zero;
             c.Nearer = 0;
             c.TreadFirst = 0;
             c.TreadCount = 0;
@@ -3080,6 +3088,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else if (c.Mu > 0)
                 {
                     var dv = FrictionVelocity(in c);
+                    if (c.Runs.LengthSquared > 0) dv += (_state[c.SA].W - (c.B >= 0 ? _state[c.SB].W : Vec3.Zero)).Cross(c.Runs);
                     double l1 = c.Pt1 - c.MassT1 * dv.Dot(c.T1);
                     double l2 = c.Pt2 - c.MassT2 * dv.Dot(c.T2);
                     double max = c.Mu * (c.TreadCount > 0 ? TreadLoad(in c) : c.Pn), len = Math.Sqrt(l1 * l1 + l2 * l2);
