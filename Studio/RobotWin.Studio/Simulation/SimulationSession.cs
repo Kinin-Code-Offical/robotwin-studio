@@ -187,6 +187,24 @@ namespace RobotWin.Studio.Simulation
 
         public bool IsActive => State != SimState.Stopped;
 
+        /// <summary>
+        /// [devre-hizli] Fast mode (RunnerOptions.Fast, sim.mode): the boards' code runs in slices ten times as long, the circuit stepped less
+        /// often meanwhile; each input change still reaches the program at its own cycle, one slice later. From the next slice on.
+        /// </summary>
+        public bool Fast
+        {
+            get => _fast;
+            set
+            {
+                if (_fast == value) return;
+                using var gate = SimThread.Hold();   // [menu-kilit]
+                _fast = value;
+                if (_run != null) _run.Fast = value;
+            }
+        }
+
+        private bool _fast;
+
         /// <summary>Simulated seconds per wall-clock second.</summary>
         public double Speed
         {

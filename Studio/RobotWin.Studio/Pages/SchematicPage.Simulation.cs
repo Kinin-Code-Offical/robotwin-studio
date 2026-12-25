@@ -90,6 +90,27 @@ namespace RobotWin.Studio.Pages
 
         private void OnStop(object sender, RoutedEventArgs e) => W.Simulation.Stop();
 
+        /// <summary>[devre-hizli] The run button's arrow, as the World page has it (WorldPage.OnRunMore): the run's other ways.</summary>
+        private void OnRunMore(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = RunMore, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            MenuItem Item(string header, string keys, RoutedEventHandler act)
+            {
+                var m = new MenuItem { Header = header, InputGestureText = keys };
+                m.Click += act;
+                return m;
+            }
+
+            menu.Items.Add(Item(W.Simulation.State == SimState.Running ? "Duraklat" : "Çalıştır", "F5", OnRun));
+            menu.Items.Add(Item("1 ms ilerlet", "", OnStep));
+            var fast = new MenuItem { Header = "Hızlı çalışma", IsCheckable = true, IsChecked = W.Simulation.Fast };
+            fast.Click += (_, _) => W.Simulation.Fast = fast.IsChecked;
+            menu.Items.Add(fast);
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Durdur", "Shift+F5", OnStop));
+            menu.IsOpen = true;
+        }
+
         /// <summary>[palette] The multimeter's leads, red then black, onto the pins clicked.</summary>
         internal void PlaceLeads()
         {

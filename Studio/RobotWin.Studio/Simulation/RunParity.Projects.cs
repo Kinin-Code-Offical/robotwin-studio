@@ -17,11 +17,12 @@ namespace RobotWin.Studio.Simulation
         /// <summary>The longest a project is run (s): its boards have started and its loops have gone round many times by then.</summary>
         private const double ProjectSeconds = 2;
 
-        private static SortedDictionary<string, long> ProjectPage(Schematic circuit, double seconds, out List<string> said)
+        private static SortedDictionary<string, long> ProjectPage(Schematic circuit, double seconds, bool fast, out List<string> said)
         {
             var workspace = new Workspace();
             workspace.Load(circuit, null);
             var session = workspace.Simulation;
+            session.Fast = fast;
             using (SimThread.Hold())   // the simulation thread takes no turn of its own before the pause
             {
                 if (!session.Start()) throw new InvalidOperationException(session.StatusText);
@@ -50,13 +51,13 @@ namespace RobotWin.Studio.Simulation
             }
         }
 
-        private static SortedDictionary<string, long> ProjectRunner(Schematic circuit, double seconds, out List<string> told)
+        private static SortedDictionary<string, long> ProjectRunner(Schematic circuit, double seconds, bool fast, out List<string> told)
         {
             var settings = AppSettings.Current;
             var options = new RunnerOptions
             {
                 Library = PartLibrary.Default, Esp32Builder = Automation.StudioApiHost.BuildEsp32, Rp2040Builder = Automation.StudioApiHost.BuildRp2040, AvrBuilder = Automation.StudioApiHost.BuildAvr,
-                FirmwareFile = SimulationSession.ResolveFirmwarePath, MaxStep = settings.MaxStep, RelTol = settings.RelTol, EnableDamage = settings.EnableDamage, StartAtRest = settings.StartAtRest, AmbientC = settings.AmbientTempC
+                FirmwareFile = SimulationSession.ResolveFirmwarePath, MaxStep = settings.MaxStep, RelTol = settings.RelTol, EnableDamage = settings.EnableDamage, StartAtRest = settings.StartAtRest, AmbientC = settings.AmbientTempC, Fast = fast
             };
             using SimRunner run = circuit.Assembly is { Kind: not VehicleKind.None } ? new VehicleRunner(circuit, null, options) : new CircuitRunner(circuit, null, options, settings.AmbientTempC);
             var printed = new System.Text.StringBuilder();

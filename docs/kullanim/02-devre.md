@@ -115,6 +115,7 @@ Sayfa açıkken sol üstte bir yol çubuğu belirir: **◀ Geri**, **▲ Üst sa
    - Bir parçayı seçin: Özellikler panelinin en üstünde **Canlı değerler** çıkar: pinlerinin gerilimi, içinden geçen akım (MOSFET'te VGS, ID ve güç kaybı; servoda hedef ve gerçek açı, akım ve akımdan tork) ve her sınırı (gerilim, akım, güç, sıcaklık) değeri ve sınırıyla; altındaki çubuk sınıra ne kadar yakın olduğunu gösterir (yeşil rahat, sarı yakın, kırmızı aşılmış). Saniyede birkaç kez yenilenir.
 3. **F5** tekrar basılınca duraklatır, **Shift+F5** durdurur. **1 ms ilerlet** düğmesi tek adım ilerletir.
 4. Hız seçimi: **0.01×**, **0.1×**, **Gerçek zaman**, **5×**, **20×**.
+5. Çalıştır düğmesinin okunda **Hızlı çalışma**: kartların kodu on kat uzun dilimlerle koşar, devre bu sırada daha seyrek adımlanır. Kod her çevrimi yine çalıştırır; giriş değişimini kendi çevriminde, bir dilim sonra görür.
 
 Durum çubuğunda simülasyon zamanı görünür. Bilgisayar gerçek zamana yetişemezse "gerçek zamanın %…'i" yazar.
 

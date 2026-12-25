@@ -58,7 +58,6 @@
                         <StackPanel x:Name="EditorExtras" Orientation="Horizontal">
                         <Border Width="1" Height="16" Background="{DynamicResource B.Border}" Margin="8,0"/>
                         <Button Style="{StaticResource Btn.Icon}" ToolTip="Elektriksel kural denetimi (ERC)" Click="OnErc"><t:Icon Data="{StaticResource I.Drc}" Size="16"/></Button>
-                        <Button Style="{StaticResource Btn.Icon}" ToolTip="Bul / değiştir  (Ctrl+F · Ctrl+H)" Click="OnFind"><t:Icon Data="{StaticResource I.Search}" Size="16"/></Button>
                         </StackPanel>
                         <Button x:Name="MoreButton" Style="{StaticResource Btn.Icon}" ToolTip="Diğer işlemler" Click="OnMore"><t:Icon Data="{StaticResource I.More}" Size="16"/></Button>
                     </StackPanel>
@@ -72,6 +71,7 @@
                             <TextBlock x:Name="RunText" Text="Simüle et" Visibility="Collapsed" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource B.OnPrimary}"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="RunMore" Style="{StaticResource Btn.Icon}" Width="18" Margin="1,0,0,0" ToolTip="Çalıştırma seçenekleri" Click="OnRunMore"><t:Icon Data="{StaticResource I.ChevronDown}" Size="11"/></Button>
                     <Button Style="{StaticResource Btn.Icon}" ToolTip="1 ms ilerlet" Click="OnStep" Margin="6,0,0,0"><t:Icon Data="{StaticResource I.Step}" Size="14"/></Button>
                     <Button x:Name="StopButton" Style="{StaticResource Btn.Icon}" ToolTip="Durdur  (Shift+F5)" Click="OnStop"><t:Icon Data="{StaticResource I.Stop}" Size="14"/></Button>
                     <ComboBox x:Name="SpeedBox" Width="76" Margin="6,0,0,0" SelectionChanged="OnSpeedChanged" ToolTip="Simülasyon hızı">

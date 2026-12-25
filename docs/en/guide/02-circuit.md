@@ -115,6 +115,7 @@ With a sheet open, a path bar appears at the top left: **◀ Back**, **▲ Up** 
    - Select a part: **Live values** appear at the top of the Properties panel: its pins' voltages, the current through it (a MOSFET's VGS, ID and power loss; a servo's target and actual angle, current and its torque from the current) and every rating it is held to (voltage, current, power, temperature) with its value and limit; the bar under each shows how close it is (green comfortable, amber near, red over). It refreshes a few times a second.
 3. **F5** again pauses, **Shift+F5** stops. **Step 1 ms** advances one step.
 4. Speed: **0.01×**, **0.1×**, **Real time**, **5×**, **20×**.
+5. The run button's arrow has **Fast run**: the boards' code runs in slices ten times as long, and the circuit is stepped less often meanwhile. The code still runs every cycle and sees each input change at its own cycle, one slice later.
 
 The status bar shows simulation time. If the PC cannot keep up with real time it shows "…% of real time".
 

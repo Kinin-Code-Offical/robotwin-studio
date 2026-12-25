@@ -19,9 +19,9 @@ namespace RobotTwin.CoreSim.Tests
         public ApiSnapshotTests(ITestOutputHelper output) => _out = output;
 
         /// <summary>A session that finds the built-in firmware (the servo arm's sketch runs, as in the app and the headless tool).</summary>
-        internal static ApiSession WithFirmware()
+        internal static ApiSession WithFirmware(System.Func<string, string?>? esp32 = null, System.Func<string, string?>? pico = null)
         {
-            var host = new ApiHostOptions();
+            var host = new ApiHostOptions { Esp32Builder = esp32, Rp2040Builder = pico };
             for (var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             {
                 string candidate = System.IO.Path.Combine(dir.FullName, "Studio", "RobotWin.Studio", "Firmware");

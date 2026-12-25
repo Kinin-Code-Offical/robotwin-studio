@@ -173,6 +173,7 @@ namespace RobotWin.Studio.Simulation
                 var o = RunBuilds.Options(_workspace.Library, AddLog, () => Time);
                 o.StartAtRest = AppSettings.Current.StartAtRest;
                 o.AmbientC = AmbientC;
+                o.Fast = _fast;
                 o.Instruments = AttachInstruments;
                 return o;
             }

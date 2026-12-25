@@ -84,8 +84,11 @@ namespace RobotTwin.CoreSim.Automation
     {
         public const string ApiVersion = "1.0";
 
-        /// <summary>[api-sablon] The names world.load takes as "example": the built-in vehicles, then every world the core builds by the app's template names.</summary>
-        public static IReadOnlyList<string> Examples { get; } = new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Concat(WorldCatalog.Names).Distinct().ToArray();
+        /// <summary>
+        /// [api-sablon] The names world.load takes as "example": the built-in vehicles, then every world the core builds by the app's template
+        /// names, then the ready circuits ([hazir-devre-api]).
+        /// </summary>
+        public static IReadOnlyList<string> Examples { get; } = new[] { "line-follower", "obstacle-avoider", "quadcopter" }.Concat(WorldCatalog.Names).Concat(CircuitExamples.Names).Distinct().ToArray();
 
         private readonly ApiHostOptions _host;
         private readonly Dictionary<string, (Func<JsonObject?, JsonNode?> Run, string Help)> _methods =
@@ -1091,9 +1094,15 @@ namespace RobotTwin.CoreSim.Automation
                 // [api-sablon] the built-in vehicles first (their names came first), then every world the core builds by
                 // the app's template names (Sandbox/WorldCatalog)
                 // a name both carry ("line-follower") is the vehicle; "world": true opens the app's world of that name
-                if (!J.Bool(p, "world", false) && VehicleRunner.Template(example, options.Library) is { } sch)
+                // [hazir-devre-api] and "esp32-neopixel", a world and a circuit, is the world; "world": false opens the circuit
+                bool? asWorld = J.Get(p, "world") is { } ? J.Bool(p, "world", false) : (bool?)null;
+                if (asWorld != true && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
                     runner = VehicleRun(sch, null, options, p);
+                }
+                else if (asWorld != true && (asWorld == false || !WorldCatalog.Names.Contains(example, StringComparer.OrdinalIgnoreCase)) && CircuitExamples.Build(example, options.Library) is { } circuit)
+                {
+                    runner = new CircuitRunner(circuit, null, options, J.Celsius(p, "ambient", 25));
                 }
                 else
                 {
@@ -1101,7 +1110,7 @@ namespace RobotTwin.CoreSim.Automation
                         ?? throw ApiException.BadParam("example", WorldCatalog.AppOnly.Contains(example, StringComparer.OrdinalIgnoreCase)
                             ? "'" + example + "' is built only in the app for now; one of " + string.Join(" | ", Examples)
                             : J.Bool(p, "world", false) && Examples.Contains(example, StringComparer.OrdinalIgnoreCase)
-                                ? "'" + example + "' is a vehicle, not a world: leave 'world' out, or one of " + string.Join(" | ", WorldCatalog.Names)
+                                ? "'" + example + "' is a " + (CircuitExamples.Names.Contains(example, StringComparer.OrdinalIgnoreCase) ? "circuit" : "vehicle") + ", not a world: leave 'world' out, or one of " + string.Join(" | ", WorldCatalog.Names)
                                 : "one of " + string.Join(" | ", J.Bool(p, "world", false) ? WorldCatalog.Names : Examples));
                     ApplyEnvironment(world, p);
                     runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));

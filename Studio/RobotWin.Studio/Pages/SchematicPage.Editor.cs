@@ -152,7 +152,6 @@ namespace RobotWin.Studio.Pages
         private void OnAddPartTool(object sender, RoutedEventArgs e) => ShowPartPicker(false);
         private void OnNoConnectTool(object sender, RoutedEventArgs e) { Canvas.Tool = EditorTool.NoConnect; Canvas.Focus(); }
         private void OnErc(object sender, RoutedEventArgs e) => RunErc(keepOpen: false);
-        private void OnFind(object sender, RoutedEventArgs e) => ShowFind(false);
 
         /// <summary>[b19-yogunluk] The "…" menu: the rare commands, and in a narrow window those whose buttons went.</summary>
         private void OnMore(object sender, RoutedEventArgs e)
@@ -169,9 +168,9 @@ namespace RobotWin.Studio.Pages
             if (EditorExtras.Visibility != Visibility.Visible)
             {
                 Item("Elektriksel kural denetimi (ERC)", "", SchematicCommand.Erc);
-                Item("Bul / değiştir", "Ctrl+F", SchematicCommand.Find);
             }
 
+            Item("Bul / değiştir", "Ctrl+F", SchematicCommand.Find);
             Item("Numaralandır…", "", SchematicCommand.Annotate);
             var export = new MenuItem { Header = Shell.Lang.T("Dışa aktar") };
             menu.Items.Add(export);

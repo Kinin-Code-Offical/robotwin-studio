@@ -193,7 +193,7 @@ TOOLS: List[Tool] = [
     Tool("load_world", "Load a world",
          "Loads a world and returns its description (objects, boards, actuators, sensors). Give one of: example, the name "
          "of a ready-made world (car, factory-cell, servo-arm, z-axis, hydraulic-press, esp32-quad, su-bardagi, "
-         "esnek-govdeler, buhar-kapak, sarkac …, or the vehicles line-follower, obstacle-avoider, quadcopter; the "
+         "esnek-govdeler, buhar-kapak, sarkac …, or the vehicles line-follower, obstacle-avoider, quadcopter, or a ready circuit: led-button, rc-filter, arduino-blink …; the "
          "server's hello lists them all); or path, a .rwworld or .rwproj file. seed makes runs repeatable; firmware=false "
          "runs the boards without their programs.",
          _schema({"example": {"type": "string", "description": "A ready-made world's name, e.g. factory-cell"},

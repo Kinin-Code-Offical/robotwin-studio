@@ -60,12 +60,13 @@ namespace RobotWin.Studio.Simulation
                     return (page, said, Runner(t.Build(), seconds, started, out var told), told);
                 });
             foreach (var p in Examples.ExampleProjects.All)   // [devre-kosucu]
-                Compare("proje-" + p.Id, () =>
-                {
-                    double length = Math.Min(seconds, ProjectSeconds);
-                    var page = ProjectPage(p.Build(), length, out var said);
-                    return (page, said, ProjectRunner(p.Build(), length, out var told), told);
-                });
+                foreach (bool fast in new[] { false, true })   // [devre-hizli]
+                    Compare("proje-" + p.Id + (fast ? "-hizli" : string.Empty), () =>
+                    {
+                        double length = Math.Min(seconds, ProjectSeconds);
+                        var page = ProjectPage(p.Build(), length, fast, out var said);
+                        return (page, said, ProjectRunner(p.Build(), length, fast, out var told), told);
+                    });
 
             bool stops = true;
             if ((only == null || only.Contains(RunStops.Id)) && Take(share, RunStops.Id))

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The ready circuits through the API.** `world.load`'s `example` opens the app's 15 ready circuits by name (`led-button`, `rc-filter`, `arduino-blink` …), and so do the headless program and the Python client. `esp32-neopixel` is a world's name too: `world: false` opens the circuit. Test: `CircuitExampleTests` [hazir-devre-api]
+- **The fast mode on the Circuit page.** The run button's arrow has **Fast run** there too (the API's `sim.mode`); **Find / replace** is in the **…** menu now (Ctrl+F as before). A board's code runs in slices ten times as long and the circuit is stepped less often meanwhile. `--run-parity` runs every ready project in both modes [devre-hizli]
 - **An oscilloscope and a multimeter through the API.** `scope.set` puts up to four probes on a running circuit, a voltage to ground or between two nets or a part's current, with triggers, maths, a spectrum and a UART, I²C or SPI decoder; `scope.read` gives the screen's measurements, traces and frames. `meter.set` and `meter.read` do the same with a multimeter's leads. They load the circuit as the real ones do. Test: `ApiInstrumentTests` [alet-api]
 - **A rope may lie round a drum with whole turns.** Each part a rope goes round has its turns in the rope's card and in `world.edit`'s `add_rope` (`turns`): a turn more round a fixed drum holds six times the load. Test: `RopePulleyTests` [ip-tur]
 - **Uneven ground through the API.** `world.edit`'s `terrain` `create` takes `uneven`: the ground the World page lays by "Uneven ground". Test: `ApiTerrainTests` [engebeli-api]
