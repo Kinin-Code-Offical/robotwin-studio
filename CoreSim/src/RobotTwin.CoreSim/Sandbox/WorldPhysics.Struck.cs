@@ -21,7 +21,15 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly List<WorldProbe.Meeting> _meetings = new List<WorldProbe.Meeting>();
         private readonly Dictionary<SceneBody, List<SceneJoint>> _held = new Dictionary<SceneBody, List<SceneJoint>>();
         private readonly Dictionary<SceneBody, int> _groups = new Dictionary<SceneBody, int>();
-        private readonly List<(double Share, double Energy)> _struckGroups = new List<(double, double)>();
+        private readonly List<(double Share, double Energy, double Hardest)> _struckGroups = new List<(double, double, double)>();
+
+        /// <summary>
+        /// [kirilmayan-cam] What presses with less than this share of a group's hardest blow says neither how finely nor for how long the blow is followed: a rail that a struck
+        /// pane had barely left passed it 10⁻¹⁵ kg·m/s, the shortest of blows, and the pane's swing was followed for that long. One pane in four held a steel ball from 5 m.
+        /// </summary>
+        private const double Counts = 0.01;
+
+        private bool Matters(int contact, int group) => _meetings[contact].Force > 0 && _meetings[contact].Force >= Counts * _struckGroups[group].Hardest;
 
         // what each touch pressed with and each joint passed when nothing struck it last
         private readonly Dictionary<(SceneBody, SceneBody?), double> _pressed = new Dictionary<(SceneBody, SceneBody?), double>(), _presses = new Dictionary<(SceneBody, SceneBody?), double>();
@@ -65,16 +73,19 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (!_groups.TryGetValue(b, out int g))
                     {
                         g = _struckGroups.Count;
-                        _struckGroups.Add((0, 0));
+                        _struckGroups.Add((0, 0, 0));
                         foreach (var x in JoinedWith(b, null)) _groups[x] = g;
                     }
 
-                    var (share, energy) = _struckGroups[g];
+                    var (_, energy, hardest) = _struckGroups[g];
                     var m = _meetings[i];
-                    _struckGroups[g] = (Math.Max(share, m.Share), energy + 0.5 * m.Mass * m.Speed * m.Speed);
+                    _struckGroups[g] = (0, energy + 0.5 * m.Mass * m.Speed * m.Speed, Math.Max(hardest, m.Force));
                 }
             }
 
+            for (int i = 0; i < _breakContacts.Count; i++)
+                foreach (var b in new[] { _breakContacts[i].A, _breakContacts[i].B })
+                    if (b is { IsStatic: false } && _groups.TryGetValue(b, out int g) && Matters(i, g)) _struckGroups[g] = _struckGroups[g] with { Share = Math.Max(_struckGroups[g].Share, _meetings[i].Share) };
             return true;
         }
 
@@ -232,7 +243,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var c = _breakContacts[i];
                 if (!(c.NormalForce > 0)) continue;
-                if (flat.Contains(i) && _meetings[i].Force > 0 && !still) shortest = Math.Min(shortest, _meetings[i].Time);
+                if (flat.Contains(i) && Matters(i, group) && !still) shortest = Math.Min(shortest, _meetings[i].Time);
                 if (flat.Contains(i)) continue;
                 int a = EndOf(c.A), b = EndOf(c.B);
                 if (a == b || a == None || b == None) continue;
@@ -246,7 +257,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (a == StruckPart.Part || b == StruckPart.Part) places.Add(at);
                 Vec3 normal = turn.Rotate(c.Normal), push = turn.Rotate(c.ForceOnA) / c.NormalForce;
                 to.Touch(a, b, at, normal, push, spring, held, struck ? still ? Math.Max(m.Speed, Closing(c)) : m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1);
-                if (struck) shortest = Math.Min(shortest, m.Time);
+                if (struck && Matters(i, group)) shortest = Math.Min(shortest, m.Time);
             }
 
             int EndOf(SceneBody? b) => ReferenceEquals(b, body) ? StruckPart.Part : b == null || b.IsStatic ? StruckPart.Ground : ends.TryGetValue(b, out int e) ? e : None;
