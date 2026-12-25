@@ -3145,8 +3145,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [degmeden-sekme] The pairs that come together fast enough to bounce and have not met in this substep. The relaxation holds a
         /// contact to the speed that closes it within the next substep, and one so held bounced there and then: a ball dropped from
         /// 37 cm turned back 1.15 mm above the floor, and a pin was thrown back by the rim of the hole it was passing into, 0.1 mm
-        /// beside it. Two bodies with nothing else about them are left to come on and meet. In a crowd the relaxation still holds them
-        /// apart: left out there, fifty random pens gained up to 1.2 % of their energy and lay 1.2 mm in each other.
+        /// beside it. Two bodies with nothing else that holds them, or that they come to in the next substep, are left to come on and meet, on a joint
+        /// or beside others too [eklemli-sekme]. One between two others is still held apart by the relaxation: a light one under a heavy one that
+        /// falls on it lay 1.3 to 3 mm in it.
         /// </summary>
         private void NoteContactsAhead()
         {
@@ -3158,28 +3159,23 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (!any) return;
-            // each body's one other body (−1: none; −2: the ground; −3: several, or joints), what cannot move meeting any number of them
+            // each body's one other body (−1: none; −2: the ground and all that cannot move; −3: several)
             int count = Bodies.Count;
             if (_meets.Length < count) _meets = new int[2 * count];
             Array.Fill(_meets, -1, 0, count);
             void Meet(int a, int b)
             {
                 if (a < 0 || _state[a].InvMass == 0) return;
-                int with = b < 0 ? -2 : b;
+                int with = b < 0 || _state[b].InvMass == 0 ? -2 : b;
                 _meets[a] = _meets[a] == -1 || _meets[a] == with ? with : -3;
             }
 
             for (int i = 0; i < _contactCount; i++)
             {
-                if (_contacts[i].Far) continue;   // [temas-payi]
-                Meet(_contacts[i].SA, _contacts[i].SB);
-                Meet(_contacts[i].SB, _contacts[i].SA);
-            }
-
-            foreach (var j in Joints)
-            {
-                if (j.ParentSlot >= 0) _meets[j.ParentSlot] = -3;
-                if (j.ChildSlot >= 0) _meets[j.ChildSlot] = -3;
+                ref var c = ref _contacts[i];
+                if (c.Far || c.Pn == 0 && c.Left + c.VnMet * _pass.H > 0) continue;   // [temas-payi] (or beside it, and not on the way to it)
+                Meet(c.SA, c.SB);
+                Meet(c.SB, c.SA);
             }
 
             // (two magnets: what they come on by is mostly what the last substep pushed)
