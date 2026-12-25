@@ -269,7 +269,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (unsteady && expect > 0) least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * longest / expect / dt));   // [cfd-sinir] developed: the flow through the box twice (not the viscous time across it, which a shedding wake never reaches)
             // a flow that keeps swinging (a wake at high Reynolds number) never settles step to step: it is taken as settled in the
             // mean when two windows of 25 checks in a row give the same mean flows, and the answer is the last window's mean
-            // the open faces' layers: a cell where two meet is a velocity's before a pressure's, as the solver holds it, and shared by pressures
+            // the open faces' layers: a cell where two meet is a velocity's before a pressure's, as the solver holds it, and shared by two of a kind
             var layer = new int[6][];
             var share = new double[6][];
             int At(int f, int i) => axis[f] == 0 ? i % nx : axis[f] == 1 ? i / nx % ny : i / (nx * ny);
@@ -282,10 +282,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 for (int i = 0; i < nx * ny * nz; i++)
                 {
                     if (!In(f, i)) continue;
-                    int first = Enumerable.Range(0, 6).Where(o => given[o] != null && In(o, i)).DefaultIfEmpty(-1).First();
-                    if (first >= 0 && first != f) continue;
+                    int moved = Enumerable.Range(0, 6).Count(o => given[o] != null && In(o, i));
+                    if (moved > 0 && given[f] == null) continue;
                     cells.Add(i);
-                    parts.Add(first == f ? 1 : 1.0 / Enumerable.Range(0, 6).Count(o => In(o, i)));
+                    parts.Add(1.0 / (moved > 0 ? moved : Enumerable.Range(0, 6).Count(o => In(o, i))));
                 }
 
                 (layer[f], share[f]) = (cells.ToArray(), parts.ToArray());

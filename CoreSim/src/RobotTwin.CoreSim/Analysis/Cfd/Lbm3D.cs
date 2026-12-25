@@ -1075,18 +1075,27 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         if (fvOn)
                         {
                             // [cfd-sinir] a face held at a velocity: the equilibrium there at the cell's last density
-                            int face = -1;
-                            if (x == 0 && fvL[0] != null) face = 0;
-                            else if (x == nxL - 1 && fvL[1] != null) face = 1;
-                            else if (y == 0 && fvL[2] != null) face = 2;
-                            else if (y == nyL - 1 && fvL[3] != null) face = 3;
-                            else if (z == 0 && fvL[4] != null) face = 4;
-                            else if (z == nzL - 1 && fvL[5] != null) face = 5;
-                            if (face >= 0)
+                            // ([hiz-kosesi] where two such faces meet, the mean of their velocities: the x face's went before the others')
+                            int faces = 0, j = i;
+                            (double X, double Y, double Z) v = (0, 0, 0);
+                            void Held(bool there, int face, int inwards)
+                            {
+                                if (!there || !(fvL[face] is { } w)) return;
+                                faces++;
+                                j += inwards;
+                                v = (v.X + w.X, v.Y + w.Y, v.Z + w.Z);
+                            }
+
+                            Held(x == 0, 0, 1);
+                            Held(x == nxL - 1, 1, -1);
+                            Held(y == 0, 2, nxL);
+                            Held(y == nyL - 1, 3, -nxL);
+                            Held(z == 0, 4, nxL * nyL);
+                            Held(z == nzL - 1, 5, -nxL * nyL);
+                            if (faces > 0)
                             {
                                 // the density the flow has just inside, from that cell's populations of the last step
-                                var v = fvL[face]!.Value;
-                                int j = i + (face == 0 ? 1 : face == 1 ? -1 : face == 2 ? nxL : face == 3 ? -nxL : face == 4 ? nxL * nyL : -nxL * nyL);
+                                if (faces > 1) v = (v.X / faces, v.Y / faces, v.Z / faces);
                                 double rb = 0;
                                 for (int q = 0; q < 19; q++) rb += srcL[q * nL + j];
                                 if (!(rb > 0)) rb = 1;

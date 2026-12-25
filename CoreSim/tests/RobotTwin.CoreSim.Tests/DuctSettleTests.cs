@@ -62,5 +62,30 @@ namespace RobotTwin.CoreSim.Tests
             var sides = r.Faces.Where(f => outlets.Contains(f.Face) && f.Face[0] != 'x').Select(f => -f.FlowM3s / q).ToList();
             if (sides.Count % 2 == 0) Assert.All(sides, s => Assert.InRange(s / sides.Average(), 0.999, 1.001));
         }
+
+        /// <summary>[hiz-kosesi] No axis is another's better: the same box, x laid along y, y along z and z along x, has the same flows and pressures.</summary>
+        [Fact]
+        public void ABoxLaidAlongAnotherAxisHasTheSameFlow()
+        {
+            CfdAnswer Flow(bool turned)
+            {
+                double[] At(double x, double y, double z) => turned ? new[] { z, x, y } : new[] { x, y, z };
+                string Face(string f) => !turned ? f : (f[0] == 'x' ? "y" : f[0] == 'y' ? "z" : "x") + f.Substring(1);
+                var c = new WorldCfd { Min = At(0, 0, 0), Max = At(0.009, 0.008, 0.007), CellMm = 1 };
+                c.Faces.Add(new WorldCfdFace { Face = Face("x_min"), Kind = FlowFace.Velocity, VelocityMs = At(0.01, 0, 0) });
+                c.Faces.Add(new WorldCfdFace { Face = Face("z_max"), Kind = FlowFace.Velocity, VelocityMs = At(0, 0, -0.005) });
+                c.Faces.Add(new WorldCfdFace { Face = Face("y_max"), Kind = FlowFace.Pressure });
+                c.Regions.Add(new WorldCfdRegion { Min = At(0.003, 0.002, 0.002), Max = At(0.005, 0.004, 0.004) });
+                return c.Run();
+            }
+
+            CfdAnswer a = Flow(false), b = Flow(true);
+            Assert.True(a.Converged && b.Converged);
+            foreach (var (was, now) in new[] { (0, 2), (3, 5), (5, 1) })
+            {
+                Assert.InRange(b.Faces[now].FlowM3s / a.Faces[was].FlowM3s, 0.9999, 1.0001);
+                Assert.InRange((b.Faces[now].PressurePa - a.Faces[was].PressurePa) / a.PressureDropPa, -1e-4, 1e-4);
+            }
+        }
     }
 }
