@@ -1727,6 +1727,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double TargetAngleDeg { get; private set; } = double.NaN;
         public double AngleDeg { get; private set; } = 90.0;
+
+        /// <summary>[arac-okuma] How fast its horn turns by itself, to where its pulse sends it (°/s); a horn a mechanism holds goes as that does.</summary>
+        public double TurningDegPerSec { get; private set; }
+
         public double PulseWidth { get; private set; }
 
         private AnalogCircuit? _circuit;
@@ -1755,6 +1759,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _high = false;
             TargetAngleDeg = double.NaN;
             AngleDeg = 90.0;
+            TurningDegPerSec = 0.0;
             _conductance = _owed = DrivenCurrent = _drivenAt = _voltage = 0.0;
             _fed = default;
         }
@@ -1845,6 +1850,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _voltage = vs;
             if (ctx.IsDc) return;
 
+            TurningDegPerSec = 0.0;
             double current = IdleCurrent, share = _fed.Share;
             SupplyCurrent = _conductance * Math.Max(0.0, vs) * share;   // what it took in the step just solved, not what it asks for next
             if (MechanicallyDriven)
@@ -1866,6 +1872,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     double speed = share * SpeedDegPerSec * AnalogMath.Clamp(vs / 5.0, 0.0, 1.4);
                     double move = Math.Min(Math.Abs(error), speed * ctx.Dt);
                     AngleDeg += Math.Sign(error) * move;
+                    if (ctx.Dt > 0) TurningDegPerSec = Math.Sign(error) * move / ctx.Dt;
                     current = MovingCurrent * AnalogMath.Clamp(Math.Abs(error) / 10.0, 0.2, 1.0);
                 }
             }

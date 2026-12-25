@@ -158,6 +158,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public bool Broken => Joint.Broken;
 
+        /// <summary>[arac-okuma] How fast its servo's horn turns (rad/s).</summary>
+        internal double HornSpeed => Joint.Speed / (Math.Abs(Mount.ServoScale) < 1e-9 ? 1 : Mount.ServoScale);
+
         internal Vec3 RestAnchorBody; // joint anchor in the parent body frame at build time
         internal Quat RestRelative;   // link orientation relative to the chassis
         internal Vec3 RestOffset;     // link COM relative to the chassis COM (chassis frame)
@@ -1004,6 +1007,18 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_detached.FirstOrDefault(d => d.Mount == module) is not { } torn) return At(module.X, module.Y, Assembly.DeckZ, module.Rotation);
             var turned = (torn.Body.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, module.Rotation * Math.PI / 180)).Normalized();
             return (torn.Body.ToWorld(new Vec3(0, 0, Assembly.DeckZ) - new Vec3(0, 0, torn.At.Z)), turned);
+        }
+
+        /// <summary>
+        /// [arac-okuma] How the foot of a part moves: <see cref="FootOf"/> with its velocity and its turning, off the centre of
+        /// what carries it the turn's own speed too.
+        /// </summary>
+        public Sandbox.Sensing.CarriedSensors.Motion MotionOf(string refDes)
+        {
+            var (at, turned) = FootOf(refDes);
+            var torn = _detached.FirstOrDefault(d => string.Equals(d.Mount.RefDes, refDes, StringComparison.OrdinalIgnoreCase))?.Body;
+            var (centre, velocity, turning) = torn != null ? (torn.Position, torn.Velocity, torn.AngularVelocity) : (Body.Position, Body.Velocity, Body.AngularVelocity);
+            return new Sandbox.Sensing.CarriedSensors.Motion(at, turned, velocity + turning.Cross(at - centre), turning);
         }
 
         /// <summary>[arac-lidar] What a beam of light from the vehicle meets: everything but the vehicle itself (<see cref="World3D.CastLight"/>).</summary>

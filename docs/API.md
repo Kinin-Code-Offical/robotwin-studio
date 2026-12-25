@@ -564,9 +564,9 @@ through MCP `run_experiment`.
 
 Built-in sensors — world: `<object>.range` (HC-SR04 part: `range`, `in_range`, the echo's way `from`/`to`, `echo_pulse`),
 `<object>.encoder` (motor/servo port: `angle`, `velocity`, `ticks`: the motor's own encoder's counts, 1440 a turn without one; `cpr` in `sensor.list`), and the sensors a robot description declares (`add_urdf`) under the names they have there: `lidar`, `imu`, `camera`, `depth`, `range` and `contact`, with its resolution, reach and noise; a second robot's get `_2`. Vehicle: `odom`, `imu`, `gps`,
-and each mount by refdes (`value`, `triggered`, `range`).
+each mount by refdes (`value`, `triggered`, `range`) and its motors and servos (`<refdes>.encoder`), these in a circuit of its own too.
 
-The sensor modules a board reads are there too, with what the module's own chip measured last: in a world `<object>.lidar`, `.camera`, `.line`, `.gps`, `.compass` and `.imu`, on a vehicle and in a circuit of its own the LiDARs and cameras by refdes. A vehicle's line module is its `line` sensor: `value` is the light its eyes get back (their mean, 1 a white card at the best distance), `triggered` that one of them sees black, and `channels` tells them one by one. A LiDAR's last whole turn has an added `lidar`'s names (`ranges`, `angle_min`, `angle_increment` …), a line module `channels[{reflectance, distance, voltage, low}]`, a GPS `latitude`, `longitude`, `altitude`, `speed`, `course_deg`, `hdop` and `satellites`, a compass `field_gauss` and `heading_deg`, an IMU `linear_acceleration`, `angular_velocity` and `temperature_c`. `measured_at` is when, `powered` whether it has its supply; `valid` is false before its first measurement, without a supply and without a fix. Nothing stands about a circuit of its own, so every beam of its LiDAR goes without a return and its camera shows an empty sky. A camera module's picture has an added `camera`'s names (`width`, `height`, `encoding`, `data`, `fx` …) and what the module knows: `format` and `bytes` (as the board gets it), `frame_number`, `fps`, `exposure_ms` and `gain`. A camera has one reader: where a board's sketch drives it, `sensor.read` gives the sketch's last frame and changes nothing; where none does, reading it takes a new frame as often as the camera makes one. A vehicle whose LiDAR turns above its arena's walls says so at the start (`lidar_over_walls`): the ready arenas' walls are 8 cm high, `sensor.add`'s beams pass over them too.
+The sensor modules a board reads are there too, with what the module's own chip measured last: in a world `<object>.lidar`, `.camera`, `.line`, `.gps`, `.compass` and `.imu`, on a vehicle and in a circuit of its own the LiDARs, cameras, GPS receivers, compasses and IMUs by refdes, each where it is mounted and as it is turned. A vehicle's line module is its `line` sensor: `value` is the light its eyes get back (their mean, 1 a white card at the best distance), `triggered` that one of them sees black, and `channels` tells them one by one. A LiDAR's last whole turn has an added `lidar`'s names (`ranges`, `angle_min`, `angle_increment` …), a line module `channels[{reflectance, distance, voltage, low}]`, a GPS `latitude`, `longitude`, `altitude`, `speed`, `course_deg`, `hdop` and `satellites`, a compass `field_gauss` and `heading_deg`, an IMU `linear_acceleration`, `angular_velocity` and `temperature_c`. `measured_at` is when, `powered` whether it has its supply; `valid` is false before its first measurement, without a supply and without a fix; in a world an IMU or a compass that no board reads tells its values without a supply too. Nothing stands about a circuit of its own, so every beam of its LiDAR goes without a return and its camera shows an empty sky. A camera module's picture has an added `camera`'s names (`width`, `height`, `encoding`, `data`, `fx` …) and what the module knows: `format` and `bytes` (as the board gets it), `frame_number`, `fps`, `exposure_ms` and `gain`. A camera has one reader: where a board's sketch drives it, `sensor.read` gives the sketch's last frame and changes nothing; where none does, reading it takes a new frame as often as the camera makes one. A vehicle whose LiDAR turns above its arena's walls says so at the start (`lidar_over_walls`): the ready arenas' walls are 8 cm high, `sensor.add`'s beams pass over them too.
 
 Virtual sensor types (`sensor.add`), parameters with defaults:
 
@@ -604,7 +604,7 @@ Extending (C#): other modules register part sensors with
 | `pin.write` | `board?` (object id/name/refdes; optional with one board), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin state |
 | `pin.read` | `board?`, `pin` | `voltage`, `level`, `mode`, `current`, `pwm_frequency`, `pwm_duty`, `overridden` |
 | `display.read` | `display?` (object id, name or designator), `rows`=false | `displays` [{`ref`, `name`, `kind` (`graphic` or `character`), `width`, `height` in dots, `powered`, `light` (contrast or backlight, 0–1), `lit` (dots on), `version` (changes with the picture), `text` (a character display's lines), `rows` (the dots, a string of `#` and `.` a row)}] — a display that loses its supply is dark and forgets what was written to it |
-| `drive.differential` | `v` m/s, `w` rad/s (+ = left), `left?`/`right?` motor ids, `base?`, `wheel_radius?`, `track?`, `mode`: `speed` (default) / `voltage`, `max_torque?`, `supply?`; vehicle: `max_speed`=0.6 | wheels used (motor, side, wheel speed / duty); `warnings?`: what was given and this kind of model has no use for (a vehicle's `wheel_radius` or `supply`, a world's `max_speed`) |
+| `drive.differential` | `v` m/s, `w` rad/s (+ = left), `left?`/`right?` motor ids, `base?`, `wheel_radius?`, `track?`, `mode`: `speed` (default) / `voltage`, `max_torque?`, `supply?`; vehicle: `max_speed?` | wheels used (motor, side, wheel speed / duty); `warnings?`: what was given and this kind of model has no use for (a vehicle's `wheel_radius` or `supply`, a world's `max_speed`) |
 | `drive.stop` | – | releases everything |
 
 Actuation levels:
@@ -614,7 +614,7 @@ Actuation levels:
    still goes through the real circuit (drivers, H-bridges, servos).
 2. **Drivers** — `mode: duty` on a PWM switch (motor-driver channel, FC MOSFET): its logic input is ignored
    while commanded. Vehicles: wheel/prop motors are addressed by refdes and resolved to their driver. A driver's
-   channel takes `duty` and `release` only.
+   channel takes `duty` and `release` only, a vehicle's wheel motor `speed` too (rad/s at the wheel, held through its duty).
 3. **Joints** (world mode) — ideal command of a moving port, bypassing the circuit: `voltage` (DC-motor
    torque–speed line from the part's motor constant, resistance and gear ratio), `duty` (= value × `supply`),
    `speed` (rad/s at the output shaft, limited by `max_torque`), `torque` (N·m), `angle` (servo horn, degrees,
@@ -623,8 +623,10 @@ Actuation levels:
 `drive.differential` (world) finds wheel motors (sideways axle), their side from the chassis frame (+x
 forward of the base object, default: what the motors are fixed to), wheel radius and track from the
 attached wheels, then commands output-shaft speeds. It is open loop: close the loop with `odom` for accuracy
-(caster scrub and slip make the real turn rate lower). In vehicle mode it sets the drivers' duty
-(`side speed / max_speed`, the track being the driven wheels' spacing; single-direction drivers cannot reverse).
+(caster scrub and slip make the real turn rate lower). In vehicle mode it holds the driven wheels
+at the speeds `v` and `w` ask (the track being their spacing), whatever the battery and the load, through their drivers' duty: a
+wheel slips a little, and single-direction drivers cannot reverse or brake. With `max_speed`, or `mode: voltage` (0.6 m/s then),
+the duty is a fixed share, `side speed / max_speed`.
 
 ### Flight (UAV, vehicle mode, quadcopter)
 

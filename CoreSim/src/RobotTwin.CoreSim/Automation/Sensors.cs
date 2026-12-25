@@ -365,7 +365,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 foreach (var link in v.Mechanics.Sensors)
                     if (link.Mount.Kind != SensorKind.Lidar && link.Mount.Kind != SensorKind.Camera) yield return new VehicleMountSensor(v, link);
-                foreach (var s in ModuleSensor.Of(v.Carried, v.Pictures, VehicleRunner.VehicleId, v.Mechanics.FootOf)) yield return s;   // [arac-lidar]
+                var mounted = new HashSet<string>(v.Mechanics.Sensors.Select(l => l.Mount.RefDes), StringComparer.OrdinalIgnoreCase);
+                foreach (var s in ModuleSensor.Of(v.Carried, v.Pictures, VehicleRunner.VehicleId, v.Mechanics.FootOf))
+                    if (s.Type != "imu" || !mounted.Contains(s.Name)) yield return s;   // [arac-lidar] an IMU at its mount is there already
+                foreach (var s in EncoderSensor.Of(v, VehicleRunner.VehicleId)) yield return s;   // [arac-okuma]
                 yield return new ImuSensor(v, new SensorSpec { Name = "imu", Type = "imu", Object = VehicleRunner.VehicleId });
                 yield return new GpsSensor(v, new SensorSpec { Name = "gps", Type = "gps", Object = VehicleRunner.VehicleId });
                 yield return new OdometrySensor(v, new SensorSpec { Name = "odom", Type = "odometry", Object = VehicleRunner.VehicleId });
@@ -373,6 +376,7 @@ namespace RobotTwin.CoreSim.Automation
             else if (_runner is CircuitRunner c)
             {
                 foreach (var s in ModuleSensor.Of(c.Carried, c.Pictures, null)) yield return s;   // [arac-lidar]
+                foreach (var s in EncoderSensor.Of(c, null)) yield return s;   // [arac-okuma]
             }
         }
     }
@@ -1664,29 +1668,60 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>Angle/speed of a motor shaft or servo horn (quadrature encoder with <c>cpr</c> counts per revolution).</summary>
     public sealed class EncoderSensor : ISimSensor
     {
-        private readonly WorldRunner _runner;
-        private readonly WorldObject _object;
+        private readonly Func<(double Angle, double Speed)?> _shaft;
+        private readonly string _label;
         private readonly QuadratureEncoder? _own;
         private readonly double _cpr;
 
         /// <summary>With <paramref name="own"/>, the motor's own encoder: its counts, not a 1440 a turn that the part does not have.</summary>
         public EncoderSensor(WorldRunner runner, WorldObject o, QuadratureEncoder? own = null, DcMotor? motor = null)
         {
-            _runner = runner;
-            _object = o;
+            _shaft = () => runner.PortState(o.Id);
+            _label = o.Name;
+            Name = o.Id + ".encoder";
+            Object = o.Id;
             _own = motor != null ? own : null;
-            _cpr = _own != null ? _own.PulsesPerRevolution * 4 * motor!.GearRatio : 1440;
+            _cpr = Counts(_own, motor);
         }
 
-        public string Name => _object.Id + ".encoder";
-        public string Type => "encoder";
-        public string? Object => _object.Id;
+        private EncoderSensor(string refDes, string? on, Func<(double Angle, double Speed)?> shaft, QuadratureEncoder? own, DcMotor? motor)
+        {
+            _shaft = shaft;
+            _label = refDes;
+            Name = refDes + ".encoder";
+            Object = on;
+            _own = own;
+            _cpr = Counts(own, motor);
+        }
 
-        public JsonObject Describe() => new JsonObject { ["label"] = _object.Name, ["cpr"] = J.N(_cpr) };
+        private static double Counts(QuadratureEncoder? own, DcMotor? motor) => own != null && motor != null ? own.PulsesPerRevolution * 4 * motor.GearRatio : 1440;
+
+        /// <summary>[arac-okuma] The motors and servos of a vehicle or of a bare circuit, by designator: `M1.encoder`.</summary>
+        internal static IEnumerable<ISimSensor> Of(SimRunner runner, string? on)
+        {
+            if (runner.Compiled is not { } circuit) yield break;
+            foreach (string part in runner.Designators)
+            {
+                var devices = circuit.DevicesOf(part);
+                if (devices.OfType<DcMotor>().FirstOrDefault() is { } m)
+                    yield return new EncoderSensor(part, on, () => (m.OutputAngle, m.OutputRpm * 2 * Math.PI / 60), devices.OfType<QuadratureEncoder>().FirstOrDefault(), m);
+                else if (devices.OfType<Servo>().FirstOrDefault() is { } s)
+                    yield return new EncoderSensor(part, on, () => ((s.AngleDeg - 90) * Math.PI / 180, Horn(runner, s)), null, null);
+            }
+        }
+
+        private static double Horn(SimRunner runner, Servo s) =>
+            (runner as VehicleRunner)?.Mechanics?.Links.FirstOrDefault(l => l.Servo == s && !l.Broken) is { } link ? link.HornSpeed : s.TurningDegPerSec * Math.PI / 180;
+
+        public string Name { get; }
+        public string Type => "encoder";
+        public string? Object { get; }
+
+        public JsonObject Describe() => new JsonObject { ["label"] = _label, ["cpr"] = J.N(_cpr) };
 
         public JsonObject Read()
         {
-            var s = _runner.PortState(_object.Id);
+            var s = _shaft();
             if (s == null) return new JsonObject { ["frame"] = Name, ["valid"] = false };
             return new JsonObject
             {
@@ -1702,14 +1737,18 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>A sensor mounted on a Montaj-page vehicle (line, obstacle, ultrasonic, IMU).</summary>
     public sealed class VehicleMountSensor : ISimSensor
     {
-        private readonly VehicleRunner _runner;
         private readonly SensorLink _link;
 
         public VehicleMountSensor(VehicleRunner runner, SensorLink link)
         {
-            _runner = runner;
             _link = link;
+            if (link.Mount.Kind == SensorKind.Imu)
+                Module = ModuleSensor.Of(runner.Carried, runner.Pictures, VehicleRunner.VehicleId, runner.Mechanics!.FootOf).OfType<ModuleSensor>()
+                    .FirstOrDefault(m => m.Type == "imu" && string.Equals(m.Name, link.Mount.RefDes, StringComparison.OrdinalIgnoreCase));
         }
+
+        /// <summary>[arac-okuma] The module of an IMU's mount, for what works with a chip; null for another sensor.</summary>
+        internal ModuleSensor? Module { get; }
 
         public string Name => _link.Mount.RefDes;
 
@@ -1735,15 +1774,11 @@ namespace RobotTwin.CoreSim.Automation
 
         public JsonObject Read()
         {
-            var o = new JsonObject { ["frame"] = Name, ["value"] = J.N(_link.Value), ["triggered"] = _link.Triggered };
+            var o = Module?.Read() ?? new JsonObject { ["frame"] = Name };   // [arac-mpu] an IMU as a world's tells it
+            o["value"] = J.N(_link.Value);
+            o["triggered"] = _link.Triggered;
             if (_link.Mount.Kind == SensorKind.Ultrasonic || _link.Mount.Kind == SensorKind.Obstacle) o["range"] = J.N(_link.Value);
             if (_link.Line?.Last is { } line) o["channels"] = ModuleSensor.Eyes(line);   // [cizgi-arac] eye by eye
-            if (_link.Mount.Kind == SensorKind.Imu && _runner.I2cDevice(_link.Mount.RefDes) is Firmware.Devices.Mpu6050 mpu)
-            {
-                o["linear_acceleration"] = J.V(new Vec3(mpu.AccelX, mpu.AccelY, mpu.AccelZ));
-                o["angular_velocity"] = J.V(new Vec3(mpu.GyroX, mpu.GyroY, mpu.GyroZ));
-            }
-
             return o;
         }
     }

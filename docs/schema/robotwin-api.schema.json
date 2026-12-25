@@ -682,7 +682,7 @@
       ]
     },
     "reading_encoder": {
-      "description": "A motor's encoder (<object>.encoder): shaft angle (rad), speed (rad/s), ticks at 1440 per turn.",
+      "description": "A motor's or a servo's shaft (<object>.encoder, on a vehicle and in a circuit <designator>.encoder): its angle (rad), its speed (rad/s) and its encoder's ticks, 1440 a turn without one.",
       "type": "object",
       "properties": {
         "frame": {
@@ -719,7 +719,7 @@
       ]
     },
     "reading_vehicle": {
-      "description": "A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one.",
+      "description": "A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one, an IMU as its module tells it.",
       "type": "object",
       "properties": {
         "frame": {
@@ -747,6 +747,24 @@
           "$ref": "#/$defs/vec3"
         },
         "time": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "powered": {
+          "type": "boolean"
+        },
+        "measured_at": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "temperature_c": {
           "type": [
             "number",
             "null"

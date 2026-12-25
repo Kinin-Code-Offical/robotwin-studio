@@ -135,14 +135,17 @@ namespace RobotTwin.CoreSim.Tests
             using var r = new Automation.VehicleRunner(sch, null, options);
             var chip = Assert.IsType<Firmware.Devices.Mpu6050>(r.I2cDevice(imu.RefDes));
             r.Step(1);
-            double rest = chip.AccelZ;
+            var stood = new Vec3(chip.AccelX, chip.AccelY, chip.AccelZ);
             var body = r.Mechanics!.Body;
             body.Position += new Vec3(0, 0, 0.5);
             r.Step(0.1);
-            double falling = new Vec3(chip.AccelX, chip.AccelY, chip.AccelZ).Length;
-            _out.WriteLine($"g {gravity}: {rest:F3} m/s² at rest, {falling:F3} falling");
+            // [arac-mpu] falling, a chip reads its own zero, 40 mg off as a real one's: what it read more at rest is the gravity
+            var falling = new Vec3(chip.AccelX, chip.AccelY, chip.AccelZ);
+            double rest = (stood - falling).Length;
+            _out.WriteLine($"g {gravity}: {stood.Z:F3} m/s² at rest, its zero {falling.Length:F3}: {rest:F3}");
             Assert.InRange(rest, gravity - 0.15, gravity + 0.15);
-            Assert.InRange(falling, 0, 0.1);
+            Assert.InRange(falling.Length, 0.01, 1.6);
+            Assert.InRange(((Sandbox.Sensing.ImuReading)r.Carried!.Latest(imu.RefDes)!).TrueAccel.Length, 0, 0.1);
         }
     }
 }

@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Tests
             double expected = 101325 * (1 - Math.Pow(1 - 0.0065 * 50 / 288.15, 9.80665 * 0.0289644 / (8.314462 * 0.0065)));
             _out.WriteLine($"{floor:F1} Pa on the floor, {up:F1} Pa 50 m up ({floor - up:F1}, {expected:F1} by the law); MPU-6050 at {chip.TemperatureC:F1} °C");
             Assert.InRange(floor - up, expected * 0.995, expected * 1.005);
-            Assert.Equal(-10, chip.TemperatureC, 6);
+            Assert.InRange(chip.TemperatureC, -10, -9.99);   // [arac-mpu] it has begun to warm up
             Assert.True(chip.Start(false));
             chip.Write(0x6B);
             chip.Write(0);   // out of its sleep, as every sketch does first

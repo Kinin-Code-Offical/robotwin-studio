@@ -1641,6 +1641,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Every part of the run with its full designator (for I²C discovery and part queries).</summary>
         protected abstract IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts();
 
+        /// <summary>[arac-okuma] The designators of its parts.</summary>
+        internal IEnumerable<string> Designators => AllParts().Select(p => p.FullRef);
+
         /// <summary>Nodes electrically joined to <paramref name="node"/> by wires (cables in a world).</summary>
         protected virtual HashSet<int> Reach(int node) => new HashSet<int> { node };
 

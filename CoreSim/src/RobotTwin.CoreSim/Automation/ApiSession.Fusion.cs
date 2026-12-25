@@ -180,7 +180,7 @@ namespace RobotTwin.CoreSim.Automation
             // [fuzyon-modul] each an added sensor, or the module the robot's own board reads
             var addedImu = imu as MountedSensor;
             var addedGps = gps as MountedSensor;
-            var ownImu = imu as ModuleSensor;
+            var ownImu = imu as ModuleSensor ?? (imu as VehicleMountSensor)?.Module;   // [arac-okuma] a vehicle's too
             var ownGps = gps as ModuleSensor;
             if (addedImu == null && ownImu == null) throw ApiException.BadParam("imu", "an IMU sensor");
             if (addedGps == null && ownGps == null) throw ApiException.BadParam("gps", "a GPS sensor");
@@ -204,7 +204,7 @@ namespace RobotTwin.CoreSim.Automation
                 return ((double)a[0]!, (double)a[1]!);
             }
 
-            var site = (r as WorldRunner)?.World.Environment.Sensing ?? new SensingEnvironment();
+            var site = (r as WorldRunner)?.World.Environment.Sensing ?? (r as VehicleRunner)?.Carried?.Place ?? (r as CircuitRunner)?.Carried?.Place ?? new SensingEnvironment();
             double fixedAt = double.NegativeInfinity;
 
             // where the GPS says it is; null: no fix, or (a module, which measures at its own rate) none since the last asked

@@ -56,8 +56,9 @@ namespace RobotWin.Studio.Shell
                     up += mpu.AccelZ / 100;
                 }
 
-                if (Math.Abs(up - 1.62) > 0.1) wrong.Add($"the accelerometer reads {up:0.00} m/s² upwards");
-                if (Math.Abs(mpu.TemperatureC - 60) > 0.01) wrong.Add($"its chip is at {mpu.TemperatureC:0} °C");
+                // [arac-mpu] its zero is up to 0.16 g off (4σ), and it warms up by a degree or two of its own
+                if (Math.Abs(up - 1.62) > 1.6) wrong.Add($"the accelerometer reads {up:0.00} m/s² upwards");
+                if (mpu.TemperatureC is not (> 60 and < 63)) wrong.Add($"its chip is at {mpu.TemperatureC:0.0} °C");
 
                 // the body moves in whole milliseconds: between two of its steps the reading stays
                 int moved = 0;

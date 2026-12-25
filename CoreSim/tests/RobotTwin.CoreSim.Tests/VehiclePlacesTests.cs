@@ -8,6 +8,7 @@ using RobotTwin.CoreSim.Firmware.Devices;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -148,8 +149,11 @@ namespace RobotTwin.CoreSim.Tests
             var turning = (body.AngularVelocity - before) * 1000;   // not about a principal axis: it wobbles
             var (at, turned) = r.Mechanics.FootOf(chip.RefDes);
             var arm = at - body.Position;
-            var felt = turned.Rotate(new Vec3(mpu.AccelX, mpu.AccelY, mpu.AccelZ));
-            var rates = turned.Rotate(new Vec3(mpu.GyroX, mpu.GyroY, mpu.GyroZ));
+            var said = Assert.IsType<ImuReading>(r.Carried!.Latest(chip.RefDes));
+            Assert.Equal((said.Accel.X, said.Gyro.Z), (mpu.AccelX, mpu.GyroZ));   // the chip has what is told, its zero off as a real one's
+            Assert.InRange((said.Accel - said.TrueAccel).Length, 1e-3, 0.4 * 5);
+            var felt = turned.Rotate(said.TrueAccel);
+            var rates = turned.Rotate(said.TrueGyro);
             var pull = body.AngularVelocity.Cross(body.AngularVelocity.Cross(arm)) + turning.Cross(arm);
             _out.WriteLine($"arm {arm.X * 1000:0.0}, {arm.Y * 1000:0.0} mm; felt {felt.X:0.00}, {felt.Y:0.00}, {felt.Z:0.00} m/s²; the turn's pull {pull.X:0.00}, {pull.Y:0.00}, {pull.Z:0.00}; {rates.Z:0.00} rad/s");
             Assert.InRange((felt - pull).Length, 0, 0.35);   // the wheels' and the air's little pulls beside its 9 m/s²

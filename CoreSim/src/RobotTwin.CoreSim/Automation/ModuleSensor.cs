@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [arac-lidar] What a sensor module measured last, as its own chip has it (its noise, its rate, silent without a supply):
-    /// a world's LiDAR, camera, line, GPS, compass and IMU modules, and the LiDARs and cameras of a vehicle or of a bare circuit.
+    /// a world's LiDAR, camera, line, GPS, compass and IMU modules, and those of a vehicle or of a bare circuit.
     /// </summary>
     public sealed class ModuleSensor : ISimSensor
     {
@@ -83,13 +83,18 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        /// <summary>The LiDARs and cameras a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
+        /// <summary>The LiDARs, cameras, GPS receivers, compasses and IMUs a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
         /// <param name="pictures">What draws the cameras' pictures.</param>
         /// <param name="foot">Where a module stands on the vehicle; null: a bare circuit has no places.</param>
         internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, RunnerCameras pictures, string? on, Func<string, (Vec3 Position, Quat Orientation)>? foot = null)
         {
             if (carried == null) yield break;
             foreach (var c in carried.Cameras) yield return new ModuleSensor(c.RefDes, "camera", SensingParts.CameraId, on, () => pictures.Picture(c), camera: c);   // [arac-kamera]
+            Func<(Vec3 Position, Quat Orientation)?>? At0(string r) => foot == null ? null : () => foot(r);
+            foreach (string r in carried.Receivers)   // [arac-okuma]
+                yield return new ModuleSensor(r, "gps", SensingParts.GpsId, on, () => carried.Latest(r), place: At0(r), sigma: () => (carried.Receiver(r)?.EffectiveCep ?? 0) / 1.1774);
+            foreach (string r in carried.Compasses) yield return new ModuleSensor(r, "compass", SensingParts.CompassId, on, () => carried.Latest(r), place: At0(r));
+            foreach (string r in carried.Imus) yield return new ModuleSensor(r, "imu", "mpu6050", on, () => carried.Latest(r), place: At0(r));
             foreach (var l in carried.Lidars)
                 yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec, place: foot == null ? null : () => At(foot(l.RefDes), l.Centre));
         }

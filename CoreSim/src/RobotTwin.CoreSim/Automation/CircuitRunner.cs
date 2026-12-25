@@ -55,11 +55,11 @@ namespace RobotTwin.CoreSim.Automation
             ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, Ambient);
             AttachBoards(Effective.Parts, Package);
-            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
+            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices, Seed);
             Pictures.Attach();   // [arac-kamera]
         }
 
-        /// <summary>[arac-pusula] Its compasses, GPS receivers, LiDARs and cameras: the modules lie on the bench, their X to the east.</summary>
+        /// <summary>[arac-pusula] Its compasses, IMUs, GPS receivers, LiDARs and cameras: the modules lie on the bench, their X to the east.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
 
         private RunnerCameras? _pictures;
@@ -90,7 +90,7 @@ namespace RobotTwin.CoreSim.Automation
         protected override void AdvanceMechanics(double dt)
         {
             if (Simulator == null || Carried == null) return;
-            Carried.Advance(Simulator, Vec3.Zero, Quat.Identity, Vec3.Zero, Ambient);
+            Carried.Advance(Simulator, Simulator.Time, new Vec3(0, 0, -9.80665), Ambient);
             Carried.Scan(Simulator, dt);   // [arac-lidar] nothing is around it: its points come with no return
             Pictures.Draw();
         }

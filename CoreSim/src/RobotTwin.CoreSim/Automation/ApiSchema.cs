@@ -140,14 +140,14 @@ namespace RobotTwin.CoreSim.Automation
                     R("frame", Str()), R("range", Num()), R("in_range", Bool()), R("range_min", Num()), R("range_max", Num()), R("echo_pulse", Num()),
                     O("from", Ref("vec3")), O("to", Ref("vec3")), O("time", Num()),
                 }),
-                ["reading_encoder"] = Obj("A motor's encoder (<object>.encoder): shaft angle (rad), speed (rad/s), ticks at 1440 per turn.", new[]
+                ["reading_encoder"] = Obj("A motor's or a servo's shaft (<object>.encoder, on a vehicle and in a circuit <designator>.encoder): its angle (rad), its speed (rad/s) and its encoder's ticks, 1440 a turn without one.", new[]
                 {
                     R("frame", Str()), R("valid", Bool()), O("angle", Num()), O("velocity", Num()), O("ticks", Int()), O("time", Num()),
                 }),
-                ["reading_vehicle"] = Obj("A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one.", new[]
+                ["reading_vehicle"] = Obj("A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one, an IMU as its module tells it.", new[]
                 {
                     R("frame", Str()), R("value", Num()), R("triggered", Bool()), O("range", Num()), O("linear_acceleration", Ref("vec3")),
-                    O("angular_velocity", Ref("vec3")), O("time", Num()),
+                    O("angular_velocity", Ref("vec3")), O("time", Num()), O("valid", Bool()), O("powered", Bool()), O("measured_at", Num()), O("temperature_c", Num()),
                     O("channels", Arr(Obj("One of a line module's eyes: what the floor sends back (0 … 1), how far it is (m), its output (V) and whether its digital pin is low", new[]
                     {
                         R("reflectance", Num()), R("distance", Num()), R("voltage", Num()), R("low", Bool()),

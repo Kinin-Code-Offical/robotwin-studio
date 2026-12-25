@@ -225,7 +225,7 @@ class BridgeConfig:
     camera_share: float = 0.25             # the most of the wall clock the declared cameras' pictures take (realtime only)
     object_tf: bool = True                 # map → every world object
     cmd_vel_timeout: float = 0.5           # stop when no /cmd_vel for this long (simulated s)
-    max_speed: float = 0.5                 # m/s mapped to full stick (UAV) / driver duty (vehicle)
+    max_speed: float = 0.5                 # m/s mapped to full stick (UAV)
 
 
 class SimBridge:
@@ -333,7 +333,7 @@ class SimBridge:
                 "pitch": _clamp(linear[0] / vmax, 1), "roll": _clamp(-linear[1] / vmax, 1),
                 "throttle": _clamp(0.5 + linear[2] / 1.6, 1, 0), "yaw": _clamp(angular[2] / 3.0, 1)}})
         else:
-            self._cmd = (self._now(), {"drive": {"v": float(linear[0]), "w": float(angular[2]), "max_speed": self.cfg.max_speed}})
+            self._cmd = (self._now(), {"drive": {"v": float(linear[0]), "w": float(angular[2])}})
         return True
 
     def actuator(self, name: str, value: float, mode: Optional[str] = None) -> bool:
@@ -404,7 +404,7 @@ class SimBridge:
         if self._cmd is not None:
             at, act = self._cmd
             if self._now() - at > self.cfg.cmd_vel_timeout:
-                act = {"flight": {"pitch": 0, "roll": 0, "yaw": 0, "throttle": 0.5}} if self.uav else {"drive": {"v": 0.0, "w": 0.0, "max_speed": self.cfg.max_speed}}
+                act = {"flight": {"pitch": 0, "roll": 0, "yaw": 0, "throttle": 0.5}} if self.uav else {"drive": {"v": 0.0, "w": 0.0}}
                 self._cmd = None
             actions.append(act)
         period = 1.0 / self.cfg.rate

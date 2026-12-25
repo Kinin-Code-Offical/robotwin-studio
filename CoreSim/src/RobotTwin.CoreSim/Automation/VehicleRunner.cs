@@ -17,9 +17,8 @@ namespace RobotTwin.CoreSim.Automation
     public sealed class VehicleRunner : SimRunner, ICameraCarrier
     {
         public const string VehicleId = "vehicle";
-        private readonly Dictionary<string, StepAcceleration> _imuAccelerations = new Dictionary<string, StepAcceleration>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>[arac-pusula] Its compasses, GPS receivers, LiDARs and cameras.</summary>
+        /// <summary>[arac-pusula] Its compasses, IMUs, GPS receivers, LiDARs and cameras.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
 
         private RunnerCameras? _pictures;
@@ -93,6 +92,7 @@ namespace RobotTwin.CoreSim.Automation
                 throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + Told.Of(ex).English, "circuit_error") { Turkish = "Devre kurulamadı: " + Told.Of(ex).Turkish };
             }
 
+            _held.Clear();
             SeedCircuit(Compiled);
             TellDrawn(Schematic, Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
@@ -101,8 +101,7 @@ namespace RobotTwin.CoreSim.Automation
             AttachBoards(active.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator, Seed);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
-            _imuAccelerations.Clear();
-            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed,
+            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices, Seed,
                 Schematic.Assembly is { Arena: "custom", World: { } own } ? own.Sensing : null);   // [cizgi-arac] a custom arena's own place on Earth and light
             Pictures.Attach();   // [arac-kamera]
             foreach (var l in Carried.Lidars)
@@ -145,33 +144,11 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return;
             Mechanics.AirTemperatureC = AmbientC;   // [arac-yanki]
             Mechanics.Advance(dt);
-            UpdateImus(dt);
+            HoldSpeeds();
             if (Simulator == null || Carried == null) return;
-            Carried.Advance(Simulator, Mechanics.Body.Position, Mechanics.Body.Orientation, Mechanics.Body.Velocity, AmbientC);
+            Carried.Advance(Simulator, Mechanics.Time, Gravity, AmbientC, Mechanics.MotionOf);
             Carried.Scan(Simulator, dt, l => Mechanics.FootOf(l.RefDes), Mechanics.CastLight);   // [arac-lidar]
             Pictures.Draw();   // [arac-kamera]
-        }
-
-        /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it (as the app does).</summary>
-        private void UpdateImus(double dt)
-        {
-            if (Mechanics == null || I2cDevices.Count == 0 || dt <= 0) return;
-            var body = Mechanics.Body;
-            foreach (var s in Mechanics.Sensors)
-            {
-                if (s.Mount.Kind != SensorKind.Imu || !(I2cDevice(s.Mount.RefDes) is Firmware.Devices.Mpu6050 mpu)) continue;
-                // [arac-yerlesim] where it sits and the way it is turned: off the centre it feels the turn's pull too
-                if (!_imuAccelerations.TryGetValue(s.Mount.RefDes, out var felt)) _imuAccelerations[s.Mount.RefDes] = felt = new StepAcceleration();
-                var (at, turned) = Mechanics.FootOf(s.Mount.RefDes);
-                var specific = turned.InverseRotate(felt.Update(body.Velocity + body.AngularVelocity.Cross(at - body.Position), Mechanics.Time) - Gravity);
-                var rates = turned.InverseRotate(body.AngularVelocity);
-                mpu.AccelX = specific.X;
-                mpu.AccelY = specific.Y;
-                mpu.AccelZ = specific.Z;
-                mpu.GyroX = rates.X;
-                mpu.GyroY = rates.Y;
-                mpu.GyroZ = rates.Z;
-            }
         }
 
         /// <summary>[d1-4] The poses are the mechanics' last whole 1 ms step.</summary>
@@ -299,7 +276,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["type"] = "wheel-motor",
                     ["role"] = w.Mount.Role,
                     ["driver"] = d?.Id,
-                    ["modes"] = J.Strs(d != null ? new[] { "duty", "release" } : new[] { "release" }),
+                    ["modes"] = J.Strs(d != null ? new[] { "duty", "speed", "release" } : new[] { "release" }),
                     ["commanded"] = d != null && DriverOverridden(d)
                 };
                 AddMotorState(item, w.Motor, d);
@@ -390,27 +367,84 @@ namespace RobotTwin.CoreSim.Automation
         {
             var driver = ResolveDriver(name);
             string mode = (J.Str(p, "mode") ?? "duty").ToLowerInvariant();
+            var wheel = Mechanics?.Wheels.FirstOrDefault(w => string.Equals(w.Mount.RefDes, name, StringComparison.OrdinalIgnoreCase));
+            if (mode == "speed" && wheel?.Motor != null)
+            {
+                double speed = J.ReqNum(p, "value");
+                Hold(driver, wheel, speed);
+                return new JsonObject { ["name"] = name, ["driver"] = driver.Id, ["speed"] = J.N(Math.Max(0, speed)), ["clipped"] = speed < 0 };
+            }
             if (mode == "release")
             {
                 ReleaseDriver(driver);
                 return new JsonObject { ["name"] = name, ["released"] = true };
             }
 
-            if (mode != "duty") throw ApiException.BadParam("mode", "one of duty | release on a vehicle");
+            if (mode != "duty") throw ApiException.BadParam("mode", "one of duty | release on a vehicle, on its wheel motors speed too");
             double duty = J.Num(p, "value") ?? J.ReqNum(p, "duty");
+            _held.Remove(driver);
             SetDriverDuty(driver, duty);
             return new JsonObject { ["name"] = name, ["driver"] = driver.Id, ["duty"] = J.N(driver.Duty) };
         }
 
         public override void ReleaseActuator(string name) => ReleaseDriver(ResolveDriver(name));
 
+        /// <summary>[arac-hiz] A wheel motor held at a speed.</summary>
+        private sealed class HeldSpeed
+        {
+            public DcMotor Motor = null!;
+            public double Target, Share, At, Pace;
+        }
+
+        private readonly Dictionary<AveragedPwmDriver, HeldSpeed> _held = new Dictionary<AveragedPwmDriver, HeldSpeed>();
+
+        /// <summary>
+        /// [arac-hiz] Holds a wheel motor's output at <paramref name="speed"/> (rad/s) through its driver's duty, as a robot's
+        /// speed loop does from its encoder. A one-way driver only drives: slower than it rolls, it lets it coast.
+        /// </summary>
+        private void Hold(AveragedPwmDriver driver, WheelLink wheel, double speed)
+        {
+            if (DryRun) return;
+            if (!_held.TryGetValue(driver, out var h) || !DriverOverridden(driver))
+                _held[driver] = h = new HeldSpeed { Motor = wheel.Motor!, Share = driver.Duty, At = Mechanics!.Time, Pace = UsualSpeed / Math.Max(1e-3, wheel.Wheel.Radius) };
+            h.Target = Math.Max(0, speed);
+            if (h.Target == 0) h.Share = 0;
+            SetDriverDuty(driver, h.Share);
+        }
+
+        /// <summary>The top speed a small rover is taken to have where nothing says it (m/s).</summary>
+        private const double UsualSpeed = 0.6;
+
+        private void HoldSpeeds()
+        {
+            if (_held.Count == 0) return;
+            foreach (var (driver, h) in _held.ToList())
+            {
+                if (!DriverOverridden(driver))
+                {
+                    _held.Remove(driver);   // let go
+                    continue;
+                }
+
+                double dt = Mechanics!.Time - h.At;
+                if (dt < 1e-3 * 0.999) continue;   // its speed changes with the mechanics' steps
+                h.At = Mechanics.Time;
+                if (h.Target == 0) continue;
+                double off = (h.Target - Math.Abs(h.Motor.OutputRpm) * 2 * Math.PI / 60) / h.Pace;
+                double share = h.Share + off * dt / 0.1, duty = share + 1.5 * off;
+                if (duty is > 0 and < 1 || (duty >= 1 ? off < 0 : off > 0)) h.Share = Math.Max(0, Math.Min(1, share));   // at its end it does not wind up
+                SetDriverDuty(driver, Math.Max(0, Math.Min(1, duty)));
+            }
+        }
+
         public override JsonObject DriveDifferential(double v, double w, JsonObject p)
         {
             if (Mechanics == null || Mechanics.Kind != VehicleKind.Rover) throw new ApiException(ApiException.Unsupported, "Not a ground vehicle");
             var a = Mechanics.Assembly;
             double track = J.Num(p, "track", 1e-4, 1000) ?? WheelTrack() ?? a.Width;
-            double vmax = J.Num(p, "max_speed", 1e-3, 1e4) ?? 0.6;
-            DriveMode(p);
+            double? most = J.Num(p, "max_speed", 1e-3, 1e4);
+            bool hold = DriveMode(p) == "speed" && most == null;   // [arac-hiz] the speed asked for, not a share of a guessed top one
+            double vmax = most ?? UsualSpeed;
             var result = new JsonArray();
             int i = 0;
             foreach (var wl in Mechanics.Wheels)
@@ -421,7 +455,20 @@ namespace RobotTwin.CoreSim.Automation
                 var d = DriverOf(wl.Motor);
                 if (d == null) continue;
                 double side = left ? v - w * track / 2 : v + w * track / 2;
+                if (hold)
+                {
+                    double speed = side / wl.Wheel.Radius;
+                    Hold(d, wl, speed);
+                    result.Add(new JsonObject
+                    {
+                        ["motor"] = wl.Mount.RefDes, ["side"] = left ? "left" : "right", ["driver"] = d.Id, ["wheel_speed"] = J.N(Math.Max(0, speed)), ["radius"] = J.N(wl.Wheel.Radius),
+                        ["clipped"] = side < 0
+                    });
+                    continue;
+                }
+
                 double duty = Math.Max(0, Math.Min(1, side / vmax));
+                _held.Remove(d);
                 SetDriverDuty(d, duty);
                 result.Add(new JsonObject
                 {
@@ -431,8 +478,9 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (result.Count == 0) throw new ApiException(ApiException.Unsupported, "No PWM driver drives the wheel motors");
-            var driven = new JsonObject { ["track"] = J.N(track), ["max_speed"] = J.N(vmax), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
-            NoteUnused(driven, p, "a vehicle's drivers are set to a share of max_speed, all of them", "left", "right", "base", "wheel_radius", "max_torque", "supply");
+            var driven = new JsonObject { ["track"] = J.N(track), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
+            if (!hold) driven["max_speed"] = J.N(vmax);
+            NoteUnused(driven, p, hold ? "a vehicle's driven wheels are held at the speeds v and w ask, all of them" : "a vehicle's drivers are set to a share of max_speed, all of them", "left", "right", "base", "wheel_radius", "max_torque", "supply");
             return driven;
         }
 
