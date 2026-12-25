@@ -27,6 +27,19 @@ namespace RobotTwin.CoreSim.Design
                 .Select(x => string.Join(" ", x.Pins) + (names && !x.Net.IsAutoNamed && !AutoNet.IsMatch(Written(x.Net.Name)) ? " = " + x.Net.Name : string.Empty))
                 .OrderBy(x => x, StringComparer.Ordinal).ToList();
 
+        /// <summary>[sayfa-api] What is joined to what: the pins and the sheet pins of each net, in order.</summary>
+        public static List<string> Members(Schematic doc, PartLibrary library)
+        {
+            var netlist = doc.BuildNetlist(library);
+            var on = netlist.Nets.ToDictionary(n => n, n => n.Connections.Select(c => c.ToString()).ToList());
+            var alone = new List<string>();
+            foreach (var h in doc.Sheets)
+                foreach (var pin in h.Pins)
+                    if (netlist.SheetPinNets[pin] is { } net) on[net].Add(h.Uid + "/" + pin.Name);
+                    else alone.Add(h.Uid + "/" + pin.Name);
+            return on.Values.Where(m => m.Count > 0).Select(m => string.Join(" ", m.OrderBy(x => x, StringComparer.Ordinal))).Concat(alone).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        }
+
         /// <summary>The wires, labels, flags and one part as they were, to go back to when an edit does not hold.</summary>
         private sealed class Before
         {
@@ -82,9 +95,12 @@ namespace RobotTwin.CoreSim.Design
             doc.Labels.Where(l => Schematic.SameSheet(l.Sheet, sheet) && l.Position.Equals(at));
 
         /// <summary>Whether another part's pin, or a sheet symbol's, stands on the point.</summary>
-        private static bool OthersPin(Schematic doc, PartLibrary library, SchematicPart part, GridPoint at) =>
-            doc.PinPositions(library).Any(x => x.Part != part && Schematic.SameSheet(x.Part.Sheet, part.Sheet) && x.Position.Equals(at))
-            || doc.SheetsOn(part.Sheet).Any(h => h.Pins.Any(p => p.Position.Equals(at)));
+        private static bool OthersPin(Schematic doc, PartLibrary library, SchematicPart part, GridPoint at) => PinAt(doc, library, part.Sheet, at, part, null);
+
+        /// <summary>Whether a pin of a part or of a sheet symbol, other than the ones given, stands on a point.</summary>
+        public static bool PinAt(Schematic doc, PartLibrary library, string? sheet, GridPoint at, SchematicPart? part, SheetPin? port) =>
+            doc.PinPositions(library).Any(x => x.Part != part && Schematic.SameSheet(x.Part.Sheet, sheet) && x.Position.Equals(at))
+            || doc.SheetsOn(sheet).Any(h => h.Pins.Any(p => p != port && p.Position.Equals(at)));
 
         /// <summary>A net name of the API's own kind that nothing uses: N1, N2 …</summary>
         public static string FreeName(Schematic doc)
@@ -164,11 +180,26 @@ namespace RobotTwin.CoreSim.Design
 
                 if (now.Equals(at)) continue;
                 var net = netlist.NetOf(part.RefDes, pin.Name);
-                bool named = net != null && !net.IsAutoNamed && net.Name.IndexOf('/') < 0;
+                bool named = net is { IsAutoNamed: false, IsPortNamed: false } && net.Name.IndexOf('/') < 0;
                 string name = named ? net!.Name : FreeName(doc);
                 if (!named) doc.Labels.Add(new NetLabel { Name = name, Position = at, Sheet = part.Sheet });
                 doc.Labels.Add(new NetLabel { Name = name, Position = now, Sheet = part.Sheet, Global = named && part.Sheet != null });
             }
+        }
+
+        /// <summary>[sayfa-api] Puts a sheet symbol somewhere else on its sheet, its wires drawn along; false, and nothing changed, where one would join or leave something.</summary>
+        public static bool Place(Schematic doc, PartLibrary library, SchematicSheet symbol, GridPoint to)
+        {
+            var was = Members(doc, library);
+            var names = Nets(doc, library);
+            var before = new Before(doc, null);
+            var from = symbol.Position;
+            new SchematicDrag(doc, library, new object[] { symbol }, rubberBand: true).Apply(to - from);
+            if (Members(doc, library).SequenceEqual(was, StringComparer.Ordinal) && Nets(doc, library).SequenceEqual(names, StringComparer.Ordinal)) return true;
+            before.Restore();
+            foreach (var p in symbol.Pins) p.Position += from - to;
+            symbol.Position = from;
+            return false;
         }
 
         // ------------------------------------------------------------------ a part taken out
@@ -182,27 +213,44 @@ namespace RobotTwin.CoreSim.Design
                 if (OthersPin(doc, library, part, at)) continue;
                 foreach (var f in FlagsAt(doc, part.Sheet, at).ToList()) doc.NoConnects.Remove(f);
                 var over = SchematicEditing.WiresThrough(doc, at, part.Sheet);
-                if (over.Count == 0) LeavePoint(doc, library, part, pin, at);
+                if (over.Count == 0) LeavePoint(doc, library, part.Sheet, at, () => doc.BuildNetlist(library).NetOf(part.RefDes, pin.Name), c => c.RefDes != part.RefDes);
                 else if (!over.Any(w => w.Points.Contains(at))) SchematicEditing.PlaceJunction(doc, at, part.Sheet);   // wires that crossed on the pin stay one
             }
 
             doc.Parts.Remove(part);
         }
 
-        /// <summary>The labels at a point its net leaves are taken away; the class it was given there goes to another of its pins.</summary>
-        private static int LeavePoint(Schematic doc, PartLibrary library, SchematicPart part, PinDefinition pin, GridPoint at)
+        /// <summary>
+        /// The labels at a point its net leaves are taken away. What only they say goes to another of its pins, one that
+        /// <paramref name="stays"/>: the class it was given there, [sayfa-api] the sheet pin it leads to, two names that meet there.
+        /// </summary>
+        private static int LeavePoint(Schematic doc, PartLibrary library, string? sheet, GridPoint at, Func<Net?> net, Func<NetConnection, bool> stays)
         {
-            var here = LabelsAt(doc, part.Sheet, at).ToList();
-            foreach (var l in here.Where(l => l.IsDirective))
+            var here = LabelsAt(doc, sheet, at).ToList();
+            static string Said(NetLabel l) => (l.Hierarchical ? "/" : ":") + l.Name.Trim().ToUpperInvariant();
+            var names = here.Where(l => !l.IsDirective).ToList();
+            bool only = names.Any(l => l.Hierarchical) || names.Select(Said).Distinct().Count() > 1;
+            if (only || names.Count < here.Count)
             {
-                var next = doc.BuildNetlist(library).NetOf(part.RefDes, pin.Name)?.Connections.Select(c => doc.FindPart(c.RefDes) is { } p && p != part && library.Find(p.PartId)?.FindPin(c.Pin) is { } q
-                    ? (Part: p, At: Tip(p, q)) : ((SchematicPart Part, GridPoint At)?)null).FirstOrDefault(x => x != null);
-                if (next is { } to) (l.Sheet, l.Position) = (to.Part.Sheet, to.At);
-                else doc.Labels.Remove(l);
+                var others = (net()?.Connections ?? new List<NetConnection>()).Where(stays)
+                    .Select(c => doc.FindPart(c.RefDes) is { } p && library.Find(p.PartId)?.FindPin(c.Pin) is { } q ? (p.Sheet, At: Tip(p, q)) : ((string? Sheet, GridPoint At)?)null).Where(x => x != null).ToList();
+                foreach (var l in here.Where(l => l.IsDirective))
+                    if (others.FirstOrDefault() is { } to) (l.Sheet, l.Position) = (to.Sheet, to.At);
+                    else doc.Labels.Remove(l);
+                if (only && (others.FirstOrDefault(x => Schematic.SameSheet(x!.Value.Sheet, sheet)) ?? (names.Any(l => l.Hierarchical) ? null : others.FirstOrDefault())) is { } next)
+                {
+                    foreach (var l in names)
+                    {
+                        if (LabelsAt(doc, next.Sheet, next.At).Any(x => !x.IsDirective && Said(x) == Said(l))) doc.Labels.Remove(l);
+                        else (l.Sheet, l.Position, l.Global) = (next.Sheet, next.At, l.Global || !Schematic.SameSheet(next.Sheet, sheet));
+                    }
+
+                    return names.Count;
+                }
             }
 
-            foreach (var l in here.Where(l => !l.IsDirective)) doc.Labels.Remove(l);
-            return here.Count(l => !l.IsDirective);
+            foreach (var l in names) doc.Labels.Remove(l);
+            return names.Count;
         }
 
         // ------------------------------------------------------------------ a pin set free
@@ -223,7 +271,7 @@ namespace RobotTwin.CoreSim.Design
             foreach (double step in new[] { 1.0, 0.5 })
             {
                 var before = new Before(doc, null);
-                int freed = LetGo(doc, library, part, pin, at, step);
+                int freed = LetGo(doc, library, part.Sheet, at, doc.BuildNetlist(library).NetOf(part.RefDes, pin.Name), c => !tied.Contains(c.ToString()), step);
                 bool alone = tied.Count > 1 || doc.BuildNetlist(library).NetOf(part.RefDes, pin.Name) is { IsAutoNamed: true } own && own.Connections.Count == 1;
                 if (symbol || alone && Nets(doc, library, p => !tied.Contains(p)).SequenceEqual(was, StringComparer.Ordinal)) return freed;
                 before.Restore();
@@ -232,34 +280,60 @@ namespace RobotTwin.CoreSim.Design
             return null;
         }
 
-        private static int LetGo(Schematic doc, PartLibrary library, SchematicPart part, PinDefinition pin, GridPoint at, double step)
+        /// <summary>
+        /// [sayfa-api] Sets a sheet symbol's pin free of what it is joined to on the sheet it is drawn on, as <see cref="Detach(Schematic, PartLibrary, SchematicPart, PinDefinition)"/>
+        /// does a part's; what it leads to inside stays on it.
+        /// </summary>
+        public static int? Detach(Schematic doc, PartLibrary library, SchematicSheet symbol, SheetPin port)
         {
-            var net = doc.BuildNetlist(library).NetOf(part.RefDes, pin.Name);
+            var at = port.Position;
+            if (PinAt(doc, library, symbol.Sheet, at, null, port)) return null;
+            string name = port.Name;
+            port.Name = string.Empty;   // what is outside is judged by itself
+            try
+            {
+                var was = Nets(doc, library);
+                foreach (double step in new[] { 1.0, 0.5 })
+                {
+                    var before = new Before(doc, null);
+                    int freed = LetGo(doc, library, symbol.Sheet, at, doc.BuildNetlist(library).SheetPinNets[port], _ => true, step);
+                    if (!LabelsAt(doc, symbol.Sheet, at).Any() && SchematicEditing.WiresThrough(doc, at, symbol.Sheet).Count == 0 && Nets(doc, library).SequenceEqual(was, StringComparer.Ordinal)) return freed;
+                    before.Restore();
+                }
+
+                return null;
+            }
+            finally
+            {
+                port.Name = name;
+            }
+        }
+
+        private static int LetGo(Schematic doc, PartLibrary library, string? sheet, GridPoint at, Net? net, Func<NetConnection, bool> stays, double step)
+        {
             // every wire that runs over the pin is parted there: what is left of each ends on it
-            for (var w = Over(doc, part.Sheet, at); w != null; w = Over(doc, part.Sheet, at)) SchematicEditing.BreakWire(doc, w, at);
-            var ends = doc.Wires.Where(w => !w.Bus && Schematic.SameSheet(w.Sheet, part.Sheet) && w.Points.Count >= 2 && (w.Points[0].Equals(at) || w.Points[^1].Equals(at))).ToList();
-            if (ends.Count == 0) return LeavePoint(doc, library, part, pin, at);
+            for (var w = Over(doc, sheet, at); w != null; w = Over(doc, sheet, at)) SchematicEditing.BreakWire(doc, w, at);
+            var ends = doc.Wires.Where(w => !w.Bus && Schematic.SameSheet(w.Sheet, sheet) && w.Points.Count >= 2 && (w.Points[0].Equals(at) || w.Points[^1].Equals(at))).ToList();
+            if (ends.Count == 0) return LeavePoint(doc, library, sheet, at, () => net, stays);
 
             var places = new List<GridPoint>();
             foreach (var w in ends) places.Add(DrawBack(doc, library, w, at, step));
-            var here = LabelsAt(doc, part.Sheet, at).ToList();
-            bool bare = !SchematicEditing.IsConnectionPoint(doc, library, places[0], null, part.Sheet);   // the wire led nowhere
-            foreach (var l in here)
-                if (bare) doc.Labels.Remove(l);
-                else l.Position = places[0];
+            var here = LabelsAt(doc, sheet, at).ToList();
+            if (!SchematicEditing.IsConnectionPoint(doc, library, places[0], null, sheet)) LeavePoint(doc, library, sheet, at, () => net, stays);   // the wire led nowhere
+            else foreach (var l in here) l.Position = places[0];
             if (places.Distinct().Count() > 1)
             {
                 // they met at the pin only: a name holds them together
                 string? name = here.FirstOrDefault(l => !l.IsDirective && !l.Hierarchical)?.Name;
-                bool global = part.Sheet != null && here.Any(l => l.Global && l.Name == name);
+                bool global = sheet != null && here.Any(l => l.Global && l.Name == name);
                 if (name == null)
                 {
-                    bool named = net != null && !net.IsAutoNamed && net.Name.IndexOf('/') < 0;
-                    (name, global) = named ? (net!.Name, part.Sheet != null) : (FreeName(doc), false);
-                    doc.Labels.Add(new NetLabel { Name = name, Position = places[0], Sheet = part.Sheet, Global = global });
+                    bool named = net is { IsAutoNamed: false, IsPortNamed: false } && net.Name.IndexOf('/') < 0;
+                    (name, global) = named ? (net!.Name, sheet != null) : (FreeName(doc), false);
+                    doc.Labels.Add(new NetLabel { Name = name, Position = places[0], Sheet = sheet, Global = global });
                 }
 
-                foreach (var p in places.Distinct().Skip(1)) doc.Labels.Add(new NetLabel { Name = name, Position = p, Sheet = part.Sheet, Global = global });
+                foreach (var p in places.Distinct().Skip(1)) doc.Labels.Add(new NetLabel { Name = name, Position = p, Sheet = sheet, Global = global });
             }
 
             return here.Count(l => !l.IsDirective) + ends.Count;

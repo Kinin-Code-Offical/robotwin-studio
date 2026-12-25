@@ -435,6 +435,9 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>True when no label or power symbol named the net (the name is derived from a pin).</summary>
         public bool IsAutoNamed { get; set; }
+
+        /// <summary>[sayfa-api] True when only a sheet pin or a hierarchical label named it: the name of a way through, that joins any net.</summary>
+        public bool IsPortNamed { get; set; }
     }
 
     public sealed class Netlist
@@ -451,6 +454,9 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>Net name of each label (index-aligned with <see cref="Schematic.Labels"/>).</summary>
         public List<string?> LabelNets { get; } = new List<string?>();
+
+        /// <summary>[sayfa-api] The net each sheet pin is on; null where it leads nowhere.</summary>
+        public Dictionary<SheetPin, Net?> SheetPinNets { get; } = new Dictionary<SheetPin, Net?>();
 
         /// <summary>Points where three or more connections meet (drawn as junction dots).</summary>
         public List<GridPoint> Junctions { get; } = new List<GridPoint>();
@@ -859,7 +865,7 @@ namespace RobotTwin.CoreSim.Design
             }
 
             // Names: explicit names win (ground first, then by rank), otherwise "<first part>.<pin>".
-            foreach (var (id, name, ground, _) in namedRoots.OrderByDescending(r => r.Ground).ThenBy(r => r.Rank))
+            foreach (var (id, name, ground, rank) in namedRoots.OrderByDescending(r => r.Ground).ThenBy(r => r.Rank))
             {
                 int root = uf.Find(id);
                 if (!nets.TryGetValue(root, out var net))
@@ -872,6 +878,7 @@ namespace RobotTwin.CoreSim.Design
                 {
                     net.Name = name;
                     net.IsGround = ground;
+                    net.IsPortNamed = rank >= 100;
                 }
             }
 
@@ -919,6 +926,10 @@ namespace RobotTwin.CoreSim.Design
             {
                 netlist.LabelNets.Add(nameByRoot.TryGetValue(uf.Find(pointIds[(Key(label.Sheet), label.Position)]), out var n) ? n : null);
             }
+
+            foreach (var symbol in Sheets)
+                foreach (var pin in symbol.Pins)
+                    netlist.SheetPinNets[pin] = nets.TryGetValue(uf.Find(pointIds[(Key(symbol.Sheet), pin.Position)]), out var on) ? on : null;
 
             var degree = new Dictionary<(string Sheet, GridPoint P), int>();
             void Bump((string, GridPoint) p, int by) => degree[p] = (degree.TryGetValue(p, out int d) ? d : 0) + by;

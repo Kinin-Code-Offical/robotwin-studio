@@ -771,7 +771,7 @@ class RobotWinClient:
         return self.call("circuit.open", **({"path": path} if path else {}))
 
     def circuit_edit(self, ops: List[dict]) -> dict:
-        """Edits the draft (add_part, set, remove, connect, net, disconnect, firmware), all or none; returns its netlist.
+        """Edits the draft (add_part, set, remove, connect, net, disconnect, sheet, sheet_pin, firmware …), all or none; returns its netlist.
 
         >>> sim.new_circuit("LED")
         >>> sim.circuit_edit([{"op": "add_part", "part": "battery", "params": {"cells": 6}},

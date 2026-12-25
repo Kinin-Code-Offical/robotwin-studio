@@ -67,6 +67,8 @@ namespace RobotTwin.CoreSim.Design
             double x0 = Position.X, y0 = Position.Y, x1 = x0 + Width, y1 = y0 + Height;
             double cx = Math.Max(x0, Math.Min(x1, p.X)), cy = Math.Max(y0, Math.Min(y1, p.Y));
             double dl = Math.Abs(p.X - x0), dr = Math.Abs(p.X - x1), dt = Math.Abs(p.Y - y0), db = Math.Abs(p.Y - y1);
+            if (p.X <= x0 || p.X >= x1) return new GridPoint(cx, Math.Round(cy));   // [sayfa-api] from beside it, straight across: a far one had gone to the nearest corner
+            if (p.Y <= y0 || p.Y >= y1) return new GridPoint(Math.Round(cx), cy);
             double m = Math.Min(Math.Min(dl, dr), Math.Min(dt, db));
             if (m == dl) return new GridPoint(x0, Math.Round(cy));
             if (m == dr) return new GridPoint(x1, Math.Round(cy));

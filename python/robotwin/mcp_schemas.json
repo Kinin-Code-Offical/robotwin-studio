@@ -933,7 +933,7 @@
   }
  },
  "circuit.netlist": {
-  "help": "→ {title, variant, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[{severity: error|warning|info, code, message, ref, net, sheet}], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
+  "help": "→ {title, variant, parts[{ref, part, board, params, x, y, rotation, sheet, pins{pin: net}}], sheets[{name, path, sheet, x, y, width, height, parts[], pins[{name, shape, x, y, net}]}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[{severity: error|warning|info, code, message, ref, net, sheet}], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
   "params": {
    "additionalProperties": false,
    "properties": {},

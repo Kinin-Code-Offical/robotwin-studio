@@ -41,6 +41,7 @@ namespace RobotTwin.CoreSim.Automation
             "currents", "thickness",   // [uretim-api] pcb.drc, pcb.edit
             "new_name", "reversed",   // [kart-secimi] circuit.edit rename_board, harness
             "boards", "bold", "boxed", "copy_of", "currency", "dashed", "fitted", "manufacturer", "minimum_order", "mpn", "net_class", "note", "notes", "on", "order", "power_symbols", "refs", "sheet",
+            "inside",   // [sayfa-api] circuit.edit sheet_pin
             "supplier", "supplier_pn", "unit_price", "variant",   // [sema-api] circuit.edit, circuit.bom, circuit.erc
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set

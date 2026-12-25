@@ -44,13 +44,16 @@ namespace RobotTwin.CoreSim.Automation
                 "net_class" => SetNetClass(doc, op),
                 "note" => Note(doc, op),
                 "draw" => Draw(doc, op),
+                "sheet" => SetSheet(doc, op),
+                "sheet_pin" => SetSheetPin(doc, op),
+                "remove_sheet" => RemoveSheet(pkg, op),
                 _ => throw ApiException.BadParam("op", kind)
             };
         }
 
         private static readonly HashSet<string> DesignOps = new HashSet<string>(StringComparer.Ordinal)
         {
-            "title", "variant", "remove_variant", "use_variant", "fit", "severity", "accept", "no_connect", "source", "bom", "annotate", "net_class", "note", "draw"
+            "title", "variant", "remove_variant", "use_variant", "fit", "severity", "accept", "no_connect", "source", "bom", "annotate", "net_class", "note", "draw", "sheet", "sheet_pin", "remove_sheet"
         };
 
         /// <summary>A text of the draft, trimmed; null takes it off.</summary>
@@ -251,9 +254,7 @@ namespace RobotTwin.CoreSim.Automation
         private static string? SheetOf(Schematic doc, JsonObject op, string? now)
         {
             if (!op.ContainsKey("sheet")) return now;
-            if (!(J.Str(op, "sheet") is { } asked)) return null;
-            return doc.Sheets.FirstOrDefault(s => SheetName(doc, s.Uid) == asked)?.Uid ?? doc.Sheets.FirstOrDefault(s => s.Uid == asked)?.Uid
-                ?? throw (doc.Sheets.Count == 0 ? ApiException.BadParam("sheet", "the design has one sheet, the root (null)") : ApiException.UnknownName("sheet", asked, doc.Sheets.Select(s => SheetName(doc, s.Uid)), "sheet", "unknown_sheet"));
+            return J.Str(op, "sheet") is { } asked ? KnownSheet(doc, asked, "sheet").Uid : null;
         }
 
         private JsonNode Erc(JsonObject? p)

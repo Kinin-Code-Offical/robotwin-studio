@@ -106,6 +106,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Check a circuit's electrical rules, set their severities, accept a marker with its reason | `circuit.erc`, `circuit.edit` | `circuit_erc`, `circuit_build` |
 | Keep a design's alternatives, choose one, run them side by side | `circuit.variants`, `circuit.compare_variants`, `circuit.edit` | `circuit_variants`, `circuit_compare_variants`, `circuit_build` |
 | List the parts to buy with sources and prices, write a supplier's order file | `circuit.bom`, `circuit.edit` | `circuit_bom`, `circuit_build` |
+| Split a circuit over several sheets, joined by the sheets' pins | `circuit.edit`, `circuit.netlist` | `circuit_build` |
 | Number the parts, put notes, tables and drawings on the sheet, give nets their class | `circuit.edit`, `circuit.drawings` | `circuit_build`, `circuit_drawings` |
 | Lay out a board and set its layers, rules, net classes and drawings; read back what lies on it | `pcb.layout`, `pcb.edit`, `pcb.items`, `pcb.settings` | `pcb_layout`, `pcb_edit`, `pcb_items`, `pcb_settings` |
 | Check and measure a board: rules, readiness for the fab, lengths and delays, impedance | `pcb.drc`, `pcb.readiness`, `pcb.report`, `pcb.impedance` | `pcb_drc`, `pcb_readiness`, `pcb_report`, `pcb_impedance` |
