@@ -120,11 +120,13 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private (Vec3 Min, Vec3 Max, double Mass, List<Vec3>? Hull) BoardGeometry(WorldObject o)
         {
-            var design = _world.FindDesign(o.DesignId)?.Package.Schematic;
-            var board = design == null ? null : PinPlaces.BoardOf(design, _library);
+            var drawn = _world.FindDesign(o.DesignId)?.Package.Schematic;
+            var board = drawn == null ? null : PinPlaces.BoardOf(drawn, _library);
+            var design = drawn == null ? null : Variants.Active(drawn);   // [varyant-her-yerde] what is left off is not on it
+            var off = drawn == null ? null : Variants.LeftOff(drawn);
             double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686, h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
             const double laminate = PinPlaces.BoardThickness * 1e-3;
-            double mass = w * h * laminate * MaterialDensity.Fr4, top = PinPlaces.BoardHeight(board) * 1e-3;
+            double mass = w * h * laminate * MaterialDensity.Fr4, top = PinPlaces.BoardHeight(board, off) * 1e-3;
             foreach (var on in board?.Components ?? new List<Pcb.BoardComponent>())
             {
                 if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)
@@ -133,7 +135,7 @@ namespace RobotTwin.CoreSim.Automation
                 mass += body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
             }
 
-            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board) : null);
+            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board, off) : null);
         }
 
         /// <summary>
@@ -565,7 +567,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>What a design's board takes its body from: its outline and its parts' places as laid out, and which parts they are.</summary>
         private static string? DesignKey(WorldDocument world, WorldObject o)
         {
-            if (o.Kind != WorldObjectKind.Board || world.FindDesign(o.DesignId)?.Package.Schematic is not { } design) return null;
+            if (o.Kind != WorldObjectKind.Board || world.CircuitOf(o) is not { } design) return null;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder();
             foreach (var p in design.Parts.OrderBy(p => p.RefDes, StringComparer.Ordinal)) sb.Append(p.RefDes).Append('|').Append(p.PartId).Append('|').Append(p.PresetId).Append('\n');

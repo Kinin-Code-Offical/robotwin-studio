@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             if (o.Kind == WorldObjectKind.Board && !host.Parameters.ContainsKey("part"))
             {
                 // On a designed board the cable goes to the first programmable part.
-                var first = world.FindDesign(o.DesignId)?.Package.Schematic.Parts
+                var first = world.CircuitOf(o)?.Parts
                     .FirstOrDefault(p => library.Find(p.PartId) is { Symbol: SymbolKind.Board } d && d.Parameters.Any(x => x.Key == "usb"));
                 if (first != null && !string.Equals(first.RefDes, innerRefDes, StringComparison.OrdinalIgnoreCase)) return parameters;
             }

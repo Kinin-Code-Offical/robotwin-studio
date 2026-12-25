@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("pcb.readiness", "{board?} → {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list", p =>
             {
-                var items = FabReadiness.Check(DraftBoard(p), FabName(p));
+                var items = FabReadiness.Check(DraftBoard(p), FabName(p), Variants.FittingOf(Draft.Schematic, _host.Library));
                 return new JsonObject
                 {
                     ["ready"] = FabReadiness.Ready(items),
@@ -109,8 +109,9 @@ namespace RobotTwin.CoreSim.Automation
                 string path = SafePath(J.ReqStr(p, "path"), ".zip");
                 var board = FabBoard(p);
                 string name = FabName(p);
-                GerberExporter.WriteZip(board, path, name);
-                return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
+                var fitting = Variants.FittingOf(Draft.Schematic, _host.Library);   // [varyant-her-yerde] the chosen alternative's list and places
+                GerberExporter.WriteZip(board, path, name, fitting);
+                return new JsonObject { ["path"] = path, ["files"] = J.Strs(GerberExporter.Generate(board, name, fitting).Keys.OrderBy(k => k, StringComparer.Ordinal)) };
             });
             // [kicad-api] the draft and one of its boards as a KiCad project, and the board worked on there brought back
             Add("pcb.export_kicad", "{path, board?} → {path, files[]} — writes the circuit and its board as a KiCad 8 project in a .zip: schematic, board, netlist, libraries, SPICE and Gerber", p =>

@@ -94,6 +94,16 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>The schematic as its active alternative has it (<see cref="Resolve"/>).</summary>
         public static Schematic Active(Schematic schematic) => Resolve(schematic, Find(schematic, schematic.ActiveVariant));
 
+        /// <summary>The designators the active alternative leaves off the board (empty for the design as drawn).</summary>
+        public static HashSet<string> LeftOff(Schematic schematic)
+        {
+            var off = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Find(schematic, schematic.ActiveVariant) is { } variant)
+                foreach (var part in schematic.Parts)
+                    if (variant.For(part) is { NotFitted: true }) off.Add(part.RefDes);
+            return off;
+        }
+
         /// <summary>
         /// What the board's fabrication files need of the active alternative (null: the design as drawn): the parts left
         /// off (out of the bill of materials and the pick-and-place; their pads stay on the board) and the values that differ.

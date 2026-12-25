@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Automation
                         "iso" => (new Mechanics.Vec3(-1, 1.2, -1.1).Normalized(), Mechanics.Vec3.UnitZ),
                         _ => throw ApiException.BadParam("view", "top, bottom, front or iso")
                     };
-                    var mesh = BoardMesh.Build(board);
+                    var mesh = BoardMesh.Build(board, Variants.LeftOff(Draft.Schematic));
                     var picture = MeshPicture.Render(mesh.Mesh, mesh.Colours, dir, up, bw, bh);
                     bytes = PngImage.Encode(picture.Rgb, bw, bh);
                     extra["view"] = v;

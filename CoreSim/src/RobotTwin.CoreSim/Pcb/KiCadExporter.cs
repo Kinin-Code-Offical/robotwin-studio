@@ -1634,7 +1634,7 @@ namespace RobotTwin.CoreSim.Pcb
                 [dir + name + ".kicad_pcb"] = ExportPcb(board, schematic.Title, false, ExportParts(schematic, library, out _).GroupBy(p => p.Part.RefDes, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => (SheetIds(schematic, g.First().Part.Sheet) + SymbolUuid(g.Key), DescriptionOf(library, g.First())), StringComparer.OrdinalIgnoreCase)),
                 [dir + name + ".net"] = ExportNetlist(schematic, library, name),
-                [dir + name + ".cir"] = SpiceExporter.ExportSpice(schematic, library),
+                [dir + name + ".cir"] = SpiceExporter.ExportSpice(Variants.Active(schematic), library),   // [varyant-her-yerde] what is simulated and built
                 [dir + "fp-lib-table"] = FootprintLibTable(),
                 [dir + "sym-lib-table"] = SymbolLibTable(),
                 [dir + DefaultLibrary + ".kicad_sym"] = ExportSymbolLibrary(schematic, library)
@@ -1665,7 +1665,7 @@ namespace RobotTwin.CoreSim.Pcb
                 files[dir + DefaultLibrary + ".pretty/" + id + ".kicad_mod"] = ExportFootprint(hole);
             }
 
-            foreach (var kv in GerberExporter.Generate(board, name)) files[dir + "gerber/" + kv.Key] = kv.Value;
+            foreach (var kv in GerberExporter.Generate(board, name, Variants.FittingOf(schematic, library))) files[dir + "gerber/" + kv.Key] = kv.Value;
             foreach (var sheet in schematic.Sheets) files[dir + SheetFileName(schematic, sheet)] = ExportSchematic(schematic, library, name, sheet.Uid, board);   // [sheets] one file a sub-sheet
             return files;
         }

@@ -493,7 +493,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (o.Kind == WorldObjectKind.Board)
                 {
-                    var sch = World.FindDesign(o.DesignId)?.Package.Schematic;
+                    var sch = World.CircuitOf(o);   // [varyant-her-yerde]
                     if (sch == null) continue;
                     foreach (var p in sch.Parts)
                     {
@@ -1280,7 +1280,7 @@ namespace RobotTwin.CoreSim.Automation
             var parts = new List<LookPart>();
             if (o.Kind == WorldObjectKind.Board)
             {
-                if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, design, Library) is { } look)
+                if (World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { } board && BoardLook.Of(board, Variants.Active(design), Library, Variants.LeftOff(design)) is { } look)
                     parts.Add(new LookPart(look));
                 return parts;
             }
@@ -1335,8 +1335,8 @@ namespace RobotTwin.CoreSim.Automation
         private MeshModel? BoardMeshOf(WorldObject o)
         {
             if (_visualMeshes.TryGetValue(o.Id, out var known)) return known;
-            var board = World.FindDesign(o.DesignId)?.Package.Schematic.Board;
-            return _visualMeshes[o.Id] = board is { Width: > 0, Height: > 0 } ? Pcb.BoardMesh.Build(board).Coloured() : null;
+            var design = World.FindDesign(o.DesignId)?.Package.Schematic;
+            return _visualMeshes[o.Id] = design?.Board is { Width: > 0, Height: > 0 } board ? Pcb.BoardMesh.Build(board, Variants.LeftOff(design)).Coloured() : null;
         }
 
         private static VisualSurface Coloured(WorldObject o, IEnumerable<(MeshModel Mesh, Vec3 Position, Quat Orientation)> parts)

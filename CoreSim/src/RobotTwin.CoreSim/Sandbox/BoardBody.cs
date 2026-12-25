@@ -21,7 +21,8 @@ namespace RobotTwin.CoreSim.Sandbox
         private const double Clear = 0.25;
 
         /// <summary>The hull's points in the board object's frame (metres: centred, its lower face at z = 0); null when it spans no volume.</summary>
-        public static List<Vec3>? Hull(BoardDocument board)
+        /// <param name="off">Parts the chosen alternative leaves off the board.</param>
+        public static List<Vec3>? Hull(BoardDocument board, ICollection<string>? off = null)
         {
             double w = board.Width, h = board.Height;
             var points = new List<Vec3>();
@@ -31,7 +32,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var on in board.Components)
             {
                 if (on.Side == CopperLayer.Bottom || on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // (what hangs under it is let into the floor, a battery's wires are all there is of it here)
-                if (FootprintLibrary.Get(on.FootprintId) is not { } fp) continue;
+                if (FootprintLibrary.Get(on.FootprintId) is not { } fp || off?.Contains(on.RefDes) == true) continue;
                 double top = PinPlaces.BoardThickness + PinPlaces.BodyHeight(fp);
                 foreach (double x in new[] { fp.CourtyardMinX + Clear, fp.CourtyardMaxX - Clear })
                     foreach (double y in new[] { fp.CourtyardMinY + Clear, fp.CourtyardMaxY - Clear })

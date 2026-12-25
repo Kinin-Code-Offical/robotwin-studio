@@ -389,7 +389,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         {
             if (o.Kind == WorldObjectKind.Board)
             {
-                var sch = world.FindDesign(o.DesignId)?.Package.Schematic;
+                var sch = world.CircuitOf(o);   // [varyant-her-yerde] a radio left off the board does not transmit
                 if (sch == null) yield break;
                 foreach (var p in sch.Parts)
                 {

@@ -52,7 +52,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var library = PartLibrary.Default;
             foreach (var o in _world.Objects)
             {
-                if (o.Kind != WorldObjectKind.Board || _world.FindDesign(o.DesignId)?.Package.Schematic is not { } design) continue;
+                if (o.Kind != WorldObjectKind.Board || _world.FindDesign(o.DesignId)?.Package.Schematic is not { } drawn) continue;
+                var design = Variants.Active(drawn);   // [varyant-her-yerde]
                 Pcb.BoardDocument? board = null;
                 foreach (var part in design.Parts)
                 {
@@ -60,7 +61,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     var p = design.ResolveParameters(library, part);
                     var lights = WorldLights.EmittersOf(def, p, circuit.DevicesOf(o.Id, part.RefDes));
                     if (lights.Count == 0) continue;
-                    board ??= PinPlaces.BoardOf(design, library);
+                    board ??= PinPlaces.BoardOf(drawn, library);
                     if (board?.Components.FirstOrDefault(c => c.RefDes == part.RefDes) is not { } at || Pcb.FootprintLibrary.Get(at.FootprintId) is not { } footprint) continue;
                     var place = Models3D.PartModels.Placement(at, board.Width, board.Height, PinPlaces.BoardThickness);
                     var lens = Models3D.PartModels.OnBoard(footprint, def, p, at.Value, at.RefDes).Lens?.Positions;

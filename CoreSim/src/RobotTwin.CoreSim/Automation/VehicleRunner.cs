@@ -48,6 +48,10 @@ namespace RobotTwin.CoreSim.Automation
         };
 
         public Schematic Schematic { get; }
+
+        /// <summary>The schematic as the run was built from it: its chosen alternative.</summary>
+        private Schematic _parts = null!;
+
         public ProjectPackage? Package { get; }
         public MechatronicSystem? Mechanics { get; private set; }
         public override string Kind => "vehicle";
@@ -55,9 +59,11 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Build()
         {
+            var active = Variants.Active(Schematic);   // [varyant-her-yerde] its parts are the chosen alternative's: solved, weighed, driven
+            _parts = active;
             try
             {
-                Compiled = CircuitCompiler.Compile(Variants.Active(Schematic), Library, PartValues(Schematic, AmbientC));   // [variants]
+                Compiled = CircuitCompiler.Compile(active, Library, PartValues(Schematic, AmbientC));   // [variants]
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -68,8 +74,8 @@ namespace RobotTwin.CoreSim.Automation
             TellDrawn(Schematic, Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
-            AttachBoards(Schematic.Parts, Package);
-            Mechanics = new MechatronicSystem(Schematic.Assembly!, Schematic, Library, Compiled, Simulator);
+            AttachBoards(active.Parts, Package);
+            Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAcceleration.Reset();
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
@@ -89,10 +95,10 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
         {
-            foreach (var p in Schematic.Parts)
+            foreach (var p in _parts.Parts)
             {
                 var def = Library.Find(p.PartId);
-                if (def != null) yield return (p.RefDes, def, Schematic.ResolveParameters(Library, p));
+                if (def != null) yield return (p.RefDes, def, _parts.ResolveParameters(Library, p));
             }
         }
 

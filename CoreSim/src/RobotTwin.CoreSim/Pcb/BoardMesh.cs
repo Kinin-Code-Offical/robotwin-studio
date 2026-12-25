@@ -158,10 +158,11 @@ namespace RobotTwin.CoreSim.Pcb
             return Mesh;
         }
 
-        public static BoardMesh Build(BoardDocument board) => Build(board, null, BoardCuts.Whole, null);
+        /// <param name="off">Parts the chosen alternative leaves off the board: their pads stay bare.</param>
+        public static BoardMesh Build(BoardDocument board, ICollection<string>? off = null) => Build(board, null, BoardCuts.Whole, null, off);
 
         /// <summary>[video-olay] With cuts: one piece of a broken board, its laminate as the break left it (the board's frame, m).</summary>
-        internal static BoardMesh Build(BoardDocument board, BoardCuts? cuts, int piece, MeshModel? laminate)
+        internal static BoardMesh Build(BoardDocument board, BoardCuts? cuts, int piece, MeshModel? laminate, ICollection<string>? off = null)
         {
             bool Here(double x, double y) => cuts == null || cuts.PieceAt(x, y) == piece;
             var m = new BoardMesh { _w = board.Width, _h = board.Height, Thickness = (board.Stackup?.Thickness ?? 1.6) * 1e-3 };
@@ -251,7 +252,7 @@ namespace RobotTwin.CoreSim.Pcb
                     m.Strip(a[0].Item1, a[0].Item2, a[1].Item1, a[1].Item2, 0.15, bottom ? Under(2) : Top(2), Silk, !bottom);
                 }
 
-                if (cuts != null && cuts.PieceOf(comp) != piece) continue;
+                if (cuts != null && cuts.PieceOf(comp) != piece || off?.Contains(comp.RefDes) == true) continue;
                 var (fx0, fy0, fx1, fy1) = BodyOf(fp);
                 var c0 = comp.ToBoard(fx0, fy0);
                 var c1 = comp.ToBoard(fx1, fy1);

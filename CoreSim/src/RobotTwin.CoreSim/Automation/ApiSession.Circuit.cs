@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Automation
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
             {
-                var compiled = CircuitCompiler.Compile(Draft.Schematic, _host.Library);
+                var compiled = CircuitCompiler.Compile(Chosen, _host.Library);
                 string source = J.ReqStr(p, "source");
                 var sweepable = Analog.DcSweep.Sweepable(compiled).Select(d => d.Id).ToList();
                 if (!sweepable.Contains(source, StringComparer.OrdinalIgnoreCase))
@@ -141,8 +141,9 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.param_sweep", "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}", p =>
             {
                 string r = J.ReqStr(p, "ref"), param = J.ReqStr(p, "param");
-                var part = Draft.Schematic.Parts.FirstOrDefault(x => string.Equals(x.RefDes, r, StringComparison.OrdinalIgnoreCase))
-                           ?? throw ApiException.Missing("part", r, Draft.Schematic.Parts.Select(x => x.RefDes));
+                var circuit = Variants.Active(CopyOf(Draft).Schematic);   // swept on a copy: the draft is not touched
+                var part = circuit.Parts.FirstOrDefault(x => string.Equals(x.RefDes, r, StringComparison.OrdinalIgnoreCase))
+                           ?? throw ApiException.Missing("part", r, circuit.Parts.Select(x => x.RefDes));
                 var keys = ParameterSweep.Sweepable(part, _host.Library).Select(x => x.Key).ToList();
                 if (!keys.Contains(param, StringComparer.OrdinalIgnoreCase)) throw ApiException.Missing("param", param, keys);
                 double from = J.ReqNum(p, "from"), to = J.ReqNum(p, "to");
@@ -152,8 +153,7 @@ namespace RobotTwin.CoreSim.Automation
                 int points = J.Int(p, "points") ?? 21;
                 if (points < 2 || points > 2001) throw ApiException.BadParam("points", "must be within 2 … 2001");
                 var nets = J.StrList(p, "nets");
-                var pkg = CopyOf(Draft);   // swept on a copy: the draft is not touched
-                var sweep = ParameterSweep.Run(pkg.Schematic, _host.Library, r, param, from, to, points, log, nets.Count > 0 ? nets : null, J.Celsius(p, "ambient", 25));
+                var sweep = ParameterSweep.Run(circuit, _host.Library, r, param, from, to, points, log, nets.Count > 0 ? nets : null, J.Celsius(p, "ambient", 25));
                 foreach (var n in nets)
                     if (!sweep.Nets.ContainsKey(n)) throw ApiException.Missing("node", n, sweep.Nets.Keys);
                 var netJson = new JsonObject();
@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string? path = J.Str(p, "path");
                 if (path != null) path = SafePath(path, ".cir");
-                string netlist = SpiceExporter.ExportSpice(Draft.Schematic, _host.Library, out var leftOut);
+                string netlist = SpiceExporter.ExportSpice(Chosen, _host.Library, out var leftOut);
                 if (path == null) return new JsonObject { ["netlist"] = netlist, ["left_out"] = J.Strs(leftOut) };
                 File.WriteAllText(path, netlist);
                 return new JsonObject { ["path"] = path, ["left_out"] = J.Strs(leftOut) };
@@ -232,6 +232,9 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private static ProjectPackage CopyOf(ProjectPackage pkg) => ProjectPackage.FromBytes(pkg.ToBytes());
+
+        /// <summary>[varyant-her-yerde] The draft's circuit as the chosen alternative has it: what is solved and written out.</summary>
+        private Schematic Chosen => Variants.Active(Draft.Schematic);
 
         /// <summary>The edits on a copy of the draft; the copy takes its place only when every one of them took.</summary>
         private JsonNode CircuitEdit(JsonObject? p)
@@ -727,7 +730,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[gurultu-analizi] The draft compiled and at its operating point, the output and reference nodes, the source, the frequencies.</summary>
         private (Analog.AnalogSimulator Sim, int Output, int Reference, string? Source, List<double> Frequencies) SmallSignalDraft(JsonObject p, bool needSource)
         {
-            var compiled = CircuitCompiler.Compile(Draft.Schematic, _host.Library);
+            var compiled = CircuitCompiler.Compile(Chosen, _host.Library);
             string output = J.ReqStr(p, "output"), reference = J.Str(p, "reference") ?? "GND";
             if (!compiled.NodeByNet.TryGetValue(output, out int outNode)) throw ApiException.Missing("output", output, compiled.NodeByNet.Keys);
             int refNode = 0;

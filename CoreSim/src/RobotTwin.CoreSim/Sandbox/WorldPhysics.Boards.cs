@@ -151,12 +151,13 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (!_brokenBoards.TryGetValue(it.Object.Id, out var b) || !b.On.TryGetValue(x.Body, out int piece) || x.Mesh.Look != null) return;
             var (mesh, turn, centre) = (x.Mesh, it.ShapeTurn, x.Mesh.InWhole!.Value);
+            var off = _world.FindDesign(it.Object.DesignId)?.Package.Schematic is { } design ? RobotTwin.CoreSim.Design.Variants.LeftOff(design) : null;   // [varyant-her-yerde]
             x.Mesh.Look = new Lazy<MeshModel>(() =>
             {
                 var laminate = new MeshModel();
                 foreach (var v in mesh.Vertices) laminate.Vertices.Add(turn.Rotate(v) + centre);
                 laminate.Indices.AddRange(mesh.Indices);
-                var look = BoardMesh.Build(b.Board, b.Cuts, piece, laminate).Coloured();
+                var look = BoardMesh.Build(b.Board, b.Cuts, piece, laminate, off).Coloured();
                 for (int i = 0; i < look.Vertices.Count; i++) look.Vertices[i] = turn.Conjugate.Rotate(look.Vertices[i] - centre);
                 return look;
             });

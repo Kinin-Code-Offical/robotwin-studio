@@ -27,7 +27,7 @@ namespace RobotTwin.CoreSim.Pcb
     {
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-        public static List<ReadinessItem> Check(BoardDocument board, string projectName = "robotwin")
+        public static List<ReadinessItem> Check(BoardDocument board, string projectName = "robotwin", Design.Fitting? fitting = null)
         {
             var items = new List<ReadinessItem>();
             var stats = BoardStatistics.Of(board);
@@ -95,7 +95,7 @@ namespace RobotTwin.CoreSim.Pcb
             // the files themselves, read back by the independent reader
             try
             {
-                var files = GerberExporter.Generate(board, projectName);
+                var files = GerberExporter.Generate(board, projectName, fitting);
                 var report = GerberCheck.Check(board, files);
                 items.Add(new ReadinessItem("Gerber ve delik dosyaları", report.Ok ? ReadinessState.Pass : ReadinessState.Fail, report.Summary()));
             }
@@ -105,12 +105,13 @@ namespace RobotTwin.CoreSim.Pcb
             }
 
             // the BOM and the pick-and-place
-            var noValue = board.Components.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => c.RefDes).ToList();
-            var noFootprint = board.Components.Where(c => FootprintLibrary.Get(c.FootprintId) == null).Select(c => c.RefDes).ToList();   // [ayak-izi] none chosen, or one not known here
-            int bomLines = Math.Max(0, GerberExporter.Bom(board).Split('\n').Count(l => l.Trim().Length > 0) - 1);
+            var fitted = board.Components.Where(c => fitting == null || !fitting.NotFitted.Contains(c.RefDes)).ToList();   // [varyant-her-yerde]
+            var noValue = fitted.Where(c => string.IsNullOrWhiteSpace(c.Value)).Select(c => c.RefDes).ToList();
+            var noFootprint = fitted.Where(c => FootprintLibrary.Get(c.FootprintId) == null).Select(c => c.RefDes).ToList();   // [ayak-izi] none chosen, or one not known here
+            int bomLines = Math.Max(0, GerberExporter.Bom(board, fitting).Split('\n').Count(l => l.Trim().Length > 0) - 1);
             items.Add(new ReadinessItem("Malzeme listesi (BOM)",
                 noFootprint.Count > 0 ? ReadinessState.Fail : noValue.Count > 0 ? ReadinessState.Warning : ReadinessState.Pass,
-                $"{board.Components.Count} parça, {bomLines} satır"
+                $"{fitted.Count} parça, {bomLines} satır"
                 + (noFootprint.Count > 0 ? " · kılıfı olmayan: " + string.Join(", ", noFootprint.Take(5)) : string.Empty)
                 + (noValue.Count > 0 ? " · değeri yazılmamış: " + string.Join(", ", noValue.Take(5)) : string.Empty)));
             items.Add(new ReadinessItem("Dizgi dosyası (CPL)", ReadinessState.Pass,

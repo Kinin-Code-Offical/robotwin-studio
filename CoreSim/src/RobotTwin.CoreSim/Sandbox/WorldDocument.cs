@@ -948,6 +948,9 @@ namespace RobotTwin.CoreSim.Sandbox
             return d;
         }
 
+        /// <summary>[varyant-her-yerde] The circuit on a board object: its design as the chosen alternative has it (null: no such design).</summary>
+        internal Schematic? CircuitOf(WorldObject o) => FindDesign(o.DesignId)?.Package.Schematic is { } drawn ? Variants.Active(drawn) : null;
+
         public WorldObject AddBoard(WorldDesign design, WorldPose pose)
         {
             var o = new WorldObject { Id = NextId("O"), Name = UniqueName(design.Name), Kind = WorldObjectKind.Board, DesignId = design.Id, Pose = pose, Material = "FR4" };

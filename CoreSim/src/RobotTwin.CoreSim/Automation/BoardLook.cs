@@ -18,15 +18,16 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly Color MaskOverLaminate = Color.FromRgb(0x1E, 0x56, 0x31), MaskOverCopper = Color.FromRgb(0x32, 0x78, 0x4A), Bare = Color.FromRgb(0xE2, 0xB5, 0x4A),
             Hole = Color.FromRgb(0x10, 0x10, 0x10), Legend = Color.FromRgb(0xF0, 0xF0, 0xEC), Laminate = Color.FromRgb(0xB9, 0xAE, 0x7E);
 
-        public static LookMesh? Of(BoardDocument board, Schematic design, PartLibrary library)
+        /// <param name="off">The parts the chosen alternative leaves off: their pads stay bare.</param>
+        public static LookMesh? Of(BoardDocument board, Schematic design, PartLibrary library, ICollection<string>? off = null)
         {
             if (!(board.Width > 0 && board.Height > 0)) return null;
             var look = new LookMesh.Builder();
-            Add(look, board, design, library, Matrix3D.Identity, string.Empty, 0);
+            Add(look, board, design, library, Matrix3D.Identity, string.Empty, 0, off);
             return look.IsEmpty ? null : look.Build();
         }
 
-        private static void Add(LookMesh.Builder look, BoardDocument board, Schematic design, PartLibrary library, Matrix3D place, string prefix, int depth)
+        private static void Add(LookMesh.Builder look, BoardDocument board, Schematic design, PartLibrary library, Matrix3D place, string prefix, int depth, ICollection<string>? off = null)
         {
             double w = board.Width, h = board.Height, t = board.Stackup is { Thickness: > 0 } s ? s.Thickness : PartModels.BoardThickness;
             var outline = board.OutlinePolygon(0.02).Select(p => new Point(p.X - w / 2, h / 2 - p.Y)).ToList();
@@ -49,7 +50,7 @@ namespace RobotTwin.CoreSim.Automation
             var solder = new MeshBuilder(new Frame());
             foreach (var comp in board.Components)
             {
-                if (FootprintLibrary.Get(comp.FootprintId) is not { } fp) continue;
+                if (FootprintLibrary.Get(comp.FootprintId) is not { } fp || off?.Contains(comp.RefDes) == true) continue;
                 bool bottom = comp.Side == CopperLayer.Bottom;
                 foreach (var pad in fp.Pads.Where(x => x.IsThroughHole && !x.NonPlated))
                 {
