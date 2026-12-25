@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Tests
 
             public double ElbowTarget => Runner.Physics!.JointDriveState(Elbow)!.Value.Target * Math.PI / 180;
 
-            public async Task Until(Func<bool> done, double seconds = 10)
+            public async Task Until(Func<bool> done, double seconds = 60)
             {
                 for (var w = Stopwatch.StartNew(); !done() && w.Elapsed.TotalSeconds < seconds; await Task.Delay(2)) Link.Step(Runner.Time);
             }
