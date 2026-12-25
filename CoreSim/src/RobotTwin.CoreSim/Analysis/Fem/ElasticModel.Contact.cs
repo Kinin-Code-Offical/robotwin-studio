@@ -89,12 +89,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var graph = new List<int[]>(Mesh.Elements);
             foreach (var l in links)
                 if (l.Master.Length > 0) graph.Add(new[] { l.Slave }.Concat(l.Master).ToArray());
+            var pattern = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, graph, 3);
             var u = new double[dofs];
             bool settled = false;
             for (int round = 0; round < rounds && !settled; round++)
             {
                 cancel.ThrowIfCancellationRequested();
-                var k = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, graph, 3);
+                var k = SparseMatrix.Like(pattern);
                 CopyInto(Stiffness!, k);
                 var rhs = (double[])f.Clone();
                 foreach (var l in links)

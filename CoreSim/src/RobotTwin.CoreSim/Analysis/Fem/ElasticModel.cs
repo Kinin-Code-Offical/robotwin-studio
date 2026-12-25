@@ -283,6 +283,38 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private double Gradients(int[] el, double[] l, double[] n, double[] dn, double[] g)
         {
             Shape(Mesh.Order, l, n, dn);
+            return Gradients(el, dn, g);
+        }
+
+        /// <summary>[carpan-secimi] The shape functions' own derivatives at each of the points: the same for every element, so they are found once.</summary>
+        private double[][] ShapesAt(double[][] points)
+        {
+            var n = new double[10];
+            return Array.ConvertAll(points, l =>
+            {
+                var dn = new double[30];
+                Shape(Mesh.Order, l, n, dn);
+                return dn;
+            });
+        }
+
+        /// <summary>An element's own nodes in natural coordinates: its corners, then the middles of its edges.</summary>
+        private double[][] OwnNodes()
+        {
+            var at = new double[_npe][];
+            for (int a = 0; a < _npe; a++)
+            {
+                at[a] = new double[4];
+                if (a < 4) at[a][a] = 1;
+                else at[a][TetMesh.Edges[a - 4, 0]] = at[a][TetMesh.Edges[a - 4, 1]] = 0.5;
+            }
+
+            return at;
+        }
+
+        /// <summary>Gradients dN/dx (3 per node) from the shape functions' own derivatives; returns det J.</summary>
+        private double Gradients(int[] el, double[] dn, double[] g)
+        {
             double j00 = 0, j01 = 0, j02 = 0, j10 = 0, j11 = 0, j12 = 0, j20 = 0, j21 = 0, j22 = 0;
             for (int a = 0; a < _npe; a++)
             {
@@ -319,15 +351,24 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         // ================================================================ assembly
 
+        private (int[] RowStart, int[] Columns)? _pattern;
+
+        /// <summary>[carpan-secimi] An empty matrix over the mesh's nodes, each tied to those it shares an element with: one pattern for all the model's matrices.</summary>
+        private SparseMatrix Pattern()
+        {
+            if (_pattern is { } p) return SparseMatrix.Blocks(DofCount, p.RowStart, p.Columns, 3);
+            var first = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+            _pattern = (first.RowStart, first.Columns);
+            return first;
+        }
+
         public void Assemble(CancellationToken cancel = default)
         {
             _mass = new KeptMass();
-            var k = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
-            var n = new double[10];
-            var dn = new double[30];
+            var k = Pattern();
             var g = new double[30];
             var ke = new double[_npe * 3 * _npe * 3];
-            var rules = Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
+            var rules = ShapesAt(Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } });
             var weights = Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
             int m3 = _npe * 3;
             for (int e = 0; e < Mesh.Elements.Count; e++)
@@ -339,7 +380,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 Array.Clear(ke, 0, ke.Length);
                 for (int q = 0; q < rules.Length; q++)
                 {
-                    double det = Gradients(el, rules[q], n, dn, g);
+                    double det = Gradients(el, rules[q], g);
                     double w = weights[q] * Math.Abs(det);
                     for (int a = 0; a < _npe; a++)
                     {
@@ -366,13 +407,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double share = _elementScale != null ? _elementScale[e] : 1;   // [topoloji] Analysis/Fem/ElasticModel.Topology.cs
                 for (int a = 0; a < _npe; a++)
                 {
-                    for (int i = 0; i < 3; i++)
+                    int row = 3 * el[a], wide = k.RowStart[row + 1] - k.RowStart[row];   // a node's three rows are alike
+                    for (int b = 0; b < _npe; b++)
                     {
-                        int row = 3 * el[a] + i;
-                        for (int b = 0; b < _npe; b++)
+                        int pos = k.Find(row, 3 * el[b]);
+                        int src = 3 * a * m3 + 3 * b;
+                        for (int i = 0; i < 3; i++, pos += wide, src += m3)
                         {
-                            int pos = k.Find(row, 3 * el[b]);
-                            int src = (3 * a + i) * m3 + 3 * b;
                             k.Values[pos] += share * ke[src];
                             k.Values[pos + 1] += share * ke[src + 1];
                             k.Values[pos + 2] += share * ke[src + 2];
@@ -794,7 +835,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var fixedDof = inertiaRelief && !HasUserSupports ? ThreeTwoOne() : Fixed;
             if (!(ReferenceEquals(_factorOf, k) && Same(_factorFixed, fixedDof)))
             {
-                _factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, cores, MostFactor);
+                _factor = FactorOf(k, fixedDof, cancel, cores);
                 _factorOf = k;
                 _factorFixed = (bool[])fixedDof.Clone();
                 _seenOf = k;
@@ -890,6 +931,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private SparseMatrix? _factorOf, _seenOf;
         private bool[]? _factorFixed, _seenFixed;
 
+        // [carpan-secimi] how matrices of one pattern and what it holds are factored: a load path's tangents are all of the stiffness's own
+        private DirectFactor.Way? _way;
+        private int[]? _wayOf;
+        private bool[]? _wayFixed;
+
+        private DirectFactor.Way? WayOf(SparseMatrix k, bool[] fixedDof)
+        {
+            if (ReferenceEquals(_wayOf, k.Columns) && Same(_wayFixed, fixedDof)) return _way;
+            (_way, _wayOf, _wayFixed) = (DirectFactor.Way.Of(k, Mesh.Nodes, fixedDof, MostFactor), k.Columns, (bool[])fixedDof.Clone());
+            return _way;
+        }
+
+        /// <summary>[carpan-secimi] A matrix over the mesh's nodes factored for what is held; null when it does not fit or is not positive definite.</summary>
+        private DirectFactor? FactorOf(SparseMatrix k, bool[] fixedDof, CancellationToken cancel = default, int cores = 0) => WayOf(k, fixedDof)?.Factor(k, cancel, cores);
+
         /// <summary>
         /// Solves K·u = f with the given fixed components and recovers stresses. [f-render-hiz-2] The first solve with a
         /// stiffness and its held components goes by conjugate gradients; a second with the same factors K once (a render's
@@ -920,9 +976,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 _factor = null;
                 // a second solve with these factors them; so does a first whose factoring costs less than the conjugate
                 // gradients would (a slender part: 61 000 unknowns factored and solved in 1.9 s against 4.3 s of CG)
-                if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof) || FactorPays(k, fixedDof))
+                var way = WayOf(k, fixedDof);
+                if (ReferenceEquals(_seenOf, k) && Same(_seenFixed, fixedDof) || way != null && Pays(way, k))
                 {
-                    _factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
+                    _factor = way?.Factor(k, cancel);
                     _factorOf = k;
                     _factorFixed = (bool[])fixedDof.Clone();
                 }
@@ -944,16 +1001,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         /// <summary>
         /// [f-render-hiz-2] Whether factoring K costs less than the conjugate gradients it saves: its multiply–adds against
-        /// <see cref="CgIterationsWeighed"/> iterations of about two per nonzero each, its envelope within the memory allowed.
-        /// A part a few elements thick factors (its envelope narrow). [genis-carpan] One as wide as it is long is cut up instead, and that pays wherever
-        /// it has the room: a rubber cone of 104 000 unknowns factored in 1.2 s, and one solution of it took the conjugate gradients 5 to 14 s.
+        /// <see cref="CgIterationsWeighed"/> iterations of about two per nonzero each. A part a few elements thick factors. [genis-carpan] A large one that
+        /// is cut up pays wherever it has the room: a rubber cone of 104 000 unknowns factored in 1.2 s, and one solution of it took the conjugate
+        /// gradients 5 to 14 s.
         /// </summary>
-        private bool FactorPays(SparseMatrix k, bool[] fixedDof)
-        {
-            if (SkylineCholesky.Cost(k, fixedDof) is not { } cost) return false;
-            if (cost.Entries <= SkylineCholesky.MaxEntries) return cost.MultiplyAdds < CgIterationsWeighed * 2.0 * k.NonZeros;
-            return k.Size >= MultigridFrom;
-        }
+        private static bool Pays(DirectFactor.Way way, SparseMatrix k) =>
+            way.MultiplyAdds < CgIterationsWeighed * 2.0 * k.NonZeros || way.Cuts && k.Size >= MultigridFrom;
 
         /// <summary>
         /// [f-render-hiz-2] The conjugate-gradient iterations a factorization is weighed against. Measured on a 200 × 20 × 20 mm
@@ -1021,11 +1074,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int nn = Mesh.Nodes.Count;
             var s = new double[nn * 6];
             var count = new int[nn];
-            var n = new double[10];
-            var dn = new double[30];
             var g = new double[30];
             var u = sol.Displacement;
-            var l = new double[4];
+            var own = OwnNodes();
+            var shapes = ShapesAt(own);
             var yieldAt = new double[nn];
             var s0 = new double[6];
             for (int i = 0; i < nn; i++) yieldAt[i] = double.PositiveInfinity;
@@ -1036,15 +1088,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double lam = me.Lame, mu = me.ShearModulus;
                 for (int a = 0; a < _npe; a++)
                 {
-                    Array.Clear(l, 0, 4);
-                    if (a < 4) l[a] = 1;
-                    else
-                    {
-                        l[TetMesh.Edges[a - 4, 0]] = 0.5;
-                        l[TetMesh.Edges[a - 4, 1]] = 0.5;
-                    }
-
-                    Gradients(el, l, n, dn, g);
+                    Gradients(el, shapes[a], g);
                     double exx = 0, eyy = 0, ezz = 0, gxy = 0, gyz = 0, gzx = 0;
                     for (int b = 0; b < _npe; b++)
                     {
@@ -1073,7 +1117,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (InitialStrain != null)
                     {
                         // [sunme] less what its initial strain carries
-                        InitialStress(e, l, lam, mu, s0);
+                        InitialStress(e, own[a], lam, mu, s0);
                         for (int c = 0; c < 6; c++) s[o + c] -= s0[c];
                     }
                     count[el[a]]++;

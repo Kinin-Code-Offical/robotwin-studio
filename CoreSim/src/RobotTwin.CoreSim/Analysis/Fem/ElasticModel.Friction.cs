@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         // the symmetric part's factor, kept while it still preconditions well (refactored when BiCGSTAB slows), and the
         // two matrices' pattern, made once
-        private SkylineCholesky? _frictionFactor;
+        private DirectFactor? _frictionFactor;
         private SparseMatrix? _frictionFull, _frictionSym;
         private double _lastResidual;
 
@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 if (l.Link.Master.Length > 0) graph.Add(new[] { l.Link.Slave }.Concat(l.Link.Master).ToArray());
             _frictionFactor = null;
             _frictionFull = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, graph, 3);
-            _frictionSym = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, graph, 3);
+            _frictionSym = SparseMatrix.Like(_frictionFull);
             var u = new double[dofs];
             var result = new ContactSolution { Converged = true };
             // each leg's fractions; the first leg's two small ones first, so a part set on another (touching along a line or
@@ -357,11 +357,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            _frictionFactor = SkylineCholesky.TryFactor(pre, fixedDof, cancel);
+            _frictionFactor = FactorOf(pre, fixedDof, cancel);
             return BiCgStab(a, pre, _frictionFactor, b, x, fixedDof, 200, cancel);
         }
 
-        private static bool BiCgStab(SparseMatrix a, SparseMatrix pre, SkylineCholesky? factor, double[] b, double[] x, bool[] fixedDof, int maxIterations, CancellationToken cancel)
+        private static bool BiCgStab(SparseMatrix a, SparseMatrix pre, DirectFactor? factor, double[] b, double[] x, bool[] fixedDof, int maxIterations, CancellationToken cancel)
         {
             int n = b.Length;
             void Precondition(double[] v, double[] z)

@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What a sensor module measured, through the API.** `sensor.list` and `sensor.read` have the modules a board reads: a world's LiDAR, line, GPS, compass and IMU modules (`<object>.lidar`, `.line` …) and a vehicle's or a circuit's LiDAR, as the module's own chip has it, its noise in it. Only the app's window could show them. The readings' schema is 1.4.0. Test: `ApiSchemaTests` [arac-lidar]
 - **How deep two parts share space, in the World's clash list.** Each pair's row says the depth beside the volume, and choosing it says both and where. [cakisma-derinlik]
 
+### Changed
+
+- **Stress studies and stress renders find their answer sooner.** A part that is wide in two directions is taken apart by its places instead of row by row even where the latter would fit the memory, whichever costs less for that part, and a study's repeated solutions (a large deflection, yielding, friction, the modes) share one ordering. On the same loaded computer: a 100 × 50 × 2 mm plate of 46 000 unknowns is factored in 0.12 s instead of 1.6, a large deflection of a 30 mm cube takes 0.9 s instead of 2.5, and a plate's stress over 60 instants 1.1 s instead of 3.3; a slender bar takes what it took. A part's stiffness is put together in half the time and its stresses are read out a third sooner, to the last bit the same. Test: `NestedCholeskyTests` [carpan-secimi]
+
 ### Fixed
 
 - **A precise render finds the water's pressure as evenly as the running world.** It was as dense as asked, but each particle's pressure was found anew in every step and was off by a fifth of the tank's, so that what lay on the floor was lifted by 1.0 to 1.3 of what it displaces, by where it stood. It goes on from the last step's pressure now: 0.99 to 1.05. Test: `LiquidBeneathTests` [render-ilik]

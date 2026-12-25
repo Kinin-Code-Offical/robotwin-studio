@@ -20,6 +20,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             Values = new double[columns.Length];
         }
 
+        /// <summary>[carpan-secimi] An empty matrix of another's pattern.</summary>
+        public static SparseMatrix Like(SparseMatrix a) => new SparseMatrix(a.Size, a.RowStart, a.Columns) { BlockSize = a.BlockSize };
+
         public int Size { get; }
         public int[] RowStart { get; }
         public int[] Columns { get; }

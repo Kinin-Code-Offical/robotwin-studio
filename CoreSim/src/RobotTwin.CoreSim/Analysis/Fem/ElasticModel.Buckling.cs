@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public SparseMatrix GeometricStiffness(double[] u, CancellationToken cancel = default)
         {
-            var kg = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+            var kg = Pattern();
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 }
             }
 
-            var factor = DirectFactor.TryFactor(k, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
+            var factor = FactorOf(k, fixedDof, cancel);
             var y = new double[n];
             var last = new double[q];
             var mu = new double[q];

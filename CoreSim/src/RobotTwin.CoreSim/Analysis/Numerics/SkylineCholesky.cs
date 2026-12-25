@@ -19,10 +19,10 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>The largest envelope factored (entries): 40 million doubles, 320 MB.</summary>
         public const long MaxEntries = 40_000_000;
 
-        /// <summary>[hf-render] The rows factored together on the cores, and the multiply–adds from which the cores share them.</summary>
+        /// <summary>[hf-render] The rows factored together on the cores, and the multiply–adds a panel of them has to have for the cores to share it.</summary>
         private const int Panel = 32;
 
-        private const double SharedFrom = 2e8;
+        private const double SharedFrom = 2e6;
 
         private readonly int[] _order;     // the new position's original unknown
         private readonly int[] _first;     // each new row's first column in its envelope
@@ -56,11 +56,29 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// </summary>
         public static SkylineCholesky? TryFactor(SparseMatrix a, bool[]? fixedDof = null, CancellationToken cancel = default, int cores = 0)
         {
-            if (Plan(a, fixedDof) is not { } plan) return null;
-            var (order, first, start, position) = plan;
-            int n = order.Count;
-            if (start[n] > MaxEntries) return null;
-            return Factor(a, order, first, start, position, cancel, cores);
+            var plan = Layout.Of(a, fixedDof);
+            return plan == null || plan.Entries > MaxEntries ? null : Factor(a, plan, cancel, cores);
+        }
+
+        /// <summary>[carpan-secimi] The order the unknowns are taken in and where each row's envelope stands: the matrix's pattern alone, whatever its numbers.</summary>
+        internal sealed class Layout
+        {
+            public readonly List<int> Order;
+            public readonly int[] First, Position;
+            public readonly long[] Start;
+
+            /// <summary>The factorization's inner products over the rows' envelopes: about Σ hᵢ²/2 for a row hᵢ wide.</summary>
+            public readonly double MultiplyAdds;
+
+            private Layout(List<int> order, int[] first, long[] start, int[] position)
+            {
+                (Order, First, Start, Position) = (order, first, start, position);
+                for (int i = 0; i < first.Length; i++) MultiplyAdds += 0.5 * (i - first[i]) * (double)(i - first[i]);
+            }
+
+            public long Entries => Start[Start.Length - 1];
+
+            public static Layout? Of(SparseMatrix a, bool[]? fixedDof) => Plan(a, fixedDof) is { } p ? new Layout(p.Order, p.First, p.Start, p.Position) : null;
         }
 
         /// <summary>
@@ -68,21 +86,8 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// inner products over the rows it overlaps, about Σ hᵢ²/2 for a row hᵢ wide), from the same ordering; null for a
         /// matrix it cannot plan. A caller weighs it against an iterative solve's (an iteration about 2·nonzeros).
         /// </summary>
-        public static (long Entries, double MultiplyAdds)? Cost(SparseMatrix a, bool[]? fixedDof = null)
-        {
-            if (Plan(a, fixedDof) is not { } plan) return null;
-            var (order, first, _, _) = plan;
-            double flops = 0;
-            long entries = 0;
-            for (int i = 0; i < order.Count; i++)
-            {
-                double h = i - first[i];
-                entries += (long)h + 1;
-                flops += 0.5 * h * h;
-            }
-
-            return (entries, flops);
-        }
+        public static (long Entries, double MultiplyAdds)? Cost(SparseMatrix a, bool[]? fixedDof = null) =>
+            Layout.Of(a, fixedDof) is { } plan ? (plan.Entries, plan.MultiplyAdds) : null;
 
         private static (List<int> Order, int[] First, long[] Start, int[] Position)? Plan(SparseMatrix a, bool[]? fixedDof)
         {
@@ -138,8 +143,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             return (order, first, start, position);
         }
 
-        private static SkylineCholesky? Factor(SparseMatrix a, List<int> order, int[] first, long[] start, int[] position, CancellationToken cancel, int cores)
+        internal static SkylineCholesky? Factor(SparseMatrix a, Layout plan, CancellationToken cancel = default, int cores = 0)
         {
+            var (order, first, start, position) = (plan.Order, plan.First, plan.Start, plan.Position);
             int n = order.Count, size = a.Size;
             var l = new double[start[n]];
             for (int i = 0; i < n; i++)
@@ -170,9 +176,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
             // [hf-render] a panel of rows at a time: what its rows take from the finished ones before it is each row's own work, shared by
             // the cores; what they take from one another comes after, in order. The sums are the same ones, so is every bit.
-            double work = 0;
-            for (int i = 0; i < n; i++) work += 0.5 * (i - first[i]) * (double)(i - first[i]);
-            bool shared = work > SharedFrom && cores != 1;
+            bool shared = plan.MultiplyAdds / n * Panel > SharedFrom && cores != 1;
             var on = new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = cores > 0 ? cores : Environment.ProcessorCount };
             for (int p = 0; p < n; p += Panel)
             {

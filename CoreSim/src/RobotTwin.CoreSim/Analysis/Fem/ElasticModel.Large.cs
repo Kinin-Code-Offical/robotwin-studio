@@ -129,8 +129,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             break;
                         }
 
-                        Solve(kt, fixedDof, r, du, cancel);
-                        Solve(kt, fixedDof, f, dut, cancel);
+                        Solve(kt, fixedDof, new[] { r, f }, new[] { du, dut }, cancel);
                         // the constraint: |a + du + δλ·dut|² + ψ²(Δλ + δλ)² = s², a = u − u₀, Δλ = λ − λ₀
                         var a = Sub(u, uPrev, dofs);
                         double dL = lambda - lPrev;
@@ -292,22 +291,27 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return c;
         }
 
-        /// <summary>Solves K·x = b on the free components: the skyline factor, or conjugate gradients when it is too wide.</summary>
-        private void Solve(SparseMatrix k, bool[] fixedDof, double[] b, double[] x, CancellationToken cancel)
+        private void Solve(SparseMatrix k, bool[] fixedDof, double[] b, double[] x, CancellationToken cancel) => Solve(k, fixedDof, new[] { b }, new[] { x }, cancel);
+
+        /// <summary>Solves K·x = b on the free components for each right side: by one factor, or by conjugate gradients when it is too wide.</summary>
+        private void Solve(SparseMatrix k, bool[] fixedDof, double[][] b, double[][] x, CancellationToken cancel)
         {
-            var rhs = (double[])b.Clone();
-            for (int i = 0; i < rhs.Length; i++)
-                if (fixedDof[i]) rhs[i] = 0;
-            var factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
-            Array.Clear(x, 0, x.Length);
-            if (factor != null) factor.Solve(rhs, x);
-            else ConjugateGradient.Solve(k, rhs, x, fixedDof, Math.Min(Tolerance, 1e-10), 0, cancel);
+            var factor = FactorOf(k, fixedDof, cancel);
+            for (int s = 0; s < b.Length; s++)
+            {
+                var rhs = (double[])b[s].Clone();
+                for (int i = 0; i < rhs.Length; i++)
+                    if (fixedDof[i]) rhs[i] = 0;
+                Array.Clear(x[s], 0, x[s].Length);
+                if (factor != null) factor.Solve(rhs, x[s]);
+                else ConjugateGradient.Solve(k, rhs, x[s], fixedDof, Math.Min(Tolerance, 1e-10), 0, cancel);
+            }
         }
 
         /// <summary>[fem-buyuk] The internal force of the displacement <paramref name="u"/> (into <paramref name="fint"/>) and its consistent tangent.</summary>
         private SparseMatrix LargeTangent(double[] u, double[] fint, CancellationToken cancel)
         {
-            var k = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+            var k = Pattern();
             Array.Clear(fint, 0, fint.Length);
             var n = new double[10];
             var dn = new double[30];

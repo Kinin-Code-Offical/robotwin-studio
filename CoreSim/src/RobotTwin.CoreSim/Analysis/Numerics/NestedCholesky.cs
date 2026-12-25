@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         private const double MostUneven = 0.4;
 
         /// <summary>A piece and the layers round it: its own unknowns stand together from <see cref="From"/> on, what it ties to comes after them all.</summary>
-        private sealed class Front
+        internal sealed class Front
         {
             public int From, Own;
             public int[] Beyond = Array.Empty<int>();   // the unknowns of the layers round it, rising
@@ -56,18 +56,40 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         private static long Stored(Front[] fronts) => fronts.Sum(f => (f.Own + (long)f.Beyond.Length) * f.Own);
 
         /// <summary>The entries and the multiply–adds it would take, by the cuts alone; null for a matrix it cannot cut up.</summary>
-        public static (long Entries, double MultiplyAdds)? Cost(SparseMatrix a, IReadOnlyList<Vec3> places, bool[]? fixedDof = null)
+        public static (long Entries, double MultiplyAdds)? Cost(SparseMatrix a, IReadOnlyList<Vec3> places, bool[]? fixedDof = null) =>
+            Layout.Of(a, places, fixedDof) is { } plan ? (plan.Entries, plan.MultiplyAdds) : null;
+
+        /// <summary>[carpan-secimi] The cuts and the order the unknowns are taken out in: the matrix's pattern and its nodes' places alone, whatever its numbers.</summary>
+        internal sealed class Layout
         {
-            if (Plan(a, places, fixedDof) is not { } plan) return null;
-            return (Stored(plan.Fronts), plan.Fronts[plan.Fronts.Length - 1].Work);
+            private readonly Front[] _fronts;
+            public readonly int[] Order, Position;
+
+            private Layout(Front[] fronts, int[] order, int[] position) => (_fronts, Order, Position) = (fronts, order, position);
+
+            public static Layout? Of(SparseMatrix a, IReadOnlyList<Vec3> places, bool[]? fixedDof) =>
+                Plan(a, places, fixedDof) is { } p ? new Layout(p.Fronts, p.Order, p.Position) : null;
+
+            public long Entries => Stored(_fronts);
+
+            public double MultiplyAdds => _fronts[_fronts.Length - 1].Work;
+
+            public bool Fits(long most) => Entries <= (most > 0 ? most : MaxEntries) && !_fronts.Any(f => f.Own + f.Beyond.Length > MostWide);
+
+            /// <summary>The pieces for one matrix's numbers.</summary>
+            public Front[] Fresh() => Array.ConvertAll(_fronts, f => new Front { From = f.From, Own = f.Own, Beyond = f.Beyond, Halves = f.Halves, Work = f.Work });
+        }
+
+        internal static NestedCholesky? Factor(SparseMatrix a, Layout plan, CancellationToken cancel = default, int cores = 0)
+        {
+            var fronts = plan.Fresh();
+            return new Numeric(a, fronts, plan.Order, plan.Position, cancel, cores).Run() ? new NestedCholesky(fronts, plan.Order, a.Size) : null;
         }
 
         public static new NestedCholesky? TryFactor(SparseMatrix a, IReadOnlyList<Vec3> places, bool[]? fixedDof = null, CancellationToken cancel = default, int cores = 0, long most = 0)
         {
-            if (Plan(a, places, fixedDof) is not { } plan) return null;
-            var (fronts, order, position) = plan;
-            if (Stored(fronts) > (most > 0 ? most : MaxEntries) || fronts.Any(f => f.Own + f.Beyond.Length > MostWide)) return null;
-            return new Numeric(a, fronts, order, position, cancel, cores).Run() ? new NestedCholesky(fronts, order, a.Size) : null;
+            var plan = Layout.Of(a, places, fixedDof);
+            return plan == null || !plan.Fits(most) ? null : Factor(a, plan, cancel, cores);
         }
 
         // ================================================================ the cuts

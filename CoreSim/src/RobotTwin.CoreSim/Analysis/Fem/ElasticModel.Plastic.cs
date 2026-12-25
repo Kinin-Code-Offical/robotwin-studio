@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             if (Stiffness == null) Assemble(cancel);
             var k = Stiffness!;
-            var factor = SkylineCholesky.TryFactor(k, fixedDof, cancel);
+            var factor = FactorOf(k, fixedDof, cancel);
             int dofs = DofCount, ne = Mesh.Elements.Count;
             var rules = Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
             var weights = Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
@@ -252,7 +252,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             int m3 = _npe * 3;
             SparseMatrix Tangent()
             {
-                var kt = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+                var kt = Pattern();
                 var ng = new double[30];
                 for (int e = 0; e < ne; e++)
                 {
@@ -356,12 +356,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     // Newton on the consistent tangent while any point flows; the elastic factor where none does
                     bool flowing = false;
                     for (int a = 0; a < alpha.Length && !flowing; a++) flowing = gbar[a] != 0 || beta[a] != 1;
-                    var stepFactor = flowing ? SkylineCholesky.TryFactor(Tangent(), fixedDof, cancel) : factor;
+                    var tangent = flowing ? Tangent() : k;
+                    var stepFactor = flowing ? FactorOf(tangent, fixedDof, cancel) : factor;
                     if (stepFactor != null) stepFactor.Solve(r, du);
                     else
                     {
                         Array.Clear(du, 0, dofs);
-                        ConjugateGradient.Solve(flowing ? Tangent() : k, r, du, fixedDof, Tolerance, 0, cancel);
+                        ConjugateGradient.Solve(tangent, r, du, fixedDof, Tolerance, 0, cancel);
                     }
 
                     for (int i = 0; i < dofs; i++)

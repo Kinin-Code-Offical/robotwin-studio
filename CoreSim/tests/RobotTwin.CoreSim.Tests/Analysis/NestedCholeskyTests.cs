@@ -89,6 +89,42 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             }
         }
 
+        /// <summary>
+        /// [carpan-secimi] A small part and a long bar keep their envelope, a plate as wide as it is long is cut although its envelope would fit; a way
+        /// found once factors every matrix of its pattern, each to its own answer.
+        /// </summary>
+        [Fact]
+        public void APartIsFactoredTheWayThatCostsLess()
+        {
+            ElasticModel Box(double x, double y, double z, int nx, int ny, int nz)
+            {
+                var model = new ElasticModel(TetMesh.Box(Vec3.Zero, new Vec3(x, y, z), nx, ny, nz), StructuralMaterial.For("ÇELİK").Clone());
+                model.FixNodes(p => p.X < 1e-6);
+                model.Assemble();
+                return model;
+            }
+
+            DirectFactor.Way Way(ElasticModel m) => DirectFactor.Way.Of(m.Stiffness!, m.Mesh.Nodes, m.Fixed)!;
+            Assert.False(Way(Box(0.02, 0.01, 0.01, 6, 3, 3)).Cuts);
+            Assert.False(Way(Box(0.8, 0.01, 0.01, 200, 2, 2)).Cuts);
+            var plate = Box(0.06, 0.06, 0.002, 24, 24, 1);
+            var way = Way(plate);
+            Assert.True(way.Cuts);
+            Assert.True(SkylineCholesky.Cost(plate.Stiffness!, plate.Fixed)!.Value.Entries < SkylineCholesky.MaxEntries);
+            var b = Any(plate.DofCount, 9);
+            for (int i = 0; i < b.Length; i++)
+                if (plate.Fixed[i]) b[i] = 0;
+            var stiffer = SparseMatrix.Like(plate.Stiffness!);
+            for (int i = 0; i < stiffer.Values.Length; i++) stiffer.Values[i] = 4 * plate.Stiffness!.Values[i];   // four times: exact in binary, its root too
+            var (x, quarter, band) = (new double[b.Length], new double[b.Length], new double[b.Length]);
+            var first = way.Factor(plate.Stiffness!)!;
+            way.Factor(stiffer)!.Solve(b, quarter);
+            first.Solve(b, x);   // the second did not write over the first
+            SkylineCholesky.TryFactor(plate.Stiffness!, plate.Fixed)!.Solve(b, band);
+            Assert.InRange(Off(band, x), 0, 1e-8);
+            Assert.Equal(x, quarter.Select(v => 4 * v));
+        }
+
         /// <summary>What it cannot take it declines: a stiffness that gives way (nothing holds the part), and one past the room it is allowed.</summary>
         [Fact]
         public void ItDeclinesWhatItCannotFactor()

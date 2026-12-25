@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[modal] The consistent mass matrix, on the stiffness matrix's own pattern (so the two add value by value).</summary>
         public SparseMatrix AssembleMass(CancellationToken cancel = default)
         {
-            var m = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+            var m = Pattern();
             var n = new double[10];
             var dn = new double[30];
             var g = new double[30];
@@ -150,7 +150,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             double alpha = free ? Math.Min(Math.Pow(2 * Math.PI * 10, 2), 1e-6 * kd / Math.Max(md, 1e-30)) : 1e-9 * kd / Math.Max(md, 1e-30);
-            var a = SparseMatrix.FromNodeGraph(Mesh.Nodes.Count, Mesh.Elements, 3);
+            var a = Pattern();
             for (int i = 0; i < a.Values.Length; i++) a.Values[i] = k.Values[i] + alpha * mass.Values[i];
 
             var rng = new Random(7);
@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             // [f-render-hiz-2] K + αM factored once (it is the same every round): each solve is two triangular sweeps, the vectors
             // shared by the cores; too wide to factor, conjugate gradients under a multigrid
-            var factor = Numerics.DirectFactor.TryFactor(a, Mesh.Nodes, fixedDof, cancel, most: MostFactor);
+            var factor = FactorOf(a, fixedDof, cancel);
             var last = new double[q];
             var lambda = new double[q];
             var phi = new double[q, q];
