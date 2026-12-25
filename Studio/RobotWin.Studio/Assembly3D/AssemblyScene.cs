@@ -675,6 +675,9 @@ namespace RobotWin.Studio.Assembly3D
                     Vehicle.Children.Add(Model(Box(s.X - 0.012, s.Y, (mount.Z + top) / 2, 0.002, 0.008, Math.Max(0.002, top - mount.Z)), Matte(Rgb(0x55555C))));
                 }
 
+                if (s.Kind == SensorKind.Lidar && s.Z > 0.002)   // [arac-lidar] its post on the deck
+                    Vehicle.Children.Add(Model(Box(s.X, s.Y, deck + s.Z / 2, 0.02, 0.02, s.Z), Matte(Rgb(0x55555C))));
+
                 if (!_heat.ContainsKey(s.RefDes)) _heat[s.RefDes] = MakeHeat(s.RefDes, inst, mx);
             }
         }
