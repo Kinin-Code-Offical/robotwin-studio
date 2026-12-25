@@ -132,6 +132,39 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             if (kind == "point") Assert.True(before[2] > 1.8 * before[0]);
         }
 
+        /// <summary>
+        /// [cam-kiymik-yuku] A slab standing on the edge of a side that leans is strained as one whose side is upright. How thick the part is under a load was read straight in from the face, and by the
+        /// edge of a side 9° off upright that is where the side is met: a splinter of glass that a 4 kg cylinder lay on read 352 MPa at its corner, and 5.6 as the box of its size.
+        /// </summary>
+        [Fact]
+        public void AnEdgeWhoseSideLeansIsPressedAsAnUprightOne()
+        {
+            const double a = 0.006, b = 0.012, t = 0.003, F = 10;
+            var coarse = new System.Collections.Generic.Dictionary<double, double>();
+            foreach (double h in new[] { 0.0008, 0.0005 })
+            {
+                double upright = 0;
+                foreach (double lean in new[] { 0.0, 3, 9, 15, 25, -9, -25 })
+                {
+                    double off = t * Math.Tan(lean * Math.PI / 180);   // the side at −b/2 leans in over the edge it stands on
+                    var mesh = new RobotTwin.CoreSim.Mechanics.MeshModel();
+                    foreach (double z in new[] { -t / 2, t / 2 })
+                        foreach (var (x, y) in new[] { (-a / 2, -b / 2 + (z > 0 ? off : 0)), (a / 2, -b / 2 + (z > 0 ? off : 0)), (a / 2, b / 2), (-a / 2, b / 2) }) mesh.Vertices.Add(new Vec3(x, y, z));
+                    foreach (int i in new[] { 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7 }) mesh.Indices.Add(i);
+                    var lc = new FemLoadCase();
+                    lc.Touches.Add(Face(Vec3.UnitZ, F / 2, new Vec3(-a / 2, -b / 2, -t / 2), new Vec3(a / 2, -b / 2, -t / 2)));
+                    lc.Touches.Add(Face(Vec3.UnitZ, F / 2, new Vec3(-a / 2, b / 2, -t / 2), new Vec3(a / 2, b / 2, -t / 2)));
+                    lc.Touches.Add(Face(-Vec3.UnitZ, F, new Vec3(-a / 2, 0, t / 2), new Vec3(a / 2, 0, t / 2)));
+                    var sol = Model(new MeshSolid(mesh, Vec3.Zero), h, "CAM").Solve(lc);
+                    if (lean == 0) upright = sol.MaxVonMises;
+                    _out.WriteLine($"{h * 1000} mm, {lean}°: largest {sol.MaxVonMises / 1e6:F2} MPa, {sol.MaxVonMises / upright:F2} of the upright one's; moves {sol.MaxDisplacement * 1e6:F3} µm");
+                    Assert.InRange(sol.MaxVonMises / upright, 0.95, lean < 10 ? 1.1 : 1.7);   // (a wedge of 65° bends a little under what its tip bears)
+                    if (coarse.TryGetValue(lean, out double was)) Assert.InRange(sol.MaxVonMises / was, 0.9, 1.25);
+                    coarse[lean] = sol.MaxVonMises;
+                }
+            }
+        }
+
         /// <summary>Whatever touches, the nodes carry its exact force and moment: faces, edges and points anywhere on a box, pushed askew, with couples.</summary>
         [Fact]
         public void TheNodesCarryTheTouchsForceAndMoment()

@@ -119,7 +119,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
         {
             foreach (var c in _loadContacts)
                 if (lot.Exists(x => ReferenceEquals(x.Body, c.A) || ReferenceEquals(x.Body, c.B)) && MetAt(scene, c).Force > 0) return true;
-            return false;
+            return lot.Exists(x => IsPassedOn(scene, x.Body));
         }
 
         private static double Sum(LoadSample[] all) => all.Sum(x => x.Magnitude);
@@ -284,7 +284,12 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
             _loads.Clear();
             BodyLoads.On(scene, body, _loadContacts, _loads);
-            if (piece) _loads.RemoveAll(l => l.Joint != null && _runner.Physics!.IsBend(l.Joint));   // what a part's own metal passes within it
+            if (piece)
+            {
+                _loads.RemoveAll(l => l.Joint != null && _runner.Physics!.IsBend(l.Joint));   // what a part's own metal passes within it
+                KeepCalm(body);
+            }
+
             if (_oneOf.Count > 0) _loads.RemoveAll(l => l.Joint != null && l.By != null && _oneOf.Contains(l.By));   // [kabuk-gerilme]
             int its = _loads.Count;
             struck = !piece && Part(scene, body);

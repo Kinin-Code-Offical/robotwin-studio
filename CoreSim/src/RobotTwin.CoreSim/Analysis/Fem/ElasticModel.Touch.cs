@@ -345,7 +345,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return Normals[pulled].Dot(along) > 0.5 ? pulled : pushed;
         }
 
-        /// <summary>Half the material's thickness under a triangle (straight in from its middle to the first way out), at most half the part's narrowest extent.</summary>
+        /// <summary>
+        /// [cam-kiymik-yuku] How squarely a way out has to face the way in to be the other side of the part (the cosine between them): a wall steeper than atan 2, 63°, is the side the pressed face
+        /// ends at. From such an edge the part deepens faster than twice as far as one goes in, so half its depth there is always more than the way.
+        /// </summary>
+        private static readonly double Opposite = 1 / Math.Sqrt(5);
+
+        /// <summary>Half the material's thickness under a triangle (straight in from its middle to the first way out through its other side), at most half the part's narrowest extent.</summary>
         public double HalfThickness(int s)
         {
             double known = System.Threading.Volatile.Read(ref _half[s]);
@@ -355,7 +361,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int k = 0; k < Middles.Length; k++)
             {
                 double facing = Normals[k].Dot(dir);
-                if (k == s || facing <= 1e-3) continue;
+                if (k == s || facing < Opposite) continue;
                 var to = Middles[k] - from;
                 double along = to.Dot(dir);
                 if (along - Radii[k] >= exit || (to - dir * along).LengthSquared > Radii[k] * Radii[k]) continue;
@@ -367,11 +373,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return exit / 2;
         }
 
-        private bool Holds(int s, Vec3 p)
+        private bool Holds(int s, Vec3 p, double aside = 0)
         {
             var face = Mesh.Surface[s];
             Vec3 a = Mesh.Nodes[face[0]], b = Mesh.Nodes[face[1]], c = Mesh.Nodes[face[2]], n = Normals[s];
-            double slack = -1e-9 * Edges[s] * Edges[s];
+            double slack = -(1e-9 * Edges[s] + aside) * Edges[s];
             return (b - a).Cross(p - a).Dot(n) >= slack && (c - b).Cross(p - b).Dot(n) >= slack && (a - c).Cross(p - c).Dot(n) >= slack;
         }
 
@@ -399,18 +405,22 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return best;
         }
 
-        /// <summary>Whether the surface lies under a place pushed <paramref name="into"/> it, no more than <paramref name="deep"/> above or below.</summary>
+        /// <summary>
+        /// Whether the surface lies under a place pushed <paramref name="into"/> it, no more than <paramref name="deep"/> above or below. [cam-kiymik-yuku] What stands on an edge touches on the very
+        /// edge, and the mesh's ends there to its rounding: a tenth of an element aside is on it still. Else the two ends of one edge pressed each by itself, seven times as hard.
+        /// </summary>
         public bool Covers(Vec3 p, Vec3 into, double deep)
         {
+            double aside = 0.1 * Mesh.ElementSize;
             for (int s = 0; s < Middles.Length; s++)
             {
                 double facing = Normals[s].Dot(into);
                 if (facing > -0.25) continue;
                 var to = Middles[s] - p;
                 double along = to.Dot(into);
-                if (Math.Abs(along) > deep + Radii[s] || (to - into * along).LengthSquared > Radii[s] * Radii[s]) continue;
+                if (Math.Abs(along) > deep + Radii[s] || (to - into * along).LengthSquared > (Radii[s] + aside) * (Radii[s] + aside)) continue;
                 double t = to.Dot(Normals[s]) / facing;
-                if (Math.Abs(t) <= deep && Holds(s, p + into * t)) return true;
+                if (Math.Abs(t) <= deep && Holds(s, p + into * t, aside)) return true;
             }
 
             return false;

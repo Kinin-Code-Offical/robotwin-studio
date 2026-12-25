@@ -111,6 +111,33 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(past.Count == 0 || (material == "CAM" && past.Count == 1 && past[0] < 10), "past what it bears: " + string.Join(", ", past.Select(o => $"{o:F1}x")));
         }
 
+        /// <summary>
+        /// [cam-kiymik-yuku] A steel block breaks a glass strip and lies on the pieces; then a ball falls on the block. What the block passes them of that blow is no load they carry: they are read
+        /// under the block's weight, not under the ball's knock.
+        /// </summary>
+        [Fact]
+        public void ABlowPassedOnToAPieceIsNoLoadItCarries()
+        {
+            var w = new WorldDocument();
+            w.Environment.Fracture = true;
+            foreach (double x in new[] { -0.095, 0.095 }) w.AddBody("box", 0.01, 0.06, 0.02, new WorldPose { X = x }, "ÇELİK").IsStatic = true;
+            var strip = w.AddBody("box", 0.2, 0.04, 0.003, new WorldPose { Z = 0.02 }, "CAM");
+            var block = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { Z = 0.08 }, "ÇELİK");
+            w.AddBody("sphere", 0.03, 0.03, 0.03, new WorldPose { Z = 1.0 }, "ÇELİK");
+            var r = Render(w, strip.Id, 0.6);
+            double weight = StructuralMaterial.For("ÇELİK").Density * Math.Pow(0.05, 3) * 9.81, most = 0;
+            foreach (var p in r.PieceLoads.Values)
+            {
+                var hard = p.Loads.Where(l => l[0].Time > 0.3).OrderByDescending(l => l[0].Magnitude).FirstOrDefault();
+                if (hard == null) continue;
+                _out.WriteLine($"#{p.Pieces[0].Number} {p.Mass * 1e3:F2} g: at most {hard[0].Magnitude / weight:F2} of the block's weight, at {hard[0].Time:F3} s ({p.Loads.Count} moments)");
+                most = Math.Max(most, hard[0].Magnitude / weight);
+            }
+
+            _out.WriteLine($"broke at {r.Breaks!.BrokeAt(strip.Id):F3} s");
+            Assert.InRange(most, 0.2, 3);   // (pressed from above and from below)
+        }
+
         [Fact]
         public void ABrokenStripsPiecesEachHaveTheirOwn()
         {

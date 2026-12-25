@@ -341,10 +341,39 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                 _struck.Clear();
             }
 
+            KeepCalm(body);
+            return false;
+        }
+
+        /// <summary>A body's <see cref="_loads"/> at a step without a blow, for the next one with.</summary>
+        private void KeepCalm(SceneBody body)
+        {
             if (!_calm.TryGetValue(body, out var kept)) _calm[body] = kept = new List<BodyLoad>();
             kept.Clear();
             kept.AddRange(_loads);
-            return false;
+        }
+
+        /// <summary>
+        /// [cam-kiymik-yuku] Whether a piece is passed a blow by what it touches, one that counts beside what it carried before. Only what struck the piece itself was asked: half a gram of glass
+        /// between the floor and a 4 kg cylinder that something else met was written down as carrying 54 N, and a glass splinter as bearing eight times its strength.
+        /// </summary>
+        private bool IsPassedOn(PhysicsScene scene, SceneBody body)
+        {
+            if (_blows.Count == 0) return false;
+            _loads.Clear();
+            BodyLoads.On(scene, body, _loadContacts, _loads);
+            if (BlowOn(body) == null) return false;
+            _calm.TryGetValue(body, out var calm);
+            double added = 0, carried = 0;
+            foreach (var l in _loads)
+            {
+                if (!(l.Source == LoadSource.Contact || l.Source == LoadSource.Joint && !_runner.Physics!.IsBend(l.Joint!))) continue;
+                var before = Before(l, calm).Force;
+                added += (l.Force - before).Length;
+                carried += before.Length;
+            }
+
+            return added > Slight * carried;
         }
 
         /// <summary>The steps of a blow's length two that start apart are told apart by.</summary>
