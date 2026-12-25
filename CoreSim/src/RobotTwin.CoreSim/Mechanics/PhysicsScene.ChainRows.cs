@@ -582,11 +582,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[ch.Touch[t]];
                 double softer = ch.TouchSofter[t];
-                if (!(softer > 0) || !HoldsBlows(in c) || !(softer * c.Pn + ch.TouchAim[2 * t] > SpringGives * (1 + 1e-9)) || HeldTogether(ch, t, BlowsLeft)) continue;
+                double lets = SpringGives + Math.Max(0, ch.TouchAim[2 * t] + (c.Carried > 0 ? softer * c.Carried : 0));   // [sikisan-parca] (LetsIn)
+                if (!(softer > 0) || !HoldsBlows(in c) || !(softer * c.Pn + ch.TouchAim[2 * t] > lets * (1 + 1e-9)) || HeldTogether(ch, t, BlowsLeft)) continue;
                 any = true;
                 ch.TouchSofter[t] = 0;
-                ch.TouchAim[2 * t] = SpringGives;
-                (ch.TouchBias[3 * t], ch.TouchBias[3 * t + 1], ch.TouchBias[3 * t + 2]) = (SpringGives + ch.TouchAim[2 * t + 1], 1, 0);
+                ch.TouchAim[2 * t] = lets;
+                (ch.TouchBias[3 * t], ch.TouchBias[3 * t + 1], ch.TouchBias[3 * t + 2]) = (lets + ch.TouchAim[2 * t + 1], 1, 0);
             }
 
             return any;
@@ -827,7 +828,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int t = 0; t < n; t++)
                 {
                     ref var c = ref _contacts[ch.Touch[t]];
-                    if ((full >> t & 1) == 0 && PartsGently(in c) && c.Pn > c.MaxPn) more |= 1u << t;
+                    if ((full >> t & 1) == 0 && GivesNoMore(in c) && c.Pn > c.MaxPn) more |= 1u << t;
                 }
 
                 if (more == 0) return false;
@@ -907,7 +908,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (c.Pn == 0 && !(vn + bias < 0)) return 0;
             double mass = MassOf(ch, t, 0);
             double softer = ch.TouchSofter[t], pn = Math.Max(c.Pn - (softer > 0 ? (vn + bias + softer * c.Pn) / (1 / mass + softer) : mass * (vn + bias)), 0);
-            if (relax && PartsGently(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
+            if (relax && GivesNoMore(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
             double more = pn - c.Pn;
             c.Pn = pn;
             if (pn > c.MaxPn) c.MaxPn = pn;

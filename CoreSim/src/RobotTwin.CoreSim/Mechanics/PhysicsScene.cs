@@ -615,6 +615,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
             public double MassG;   // [dayali-kol] on a chain's part, the mass it gives with (0: MassN)
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
+            public double Carried;   // [sikisan-parca] what of its push has been there for a while (<see cref="CarriedWithin"/>)
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
@@ -646,9 +647,10 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Ps; // [phys]
             public double H;   // [adim-degisimi] the substep they were pushed in
             public double Began, Borne;   // [agir-yuk] the contact's
+            public double Carried;   // [sikisan-parca]
 
             /// <summary>The same forces' impulses in a substep of another length.</summary>
-            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne };
+            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne, Carried = Carried * (h / H) };
         }
 
         private enum RowType : byte
@@ -2767,12 +2769,13 @@ namespace RobotTwin.CoreSim.Mechanics
             double began = BeganOf(c.A, c.B);   // [agir-yuk]
             c.Began = double.IsPositiveInfinity(began) ? Math.Max(0, -c.Sep) : began;
             c.Gentle = c.Began > BuiltIn;   // [ic-ice]
-            c.Borne = 0;
+            c.Borne = c.Carried = 0;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
                 c.Borne = ws.Borne;
                 ws = ws.In(_h);
                 c.Pn = ws.Pn;
+                c.Carried = Math.Min(ws.Pn, ws.Carried * (1 + _h / CarriedWithin) + c.MassN * SpringGives);   // [sikisan-parca]
                 c.Pt1 = c.Mu > 0 ? ws.Pt.Dot(c.T1) : 0;   // (friction switched off since: none is left)
                 c.Pt2 = c.Mu > 0 ? ws.Pt.Dot(c.T2) : 0;
                 c.Pr1 = c.Rolling ? ws.Pr.Dot(c.T1) : 0;
@@ -3026,9 +3029,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 // [darbe-yayi] under a blow the spring lets it in no faster than this, and it is held rigidly from there
-                if (isc > 0 && HoldsBlows(in c)) lambda = Math.Max(lambda, -c.MassN * (vn + SpringGives));
+                if (isc > 0 && HoldsBlows(in c)) lambda = Math.Max(lambda, -c.MassN * (vn + LetsIn(in c, biasRate, isc / ms)));
                 double pn = Math.Max(c.Pn + lambda, 0);
-                if (relax && PartsGently(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
+                if (relax && GivesNoMore(in c)) pn = Math.Min(pn, c.MaxPn);   // [ic-ice]
                 lambda = pn - c.Pn;
                 c.Pn = pn;
                 if (pn > c.MaxPn) c.MaxPn = pn;
@@ -3240,7 +3243,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne }; // [phys] Ps
+                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne, Carried = c.Carried }; // [phys] Ps
 
                 // Net contact impulse per body (averaged over the step later); an impact is
                 // spread over the physical contact time π·√(m/k) of the material pair.

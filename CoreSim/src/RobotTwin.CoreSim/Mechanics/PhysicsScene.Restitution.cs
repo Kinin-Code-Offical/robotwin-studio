@@ -32,17 +32,36 @@ namespace RobotTwin.CoreSim.Mechanics
         private double SpringGives => BlowSpeed * _clock;
 
         /// <summary>
+        /// [sikisan-parca] The fastest (m/s) a contact lets a part in under a blow: <see cref="SpringGives"/>, and what its spring gives way to of the push that has been there for
+        /// a while (it grows by e in <see cref="CarriedWithin"/>). That is no blow. A roller between a wall and a leaning block had once been pushed by both with 59 kN, by a depth that gives 0.3; each could let go of no more than
+        /// 7 mm/s of it a pass, one against the other, and they held it so for half a second.
+        /// </summary>
+        private double LetsIn(in Contact c, double biasRate, double softness) =>
+            SpringGives + Math.Max(0, Math.Max(biasRate * (c.Sep + LinearSlop), -MaxPushout) + (c.Carried > 0 && c.MassN > 0 ? softness * c.Carried / (c.MassG > 0 ? c.MassG : c.MassN) : 0));
+
+        private const double CarriedWithin = 1e-3;
+
+        /// <summary>
         /// Whether a contact is held against a blow its spring would let in: a flexible sheet's is rigid as it is, and parts built into each other
         /// (<see cref="BuiltIn"/>) part gently: a shaft drawn half a millimetre into its coupling's bore was pushed out with 1.2 kN, not 0.4.
         /// </summary>
         private static bool HoldsBlows(in Contact c) => !c.Firm && !PartsGently(in c);
 
         /// <summary>
-        /// [ic-ice] Whether what touches there is built into each other. It is pushed apart by its spring alone: the rigid pass after that may take of the push, and gives no more.
-        /// Two parts of a linkage 30 mm into each other, their joints holding them that way, hardly moved each other: asked to stop them altogether the contact pushed
-        /// with all it took, its friction turned that back on it, and one machine in 150 flew apart at 10³ to 10¹⁵ m/s.
+        /// [ic-ice] Whether what touches there is built into each other, or held into each other by joints: its spring parts it, and it is not thrown back.
         /// </summary>
         private static bool PartsGently(in Contact c) => c.Gentle;
+
+        /// <summary>
+        /// [ic-ice] Whether, of what parts gently, one has joints. There its spring alone pushes: the rigid pass after that may take of the push, and gives no more.
+        /// Two parts of a linkage 30 mm into each other, their joints holding them that way, hardly moved each other: asked to stop them altogether the contact pushed
+        /// with all it took, its friction turned that back on it, and one machine in 150 flew apart at 10³ to 10¹⁵ m/s.
+        /// <para>
+        /// [sikisan-parca] A part jammed between two others is no such thing: what one side pushes the other bears, and that only grows to what the springs hold if nothing takes it away.
+        /// Held to the push of the soft pass, two of 600 such parts were pushed by a tenth of it, now and then by thirty times it, and never came to rest.
+        /// </para>
+        /// </summary>
+        private bool GivesNoMore(in Contact c) => c.Gentle && (Hung(c.SA) || Hung(c.SB));
 
         /// <summary>Most rounds over a struck island, and how little (a share of the blow's speed) a round changes when it has settled.</summary>
         private const int MostBlowRounds = 60;
@@ -507,7 +526,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var (n, coupling, low, high) in _calmCouplings)
                 if (_blow[n] > 0) (coupling.Impulse, coupling.ImpulseHi) = (low, high);
             foreach (var (n, key, pn, pt, pr, ps) in _calmContacts)
-                if (_blow[n] > 0 && _warm.TryGetValue(key, out var w)) _warm[key] = new WarmImpulse { Pn = pn, Pt = pt, Pr = pr, Ps = ps, H = w.H, Began = w.Began, Borne = w.Borne };
+                if (_blow[n] > 0 && _warm.TryGetValue(key, out var w)) _warm[key] = new WarmImpulse { Pn = pn, Pt = pt, Pr = pr, Ps = ps, H = w.H, Began = w.Began, Borne = w.Borne, Carried = w.Carried };
         }
     }
 }

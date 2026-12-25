@@ -261,7 +261,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int heavy = 0;
             for (int u = 0; u < _unitCount; u++)
             {
-                _unitHeavy[u] = !_unitHeavy[u] && _unitLoad[u] > 0;
+                _unitHeavy[u] = !_unitHeavy[u] && _unitLoad[u] > 0 && !Squeezes(u);
                 if (_unitHeavy[u]) heavy++;
             }
 
@@ -300,6 +300,18 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return heavy;
+        }
+
+        /// <summary>
+        /// [sikisan-parca] Whether a unit that a force from outside presses pushes by far more than all of it: what is over is but the other side's of a squeeze. A roller of 36 g between a wall
+        /// and a leaning block, 6 µm too thick, was held by both without softness under 300 N, and each second they pushed it, one against the other, with 275 kN more.
+        /// </summary>
+        private bool Squeezes(int u)
+        {
+            double push = 0;
+            for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) push += _contacts[q].Pn;
+            push /= _h;
+            return push > MostLeverage * _unitLoad[u] && ButSqueezed(u, push);
         }
 
         /// <summary>Whether a heavy unit's point is in its stack: the far corners of a part meet nothing in this substep, and there is room for few.</summary>

@@ -337,7 +337,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double vn = RelativeVelocity(c).Dot(c.N);
-                if (struck) bias = Math.Min(SpringGives, -vn);   // [darbe-yayi] (a corner that comes in slower goes on as its spring lets it)
+                if (struck) bias = Math.Min(LetsIn(in c, biasRate, impulseScale / massScale), -vn);   // [darbe-yayi] (a corner that comes in slower goes on as its spring lets it)
                 w.Rhs[q] = -(vn + bias);
                 w.Ms[q] = ms;
                 w.Isc[q] = isc;
@@ -379,7 +379,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[Idx(q)];
-                double pn = relax && PartsGently(in c) ? Math.Min(w.Next[q], c.MaxPn) : w.Next[q], lambda = pn - c.Pn;
+                double pn = relax && GivesNoMore(in c) ? Math.Min(w.Next[q], c.MaxPn) : w.Next[q], lambda = pn - c.Pn;
                 c.Pn = pn;
                 if (c.Pn > c.MaxPn) c.MaxPn = c.Pn;
                 if (lambda != 0) ApplyImpulse(c.SA, c.SB, c.RA, c.RB, c.N * lambda);
@@ -390,7 +390,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // [darbe-yayi] a blow its springs would let in is held rigidly from the speed they may let in
                     ref var c = ref _contacts[Idx(q)];
-                    if (!(RelativeVelocity(c).Dot(c.N) < -SpringGives * (1 + 1e-9))) continue;
+                    if (!(RelativeVelocity(c).Dot(c.N) < -LetsIn(in c, biasRate, impulseScale / massScale) * (1 + 1e-9))) continue;
                     SolvePatchNormals(t, n, index, useBias, biasRate, massScale, impulseScale, invH, relax, true);
                     break;
                 }
