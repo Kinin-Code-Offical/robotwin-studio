@@ -84,9 +84,43 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double LastCurrent { get; set; }
 
+        /// <summary>
+        /// [ters-besleme] The share of its current a stage still passes when its supply (V, <paramref name="high"/> to
+        /// <paramref name="low"/>) dies: all of it above half a volt, none at nought or turned round, and smoothly between, so a
+        /// circuit whose supply its own output pulls down stands still where the two meet. While a step is being solved
+        /// (<paramref name="solving"/>) the share follows the supply by bounded strides, halved each time it turns back: a stage
+        /// strong enough to pull its supply round had the solution leap over the half volt and back for good.
+        /// </summary>
+        public void Fed(double supply, int high, int low, StampContext? solving = null)
+        {
+            const double full = 0.5;
+            double to = Math.Max(0.0, Math.Min(full, supply));
+            if (solving != null && to != _supply)
+            {
+                double by = to - _supply;
+                if (by * _stride < 0.0) _stride *= -0.5;
+                else if (_stride == 0.0) _stride = by > 0.0 ? 0.5 * full : -0.5 * full;
+                if (Math.Abs(by) > Math.Abs(_stride))
+                {
+                    to = _supply + _stride;
+                    solving.LimitingApplied = true;
+                }
+            }
+
+            double u = to / full;
+            (_share, _shareSlope, _supply, _high, _low) = (u * u * (3.0 - 2.0 * u), 6.0 * u * (1.0 - u) / full, to, high, low);
+        }
+
+        private double _share = 1.0, _shareSlope, _supply = 0.5, _stride;
+        private int _high, _low;
+
+        /// <summary>The current it would pass with its supply whole; one held at its limit holds it until the voltage says otherwise.</summary>
+        public double Whole(double current, double outputVoltage, double target) => _share >= 1.0 ? current
+            : Mode == StageMode.CurrentLimit ? (LastCurrent >= 0.0 ? SourceLimit : -SinkLimit) : (target - outputVoltage) / OutputResistance;
+
         private int _switchesThisStep;
 
-        public void BeginStep() => _switchesThisStep = 0;
+        public void BeginStep() => (_switchesThisStep, _stride) = (0, 0.0);
 
         /// <summary>
         /// Re-checks the mode against the current Newton iterate so that the solve
@@ -96,7 +130,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public void Reconcile(StampContext ctx, int branch, int output, double target)
         {
             if (_switchesThisStep >= 8) return;
-            double current = Mode == StageMode.Off ? 0.0 : ctx.Unknown(branch);
+            double current = Mode == StageMode.Off ? 0.0 : Whole(ctx.Unknown(branch), ctx.V(output), target);
             double saved = LastCurrent;
             if (Update(current, ctx.V(output), target))
             {
@@ -119,8 +153,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             switch (Mode)
             {
                 case StageMode.CurrentLimit:
+                    double limit = LastCurrent >= 0.0 ? SourceLimit : -SinkLimit;
                     ctx.AddMatrix(branch, branch, 1.0);
-                    ctx.AddRhs(branch, LastCurrent >= 0.0 ? SourceLimit : -SinkLimit);
+                    ctx.AddRhs(branch, limit * (_share - _shareSlope * _supply));
+                    if (_shareSlope != 0.0) Slope(ctx, branch, -limit * _shareSlope);
                     break;
                 case StageMode.Off:
                     ctx.AddMatrix(branch, branch, 1.0);
@@ -130,17 +166,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     // sources (i > 0, from the supply into the output) drops the output below the target, as on a datasheet's
                     // load regulation; Z * (i − i_L) is the loop's reactive part (the regulator's L ∥ R_ol)
                     double rhs = target;
-                    ctx.AddRowNode(branch, output, 1.0);
+                    ctx.AddRowNode(branch, output, _share);
                     for (int i = 0; i < controlCount; i++)
                     {
-                        ctx.AddRowNode(branch, _nodes[i], -_gains[i]);
+                        ctx.AddRowNode(branch, _nodes[i], -_share * _gains[i]);
                         rhs -= _gains[i] * ctx.V(_nodes[i]);
                     }
 
                     ctx.AddMatrix(branch, branch, OutputResistance + ReactiveImpedance);
-                    ctx.AddRhs(branch, rhs + ReactiveVoltage);
+                    double over = _shareSlope * (target - ctx.V(output));
+                    ctx.AddRhs(branch, _share * (rhs + ReactiveVoltage) - over * _supply);
+                    if (over != 0.0) Slope(ctx, branch, -over);
                     break;
             }
+        }
+
+        private void Slope(StampContext ctx, int branch, double gain)
+        {
+            ctx.AddRowNode(branch, _high, gain);
+            ctx.AddRowNode(branch, _low, -gain);
         }
 
         public void SetControl(int index, int node, double gain)
@@ -232,7 +276,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OutputVoltage { get; private set; }
         public double OutputCurrent { get; private set; }
         private double _lost;   // [devre-isi] what its rails gave less what its output passed on (W)
-        private SupplySide _side;
 
         public override bool IsNonlinear => true;
 
@@ -257,7 +300,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _stage.Mode = StageMode.Regulating;
             _stage.LastCurrent = 0.0;
-            _side = default;
             OutputVoltage = OutputCurrent = 0.0;
         }
 
@@ -317,15 +359,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.AddCurrent(_pole, AnalogCircuit.Ground, ic - dPole * pv - dRp * vp - dRn * vn);
             }
 
-            if (_side.Off)
-            {
-                ctx.AddBranchCurrent(NegativeRail, Output, BranchBase);
-                ctx.AddRowNode(BranchBase, Output, 1.0);
-                ctx.AddRowNode(BranchBase, NegativeRail, -1.0);
-                ctx.AddMatrix(BranchBase, BranchBase, SupplySide.LetGo);
-                return;
-            }
-
             // Output stage: rail-clamped copy of the pole voltage.
             double target = Target(pv, vp, vn, out double dP, out double dVp, out double dVn);
             _stage.OutputResistance = OutputResistance;
@@ -334,6 +367,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _stage.SetControl(0, _pole, dP);
             _stage.SetControl(1, PositiveRail, dVp);
             _stage.SetControl(2, NegativeRail, dVn);
+            _stage.Fed(vp - vn, PositiveRail, NegativeRail, ctx);
             _stage.Reconcile(ctx, BranchBase, Output, target);
             // [opamp-besleme] by the current being solved for: the last step's drew a sinking output's current from the wrong rail
             int supply = ctx.Unknown(BranchBase) >= 0.0 ? PositiveRail : NegativeRail;
@@ -345,11 +379,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             OutputVoltage = ctx.V(Output);
             OutputCurrent = ctx.Unknown(BranchBase);
             double target = Target(ctx.V(_pole), ctx.V(PositiveRail), ctx.V(NegativeRail), out _, out _, out _);
-            if (!_side.Off && _stage.Update(OutputCurrent, OutputVoltage, target)) ctx.RequestDiscontinuity();
-            bool let = _side.Off;   // (as the step was solved)
-            if (_side.Update(ctx.V(PositiveRail, NegativeRail), ctx)) ctx.RequestDiscontinuity();
             double rails = ctx.V(PositiveRail, NegativeRail);
-            _lost = rails * rails * QuiescentCurrent / 5.0 + (ctx.V(OutputCurrent >= 0.0 && !let ? PositiveRail : NegativeRail) - OutputVoltage) * OutputCurrent;
+            _stage.Fed(rails, PositiveRail, NegativeRail);
+            if (_stage.Update(_stage.Whole(OutputCurrent, OutputVoltage, target), OutputVoltage, target)) ctx.RequestDiscontinuity();
+            _lost = rails * rails * QuiescentCurrent / 5.0 + (ctx.V(OutputCurrent >= 0.0 ? PositiveRail : NegativeRail) - OutputVoltage) * OutputCurrent;
         }
 
         protected internal override double HeatNow => _lost;
