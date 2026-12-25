@@ -673,29 +673,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
 
-                Pin();
-                Array.Clear(_lambda, 0, _lambda.Length);
-                Array.Clear(_bendLambda, 0, _bendLambda.Length);
-                if (_passages != null)
-                    foreach (var hole in _passages) hole.Lambda = 0;
-                for (int it = 0; it < Iterations; it++)
+                bool gives = _giveA.On || _giveB.On;
+                if (gives)
                 {
-                    SolveStretch(h);
-                    SolveBend(h);
-                    HoldPassages(h);   // [gecit] with the wire's length and stiffness, so they settle together
-                    HoldTouches(h, it == 0);   // [tel-durulur] and with what it lies against
+                    if (_free.Length != _x.Length) _free = new Vec3[_x.Length];
+                    Array.Copy(_x, _free, _x.Length);
                 }
 
-                Collide(scene, h);
-                // Collisions shift particles; one more length pass keeps the chain inextensible.
-                SolveStretch(h);
-                // That pass pulls a taut wire's chords back across the corners it wraps: the segments are kept out once
-                // more (a hair of stretch is left to the next substep instead of a wire cutting through a part).
-                HoldPassages(h);   // [gecit]
-                CollideSegments(h);
-                SweepAll(h);
-                KeepTouches();
-                NotePoses();
+                Hold(scene, h);
                 for (int i = 0; i < count; i++)
                 {
                     if (IsPinned(i)) _v[i] = Vec3.Zero;
@@ -718,7 +703,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 // Axial force next to each plug: −λ/h² of the first free segments.
                 tensionA += SegmentTension(_pinned - 1, h);
                 tensionB += SegmentTension(Segments - _pinned, h);
-                if (_giveA.On || _giveB.On) SitBack(h);
+                if (gives) SitBack(scene, h);
+                KeepTouches();
+                NotePoses();
             }
 
             tensionA /= subs;
@@ -1766,28 +1753,51 @@ namespace RobotTwin.CoreSim.Mechanics
             return new Holder { On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires };
         }
 
+        private Vec3[] _free = Array.Empty<Vec3>();   // [tel-yuruyus] the bits as their own motion brought them, before anything held them
+
         /// <summary>
         /// [hafif-parca] The wire solved with parts that give lies where they will be once they have taken its push, a step from
-        /// now. Its speed is right so; its place is brought back to where they stand, held firm this time, or the way still to
-        /// come would be counted again in the next step and pushed for a second time.
+        /// now. Its speed is right so; its place is where it lies against them as they stand, or the way still to come would be
+        /// counted again in the next step and pushed for a second time. [tel-yuruyus] That place is the same step solved from the
+        /// same start with the parts held firm, contacts and friction with it: drawn back from where it had gone by its length and
+        /// stiffness alone, a bit lying on a table was rubbed on its way out and not on its way back, and by that ratchet the
+        /// resistors of the ready lights walked over the table, 7 mm in a second and a half, and never came to rest.
         /// </summary>
-        private void SitBack(double h)
+        private void SitBack(PhysicsScene scene, double h)
         {
-            var a = _giveA;
-            var b = _giveB;
+            var (giveA, giveB, couple) = (_giveA, _giveB, _coupleDt);
             _giveA = _giveB = default;
+            _coupleDt = 0;   // a place, not a push: no part hears of it
+            Array.Copy(_free, _x, _x.Length);
+            Hold(scene, h);
+            _mxPinA = _mxPinB = _mxTurnA = _mxTurnB = _mxGround = _mxBodies = _mxFixed = _mxHeld = _mxInside = Vec3.Zero;
+            (_giveA, _giveB, _coupleDt) = (giveA, giveB, couple);
+        }
+
+        /// <summary>One substep's solve from where the bits' own motion brought them: plugs, length, stiffness, openings and contacts.</summary>
+        private void Hold(PhysicsScene scene, double h)
+        {
             Pin();
             Array.Clear(_lambda, 0, _lambda.Length);
             Array.Clear(_bendLambda, 0, _bendLambda.Length);
+            if (_passages != null)
+                foreach (var hole in _passages) hole.Lambda = 0;
             for (int it = 0; it < Iterations; it++)
             {
                 SolveStretch(h);
                 SolveBend(h);
+                HoldPassages(h);   // [gecit] with the wire's length and stiffness, so they settle together
+                HoldTouches(h, it == 0);   // [tel-durulur] and with what it lies against
             }
 
-            _mxPinA = _mxPinB = _mxTurnA = _mxTurnB = Vec3.Zero;   // a place, not a push
-            _giveA = a;
-            _giveB = b;
+            Collide(scene, h);
+            // Collisions shift particles; one more length pass keeps the chain inextensible.
+            SolveStretch(h);
+            // That pass pulls a taut wire's chords back across the corners it wraps: the segments are kept out once
+            // more (a hair of stretch is left to the next substep instead of a wire cutting through a part).
+            HoldPassages(h);   // [gecit]
+            CollideSegments(h);
+            SweepAll(h);
         }
 
         private double GiveAt(int pinned, Vec3 n)
@@ -3006,6 +3016,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             var push = b.Seen.Orientation.Rotate(pushLocal);
+            if (push.LengthSquared > 0) push /= 1 + GiveUnder(b, _x[i] * (1 - where) + _x[j] * where, push.Normalized());
             var moved = Vec3.Zero;   // mass-weighted push given to the wire
             // (each end by its lever: the place met goes out by the push and no bit farther than that asks. Both moved by all of it, the
             // end that was not in the part was thrown up every time, and a free span beside an edge swung on that for good. One
@@ -3279,7 +3290,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void PutOut(SceneBody b, ref Vec3 x, int i, double h, double d, Vec3 nl, double scale)
         {
             var n = b.Seen.Orientation.Rotate(nl);
-            double pen = (Radius - d) * scale;
+            double pen = (Radius - d) * scale / (1 + GiveUnder(b, x, n));
             var before = x;
             x += n * pen;
             _x[i] = x;
