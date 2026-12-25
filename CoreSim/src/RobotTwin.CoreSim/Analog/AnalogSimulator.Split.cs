@@ -83,6 +83,13 @@ namespace RobotTwin.CoreSim.Analog
             internal bool ForceBackwardEuler = true;
             internal int StepsSinceDiscontinuity;
 
+            // [sessiz-kenar] the points before the last edge are kept (AnalogSimulator.Edges.cs): when it was, the two steps before it, the pace
+            internal bool Kept;
+            internal double EdgeTime, EdgeH, EdgeH2, EdgePace;
+            internal int ResumedAfter;         // the short steps after which the part went on as before: the step under way is held against it
+            internal double ShortH, ShortH2;   // and the two steps before it as they were
+            internal bool WorstFollows;   // the unknown that held the last judged step only follows the others
+
             /// <summary>[zikzak] The last step's error was the trapezoidal rule's own zigzag; and how many of the steps that end it are left.</summary>
             internal bool Zigzag;
             internal int Damping;
@@ -102,6 +109,7 @@ namespace RobotTwin.CoreSim.Analog
                 IslandsStale = true;
                 ForceBackwardEuler = true;
                 StepsSinceDiscontinuity = 0;
+                ResumedAfter = 0;
                 Quiet = false;
                 QuietSteps = 0;
                 HNext = Math.Min(HNext, RestartStep(o));
@@ -480,6 +488,7 @@ namespace RobotTwin.CoreSim.Analog
                 foreach (var device in p.Devices)
                 {
                     if (!device.ConsumeDiscontinuity()) continue;
+                    if (p.StepsSinceDiscontinuity >= 2) KeepBeforeEdge(p, p.HNext);
                     p.Restart(Options);
                     Probe(p, device);
                     probed = true;

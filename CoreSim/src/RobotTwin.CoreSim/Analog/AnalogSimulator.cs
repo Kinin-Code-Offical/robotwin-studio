@@ -296,6 +296,7 @@ namespace RobotTwin.CoreSim.Analog
             _xPrev2 = new double[_size];
             _rejectedBy = new int[_size];
             _slowedBy = new int[_size];
+            LayOutEdges();
 
             var all = new int[_size];
             for (int i = 0; i < _size; i++) all[i] = i;
@@ -368,9 +369,14 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Tells the simulator that something outside changed abruptly (used by hosts that edit devices directly).</summary>
         public void NotifyDiscontinuity()
         {
+            if (_parts == null && _whole.StepsSinceDiscontinuity >= 2) KeepBeforeEdge(_whole, _whole.HNext);
             _whole.Restart(Options);   // [islands] a switch may have joined or cut off a part of the circuit
             if (_parts != null)
-                foreach (var p in _parts) p.Restart(Options);
+                foreach (var p in _parts)
+                {
+                    if (p.StepsSinceDiscontinuity >= 2) KeepBeforeEdge(p, p.HNext);
+                    p.Restart(Options);
+                }
         }
 
         /// <summary>Advances simulated time by exactly <paramref name="dt"/> seconds.</summary>
@@ -445,6 +451,7 @@ namespace RobotTwin.CoreSim.Analog
                     // step begins short, as after any break. Taken whole it was turned down three and four times, and the break was made
                     // after it, in the middle of what followed.
                     p.BrokenAtStart = false;
+                    if (p.StepsSinceDiscontinuity >= 2) KeepBeforeEdge(p, planned);   // [sessiz-kenar] it may bend nothing
                     p.Restart(Options);
                     continue;
                 }
@@ -467,8 +474,21 @@ namespace RobotTwin.CoreSim.Analog
                         stats.RejectedSteps++;
                         p.HNext = Math.Max(h * 0.25, Options.MinStep);
                         p.ForceBackwardEuler = true;
+                        if (p.ResumedAfter > 0) FollowTheEdge(p);
                         continue;
                     }
+                }
+
+                if (p.ResumedAfter > 0)
+                {
+                    if (!forced && Bent(p, h))
+                    {
+                        stats.RejectedSteps++;
+                        FollowTheEdge(p);
+                        continue;
+                    }
+
+                    p.ResumedAfter = 0;
                 }
 
                 double growth = p.StepsSinceDiscontinuity < 2 && iterations <= 4 ? 4.0 : 2.0;
@@ -577,6 +597,10 @@ namespace RobotTwin.CoreSim.Analog
 
                 if (discontinuity)
                 {
+                    // not where the edge came inside the step just taken (a device that switched at its start): the node that
+                    // jumped held that step short, and its points before the jump are no history of what follows
+                    if (p.StepsSinceDiscontinuity >= 2 && !forced && !(growth < 1.5 && p.WorstFollows))
+                        KeepBeforeEdge(p, Math.Min(Options.MaxStep, growth >= 4.0 - 1e-9 ? Math.Max(h * growth, planned) : h * growth));
                     p.Damping = 0;
                     p.IslandsStale = true;   // [islands]
                     p.ForceBackwardEuler = true;
@@ -601,22 +625,8 @@ namespace RobotTwin.CoreSim.Analog
                     // Never below the floor: a step accepted at the minimum because the error could not be met there would
                     // otherwise halve on every step, down to 1e-21 s where the companion models are all round-off.
                     p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep);
-                    if (p.StepsSinceDiscontinuity == 1 && !p.Zigzag && !damped)
-                    {
-                        // [kenar-adim] A second short step: the first two go unjudged, and a restart at a hundredth of the pace
-                        // before it (14 µs, then four times that) went past whatever followed the edge. A coil's current chopped
-                        // at 1 kHz was 2 % off, a 50 Ω and 10 nF rise of 1.1 µs read 7.6 µs, and the trapezoidal rule's first
-                        // step from there swung its output 5 % past its level.
-                        p.ForceBackwardEuler = true;
-                        p.HNext = Math.Min(p.RestartStep(Options), p.HNext);
-                    }
-                    else if (p.StepsSinceDiscontinuity == 2 && Options.ErrorControl)
-                    {
-                        // [kenar-tempo] nothing that is integrated is bent by it: on at the pace before the edge, in a step that is judged
-                        double foreseen = Foreseen(p, out bool dying), longest = double.IsPositiveInfinity(foreseen) ? Math.Min(Math.Max(p.Stride(Options), p.HCruise), Options.MaxStep) : p.Stride(Options);
-                        p.HNext = Math.Max(Options.MinStep, Math.Min(longest, foreseen));
-                        p.ForceBackwardEuler = dying;
-                    }
+                    if (p.StepsSinceDiscontinuity <= 2 && !p.Zigzag && !damped && !forced && GoesOnAsBefore(p)) continue;   // [sessiz-kenar]
+                    if (p.StepsSinceDiscontinuity != 1 || !p.Zigzag && !damped) AfterShortStep(p);
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
                     // call goes on at the step that was planned, not at four times the cut one
                     if (cut && !hitsBreakpoint && growth >= 4.0 - 1e-9) p.HNext = Math.Max(p.HNext, planned);
@@ -625,6 +635,27 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             p.Time = tEnd;
+        }
+
+        /// <summary>The step after the first and the second short one behind a discontinuity.</summary>
+        private void AfterShortStep(Part p)
+        {
+            if (p.StepsSinceDiscontinuity == 1)
+            {
+                // [kenar-adim] A second short step: the first two go unjudged, and a restart at a hundredth of the pace
+                // before it (14 µs, then four times that) went past whatever followed the edge. A coil's current chopped
+                // at 1 kHz was 2 % off, a 50 Ω and 10 nF rise of 1.1 µs read 7.6 µs, and the trapezoidal rule's first
+                // step from there swung its output 5 % past its level.
+                p.ForceBackwardEuler = true;
+                p.HNext = Math.Min(p.RestartStep(Options), p.HNext);
+            }
+            else if (p.StepsSinceDiscontinuity == 2 && Options.ErrorControl)
+            {
+                // [kenar-tempo] nothing that is integrated is bent by it: on at the pace before the edge, in a step that is judged
+                double foreseen = Foreseen(p, out bool dying), longest = double.IsPositiveInfinity(foreseen) ? Math.Min(Math.Max(p.Stride(Options), p.HCruise), Options.MaxStep) : p.Stride(Options);
+                p.HNext = Math.Max(Options.MinStep, Math.Min(longest, foreseen));
+                p.ForceBackwardEuler = dying;
+            }
         }
 
         /// <summary>
@@ -750,8 +781,14 @@ namespace RobotTwin.CoreSim.Analog
 
             _whole.ForceBackwardEuler = true;
             _whole.StepsSinceDiscontinuity = 0;
+            _whole.Kept = false;   // [sessiz-kenar] what was integrated is not what it was
+            _whole.ResumedAfter = 0;
             if (_parts != null)
-                foreach (var p in _parts) p.Restart(Options);   // [split] every part starts again from the new state
+                foreach (var p in _parts)
+                {
+                    p.Restart(Options);   // [split] every part starts again from the new state
+                    p.Kept = false;
+                }
             return true;
         }
 
@@ -1265,6 +1302,7 @@ namespace RobotTwin.CoreSim.Analog
             double worst = 0.0;
             p.WorstLte = 0;
             p.WorstAt = -1;
+            p.WorstFollows = false;
             p.Zigzag = false;
             bool zigzag = false;
             double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol, absBranch = Options.ErrorAbsTolBranch;
@@ -1331,6 +1369,7 @@ namespace RobotTwin.CoreSim.Analog
                     worst = ratio;
                     p.WorstLte = lte;
                     p.WorstAt = i;
+                    p.WorstFollows = check != null && kinds != null && kinds[c] == Following;
                     p.WorstCubic = cubic;
                     zigzag = swings;
                 }
