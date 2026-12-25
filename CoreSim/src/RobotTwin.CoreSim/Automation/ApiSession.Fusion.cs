@@ -19,19 +19,25 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddFusionMethods()
         {
-            Add("fusion.slam", "{lidar (a LiDAR on an object), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the world runs duration_s), duration_s=10, rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, scans, map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids", FusionSlam);
-            Add("fusion.ekf", "{imu, gps, odom?, duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place", FusionEkf);
+            Add("fusion.slam", "{lidar (a LiDAR on an object, or a robot's own module), drive?: {path: [[x, y], …], speed=0.3} (the object moved along it; else the run goes on for duration_s), duration_s=10, rate_hz=10, resolution_m=0.05, particles=30, beams=90, odom_noise=0.02, extent_m=12, path? (.pgm)} → {map_error_m, map_error_p95_m, occupied_cells, pose_rms_m, final_pose_error_m, odometry_error_m (without the scans), scans (0: the LiDAR made no turn), map{width, height, resolution_m, origin}} — 2D SLAM from the LiDAR and the odometry (a particle filter on an occupancy grid), the map against the world's solids", FusionSlam);
+            Add("fusion.ekf", "{imu, gps, odom?, compass? (a robot's own module: its IMU does not know where north is), duration_s=10, rate_hz=100, gps_hz=5, gps_sigma? (the sensor's noise or the module's accuracy, else 1 m), heading=true, gps_outage?: [t0, t1], path? (.csv)} → {rms_m, max_m, heading_rms_deg, outage{start, end, error_at_end_m, sigma_at_end_m, error_1s_after_m}?, final_sigma_m, biases{gyro, accel}, track{t[], est[[x,y]], truth[[x,y]], sigma[]}} — runs the world and fuses its GPS and IMU (and odometer) with an extended Kalman filter, against the true place", FusionEkf);
         }
 
         private JsonNode FusionSlam(JsonObject? p)
         {
-            var r = R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, "SLAM needs a world", "unsupported", null);
-            var lidar = r.Sensors.Get(J.ReqStr(p, "lidar")) as MountedSensor ?? throw ApiException.BadParam("lidar", "a LiDAR sensor");
-            if (lidar.Type != "lidar") throw ApiException.BadParam("lidar", "a LiDAR sensor (this one is " + lidar.Type + ")");
-            string carrier = lidar.Spec.Object ?? throw ApiException.BadParam("lidar", "a LiDAR on an object (sensor.add {object})");
+            var r = R;
+            // the solids a map is held against, but the robot's own
+            var solids = r switch
+            {
+                WorldRunner { Physics: { } physics } => physics.Scene,
+                VehicleRunner { Mechanics: { } mechanics } => mechanics.World.Scene,
+                _ => throw new ApiException(ApiException.Unsupported, "SLAM needs a world or a vehicle", "unsupported", null)
+            };
             double rate = J.Num(p, "rate_hz", 0.5, 200) ?? 10, res = J.Num(p, "resolution_m", 0.005, 1) ?? 0.05, noise = J.Num(p, "odom_noise", 0, 1) ?? 0.02;
             int particles = (int)(J.Num(p, "particles", 1, 2000) ?? 30), beams = (int)(J.Num(p, "beams", 8, 4096) ?? 90);
             double extent = J.Num(p, "extent_m", 1, 200) ?? 12;
+            var lidar = SlamLidar.Of(r, J.ReqStr(p, "lidar"), beams);
+            string carrier = lidar.Carrier;
             string? pgm = J.Str(p, "path") is { } pp ? SafePath(pp, ".pgm") : null;
 
             // the carrier driven along the waypoints at a speed, facing where it goes; or the world left to run for duration_s
@@ -72,23 +78,23 @@ namespace RobotTwin.CoreSim.Automation
 
             (Vec3 P, double Yaw) Truth()
             {
-                // [slam-montaj] the LiDAR's own pose, where its beams start: taken for its carrier's, a LiDAR mounted ahead of the
-                // robot's middle drew every wall off by its lever arm, another way at each heading
-                r.TryGetBody(carrier, out var b);
-                return (b.Position + b.Orientation.Rotate(lidar.Spec.Offset), Yaw(b.Orientation * lidar.Spec.Rotation));
+                var (at, turned) = lidar.Place();
+                return (at, Yaw(turned));
             }
 
             if (route.Count > 0) r.SetPose(carrier, route[0].P, Quat.FromAxisAngle(new Vec3(0, 0, 1), route[0].Yaw), true);
             r.Step(1e-3);
+            lidar.Begin(r.Time);
             var t0 = Truth();
             var slam = new GridSlam(t0.P.X, t0.P.Y, t0.Yaw, res, extent, particles, r.Seed + 1);
-            double sq = 0, last = 0;
+            double sq = 0, last = 0, drift = 0;
             int n = 0;
             var prev = t0;
             int steps = route.Count > 0 ? route.Count : (int)Math.Round(duration * rate);
             for (int k = 0; k < steps; k++)
             {
                 if (route.Count > 0) r.SetPose(carrier, route[k].P, Quat.FromAxisAngle(new Vec3(0, 0, 1), route[k].Yaw), true);
+                double from = r.Time;
                 r.Step(1 / rate);
                 var now = Truth();
                 // the odometry: the true motion in the old pose's frame, with noise in proportion
@@ -96,17 +102,15 @@ namespace RobotTwin.CoreSim.Automation
                 double c = Math.Cos(prev.Yaw), sn = Math.Sin(prev.Yaw);
                 double fwd = c * dw.X + sn * dw.Y, side = -sn * dw.X + c * dw.Y, turn = Ekf2D.Wrap(now.Yaw - prev.Yaw);
                 double dist = Math.Sqrt(fwd * fwd + side * side);
-                slam.Move(fwd + Gauss() * noise * dist, side + Gauss() * noise * dist, turn + Gauss() * noise * (Math.Abs(turn) + dist));
+                double odomF = fwd + Gauss() * noise * dist, odomS = side + Gauss() * noise * dist, odomT = turn + Gauss() * noise * (Math.Abs(turn) + dist);
+                slam.Move(odomF, odomS, odomT);
+                lidar.Moved(from, r.Time, odomF, odomS, odomT, route.Count > 0);
                 prev = now;
-                var scan = lidar.Read();
-                if (!(bool)(scan["valid"] ?? false)) continue;
-                double amin = (double)scan["angle_min"]!, inc = (double)scan["angle_increment"]!, rmax = (double)scan["range_max"]!;
-                var ranges = (JsonArray)scan["ranges"]!;
-                int stride = Math.Max(1, ranges.Count / beams);
-                var beamsList = new List<(double, double)>();
-                for (int i = 0; i < ranges.Count; i += stride)
-                    beamsList.Add((amin + i * inc, ranges[i] is JsonValue v && v.TryGetValue(out double rr) && double.IsFinite(rr) ? rr : double.PositiveInfinity));
-                slam.Observe(beamsList, rmax, k > 0);
+                // [fuzyon-modul] where the odometry alone has it by now: what the scans are worth is the difference
+                var (ox, oy) = lidar.ByOdometry(t0.P, t0.Yaw);
+                drift = Math.Sqrt((ox - now.P.X) * (ox - now.P.X) + (oy - now.P.Y) * (oy - now.P.Y));
+                if (lidar.Look(out double rmax) is not { } seen) continue;
+                slam.Observe(seen, rmax, n > 0);
                 var est = slam.Pose;
                 double e = Math.Sqrt((est.X - now.P.X) * (est.X - now.P.X) + (est.Y - now.P.Y) * (est.Y - now.P.Y));
                 sq += e * e;
@@ -116,14 +120,19 @@ namespace RobotTwin.CoreSim.Automation
 
             // the map against the world: each occupied cell's distance to the nearest solid at the sensor's height (the ground left
             // out: horizontal rays round the cell; inside a solid, nought)
-            var scene = r.Physics!.Scene;
-            var robot = r.Physics.BodiesOf(carrier).FirstOrDefault();
+            var own = r switch
+            {
+                WorldRunner w => w.AssemblyOf(carrier),
+                VehicleRunner { Mechanics: { } m } => new HashSet<SceneBody>(m.Links.Select(l => l.Body).Append(m.World.VehicleBody)),
+                _ => new HashSet<SceneBody>()
+            };
+            bool Solid(Vec3 q) => r is VehicleRunner { Mechanics: { } m } ? m.World.IsInsideSolid(q) : solids.IsInsideSolid(q, 0, own.FirstOrDefault());
             double height = Truth().P.Z;
             var dists = new List<double>();
             foreach (var (x, y) in slam.OccupiedCells())
             {
                 var q = new Vec3(x, y, height);
-                if (scene.IsInsideSolid(q, 0, robot))
+                if (Solid(q))
                 {
                     dists.Add(0);
                     continue;
@@ -133,7 +142,7 @@ namespace RobotTwin.CoreSim.Automation
                 for (int k = 0; k < 32; k++)
                 {
                     double ang = 2 * Math.PI * k / 32;
-                    if (scene.Raycast(q, new Vec3(Math.Cos(ang), Math.Sin(ang), 0), best, out var hit, b => b != robot, ground: false)) best = Math.Min(best, hit.Distance);
+                    if (solids.Raycast(q, new Vec3(Math.Cos(ang), Math.Sin(ang), 0), best, out var hit, b => !own.Contains(b), ground: false)) best = Math.Min(best, hit.Distance);
                 }
 
                 dists.Add(best);
@@ -152,7 +161,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["map_error_p95_m"] = J.N(dists.Count > 0 ? ExperimentSampling.Percentile(dists.OrderBy(x => x).ToList(), 0.95) : double.NaN),
                 ["occupied_cells"] = dists.Count,
                 ["pose_rms_m"] = J.N(n > 0 ? Math.Sqrt(sq / n) : double.NaN),
-                ["final_pose_error_m"] = J.N(last),
+                ["final_pose_error_m"] = J.N(n > 0 ? last : double.NaN),
+                ["odometry_error_m"] = J.N(drift),
                 ["scans"] = n,
                 ["map"] = new JsonObject { ["width"] = slam.Size, ["height"] = slam.Size, ["resolution_m"] = res, ["origin"] = new JsonArray(J.N(slam.OriginX), J.N(slam.OriginY)) },
                 ["path"] = pgm
@@ -162,13 +172,22 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode FusionEkf(JsonObject? p)
         {
             var r = R;
-            var imu = r.Sensors.Get(J.ReqStr(p, "imu")) as MountedSensor ?? throw ApiException.BadParam("imu", "an IMU sensor");
-            var gps = r.Sensors.Get(J.ReqStr(p, "gps")) as MountedSensor ?? throw ApiException.BadParam("gps", "a GPS sensor");
+            var imu = r.Sensors.Get(J.ReqStr(p, "imu"));
+            var gps = r.Sensors.Get(J.ReqStr(p, "gps"));
             MountedSensor? odom = J.Str(p, "odom") is { } on ? r.Sensors.Get(on) as MountedSensor : null;
             if (imu.Type != "imu") throw ApiException.BadParam("imu", "an IMU sensor (this one is " + imu.Type + ")");
             if (gps.Type != "gps") throw ApiException.BadParam("gps", "a GPS sensor (this one is " + gps.Type + ")");
+            // [fuzyon-modul] each an added sensor, or the module the robot's own board reads
+            var addedImu = imu as MountedSensor;
+            var addedGps = gps as MountedSensor;
+            var ownImu = imu as ModuleSensor;
+            var ownGps = gps as ModuleSensor;
+            if (addedImu == null && ownImu == null) throw ApiException.BadParam("imu", "an IMU sensor");
+            if (addedGps == null && ownGps == null) throw ApiException.BadParam("gps", "a GPS sensor");
+            var compass = J.Str(p, "compass") is { } cn ? r.Sensors.Get(cn) as ModuleSensor ?? throw ApiException.BadParam("compass", "a compass module") : null;
+            if (compass != null && compass.Type != "compass") throw ApiException.BadParam("compass", "a compass module (this one is " + compass.Type + ")");
             double duration = J.Num(p, "duration_s", 0.01, 3600) ?? 10, rate = J.Num(p, "rate_hz", 1, 2000) ?? 100, gpsHz = J.Num(p, "gps_hz", 0.1, 100) ?? 5;
-            double gpsSigma = J.Num(p, "gps_sigma", 1e-4, 100) ?? (gps.Spec.Num("noise", 0) > 0 ? gps.Spec.Num("noise", 0) : 1.0);
+            double gpsSigma = J.Num(p, "gps_sigma", 1e-4, 100) ?? (addedGps?.Spec.Num("noise", 0) > 0 ? addedGps.Spec.Num("noise", 0) : ownGps?.Sigma > 0 ? ownGps.Sigma : 1.0);
             bool heading = J.Bool(p, "heading", true);
             double outageStart = double.NaN, outageEnd = double.NaN;
             if (J.Get(p, "gps_outage") is JsonArray oa && oa.Count == 2)
@@ -185,23 +204,60 @@ namespace RobotTwin.CoreSim.Automation
                 return ((double)a[0]!, (double)a[1]!);
             }
 
-            var first = gps.ReadTruth();
-            if (!(bool)(first["valid"] ?? false)) throw new ApiException(ApiException.Unsupported, "the GPS has no fix", "no_fix", "gps");
-            var fix0 = gps.Read();
-            var (gx0, gy0) = Xy(fix0, "position_enu");
-            double yaw0 = (double)((JsonArray)imu.Read()["rpy"]!)[2]!;
-            var ekf = new Ekf2D(gx0, gy0, yaw0, gpsSigma, 0.05)
+            var site = (r as WorldRunner)?.World.Environment.Sensing ?? new SensingEnvironment();
+            double fixedAt = double.NegativeInfinity;
+
+            // where the GPS says it is; null: no fix, or (a module, which measures at its own rate) none since the last asked
+            (double X, double Y)? Fix()
             {
-                GyroNoise = Math.Max(1e-4, imu.Spec.Num("gyro_noise", 0) * 2 + 0.002),
-                AccelNoise = Math.Max(1e-3, imu.Spec.Num("accel_noise", 0) * 2 + 0.05)
+                var g = gps.Read();
+                if (!(bool)(g["valid"] ?? false)) return null;
+                if (ownGps == null) return Xy(g, "position_enu");
+                double at = (double)g["measured_at"]!;
+                if (at <= fixedAt) return null;
+                fixedAt = at;
+                return GpsReceiver.ToLocal(site, (double)g["latitude"]!, (double)g["longitude"]!);
+            }
+
+            (double X, double Y) Antenna()
+            {
+                if (addedGps != null) return Xy(addedGps.ReadTruth(), "position_enu");
+                var at = ownGps!.Place?.Position ?? Vec3.Zero;
+                return (at.X, at.Y);
+            }
+
+            static double YawOf((Vec3 Position, Quat Orientation)? place) => (place?.Orientation ?? Quat.Identity).ToEuler().Yaw;
+
+            // the way it faces, east nought and north a quarter turn: the IMU's own attitude, or the compass's needle, its place on the robot known
+            double onRobot = compass != null ? YawOf(compass.Place) - (ownImu != null ? YawOf(ownImu.Place) : (double)((JsonArray)imu.Read()["rpy"]!)[2]!) : 0;
+            double? Facing(JsonObject felt)
+            {
+                if (compass == null) return addedImu != null && felt["rpy"] is JsonArray rpy ? (double)rpy[2]! : (double?)null;
+                var c = compass.Read();
+                return (bool)(c["valid"] ?? false) && c["heading_deg"] is { } needle ? Ekf2D.Wrap((90 - (double)needle - site.MagneticDeclinationDeg) * Math.PI / 180 - onRobot) : (double?)null;
+            }
+
+            if (Fix() is not { } fix0) throw new ApiException(ApiException.Unsupported, "the GPS has no fix" + (ownGps != null ? " yet: step the world until sensor.read says valid" : ""), "no_fix", "gps");
+            double yaw0 = Facing(imu.Read()) ?? YawOf(ownImu?.Place);   // no compass: it is told how it stands as it starts
+            var ekf = new Ekf2D(fix0.X, fix0.Y, yaw0, gpsSigma, 0.05)
+            {
+                GyroNoise = Math.Max(1e-4, (addedImu?.Spec.Num("gyro_noise", 0) ?? 0) * 2 + 0.002),
+                AccelNoise = Math.Max(1e-3, (addedImu?.Spec.Num("accel_noise", 0) ?? 0) * 2 + 0.05)
             };
+            if (ownImu != null)
+            {
+                // a chip's zero is off by more than an ideal sensor's
+                var chip = new ImuSpec();
+                ekf.P[4, 4] = Math.Pow(chip.GyroBiasDps * Math.PI / 180, 2);
+                ekf.P[5, 5] = Math.Pow(chip.AccelBiasMg * 1e-3 * 9.80665, 2);
+            }
 
             double dt = 1 / rate, t0 = r.Time, nextGps = 1 / gpsHz, nextHeading = 0.1;
             var ts = new List<double>();
             var est = new List<(double, double)>();
             var truth = new List<(double, double)>();
             var sig = new List<double>();
-            double sq = 0, worst = 0;
+            double sq = 0, worst = 0, turned = 0;
             int n = 0;
             double errEnd = double.NaN, sigEnd = double.NaN, errAfter = double.NaN;
             int steps = (int)Math.Round(duration * rate);
@@ -217,7 +273,7 @@ namespace RobotTwin.CoreSim.Automation
                     ekf.Predict((double)w[2]!, (double)a[0]!, dt);
                     if (heading && t >= nextHeading - 1e-9)
                     {
-                        ekf.UpdateHeading((double)((JsonArray)ir["rpy"]!)[2]!, 0.02);
+                        if (Facing(ir) is { } facing) ekf.UpdateHeading(facing, compass != null ? 0.05 : 0.02);
                         nextHeading += 0.1;
                     }
                 }
@@ -226,15 +282,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (t >= nextGps - 1e-9)
                 {
                     nextGps += 1 / gpsHz;
-                    if (!outage)
-                    {
-                        var g = gps.Read();
-                        if ((bool)(g["valid"] ?? false))
-                        {
-                            var (x, y) = Xy(g, "position_enu");
-                            ekf.UpdatePosition(x, y, gpsSigma);
-                        }
-                    }
+                    if (!outage && Fix() is { } fix) ekf.UpdatePosition(fix.X, fix.Y, gpsSigma);
                 }
 
                 if (odom != null)
@@ -243,12 +291,13 @@ namespace RobotTwin.CoreSim.Automation
                     if ((bool)(o["valid"] ?? false) && o["linear_velocity"] is JsonArray lv) ekf.UpdateSpeed((double)lv[0]!, 0.05);
                 }
 
-                var tr = gps.ReadTruth();
-                var (tx, ty) = Xy(tr, "position_enu");
+                var (tx, ty) = Antenna();
                 double e = Math.Sqrt((ekf.X[0] - tx) * (ekf.X[0] - tx) + (ekf.X[1] - ty) * (ekf.X[1] - ty));
                 sq += e * e;
                 n++;
                 worst = Math.Max(worst, e);
+                double off = Ekf2D.Wrap(ekf.X[2] - (addedImu != null ? (double)((JsonArray)addedImu.ReadTruth()["rpy"]!)[2]! : YawOf(ownImu!.Place)));
+                turned += off * off;
                 if (!double.IsNaN(outageEnd))
                 {
                     if (double.IsNaN(errEnd) && t >= outageEnd - dt / 2)
@@ -288,6 +337,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["rms_m"] = J.N(n == 0 ? double.NaN : Math.Sqrt(sq / n)),
                 ["max_m"] = J.N(worst),
+                ["heading_rms_deg"] = J.N(n == 0 ? double.NaN : Math.Sqrt(turned / n) * 180 / Math.PI),
                 ["final_sigma_m"] = J.N(ekf.PositionSigma),
                 ["biases"] = new JsonObject { ["gyro"] = J.N(ekf.X[4]), ["accel"] = J.N(ekf.X[5]) },
                 ["gps_sigma_m"] = J.N(gpsSigma),

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Sensing;
 
@@ -17,10 +18,15 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Func<SensorReading?> _latest;
         private readonly LidarSpec? _lidar;
         private readonly string? _label;
+        private readonly Func<(Vec3 Position, Quat Orientation)?>? _place;
+        private readonly Func<double>? _sigma;
         private readonly string _part;
 
-        private ModuleSensor(string name, string type, string part, string? on, Func<SensorReading?> latest, LidarSpec? lidar = null, string? label = null)
+        private ModuleSensor(string name, string type, string part, string? on, Func<SensorReading?> latest, LidarSpec? lidar = null, string? label = null,
+            Func<(Vec3 Position, Quat Orientation)?>? place = null, Func<double>? sigma = null)
         {
+            _place = place;
+            _sigma = sigma;
             _part = part;
             Name = name;
             Type = type;
@@ -33,6 +39,18 @@ namespace RobotTwin.CoreSim.Automation
         public string Name { get; }
         public string Type { get; }
         public string? Object { get; }
+
+        /// <summary>[fuzyon-modul] Where it measures from, and how it is turned; null: it is on nothing that has a place.</summary>
+        internal (Vec3 Position, Quat Orientation)? Place => _place?.Invoke();
+
+        /// <summary>[fuzyon-modul] A LiDAR's last whole turn; null while it stands still or has not turned once.</summary>
+        internal LidarScan? Turn => _latest() is LidarReading { Powered: true } l ? l.Scan : null;
+
+        /// <summary>[fuzyon-modul] A GPS module's accuracy: the deviation of its fixes, east and north alike (m); 0 for another module.</summary>
+        internal double Sigma => _sigma?.Invoke() ?? 0;
+
+        /// <summary>[fuzyon-modul] As far as a LiDAR sees (m).</summary>
+        internal double Farthest => _lidar?.MaxRange ?? 0;
 
         /// <summary>The sensor modules among a world's parts: `object.lidar`, `.line`, `.gps`, `.compass` and `.imu`.</summary>
         internal static IEnumerable<ISimSensor> Of(WorldRunner w)
@@ -50,16 +68,22 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 if (type == null) continue;
                 string id = o.Id;
-                yield return new ModuleSensor(id + "." + type, type, o.PartId!, id, () => w.Sensing?.Sensors[id], type == "lidar" ? w.Sensing?.Lidar(id)?.Scanner.Spec : null, o.Name);
+                yield return new ModuleSensor(id + "." + type, type, o.PartId!, id, () => w.Sensing?.Sensors[id], type == "lidar" ? w.Sensing?.Lidar(id)?.Scanner.Spec : null, o.Name,
+                    () => w.Sensing?.PoseOf(o) is { } foot ? At(foot, type == "lidar" ? w.Sensing.Lidar(id)?.Centre : null) : ((Vec3, Quat)?)null, type == "gps" ? () => (w.Sensing?.Gps(id)?.EffectiveCep ?? 0) / 1.1774 : null);
             }
         }
 
         /// <summary>The LiDARs a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
-        internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, string? on)
+        /// <param name="foot">Where a module stands on the vehicle; null: a bare circuit has no places.</param>
+        internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, string? on, Func<string, (Vec3 Position, Quat Orientation)>? foot = null)
         {
             if (carried == null) yield break;
-            foreach (var l in carried.Lidars) yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec);
+            foreach (var l in carried.Lidars)
+                yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec, place: foot == null ? null : () => At(foot(l.RefDes), l.Centre));
         }
+
+        private static (Vec3 Position, Quat Orientation) At((Vec3 Position, Quat Orientation) foot, Vec3? centre) =>
+            (foot.Position + foot.Orientation.Rotate(centre ?? Vec3.Zero), foot.Orientation);
 
         public JsonObject Describe()
         {

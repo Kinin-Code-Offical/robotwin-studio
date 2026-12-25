@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Automation
                 "after_ply colour_seed command count cycle depth elements fmi_version height index layers max max_frames max_iterations max_notes max_peaks max_points " +
                 "max_steps modes most nelx nely nelz network nu nv per_decade per_source points repeat runs samples seed segments steps substeps tones width",
             ["string"] =
-                "a accuracy align arena axes axis b background base board by c cable camera case category channel class code color column coupling def description device display " +
+                "a accuracy align arena axes axis b background base board by c cable camera case category channel class code color column compass coupling def description device display " +
                 "distribution event example experiment_id expr face fastening field file file_name filter fit fix folder form format formula fqbn frame geometry gps " +
                 "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic key kind language layer lidar make material material_a material_b method metric " +
                 "mode model name net new_ref node object odom of op out output overlay package palette param parent part part_material path pin plane plc point port pose_topic prefix " +

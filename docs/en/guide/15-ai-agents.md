@@ -70,8 +70,8 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Answer a question about a world in one call: a recorded run, what happened, how far it can be trusted, a summary | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
 | Find out why an experiment failed, or set two side by side | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Record sensors on one clock with the ground truth | `sensors.record` | `sensor_record` |
-| Fuse GPS and IMU with an extended Kalman filter and see its error | `fusion.ekf` | `sensor_fusion` |
-| Map a room with 2D SLAM from a LiDAR and see the map's error | `fusion.slam` | `sensor_slam` |
+| Fuse GPS and IMU, added ones or the robot's own modules, with an extended Kalman filter and see its error | `fusion.ekf` | `sensor_fusion` |
+| Map a room with 2D SLAM from a LiDAR, an added one or the robot's own module, and see the map's error | `fusion.slam` | `sensor_slam` |
 | Put a real board in the loop over its serial line | `hil.connect` | `hardware_connect` |
 | Follow a real robot live: its ROS 2 joint states beside the simulated ones | `twin.shadow`, `twin.status` | `hardware_twin`, `hardware_twin_status` |
 | Hand the world to another tool as an FMI 2.0 FMU | `world.export_fmu` | `world_export_fmu` |

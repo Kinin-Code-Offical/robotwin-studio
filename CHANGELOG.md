@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What a sensor module measured, through the API.** `sensor.list` and `sensor.read` have the modules a board reads: a world's LiDAR, line, GPS, compass and IMU modules (`<object>.lidar`, `.line` …) and a vehicle's or a circuit's LiDAR, as the module's own chip has it, its noise in it. Only the app's window could show them. The readings' schema is 1.4.0. Test: `ApiSchemaTests` [arac-lidar]
 - **How deep two parts share space, in the World's clash list.** Each pair's row says the depth beside the volume, and choosing it says both and where. [cakisma-derinlik]
 - **A project's assembly is built from its circuit through the API.** `assembly.sync` puts the circuit's parts, its board and its wires together in 3D as the app's Assembly does (a vehicle on its chassis) and keeps it up to date with the circuit, with what was moved or joined by hand left as it is; `assembly.add` and `assembly.remove` bring other projects in and take them out. A ready vehicle opens as a circuit draft (`circuit.open`). Tests: ApiAssemblyBuildTests [montaj-kur-api]
+- **A robot maps its room and finds its place with the modules it carries.** `fusion.slam` takes a LiDAR module (LD06, RPLIDAR A1, a 16-plane scanner) in a world and, new, on a vehicle; each turn is used once and its points are brought to where the robot is when the turn ends, so a robot turning at 2 rad/s draws its walls within 1 cm instead of 16. `fusion.ekf` takes a GPS, an IMU and a `compass` module in a world and tells how far off the heading is; both tell what the odometry or the filter adds. Tests: SlamModuleTests, EkfModuleTests [fuzyon-modul]
 
 ### Changed
 
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An ammeter with its leads together reads 0 A.** The whole circuit stopped; two ammeters side by side did the same, and now share the current. Test: LooseGroupTests [ampermetre-uc]
 - **An op-amp's or a regulator's output starts inside its supply.** Its output stage could end the search for the operating point in the wrong one of its states, and the output stood at 88 V on an ±8.8 V supply. Tests: AmplifierPointTests [cikis-kipi]
 - **A servo behind a coil no longer pumps its supply up.** Its load was set anew at every solver step from the voltage of the step before, so behind an inductance (a long lead, another motor's winding) it swung the supply to 40 V and the steps shrank until the run ended. It now follows its load within a millisecond. Tests: ServoSupplyTests [servo-akim]
+- **SLAM with a LiDAR of many planes uses one plane.** All planes went into the map as one flat scan: a few beams were left of each, and those that look down drew walls on the bare floor, up to 22 cm from the real ones. Tests: SlamModuleTests [fuzyon-modul]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

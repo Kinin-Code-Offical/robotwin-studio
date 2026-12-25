@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Automation
             "supplier", "supplier_pn", "unit_price", "variant",   // [sema-api] circuit.edit, circuit.bom, circuit.erc
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
-            "command", "key",   // [api-ir] ir.send
+            "command", "compass", "key",   // [api-ir] ir.send
             "acquire", "bandwidth_limit", "black", "coupling", "cs", "decode", "delay", "hold", "holdoff", "invert", "jack", "level", "mask", "math", "new_fuse", "noise", "off", "parity", "position",   // [alet-api] scope.set, meter.set
             "probe", "probe_load", "protocol", "range", "record", "red", "reference", "scale", "sck", "scl", "sda", "seconds_per_div", "slope", "spi_mode", "trigger",
             "alarm", "condition", "grid", "label", "roles", "screen", "variable", "widget",   // [panel-api] world.edit, alarm.acknowledge

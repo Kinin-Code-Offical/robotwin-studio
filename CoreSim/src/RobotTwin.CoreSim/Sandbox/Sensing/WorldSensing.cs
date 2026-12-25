@@ -549,6 +549,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>[arac-lidar] The LiDAR an object is; null: it is none.</summary>
         public LidarUnit? Lidar(string objectId) => _lidars.FirstOrDefault(l => string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)).Unit;
 
+        /// <summary>[fuzyon-modul] The receiver of the GPS module an object is; null: it is none.</summary>
+        public GpsReceiver? Gps(string objectId) => _gps.FirstOrDefault(g => string.Equals(g.Object.Id, objectId, StringComparison.OrdinalIgnoreCase))?.Receiver;
+
         private void SampleLidar(WorldObject o, LidarUnit u, double time, double dt)
         {
             var fault = FaultOf(o, time);

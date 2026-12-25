@@ -70,8 +70,8 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Bir dünya hakkındaki soruyu tek çağrıyla yanıtlamak: kaydedilmiş koşu, ne olduğu, ne kadar güvenilir olduğu, özet | `analysis.run`, `analysis.findings`, `analysis.reliability`, `analysis.summary` | `analysis_investigate` |
 | Bir deneyin neden başarısız olduğunu bulmak ya da iki deneyi yan yana koymak | `experiment.diagnose`, `experiment.result` | `diagnosis_experiment`, `experiment_compare` |
 | Sensörleri ortak saatte gerçek değerle kaydetmek | `sensors.record` | `sensor_record` |
-| GPS ve IMU'yu genişletilmiş Kalman süzgeciyle birleştirip hatasını görmek | `fusion.ekf` | `sensor_fusion` |
-| LiDAR'la 2B SLAM yapıp haritanın hatasını görmek | `fusion.slam` | `sensor_slam` |
+| Eklenmiş ya da robotun kendi modülü olan GPS ve IMU'yu genişletilmiş Kalman süzgeciyle birleştirip hatasını görmek | `fusion.ekf` | `sensor_fusion` |
+| Eklenmiş ya da robotun kendi modülü olan LiDAR'la 2B SLAM yapıp haritanın hatasını görmek | `fusion.slam` | `sensor_slam` |
 | Gerçek bir kartı seri hattan döngüye almak | `hil.connect` | `hardware_connect` |
 | Gerçek robotu canlı izlemek: ROS 2 eklem durumlarını simülasyonunkilerin yanında | `twin.shadow`, `twin.status` | `hardware_twin`, `hardware_twin_status` |
 | Dünyayı başka bir araca FMI 2.0 FMU olarak vermek | `world.export_fmu` | `world_export_fmu` |

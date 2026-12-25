@@ -269,6 +269,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public double EffectiveCep => Spec.Cep * (Environment.Sky == "urban" ? 2.5 : Environment.Sky == "indoor" ? 8 : 1);
 
         /// <summary>Converts a world point to latitude/longitude/altitude.</summary>
+        /// <summary>[fuzyon-modul] A fix back in the world's metres east and north of its origin: <see cref="ToGeodetic"/> the other way.</summary>
+        public static (double East, double North) ToLocal(SensingEnvironment env, double latitude, double longitude)
+        {
+            var (lat, lon, _) = ToGeodetic(env, 1000, 1000, 0);
+            return ((longitude - env.OriginLongitude) / (lon - env.OriginLongitude) * 1000, (latitude - env.OriginLatitude) / (lat - env.OriginLatitude) * 1000);
+        }
+
         public static (double Lat, double Lon, double Alt) ToGeodetic(SensingEnvironment env, double east, double north, double up)
         {
             double lat0 = env.OriginLatitude * Math.PI / 180;
