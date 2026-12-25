@@ -8,8 +8,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// <summary>
     /// [duz-yatan] A part lying flat is held all over the face it lies on. The solver holds a rigid body at that face's corners, which is the same
     /// for how it moves, and not for what goes through it: a glass pane flat on the floor with a weight on its middle was bent like one on
-    /// two stands, and broke. What presses it down is carried right under itself here, as far as the corners' pushes allow; the sum and the
-    /// moment of them all stay what the solver found.
+    /// two stands, and broke. What presses it down is carried right under itself here, as far as the corners' pushes allow, together: which of
+    /// them bears how much of the same sum and moment is the solver's chance ([cam-kosesi]). The sum and the moment stay what it found.
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Whether a solid has no hollow between two places it touches at: a convex one, or the flat ground.</summary>
         private bool NoHollow(SceneBody? b) => b == null ? Scene.Terrain == null : b.Pieces is not { Length: > 1 } && b.EffectiveShape is { Kind: ShapeKind.Box or ShapeKind.Cylinder or ShapeKind.ConvexHull };
 
-        /// <summary>The contacts of one face: the same two solids on one plane, two at the least.</summary>
+        /// <summary>The contacts of one face: the same two solids on one plane.</summary>
         private static List<List<int>> Faces(int count, Func<int, (SceneBody? By, Vec3 Point, Vec3 Normal)?> of)
         {
             var faces = new List<List<int>>();
@@ -41,8 +41,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 else face.Add(i);
             }
 
-            faces.RemoveAll(f => f.Count < 2);
             return faces;
+        }
+
+        private readonly List<(SceneBody? By, Vec3 At, Vec3 Normal)> _faceTouches = new List<(SceneBody?, Vec3, Vec3)>();
+
+        /// <summary>
+        /// [cam-kosesi] The face some of a part's contacts lie on: these first, then the places it touches at too with nothing pressing there, for the solver may let a
+        /// corner go that the others can do without. Null where that is one place only.
+        /// </summary>
+        private FacePlane? FaceOf(SceneBody body, SceneBody? by, Vec3 normal, List<Vec3> corners)
+        {
+            _faceTouches.Clear();
+            Scene.TouchedAt(body, OnePlane, _faceTouches);
+            foreach (var (other, at, n) in _faceTouches)
+                if (ReferenceEquals(other, by) && n.Dot(normal) > 0.9999 && Math.Abs((at - corners[0]).Dot(normal)) < OnePlane && !corners.Exists(c => (c - at).LengthSquared < 1e-8)) corners.Add(at);
+            return corners.Count < 2 ? null : new FacePlane(corners[0], normal, corners);
         }
 
         /// <summary>
@@ -71,8 +85,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var face in Faces(_breakContacts.Count, Of))
             {
                 var (by, origin, n) = Of(face[0])!.Value;
-                var plane = new FacePlane(origin, n, face.Select(i => _breakContacts[i].Point));
-                if (plane.Length < span / 3 || Math.Abs(plane.Along.Dot(longest)) < 0.9) continue;
+                if (FaceOf(body, by, n, face.Select(i => _breakContacts[i].Point).ToList()) is not { } plane || plane.Length < span / 3 || Math.Abs(plane.Along.Dot(longest)) < 0.9) continue;
                 var pressing = new List<Vec3>();
                 for (int i = 0; i < _breakContacts.Count; i++)
                 {
@@ -130,9 +143,10 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var face in faces)
             {
                 var n = loads[face[0]].Normal;
-                var plane = new FacePlane(loads[face[0]].Point, n, face.Select(i => loads[i].Point));
-                var push = face.Select(i => loads[i].Force.Dot(n)).ToArray();
-                var was = (double[])push.Clone();
+                var corners = face.Select(i => loads[i].Point).ToList();
+                if (FaceOf(body, loads[face[0]].By, n, corners) is not { } plane) continue;
+                var was = face.Select(i => loads[i].Force.Dot(n)).ToArray();
+                var push = was.Concat(new double[corners.Count - was.Length]).ToArray();
 
                 // what presses it on the face from the other side, and its own weight (with what it takes to stop it) along its length
                 var pressing = new List<(Vec3 At, double Force)>();
@@ -142,8 +156,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int k = 0; weight > 0 && k < Stations; k++) pressing.Add((body.Position + plane.Along * (plane.Length * ((k + 0.5) / Stations - 0.5)), weight / Stations));
 
                 var taken = plane.Carry(pressing, push);
-                for (int k = 0; k < face.Count; k++)
-                    if (push[k] < was[k]) loads[face[k]] = With(loads[face[k]], loads[face[k]].Point, loads[face[k]].Force - n * (was[k] - push[k]), loads[face[k]].Torque);
+                if (taken.Count == 0) continue;
+                for (int k = 0; k < face.Count; k++) loads[face[k]] = With(loads[face[k]], loads[face[k]].Point, loads[face[k]].Force - n * (was[k] - push[k]), loads[face[k]].Torque);
+                for (int k = face.Count; k < push.Length; k++)
+                    if (push[k] > 0) taken.Add((corners[k], push[k]));
                 int most = face[Array.IndexOf(was, was.Max())];
                 foreach (var (at, force) in taken) loads.Add(With(loads[most], at, n * force, Vec3.Zero));
             }
@@ -244,45 +260,113 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             /// <summary>
-            /// Takes what the corners push (<paramref name="push"/>, lessened) under the places that press on the face, as much as presses there and
-            /// the corners have: each share of theirs with its sum and its moment about the place, so that nothing else changes.
+            /// Takes what the corners push (<paramref name="push"/>, changed to what they are left with) under the places that press on the face, as much as presses there
+            /// and the face can give. That is told by its edges: about each of them the corners' pushes have a moment, whichever of them bears how much, and what is carried
+            /// under a place takes its force times its distance from the edge of it. All of the places alike first, then each what more it may.
             /// </summary>
             public List<(Vec3 At, double Force)> Carry(List<(Vec3 At, double Force)> pressing, double[] push)
             {
-                var over = pressing.Where(p => Under(p.At)).ToList();
-                var given = new double[over.Count];
-                for (int round = 0; round < 4; round++)
-                    for (int i = 0; i < over.Count; i++)
-                    {
-                        double left = over[i].Force - given[i];
-                        if (!(left > 1e-9 * over[i].Force)) continue;
-                        if (Shares(Flat(over[i].At), push) is not { } share) continue;
-                        double most = share.Max(), sum = 0;
-                        for (int k = 0; k < push.Length; k++) sum += push[k] * share[k];
-                        double take = Math.Min(1 / most, left / sum);
-                        for (int k = 0; k < push.Length; k++) push[k] *= Math.Max(0, 1 - take * share[k]);
-                        given[i] += take * sum;
-                    }
+                var over = pressing.Where(p => p.Force > 0 && Under(p.At)).ToList();
+                double all = 0, mu = 0, mv = 0;
+                for (int k = 0; k < push.Length; k++) (all, mu, mv) = (all + push[k], mu + push[k] * _corners[k].U, mv + push[k] * _corners[k].V);
+                var taken = new List<(Vec3 At, double Force)>();
+                if (over.Count == 0 || !(all > 0)) return taken;
 
-                return over.Select((p, i) => (Foot(p.At), given[i])).Where(p => p.Item2 > 0).ToList();
+                // (a hundredth of a millimetre of it all is nought: a place on an edge has nothing about it)
+                const double nought = 1e-5;
+                var edges = Edges();
+                var left = edges.Select(e => Math.Max(0, e.U * mu + e.V * mv + e.At * all) + nought * all).ToArray();
+                var off = over.Select(p => { var c = Flat(p.At); return edges.Select(e => e.U * c.U + e.V * c.V + e.At).ToArray(); }).ToArray();
+                var given = new double[over.Count];
+                double free = all;
+                double Room(Func<int, double> takes, double wanted)
+                {
+                    double room = wanted;
+                    for (int e = 0; e < edges.Count; e++)
+                        if (takes(e) is > 0 and var each) room = Math.Min(room, left[e] / each);
+                    return Math.Max(0, room);
+                }
+
+                void Give(int i, double force)
+                {
+                    given[i] += force;
+                    free -= force;
+                    for (int e = 0; e < edges.Count; e++) left[e] = Math.Max(0, left[e] - force * off[i][e]);
+                }
+
+                double sum = over.Sum(p => p.Force), alike = Room(e => over.Select((p, i) => p.Force * off[i][e]).Sum(), Math.Min(1, all / sum));
+                for (int i = 0; i < over.Count; i++) Give(i, alike * over[i].Force);
+                for (int i = 0; i < over.Count; i++) Give(i, Room(e => off[i][e], Math.Min(over[i].Force - given[i], Math.Max(0, free))));
+
+                // what is left of the sum and the moment stays with the corners, as evenly as it can
+                for (int i = 0; i < over.Count; i++)
+                {
+                    if (!(given[i] > 0)) continue;
+                    var c = Flat(over[i].At);
+                    (mu, mv) = (mu - given[i] * c.U, mv - given[i] * c.V);
+                    taken.Add((Foot(over[i].At), given[i]));
+                }
+
+                Array.Clear(push, 0, push.Length);
+                if (free > 1e-9 * all) Rest(free, Inside((mu / free, mv / free)), push);
+                return taken;
+            }
+
+            /// <summary>The face's edges, each as how far inside it a place is (m): U·u + V·v + At. A line's are its two ends.</summary>
+            private List<(double U, double V, double At)> Edges()
+            {
+                var edges = new List<(double U, double V, double At)>();
+                if (_hull.Count < 3)
+                {
+                    edges.Add((1, 0, -_corners.Min(c => c.U)));
+                    edges.Add((-1, 0, _corners.Max(c => c.U)));
+                    return edges;
+                }
+
+                for (int i = 0; i < _hull.Count; i++)
+                {
+                    var (a, b) = (_hull[i], _hull[(i + 1) % _hull.Count]);
+                    double l = Math.Sqrt((b.U - a.U) * (b.U - a.U) + (b.V - a.V) * (b.V - a.V)), u = -(b.V - a.V) / l, v = (b.U - a.U) / l;
+                    edges.Add((u, v, -u * a.U - v * a.V));
+                }
+
+                return edges;
+            }
+
+            /// <summary>The place of the face next to one; the same where that is on it.</summary>
+            private (double U, double V) Inside((double U, double V) at)
+            {
+                if (_hull.Count >= 3 && Edges().TrueForAll(e => e.U * at.U + e.V * at.V + e.At >= 0)) return at;
+                var best = at;
+                double near = double.PositiveInfinity;
+                for (int i = 0; i < _hull.Count; i++)
+                {
+                    var (a, b) = (_hull[i], _hull[(i + 1) % _hull.Count]);
+                    double du = b.U - a.U, dv = b.V - a.V, l = du * du + dv * dv, s = l > 0 ? Math.Max(0, Math.Min(1, ((at.U - a.U) * du + (at.V - a.V) * dv) / l)) : 0;
+                    var on = (U: a.U + s * du, V: a.V + s * dv);
+                    double away = (at.U - on.U) * (at.U - on.U) + (at.V - on.V) * (at.V - on.V);
+                    if (away < near) (near, best) = (away, on);
+                }
+
+                return best;
             }
 
             /// <summary>
-            /// How much of each corner's push goes under a place, to one another, for no moment about it: as even as can be, none of it less than
-            /// nought (the corners that would be are left out, the far ones of a load over an edge). Null where the corners cannot.
+            /// A force at a place of the face, shared by its corners with no moment about the place: as even as can be, none of it less than nought (the corners that
+            /// would be are left out, the far ones of a load over an edge).
             /// </summary>
-            private double[]? Shares((double U, double V) at, double[] push)
+            private void Rest(double force, (double U, double V) at, double[] push)
             {
+                var kept = push.Select(_ => true).ToArray();
                 var share = new double[push.Length];
-                var kept = push.Select(p => p > 0).ToArray();
                 for (int turn = 0; turn < push.Length; turn++)
                 {
-                    double uu = 0, uv = 0, vv = 0, mu = 0, mv = 0;
+                    double n = 0, uu = 0, uv = 0, vv = 0, mu = 0, mv = 0;
                     for (int k = 0; k < push.Length; k++)
                     {
                         if (!kept[k]) continue;
                         double u = _corners[k].U - at.U, v = _corners[k].V - at.V;
-                        (uu, uv, vv, mu, mv) = (uu + push[k] * u * u, uv + push[k] * u * v, vv + push[k] * v * v, mu + push[k] * u, mv + push[k] * v);
+                        (n, uu, uv, vv, mu, mv) = (n + 1, uu + u * u, uv + u * v, vv + v * v, mu + u, mv + v);
                     }
 
                     double soft = 1e-9 * (uu + vv);
@@ -296,7 +380,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         double u = _corners[k].U - at.U, v = _corners[k].V - at.V;
                         share[k] = kept[k] ? 1 + bu * u + bv * v : 0;
                         if (share[k] < -1e-9 && (least < 0 || share[k] < share[least])) least = k;
-                        (sum, offU, offV) = (sum + push[k] * share[k], offU + push[k] * share[k] * u, offV + push[k] * share[k] * v);
+                        (sum, offU, offV) = (sum + share[k], offU + share[k] * u, offV + share[k] * v);
                     }
 
                     if (least >= 0)
@@ -305,11 +389,25 @@ namespace RobotTwin.CoreSim.Sandbox
                         continue;
                     }
 
-                    // (half a millimetre past an edge is still over it)
-                    return sum > 0 && Math.Sqrt(offU * offU + offV * offV) < 1e-3 * sum ? share : null;
+                    if (!(sum > 0) || !(Math.Sqrt(offU * offU + offV * offV) < 1e-3 * sum)) break;
+                    for (int k = 0; k < push.Length; k++) push[k] = force * Math.Max(0, share[k]) / sum;
+                    return;
                 }
 
-                return null;
+                // (left out one too many: the three round it, of the triangles from the hull's first corner)
+                int Of((double U, double V) c) => Array.FindIndex(_corners, x => x == c);
+                double least3 = double.NegativeInfinity;
+                (int A, int B, int C, double Wa, double Wb, double Wc) best = (Of(_hull[0]), 0, 0, 1, 0, 0);
+                for (int i = 1; i + 1 < _hull.Count; i++)
+                {
+                    var (a, b, c) = (_hull[0], _hull[i], _hull[i + 1]);
+                    double whole = Side(a, b, c), wa = Side(b, c, at) / whole, wb = Side(c, a, at) / whole, wc = Side(a, b, at) / whole, low = Math.Min(wa, Math.Min(wb, wc));
+                    if (low > least3) (least3, best) = (low, (Of(a), Of(b), Of(c), wa, wb, wc));
+                }
+
+                push[best.A] += force * Math.Max(0, best.Wa);
+                push[best.B] += force * Math.Max(0, best.Wb);
+                push[best.C] += force * Math.Max(0, best.Wc);
             }
         }
     }

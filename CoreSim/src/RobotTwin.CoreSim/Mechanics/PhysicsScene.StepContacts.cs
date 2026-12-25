@@ -103,6 +103,19 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        /// <summary>[cam-kosesi] Where a body touches another as the step ends, whether anything presses there or not: its contacts no further apart than <paramref name="within"/> (m).</summary>
+        internal void TouchedAt(SceneBody body, double within, List<(SceneBody? By, Vec3 At, Vec3 Normal)> into)
+        {
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref var c = ref _contacts[i];
+                if (!(c.Sep < within) || c.A < 0 || c.A >= Bodies.Count || c.B >= Bodies.Count) continue;
+                bool first = ReferenceEquals(Bodies[c.A], body);
+                if (!first && (c.B < 0 || !ReferenceEquals(Bodies[c.B], body))) continue;
+                into.Add((first ? c.B >= 0 ? Bodies[c.B] : null : Bodies[c.A], body.ToWorld(first ? PlaceOn(c.A, c.SA, c.RA) : PlaceOn(c.B, c.SB, c.RB)), first ? c.N : -c.N));
+            }
+        }
+
         /// <summary>
         /// Appends every contact of the last step with its impulse over the step divided by its length (N), at the mean point of
         /// its substeps weighed by their impulses. <see cref="KeepStepContacts"/> has to have been on for the step.
