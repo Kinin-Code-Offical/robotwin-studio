@@ -175,7 +175,8 @@ namespace RobotTwin.CoreSim.Design
                     m.SetFromDatasheet(c.Num("voltage", 6), c.Num("rpm", 300), c.Num("i0", 0.04), c.Num("istall", 0.36), Math.Max(1, c.Num("gear", 100)), c.Num("inductance", 0.5e-3));
                     m.GearEfficiency = Mechanics.Gearbox.EfficiencyOf(c.Num("efficiency", 0), m.GearRatio, c.Text("model"));   // [disli-verim]
                     var motor = m;
-                    c.Add(new QuadratureEncoder(c.Sub("ENC"), c.Pin("C1"), c.Pin("C2"), c.Pin("VCC"), c.Pin("GND"), () => motor.OutputAngle * motor.GearRatio)
+                    c.Add(new QuadratureEncoder(c.Sub("ENC"), c.Pin("C1"), c.Pin("C2"), c.Pin("VCC"), c.Pin("GND"),
+                        () => motor.OutputAngle * motor.GearRatio, () => motor.AngularVelocity)
                     {
                         PulsesPerRevolution = Math.Max(1, c.Num("ppr", 7))
                     });

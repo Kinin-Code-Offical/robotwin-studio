@@ -173,14 +173,25 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// Incremental quadrature encoder: channels A and B 90° apart, push-pull outputs to the
     /// supply. The disc angle comes from the shaft it is mounted on (a DC motor's rotor), so
     /// the edges appear on the circuit pins at the real rate for the firmware to count.
+    ///
+    /// [kodlayici-kenar] The circuit is stepped to where the next line passes, told from the shaft's speed, and the outputs go
+    /// through every line in turn. It looked at the angle at the start of each step and took the level it found: a step as
+    /// long as a few lines (a small motor's rotor passes one in 80 µs) left the ones between out, and firmware counted
+    /// less than the shaft had turned, at a whole number of periods a step nothing at all.
     /// </summary>
     public sealed class QuadratureEncoder : AnalogDevice
     {
         private int _state = -1;
         private long _quarters;
 
-        public QuadratureEncoder(string id, int a, int b, int supply, int ground, Func<double> angle) : base(id)
+        public QuadratureEncoder(string id, int a, int b, int supply, int ground, Func<double> angle) : this(id, a, b, supply, ground, angle, () => 0.0)
         {
+        }
+
+        /// <param name="speed">The disc's speed (rad/s): when its next line passes.</param>
+        public QuadratureEncoder(string id, int a, int b, int supply, int ground, Func<double> angle, Func<double> speed) : base(id)
+        {
+            Speed = speed;
             A = a;
             B = b;
             Supply = supply;
@@ -195,6 +206,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>Disc angle in radians.</summary>
         public Func<double> Angle { get; }
+
+        /// <summary>[kodlayici-kenar] Disc speed in rad/s.</summary>
+        public Func<double> Speed { get; }
 
         /// <summary>Lines (pulses) per disc revolution, per channel.</summary>
         public double PulsesPerRevolution { get; set; } = 11;
@@ -213,15 +227,26 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public override void BeginStep(StepInfo step) => Update();
 
+        /// <summary>The disc's angle in quarters of a line.</summary>
+        private double Phase => Angle() / (2 * Math.PI) * PulsesPerRevolution * 4;
+
         private void Update()
         {
-            double phase = Angle() / (2 * Math.PI) * PulsesPerRevolution * 4;
-            long q = (long)Math.Floor(phase);
-            int s = (int)(((q % 4) + 4) % 4);
-            if (s == _state) return;
-            _state = s;
-            _quarters = q;
+            long q = (long)Math.Floor(Phase);
+            if (_state >= 0 && q == _quarters) return;
+            _quarters = _state < 0 ? q : _quarters + Math.Sign(q - _quarters);   // one line after the other: what is behind follows (NextBreakpoint)
+            _state = (int)((_quarters % 4 + 4) % 4);
             PendingDiscontinuity = true;
+        }
+
+        public override double NextBreakpoint(double time)
+        {
+            double phase = Phase, rate = Speed() / (2 * Math.PI) * PulsesPerRevolution * 4;   // quarters a second
+            if (_state < 0 || double.IsNaN(phase)) return double.PositiveInfinity;
+            // lines passed and not shown yet (a rotor that gained speed within the step): the next one shortly
+            if ((long)Math.Floor(phase) != _quarters) return time + Math.Min(1e-6, 0.1 / Math.Abs(rate));
+            double left = rate > 0 ? _quarters + 1 - phase : phase - _quarters;
+            return Math.Abs(rate) > 1e-9 ? time + (left + 1e-4) / Math.Abs(rate) : double.PositiveInfinity;   // just past it
         }
 
         public override void Reset()
@@ -244,6 +269,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         {
             double vs = ctx.V(Supply, Ground), a = ctx.Unknown(BranchBase), b = ctx.Unknown(BranchBase + 1);
             _lost = vs * vs * SupplyCurrent / 5.0 + (a * a + b * b) * OutputResistance;
+            if (!ctx.IsDc) Update();   // the motor before it has turned the disc: an edge begins where this step ends
         }
 
         protected internal override double HeatNow => _lost;
