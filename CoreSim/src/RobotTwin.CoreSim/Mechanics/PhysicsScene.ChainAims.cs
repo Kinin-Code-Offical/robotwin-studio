@@ -216,6 +216,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A rigid row's aim: a hinge's axis off its parent's, a slide's anchor off its line, any other turn about a line its parent carries.</summary>
         private double RowAim(JointChain ch, in Row r, double h)
         {
+            if (Apart(in r)) return 0;   // [ayrik-mentese]
             var j = Joints[r.Joint];
             Vec3 wc = _state[r.C].W, wp = r.P >= 0 ? _state[r.P].W : Vec3.Zero;
             if (wc.LengthSquared + wp.LengthSquared == 0) return 0;

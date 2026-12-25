@@ -703,7 +703,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public Mat3 Mass;
         }
 
-        internal const int RolePerp0 = 3, RolePerp1 = 4, RoleAng0 = 5, RoleAng1 = 6, RoleAng2 = 7, RoleLower = 8, RoleUpper = 9, RoleDrive = 10, RoleFriction = 2, RoleSpring = 11;
+        internal const int RoleGap = 0, RolePerp0 = 3, RolePerp1 = 4, RoleAng0 = 5, RoleAng1 = 6, RoleAng2 = 7, RoleLower = 8, RoleUpper = 9, RoleDrive = 10, RoleFriction = 2, RoleSpring = 11;
 
         private BodyState[] _state = new BodyState[16];
         private Contact[] _contacts = new Contact[64];
@@ -802,6 +802,16 @@ namespace RobotTwin.CoreSim.Mechanics
         public double JointHertz { get; set; } = 240;
         public double JointDampingRatio { get; set; } = 2;
         public double MaxPushout { get; set; } = 1.0;
+
+        /// <summary>
+        /// [ayrik-mentese] The fastest a joint brings its two parts back together (m/s) and turns them back in line (rad/s). Put a metre apart they were pulled at 300 m/s on arms of
+        /// half a metre that were none of theirs, spun up to 2000 rad/s, and one pair in twenty came to no number at all.
+        /// </summary>
+        private const double MaxPull = 5, MaxTurnBack = 50;
+
+        private const double PullLift = 1000;   // m/s²: a hundred times the weight
+
+        private double _mostApart, _mostAskew;   // what a substep's rows take of a gap at that (m, rad)
 
         /// <summary>Approach speeds below this do not bounce (m/s).</summary>
         public double RestitutionThreshold { get; set; } = 0.1;
@@ -1408,6 +1418,8 @@ namespace RobotTwin.CoreSim.Mechanics
             PrepareFilms(h);   // [f-sikisma-filmi] a wet contact's squeeze film (Mechanics/PhysicsScene.Films.cs)
             NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)
             PhaseTimes.Contacts += Lap();
+            Soft(Math.Min(JointHertz * _clock, MostOfRate / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
+            (_mostApart, _mostAskew) = jBias > 0 ? (MaxPull / jBias, MaxTurnBack / jBias) : (double.PositiveInfinity, double.PositiveInfinity);
             PrepareJoints(h);
             NotePushes();   // [lab-mekanizma]
             PrepareTethers(h);   // [d20-8] wires and ropes (Mechanics/PhysicsScene.Tethers.cs)
@@ -1419,8 +1431,6 @@ namespace RobotTwin.CoreSim.Mechanics
             // stand under a thin strip gave way by a hundred times what the strip bends there, and held 0.01 N of the 1.46 it carries.
             // Its springs give, so its contacts need not: they are held rigidly, and what went in comes out at a fifth a substep.
             _firm = (0.2 / h, 1, 0);
-            Soft(Math.Min(JointHertz * _clock, MostOfRate / h), JointDampingRatio, h, out double jBias, out double jMass, out double jImp);
-
             SpreadFaceFriction();   // [yuz-surtunme] Mechanics/PhysicsScene.FaceFriction.cs
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
             FindJointGroups();   // [dr-zincir-temas] what hangs together (Mechanics/PhysicsScene.ChainContacts.cs)
@@ -3541,8 +3551,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 // Point constraint (a configurable joint's only while its three slides are locked).
-                if (j.Kind != JointKind.Slider && (j.Kind != JointKind.Configurable || D6PointLocked(j)))
+                bool point = j.Kind != JointKind.Slider && (j.Kind != JointKind.Configurable || D6PointLocked(j));
+                if (point && d.LengthSquared > _mostApart * _mostApart)
                 {
+                    AddLinear(ji, RoleGap, p, c, rP + d, rC, d / d.Length, d.Length);   // [ayrik-mentese]
+                    j.PointImpulse = Vec3.Zero;
+                }
+                else if (point)
+                {
+                    j.Impulse[RoleGap] = 0;
                     if (_pointCount == _points.Length) Array.Resize(ref _points, _points.Length * 2);
                     ref var pr = ref _points[_pointCount++];
                     pr.P = p;
@@ -3777,11 +3794,29 @@ namespace RobotTwin.CoreSim.Mechanics
         private void AddAngular(int ji, int slot, int p, int c, Vec3 dir, double err)
         {
             double mass = RowMass(p, c, Vec3.Zero, -dir, Vec3.Zero, dir);
-            AddRow(new Row { P = p, C = c, Joint = ji, Slot = slot, AP = -dir, AC = dir, Mass = mass, Err = err, Type = RowType.Equality, Angular = true, Firm = Joints[ji].Whirls });
+            AddRow(new Row { P = p, C = c, Joint = ji, Slot = slot, AP = -dir, AC = dir, Mass = mass, Err = Math.Clamp(err, -_mostAskew, _mostAskew), Type = RowType.Equality, Angular = true, Firm = Joints[ji].Whirls });
         }
+
+        /// <summary>[ayrik-mentese] Whether a joint's row finds its two parts too far apart to hold them: they are moved together as they are.</summary>
+        private bool Apart(in Row r) => r.Type == RowType.Equality && !r.Angular && Math.Abs(r.Err) >= _mostApart;
+
+        /// <summary>
+        /// And what draws them together at most in a substep (N·s): what sets the two going, and what lifts all that hangs together with them at <see cref="PullLift"/>. By their own two masses
+        /// alone, a link of a gram torn off by the kilogram under it was never drawn back.
+        /// </summary>
+        private double MostPull(in Row r) =>
+            Math.Max(MaxPull * r.Mass, (Moves(r.C) ? r.C : r.P) is var b && b >= 0 ? PullLift * _pass.H * _groupMass[GroupOf(b)] : 0);
 
         private void AddLinear(int ji, int slot, int p, int c, Vec3 rPd, Vec3 rC, Vec3 dir, double err)
         {
+            if (Math.Abs(err) >= _mostApart)
+            {
+                // [ayrik-mentese] by their centres of mass, which turns neither: drawn by the two anchors, pushed as the substep's solve began and that taken back at arms turned
+                // since, a pair 0.1 m apart was spun from 0.3 to 150 rad/s in 12 ms
+                (rPd, rC) = (Vec3.Zero, Vec3.Zero);
+                err = err > 0 ? _mostApart : -_mostApart;
+            }
+
             var lp = -dir;
             var ap = -rPd.Cross(dir);
             var lc = dir;
@@ -3897,6 +3932,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 double lambda = !useBias ? -r.Mass * cdot
                     : r.Firm ? -r.Mass * (cdot + biasRate * r.Err)
                     : -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * (r.Acc - r.Holds);
+                // [ayrik-mentese] (what stands between two far apart, a wall, is to bear it: no harder than sets the two going)
+                if (Apart(in r)) lambda = Math.Clamp(r.Acc + lambda, -MostPull(in r), MostPull(in r)) - r.Acc;
                 r.Acc += lambda;
                 if (lambda != 0) PushRow(ref r, lambda);
             }
@@ -3979,6 +4016,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rowCount; i++)
             {
                 ref var r = ref _rows[i];
+                if (Apart(in r)) continue;
                 if (!r.Angular && r.P >= 0 && r.Joint >= 0 && Joints[r.Joint].Kind == JointKind.Slider)
                 {
                     // [eklem-momentum] a slide's rows push along directions its parent carries, at the child's anchor for both

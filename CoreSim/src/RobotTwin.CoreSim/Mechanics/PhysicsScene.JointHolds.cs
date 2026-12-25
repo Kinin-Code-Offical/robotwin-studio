@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _rows[t];
                 r.Holds = -r.Mass * r.Pushed;
-                if (r.Type == RowType.Equality && r.C >= 0) _rowsOfJoint[r.Joint] = t + 1;
+                if (r.Type == RowType.Equality && r.C >= 0 && !Apart(in r)) _rowsOfJoint[r.Joint] = t + 1;
             }
 
             for (int t = 0; t < _pointCount; t++)
@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int t = first; t < _heldRows && _rows[t].Joint == joint; t++)
             {
                 ref var r = ref _rows[t];
-                if (r.Type != RowType.Equality) continue;
+                if (r.Type != RowType.Equality || Apart(in r)) continue;
                 if (n == 6 || r.P != p || r.C != c) return -1;
                 _holdJ[n] = (r.LP, r.AP, r.LC, r.AC);
                 _holdRow[n] = t;

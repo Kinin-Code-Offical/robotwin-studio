@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d2-1] How many joint chains this substep solves as one (for tests and the profiler).</summary>
         internal int JointChains => _jointChainCount;
 
-        private bool Chained(ref Row r) => r.Type == RowType.Equality && !Joints[r.Joint].HardPoint && Moves(r.P) | Moves(r.C);
+        private bool Chained(ref Row r) => r.Type == RowType.Equality && !Apart(in r) && !Joints[r.Joint].HardPoint && Moves(r.P) | Moves(r.C);
 
         private bool Chained(ref PointRow p) => !Joints[p.Joint].HardPoint && Moves(p.P) | Moves(p.C);
 
