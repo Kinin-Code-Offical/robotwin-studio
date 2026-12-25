@@ -204,7 +204,33 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public int Start(ulong startNs) => Command(CmdStart, u0: startNs) ? (int)Marshal.ReadInt64(_view, OffUp + PL0) : -100;
 
-        public int RunUntil(ulong timeNs) => Command(CmdRunUntil, u0: timeNs) ? (int)Marshal.ReadInt64(_view, OffUp + PL0) : Esp32Abi.StatusCrashed;
+        /// <summary>
+        /// [bos-dilim] Runs the sketch to a time. One whose tasks all wait for a later one, and to which nothing has come since it said so,
+        /// is not asked: the next command tells it which slices went by.
+        /// </summary>
+        public int RunUntil(ulong timeNs)
+        {
+            if (timeNs < _due && timeNs > _limit)
+            {
+                (_skipStart, _limit) = (_limit, timeNs);
+                _skipped = true;
+                _now = Math.Max(_now, _skipStart);   // (the chip's clock stands at the start of a slice in which nothing ran)
+                Skips++;
+                return Esp32Abi.StatusOk;
+            }
+
+            if (!Command(CmdRunUntil, u0: timeNs)) return Esp32Abi.StatusCrashed;
+            int status = (int)Marshal.ReadInt64(_view, OffUp + PL0);
+            _limit = Math.Max(_limit, timeNs);
+            _due = status == Esp32Abi.StatusOk ? unchecked((ulong)Marshal.ReadInt64(_view, OffUp + PL1)) : 0;
+            return status;
+        }
+
+        /// <summary>[bos-dilim] How many slices the sketch was not asked for: all its tasks were waiting.</summary>
+        public long Skips { get; private set; }
+
+        private ulong _due, _limit, _skipStart;   // until when nothing happens by itself, the last slice's end, the last skipped one's start
+        private bool _skipped;
 
         public void Stop() => Command(CmdStop);
 
@@ -265,6 +291,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             Marshal.WriteInt32(p, PI0, i0);
             Marshal.WriteInt32(p, PI1, i1);
             Marshal.WriteInt64(p, PU0, unchecked((long)u0));
+            Marshal.WriteInt64(p, PL0, _skipped ? unchecked((long)_skipStart) : 0);
+            Marshal.WriteInt64(p, PL1, _skipped ? unchecked((long)_limit) : 0);
+            _skipped = false;
+            if (op != CmdStatus && op != CmdMemory) _due = 0;   // what comes in may wake a task
             Marshal.WriteInt32(p, PLen, len);
             Marshal.WriteInt32(p, PCap, cap);
             Thread.MemoryBarrier();

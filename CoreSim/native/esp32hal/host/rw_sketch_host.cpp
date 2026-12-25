@@ -104,6 +104,9 @@ typedef void (*MemoryFn)(uint64_t*, uint64_t*);
 typedef void (*SetBreaksFn)(const int*, int);
 typedef void (*VoidFn)(void);
 typedef int (*IntFn)(void);
+typedef int (*OneThreadFn)(int);
+typedef uint64_t (*NextDueFn)(void);
+typedef void (*SkippedFn)(uint64_t, uint64_t);
 
 AbiFn g_abi;
 InitFn g_init;
@@ -119,6 +122,8 @@ SetBreaksFn g_set_breaks;   // [d8-7] breakpoints, absent in builds before them
 VoidFn g_break_next;
 IntFn g_break_where;
 VoidFn g_resume;
+NextDueFn g_next_due;   // [bos-dilim] absent in builds before it
+SkippedFn g_skipped;
 
 Packet* Down() { return reinterpret_cast<Packet*>(g_mem + OffDown); }
 Packet* Up() { return reinterpret_cast<Packet*>(g_mem + OffUp); }
@@ -401,6 +406,11 @@ int Open(int argc, wchar_t** argv, Packet& ready)
     Bind(dll, "rw_break_next", g_break_next);
     Bind(dll, "rw_break_where", g_break_where);
     Bind(dll, "rw_resume", g_resume);
+    Bind(dll, "rw_next_due", g_next_due);
+    Bind(dll, "rw_skipped", g_skipped);
+    // [cizim-lif] this process is the sketch's own: its tasks are fibers of this thread, unless it has variables per thread
+    OneThreadFn one_thread, per_thread;
+    if (Bind(dll, "rw_one_thread", one_thread) && !Bind(dll, "rw_per_thread", per_thread)) one_thread(1);
     if (!ok)
     {
         ready.l0 = -2;
@@ -485,6 +495,8 @@ extern "C"
     void rw_break_next(void);
     int rw_break_where(void);
     void rw_resume(void);
+    uint64_t rw_next_due(void);
+    void rw_skipped(uint64_t, uint64_t);
 }
 
 int g_refused = 2;
@@ -535,6 +547,8 @@ int Open(int, char**, Packet& ready)
     g_break_next = rw_break_next;
     g_break_where = rw_break_where;
     g_resume = rw_resume;
+    g_next_due = rw_next_due;
+    g_skipped = rw_skipped;
     return 0;
 }
 #endif
@@ -584,6 +598,7 @@ int main(int argc, char** argv)
         Packet c = *Down();
         Packet r = {};
         r.op = UpDone;
+        if (c.l1 != 0 && g_skipped) g_skipped(static_cast<uint64_t>(c.l0), static_cast<uint64_t>(c.l1));   // [bos-dilim] slices not asked for
         switch (c.op)
         {
             case CmdInit:
@@ -599,6 +614,7 @@ int main(int argc, char** argv)
                 break;
             case CmdRunUntil:
                 r.l0 = g_run_until(c.u0);
+                r.l1 = static_cast<int64_t>(g_next_due && g_skipped ? g_next_due() : 0);
                 break;
             case CmdStop:
                 g_stop();

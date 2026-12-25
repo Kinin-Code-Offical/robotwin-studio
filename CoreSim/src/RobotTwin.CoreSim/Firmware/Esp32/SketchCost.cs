@@ -328,11 +328,27 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return e - k == word.Length && new string(m, k + 1, word.Length) == word;
         }
 
-        private static bool IsDoTail(char[] m, int whileAt)
+        internal static bool IsDoTail(char[] m, int whileAt)
         {
             int k = whileAt - 1;
             while (k >= 0 && char.IsWhiteSpace(m[k])) k--;
-            if (k < 0 || m[k] != '}') return false;
+            if (k < 0) return false;
+            if (m[k] == ';')
+            {
+                // a do without braces: the one statement before begins with it
+                int s = k - 1;
+                for (int open = 0; s >= 0; s--)
+                {
+                    if (m[s] == ')') open++;
+                    else if (m[s] == '(') open--;
+                    else if (open == 0 && (m[s] == ';' || m[s] == '{' || m[s] == '}')) break;
+                }
+
+                for (s++; s < k && char.IsWhiteSpace(m[s]);) s++;
+                return IsWordAt(m, s, "do");
+            }
+
+            if (m[k] != '}') return false;
             int depth = 0;
             for (int j = k; j >= 0; j--)
             {

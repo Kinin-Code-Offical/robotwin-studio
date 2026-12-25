@@ -206,6 +206,12 @@ void hal_pcnt_pwm(int gpio, double frequency, double duty, uint64_t now_ns) {
     p.since = now_ns;
 }
 
+bool hal_pcnt_idle() {
+    for (const auto& u : g_units)
+        if (u.used) return false;
+    return true;
+}
+
 void hal_pcnt_settle(uint64_t now_ns) {
     for (auto& u : g_units) {
         if (!u.used) continue;

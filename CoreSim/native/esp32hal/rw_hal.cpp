@@ -569,6 +569,15 @@ void hal_slice_start() {
     }
 }
 
+bool hal_slice_idle() {
+    for (const PinState& s : g_pins)
+        if (s.isr_enabled && (s.isr_mode == ONLOW || s.isr_mode == ONLOW_WE || s.isr_mode == ONHIGH || s.isr_mode == ONHIGH_WE)) return false;
+#ifdef ROBOTWIN_RP2040
+    if (!hal_pio_idle()) return false;
+#endif
+    return hal_pcnt_idle();
+}
+
 }  // namespace rw
 
 /* Wi-Fi radio state, set by WiFi.cpp (ADC2 conflict, supply current). */

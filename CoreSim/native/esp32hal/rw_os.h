@@ -170,6 +170,73 @@ struct Thread {
     }
 };
 
+/* [cizim-lif] A stack of its own on the thread that switches to it (a Windows fiber): the baton goes from one task to another in a
+   few instructions, where waking another thread takes microseconds and on a busy computer milliseconds. */
+struct Fiber {
+    void* f = nullptr;
+
+    bool make(LPFIBER_START_ROUTINE entry, void* arg) {
+        f = CreateFiberEx(0, kStackSize, FIBER_FLAG_FLOAT_SWITCH, entry, arg);
+        return f != nullptr;
+    }
+
+    void close() {
+        if (f) DeleteFiber(f);
+        f = nullptr;
+    }
+};
+
+inline void* this_fiber() { return IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiberEx(nullptr, FIBER_FLAG_FLOAT_SWITCH); }
+
+extern "C" {
+void** __cdecl __current_exception(void);
+void** __cdecl __current_exception_context(void);
+int* __cdecl __processing_throw(void);
+}
+
+/* What the C++ library keeps per thread of the exception being handled: each task has its own. */
+struct Handling {
+    void *exception = nullptr, *context = nullptr;
+    int throwing = 0;
+    static Handling take() {
+        Handling h;
+        h.exception = *__current_exception();
+        h.context = *__current_exception_context();
+        h.throwing = *__processing_throw();
+        return h;
+    }
+    void put() const {
+        *__current_exception() = exception;
+        *__current_exception_context() = context;
+        *__processing_throw() = throwing;
+    }
+};
+
+/* Makes a thread that has been computing for too long go on in fn (which never returns), if ready() still says so once it stands. */
+inline bool seize(HANDLE h, bool (*ready)(), void (*fn)()) {
+    if (SuspendThread(h) == (DWORD)-1) return false;
+    bool done = false;
+    if (ready()) {
+        CONTEXT ctx;
+        memset(&ctx, 0, sizeof ctx);
+        ctx.ContextFlags = CONTEXT_CONTROL;
+        if (GetThreadContext(h, &ctx)) {
+#if defined(_M_ARM64)
+            ctx.Sp = (ctx.Sp - 1024) & ~(DWORD64)15;
+            ctx.Pc = (DWORD64)(void*)fn;
+            ctx.Lr = 0;
+#else
+            ctx.Rsp = ((ctx.Rsp - 1024) & ~(DWORD64)15) - 8;
+            ctx.Rip = (DWORD64)(void*)fn;
+#endif
+            done = SetThreadContext(h, &ctx) != 0;
+        }
+    }
+
+    ResumeThread(h);
+    return done;
+}
+
 /* [olum-dili] abort(), a failed terminate(): the C library ends the process at once, the app's own when the sketch runs in it.
    In a task it is a crash of the chip like the others. */
 const DWORD kAborted = 0xE0525742;

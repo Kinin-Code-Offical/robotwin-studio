@@ -82,6 +82,18 @@ void loop() {
             Assert.Equal(14, Lines(code).Count(l => l.Contains("RW_LINE_C(")));
         }
 
+        /// <summary>A catch and a do's while are the rest of a statement: a hook before one, on a line of its own, was a sketch that did not compile.</summary>
+        [Fact]
+        public void TheRestOfATryAndOfADoTakesNoHook()
+        {
+            const string code = "void loop() {\n  try {\n    work();\n  }\n  catch (int e) {\n    tell(e);\n  }\n  catch (...) {\n  }\n"
+                                + "  do {\n    work();\n  }\n  while (busy());\n  do work();\n  while (busy());\n  while (busy());\n  done();\n}\n";
+            var written = ArduinoSketchPreprocessor.Process(new[] { new SketchSourceFile("sketch.ino", code) }).Code;
+            _out.WriteLine(written);
+            var hooked = System.Text.RegularExpressions.Regex.Matches(written, @"RW_LINE_C\((\d+), ").Select(m => int.Parse(m.Groups[1].Value)).ToArray();
+            Assert.Equal(new[] { 2, 3, 6, 10, 11, 14, 16, 17 }, hooked);
+        }
+
         [Fact]
         public void ASecondTabsLinesAreItsOwn()
         {

@@ -12,6 +12,9 @@
  * them are blocked past t (delay, waits) or their charged execution time passes
  * t, at which point the host gets the baton back and steps the circuit.
  *
+ * [cizim-lif] In the sketch's own process on Windows (rw_one_thread) the tasks are fibers of the host's thread instead:
+ * the same baton, handed over without waking anybody; a watching thread takes it from a task that hangs.
+ *
  * A task that never calls into the API cannot be preempted; if it keeps the
  * baton for longer than rw_config.watchdog_ms of wall-clock time,
  * rw_run_until() reports RW_STATUS_WATCHDOG and rw_stop() removes the thread.
@@ -56,6 +59,9 @@ struct TaskExit {};
 
 struct Task {
     os::Thread thread;
+#ifdef _WIN32
+    os::Fiber fiber;
+#endif
     os::Cond cv;
     bool go = false;
     bool finished = false;
@@ -104,6 +110,7 @@ bool g_host_turn = true;
 bool g_started = false;
 bool g_stopping = false;
 volatile bool g_stopping_flag = false;
+bool g_one_thread = false;   // [cizim-lif] the tasks are fibers of the host's thread
 bool g_crashed = false;
 bool g_hung = false;
 volatile bool g_sim_wdt = false;   // [h-esp32-hesap-zamani] a task computed past its watchdog (simulated time)
@@ -188,7 +195,31 @@ void hand_to(Task* next) {
     next->cv.wake();
 }
 
+#ifdef _WIN32
+/* [cizim-lif] */
+void* g_host_fiber = nullptr;
+HANDLE g_host_thread = nullptr, g_watch = nullptr, g_watch_end = nullptr;
+
+/* Gives the thread to whoever has the baton (from: the calling task, null the host); returns once it is the caller's again. */
+void pass_on(Task* from) {
+    os::Handling handling = os::Handling::take();
+    int depth = t_isr_depth;
+    uint32_t cycles = ::rw_pending_cycles;
+    SwitchToFiber(g_host_turn || !g_running ? g_host_fiber : g_running->fiber.f);
+    t_self = from;
+    t_isr_depth = depth;
+    ::rw_pending_cycles = cycles;
+    os::in_task() = from != nullptr;
+    handling.put();
+}
+#endif
+
 void wait_turn(Task* t) {
+#ifdef _WIN32
+    if (g_one_thread)
+        while (!t->go && !g_stopping) pass_on(t);
+    else
+#endif
     while (!t->go && !g_stopping) t->cv.wait(g_cs);
     t->go = false;
     if (g_stopping) throw AbortSketch();
@@ -260,10 +291,10 @@ void run_task_cpp(Task* t) {
     }
 }
 
-RW_THREAD_ENTRY task_entry(void* p) {
-    Task* t = static_cast<Task*>(p);
+/* A task from its start to its end; the baton goes on. */
+void run_task(Task* t) {
     t_self = t;
-    if (!os::guarded(run_task_cpp, t, &t->in_api, on_fault)) RW_THREAD_RETURN;   // ended from outside: rw_stop() waits for it
+    if (!os::guarded(run_task_cpp, t, &t->in_api, on_fault)) return;   // ended from outside: rw_stop() waits for it
     Lock l;
     t->finished = true;
     if (g_running == t && !g_stopping) {
@@ -275,9 +306,90 @@ RW_THREAD_ENTRY task_entry(void* p) {
             hand_to(pick_next());
         }
     }
+}
 
+RW_THREAD_ENTRY task_entry(void* p) {
+    run_task(static_cast<Task*>(p));
     RW_THREAD_RETURN;
 }
+
+inline bool overdue() { return os::tick_ms() - (uint64_t)g_last_api_tick > config.watchdog_ms; }
+
+/* A task kept the baton for longer than the watchdog allows. */
+void report_hung() {
+    g_hung = true;
+    Task* t = g_running;
+    unsigned long ms = (unsigned long)(uptime_ns() / 1000000ull);
+    if (t && t->is_sys) {
+        report(RW_STATUS_WATCHDOG,
+               "Guru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).\r\n"
+               "(simulator: an interrupt handler ran for more than %u ms of real time without returning)",
+               config.watchdog_ms);
+        return;
+    }
+
+    const char* name = t ? t->name : "loopTask";
+    report(RW_STATUS_WATCHDOG,
+           "E (%lu) task_wdt: Task watchdog got triggered. The following tasks did not reset the watchdog in time:\r\n"
+           "E (%lu) task_wdt:  - %s (CPU 1)\r\n"
+           "E (%lu) task_wdt: Tasks currently running:\r\n"
+           "E (%lu) task_wdt: CPU 0: IDLE\r\n"
+           "E (%lu) task_wdt: CPU 1: %s\r\n"
+           "(simulator: %s ran for more than %u ms of real time without calling the Arduino API, so simulated time could not advance)",
+           ms, ms, name, ms, ms, ms, name, name, config.watchdog_ms);
+}
+
+#ifdef _WIN32
+void CALLBACK fiber_entry(void* p) {
+    Task* t = static_cast<Task*>(p);
+    t_isr_depth = 0;
+    ::rw_pending_cycles = 0;
+    os::Handling().put();
+    run_task(t);
+    if (g_stopping) g_host_turn = true;
+    for (;;) pass_on(t);
+}
+
+/* Where a hung task's fiber goes on: it leaves the thread to the host and is never switched to again. */
+void left_by_hung() {
+    g_host_turn = true;
+    for (;;) SwitchToFiber(g_host_fiber);
+}
+
+bool hangs() { return !g_host_turn && g_running && g_running->in_api == 0 && overdue(); }
+
+RW_THREAD_ENTRY watch_main(void*) {
+    while (WaitForSingleObject(g_watch_end, 50) == WAIT_TIMEOUT)
+        if (!g_host_turn && overdue()) os::seize(g_host_thread, hangs, left_by_hung);
+    RW_THREAD_RETURN;
+}
+
+/* Runs the tasks until the baton is the host's again; false: one hung and was left behind. */
+bool run_fibers() {
+    while (!g_host_turn) pass_on(nullptr);
+    if (!g_running || g_crashed) return true;
+    report_hung();   // (whoever gives the baton back by itself leaves nobody running)
+    return false;
+}
+
+void start_watch() {
+    g_host_fiber = os::this_fiber();
+    if (g_watch) return;
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_host_thread, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    g_watch_end = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_watch = reinterpret_cast<HANDLE>(_beginthreadex(nullptr, 65536, watch_main, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr));
+}
+
+void end_watch() {
+    if (!g_watch) return;
+    SetEvent(g_watch_end);
+    WaitForSingleObject(g_watch, 3000);
+    CloseHandle(g_watch);
+    CloseHandle(g_watch_end);
+    CloseHandle(g_host_thread);
+    g_watch = g_watch_end = g_host_thread = nullptr;
+}
+#endif
 
 Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     Task* t = new Task();
@@ -289,6 +401,12 @@ Task* new_task(void (*fn)(void*), const char* name, int prio, bool is_sys) {
     t->api_at = g_now;
     strncpy_s(t->name, sizeof t->name, name ? name : "task", _TRUNCATE);
     g_tasks.push_back(t);
+#ifdef _WIN32
+    if (g_one_thread) {
+        if (!t->fiber.make(fiber_entry, t)) t->finished = true;
+        return t;
+    }
+#endif
     if (!t->thread.start(task_entry, t)) t->finished = true;
     return t;
 }
@@ -813,8 +931,22 @@ RW_EXPORT int rw_init(const rw_host_api* host, const rw_config* cfg) {
     return 0;
 }
 
+/* [cizim-lif] The tasks as fibers of the thread that calls rw_start() and rw_run_until(): for a process that is the sketch's own
+   (managed code may not run on a fiber). Returns whether they are; to be called before rw_start(). */
+RW_EXPORT int rw_one_thread(int on) {
+#ifdef _WIN32
+    if (!g_started) g_one_thread = on != 0;
+#else
+    (void)on;
+#endif
+    return g_one_thread ? 1 : 0;
+}
+
 RW_EXPORT int rw_start(uint64_t start_ns) {
     if (!has_api || g_started) return -1;
+#ifdef _WIN32
+    if (g_one_thread) start_watch();
+#endif
     Lock l;
     g_stopping = false;
     g_stopping_flag = false;
@@ -844,6 +976,26 @@ RW_EXPORT int rw_start(uint64_t start_ns) {
 
 int rw_halted_status();
 
+/* [bos-dilim] Until when nothing on the chip has anything to do unless something comes in from outside: a slice that ends before it
+   need not be run at all. 0: unknown, run every slice. */
+RW_EXPORT uint64_t rw_next_due(void) {
+    if (!g_started || g_crashed || g_hung || g_sim_wdt || rw_halted_status() == RW_STATUS_BREAK || !hal_slice_idle()) return 0;
+    Lock l;
+    update_sys_due();
+    uint64_t due = g_sys_due;
+    for (const Task* t : g_tasks)
+        if (!t->is_sys && eligible(t) && t->wake < due) due = t->wake;
+    return due;
+}
+
+/* [bos-dilim] The slices the host did not ask for, as if they had been run: the last began at start_ns and ended at limit_ns. */
+RW_EXPORT void rw_skipped(uint64_t start_ns, uint64_t limit_ns) {
+    if (!g_started || limit_ns <= g_limit) return;
+    Lock l;
+    if (g_now < start_ns) g_now = start_ns;
+    g_limit = limit_ns;
+}
+
 RW_EXPORT int rw_run_until(uint64_t time_ns) {
     if (!g_started) return RW_STATUS_NOT_RUNNING;
     if (g_crashed) return RW_STATUS_CRASHED;
@@ -870,31 +1022,14 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     g_host_turn = false;
     touch_watchdog();
     hand_to(next);
+#ifdef _WIN32
+    if (g_one_thread && !run_fibers()) return RW_STATUS_WATCHDOG;
+#endif
     while (!g_host_turn) {
         g_host_cv.wait_ms(g_cs, 50);
         if (g_host_turn) break;
-        uint64_t idle = os::tick_ms() - (uint64_t)g_last_api_tick;
-        if (idle > config.watchdog_ms) {
-            g_hung = true;
-            Task* t = g_running;
-            unsigned long ms = (unsigned long)(uptime_ns() / 1000000ull);
-            if (t && t->is_sys) {
-                report(RW_STATUS_WATCHDOG,
-                       "Guru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).\r\n"
-                       "(simulator: an interrupt handler ran for more than %u ms of real time without returning)",
-                       config.watchdog_ms);
-            } else {
-                const char* name = t ? t->name : "loopTask";
-                report(RW_STATUS_WATCHDOG,
-                       "E (%lu) task_wdt: Task watchdog got triggered. The following tasks did not reset the watchdog in time:\r\n"
-                       "E (%lu) task_wdt:  - %s (CPU 1)\r\n"
-                       "E (%lu) task_wdt: Tasks currently running:\r\n"
-                       "E (%lu) task_wdt: CPU 0: IDLE\r\n"
-                       "E (%lu) task_wdt: CPU 1: %s\r\n"
-                       "(simulator: %s ran for more than %u ms of real time without calling the Arduino API, so simulated time could not advance)",
-                       ms, ms, name, ms, ms, ms, name, name, config.watchdog_ms);
-            }
-
+        if (overdue()) {
+            report_hung();
             return RW_STATUS_WATCHDOG;
         }
     }
@@ -929,6 +1064,23 @@ RW_EXPORT void rw_stop(void) {
         g_stopping_flag = true;
         for (Task* t : g_tasks) t->cv.wake();
     }
+
+#ifdef _WIN32
+    if (g_one_thread) {
+        // each task leaves its stack by itself (AbortSketch); one that hangs as it does, or did before, is left behind
+        for (size_t i = 0; i < g_tasks.size(); i++) {
+            Task* t = g_tasks[i];
+            if (t == hung || t->finished || !t->fiber.f) continue;
+            touch_watchdog();
+            g_running = t;
+            g_host_turn = false;
+            while (!g_host_turn) pass_on(nullptr);
+        }
+
+        end_watch();
+        for (Task* t : g_tasks) t->fiber.close();
+    }
+#endif
 
     for (Task* t : g_tasks) {
         if (t == hung || !t->thread.valid()) continue;

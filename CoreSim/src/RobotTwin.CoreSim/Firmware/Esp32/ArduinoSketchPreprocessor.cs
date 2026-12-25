@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// [d8-7] The lines a breakpoint can stop at, with the column their statement starts at: a line inside a block of code
         /// (a function's body, an if's, a loop's, a lambda's; not a class's, a namespace's or an initializer's) whose first
         /// character starts a statement (the code before it ends one: ';', '{', '}' or a label's ':'), outside parentheses,
-        /// and is not a case, a default, an else, a label, a brace or a preprocessor line. A hook there never changes what an
+        /// and is not a case, a default, an else, a catch, a do's while, a label, a brace or a preprocessor line. A hook there never changes what an
         /// if or a loop without braces governs, nor splits an expression or a for's header.
         /// </summary>
         internal static Dictionary<int, int> LineHooks(char[] masked, int[] lineStart)
@@ -232,6 +232,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (c == '{' || c == '}' || c == '#' || c == ')') continue;
                 string first = Word(masked, i);
                 if (first == "case" || first == "default" || first == "else" || first == "public" || first == "private" || first == "protected") continue;
+                if (first == "catch" || (first == "while" && SketchCost.IsDoTail(masked, i))) continue;   // the rest of a try or of a do
                 if (first.Length > 0 && IsLabel(masked, i + first.Length)) continue;
                 char prev = PreviousSignificant(masked, i, out _);
                 if (prev != ';' && prev != '{' && prev != '}' && prev != ':') continue;

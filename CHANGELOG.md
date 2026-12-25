@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **ESP32, Pico and STM32 sketches no longer wait for the computer.** In the fast mode a sketch's tasks share one thread instead of waking one another, and a slice in which all of them wait is not run at all. On a busy computer the ready quadcopter's second takes 0.75 s instead of 3.5 s, the PS5 car's 0.22 s instead of 0.50 s; the results are the same to the bit. Test: `SketchTaskTests` [cizim-lif, bos-dilim].
 - **The longest stop of a drive is a third of what it was.** A car driven for 36 seconds had one step of 54 to 163 ms, when its motor had warmed enough for the parts to be seen exchanging heat; that work is spread over the steps that follow now, and the longest wait is about 30 ms. A sketch that prints a line a second no longer costs anything on a pin nothing is wired to: each of the line's 270 edges had the whole circuit solved anew. The slowest hundredth of the drive takes 12 to 14 ms for 10 ms where it took 18 to 19. Tests: `FreePinTests`, `RadiationExchangeTests` [ilk-gorus] [bos-uc]
 - **The fast mode takes longer steps while nothing changes.** Bodies whose contacts, holds and drives have stayed the same for four steps are stepped once a millisecond instead of twice, and as before at the first change. A driven car runs in 233 ms a second instead of 344. The accurate mode is as it was; `sim.mode` with `longer_steps` turns it on there too. Test: `FastModeTests` [sakin-adim]
 - **The PLC page lists every function.** Shifts, logarithms, trigonometry, conversions, the text functions, MUX and the OPC UA blocks are on its library; a ladder's library has what a rung can hold. Pressing an error of a ladder goes to its rung, or to its line among the variables. [plc-kitaplik]
@@ -49,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A sketch with `catch` or a `do`'s `while` on a line of its own compiles.** The breakpoints' line marks came between it and its block, so the fast mode's build failed. Test: `SketchLineHookTests` [satir-kancasi].
 - **A warm part keeps its corners.** A part of more than 64 corners (a turned wheel, a printed gear) lost some of them at its first 0.3 K of warming and shrank instead of growing: a PLA wheel with 192 corners at 50 °C had 0.9991 times its volume, not 1.0061. Test: `ThermalExpansionTests` [isi-genlesme]
 - **A fast edge's rise time is its own.** On the oscilloscope an edge that fell between two samples was timed from the edge before it, a period too long. Autoset chose a wrong time base when the memory began on the high level, and set an inverted channel off the screen. [alet-api]
 - **A spectrum's line stands at its own height between two bins.** The oscilloscope's FFT read up to 0.9 dB wrong, a measure graph's peak and the render's vibration table up to 15 % low. [tepe-okuma]

@@ -123,6 +123,9 @@ void twdt_loop_iteration();                                /* before every loop(
 void system_restart(int reset_reason);                     /* reboot the chip with an esp_reset_reason_t (rw_hal.cpp) */                                          /* rw_init */
 void hal_pin_changed(int gpio, int level, uint64_t time_ns);   /* rw_pin_changed (host thread) */
 void hal_slice_start();                                    /* start of every rw_run_until */
+bool hal_slice_idle();                                     /* [bos-dilim] nothing in the hardware goes by slices: no level interrupt, pulse counter or PIO */
+bool hal_pcnt_idle();
+bool hal_pio_idle();
 int serial_rx_push(int port, const uint8_t* data, int length);
 void run_serial_events();                                  /* after each loop() */
 void hal_wifi_reset();

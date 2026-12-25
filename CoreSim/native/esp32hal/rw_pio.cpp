@@ -716,6 +716,15 @@ void hal_pio_edge(int gpio, int level, uint64_t time_ns) {
 }
 
 /* the start of a slice at the circuit's time: those behind run up to it, with every edge it brought */
+bool hal_pio_idle() {
+    for (const auto& b : g_b)
+        for (const Sm& s : b.sm)
+            if (s.enabled) return false;
+    for (bool on : g_irq_on)
+        if (on) return false;
+    return true;
+}
+
 void hal_pio_slice(uint64_t start_ns) {
     g_slice_ns = start_ns;
     uint64_t clk = to_clk(start_ns);

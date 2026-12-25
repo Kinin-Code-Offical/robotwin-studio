@@ -458,11 +458,21 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 args.Append(" /link /NOLOGO /INCREMENTAL:NO /WHOLEARCHIVE:\"").Append(shim.Value.Library).Append('"');
                 args.Append(" /IMPLIB:\"").Append(Path.Combine(buildDir, "sketch.lib")).Append('"');
                 args.Append(" /PDB:\"").Append(Path.Combine(buildDir, "sketch.pdb")).Append('"');
+                bool perThread = objects.Any(HasThreadVariables);
+                if (perThread) args.Append(PerThreadExport);
 
                 var compile = Stopwatch.StartNew();
                 int exit = Esp32Toolchain.Run(env, "cl.exe", args.ToString(), buildDir, out string output);
                 log.AppendLine("cl " + args);
                 log.Append(output);
+                if (exit == 0 && !perThread && Directory.GetFiles(buildDir, "*.obj").Any(HasThreadVariables))
+                {
+                    args.Append(PerThreadExport);
+                    exit = Esp32Toolchain.Run(env, "cl.exe", args.ToString(), buildDir, out output);
+                    log.AppendLine("cl" + PerThreadExport);
+                    log.Append(output);
+                }
+
                 log.AppendLine(string.Format(CultureInfo.InvariantCulture, "derleme + bağlama: {0:F2} s (çıkış kodu {1})", compile.Elapsed.TotalSeconds, exit));
 
                 ParseDiagnostics(output, cppPath, files, result.Diagnostics);
@@ -583,6 +593,20 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             return objects;
+        }
+
+        /// <summary>
+        /// [cizim-lif] The mark of a sketch with variables per thread (thread_local): each of its tasks needs a thread of its own, where
+        /// the sketch host runs any other's tasks on one.
+        /// </summary>
+        private const string PerThreadExport = " /EXPORT:rw_per_thread=rw_abi_version";
+
+        /// <summary>Whether an object file defines a thread_local variable: the section they are laid out in.</summary>
+        private static bool HasThreadVariables(string obj)
+        {
+            var bytes = File.ReadAllBytes(obj);
+            var name = new byte[] { (byte)'.', (byte)'t', (byte)'l', (byte)'s', (byte)'$' };
+            return bytes.AsSpan().IndexOf(name) >= 0;
         }
 
         private static string SafeName(string name)
