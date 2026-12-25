@@ -151,6 +151,7 @@ namespace RobotWin.Studio.Pages
             DrawLoads();   // [yuk-oklari]
             var o = StudyTarget;
             var s = o == null ? null : StudyOf(o) ?? new PartStudy { ObjectId = o.Id, Material = string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material };
+            if (o != null) s?.Of(o);   // [katman-calisma] its infill and the way of its layers
             string kindName = s?.Kind switch { PartStudy.Frequency => "Frekans yanıtı", PartStudy.Transient => "Geçici yük", PartStudy.Buckling => "Burkulma", PartStudy.Plastic => "Plastik", PartStudy.Creep => "Sünme", PartStudy.Topology => "Topoloji", PartStudy.RandomVibration => "Rastgele titreşim", PartStudy.Crack => "Çatlak", _ => "Statik analiz" };
             _study.Children.Add(new TextBlock { Text = Lang.T(kindName), Style = (Style)FindResource("Text.Subtitle"), Margin = new Thickness(0, 0, 0, 2) });
             if (o == null || s == null)
@@ -209,7 +210,7 @@ namespace RobotWin.Studio.Pages
             var names = StructuralMaterial.Names.ToList();
             string key = names.FirstOrDefault(n => StructuralMaterial.For(n).Name == StructuralMaterial.For(s.Material).Name) ?? "PLA";
             _study.Children.Add(Combo(names, key, n => StudyEdit("malzeme", st => st.Material = n), n => StructuralMaterial.For(n).Name));
-            var mat = StructuralMaterial.For(s.Material);
+            var mat = StructuralMaterial.For(s.Material).Filled(s.Solidity);
             _study.Children.Add(Pcb.PcbForms.Caption(string.Format(CultureInfo.CurrentCulture, "E {0:0.##} GPa · ν {1:0.##} · {2} {3:0} MPa", mat.E / 1e9, mat.Nu, Lang.T("akma"), mat.Yield / 1e6), 2));
 
             // fixtures
@@ -370,6 +371,7 @@ namespace RobotWin.Studio.Pages
             var mesh = StudyMesh(o).Clone();
             var solvedScale = (o.Transform.SX, o.Transform.SY, o.Transform.SZ);
             var s = study.Clone();
+            s.Of(o);
             _studyCancel = new CancellationTokenSource();
             var token = _studyCancel.Token;
             _studyStatus = Lang.T("Çözülüyor…");
@@ -427,6 +429,7 @@ namespace RobotWin.Studio.Pages
         private double[] PlotValues(PartStudyResult r) => _plot switch
         {
             "disp" => FrameDisplacementSize(r),   // [sunme] a creep study's at the moment shown
+            "sf" when r.Used.Length == r.VonMises.Length && r.Used.Length > 0 && CreepFrame(r) < 0 => r.Used.Select(u => u > 0.1 ? 1 / u : 10).ToArray(),   // [katman-calisma]
             "sf" => FrameVonMises(r).Select(v => v > 1 ? Math.Min(10, r.Yield / (r.Kind == PartStudy.RandomVibration ? 3 * v : v)) : 10).ToArray(),   // [yorulma-omur] against the 3σ peak
             "creep" when CreepFrame(r) >= 0 && CreepFrame(r) < r.CreepStrain.Count => r.CreepStrain[CreepFrame(r)],   // [sunme]
             "life" => LifeValues(r),
@@ -537,6 +540,13 @@ namespace RobotWin.Studio.Pages
         {
             if (_vp.ResultModel == null) return;
             if (StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.")) && _studyOn) BuildStudy();
+        }
+
+        /// <summary>[katman-calisma] What the part is made of changed without its shape (its infill, the way of its layers): its study is of another part now.</summary>
+        private void PartStuffChanged()
+        {
+            StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün."));
+            if (_studyOn) BuildStudy();
         }
 
         /// <summary>
@@ -697,7 +707,8 @@ namespace RobotWin.Studio.Pages
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(r.Displaced.Select(x => (Lang.T($"Kuvvet ({x.Ways} mm)"), (string?)(x.Newtons.ToString("0.##", CultureInfo.CurrentCulture) + " N"))).ToArray()));
             LimitResults(r);   // [fem-yukler] Pages/ModelPage.Loads.cs
             // [kirilma-mekanigi] at a crack's tip the stress is singular and past the yield by its nature: the crack's K is its verdict
-            if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T("Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."), "B.Danger"));
+            if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T(!r.SplitsFirst ? "Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."
+                : r.Layered ? "Emniyet katsayısı 1'in altında: parça bu yükte katmanlarından ayrılır." : "Emniyet katsayısı 1'in altında: parça bu yükte lifi boyunca yarılır."), "B.Danger"));
             if (kept)
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
                     ("En büyük plastik şekil değiştirme", Lang.Percent(r.MaxPlasticStrain * 100, "0.###"))));
@@ -848,18 +859,19 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false, bool move = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false, bool move = false, bool layers = false)
         {
             _sideBySide = sideBySide;
             var bar = bolt ? PrimitiveBuilder.Tube(20, 5.5, 12, 64) : PrimitiveBuilder.Box(100, 10, 10);
-            var o = new ModelObject { Name = Lang.T("Çubuk"), Material = "ÇELİK" };
+            // [katman-calisma] "study:layers": printed standing up, a third filled
+            var o = new ModelObject { Name = Lang.T("Çubuk"), Material = layers ? "PLA" : "ÇELİK", Infill = layers ? 0.3 : 1, Grain = layers ? "x" : null };
             o.SetMesh(bar);
             _ed.Doc.Add(o);
             _ed.Select(o.Id);
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
-            var study = new PartStudy { ObjectId = o.Id, Material = "ÇELİK", ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
+            var study = new PartStudy { ObjectId = o.Id, Material = o.Material, ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
-            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = layers ? 30 : plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
             if (kind == PartStudy.Crack)
             {
                 // [kirilma-mekanigi] a 2 mm crack on the top 10 mm from the root, K_IC 50 MPa√m, 300 N swung from nothing (it grows)
@@ -956,6 +968,7 @@ namespace RobotWin.Studio.Pages
 
             _ed.Doc.Studies = new List<PartStudy> { study };
             if (kind == PartStudy.Static && !world && !bolt) _studyPrevious = PartStudyRunner.Run(bar, new PartStudy { Material = "ALÜMİNYUM", ElementSize = 2.5, Fixtures = study.Clone().Fixtures, Loads = study.Clone().Loads });
+            study.Of(o);
             _studyResult = PartStudyRunner.Run(bar, study);
             PartStudyRunner.Reference();
             _studyResultScale = (1, 1, 1);

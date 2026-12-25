@@ -1081,6 +1081,7 @@ namespace RobotWin.Studio.Pages
             var wo = world.AddModel(mesh, name, new WorldPose { X = cx, Y = cy, Z = Math.Max(0, b.Min.Z) }, main.Material);
             wo.MassKg = Math.Round(stats.MassG / 1000, 6);
             wo.Infill = main.Infill;
+            if (PartGrain.InTheModel(_ed.Doc, main) is { } way) wo.Parameters[RobotTwin.CoreSim.Sandbox.WorldPhysics.GrainKey] = way;   // [katman-calisma]
             wo.Color = main.Color;
             w.CommitWorldChange($"'{name}' dünyaya eklendi ({stats.MassG:0.#} g)");
             _ed.Status($"'{wo.Name}' dünyaya eklendi · {stats.Size.X:0.#}×{stats.Size.Y:0.#}×{stats.Size.Z:0.#} mm · {stats.MassG:0.#} g ({main.Material})");

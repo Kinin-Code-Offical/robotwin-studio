@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -58,6 +59,7 @@ namespace RobotTwin.CoreSim.Automation
                     ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0, Damping = damping,
                     Random = new StudyRandom { Psd = psd.Select(x => new StudyPsdPoint(x.Item1, x.Item2)).ToList(), Axis = "custom", X = dir.X, Y = dir.Y, Z = dir.Z, Modes = modes },
                 };
+                study.Of(o, axis => PartGrain.Turned(doc, o, axis));   // [katman-calisma] its infill, its layers
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
                 var check = PartStudyRunner.Check(mesh, study);
                 if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);

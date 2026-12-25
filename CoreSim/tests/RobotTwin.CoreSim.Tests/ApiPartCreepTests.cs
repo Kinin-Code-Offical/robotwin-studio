@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "model.new");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
 
             var first = Ok(s, "part.creep", "{" + Setup + "," + Law + ",\"field\":\"creep_strain\"}");
             var nodes = ((JsonArray)first["field"]!["nodes"]!).Select(n => Arr(n!)).ToArray();
@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "model.new");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
             var e = Send(s, "part.creep", "{" + Setup + "," + law + ",\"frames\":1}")["error"]!;
             Assert.Equal(param, (string)e["data"]!["param"]!);
         }

@@ -121,7 +121,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             // how far the part reaches from the mouth along the growth, on the crack's plane
             double reach = Reach(solid, m0, h);
             // K_IC: the one given, else the material's (none: NaN)
-            if (double.IsNaN(toughness)) toughness = StructuralMaterial.For(study.Material).FractureToughness;
+            if (double.IsNaN(toughness)) toughness = study.Stuff.FractureToughness;
             var result = new PartCrackResult { ElementSizeMm = h * 1000, Toughness = toughness };
 
             double a0 = crack.LengthMm * 0.001;
@@ -266,7 +266,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         private static PartStudy Turn(PartStudy study, (Vec3 Ex, Vec3 Ey, Vec3 Ez) f)
         {
-            var st = new PartStudy { Kind = PartStudy.Static, Material = study.Material, ElementSize = study.ElementSize, Gravity = false };   // each length a static solve
+            var st = new PartStudy { Kind = PartStudy.Static, Material = study.Material, Solidity = study.Solidity, ElementSize = study.ElementSize, Gravity = false };   // each length a static solve
             foreach (var x in study.Fixtures) st.Fixtures.Add(x);
             foreach (var l in study.Loads)
             {

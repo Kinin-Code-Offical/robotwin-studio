@@ -467,6 +467,10 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Infill fraction 0..1 for printed materials.</summary>
         public double Infill { get; set; } = 0.3;
 
+        /// <summary>[katman-calisma] Its own axis (x, y or z) a print's layers are stacked along or a wood's fibres run along; null: by its sides (<see cref="PartGrain"/>).</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Grain { get; set; }
+
         /// <summary>Display colour "#RRGGBB".</summary>
         public string Color { get; set; } = "#B9BFC9";
 

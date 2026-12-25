@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddPartStressMethods()
         {
-            Add("part.stress", "{object?, fixed?: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers), fixtures?: [{faces: string or array, axes?=xyz, move?[x,y,z] mm (how far it takes them, in the small-displacement static study)}], supports?: [{faces: string or array, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?: string or array, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?: x|y|z|[x,y,z], at?[x,y,z] mm, radius? mm, case?} | {kind: bolt, faces: string or array, preload N | tightening N·m, head? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors: {<case>: number}}], material?: name, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
+            Add("part.stress", "{object?, fixed?: string or array (a side: \"-x\", \"+y\" …; or its faces' numbers), fixtures?: [{faces: string or array, axes?=xyz, move?[x,y,z] mm (how far it takes them, in the small-displacement static study)}], supports?: [{faces: string or array, stiffness N/mm³, axis?}], loads?: [{kind: force|pressure|torque|remote|point|bearing|acceleration|spin, faces?: string or array, force?[x,y,z] N, pressure? MPa, torque?[x,y,z] N·m, acceleration?[x,y,z] m/s², rpm?, axis?: x|y|z|[x,y,z], at?[x,y,z] mm, radius? mm, case?} | {kind: bolt, faces: string or array, preload N | tightening N·m, head? mm, case?} | {kind: world, object, time? s, from? s, to? s, moments?=12}], gravity?=false, gravity_case?, combinations?: [{name?, factors: {<case>: number}}], material?: name, element_size?, large_displacement?=false, limits?=false, probe?[x,y,z] mm, field?=stress|displacement} → {max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, yield MPa, split? (of a print or a wood: the largest share of what its layers or its grain bear), along? (layers | grain: what gives first), worst mm, applied[{kind, force N, moment N·m, nodes, unbalanced?}], mesh{elements, nodes, element_size mm}, probe?{point mm, displacement mm, stress MPa}, cases?[{name, time? s, max_stress MPa, stress_p98 MPa, safety_factor, max_displacement mm, worst mm}], worst_case?, limits?{all, loads[{load, kind, factor, size}]}, notes, field?{name, nodes mm, values}}", p =>
             {
                 var (mesh, study) = StressStudy(p);
                 study.LargeDisplacement = J.Bool(p, "large_displacement", false);
@@ -44,6 +44,7 @@ namespace RobotTwin.CoreSim.Automation
                 ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0,
                 Gravity = J.Bool(p, "gravity", false)
             };
+            study.Of(o, axis => PartGrain.Turned(doc, o, axis));   // [katman-calisma] its infill, its layers
             HoldsOf(p, mesh, study);
             study.Loads.AddRange(LoadsOf(p, mesh, "case"));
             return (mesh, study);
@@ -253,7 +254,7 @@ namespace RobotTwin.CoreSim.Automation
             var result = new JsonObject
             {
                 ["max_stress"] = r.MaxVonMises / 1e6, ["stress_p98"] = r.P98 / 1e6, ["safety_factor"] = J.N(r.MinSafetyFactor), ["max_displacement"] = r.MaxDisplacement * 1000,
-                ["yield"] = r.Yield / 1e6, ["material"] = r.Material, ["worst"] = Mm(r.Nodes[Math.Max(0, worst)]),
+                ["yield"] = r.Yield / 1e6, ["material"] = r.Material, ["split"] = r.Split > 0 ? J.N(r.Split) : null, ["along"] = r.SplitsFirst ? r.Layered ? "layers" : "grain" : null, ["worst"] = Mm(r.Nodes[Math.Max(0, worst)]),
                 ["applied"] = new JsonArray(r.Applied.Select(a => (JsonNode?)new JsonObject
                 {
                     ["kind"] = LoadKindName(a.Kind), ["force"] = J.Arr(new[] { a.Force.X, a.Force.Y, a.Force.Z }), ["moment"] = J.Arr(new[] { a.Moment.X, a.Moment.Y, a.Moment.Z }), ["nodes"] = a.Nodes

@@ -21,6 +21,10 @@ namespace RobotTwin.CoreSim.Mechanics
             _two = Axis.Cross(_one);
         }
 
+        /// <summary>A material's planes, its layers stacked or its fibres run along <paramref name="axis"/>; null for one as strong every way.</summary>
+        internal static WeakPlanes? Of(Analysis.Fem.StructuralMaterial m, Vec3 axis) =>
+            m.Grain == Analysis.Fem.MaterialGrain.None ? null : new WeakPlanes(m.Grain == Analysis.Fem.MaterialGrain.Layers, axis, m.OpensShare, m.SlidesShare, m.SplitEnergy);
+
         private readonly Vec3 _one, _two;   // two ways across the axis, at right angles
 
         /// <summary>True: layers stacked along <see cref="Axis"/>; false: fibres that run along it (the body's frame).</summary>
@@ -98,6 +102,36 @@ namespace RobotTwin.CoreSim.Mechanics
             var ways = new (double, double)[Turns];
             for (int k = 0; k < Turns; k++) ways[k] = (Math.Cos(k * Math.PI / Turns), Math.Sin(k * Math.PI / Turns));
             return ways;
+        }
+
+        /// <summary>
+        /// The factor on the stress <paramref name="grown"/>, added to <paramref name="held"/>, at which the first of these planes parts: (σ/Z)² + (τ/S)² = 1 is
+        /// a quadratic in it, one while the plane is pulled open and one while it is pressed, and just one of their roots lies in its own part.
+        /// </summary>
+        internal double Factor(double[]? held, double[] grown, int o, double strength)
+        {
+            double open = Opens * strength, slide = Slides * strength, best = double.PositiveInfinity;
+            for (int k = 0; k < (Layers ? 1 : Turns); k++)
+            {
+                var q = Layers ? Axis : _one * Way[k].C + _two * Way[k].S;
+                Vec3 h = held == null ? Vec3.Zero : On(held, o, q), g = On(grown, o, q);
+                double ph = h.Dot(q), pg = g.Dot(q);
+                Vec3 sh = (h - q * ph) / slide, sg = (g - q * pg) / slide;
+                (ph, pg) = (ph / open, pg / open);
+                double c0 = sh.LengthSquared - 1, b0 = sh.Dot(sg), a0 = sg.LengthSquared, now = Math.Max(0, ph);
+                if (c0 + now * now >= 0) return 0;
+                double root = Root(a0 + pg * pg, b0 + ph * pg, c0 + ph * ph);
+                if (!(ph + root * pg >= 0) || double.IsInfinity(root)) root = Root(a0, b0, c0);
+                best = Math.Min(best, root);
+            }
+
+            return best;
+
+            static double Root(double a, double b, double c)
+            {
+                double under = b * b - a * c;
+                return a > 1e-24 && under >= 0 && (-b + Math.Sqrt(under)) / a is var x && x >= 0 ? x : double.PositiveInfinity;
+            }
         }
 
         /// <summary>The planes whose wear is counted: the layers', or twelve along the fibres, 15° apart.</summary>

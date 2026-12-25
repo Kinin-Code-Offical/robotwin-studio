@@ -330,7 +330,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public static StructuralMaterial For(string? name) => UserMaterials.Structural(name) ?? Library(name);
 
         /// <summary>[malzeme-editor] The library's material for a name, never a project's; PLA when unknown.</summary>
-        public static StructuralMaterial Library(string? name) => Table.TryGetValue(Key(name), out var m) ? m.Clone() : Table["PLA"].Clone();
+        public static StructuralMaterial Library(string? name) =>
+            (Table.TryGetValue(Key(name), out var m) || name != null && Shown.TryGetValue(name.Trim(), out m) ? m : Table["PLA"]).Clone();
+
+        /// <summary>[sonuc-malzemesi] The same by the name each is shown with: what a result keeps of its part's material.</summary>
+        private static readonly Dictionary<string, StructuralMaterial> Shown = ByShownName();
+
+        private static Dictionary<string, StructuralMaterial> ByShownName()
+        {
+            var shown = new Dictionary<string, StructuralMaterial>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in Table.Values) shown[m.Name] = m;
+            return shown;
+        }
 
         /// <summary>[malzeme-editor] Whether a name is one of the library's materials or spellings (a project material may not take it).</summary>
         public static bool IsLibrary(string? name) => !string.IsNullOrWhiteSpace(name) && (Table.ContainsKey(Key(name)) || Mechanics.Materials.IsLibrary(name));

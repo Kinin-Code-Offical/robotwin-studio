@@ -1018,6 +1018,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Has(op, "material")) return;   // given another: all of it is of that, solid unless the edit says otherwise
             o.Material = of.Name;
             o.Infill = of.Printed ? Math.Max(0.01, Math.Min(1, main.Infill)) : 1;
+            if (!J.Has(op, "grain") && PartGrain.InTheModel(part, main) is { } way) o.Parameters[WorldPhysics.GrainKey] = way;   // [katman-calisma]
             if (!J.Has(op, "infill") && solid.Any(x => ModelMaterials.Get(x.Material) != of || (of.Printed && Math.Abs(x.Infill - main.Infill) > 1e-9)))
                 o.MassKg = Math.Round(ModelMeasure.Total(part, solid).MassG / 1000, 9);
         }

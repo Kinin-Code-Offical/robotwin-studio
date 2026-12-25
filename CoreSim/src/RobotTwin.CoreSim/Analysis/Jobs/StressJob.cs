@@ -167,7 +167,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null)
         {
             var mat = part.Stuff;
-            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Layered = part.Weak?.Layers == true, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
+            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Solidity = part.Solidity, Layered = part.Weak?.Layers == true, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
             var instants = ChooseInstants(loads, s.StressInstants);
             if (instants.Count == 0)
             {

@@ -81,4 +81,18 @@ Baskının ağırlığı duvarlar (%35) ile içinin doluluğundan bulunuyor. Day
 
 ## Kalan
 
-Esnek parçaların akma denetimi ve Tasarım sayfasının parça analizi yönü bilmez: ikisi de malzemeyi her yönden aynı sayar.
+Esnek parçaların akma denetimi yönü bilmez: malzemeyi her yönden aynı sayar.
+
+## Tasarım sayfasının analizi
+
+Yön tasarım parçasının kendisindedir (`ModelObject.Grain`): kendi eksenlerinden biri, boşsa kenarlarına göre. Parça dünyaya gönderilince gövdenin
+`grain` parametresi, parçanın modeldeki dönüşüyle çevrilmiş yön olur; eksenlere oturmayan yön üç payıyla yazılır (`0.866,0,-0.5`).
+
+Analiz (`PartStudy.Of`) parçanın doluluğunu ve yönünü alır, çalışmayla kaydetmez. Malzeme doluluk kadar yumuşar ve zayıflar (`Filled`), sünme yasası
+aynı payla hızlanır (A/payⁿ). Emniyet katsayısı akma ile düzlemlerin ayrılmasından önce gelendir; büyük yer değiştirme, plastik ve sünme çözümleri de öyle
+okunur. Ömür her düzlemde ayrıca sayılır: basılan düzlem kapalı kaldığı için yön değiştiren yük onu yalnız çeken yarısıyla yıpratır.
+
+Akma sınırındaki yük, düzlemde (σ/Z)² + (τ/S)² = 1'in yük çarpanına göre köküdür. Düzlem açılırken ve kapalıyken iki ayrı ikinci derece denklem çıkar;
+köklerden yalnız biri kendi bölgesinde kalır. Bulunan yükle yeniden çözünce katsayı 1,00000 çıkar (`StudyGrainTests`).
+
+Rastgele titreşim ve çatlak analizi katman arasını zayıf saymaz; ön denetim bunu yazar.

@@ -394,6 +394,12 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[katman-dayanimi] The planes it may part along lie between layers (else along a grain); told by its frames' <see cref="StressFrame.Split"/>.</summary>
         public bool Layered { get; set; }
 
+        /// <summary>How much of a print is solid (1: all of it): its stiffness and strength are its material's by as much.</summary>
+        public double Solidity { get; set; } = 1;
+
+        /// <summary>What it was solved as.</summary>
+        internal Fem.StructuralMaterial Stuff => Fem.StructuralMaterial.For(Material).Filled(Solidity);
+
         public List<StressFrame> Frames { get; } = new List<StressFrame>();
 
         /// <summary>[yorulma-cevrim] Miner's damage of one pass of the run at each node (empty in a file written before it was kept: then from the frames).</summary>
@@ -2042,7 +2048,8 @@ namespace RobotTwin.CoreSim.Analysis
                 w.Write(x.ExportTime);
             }
 
-            // [katman-dayanimi] how near its layers or its grain are to parting
+            // [katman-dayanimi] how solid it is, and how near its layers or its grain are to parting
+            w.Write(x.Solidity);
             bool weak = x.Frames.Exists(f => f.Split > 0);
             w.Write(weak);
             if (!weak) return;
@@ -2140,7 +2147,9 @@ namespace RobotTwin.CoreSim.Analysis
                         (x.ExportYoung, x.ExportPoisson, x.ExportTime) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
                     }
 
-                    if (r.BaseStream.Length - r.BaseStream.Position >= 1 && r.ReadBoolean())   // [katman-dayanimi]
+                    if (r.BaseStream.Length - r.BaseStream.Position < 9) return x;   // [katman-dayanimi]
+                    x.Solidity = r.ReadDouble();
+                    if (r.ReadBoolean())
                     {
                         x.Layered = r.ReadBoolean();
                         foreach (var f in x.Frames) (f.Split, f.SplitNode, f.Used) = (r.ReadDouble(), r.ReadInt32(), Fa(r) ?? Array.Empty<float>());

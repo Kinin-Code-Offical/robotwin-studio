@@ -127,6 +127,32 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(full.Critical.MaxDisplacement / some.Critical.MaxDisplacement / share, 0.99, 1.01);
         }
 
+        /// <summary>[sonuc-malzemesi] A bent bar's outer fibre is pulled one way: its principal stress is its von Mises stress and its strain that over its own modulus, of steel and of a print a fifth filled.</summary>
+        [Theory]
+        [InlineData("ÇELİK", 1)]
+        [InlineData("ALÜMİNYUM", 1)]
+        [InlineData("AHŞAP", 1)]
+        [InlineData("PLA", 0.48)]
+        public void ItsStrainAndPrincipalStressAreItsOwnMaterials(string material, double solid)
+        {
+            var part = Bent(material, null, "tet", solid);
+            var f = part.Critical!;
+            var fields = NodalFields.Of(part, f);
+            // half way between the load and an end, on the side that is pulled
+            var pulled = Enumerable.Range(0, part.NodeCount).Where(n => Math.Abs(Math.Abs(part.Node(n).X) - L / 4) < L / 16 && Math.Abs(part.Node(n).Z) > 0.49 * B && fields.Principal1[n] > -fields.Principal3[n]).ToList();
+            Assert.True(pulled.Count > 10);
+            double stress = pulled.Average(n => fields.Principal1[n] / f.VonMises[n]), strain = pulled.Average(n => fields.EquivalentStrain[n] * StructuralMaterial.For(material).E * solid / f.VonMises[n]);
+            _out.WriteLine($"{part.Material}: principal stress {stress:F3} of von Mises, strain times its modulus {strain:F3}");
+            Assert.InRange(stress, 0.9, 1.1);
+            Assert.InRange(strain, 0.7, 1);   // (von Mises' strain of a pull is 2(1 + ν)/3 of it, and a corner takes the mean of its elements, a third of the bar thick)
+        }
+
+        [Fact]
+        public void EveryMaterialIsFoundByTheNameItIsShownWith()
+        {
+            foreach (string name in StructuralMaterial.Names) Assert.Equal(StructuralMaterial.For(name).E, StructuralMaterial.For(StructuralMaterial.For(name).Name).E);
+        }
+
         /// <summary>A bar of upright layers wears as one that lies under twice the load (its layers bear half).</summary>
         [Theory]
         [InlineData("beam")]

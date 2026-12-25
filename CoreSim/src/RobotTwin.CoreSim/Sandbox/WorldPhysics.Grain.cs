@@ -18,13 +18,27 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly Dictionary<string, WeakPlanes?> _weakPlanes = new Dictionary<string, WeakPlanes?>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The axis an object was given, of its own three; null where it goes by its shape.</summary>
-        public static Vec3? GrainGiven(WorldObject o) => o.Parameters.TryGetValue(GrainKey, out var way) ? way.Trim().ToLowerInvariant() switch
+        public static Vec3? GrainGiven(WorldObject o) => o.Parameters.TryGetValue(GrainKey, out var way) ? GrainNamed(way) : null;
+
+        /// <summary>An axis by its name, or one askew by its three shares ("0.6,0,0.8": a designed part that stands turned in its model); null for neither.</summary>
+        public static Vec3? GrainNamed(string? way)
         {
-            "x" => Vec3.UnitX,
-            "y" => Vec3.UnitY,
-            "z" => Vec3.UnitZ,
-            _ => (Vec3?)null
-        } : null;
+            switch (way?.Trim().ToLowerInvariant())
+            {
+                case "x": return Vec3.UnitX;
+                case "y": return Vec3.UnitY;
+                case "z": return Vec3.UnitZ;
+                case null: return null;
+            }
+
+            var shares = way!.Split(',');
+            var v = new double[3];
+            if (shares.Length != 3) return null;
+            for (int i = 0; i < 3; i++)
+                if (!double.TryParse(shares[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v[i])) return null;
+            var axis = new Vec3(v[0], v[1], v[2]);
+            return axis.LengthSquared is > 1e-6 and < 1e12 ? axis.Normalized() : (Vec3?)null;
+        }
 
         /// <summary>The axis for sides so long: the shortest for layers (the upright one of equals), the longest for fibres.</summary>
         public static Vec3 GrainFor(MaterialGrain grain, Vec3 sides)
@@ -40,14 +54,19 @@ namespace RobotTwin.CoreSim.Sandbox
             StructuralMaterial.For(o.Material).Grain is var grain && grain == MaterialGrain.None ? (Vec3?)null : GrainGiven(o) ?? GrainFor(grain, sides);
 
         /// <summary>The axis as the parameter names it.</summary>
-        public static string GrainName(Vec3 axis) => axis.X > 0.5 ? "x" : axis.Y > 0.5 ? "y" : "z";
+        public static string GrainName(Vec3 axis)
+        {
+            const double same = 0.9999;   // under a degree
+            string Share(double v) => Math.Round(v, 4).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+            return Math.Abs(axis.X) > same ? "x" : Math.Abs(axis.Y) > same ? "y" : Math.Abs(axis.Z) > same ? "z" : Share(axis.X) + "," + Share(axis.Y) + "," + Share(axis.Z);
+        }
 
         /// <summary>A part's weak planes in its body's frame (a cylinder that lies has its own z along the object's x or y). Its pieces keep them.</summary>
         private WeakPlanes? WeakOf(Item it, StructuralMaterial m)
         {
             if (_weakPlanes.TryGetValue(it.Object.Id, out var known)) return known;
             return _weakPlanes[it.Object.Id] = GrainOf(it.Object, it.Sides) is { } axis
-                ? new WeakPlanes(m.Grain == MaterialGrain.Layers, it.ShapeTurn.Conjugate.Rotate(axis).Normalized(), m.OpensShare, m.SlidesShare, m.SplitEnergy)
+                ? WeakPlanes.Of(m, it.ShapeTurn.Conjugate.Rotate(axis))
                 : null;
         }
 

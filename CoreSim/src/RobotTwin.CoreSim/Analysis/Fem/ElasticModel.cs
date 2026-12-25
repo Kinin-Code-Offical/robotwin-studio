@@ -129,6 +129,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[fem-yukler] Each node's yield stress (its weakest material's, at its own temperature; ∞ where nothing touches it).</summary>
         public double[] YieldAt { get; set; } = Array.Empty<double>();
 
+        /// <summary>[katman-dayanimi] The same of its strength, where it has <see cref="ElasticModel.Weak"/> planes.</summary>
+        public double[] PartsAt { get; set; } = Array.Empty<double>();
+
         /// <summary>Rigid-body acceleration balancing the loads (inertia relief), body frame.</summary>
         public Vec3 ReliefAcceleration { get; set; }
 
@@ -1169,6 +1172,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             sol.Stress = s;
             sol.VonMises = vm;
             sol.YieldAt = yieldAt;
+            if (partsAt != null) sol.PartsAt = partsAt;
             sol.MaxVonMises = max;
             sol.MaxVonMisesNode = maxNode;
             sol.MaxDisplacement = maxU;

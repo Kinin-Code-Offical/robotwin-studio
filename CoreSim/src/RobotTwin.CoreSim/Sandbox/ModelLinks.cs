@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public string Material { get; set; } = "PLA";
             public double MassKg { get; set; }
             public double Infill { get; set; }
+            public string? Grain { get; set; }   // [katman-calisma] the way its layers or its fibres run, where it was given one
             public string? Color { get; set; }
         }
 
@@ -45,7 +46,7 @@ namespace RobotTwin.CoreSim.Sandbox
             return new Part
             {
                 Mesh = mesh, Frame = frame, Origin = doc.WorldMatrix(root).Translation * 0.001 - frame, Material = heaviest.Material,
-                MassKg = Math.Round(stats.MassG / 1000, 6), Infill = heaviest.Infill, Color = heaviest.Color,
+                MassKg = Math.Round(stats.MassG / 1000, 6), Infill = heaviest.Infill, Color = heaviest.Color, Grain = PartGrain.InTheModel(doc, heaviest),
             };
         }
 
@@ -71,6 +72,7 @@ namespace RobotTwin.CoreSim.Sandbox
             wo.MassKg = part.MassKg;
             wo.Infill = Modeling.ModelMaterials.Get(part.Material).Printed ? part.Infill : 1;   // [montaj-ortami] infill is a print's: a metal part is solid
             wo.Color = part.Color;
+            if (part.Grain != null) wo.Parameters[WorldPhysics.GrainKey] = part.Grain;
             if (modelPath != null)
             {
                 wo.ModelPath = Path.GetFullPath(modelPath);

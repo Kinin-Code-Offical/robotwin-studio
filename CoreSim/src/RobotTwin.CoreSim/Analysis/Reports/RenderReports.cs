@@ -595,7 +595,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         {
             if (st.Damage.Length > 0) return st.Damage;   // [yorulma-cevrim] over every moment of the run
             if (st.Frames.Count < 2 || st.NodeCount == 0) return Array.Empty<float>();
-            var m = StructuralMaterial.For(st.Material);
+            var m = st.Stuff;
             var damage = new float[st.NodeCount];
             var history = new double[st.Frames.Count];
             for (int n = 0; n < st.NodeCount; n++)
@@ -612,7 +612,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             var rows = new List<FatigueRow>();
             foreach (var st in r.Stress.Where(x => x.Frames.Count > 1))
             {
-                var m = StructuralMaterial.For(st.Material);
+                var m = st.Stuff;
                 var f = st.Damage.Length > 0 && st.Fatigue != null ? st.Fatigue : Fem.Fatigue.Evaluate(m, st);
                 rows.Add(new FatigueRow
                 {

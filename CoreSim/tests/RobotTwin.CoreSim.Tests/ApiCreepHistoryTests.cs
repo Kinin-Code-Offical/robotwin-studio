@@ -37,7 +37,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "model.new", "{}");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
             var r = Ok(s, "part.creep", "{" + Setup + ",\"A\":1.6e-7,\"n\":3,\"m\":-0.5,\"hours\":100,\"frames\":12,\"load_history\":[[0,1],[50,0]]}");
             var times = Arr(r["times"]!);
             var strain = Arr(r["creep_strain"]!);
@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Tests
             // E∞ 1000 MPa beside one arm 2000 MPa, τ 100 s: J(t) = 1/E∞ − E1/(E0·E∞)·e^(−t·E∞/(E0·τ))
             using var s = new ApiSession();
             Ok(s, "model.new", "{}");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
             var r = Ok(s, "part.viscoelastic", "{" + Setup + ",\"prony\":{\"e_inf_mpa\":1000,\"arms\":[[2000,100]]},\"seconds\":2000,\"frames\":8}");
             var times = Arr(r["times"]!);
             var j = Arr(r["compliance"]!);
@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Tests
             // 5 MPa for 100 h at 200 °C; rupture LMP 12000 at 1 MPa, 10000 at 10: at 5 MPa LMP 10602, t_r = 10^(LMP/T − 20) h
             using var s = new ApiSession();
             Ok(s, "model.new", "{}");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
             var r = Ok(s, "part.creep", "{" + Setup.Replace("PLA", "ALÜMİNYUM") + ",\"A\":1.6e-9,\"n\":3,\"m\":-0.5,\"hours\":100,\"frames\":8,\"celsius\":200,\"creep_fatigue\":{\"lmp\":[[1,12000],[10,10000]],\"cycles\":1000,\"at\":[0,0,5]}}");
             var cf = r["creep_fatigue"]!;
             double lmp = 12000 - 2000 * Math.Log10(5), rupture = Math.Pow(10, lmp / 473.15 - 20);
@@ -102,7 +102,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "model.new", "{}");
-            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10}}]}");
+            Ok(s, "model.edit", "{\"ops\":[{\"op\":\"add_shape\",\"kind\":\"box\",\"params\":{\"x\":100,\"y\":10,\"z\":10},\"infill\":1}]}");
             const string law = "\"A\":1.6e-7,\"n\":3,\"m\":-0.5,\"hours\":100,\"frames\":4,\"q\":30,\"reference_c\":20";
             var held = Ok(s, "part.creep", "{" + Setup + "," + law + ",\"temperatures\":[{\"faces\":\"-x\",\"celsius\":60},{\"faces\":\"+x\",\"celsius\":60}]}");
             var uniform = Ok(s, "part.creep", "{" + Setup + "," + law + ",\"celsius\":60}");

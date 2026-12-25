@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
 using RobotWin.Studio.Modeling;
@@ -904,7 +905,26 @@ namespace RobotWin.Studio.Pages
                 Num(host, "Doluluk (infill)", o.Infill * 100, "%", v =>
                 {
                     foreach (var x in _ed.SelectedObjects) x.Infill = Math.Max(0, Math.Min(100, v)) / 100;
+                    PartStuffChanged();
                 }, "Doluluk", false, 5, 0, 0, 100);
+            }
+
+            // [katman-calisma] which way its layers are stacked or its fibres run
+            var grain = StructuralMaterial.For(o.Material).Grain;
+            if (Theme.GrainPicker.For(grain, PartGrain.SidesOf(o), o.Grain, axis =>
+                {
+                    var objs = _ed.SelectedObjects.ToList();
+                    _ed.Do(Shell.Lang.T(Theme.GrainPicker.NameOf(grain)), () =>
+                    {
+                        foreach (var x in objs) x.Grain = axis;
+                    }, ModelChange.Selection);
+                    PartStuffChanged();
+                }) is { } ways)
+            {
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+                row.Children.Add(new TextBlock { Text = Shell.Lang.T(Theme.GrainPicker.NameOf(grain)), Width = 90, VerticalAlignment = VerticalAlignment.Center, Foreground = Res("B.TextMuted"), FontSize = 12 });
+                row.Children.Add(ways);
+                Props.Children.Add(row);
             }
 
             // [props-tabs] the colour on one row, the palette behind it (it stood open, two rows of dots, for every part)

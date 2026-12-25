@@ -122,10 +122,10 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly Dictionary<string, string[]> ModelFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes", "material", "infill", "color" },
-            ["add_part"] = new[] { "op", "template", "params", "at", "name", "material", "infill", "color" },
+            ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes", "material", "infill", "grain", "color" },
+            ["add_part"] = new[] { "op", "template", "params", "at", "name", "material", "infill", "grain", "color" },
             ["move"] = new[] { "op", "id", "position", "rotation", "scale" },
-            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes", "material", "infill", "color", "visible", "parent", "smooth_deg" },
+            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes", "material", "infill", "grain", "color", "visible", "parent", "smooth_deg" },
             ["boolean"] = new[] { "op", "target", "tools", "mode", "keep_tools" },
             ["duplicate"] = new[] { "op", "id" },
             ["array"] = new[] { "op", "id", "count", "step", "axis", "center", "angle" },
@@ -353,6 +353,14 @@ namespace RobotTwin.CoreSim.Automation
                 o.Infill = infill;
             }
 
+            if (J.Str(op, "grain") is { } grain)   // [katman-calisma]
+            {
+                if (Analysis.Fem.StructuralMaterial.For(o.Material).Grain == Analysis.Fem.MaterialGrain.None) throw ApiException.BadParam("grain", o.Material + " is as strong every way: it has no layers and no grain");
+                string way = grain.Trim().ToLowerInvariant();
+                if (way is not ("x" or "y" or "z" or "auto")) throw ApiException.BadParam("grain", "x, y, z (the part's own axes) or auto");
+                o.Grain = way == "auto" ? null : way;
+            }
+
             if (op.ContainsKey("color")) o.Color = ColourOf(op);
         }
 
@@ -400,6 +408,7 @@ namespace RobotTwin.CoreSim.Automation
                     var of = ModelMaterials.Get(o.Material);
                     j["material"] = of.Name;
                     if (of.Printed) j["infill"] = J.N(o.Infill);
+                    if (PartGrain.AxisOf(o, Analysis.Fem.StructuralMaterial.For(o.Material).Grain) is { } grain) (j["grain"], j["grain_axis"]) = (o.Grain ?? "auto", Sandbox.WorldPhysics.GrainName(grain));   // [katman-calisma]
                     j["color"] = o.Color;
                     if (o.SmoothShading) j["smooth_deg"] = J.N(o.AutoSmoothAngle);
                     j["mass_g"] = J.N((double)j["volume_mm3"]! * 1e-6 * of.EffectiveDensity(o.Infill));

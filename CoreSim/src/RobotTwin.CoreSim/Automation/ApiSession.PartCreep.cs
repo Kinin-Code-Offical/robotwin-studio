@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -33,6 +34,7 @@ namespace RobotTwin.CoreSim.Automation
                     ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0,
                     CreepLaw = law
                 };
+                study.Of(o, axis => PartGrain.Turned(doc, o, axis));   // [katman-calisma] its infill, its layers
                 HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds
                 study.Gravity = J.Bool(p, "gravity", false);
                 PutLoads(p, mesh, study);
@@ -88,7 +90,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["material"] = r.Material,
                     ["notes"] = J.Said(r.Notes)
                 };
-                if (J.Get(p, "creep_fatigue") is { } cf) result["creep_fatigue"] = CreepFatigue(cf, r, law, study.Material);
+                if (J.Get(p, "creep_fatigue") is { } cf) result["creep_fatigue"] = CreepFatigue(cf, r, law, study.Stuff);
 
                 if (J.Str(p, "field") is { } field)
                 {
@@ -120,7 +122,7 @@ namespace RobotTwin.CoreSim.Automation
         /// hours; LMP against log σ between its points), and the fatigue share n/N_f for load cycles from nothing to the
         /// study's load (amplitude and mean σ/2, Goodman's line, the material's S-N line); the node where their sum is largest.
         /// </summary>
-        private static JsonNode CreepFatigue(JsonNode node, PartStudyResult r, StudyCreep law, string material)
+        private static JsonNode CreepFatigue(JsonNode node, PartStudyResult r, StudyCreep law, StructuralMaterial mat)
         {
             if (!(node is JsonObject cf)) throw ApiException.BadParam("creep_fatigue", "{lmp: [[stress_mpa, lmp]…], lmp_c?, cycles}");
             if (!(J.Get(cf, "lmp") is JsonArray rows) || rows.Count < 2) throw ApiException.BadParam("creep_fatigue.lmp", "at least two points [stress_mpa, lmp]");
@@ -147,7 +149,6 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             double Rupture(double mpa) => mpa <= 0 ? double.PositiveInfinity : Math.Pow(10, Lmp(mpa) / kelvin - c);   // hours
-            var mat = StructuralMaterial.For(material);
             int best = 0;
             double bestTotal = -1, bestCreep = 0, bestFatigue = 0;
             var times = r.CreepTimes;

@@ -107,6 +107,28 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>A material name <see cref="StructuralMaterial.For"/> knows.</summary>
         public string Material { get; set; } = "PLA";
 
+        /// <summary>[katman-calisma] How much of the part is solid, a print's walls and its infill together (<see cref="Of"/>): the part's, not kept with the study.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public double Solidity { get; set; } = 1;
+
+        /// <summary>[katman-calisma] The planes the part comes apart along, in the axes it is solved in; null: as strong every way.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public WeakPlanes? Weak { get; set; }
+
+        /// <summary>What the part is solved as.</summary>
+        internal StructuralMaterial Stuff => StructuralMaterial.For(Material).Filled(Solidity);
+
+        /// <summary>
+        /// [katman-calisma] The study takes its part's infill and the way of its layers or its grain (<see cref="ModelObject.Grain"/>, its own axes; else by its
+        /// sides). <paramref name="turned"/> takes the part's axes to those the study is solved in.
+        /// </summary>
+        public void Of(ModelObject part, Func<Vec3, Vec3>? turned = null)
+        {
+            var m = StructuralMaterial.For(Material);
+            Solidity = MechatronicSystem.IsPrinted(Material) && part.Infill < 1 ? MaterialDensity.Printed(1, part.Infill) : 1;
+            Weak = PartGrain.AxisOf(part, m.Grain) is { } axis ? WeakPlanes.Of(m, turned == null ? axis : turned(axis)) : null;
+        }
+
         public List<StudyFixture> Fixtures { get; set; } = new List<StudyFixture>();
 
         public List<StudyLoad> Loads { get; set; } = new List<StudyLoad>();
@@ -255,7 +277,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public PartStudy Clone() => new PartStudy
         {
-            Name = Name, ObjectId = ObjectId, Material = Material, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
+            Name = Name, ObjectId = ObjectId, Material = Material, Solidity = Solidity, Weak = Weak, Gravity = Gravity, ElementSize = ElementSize, MeshCheck = MeshCheck, LargeDisplacement = LargeDisplacement,
             Kind = Kind, Damping = Damping, Pulse = Pulse, PulseMs = PulseMs, StressFreeTemperature = StressFreeTemperature, CreepLaw = CreepLaw?.Clone(), Random = Random?.Clone(), CrackSetup = CrackSetup?.Clone(),
             VolumeFraction = VolumeFraction, KeepFaces = KeepFaces.ToList(), KeepSurface = KeepSurface?.Clone(),
             Fixtures = Fixtures.Select(f => new StudyFixture { Faces = f.Faces.ToList(), Surface = f.Surface?.Clone(), X = f.X, Y = f.Y, Z = f.Z, MoveX = f.MoveX, MoveY = f.MoveY, MoveZ = f.MoveZ, Displaces = f.Displaces }).ToList(),
@@ -476,6 +498,18 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double TotalLoad { get; set; }
 
         /// <summary>
+        /// [katman-calisma] Of a part with layers or a grain: the largest share of what they bear (1: they part; 0: none solved for), whether that comes before
+        /// its yield, whether they are layers, and each node's share of what it bears, of the two the nearer.
+        /// </summary>
+        public double Split { get; set; }
+
+        public bool SplitsFirst => Split > 0 && Split * MinSafetyFactor > 1 - 1e-9;
+
+        public bool Layered { get; set; }
+
+        public double[] Used { get; set; } = Array.Empty<double>();
+
+        /// <summary>
         /// [fem-yukler] Where the limits were asked for (<see cref="PartStudy.LoadLimits"/>): the factor on every load together that
         /// brings the lowest safety factor to 1 (NaN: not asked), and each load's on its own with the others as they are. With
         /// load cases, of the worst combination, its factors counted in.
@@ -500,6 +534,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             ShownCase = index;
             (VonMises, Displacement, LifePulsating, LifeReversed) = (c.VonMises, c.Displacement, c.LifePulsating, c.LifeReversed);
             (MaxVonMises, P98, MaxDisplacement, MinSafetyFactor, TotalLoad) = (c.MaxVonMises, c.P98, c.MaxDisplacement, c.MinSafetyFactor, c.TotalLoad);
+            (Split, Used) = (c.Split, c.Used);
         }
 
         /// <summary>[fem-yukler] What each of the study's loads put on the part, in their order (the totals of its nodal forces).</summary>
@@ -772,6 +807,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 c.Errors.Add("Bir yükün zaman tablosu boş ya da bozuk.");
 
             Contradictions(part, study, c);   // [fem-yukler]
+            if (study.Weak != null && study.Kind is PartStudy.RandomVibration or PartStudy.Crack) c.Warnings.Add(study.Weak.Layers ? "Bu analiz katmanların arasını zayıf saymaz." : "Bu analiz lifin yanını zayıf saymaz.");   // [katman-calisma]
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
                 c.Warnings.Add("Malzeme tanınmadı: PLA kullanılır.");
             return c;
@@ -782,11 +818,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
-            var mat = StructuralMaterial.For(study.Material);
+            var mat = study.Stuff;
             if (study.Kind == PartStudy.Creep) mat = mat.AtTemperature(study.CreepLaw!.Celsius);   // [sunme] stiffness and strength where it creeps
             if (study.Kind == PartStudy.RandomVibration) return Shaken(part, study, mat, check, cancel, progress);
             if (study.Kind == PartStudy.Crack) return Cracked(part, study, mat, check, cancel, progress);
-            var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield };
+            var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield, Layered = study.Weak?.Layers == true };
             var solid = SolidOf(part);
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid);
             progress?.Invoke("ağ");
@@ -797,19 +833,20 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.ElementSize = mesh.ElementSize;
             result.VonMises = sol.VonMises;
             result.Displacement = sol.Displacement;
-            result.LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true);   // [fem-yorulma]
-            result.LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false);
+            result.LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true, study.Weak);   // [fem-yorulma]
+            result.LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false, study.Weak);
+            (result.Split, result.Used) = (sol.Split, sol.Used);   // [katman-calisma]
             bool large = study.Kind == PartStudy.Static && study.LargeDisplacement;
             if (large) Large(model, loadCase, mat, result, cancel, progress);   // [fem-buyuk]
             result.MaxVonMises = sol.MaxVonMises;
             result.P98 = StressJob.P98(sol.VonMises.Select(v => (float)v).ToArray());
             result.MaxDisplacement = sol.MaxDisplacement;
-            result.MinSafetyFactor = sol.MinSafetyFactor;
+            result.MinSafetyFactor = large ? result.MinSafetyFactor : sol.MinSafetyFactor;
             result.TotalLoad = sol.TotalLoad;
             if (cases.All.Count > 0)
             {
                 // [fem-yukler] every combination's answer, the worst one shown
-                result.Cases = cases.All.Select(x => CaseResult(mat, x.Combination.Name, x.Solution)).ToList();
+                result.Cases = cases.All.Select(x => CaseResult(mat, study.Weak, x.Combination.Name, x.Solution)).ToList();
                 for (int i = 0; study.Moments.Count > 0 && i < cases.All.Count; i++) result.Cases[i].Time = study.Moments[i % study.Moments.Count].Time;
                 result.WorstCase = cases.Worst;
                 result.Show(cases.Worst);
@@ -1028,9 +1065,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.MaxVonMises = vm.Max();
             result.P98 = StressJob.P98(vm.Select(v => (float)v).ToArray());
             result.MaxDisplacement = Enumerable.Range(0, nn).Max(result.DisplacementAt);
-            result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
-            result.LifePulsating = Fatigue.LifeMap(mat, stress, true);
-            result.LifeReversed = Fatigue.LifeMap(mat, stress, false);
+            Judge(result, stress, mat, model.Weak);
+            result.LifePulsating = Fatigue.LifeMap(mat, stress, true, model.Weak);
+            result.LifeReversed = Fatigue.LifeMap(mat, stress, false, model.Weak);
             if (!sol.Converged) result.Notes.Add("Büyük yer değiştirme çözümü yakınsamadı: sonuçlar yaklaşık.");
         }
 
@@ -1053,7 +1090,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     touching[n]++;
 
             // [sunme] the load over time (h → s), each point at its own temperature where the study has a temperature field
-            var creep = new CreepFem(model, c.Law(), force, model.Fixed, c.Kelvin, c.LoadHistory?.Select(h => (h.Hours * 3600, h.Factor)).ToList());
+            var creep = new CreepFem(model, c.Law(study.Solidity), force, model.Fixed, c.Kelvin, c.LoadHistory?.Select(h => (h.Hours * 3600, h.Factor)).ToList());
             try
             {
                 var times = new List<double>();
@@ -1107,7 +1144,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                 result.MaxVonMises = last.MaxVonMises;
                 result.P98 = StressJob.P98(last.VonMises.Select(v => (float)v).ToArray());
                 result.MaxDisplacement = last.MaxDisplacement;
-                result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+                Judge(result, last.Stress, model.Material, model.Weak);
                 result.MaxCreepStrain = result.CreepStrain[result.CreepStrain.Count - 1].Max();
                 result.WatchNode = Enumerable.Range(0, nn).OrderByDescending(n => result.DisplacementAt(n)).First();
                 result.Assumptions.Add("Norton–Bailey sünmesi (şekil değiştirme pekleşmesi, von Mises gerilmesiyle, Prandtl–Reuss yönünde); "
@@ -1124,6 +1161,23 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         /// <summary>[sunme] The most steps a creep study takes before it stops and says so.</summary>
         public const int MaxCreepSteps = 200000;
+
+        /// <summary>[katman-calisma] The safety factor of a stress (6 a node) worked out after the first solve: against the yield, and what the part's layers or its grain bear.</summary>
+        private static void Judge(PartStudyResult result, double[] stress, StructuralMaterial mat, WeakPlanes? weak)
+        {
+            result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+            result.Split = 0;
+            if (weak == null) return;
+            result.Used = new double[result.VonMises.Length];
+            for (int i = 0; i < result.Used.Length; i++)
+            {
+                double split = weak.At(stress, 6 * i, mat.Ultimate, out _);
+                result.Split = Math.Max(result.Split, split);
+                result.Used[i] = Math.Max(split, result.VonMises[i] / result.Yield);
+            }
+
+            if (result.Split > 0) result.MinSafetyFactor = Math.Min(result.MinSafetyFactor, 1 / result.Split);
+        }
 
         private static void PastYield(ElasticModel model, FemLoadCase loadCase, PartStudyResult result, CancellationToken cancel, Action<string>? progress)
         {
@@ -1145,7 +1199,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.MaxVonMises = vm.Max();
             result.P98 = StressJob.P98(vm.Select(v => (float)v).ToArray());
             result.MaxDisplacement = Enumerable.Range(0, nn).Max(result.DisplacementAt);
-            result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
+            Judge(result, p.LoadedStress, model.Material, model.Weak);
             result.PermanentDisplacement = p.Permanent;
             result.ResidualVonMises = residual;
             result.PlasticStrain = p.PlasticStrain;
@@ -1356,7 +1410,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
-            var mat = StructuralMaterial.For(study.Material);
+            var mat = study.Stuff;
             var solid = SolidOf(part);
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out var loadedNodes);
@@ -1375,7 +1429,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             var check = Check(part, study);
             if (!check.Ready) throw new InvalidOperationException(check.Errors[0]);
-            var mat = StructuralMaterial.For(study.Material);
+            var mat = study.Stuff;
             var solid = SolidOf(part);
             double h = elementSize > 0 ? elementSize : AutoSize(solid);
             var (model, lc) = Prepare(part, study, solid, mat, h, cancel, out var mesh, out _, out _, mesher);
@@ -1397,7 +1451,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (tm.Elements.Count == 0) throw new InvalidOperationException("Ağ oluşturulamadı: eleman boyu parçaya göre büyük.");
             double filled = whole > 0 ? tm.Volume() / whole : 1;
             if (filled < 0.5) throw new InvalidOperationException("Ağ parçanın yarısından azını kaplıyor (ince yerler elemandan küçük): eleman boyunu küçültün.");
-            var model = new ElasticModel(tm, mat.Clone()) { Tolerance = 1e-8 };
+            var model = new ElasticModel(tm, mat.Clone()) { Tolerance = 1e-8, Weak = study.Weak };
             if (filled < 0.9) model.LoadNotes.Add(("Ağ parçanın hacminin %{0:0}'ini kaplıyor: eleman boyunu küçültün.", filled * 100));
             var surface = new StudySurface(part, tm);
 

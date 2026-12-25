@@ -47,6 +47,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return best;
         }
 
+        /// <summary>[katman-calisma] The same at which the part's layers or its grain come apart.</summary>
+        private static double SplitFactor(double[]? held, double[] grown, double[] strength, WeakPlanes? weak)
+        {
+            double best = double.PositiveInfinity;
+            for (int n = 0; weak != null && n < strength.Length; n++)
+                if (!double.IsInfinity(strength[n])) best = Math.Min(best, weak.Factor(held, grown, 6 * n, strength[n]));
+            return best;
+        }
+
         /// <summary>Von Mises' bilinear form: of a stress with itself, its von Mises stress squared.</summary>
         private static double Product(double[] s, int i, double[] t, int j)
         {
@@ -65,7 +74,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (parts.Count > 2) model.PrepareDirect(study.Free, cancel);
             double[]? own = study.Temperatures.Count > 0 ? model.Solve(new FemLoadCase { InertiaRelief = study.Free }, cancel).Stress : null;   // its own strain's, no load on
             double[] Less(double[] s, double[]? t) => t == null ? s : s.Select((v, i) => v - t[i]).ToArray();
-            result.LimitFactor = YieldFactor(own, Less(solution.Stress, own), solution.YieldAt);
+            result.LimitFactor = GivesAt(own, Less(solution.Stress, own));
+            double GivesAt(double[]? held, double[] grown) => Math.Min(YieldFactor(held, grown, solution.YieldAt), SplitFactor(held, grown, solution.PartsAt, study.Weak));
             foreach (var (k, factor) in parts)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -78,7 +88,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
                     mine = Less(model.Solve(lc, cancel).Stress, own);
                 }
 
-                double most = YieldFactor(Less(solution.Stress, mine), mine, solution.YieldAt);
+                double most = GivesAt(Less(solution.Stress, mine), mine);
                 var l = study.Loads[k];
                 result.Limits.Add(new StudyLimit { Load = k, Kind = l.Kind, Factor = most, Magnitude = l.Magnitude * (l.Kind == StudyLoad.Spin ? Math.Sqrt(most) : most) });
             }

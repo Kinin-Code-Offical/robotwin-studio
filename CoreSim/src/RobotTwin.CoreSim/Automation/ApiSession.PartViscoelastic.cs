@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -41,6 +42,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 string material = MaterialOf(p) ?? (string.IsNullOrWhiteSpace(o.Material) ? "PLA" : o.Material);
                 var study = new PartStudy { Kind = PartStudy.Static, Material = material, ElementSize = J.Num(p, "element_size", 0, 1e5) ?? 0 };
+                study.Of(o, axis => PartGrain.Turned(doc, o, axis));   // [katman-calisma] its infill, its layers
                 HoldsOf(p, mesh, study);   // [fem-yukler] the loads part.stress takes, of any kinds; they and the answer are linear
                 study.Gravity = J.Bool(p, "gravity", false);
                 PutLoads(p, mesh, study);

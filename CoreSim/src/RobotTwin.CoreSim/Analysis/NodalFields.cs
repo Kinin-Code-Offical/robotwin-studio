@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             int n = s.NodeCount;
             var result = new NodalFields { EquivalentStrain = Fill(n), Principal1 = Fill(n), Principal3 = Fill(n) };
-            var m = StructuralMaterial.For(s.Material);
+            var m = s.Stuff;
             if (s.Method == "beam")
             {
                 // a beam's stress is along it: its strain is that stress over the modulus (no tetrahedra to differentiate)

@@ -45,7 +45,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public static double ToMegapascalHours(double a, double n, double m) => a * Math.Pow(1e6, n) * Math.Pow(3600, m + 1);
 
         /// <summary>The law in the core's form.</summary>
-        public NortonBailey Law() => new NortonBailey(A, N, M, ActivationEnergy, ReferenceCelsius is { } r ? r + ZeroCelsius : double.NaN);
+        /// <param name="solid">[katman-calisma] How much of a print is solid: what is there bears the more for it.</param>
+        public NortonBailey Law(double solid = 1) => new NortonBailey(A / Math.Pow(solid, N), N, M, ActivationEnergy, ReferenceCelsius is { } r ? r + ZeroCelsius : double.NaN);
 
         public double Kelvin => Celsius + ZeroCelsius;
 

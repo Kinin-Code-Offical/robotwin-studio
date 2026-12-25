@@ -191,6 +191,11 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
         public double TotalLoad { get; set; }
+
+        /// <summary>[katman-calisma] As <see cref="PartStudyResult.Split"/> and <see cref="PartStudyResult.Used"/>.</summary>
+        public double Split { get; set; }
+
+        public double[] Used { get; set; } = Array.Empty<double>();
     }
 
     /// <summary>[fem-yukler] What a load put on the part: its kind, the total of its nodal forces (N) and their moment about the part's origin (N·m).</summary>
@@ -677,9 +682,10 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return (worst, all);
         }
 
-        private static StudyCaseResult CaseResult(StructuralMaterial mat, string name, FemSolution sol) => new StudyCaseResult
+        private static StudyCaseResult CaseResult(StructuralMaterial mat, WeakPlanes? weak, string name, FemSolution sol) => new StudyCaseResult
         {
-            Name = name, VonMises = sol.VonMises, Displacement = sol.Displacement, LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true), LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false),
+            Name = name, VonMises = sol.VonMises, Displacement = sol.Displacement, LifePulsating = Fatigue.LifeMap(mat, sol.Stress, true, weak), LifeReversed = Fatigue.LifeMap(mat, sol.Stress, false, weak),
+            Split = sol.Split, Used = sol.Used,
             MaxVonMises = sol.MaxVonMises, P98 = StressJob.P98(sol.VonMises.Select(v => (float)v).ToArray()), MaxDisplacement = sol.MaxDisplacement, MinSafetyFactor = sol.MinSafetyFactor, TotalLoad = sol.TotalLoad,
         };
 

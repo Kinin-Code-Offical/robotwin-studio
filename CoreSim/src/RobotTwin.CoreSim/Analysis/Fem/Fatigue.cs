@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// [fem-yorulma] The part's life map: each node's cycles to failure (∞ under the endurance limit) when the analysed
         /// loads are repeated, 0 → peak (<paramref name="pulsating"/>) or ± peak, from its nodal stress (6 components a node).
         /// </summary>
-        public static double[] LifeMap(StructuralMaterial m, double[] stress, bool pulsating)
+        public static double[] LifeMap(StructuralMaterial m, double[] stress, bool pulsating, Mechanics.WeakPlanes? weak = null)
         {
             int n = stress.Length / 6;
             var life = new double[n];
@@ -78,6 +78,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double trace = stress[6 * i] + stress[6 * i + 1] + stress[6 * i + 2];
                 life[i] = CyclesToFailure(m, EquivalentAmplitude(m, ElasticModel.VonMises(stress, i), trace, pulsating));
             }
+
+            // [katman-dayanimi] between its layers or along its grain it wears as the whole would under what they feel: pressed, they stay shut
+            var planes = weak?.Counted() ?? Array.Empty<Mechanics.Vec3>();
+            double[] to = new double[6], fro = new double[6], swing = new double[6], mean = new double[6], back = pulsating || weak == null ? stress : Array.ConvertAll(stress, v => -v);
+            foreach (var q in planes)
+                for (int i = 0; i < n; i++)
+                {
+                    weak!.Felt(stress, 6 * i, q, to, 0);
+                    if (!pulsating) weak.Felt(back, 6 * i, q, fro, 0);
+                    for (int c = 0; c < 6; c++) (swing[c], mean[c]) = ((to[c] - fro[c]) / 2, (to[c] + fro[c]) / 2);
+                    double a = ElasticModel.VonMises(swing, 0), rest = 1 - ElasticModel.VonMises(mean, 0) / m.Ultimate;
+                    life[i] = Math.Min(life[i], CyclesToFailure(m, rest > 0 ? Math.Min(m.Ultimate, a / rest) : m.Ultimate));
+                }
 
             return life;
         }

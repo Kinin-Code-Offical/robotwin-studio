@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             CancellationToken cancel = default)
         {
             if (psd.Count < 2) throw new ArgumentException("the PSD needs at least two points");
-            var st = new PartStudy { Material = study.Material, ElementSize = study.ElementSize, Gravity = true };   // the load is the shaking; gravity only lets the study be made
+            var st = new PartStudy { Material = study.Material, Solidity = study.Solidity, ElementSize = study.ElementSize, Gravity = true };   // the load is the shaking; gravity only lets the study be made
             foreach (var f in study.Fixtures) st.Fixtures.Add(f);
             var (model, _, mesh) = PartStudyRunner.PrepareWith(part, st, (s, h) => TetMesh.FromSolid(s, h, 2), study.ElementSize * 0.001, cancel);
             var modes = model.NaturalFrequencies(Math.Max(1, modeCount), model.Fixed, false, cancel);
