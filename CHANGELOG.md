@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Digital lines cost fewer circuit steps.** Every edge started the circuit solver again in its shortest steps. Where an edge leaves the slope of all that is integrated as it was (bits into a board's input, a chip select, an LED on a pin) it goes on at its pace: the ready sensor rover takes 19 000 circuit steps a second instead of 24 600. On 2000 random circuits the error against a fine reference is what it was. Tests: QuietEdgeTests [sessiz-kenar]
+- **Still water sleeps with what floats in it.** A block, a ball, a hull or a raft adrift kept all the water of its vessel being solved for ever. It falls asleep one to three seconds after they come to rest, holds them up as it did awake, and wakes when a thousandth of their weight pushes them. Test: `FloatsAsleepTests` [yuzen-uyku]
 
 ### Fixed
 

@@ -116,7 +116,7 @@ The particles' pulls are stepped explicitly, so a substep is no longer than 0.55
 **The live view** is interactive:
 
 - The liquid (about 3000 particles, 4 iterations) is solved every 3 ms while it is quiet, and with every physics step of 1 ms once a particle or a wall would go more than 0.3 of a spacing in that time, or something it carries is about to come down on something. At 3 ms still water keeps its mean density and its weight on the floor; the particle pressed together most is 1.2 % too dense, 0.3 % at 1 ms. Where the water's pressure asks for less, the step is shorter too (above: the substep follows the pressure). It is solved ahead of the bodies by its own step, against where they are going, and pushes them all that time, so they get exactly the impulse the liquid gave.
-- Still water in a still glass sleeps.
+- Still water in a still glass sleeps, and with it what floats on it or in it. In still water too the particles nudge a float about by some 0.1 mm in a fifth of a second, now here, now there. So a float (and the load lying on it) stands when it has not left its place by 0.15 of a spacing for 0.6 s. The sleeping water holds it there with the mean push it gave it standing, made to balance. Whatever pushes the float by more than a five-thousandth of the weight the water bears (wind, a hand, a rope) wakes the water.
 
 **A render** computes everything in full, however long it takes:
 

@@ -851,7 +851,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             LastMaxSpeed = vmax;
             LastBodyMotion = bodyMove;
-            if (SleepEnabled && Rest(dt, bodyMove))
+            if (SleepEnabled && Rest(scene, dt, bodyMove))
             {
                 _before.Clear();
                 _poses.Clear();
@@ -959,15 +959,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// True when the liquid sleeps through this step. It falls asleep when, over <see cref="RestWindow"/>, the liquid went
         /// nowhere by half a spacing and on average by under a tenth of it, while the bodies around it stayed within
         /// 2 % of the spacing of where they stood. Asleep, its containers carry what it pushed them with over that window; it wakes when a body
-        /// moves that far from where it stood when the liquid fell asleep, or faster than two spacings a second.
+        /// moves that far from where it stood when the liquid fell asleep, or faster than two spacings a second. What floats in it is judged and held by <see cref="Afloat"/>.
         /// </summary>
-        private bool Rest(double dt, double bodyMove)
+        private bool Rest(PhysicsScene scene, double dt, double bodyMove)
         {
+            if (!Asleep) FindAfloat(scene, dt);
             // [shared] a liquid warming or cooling moves too: it wakes when its density has gone 0.02 % from where it fell asleep
             bool bodiesStill = bodyMove < 2 * Spacing && !BodiesMoved() && !Swelled();
             if (Asleep)
             {
-                if (bodiesStill)
+                if (bodiesStill && KeepAfloat(scene, dt))
                 {
                     SuggestedStep = MaxStep;
                     return true;
@@ -988,6 +989,12 @@ namespace RobotTwin.CoreSim.Mechanics
             else
                 foreach (var l in _members) l.KeepPushes(dt);
             if (_restTime < RestWindow) return false;
+            if (!AfloatStand())
+            {
+                BeginRest();
+                return false;
+            }
+
             // [sivi-ic-cekim] by where the liquid went round each particle: its own way averaged with its neighbours'. A still
             // liquid's particles wander among each other, each its own way, and go nowhere together.
             double worst = 0, sum = 0;
@@ -1022,6 +1029,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_members == null) CarryMeanPushes(_restTime);
                 else
                     foreach (var l in _members) l.CarryMeanPushes(_restTime);
+                HoldAfloat(_restTime);
                 Asleep = true;   // (its particles keep their speeds for when it wakes, and show none: the quiver is not motion)
                 SuggestedStep = MaxStep;
                 return true;
@@ -1103,6 +1111,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 _restX[r + 2] = _x[k + 2];
             }
 
+            BeginAfloat();
             _restPoses.Clear();
             foreach (var b in _near)
                 if (b.Goes)
@@ -1147,6 +1156,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!b.Goes) continue;   // [hareketli-yuz]
                 moving++;
+                if (!Asleep && _afloat.ContainsKey(b) && _restPoses.ContainsKey(b)) continue;   // [yuzen-uyku]
                 if (!_restPoses.TryGetValue(b, out var pose) || Moved(pose, (b.Position, b.Orientation), b.EffectiveShape?.BoundingRadius ?? 0) > 0.02 * Spacing) return true;
             }
 

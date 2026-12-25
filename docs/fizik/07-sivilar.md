@@ -116,7 +116,7 @@ Parçacıkların çekimi açık (explicit) adımlanır; bu yüzden alt adım, te
 **Canlı görüntü** etkileşimlidir:
 
 - Sıvı (yaklaşık 3000 parçacık, 4 yineleme) sakinken 3 ms'de bir çözülür; bir parçacık ya da duvar bu sürede parçacık aralığının 0,3'ünden çok gidecekse ya da sıvının taşıdığı bir şey bir yere değmek üzereyse 1 ms'lik her fizik adımında. Durgun su 3 ms'de de ortalama yoğunluğunu ve tabandaki ağırlığını korur; en çok sıkışan parçacık %1,2 yoğundur, 1 ms'de %0,3. Suyun basıncı daha kısasını isterse adım yine kısalır (yukarıda, basınca göre alt adım). Sıvı, cisimlerin gideceği yere göre onlardan kendi adımı kadar önde çözülür ve onları bütün o süre iter; cisimler tam sıvının verdiği itmeyi alır.
-- Durgun bardaktaki durgun su "uyur".
+- Durgun bardaktaki durgun su "uyur"; üstünde ya da içinde yüzen bir şey varsa onunla birlikte. Parçacıklar yüzen cismi durgun suda da saniyenin beşte birinde 0,1 mm kadar dürter, bir oraya bir buraya. Bu yüzden cisim (ve üstünde duran yükü) 0,6 s boyunca yerinden parçacık aralığının 0,15'inden çok ayrılmadığında durmuş sayılır. Uyuyan su onu, dururken verdiği ortalama itişi dengeye getirerek yerinde tutar. Cismi taşıdığı ağırlığın beş binde birinden çok iten bir şey (rüzgâr, el, ip) suyu uyandırır.
 
 **Render** her şeyi tam hesaplar; ne kadar sürdüğü önemsizdir:
 
