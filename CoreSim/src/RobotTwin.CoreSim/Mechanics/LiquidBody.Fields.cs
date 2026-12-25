@@ -183,8 +183,30 @@ namespace RobotTwin.CoreSim.Mechanics
         private static Vec3 Max(Vec3 a, Vec3 b) => new Vec3(Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), Math.Max(a.Z, b.Z));
 
         /// <summary>Signed distance to body b's solid at a body-frame point, and the outward normal (body frame); f is its field, if any.</summary>
-        private static bool Distance(Field? f, SceneBody b, CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal)
+        private static bool Distance(Field? f, SceneBody b, CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal) =>
+            Distance(f, b, shape, local, maxDistance, out distance, out normal, out _);
+
+        /// <summary>
+        /// [kap-kosesi] <see cref="Distance(Field?, SceneBody, CollisionShape, Vec3, double, out double, out Vec3)"/> to a face that is there. Midway between two faces (all along the edges and
+        /// in the corners of a vessel) the grid's cells lie on both, and what they give in between is a wall across the corner that no vessel has, half a millimetre too near: the particle
+        /// there was pushed off it at up to 2 m/s, and now and then one shot through still water. By one face the distances at a cell's corners lie on a plane that rises a metre in each metre; where they do not, the solid itself is asked.
+        /// </summary>
+        private static bool Face(Field? f, SceneBody b, CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal)
         {
+            bool near = Distance(f, b, shape, local, maxDistance + (f?.Cell ?? 0), out distance, out normal, out bool oneFace);
+            if (near && !oneFace) near = b.SignedDistanceSolid(shape, local, maxDistance, out distance, out normal);
+            return near && distance < maxDistance;
+        }
+
+        /// <summary>
+        /// How far off a plane, in cells, the distances at a cell's corners may lie, and how little they may rise, and still be one face's: two faces square to each other
+        /// bend a cell by up to 1 and, where the plane midway between them runs along the grid, flatten it to 0.71 instead (a round glass's, 14° apart: 0.12 and 0.99).
+        /// </summary>
+        private const double Bent = 0.1, Flattened = 0.98;
+
+        private static bool Distance(Field? f, SceneBody b, CollisionShape shape, Vec3 local, double maxDistance, out double distance, out Vec3 normal, out bool oneFace)
+        {
+            oneFace = true;
             if (f == null) return b.SignedDistanceSolid(shape, local, maxDistance, out distance, out normal);
             double u = (local.X - f.Lo.X) / f.Cell, v = (local.Y - f.Lo.Y) / f.Cell, w = (local.Z - f.Lo.Z) / f.Cell;
             normal = Vec3.UnitZ;
@@ -206,6 +228,9 @@ namespace RobotTwin.CoreSim.Mechanics
             double gz = y1 - y0;
             double gl = Math.Sqrt(gx * gx + gy * gy + gz * gz);
             normal = gl > 1e-12 ? new Vec3(gx / gl, gy / gl, gz / gl) : Vec3.UnitZ;
+            double bend = Math.Max(Math.Max(Math.Max(Math.Abs(d110 - d010 - d100 + d000), Math.Abs(d111 - d011 - d101 + d001)), Math.Max(Math.Abs(d101 - d001 - d100 + d000), Math.Abs(d111 - d011 - d110 + d010))),
+                Math.Max(Math.Abs(d011 - d001 - d010 + d000), Math.Abs(d111 - d101 - d110 + d100)));
+            oneFace = bend <= Bent * f.Cell && gl >= Flattened * f.Cell;
             return true;
         }
 

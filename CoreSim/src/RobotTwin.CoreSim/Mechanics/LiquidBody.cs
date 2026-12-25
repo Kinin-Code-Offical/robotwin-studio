@@ -1984,7 +1984,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (near)
                 {
                     var local = bq.InverseRotate(p - bx);
-                    if (Distance(field, body, shape, local, reach, out double sd, out var nlocal) && sd < reach)
+                    if (Face(field, body, shape, local, reach, out double sd, out var nlocal))
                     {
                         // [liquid] The contact itself is with the true solid. A field's interpolated distance runs short in
                         // a concave corner (a tank's floor meeting its walls) and its gradient turns from cell to cell

@@ -520,7 +520,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int face = 0; face < 2; face++)
             {
                 probe += n * (_h - dist);
-                if (!Distance(field, _near[b], _nearShape[b], probe, _h - 0.5 * field.Cell, out double d, out n)) return;
+                if (!Face(field, _near[b], _nearShape[b], probe, _h - 0.5 * field.Cell, out double d, out n)) return;
                 dist = Math.Max(0, d - (probe - at).Dot(n));
                 int slot = FreeSlot(s0);
                 if (dist >= _h || slot < 0) return;
