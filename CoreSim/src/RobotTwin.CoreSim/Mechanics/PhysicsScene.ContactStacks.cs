@@ -247,7 +247,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_unitCount == 0) return;
-            FindJointGroups();   // [dr-zincir-temas]
 
             // each moving body's heaviest moving neighbour across them
             int bodies = Bodies.Count;

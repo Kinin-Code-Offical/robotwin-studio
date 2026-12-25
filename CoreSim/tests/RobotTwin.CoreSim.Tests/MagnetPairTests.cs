@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
@@ -263,16 +264,28 @@ namespace RobotTwin.CoreSim.Tests
                 ? -MagneticField.MagnetOnMagnet(Vec3.Zero, Vec3.UnitZ, Rad, Half, br, new Vec3(0, 0, 2 * Half + Magnetics.ContactGap), Vec3.UnitZ, Rad, Half, br).Force.Z
                 : Magnetics.MagnetPull(br, Rad, 2 * Half, 0);
             var body = BodyOf(p, b);
+            var touches = new List<ContactSample>();
+            double presses = 0;
             for (int i = 0; i < 500; i++)
             {
                 if (i > 100) body.AddForce(new Vec3(0, 0, body.Mass * 9.81 - Math.Min(1, (i - 100) / 200.0) * share * pull));
                 p.Advance(1e-3, null);
+                touches.Clear();
+                p.Scene.CopyContacts(touches);
+                if (touches.Any(c => c.A == body || c.B == body)) presses = touches.Where(c => c.A == body || c.B == body).Sum(c => c.NormalForce);   // (none while it sleeps)
             }
 
             double apart = BodyOf(p, a).Position.Z - body.Position.Z - 2 * Half;
-            _out.WriteLine($"{(magnet ? "two magnets" : "magnet and steel")}: {share * pull:F1} N of {pull:F1} N, {apart * 1000:F4} mm apart");
-            // [degen-yay] what is left of the pull presses it on the contact's spring of 480 Hz
-            if (holds) Assert.InRange(apart, -1.02 * (1 - share) * pull / (body.Mass * Math.Pow(2 * Math.PI * 480, 2)) - 1e-7, 1e-5);
+            // [degen-yay] what is left of the pull presses it on the contact's spring of 480 Hz ([levha-yuk] one for the pair, of the part's own mass)
+            double gives = presses / (body.Mass * Math.Pow(2 * Math.PI * 480, 2));
+            _out.WriteLine($"{(magnet ? "two magnets" : "magnet and steel")}: {share * pull:F1} N of {pull:F1} N, {apart * 1000:F4} mm apart, pressed by {presses:F2} N, which gives {gives * 1000:F4} mm");
+            if (holds)
+            {
+                Assert.InRange(presses, 0.9 * (1 - share) * pull, 1.15 * (1 - share) * pull);
+                // (seven points, one more on one side than on the other: it leans, and its middle is in by up to a twenty-fifth more; the lighter magnet bears
+                // 120 times its weight, which is held without give)
+                Assert.InRange(-apart, magnet ? -1e-5 : 0.99 * gives, 1.05 * gives);
+            }
             else Assert.True(apart > 0.01, "it let go");
         }
 

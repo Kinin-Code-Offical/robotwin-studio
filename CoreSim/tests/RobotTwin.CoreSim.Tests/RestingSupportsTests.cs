@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Tests
         [Theory]
         [InlineData("welded", 0.002)]
         [InlineData("hinged", 0.002)]
-        [InlineData("laid", 0.15)]   // (point by point, a face at a time, its loads are 11 % off at first, the same way every time)
+        [InlineData("laid", 0.15)]   // (point by point, a face at a time, its loads are 13 % off at first, the same way every time)
         public void WhatStandsBearsTheSameWhicheverSideOfNoughtItStarts(string kind, double even)
         {
             const double r = 0.01, plate = 1.0, leg = 0.006;
@@ -49,10 +49,11 @@ namespace RobotTwin.CoreSim.Tests
                     }
                 }
 
-                double off = 0, differs = 0;
+                double off = 0, differs = 0, last = 0;
                 for (int i = 0; i < 100; i++)
                 {
                     s.Step(1e-3);
+                    last = 0;
                     var touches = new List<ContactSample>();
                     s.CopyContacts(touches);
                     for (int k = 0; k < 4; k++)
@@ -60,10 +61,12 @@ namespace RobotTwin.CoreSim.Tests
                         double bears = touches.Where(c => c.A == legs[k] || c.B == legs[k]).Sum(c => c.NormalForce) / quarter;
                         if (way == 0) first.Add(bears);
                         off = Math.Max(off, Math.Abs(bears - 1));
+                        last = Math.Max(last, Math.Abs(bears - 1));
                         differs = Math.Max(differs, Math.Abs(bears - first[4 * i + k]));
                     }
                 }
 
+                Assert.True(last < 0.002, $"{last:P2} off a quarter after 0.1 s");   // [levha-yuk] (laid on its posts it stayed 5 % off for good)
                 double sunk = 0.03 - top.Position.Z;
                 (uneven, apart, least, most) = (Math.Max(uneven, off), Math.Max(apart, differs), Math.Min(least, sunk), Math.Max(most, sunk));
                 _out.WriteLine($"{kind}, {Convert.ToString(way, 2).PadLeft(4, '0')} up: {off:P2} off a quarter at most, {differs:P2} from the first way; {sunk * 1e6:F3} um in after 0.1 s");

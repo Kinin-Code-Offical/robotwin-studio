@@ -375,6 +375,30 @@ namespace RobotTwin.CoreSim.Mechanics
                 Array.Copy(cache!.WithGives, w.Full, MaxPatch * MaxPatch);
             }
 
+            double each = _contacts[Idx(0)].MassG;
+            if (!chained && soft && impulseScale > 0 && each > 0)
+            {
+                // [levha-yuk] each point a spring of its own, alike: K with what they give on its diagonal, the same eigenvectors
+                double softer = impulseScale / (massScale * each);
+                for (int q = 0; q < n; q++)
+                {
+                    w.Rhs[q] -= softer * w.Acc[q];
+                    w.Full[q * MaxPatch + q] += softer;
+                    (w.Ms[q], w.Isc[q]) = (1, 0);
+                }
+
+                if (cache != null)
+                {
+                    gives = true;
+                    Grow(ref cache.GivenV, MaxPatch * MaxPatch);
+                    Grow(ref cache.GivenEig, MaxPatch);
+                    Array.Copy(cache.V, cache.GivenV, MaxPatch * MaxPatch);
+                    for (int q = 0; q < n; q++) cache.GivenEig[q] = cache.Eig[q] + softer;
+                    cache.GivenOk = cache.Ok;
+                    cache.Given = false;
+                }
+            }
+
             if (!ActiveSet(w, n, cache, gives)) return false;
             for (int q = 0; q < n; q++)
             {

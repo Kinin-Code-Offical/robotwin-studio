@@ -613,7 +613,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Nearer;   // and that as a share of the way to the middle of its face's load
             public double Left;   // [kalan-aralik] how far apart they are at its point after the positions
             public double Sep, MassN, MassT1, MassT2, MassR1, MassR2;
-            public double MassG;   // [dayali-kol] on a chain's part, the mass it gives with (0: MassN)
+            public double MassG;   // [levha-yuk] the mass its spring is of (0: MassN); [dayali-kol] on a chain's part, what it feels with the chain's axes free
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Carried;   // [sikisan-parca] what of its push has been there for a while (<see cref="CarriedWithin"/>)
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
@@ -790,11 +790,11 @@ namespace RobotTwin.CoreSim.Mechanics
         public double ContactHertz { get; set; } = 480;
 
         /// <summary>
-        /// The most a contact's or a joint's spring may be, of the substeps' own rate. [sakin-adim] Half: a contact is the same spring in substeps of half a
-        /// millisecond and of one. At a quarter it was 480 Hz in the one and 250 in the other, and three boxes on each other sank by 26 µm as the substep changed.
-        /// The springs are solved implicitly, and stand at any rate.
+        /// The most a contact's or a joint's spring may be, of the substeps' own rate: a quarter. The stiffer it is, the more passes a stack takes to be
+        /// solved, and at half of it one of five blocks in substeps of a millisecond swayed for good at 0.1 mm/s. [sakin-adim] Half where substeps
+        /// grow as things quieten: a contact is then the same spring in half a millisecond and in one, where three boxes on each other sank by 26 µm as the substep changed.
         /// </summary>
-        private const double MostOfRate = 0.5;
+        private double MostOfRate => LongerWhileQuiet ? 0.5 : 0.25;
 
         public double ContactDampingRatio { get; set; } = 10;
 
@@ -1422,7 +1422,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             SpreadFaceFriction();   // [yuz-surtunme] Mechanics/PhysicsScene.FaceFriction.cs
             PreparePatches();   // [perf] each flat patch's system once for the substep (Mechanics/PhysicsScene.Patches.cs)
+            FindJointGroups();   // [dr-zincir-temas] what hangs together (Mechanics/PhysicsScene.ChainContacts.cs)
             PrepareStacks();   // [dr-kutle-orani] the contacts round a light body under a heavy one: one system (Mechanics/PhysicsScene.ContactStacks.cs)
+            ShareSprings();   // [levha-yuk] once it is known what hangs together (Mechanics/PhysicsScene.PairSprings.cs)
             BuildIslands();   // [islands] Mechanics/PhysicsScene.Islands.cs
             BuildFlexBlocks(h);   // [esnek-birlikte] a flexible body's springs and points together (Mechanics/PhysicsScene.FlexBlocks.cs)
             BuildJointChains(h);   // [d2-1] joints held together through their bodies: one system each (Mechanics/PhysicsScene.JointChains.cs)

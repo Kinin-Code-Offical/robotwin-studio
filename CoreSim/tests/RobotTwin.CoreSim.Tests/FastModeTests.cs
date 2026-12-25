@@ -38,7 +38,7 @@ namespace RobotTwin.CoreSim.Tests
             return null;
         }
 
-        private static (List<Vec3> Path, double Wall, double Simulated) Drive(bool fast, double seconds)
+        private static (List<Vec3> Path, double Wall, double Simulated) Drive(bool fast, double seconds, double aside = 0)
         {
             var options = new RunnerOptions { Firmware = true, Fast = fast };
             if (FirmwareDir() is { } d) options.FirmwareSearchPath.Add(d);
@@ -49,12 +49,17 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < (int)Math.Round(seconds / 0.1); i++)
             {
                 simulated += runner.Step(0.1);
+                if (i == 0 && aside != 0) runner.Mechanics!.Body.Position += new Vec3(aside, 0, 0);
                 path.Add(runner.Mechanics!.Body.Position);
             }
 
             return (path, watch.Elapsed.TotalSeconds, simulated);
         }
 
+        /// <summary>
+        /// Whether the robot sees a wall in one reading or in the next turns it 20 mm earlier or later, and a start moved by a tenth of a millimetre settles that as well as a mode does (of ten such
+        /// starts the two modes ended 5 to 50 mm apart, two accurate drives up to 27): the middle one of three starts tells.
+        /// </summary>
         [Fact]
         public void TheObstacleAvoiderKeepsItsPathInFastModeAndRunsFaster()
         {
@@ -64,9 +69,11 @@ namespace RobotTwin.CoreSim.Tests
             var accurate = Drive(false, 6);
             var fast = Drive(true, 6);
 
-            double length = 0, apart = 0;
+            double length = 0;
             for (int i = 1; i < accurate.Path.Count; i++) length += (accurate.Path[i] - accurate.Path[i - 1]).Length;
-            for (int i = 0; i < accurate.Path.Count; i++) apart = Math.Max(apart, (fast.Path[i] - accurate.Path[i]).Length);
+            double Apart(List<Vec3> a, List<Vec3> f) => a.Zip(f, (p, q) => (p - q).Length).Max();
+            var all = new[] { Apart(accurate.Path, fast.Path) }.Concat(new[] { 1e-3, -1e-3 }.AsParallel().Select(aside => Apart(Drive(false, 6, aside).Path, Drive(true, 6, aside).Path))).OrderBy(x => x).ToArray();
+            double apart = all[1];
             double rtfAccurate = accurate.Simulated / accurate.Wall, rtfFast = fast.Simulated / fast.Wall;
             // other tests run beside this one: a drive that shared its cores tells nothing of its mode, so both drive again and each keeps its best
             for (int again = 0; again < 3 && rtfFast <= 1.25 * rtfAccurate; again++)
@@ -76,11 +83,11 @@ namespace RobotTwin.CoreSim.Tests
                 rtfAccurate = Math.Max(rtfAccurate, a.Simulated / a.Wall);
             }
 
-            _out.WriteLine($"path {length:F2} m, farthest apart {apart * 1000:F0} mm ({apart / length:P1}); real-time ratio accurate {rtfAccurate:F2}, fast {rtfFast:F2} ({rtfFast / rtfAccurate:F1}x)");
+            _out.WriteLine($"path {length:F2} m, farthest apart {string.Join(", ", all.Select(x => $"{x * 1000:F0}"))} mm ({apart / length:P1} in the middle); real-time ratio accurate {rtfAccurate:F2}, fast {rtfFast:F2} ({rtfFast / rtfAccurate:F1}x)");
             _out.WriteLine($"end accurate {accurate.Path[^1]}, fast {fast.Path[^1]}");
 
             Assert.True(length > 0.6, $"the robot drove {length:F2} m");
-            Assert.True(apart < 0.05 * length, $"fast mode's path left the accurate one by {apart * 1000:F0} mm on {length:F2} m");
+            Assert.True(apart < 0.02 * length, $"fast mode's path left the accurate one by {apart * 1000:F0} mm on {length:F2} m");
             Assert.True(rtfFast > 1.25 * rtfAccurate, $"fast {rtfFast:F2}x real time, accurate {rtfAccurate:F2}x");
         }
 

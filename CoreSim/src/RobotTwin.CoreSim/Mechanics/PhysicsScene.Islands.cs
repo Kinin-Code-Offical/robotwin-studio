@@ -306,6 +306,25 @@ namespace RobotTwin.CoreSim.Mechanics
             return only;
         }
 
+        /// <summary>
+        /// [sikisan-parca] How many times as many passes an island may take in which a part without joints is built into another. Jammed between two, it is pushed by each with some
+        /// hundred times its weight, and what a pass leaves of that throws it about: 16 of 3000 such parts never came to rest, and 2 do that take these passes.
+        /// They end as soon as it has settled, so it costs no time. (Not one in the ground: a lump of sand a blade has just cut loose, in its trench by 0.3 mm, held the blade fast.)
+        /// </summary>
+        private const int JammedPasses = 4;
+
+        private bool Jammed(int k)
+        {
+            var (from, to, index) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            for (int t = from; t < to; t++)
+            {
+                ref readonly var c = ref _contacts[index == null ? t : index[t]];
+                if (c.Gentle && c.B >= 0 && !GivesNoMore(in c)) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>The velocity iterations of island <paramref name="k"/> (all: −1), after its warm start.</summary>
         private void IterateIsland(int k)
         {
@@ -315,7 +334,8 @@ namespace RobotTwin.CoreSim.Mechanics
             StartPasses(k);
             var only = OneChain(k);
             double last = 0;
-            for (int it = 0; it < Iterations; it++)
+            int most = Jammed(k) ? JammedPasses * Iterations : Iterations;
+            for (int it = 0; it < most; it++)
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)

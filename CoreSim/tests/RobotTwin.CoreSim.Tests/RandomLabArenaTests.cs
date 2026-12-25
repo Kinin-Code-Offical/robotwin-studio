@@ -151,8 +151,9 @@ namespace RobotTwin.CoreSim.Tests
                         double load = g.Sum(c => c.NormalForce), t = g.Aggregate(Vec3.Zero, (f, c) => f + c.Friction).Length;
                         double over = g.Key.B == null ? 0 : (t - s.PairOf(g.Key.A.MaterialIndex, g.Key.B.MaterialIndex).StaticFriction * load) / weight;
                         if (over > rub) (rub, rubber) = (over, $"{g.Key.A.Id}-{g.Key.B?.Id} at {i}");
-                        if (g.Key.A.Velocity.Length < 0.01 && load > squeeze * weight) (squeeze, wedged) = (load / weight, $"{g.Key.A.Id}-{g.Key.B?.Id} at {i}");
-                        double d = g.Max(c => c.Penetration);
+                        double d = g.Max(c => c.Penetration), lighter = 1 / (1 / g.Key.A.Mass + (g.Key.B == null || g.Key.B.IsStatic ? 0 : 1 / g.Key.B.Mass));
+                        double springs = weight + lighter * Math.Pow(2 * Math.PI * s.ContactHertz, 2) * d;   // [levha-yuk] two parts are one spring of their mass
+                        if (g.Key.A.Velocity.Length < 0.01 && load > squeeze * springs) (squeeze, wedged) = (load / springs, $"{g.Key.A.Id}-{g.Key.B?.Id} at {i} ({load / weight:G3} times the weight of all)");
                         if (d > most) (most, who) = (d, $"{g.Key.A.Id} ({g.Key.A.Shape?.Kind})-{g.Key.B?.Id} ({g.Key.B?.Shape?.Kind}) at {i}");
                     }
                 }
@@ -170,14 +171,14 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var g in gains.OrderByDescending(g => g.Gain).Take(5)) _out.WriteLine($"{kind} gain {g.Gain:P3} seed {g.Seed} by {g.At:F3} s");
             foreach (var g in deep.OrderByDescending(g => g.Depth).Take(5)) _out.WriteLine($"{kind} deep {g.Depth * 1000:F3} mm seed {g.Seed} {g.Who}");
             foreach (var g in past.OrderByDescending(g => g.Past).Take(3)) _out.WriteLine($"{kind} past {g.Past:E1} of the weight seed {g.Seed} {g.Who}");
-            foreach (var g in squeezed.OrderByDescending(g => g.Times).Take(3)) _out.WriteLine($"{kind} squeezed {g.Times:G3} times the weight of all, seed {g.Seed} {g.Who}");
+            foreach (var g in squeezed.OrderByDescending(g => g.Times).Take(3)) _out.WriteLine($"{kind} squeezed {g.Times:G3} times what springs would, seed {g.Seed} {g.Who}");
             foreach (var e in escaped.Take(10)) _out.WriteLine($"{kind} escaped {e}");
             Assert.Empty(escaped);
             // (two balls on a hinge thrown off a wall tumble at 226 rad/s, 0.2 rad a step)
             Assert.True(gains.Max(g => g.Gain) < (kind == "linked" ? 0.01 : 0.002), "energy from nowhere");
             Assert.True(past.Max(g => g.Past) < 1e-3, "friction past its load");
-            // [karisim-uzak] (what rests is held by about what it weighs, a wedged part by its contacts' springs: 27 times the weight of all at most here)
-            Assert.True(squeezed.Max(g => g.Times) < 40, "a part at rest squeezed by what nothing gives");
+            // [karisim-uzak] (what rests is held by about what it weighs, a wedged part by its contacts' springs, as far as it is in)
+            Assert.True(squeezed.Max(g => g.Times) < 8, "a part at rest squeezed by what nothing gives");
             // (a corner that comes down spinning goes over 1 mm in, in 3 plain pens of 500, 4 uneven ones and no linked one; the worst of 2000 uneven ones is the
             // 45th here, a box of 9 g that a ball of 4 kg drives into the ramp at 3 m/s: 3.6 mm for a step, and no energy gained)
             Assert.True(deep.Max(g => g.Depth) < (kind == "uneven" ? 4e-3 : 1.5e-3), "one body in another");
