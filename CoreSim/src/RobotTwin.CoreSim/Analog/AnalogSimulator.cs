@@ -456,6 +456,15 @@ namespace RobotTwin.CoreSim.Analog
                     continue;
                 }
                 stats.NewtonIterations += iterations;
+                if (!converged && h <= Options.MinStep * 1.0001)
+                {
+                    // [son-care] Nothing shorter to try. Over so short a step the stray capacitance of its wires holds every node
+                    // near where it was, so an iteration that ran off between two ways the transistors may stand has one left.
+                    p.HoldAll = true;
+                    converged = SolveStep(p, p.Time + h, h, trapezoidal, out iterations);
+                    p.HoldAll = false;
+                    stats.NewtonIterations += iterations;
+                }
 
                 bool forced = false;
                 if (!converged)
@@ -1056,6 +1065,83 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>[damga-taban] Every device stamps in every iteration and no step ends at its first solve: what the tests hold the quicker way against.</summary>
         internal bool Plain { get; set; }
 
+        private const int DampFrom = 14;
+        private const double JunctionWalk = 0.15;   // V: a few thermal voltages, each times the junction's ideality
+        private double[] _walked = Array.Empty<double>(), _aimed = Array.Empty<double>();   // each node's last move in a long iteration, and where to
+
+        /// <summary>
+        /// [newton-sonum] How much of a long iteration's move to take: half, then a fifth, for one that goes back and forth. But the
+        /// junction of a lamp whose wire just melted walks: its current is e times less a twentieth of a volt further down, so every
+        /// iteration moves by just that much, and sixty of them, shortened, did not bring it from 1.8 V to nought. A move as long as
+        /// the last one and the same way, no longer than a junction's, is such a walk; it is taken four times as long. (A transistor's
+        /// square law has walks too, of volts, and lengthened they never end.)
+        /// </summary>
+        private double Share(Part p, double[] solved, int iteration, bool never)
+        {
+            var u = p.Unknowns;
+            double along = 0.0, last = 0.0, longest = 0.0, all = 0.0, turned = 0.0;
+            for (int i = 0; i < p.NodeCount; i++)
+            {
+                double move = solved[i] - _xNew[u[i]], was = _walked[u[i]];
+                along += move * was;
+                last += was * was;
+                longest = Math.Max(longest, Math.Abs(move));
+                double aim = solved[i] - _aimed[u[i]];
+                all += move * move;
+                turned += aim * aim;
+                _walked[u[i]] = move;
+                _aimed[u[i]] = solved[i];
+            }
+
+            if (iteration < DampFrom)
+            {
+                p.Walked = 0;
+                return 1.0;
+            }
+
+            if (!never && last > 0.0 && longest < JunctionWalk && Math.Abs(along - last) < 0.1 * last)
+            {
+                p.Walked = iteration;
+                return 4.0;
+            }
+
+            if (turned < 0.01 * all) return 1.0;   // it is sent to where it was sent before: that is no going back and forth
+
+            int late = iteration - p.Walked;   // after a walk the iteration begins anew
+            return late < DampFrom ? 1.0 : late < 34 ? 0.5 : 0.2;
+        }
+
+        /// <summary>
+        /// [kacak-siga] What a loose group of wires has to its surroundings. A battery behind a blocked diode is held by a
+        /// picoampere, and what holds it together conducts as C/h: in a microsecond's step fifteen orders more, so its level came
+        /// out of round-off, the error control cut the step for it, and the shorter step made it worse until none was left. The
+        /// stray capacitance every wire has grows with C/h too and keeps the level. A group once found keeps it: had in the short
+        /// steps and not in the long ones, it put a coil's last nanoamperes at -5000 V in every other.
+        /// </summary>
+        private const double StrayFarad = 10e-12;
+
+        /// <summary>[kacak-siga] Gives the groups the matrix just solved hardly holds their stray capacitance; whether there was one.</summary>
+        private bool HoldLoose(Part p, double dt)
+        {
+            bool any = false;
+            foreach (int node in p.Mna.LooseIslands(p.NodeCount))
+            {
+                if (p.Strays.Contains(node)) continue;
+                p.Strays.Add(node);
+                HoldLevel(p, node, StrayFarad / dt);
+                any = true;
+            }
+
+            return any;
+        }
+
+        /// <summary>[kacak-siga] A capacitance to ground at a node, over a step: a conductance back to where the node was.</summary>
+        private void HoldLevel(Part p, int node, double g)
+        {
+            p.Mna.AddOwn(node, node, g);
+            p.Mna.AddOwnRhs(node, g * _x[p.Unknowns[node]]);
+        }
+
         /// <summary>Newton-Raphson on the part's unknowns of the iterate held in <c>_xNew</c>.</summary>
         private bool Newton(Part p, int maxIterations, out int iterations)
         {
@@ -1077,6 +1163,10 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 foreach (var (node, g) in p.Ties) mna.AddOwn(node, node, g);
+                if (p.HoldAll)
+                    for (int node = 0; node < nodes; node++) HoldLevel(p, node, StrayFarad / stamp.Dt);
+                else if (!stamp.IsDc)
+                    foreach (int node in p.Strays) HoldLevel(p, node, StrayFarad / stamp.Dt);
                 mna.AddDiagonal(nodes, stamp.Gmin);
                 if (_shunt > 0.0 && _shuntAnchor != null)
                 {
@@ -1108,6 +1198,9 @@ namespace RobotTwin.CoreSim.Analog
                     }
                 }
 
+                if (iterations == 1 && !stamp.IsDc && mna.LostDigits && HoldLoose(p, stamp.Dt) && !mna.Solve(scratch, out singular))
+                    throw new AnalogSimulationException(DescribeSingular(p, singular));
+
                 bool converged = !stamp.LimitingApplied;
                 bool nonlinear = p.HasNonlinear || stamp.IsDc;   // a converter's operating point is, its steps over time are not
                 bool first = iterations == 1 && converged && nonlinear && !stamp.IsDc && !Plain && _recording == null && LooksHeld(p, stamp, scratch);
@@ -1130,7 +1223,7 @@ namespace RobotTwin.CoreSim.Analog
                 // [newton-sonum] An iteration that has gone on this long goes back and forth between two guesses (a MOSFET
                 // conducting backwards beside its body diode: -3.2 V, 620 V, -3.2 V, ...): shorter steps end it. What is
                 // accepted is judged by the whole step, so the answer is the same.
-                double part = converged || iterations < 14 ? 1.0 : iterations < 34 ? 0.5 : 0.2;
+                double part = converged || iterations < DampFrom - 1 ? 1.0 : Share(p, scratch, iterations, stamp.LimitingApplied || stamp.IsDc);
                 if (part == 1.0) for (int i = 0; i < size; i++) _xNew[u[i]] = scratch[i];
                 else for (int i = 0; i < size; i++) _xNew[u[i]] += part * (scratch[i] - _xNew[u[i]]);
                 if (!nonlinear) return true;

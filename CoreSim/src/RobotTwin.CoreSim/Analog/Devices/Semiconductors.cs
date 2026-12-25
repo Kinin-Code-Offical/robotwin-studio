@@ -924,11 +924,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vgs = p * ctx.V(Gate, Source);
             double vds = p * ctx.V(Drain, Source);
 
-            bool limited = false;
-            double dvgs = vgs - _vgsIter;
-            if (Math.Abs(dvgs) > 1.5)
+            // [mosfet-ters] Its gate is held to the end that is the source just now, and the three voltages stay those of three
+            // points: cut each by itself, a transistor lying backwards with its gate on its drain (0 V between them) was taken
+            // for one 2.5 V above that end, 6 A flowed in one that was off, and the iteration ran off to a million volts.
+            bool backwards = _vdsIter < 0, limited = false;
+            double gate = backwards ? vgs - vds : vgs, gateWas = backwards ? _vgsIter - _vdsIter : _vgsIter;
+            if (Math.Abs(gate - gateWas) > 1.5)
             {
-                vgs = _vgsIter + Math.Sign(dvgs) * 1.5;
+                double held = gateWas + Math.Sign(gate - gateWas) * 1.5;
+                vds += backwards ? gate - held : held - gate;   // the other end stays where it is
+                if (!backwards) vgs = held;
                 limited = true;
             }
 
@@ -936,7 +941,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double maxDvds = Math.Max(4.0, Math.Abs(_vdsIter));
             if (Math.Abs(dvds) > maxDvds)
             {
-                vds = _vdsIter + Math.Sign(dvds) * maxDvds;
+                double held = _vdsIter + Math.Sign(dvds) * maxDvds;
+                if (backwards) vgs += held - vds;
+                vds = held;
                 limited = true;
             }
 

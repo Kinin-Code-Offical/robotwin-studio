@@ -55,6 +55,11 @@ namespace RobotTwin.CoreSim.Analog
             internal bool IslandsStale = true;
             internal readonly List<(int Node, double G)> Ties = new List<(int Node, double G)>();
 
+            // [kacak-siga] The groups of nodes the matrix was found to hardly hold: they keep their stray capacitance from then on.
+            internal readonly List<int> Strays = new List<int>();
+            internal bool HoldAll;   // [son-care] every node has one, in the step that would not be solved without
+            internal int Walked;   // [newton-sonum] the iteration that last went on just as the one before it
+
             internal double Time;
             internal double HNext, HPrev, HPrev2;
             internal double WorstLte;   // [d6-8] the last error estimate at its worst unknown (V; A or its own unit on a branch)

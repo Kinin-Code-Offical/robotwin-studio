@@ -31,6 +31,8 @@ namespace RobotTwin.CoreSim.Analog
             _edgePrev2 = new double[_size];
             _shortPrev = new double[_size];
             _shortPrev2 = new double[_size];
+            _walked = new double[_size];
+            _aimed = new double[_size];
         }
 
         /// <summary>The part's points before an edge that begins now, and the step it would have gone on at.</summary>

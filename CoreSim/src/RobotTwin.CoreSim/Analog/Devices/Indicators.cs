@@ -80,11 +80,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
     }
 
-    /// <summary>Ideal ammeter: a 0 V source that reports the current flowing in at + and out at -.</summary>
+    /// <summary>
+    /// Ammeter: a 0 V source that reports the current flowing in at + and out at -. The millionth of an ohm in it shows in no
+    /// reading; it says what flows through two of them side by side, and through one whose leads touch: with none the equations
+    /// had no answer and the whole circuit stopped.
+    /// </summary>
     public sealed class Ammeter : VoltageSource
     {
         public Ammeter(string id, int plus, int minus) : base(id, plus, minus, new DcWaveform(0.0))
         {
+            SeriesResistance = 1e-6;
         }
 
         public double Reading => -Current;

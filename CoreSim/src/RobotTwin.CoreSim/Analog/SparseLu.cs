@@ -26,6 +26,12 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Same absolute floor as the dense solver.</summary>
         private const double AbsolutePivot = 1e-30;
 
+        /// <summary>[kacak-siga] A pivot below this fraction of its original column has lost ten of its sixteen digits.</summary>
+        private const double WeakPivot = 1e-10;
+
+        /// <summary>[kacak-siga] Set by a factorisation that made such a pivot; cleared by who asks.</summary>
+        internal bool LostDigits { get; set; }
+
         /// <summary>A pivot below this fraction of its original column is cancellation noise: treat as singular.</summary>
         private const double NoisePivot = 1e-15;
 
@@ -626,6 +632,7 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 double pivotAbs = Math.Abs(pivot);
+                if (pivotAbs < WeakPivot * scale) LostDigits = true;
                 if (!(pivotAbs > AbsolutePivot) || double.IsInfinity(pivotAbs) || double.IsInfinity(colMax) ||
                     pivotAbs < RefactorThreshold * colMax || pivotAbs < NoisePivot * scale)
                 {

@@ -355,6 +355,91 @@ namespace RobotTwin.CoreSim.Analog
             return result;
         }
 
+        /// <summary>
+        /// [kacak-siga] The groups of nodes whose level the matrix hardly holds: shifted together, less than a hundred-billionth of
+        /// what joins them to one another flows out. Such a level is what is left when conductances eleven orders larger cancel, so
+        /// round-off decides it. Each group is told by the node that conducts most in it. Two nodes are joined
+        /// by what conducts both ways (a transistor's gate is not held by its channel), and a branch joins what it hangs between
+        /// by one over its own resistance: a coil in a short step by next to nothing.
+        /// </summary>
+        internal List<int> LooseIslands(int nodeCount)
+        {
+            const double weak = 1e-11;
+            int n = _size;
+            var parent = new int[nodeCount];
+            for (int i = 0; i < nodeCount; i++) parent[i] = i;
+
+            int Find(int x)
+            {
+                while (parent[x] != x) x = parent[x] = parent[parent[x]];
+                return x;
+            }
+
+            var scale = new double[n];   // a node's largest conductance; a branch's own
+            for (int b = nodeCount; b < n; b++)
+            {
+                int d = _diagSlot[b];
+                double own = d >= 0 ? Math.Abs(_vals[d]) : 0.0;
+                scale[b] = own > 0.0 ? 1.0 / own : double.PositiveInfinity;
+            }
+
+            for (int e = 0; e < _nnz; e++)
+            {
+                int r = _rows[e], c = _cols[e];
+                if (r >= nodeCount || _vals[e] == 0.0) continue;
+                double g = c < nodeCount ? Math.Abs(_vals[e]) : double.IsInfinity(scale[c]) ? 0.0 : scale[c];
+                if (g > scale[r]) scale[r] = g;
+            }
+
+            var first = new int[n];     // the node each branch was met at
+            var sum = new double[n];    // what a branch reads of the nodes: not nought when it hangs on ground
+            for (int b = nodeCount; b < n; b++) first[b] = -1;
+            for (int e = 0; e < _nnz; e++)
+            {
+                int r = _rows[e], c = _cols[e];
+                double v = _vals[e];
+                if (v == 0.0 || r == c || c >= nodeCount) continue;
+                if (r < nodeCount)
+                {
+                    double least = weak * Math.Max(scale[r], scale[c]);
+                    if (Math.Abs(v) > least && Slot(c, r) is var back && back >= 0 && Math.Abs(_vals[back]) > least) parent[Find(r)] = Find(c);
+                    continue;
+                }
+
+                sum[r] += v;
+                if (!(scale[r] > weak * scale[c])) continue;
+                if (first[r] < 0) first[r] = c;
+                else parent[Find(c)] = Find(first[r]);
+            }
+
+            var holds = new double[nodeCount];   // what flows out of a group shifted by a volt
+            for (int e = 0; e < _nnz; e++)
+            {
+                int r = _rows[e], c = _cols[e];
+                double v = _vals[e];
+                if (v == 0.0 || c >= nodeCount) continue;
+                if (r < nodeCount)
+                {
+                    int root = Find(r);
+                    if (root == Find(c)) holds[root] += v;
+                }
+                else if (Math.Abs(sum[r]) > 1e-9 || first[r] >= 0 && Find(first[r]) != Find(c)) holds[Find(c)] += scale[r];
+            }
+
+            var most = new int[nodeCount];
+            for (int r = 0; r < nodeCount; r++) most[r] = -1;
+            for (int r = 0; r < nodeCount; r++)
+            {
+                int root = Find(r);
+                if (most[root] < 0 || scale[r] > scale[most[root]]) most[root] = r;
+            }
+
+            var result = new List<int>();
+            for (int r = 0; r < nodeCount; r++)
+                if (most[r] >= 0 && Math.Abs(holds[r]) <= weak * scale[most[r]]) result.Add(most[r]);
+            return result;
+        }
+
         private int NewSlot(int row, int col)
         {
             if (row >= _size || col >= _size) throw new IndexOutOfRangeException();
@@ -387,6 +472,7 @@ namespace RobotTwin.CoreSim.Analog
             if (n == 0) return true;
             if (UseDenseSolver) return SolveDense(x, out singularIndex);
 
+            _sparse.LostDigits = false;
             bool factored = false;
             if (!_patternChanged && _sparse.IsAnalyzed) factored = _sparse.Refactor(_vals);
             if (!factored)
@@ -404,6 +490,9 @@ namespace RobotTwin.CoreSim.Analog
             if (n > DenseFallbackLimit) return false;   // [bigscene] too big to hold dense: singular, unknown not named
             return SolveDense(x, out singularIndex);
         }
+
+        /// <summary>[kacak-siga] Whether the last solve lost most of a number's digits in some unknown: a level that hangs on next to nothing.</summary>
+        internal bool LostDigits => _sparse.LostDigits;
 
         /// <summary>[bigscene] The dense LU takes n² doubles: 128 MB at this size, so not beyond.</summary>
         private const int DenseFallbackLimit = 4096;
