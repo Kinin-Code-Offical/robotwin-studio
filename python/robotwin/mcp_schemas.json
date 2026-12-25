@@ -483,6 +483,37 @@
    "type": "object"
   }
  },
+ "assembly.add": {
+  "help": "{path, form: auto|with_pcb|loose_parts = auto, dry_run=false} → {changed, added, updated, removed, renamed: [{from, to}], left: [{ref, on_pcb}], cables_added, cables_removed, board_updated, vehicle (put on a chassis by this call), notes[], projects: [{id, title, own, form, with_pcb, path?, found}], objects, joints, cables} — brings another .rwproj into the draft's assembly, beside what is there",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "default": false,
+     "description": "dry_run=false",
+     "type": "boolean"
+    },
+    "form": {
+     "default": "auto",
+     "description": "form: auto",
+     "enum": [
+      "auto",
+      "with_pcb",
+      "loose_parts"
+     ],
+     "type": "string"
+    },
+    "path": {
+     "description": "path",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "assembly.bolt": {
   "help": "{torque_nm?, grip_mm=6, part_material=steel, thread_friction=0.12, head_friction=0.12, face_friction=0.2, delta_t=0} → {preload_n, screw_limit_n, bearing_limit_n, torque_at_limit_nm, screw_stiffness_n_um, part_stiffness_n_um, joint_constant, thermal_change_n, separating_n, slip_n} — an M3 8.8 screw and nut: preload from the torque (VDI 2230), held under the screw's and the part's limits, the joint's stiffnesses (Shigley's frusta), the preload's change with ΔT, the pull that opens it and the shear it slips at",
   "params": {
@@ -606,10 +637,31 @@
   }
  },
  "assembly.open": {
-  "help": "→ describe — opens the draft's assembly (an empty one when it has none) as the session's world; world.edit builds it",
+  "help": "→ describe — opens the draft's assembly (an empty one when it has none: assembly.sync puts it together from the circuit first) as the session's world; world.edit builds it",
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "assembly.remove": {
+  "help": "{project: string (id or title, as assembly.sync lists them), dry_run=false} → {changed, added, updated, removed, renamed: [{from, to}], left: [{ref, on_pcb}], cables_added, cables_removed, board_updated, vehicle (put on a chassis by this call), notes[], projects: [{id, title, own, form, with_pcb, path?, found}], objects, joints, cables} — takes a project out of the draft's assembly: its boards, parts and cables",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "default": false,
+     "description": "dry_run=false",
+     "type": "boolean"
+    },
+    "project": {
+     "description": "project: string (id or title, as assembly.sync lists them)",
+     "type": "string"
+    }
+   },
+   "required": [
+    "project"
+   ],
    "type": "object"
   }
  },
@@ -618,6 +670,29 @@
   "params": {
    "additionalProperties": false,
    "properties": {},
+   "type": "object"
+  }
+ },
+ "assembly.sync": {
+  "help": "{form?: auto|with_pcb|loose_parts, dry_run=false} → {changed, added, updated, removed, renamed: [{from, to}], left: [{ref, on_pcb}], cables_added, cables_removed, board_updated, vehicle (put on a chassis by this call), notes[], projects: [{id, title, own, form, with_pcb, path?, found}], objects, joints, cables} — brings the draft's assembly up to date with its projects, or puts it together when it has none: every part of the circuit in its place, the PCB as one board, cables along the nets; what was moved or joined by hand stays",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "dry_run": {
+     "default": false,
+     "description": "dry_run=false",
+     "type": "boolean"
+    },
+    "form": {
+     "description": "form?: auto",
+     "enum": [
+      "auto",
+      "with_pcb",
+      "loose_parts"
+     ],
+     "type": "string"
+    }
+   },
    "type": "object"
   }
  },
@@ -985,7 +1060,7 @@
   }
  },
  "circuit.open": {
-  "help": "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}",
+  "help": "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit or vehicle when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}",
   "params": {
    "additionalProperties": false,
    "properties": {

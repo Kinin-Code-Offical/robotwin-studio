@@ -34,7 +34,7 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.open", "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}", p =>
+            Add("circuit.open", "{path?} → draft — opens a .rwproj or a KiCad schematic (.kicad_sch, with its sub-sheets), or the loaded circuit or vehicle when no path is given, as the draft; from KiCad also kicad: {mapped, generic[], left_out[], not_fitted[], warnings[]}", p =>
             {
                 ProjectPackage pkg;
                 if (J.Str(p, "path") is { } path)
@@ -48,9 +48,13 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     pkg = CopyOf((cr.Package ?? new ProjectPackage()).WithSchematic(cr.Schematic));
                 }
+                else if (Runner is VehicleRunner vr)
+                {
+                    pkg = CopyOf((vr.Package ?? new ProjectPackage()).WithSchematic(vr.Schematic));   // [montaj-kur-api] a vehicle is a circuit on a chassis
+                }
                 else
                 {
-                    throw ApiException.BadParam("path", "a .rwproj to open, or a circuit loaded (circuit.run, or world.load of a project)");
+                    throw ApiException.BadParam("path", "a .rwproj to open, or a circuit or a vehicle loaded (circuit.run, or world.load of a project)");
                 }
 
                 pkg.Schematic.EnsurePartUids();

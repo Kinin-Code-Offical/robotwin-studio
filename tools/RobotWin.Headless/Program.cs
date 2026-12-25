@@ -124,6 +124,7 @@ The API reads and writes files only inside --workdir (default: the current folde
             if (Arg("--experiment") is { } specPath) return Experiment(specPath, Arg("--world"), Arg("--out"), Arg("--arduino-cli"));
 
             var host = new ApiHostOptions { Backend = "headless", Token = Arg("--token") };
+            RobotTwin.CoreSim.Sandbox.ProjectAssembly.Words = RobotTwin.CoreSim.Sandbox.ProjectAssembly.English;   // [montaj-kur-api] an assembly's part names, as the rest of its answers
             host.FirmwareSearchPath.Add(Path.Combine(AppContext.BaseDirectory, "Firmware"));
             if (Arg("--firmware-dir") is { } fwDir) host.FirmwareSearchPath.Insert(0, Path.GetFullPath(fwDir));
             host.Scripts = Flag("--scripts");   // [davranis-api] the worlds' C# scripts, in a process of their own
