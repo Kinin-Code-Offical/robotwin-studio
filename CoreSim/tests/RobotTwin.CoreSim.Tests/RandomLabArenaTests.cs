@@ -121,6 +121,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("uneven")]
         [InlineData("linked")]
         [InlineData("linked", 315)]
+        [InlineData("linked", 2273)]   // [birakilan-surtunme] a ball thrown off two floors at one height by what it no longer rubbed with: 2.2 %
         [InlineData("plain", 457)]   // [sikisan-yigin] a glass rod wedged the same way, by 1.4 MN
         public void WhatIsThrownIntoThePenStaysInItAndGainsNothing(string kind, int only = -1)
         {

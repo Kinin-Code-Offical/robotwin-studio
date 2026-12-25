@@ -319,18 +319,28 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private double[] _squeezed = new double[64];   // an island's velocities and impulses as its blows have stopped it, before it is thrown back
-        private double[] _squeezedSpeed = new double[16];   // by its contacts: how fast they part then
+        private double[] _squeezedSpeed = new double[16];   // by its contacts: how fast they part then, with what push; how fast they slip along both ways, and what rubs against it
+
+        private const int OfSqueezed = 6;
+        private double _rubbedIn;   // what their friction gave as they were stopped (J)
 
         private void NoteSqueezed(int k, int size)
         {
             Grow(ref _squeezed, size);
             Array.Copy(_at, _squeezed, size);
             var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
-            Grow(ref _squeezedSpeed, 2 * (ct - cf));
+            Grow(ref _squeezedSpeed, OfSqueezed * (ct - cf));
+            _rubbedIn = 0;
             for (int t = cf; t < ct; t++)
             {
                 ref var c = ref _contacts[ci == null ? t : ci[t]];
-                (_squeezedSpeed[2 * (t - cf)], _squeezedSpeed[2 * (t - cf) + 1]) = (RelativeVelocity(c).Dot(c.N), c.Pn);
+                var v = RelativeVelocity(c);
+                var at = _squeezedSpeed.AsSpan(OfSqueezed * (t - cf), OfSqueezed);
+                (at[0], at[1], at[2], at[3], at[4], at[5]) = (v.Dot(c.N), c.Pn, v.Dot(c.T1), v.Dot(c.T2), c.Pt1, c.Pt2);
+                ref var sa = ref _state[c.SA];
+                var slip = v + sa.V0 + sa.W0.Cross(c.RA);
+                if (c.B >= 0) slip -= _state[c.SB].V0 + _state[c.SB].W0.Cross(c.RB);
+                _rubbedIn += 0.5 * (c.Pt1 * slip.Dot(c.T1) + c.Pt2 * slip.Dot(c.T2));
             }
         }
 
@@ -339,6 +349,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// gives back e² of it where nothing changes meanwhile. Where something does it may be anything: a part leaving its hinge's stop at 130 rad/s struck the floor with a corner, that turned the
         /// hinge against its stop, and thrown back against both of the parts the corner gave 0.69 J where it had taken 0.48. There the speed it met at says nothing, and it gives back e² of what it
         /// took (W. J. Stronge, Proc. R. Soc. Lond. A 431, 169, 1990): as far on the way from where the blow had stopped it as that is. Every bound that holds at both ends holds on the way.
+        /// [birakilan-surtunme] What a point no longer rubs with, thrown off by another, counts with it. A ball on a slide's rod met two floors at one height and rubbed forward on the one, backward on
+        /// the other; the harder threw it off, the other's rub was taken back, and what was left drove it on with 0.3 J where the blow had taken 0.75 J.
         /// </summary>
         private void ReturnNoMore(int k, int size)
         {
@@ -359,13 +371,16 @@ namespace RobotTwin.CoreSim.Mechanics
             // what it gives past what it took; by restitution: past what it is to give of that
             double Over(double far, bool byRestitution)
             {
-                double took = 0, gives = 0, pushed = 0, asks = 0;
+                double took = 0, gives = 0, pushed = 0, asks = 0, rubs = Math.Max(0, _rubbedIn);
                 for (int t = cf; t < ct; t++)
                 {
                     ref var c = ref _contacts[ci == null ? t : ci[t]];
+                    var was = _squeezedSpeed.AsSpan(OfSqueezed * (t - cf), OfSqueezed);
+                    var v = RelativeVelocity(c);
+                    rubs += far * ((c.Pt1 - was[4]) * (was[2] + 0.5 * far * (v.Dot(c.T1) - was[2])) + (c.Pt2 - was[5]) * (was[3] + 0.5 * far * (v.Dot(c.T2) - was[3])));
                     if (!Bounces(in c)) continue;
-                    double from = _squeezedSpeed[2 * (t - cf)], had = _squeezedSpeed[2 * (t - cf) + 1];
-                    double to = from + far * (RelativeVelocity(c).Dot(c.N) - from), more = far * (c.Pn - had);
+                    double from = was[0], had = was[1];
+                    double to = from + far * (v.Dot(c.N) - from), more = far * (c.Pn - had);
                     double closing = 0.5 * Math.Min(from, 0), parting = 0.5 * Math.Max(from, 0);
                     if (from * to >= 0) (closing, parting) = (closing + 0.5 * Math.Min(to, 0), parting + 0.5 * Math.Max(to, 0));
                     else
@@ -383,7 +398,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     asks += given / (c.E * c.E);
                 }
 
-                return (byRestitution && pushed > 0 ? gives * asks / pushed : gives) - ReturnSlack * took;
+                return Math.Max(byRestitution && pushed > 0 ? gives * asks / pushed : gives, gives + rubs) - ReturnSlack * took;
             }
         }
 
