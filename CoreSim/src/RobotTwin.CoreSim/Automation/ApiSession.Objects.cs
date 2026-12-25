@@ -16,7 +16,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>What an edit gives of an object's own make, on top of its name, place and parameters.</summary>
         private static void Make(WorldDocument doc, WorldObject o, JsonObject op)
         {
-            if (J.Vec(op, "size", 100) is { } size)
+            if (WorldBuilding.PropOf(o) != null && J.Vec(op, "size", 100) is { } piece)   // [arazi-api] a ready course piece is built again in its new size, as in the inspector
+            {
+                if (!(piece.X >= 0.005 && piece.Y >= 0.005 && piece.Z >= 0.002)) throw ApiException.BadParam("size", "[length, width, height] in m, 5 × 5 × 2 mm at least");
+                WorldBuilding.ResizeProp(o, piece);
+            }
+            else if (J.Vec(op, "size", 100) is { } size)
             {
                 if (o.Kind != WorldObjectKind.Body || o.Mesh != null)
                     throw ApiException.BadParam("size", o.Name + (o.Kind == WorldObjectKind.Model || o.Mesh != null ? " has the size of its model" : " is a part: its size is its own"));

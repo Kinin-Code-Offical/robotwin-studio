@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
             if (world?.Physics != null && (outputs.Contains("pose6d") || outputs.Contains("grasp") || outputs.Contains("physics")))
                 foreach (var o in world.World.Objects)
                 {
-                    if (!Observations.TryGetBody(world.Physics, o.Id, out var s)) continue;
+                    if (!world.TryGetBody(o.Id, out var s)) continue;
                     var entry = new JsonObject { ["object"] = o.Id, ["name"] = o.Name, ["position"] = J.V(s.Position), ["quaternion_wxyz"] = Wxyz(s.Orientation) };
                     var body = world.Physics.Scene.FindBody(o.Id);
                     if (body != null) entry["shape"] = ShapeIn(body, s.Position, s.Orientation);
@@ -193,7 +193,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (objectOf.TryGetValue(kv.Key, out var objectId))
                     {
                         annotation["object"] = objectId;
-                        if (outputs.Contains("pose6d") && world?.Physics != null && Observations.TryGetBody(world.Physics, objectId, out var s)) annotation["pose"] = Pose6d(cam, s.Position, s.Orientation);
+                        if (outputs.Contains("pose6d") && world != null && world.TryGetBody(objectId, out var s)) annotation["pose"] = Pose6d(cam, s.Position, s.Orientation);
                         if (graspsOf.TryGetValue(objectId, out var grasps))
                             annotation["grasps"] = new JsonArray(grasps.Select(g => (JsonNode)new JsonObject
                             {

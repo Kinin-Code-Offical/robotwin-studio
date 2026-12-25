@@ -53,6 +53,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | KiCad, SPICE ya da Fritzing kütüphanesinin parçalarını, üreticinin SPICE modelini almak | `parts.import` | `api_call` |
 | İçinde ne olduğunu görmek | `world.describe`, `object.list`, `machine.list` | `world_describe` |
 | Parçaları yüzleri ve eksenleriyle birleştirmek, neyin hâlâ oynadığını görmek | `world.edit` (`mate`, `mate_joint`), `world.mates` | `world_edit`, `world_mates` |
+| Zemini sermek, biçimlendirip boyamak, üstüne parkur parçaları koymak | `world.edit` (`terrain`, `ground`, `add_prop`), `terrain.describe`, `terrain.sample` | `world_edit`, `world_terrain`, `world_terrain_at` |
 | Aşınan parçaların ömürlerinden ne kadarını kullandığı: rulmanların L10'u | `world.life` | `world_life` |
 | Bir geçmenin sınırları, bir ölçü zincirinin boşluğu (en kötü durum, RSS, Monte Carlo, ısıl genleşme), bir vidanın ön yükü, bir temasın ısı iletkenliği | `assembly.fit`, `assembly.tolerance`, `assembly.bolt`, `assembly.contact` | `assembly_fit`, `assembly_tolerance`, `assembly_bolt`, `assembly_contact` |
 | Tek çağrıda etki edip gözlemek | `actions` ve `observe` ile `sim.step` | `sim_step` |

@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Automation
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
             "belt_stiffness", "gap", "layout", "mate", "part_a", "part_b", "press_fit", "radial", "value2",   // [montaj-api] world.edit couple, mate, explode
             "altitude_m", "ambient_ir", "ambient_lux", "exposure_ev100", "finish", "gloss", "latitude", "longitude", "magnetic_declination_deg", "magnetic_dip_deg", "magnetic_ut",   // [cevre-api] a world's environment
+            "amount", "cell", "east", "flatten", "hardness", "north", "prop", "repose_deg", "south", "tool", "west",   // [arazi-api] world.edit terrain, add_prop
             "reflectance", "room_light", "sky", "sun_azimuth_deg", "sun_elevation_deg", "sun_lux", "tapes", "wear",
             "elevation_max", "elevation_min",   // [robot-algilayici] a lidar's planes
             "args", "fixed_base", "packages", "self_collide",   // [api-urdf] world.edit add_urdf

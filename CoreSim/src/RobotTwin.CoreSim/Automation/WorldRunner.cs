@@ -755,7 +755,12 @@ namespace RobotTwin.CoreSim.Automation
         public override bool TryGetBody(string objectId, out BodyState state)
         {
             state = default;
-            return Physics != null && Observations.TryGetBody(Physics, objectId, out state);   // [ai-gorev-kalan] shared with the app
+            if (Physics == null) return false;
+            if (Observations.TryGetBody(Physics, objectId, out state)) return true;   // [ai-gorev-kalan] shared with the app
+            // [arazi-api] a fixed course piece (a wall, stairs, a tree) collides as its convex pieces, with no body under its own name: it stands where it was put
+            if (!(World.Find(objectId) is { IsStatic: true } o) || !WorldBuilding.IsProp(o)) return false;
+            state = new BodyState(new Vec3(o.Pose.X, o.Pose.Y, o.Pose.Z), o.Pose.Orientation, Vec3.Zero, Vec3.Zero);
+            return true;
         }
 
         /// <summary>Bodies rigidly or jointly connected to an object's body (its assembly).</summary>
@@ -2273,6 +2278,7 @@ namespace RobotTwin.CoreSim.Automation
             };
             WorldSurroundings.Describe(World, (JsonObject)described["environment"]!);   // [cevre-api] the light, the place, the floor's look, the tapes
             if (World.Mates is { Count: > 0 } mates) described["mates"] = new JsonArray(mates.Select(m => (JsonNode)ApiSession.DescribeMate(m)).ToArray());   // [montaj-api]
+            if (World.Terrain is { } ground) described["terrain"] = TerrainEditing.Describe(ground);   // [arazi-api]
             if (World.Explode is { Count: > 0 } apart) described["explode"] = new JsonArray(apart.Select(s => (JsonNode)ApiSession.DescribeStep(s)).ToArray());
             return described;
         }

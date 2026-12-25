@@ -2,17 +2,37 @@ using System;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [e-toprak] The run's soil through the API (Mechanics/Landscape/TerrainRun.cs): what it is at a point (its layer, moisture,
     /// how deep it is pressed, how much the ground moved, its Bekker set and what it bears) and wetting a patch of it.
+    /// [arazi-api] The ground itself: its size and layers, its heights, and where it lies at given points.
     /// </summary>
     public sealed partial class ApiSession
     {
         private void AddSoilMethods()
         {
+            Add("terrain.describe", "{heights?=false} → {width, depth, cell, columns, rows, center [x, y], min, max, layers[{id, share}], heights?} | null without terrain — the world's ground as it is now; heights: rows from −Y to +Y, each from −X to +X, as world.edit's terrain 'create' takes them", p =>
+            {
+                if (WorldOnly("terrain.describe").World.Terrain is not { } map) return null;
+                var r = TerrainEditing.Describe(map);
+                if (!J.Bool(p, "heights", false)) return r;
+                if (map.VertexCount > 1_000_000) throw new ApiException(ApiException.InvalidParams, "'heights': " + map.Columns + " × " + map.Rows + " points are more than one answer holds (1000000): resample the terrain to a larger cell, or ask terrain.sample", null, "heights");
+                r["heights"] = TerrainEditing.HeightsOf(map);
+                return r;
+            });
+            Add("terrain.sample", "{points: [[x, y], …]} → [{z, normal [x, y, z], slope_deg, layer}] — the ground at each point, as it is now (0 and level without terrain)", p =>
+            {
+                var w = WorldOnly("terrain.sample");
+                return new JsonArray(TerrainEditing.Places(p!, 1).Select(q => (JsonNode)new JsonObject
+                {
+                    ["z"] = J.N(WorldBuilding.GroundZ(w.World, q.X, q.Y)), ["normal"] = J.V(WorldBuilding.GroundNormal(w.World, q.X, q.Y)),
+                    ["slope_deg"] = J.N(w.World.Terrain?.SlopeDegrees(q.X, q.Y) ?? 0), ["layer"] = w.World.Terrain?.LayerAt(q.X, q.Y).Id
+                }).ToArray());
+            });
             Add("terrain.soil", "{x, y} → {layer, loose, moisture, saturation, pressed_m, height_change_m, repose_deg, bearing_kpa, bekker{n, kc, kphi, cohesion_pa, friction_deg}, dug_m3, poured_m3, clumps} — the soil at a point as the run left it", p =>
             {
                 var w = WorldOnly("terrain.soil");
@@ -36,8 +56,8 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 if (layer.SoilAt(theta) is { } soil)
                 {
-                    // what a centimetre-wide footing on its surface bears
-                    r["bearing_kpa"] = J.N(soil.Bearing(0.01, layer.BulkDensity * 9.81) / 1000);
+                    // what a centimetre-wide footing on its surface bears, the soil as heavy as this world makes it (as the run digs: PhysicsScene.Soil)
+                    r["bearing_kpa"] = J.N(soil.Bearing(0.01, layer.BulkDensity * Math.Max(0.1, w.Gravity.Length)) / 1000);
                     r["bekker"] = new JsonObject
                     {
                         ["n"] = J.N(soil.N), ["kc"] = J.N(soil.Kc), ["kphi"] = J.N(soil.Kphi),

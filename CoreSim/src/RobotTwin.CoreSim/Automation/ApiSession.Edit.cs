@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -163,6 +163,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             SettleMates(doc, ops);   // [montaj-api]
+            SayBuried(Design(w), doc, ops);   // [arazi-api]
             SayPanelProblems(doc, ops);   // [panel-api]
             var before = Design(w);
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
@@ -171,6 +172,15 @@ namespace RobotTwin.CoreSim.Automation
             var result = new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
             if (_warnings is { Count: > 0 } said) result["warnings"] = J.Strs(said);   // [api-parametre] parameters no body reads, kept
             return result;
+        }
+
+        /// <summary>[arazi-api] Ground raised over what stands on it: a start inside the ground throws it out, so the edit says which.</summary>
+        private static void SayBuried(WorldDocument before, WorldDocument after, JsonArray ops)
+        {
+            if (after.Terrain == null || !ops.Any(x => J.Str(x as JsonObject, "op") == "terrain")) return;
+            bool Under(WorldDocument doc, WorldObject o) => o.Pose.Z < WorldBuilding.GroundZ(doc, o.Pose.X, o.Pose.Y) - 0.001;
+            var buried = after.Objects.Where(o => o.Kind != WorldObjectKind.Empty && Under(after, o) && !(before.Find(o.Id) is { } was && Under(before, was))).Select(o => o.Name).ToList();
+            if (buried.Count > 0) Warn("terrain: the ground now stands above the foot of " + string.Join(", ", buried.Take(20)) + (buried.Count > 20 ? " …" : string.Empty) + " (op 'ground' puts an object on it)");
         }
 
         /// <summary>
@@ -228,7 +238,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)
         {
             string kind = J.ReqStr(op, "op");
-            if (kind != "environment" && EditFields.TryGetValue(kind, out var fields)) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
+            if (EditFields.TryGetValue(kind, out var fields) && fields.Length > 0) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
             switch (kind)
             {
                 case "add_part":
@@ -237,6 +247,27 @@ namespace RobotTwin.CoreSim.Automation
                     if (_host.Library.FindPreset(part) == null && _host.Library.Find(part) == null)
                         throw ApiException.UnknownPart(part, _host.Library.Presets.Select(x => x.Id).Concat(_host.Library.Parts.Select(x => x.Id)));
                     var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
+                    Common(doc, o, op);
+                    return o.Id;
+                }
+
+                case "terrain":
+                    // [arazi-api] the ground laid, shaped and painted, as the World page's terrain tools do it
+                    TerrainEditing.Apply(doc, op, Warn);
+                    return "terrain";
+
+                case "ground":
+                {
+                    var o = Find(doc, op);
+                    WorldBuilding.PlaceOnGround(doc, o, J.Bool(op, "align", false));
+                    return o.Id;
+                }
+
+                case "add_prop":
+                {
+                    string prop = J.ReqStr(op, "prop");
+                    if (TerrainProps.Find(prop) == null) throw ApiException.UnknownName("prop", prop, TerrainProps.All.Select(x => x.Id), "prop", "invalid_param");
+                    var o = WorldBuilding.AddProp(doc, prop, J.ReqNum(op, "x", -1e4, 1e4), J.ReqNum(op, "y", -1e4, 1e4), J.Num(op, "yaw_deg", -36000, 36000) ?? 0, J.Bool(op, "align", false));
                     Common(doc, o, op);
                     return o.Id;
                 }
@@ -822,6 +853,9 @@ namespace RobotTwin.CoreSim.Automation
             ["mate_joint"] = new[] { "op", "id", "name" },
             ["explode"] = new[] { "op", "steps", "layout", "axis", "gap", "objects", "remove" },
             ["environment"] = Array.Empty<string>(),   // [cevre-api] its fields are the world's own settings (SetEnvironment)
+            ["terrain"] = Array.Empty<string>(),   // [arazi-api] each of its tools has its own (TerrainEditing)
+            ["ground"] = new[] { "op", "id", "align" },
+            ["add_prop"] = new[] { "op", "prop", "x", "y", "yaw_deg", "align", "size", "name", "fixed", "mass_g", "color", "layer" },
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
             ["add_urdf"] = new[] { "op", "path", "position", "rpy_deg", "fixed_base", "self_collide", "args", "packages" },   // [api-urdf]
             ["refresh_robot"] = new[] { "op", "robot" },
