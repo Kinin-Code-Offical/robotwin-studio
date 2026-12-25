@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 using Xunit.Abstractions;
@@ -54,6 +55,48 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 0.01, $"{worst * 100:F2} % off Stefan's law");
             Assert.True(tilt < 1e-6, "it settles level");
             Assert.InRange(heat, 0.98 * lost, 1.02 * lost);
+        }
+
+        /// <summary>
+        /// [emen-film] The liquid is told of the film's push where the film gives it, over the face, not at the corner that keeps its number: what holds the disc in the liquid's
+        /// eyes pushes and turns it as it goes in the scene, level and set down tilted.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(0.3)]
+        public void TheLiquidIsToldOfTheFilmWhereItHolds(double tiltDegrees)
+        {
+            const double R = 0.02, Thick = 0.005, H = 1e-3;
+            double lean = tiltDegrees * Math.PI / 180;
+            var s = new PhysicsScene { AirDensity = 0, MaxSubstep = H, Wetting = (_, _, _, _) => (1.0e-3, 1.0) };
+            var disc = s.AddBody(SceneBody.Cylinder("disc", R, Thick, 7850 * Math.PI * R * R * Thick, new Vec3(0, 0, Thick / 2 + 0.15e-3 + R * Math.Sin(lean)), "steel"));
+            disc.Orientation = Quat.FromAxisAngle(Vec3.UnitY, lean);
+            double weight = disc.Mass * 9.81, apart = 0, corner = 0, most = 0;
+            Vec3 Turns() => disc.InverseInertiaWorld().Inverse() * disc.AngularVelocity;
+            for (int i = 1; i <= 300; i++)
+            {
+                Vec3 went = disc.Velocity, turned = Turns();
+                s.Step(H);
+                var holds = new List<LiquidBody.Support>();
+                s.HoldingUp(new Dictionary<SceneBody, int> { [disc] = 0 }, holds);
+                Vec3 push = Vec3.Zero, atCorner = Vec3.Zero, twist = Vec3.Zero;
+                foreach (var c in holds)
+                {
+                    double side = c.A == 0 ? 1 : -1;
+                    push += c.Force * side;
+                    atCorner += (c.At - disc.Position).Cross(c.Force) * side;
+                    twist += c.Twist * side;
+                }
+
+                Vec3 due = (disc.Velocity - went) * (disc.Mass / H) + Vec3.UnitZ * weight, dueTurn = (Turns() - turned) / H;   // (nothing else but its weight acts on it)
+                apart = Math.Max(apart, (push - due).Length / weight + (atCorner + twist - dueTurn).Length / (weight * R));
+                corner = Math.Max(corner, (atCorner - dueTurn).Length / (weight * R));
+                most = Math.Max(most, push.Length / weight);
+            }
+
+            _out.WriteLine($"{tiltDegrees}°: held with up to {most:F2} of its weight; {apart:E1} from how it goes (taken at the corner {corner:F2} of its weight on its radius)");
+            Assert.True(most > 0.9 && corner > 0.5, "there is a film to tell of");
+            Assert.True(apart < 1e-2, $"{apart} of its weight on its radius off");
         }
 
         [Fact]

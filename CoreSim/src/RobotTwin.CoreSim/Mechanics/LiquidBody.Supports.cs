@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int A, B;
             public Vec3 At, Normal, Across, Along, Speed, Force;   // Speed: of what holds it, where it does not give way; Force: on A in the last step (N)
             public double Mu, Pn, P1, P2, Gap;   // Gap: how far they are from meeting
+            public Vec3 Twist;   // about At, of the film its face stands on (N·m)
         }
 
         private readonly List<Support> _supports = new List<Support>();
@@ -38,14 +39,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var other = Math.Abs(c.Normal.X) < 0.6 ? Vec3.UnitX : Vec3.UnitY;
                 c.Across = c.Normal.Cross(other).Normalized();
                 c.Along = c.Normal.Cross(c.Across);
-                if (c.A >= 0) Held(_movers[c.A], c.Force, c.At);
-                if (c.B >= 0) Held(_movers[c.B], c.Force * -1, c.At);
+                if (c.A >= 0) Held(_movers[c.A], c.Force, c.At, c.Twist);
+                if (c.B >= 0) Held(_movers[c.B], c.Force * -1, c.At, c.Twist * -1);
             }
 
-            static void Held(Mover m, Vec3 force, Vec3 at)
+            static void Held(Mover m, Vec3 force, Vec3 at, Vec3 twist)
             {
                 m.HeldBy += force;
-                m.HeldTurn += (at - m.Centre).Cross(force);
+                m.HeldTurn += (at - m.Centre).Cross(force) + twist;
             }
         }
 
@@ -257,12 +258,22 @@ namespace RobotTwin.CoreSim.Mechanics
                 int ma = movers.TryGetValue(a, out int x) ? x : -1, mb = b != null && movers.TryGetValue(b, out int y) ? y : -1;
                 if (ma == mb) continue;
                 var force = first ? Vec3.Zero : (c.N * (c.Pn + (c.Film > 0 ? _films[c.Film - 1].P : 0)) + c.T1 * c.Pt1 + c.T2 * c.Pt2) / _h;
+                // [emen-film] The film pulls at its face's middle and holds the face from tilting, not at the one corner that keeps its number: taken there, a steel cylinder of
+                // 1 N, its film pulling with 97 N against its corners' 98, was tipped up off its glass's floor in the liquid's eyes, 34 mm in a quarter of a second, and threw
+                // the water up that stood on it.
+                var twist = Vec3.Zero;
+                if (!first && c.Film > 0)
+                {
+                    ref var f = ref _films[c.Film - 1];
+                    twist = ((f.RA - c.RA).Cross(f.N * f.P) + f.T1 * f.Pt1 + f.T2 * f.Pt2) / _h;
+                }
+
                 double gap = force.LengthSquared == 0 ? Math.Max(0, first ? c.Sep : c.Left) : 0;
                 if (c.Far) continue;
                 var at = _state[c.SA].X + c.RA;
                 var other = ma < 0 ? a : mb < 0 ? b : null;
                 var speed = other == null ? Vec3.Zero : other.IsStatic && !other.IsKinematic ? other.SurfaceVelocity : other.Velocity + other.AngularVelocity.Cross(at - other.Position);
-                into.Add(new LiquidBody.Support { A = ma, B = mb, At = at, Normal = c.N, Speed = ma < 0 ? speed * -1 : speed, Force = force, Mu = c.Mu, Gap = gap });
+                into.Add(new LiquidBody.Support { A = ma, B = mb, At = at, Normal = c.N, Speed = ma < 0 ? speed * -1 : speed, Force = force, Mu = c.Mu, Gap = gap, Twist = twist });
             }
 
             if (first) _contactCount = 0;

@@ -1296,6 +1296,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _corr[k] = _corr[k + 1] = _corr[k + 2] = 0;
                     _gstop[k] = _gstop[k + 1] = _gstop[k + 2] = 0;
                     Walls(scene, i, h, true);
+                    MarkLeap(i);   // [altinda-ezilen]
                     // the particle's grid cell for the neighbour search, here where its place is final ([perf] one pass less)
                     PutInCell(i, cellInv, gridMask);
                 }
@@ -1319,6 +1320,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = from; i < to; i++)
                 {
                     Walls(scene, i, h, false);
+                    MarkLeap(i);
                     if (_holds) Hold(i, h);
                     int k = 3 * i;
                     // [liquid] the move less what only freed it from an overlap
@@ -1468,6 +1470,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Array.Resize(ref _leftOver, _lastLam.Length);
                 Array.Resize(ref _usual, _lastLam.Length);
+                Array.Resize(ref _leapt, _lastLam.Length);
             }
 
             Action<int, int>? look = null, share = null, push = null;   // [per-takim] made once, not every round
@@ -1576,6 +1579,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 };
                 For(n, look);
+                if (first && eases) EaseLeaps(n);
 
                 if (wide)
                 {

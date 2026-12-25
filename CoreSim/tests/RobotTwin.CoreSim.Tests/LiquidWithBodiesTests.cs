@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Automation;
@@ -106,6 +107,55 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{seed}: {material}, {kind} {liquid.TotalMass * 1e3:0} g, let go {over * 1e3:0} mm over the table: comes down at {down:0.000} m/s ({lands:0.000} by its fall), goes up at {Math.Max(0, up):0.000} m/s");
             Assert.InRange(up, -1, 0.2 * lands);   // (a glass cup itself bounces at up to half)
             Assert.InRange(down, 0.95 * lands - 0.01, 1.02 * lands + 0.01);   // (one step of falling)
+        }
+
+        /// <summary>
+        /// [altinda-ezilen] A block sinks to the floor of a glass of water, and nobody gives it or its water any energy on the way. What was caught under it crept out to its edge and
+        /// was put up beside it in one step, into the water that stood there, which was thrown apart: up to 43 % of all the energy in the glass out of nothing, and water at 12 m/s.
+        /// Now it is let go little by little: at most 0.35 % in 36 glasses.
+        /// </summary>
+        [Theory]
+        [InlineData("box", 0.030, 0.024, 0.0108, 0.0086)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0130, 0.0104)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0270, 0.0162)]
+        [InlineData("box", 0.036, 0.034, 0.0270, 0.0162)]
+        [InlineData("box", 0.044, 0.044, 0.0242, 0.0242)]
+        [InlineData("box", 0.044, 0.044, 0.0330, 0.0198)]
+        public void WhatSinksToTheFloorThrowsNoWaterUp(string shape, double bore, double deep, double side, double tall)
+        {
+            static string Text(double v) => v.ToString(CultureInfo.InvariantCulture);
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var glass = w.AddBody("cylinder", 2 * bore + 0.006, 2 * bore + 0.006, deep + 0.045, new WorldPose(), "CAM");
+            glass.IsStatic = true;
+            (glass.Parameters["tube.wall"], glass.Parameters["tube.bottom"]) = ("0.003", "0.005");
+            var water = w.AddBody("cylinder", 2 * bore - 0.0006, 2 * bore - 0.0006, deep, new WorldPose { Z = 0.0053 }, "PLA");
+            (water.Parameters["liquid"], water.Parameters["liquid.spacing"]) = ("water", Text(Math.Round(bore / 9, 4)));
+            w.AddBody(shape, side, side, tall, new WorldPose { X = 0.1 * bore, Z = deep + 0.02 }, "steel").MassKg = 1800 * side * side * tall * (shape == "box" ? 1 : Math.PI / 4);
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var liquid = p.Liquids.Single().Body;
+            var before = new Queue<double>();
+            double first = 0, given = 0, fastest = 0;
+            for (int i = 1; i <= 400; i++)
+            {
+                p.Advance(1e-3, null);
+                double all = p.Scene.KineticEnergy() + p.Scene.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass * 9.81 * b.Position.Z), quickest = 0;
+                for (int k = 0; k < liquid.Count; k++)
+                {
+                    double v2 = liquid.Velocity(k).LengthSquared;
+                    all += liquid.Mass * (v2 / 2 + 9.81 * liquid.Position(k).Z);
+                    quickest = Math.Max(quickest, v2);
+                }
+
+                if (i == 1) first = all;
+                if (i > 60) fastest = Math.Max(fastest, Math.Sqrt(quickest));
+                before.Enqueue(all);
+                if (before.Count > 10) given = Math.Max(given, all - before.Dequeue());
+            }
+
+            _out.WriteLine($"{shape} {side * 1e3:0}x{tall * 1e3:0} mm in {deep * 1e3:0} mm of water: at most {given * 1e6:0} µJ of {first * 1e6:0} more within 10 ms, water at up to {fastest:0.00} m/s");
+            Assert.InRange(given / first, 0, 0.01);
+            Assert.InRange(fastest, 0, 2);
         }
 
         /// <summary>
