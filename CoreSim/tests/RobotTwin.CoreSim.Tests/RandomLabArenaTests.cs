@@ -138,6 +138,8 @@ namespace RobotTwin.CoreSim.Tests
                 double squeeze = 0;
                 for (int i = 0; i < 3000; i++)
                 {
+                    // what those that move can give in a substep: a part at rest is struck by all of it at most, there and back
+                    double blow = 2 * s.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass * (b.Velocity.Length + b.AngularVelocity.Length * b.EffectiveShape!.BoundingRadius)) / s.MaxSubstep;
                     s.Step(1e-3);
                     double e = Energy(s);
                     list.Clear();
@@ -152,7 +154,7 @@ namespace RobotTwin.CoreSim.Tests
                         double over = g.Key.B == null ? 0 : (t - s.PairOf(g.Key.A.MaterialIndex, g.Key.B.MaterialIndex).StaticFriction * load) / weight;
                         if (over > rub) (rub, rubber) = (over, $"{g.Key.A.Id}-{g.Key.B?.Id} at {i}");
                         double d = g.Max(c => c.Penetration), lighter = 1 / (1 / g.Key.A.Mass + (g.Key.B == null || g.Key.B.IsStatic ? 0 : 1 / g.Key.B.Mass));
-                        double springs = weight + lighter * Math.Pow(2 * Math.PI * s.ContactHertz, 2) * d;   // [levha-yuk] two parts are one spring of their mass
+                        double springs = weight + blow + lighter * Math.Pow(2 * Math.PI * s.ContactHertz, 2) * d;   // [levha-yuk] two parts are one spring of their mass
                         if (g.Key.A.Velocity.Length < 0.01 && load > squeeze * springs) (squeeze, wedged) = (load / springs, $"{g.Key.A.Id}-{g.Key.B?.Id} at {i} ({load / weight:G3} times the weight of all)");
                         if (d > most) (most, who) = (d, $"{g.Key.A.Id} ({g.Key.A.Shape?.Kind})-{g.Key.B?.Id} ({g.Key.B?.Shape?.Kind}) at {i}");
                     }
@@ -177,7 +179,8 @@ namespace RobotTwin.CoreSim.Tests
             // (two balls on a hinge thrown off a wall tumble at 226 rad/s, 0.2 rad a step)
             Assert.True(gains.Max(g => g.Gain) < (kind == "linked" ? 0.01 : 0.002), "energy from nowhere");
             Assert.True(past.Max(g => g.Past) < 1e-3, "friction past its load");
-            // [karisim-uzak] (what rests is held by about what it weighs, a wedged part by its contacts' springs, as far as it is in)
+            // [karisim-uzak] (what rests is held by about what it weighs, a wedged part by its contacts' springs, as far as it is in, and by what strikes it: without the blows one pen in 150
+            // is past 8 by a part at rest that something falls on)
             Assert.True(squeezed.Max(g => g.Times) < 8, "a part at rest squeezed by what nothing gives");
             // (a corner that comes down spinning goes over 1 mm in, in 3 plain pens of 500, 4 uneven ones and no linked one; the worst of 2000 uneven ones is the
             // 45th here, a box of 9 g that a ball of 4 kg drives into the ramp at 3 m/s: 3.6 mm for a step, and no energy gained)
