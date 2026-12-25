@@ -138,6 +138,7 @@ namespace RobotTwin.CoreSim
         public const string ArmBroken = "arm_broken";
         public const string WheelLost = "wheel_lost";
         public const string ModuleDetached = "module_detached";
+        public const string LidarOverWalls = "lidar_over_walls";
         public const string ServoStripped = "servo_stripped";
         public const string MotorsArmed = "motors_armed";
         public const string MotorsDisarmed = "motors_disarmed";
@@ -369,6 +370,7 @@ namespace RobotTwin.CoreSim
             [ArmBroken] = "A drone's arm broke and its motor came away.",
             [WheelLost] = "A vehicle's wheel came off.",
             [ModuleDetached] = "A module tore off its mount.",
+            [LidarOverWalls] = "A vehicle's LiDAR turns above its arena's walls: its beams pass over them.",
             [ServoStripped] = "A servo's gears stripped or its linkage broke.",
             [MotorsArmed] = "A flight controller armed its motors.",
             [MotorsDisarmed] = "A flight controller disarmed its motors.",

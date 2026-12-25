@@ -511,6 +511,19 @@ namespace RobotTwin.CoreSim.Sandbox
                         fixedTo.Add(leg);
                     }
                 }
+                else if (s.Kind == SensorKind.Lidar)
+                {
+                    // [arac-lidar] as high as its mount says, on a post
+                    double up = Math.Max(0, s.Z);
+                    so.Pose = new WorldPose { X = x, Y = s.Y, Z = deck + up, Yaw = s.Yaw };
+                    if (up > 0.002)
+                    {
+                        var leg = w.AddBody("box", 0.012, 0.012, up, new WorldPose { X = x, Y = s.Y, Z = deck }, "PLA");
+                        leg.Name = w.UniqueName(Words("Sensör ayağı"));
+                        leg.ProjectRef = pid + Own + "sensör-ayağı-" + s.RefDes;
+                        fixedTo.Add(leg);
+                    }
+                }
                 else
                 {
                     double z = s.Kind == SensorKind.Imu ? deck : WorldExamples.OnPins(deck);

@@ -968,6 +968,25 @@ namespace RobotTwin.CoreSim.Mechanics
             return _circuit.PinVoltage(_sim, _fcRef, "VBAT") - _circuit.PinVoltage(_sim, _fcRef, "GND");
         }
 
+        /// <summary>
+        /// [arac-lidar] Where the foot of a part stands now and how it is turned: at its sensor mount, at its place on the deck
+        /// (or with the module that tore off), else in the middle of the deck.
+        /// </summary>
+        public (Vec3 Position, Quat Orientation) FootOf(string refDes)
+        {
+            (Vec3, Quat) At(double x, double y, double z, double yaw) =>
+                (Body.ToWorld(new Vec3(x, y, z) - CenterOfMass), (Body.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, yaw * Math.PI / 180)).Normalized());
+            bool Is(string other) => string.Equals(other, refDes, StringComparison.OrdinalIgnoreCase);
+            if (Assembly.Sensors.FirstOrDefault(s => Is(s.RefDes)) is { } sensor) return At(sensor.X, sensor.Y, sensor.Z + Assembly.DeckZ, sensor.Yaw);
+            if (Assembly.Modules.FirstOrDefault(m => Is(m.RefDes)) is not { } module) return At(0, 0, Assembly.DeckZ, 0);
+            if (_detached.FirstOrDefault(d => d.Mount == module) is not { } torn) return At(module.X, module.Y, Assembly.DeckZ, module.Rotation);
+            var turned = (torn.Body.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, module.Rotation * Math.PI / 180)).Normalized();
+            return (torn.Body.ToWorld(new Vec3(0, 0, Assembly.DeckZ) - new Vec3(0, 0, torn.At.Z)), turned);
+        }
+
+        /// <summary>[arac-lidar] What a beam of light from the vehicle meets: everything but the vehicle itself (<see cref="World3D.CastLight"/>).</summary>
+        public (double Distance, double Reflectance) CastLight(Vec3 origin, Vec3 direction, double maxRange) => World.CastLight(origin, direction, maxRange, IsOwnBody);
+
         private bool IsOwnBody(SceneBody b)
         {
             if (b == Body) return true;

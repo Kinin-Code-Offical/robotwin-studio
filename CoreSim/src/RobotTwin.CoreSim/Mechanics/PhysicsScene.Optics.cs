@@ -30,6 +30,13 @@ namespace RobotTwin.CoreSim.Mechanics
             _ => 0
         };
 
+        /// <summary>
+        /// [d20-9] What of a light beam comes back from where it stopped: a clear pane square on sends it straight back, as a
+        /// mirror (0.9); anything else its reflectance, dimmed by the glass the beam went through, there and back.
+        /// </summary>
+        public static double LightBack(SceneRayHit hit, double through) =>
+            hit.Body != null && Of(hit.Body) > 0 ? 0.9 : MechatronicSystem.Reflectance(hit.Material ?? string.Empty) * through * through;
+
         /// <summary>A body's transmittance: its own (a part's "transmittance" setting) or its material's.</summary>
         public static double Of(SceneBody body) =>
             double.IsNaN(body.Transmittance) ? Transmittance(body.Material) : Math.Max(0, Math.Min(1, body.Transmittance));

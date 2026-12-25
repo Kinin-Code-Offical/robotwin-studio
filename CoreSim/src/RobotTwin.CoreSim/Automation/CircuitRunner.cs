@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Automation
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
         }
 
-        /// <summary>[arac-pusula] Its compasses and GPS receivers: the modules lie on the bench, their X to the east.</summary>
+        /// <summary>[arac-pusula] Its compasses, GPS receivers and LiDARs: the modules lie on the bench, their X to the east.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
 
         protected override IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
@@ -73,7 +73,9 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void AdvanceMechanics(double dt)
         {
-            if (Simulator != null) Carried?.Advance(Simulator, Vec3.Zero, Quat.Identity, Vec3.Zero, Ambient);
+            if (Simulator == null || Carried == null) return;
+            Carried.Advance(Simulator, Vec3.Zero, Quat.Identity, Vec3.Zero, Ambient);
+            Carried.Scan(Simulator, dt);   // [arac-lidar] nothing is around it: its points come with no return
         }
 
         public override IEnumerable<string> ObjectIds() => Enumerable.Empty<string>();

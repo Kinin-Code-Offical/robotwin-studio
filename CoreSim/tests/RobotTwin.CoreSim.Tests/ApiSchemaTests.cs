@@ -103,6 +103,41 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var n in vehicle) Valid(schema, "sensor_reading", read["observation"]![n]!, n);
         }
 
+        /// <summary>[arac-lidar] The modules a board reads, each as its own chip measured it: listed, read, and as the schema says.</summary>
+        [Fact]
+        public void AWorldsSensorModulesReadAsTheSchemaSays()
+        {
+            var schema = ApiSchema.Document();
+            using var s = new ApiSession();
+            var seen = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var world in new[] { "sensor-rover", "line-follower" })
+            {
+                var modules = Example(s, world);
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":40}");
+                foreach (var m in modules)
+                {
+                    string name = (string)m["name"]!, type = (string)m["type"]!;
+                    var read = Ok(s, "sensor.read", "{\"name\":\"" + name + "\",\"truth\":true}");
+                    Valid(schema, "reading_module", read, name);
+                    Assert.True(((JsonObject)read).ContainsKey("truth") && read["truth"] == null, name);
+                    Assert.Equal(name, (string)m["object"]! + "." + type);
+                    if (type == "gps") Assert.False((bool)read["valid"]!);   // it looks for satellites half a minute
+                    else Assert.True((bool)read["valid"]!, name + " " + read.ToJsonString());
+                    if (type == "lidar") Valid(schema, "reading_lidar", read, name);
+                    seen.Add(type);
+                    if (type != "lidar") _out.WriteLine(world + " " + read.ToJsonString());
+                }
+            }
+
+            Assert.Equal(new[] { "compass", "gps", "imu", "lidar", "line" }, seen);
+        }
+
+        private static List<JsonObject> Example(ApiSession s, string name)
+        {
+            Ok(s, "world.load", "{\"example\":\"" + name + "\",\"firmware\":false,\"world\":true}");
+            return ((JsonArray)Ok(s, "sensor.list")).Select(x => (JsonObject)x!).Where(x => x.ContainsKey("module")).ToList();
+        }
+
         [Fact]
         public void TheActionsItTakesAreTheSchemasAndNoOthers()
         {

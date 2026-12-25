@@ -7,11 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A LiDAR on a vehicle and in a circuit of its own.** It turned only in a world; elsewhere not one byte left its TX pin and a scanning sketch said there was no LiDAR. On a vehicle it stands over the middle of the deck and sees the arena, its models and what is pushed about; on the bench it turns with no return. An RPLIDAR A1 and an LD06 measure the room they stand in within their own noise, and the packets read back off the LD06's pin hold the same walls. Turning above the arena's walls it says so (event `lidar_over_walls`). Test: `CarriedLidarTests` [arac-lidar]
+- **What a sensor module measured, through the API.** `sensor.list` and `sensor.read` have the modules a board reads: a world's LiDAR, line, GPS, compass and IMU modules (`<object>.lidar`, `.line` …) and a vehicle's or a circuit's LiDAR, as the module's own chip has it, its noise in it. Only the app's window could show them. The readings' schema is 1.4.0. Test: `ApiSchemaTests` [arac-lidar]
+
 ### Fixed
 
 - **A precise render finds the water's pressure as evenly as the running world.** It was as dense as asked, but each particle's pressure was found anew in every step and was off by a fifth of the tank's, so that what lay on the floor was lifted by 1.0 to 1.3 of what it displaces, by where it stood. It goes on from the last step's pressure now: 0.99 to 1.05. Test: `LiquidBeneathTests` [render-ilik]
 - **A block that sinks throws no water up in a precise render.** Water caught under it was thrown out in a single step: in the worst scene at 24 m/s, a third of it out of the glass, and a sinking block made up to 86 % more energy than there was. It is let go little by little now, as in the running world. Test: `LiquidWithBodiesTests` [render-patlama]
 - **A burnt-out part lets go of its supply.** A transistor, regulator or motor driver that failed short carried whatever the supply gave for ever: a 2N7000 across 48 V stood at five million degrees. Its wires melt at 660 °C now and it is open, a MOSFET's body diode with it, and a burst capacitor opens once it has boiled dry (event `shorted_part_opened`). An A4988, DRV8825 or TMC2209 fed through its outputs and a boost converter with its output shorted worked on at 1400 °C and more, and burn out at 250 °C now; a battery that had caught fire was charged on by a higher supply across it, and takes nothing more. A module's ground copper parts too when one of its ground pins is on a supply's plus and the other on its minus (`ground_copper_melted`): it had carried 4000 A, and its board stood at 11 000 °C. Every part of the library is wired at random across a supply to see it. Tests: `BurntPartsTests`, `SwitchingRegulatorTests` [yanan-acilir]
+- **A sensor added to a vehicle meets the arena as it stands.** Its beam was looked up on a flat plan: walls had no top, a slanted beam went as far as a level one, a hollow model was closed and glass stopped light. Of 3904 random beams in a room with 30 cm walls 783 ended in the wrong place, the farthest 41 m off; none does now. A beam that leaves above the ready arenas' 8 cm walls now passes over them. Test: `VehicleRayTests` [arac-lidar]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

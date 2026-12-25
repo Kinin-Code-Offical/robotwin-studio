@@ -1236,6 +1236,43 @@ namespace RobotTwin.CoreSim.Mechanics
             return best;
         }
 
+        /// <summary>
+        /// [arac-lidar] What a ray in any direction meets: the arena's walls, obstacles and ramps as high as they stand, its models
+        /// on their own surface, the movable things and the ground. As light it goes through what is clear
+        /// (<see cref="PhysicsScene.RaycastOptical"/>).
+        /// </summary>
+        public bool Cast(Vec3 origin, Vec3 direction, double maxRange, out SceneRayHit hit, out double transmitted, Func<SceneBody, bool>? ignore = null,
+            bool light = false, double returnAngle = 0)
+        {
+            SyncArena();
+            // a model stands in the scene as its hull: a ray goes by its surface instead
+            bool Hull(SceneBody b) => Arena.MeshObstacles.Count > 0 && b.IsStatic && Equals(b.Tag, LegacyArenaTag) && b.Shape?.Kind == ShapeKind.ConvexHull;
+            bool Seen(SceneBody b) => (b.SensorVisible || Equals(b.Tag, LegacyArenaTag)) && (ignore == null || !ignore(b)) && !Hull(b);
+            transmitted = 1;
+            bool met = light ? Scene.RaycastOptical(origin, direction, maxRange, out hit, out transmitted, Seen, true, returnAngle) : Scene.Raycast(origin, direction, maxRange, out hit, Seen);
+            var d = direction.Normalized();
+            foreach (var mo in Arena.MeshObstacles)
+            {
+                double reach = met ? hit.Distance : maxRange;
+                if (mo.Bounds.RayIntersect(origin, d, reach) < 0 || !mo.Bvh.Raycast(origin, d, reach, out var surface) || surface.Distance >= reach) continue;
+                met = true;
+                hit = new SceneRayHit
+                {
+                    Distance = surface.Distance, Point = origin + d * surface.Distance, Normal = surface.Normal,
+                    Body = _arenaBodies.FirstOrDefault(b => Hull(b) && (b.Position - mo.Bounds.Center).Length < 1e-9), Material = "plastic"
+                };
+            }
+
+            return met;
+        }
+
+        /// <summary>[arac-lidar] How far a laser beam gets and how much of it comes back (<see cref="Cast"/>); infinity: it meets nothing.</summary>
+        public (double Distance, double Reflectance) CastLight(Vec3 origin, Vec3 direction, double maxRange, Func<SceneBody, bool>? ignore = null)
+        {
+            if (!Cast(origin, direction, maxRange, out var hit, out double through, b => b == Body || ignore != null && ignore(b), true, Optics.ReturnAngle)) return (double.PositiveInfinity, 0);
+            return (hit.Distance, hit.Body == null ? Arena.Reflectance(hit.Point.X, hit.Point.Y) * through * through : Optics.LightBack(hit, through));
+        }
+
         /// <summary>Puts the movable objects back where the arena places them, at rest.</summary>
         public void ResetMovables()
         {

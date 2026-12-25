@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Automation
             _task.AfterStep(name =>
             {
                 if (observed != null && observed.TryGetPropertyValue(name, out var seen)) return seen;
-                if (r.Sensors.TryGet(name, out _)) return r.Sensors.ReadTruth(name);
+                if (r.Sensors.TryGet(name, out _)) return r.Sensors.ReadTruth(name) ?? r.Sensors.Read(name);
                 return Observe(name);
             }, r.Time, r.Failed.Count > 0, r.Halted);
         }

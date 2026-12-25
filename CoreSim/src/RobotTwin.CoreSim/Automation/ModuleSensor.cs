@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Sandbox;
+using RobotTwin.CoreSim.Sandbox.Sensing;
+
+namespace RobotTwin.CoreSim.Automation
+{
+    /// <summary>
+    /// [arac-lidar] What a sensor module measured last, as its own chip has it (its noise, its rate, silent without a supply):
+    /// a world's LiDAR, line, GPS, compass and IMU modules, and the LiDARs of a vehicle or of a bare circuit.
+    /// </summary>
+    public sealed class ModuleSensor : ISimSensor
+    {
+        private readonly Func<SensorReading?> _latest;
+        private readonly LidarSpec? _lidar;
+        private readonly string? _label;
+        private readonly string _part;
+
+        private ModuleSensor(string name, string type, string part, string? on, Func<SensorReading?> latest, LidarSpec? lidar = null, string? label = null)
+        {
+            _part = part;
+            Name = name;
+            Type = type;
+            Object = on;
+            _latest = latest;
+            _lidar = lidar;
+            _label = label;
+        }
+
+        public string Name { get; }
+        public string Type { get; }
+        public string? Object { get; }
+
+        /// <summary>The sensor modules among a world's parts: `object.lidar`, `.line`, `.gps`, `.compass` and `.imu`.</summary>
+        internal static IEnumerable<ISimSensor> Of(WorldRunner w)
+        {
+            foreach (var o in w.World.Objects)
+            {
+                if (o.Kind != WorldObjectKind.Component || w.Circuit?.ComponentRef(o.Id) is not { } r) continue;
+                string? type = o.PartId switch
+                {
+                    SensingParts.LidarId => "lidar",
+                    SensingParts.GpsId => "gps",
+                    SensingParts.CompassId => "compass",
+                    "mpu6050" => "imu",
+                    _ => SensingParts.IsLineSensor(o.PartId) ? "line" : null
+                };
+                if (type == null) continue;
+                string id = o.Id;
+                yield return new ModuleSensor(id + "." + type, type, o.PartId!, id, () => w.Sensing?.Sensors[id], type == "lidar" ? w.Sensing?.Lidar(id)?.Scanner.Spec : null, o.Name);
+            }
+        }
+
+        /// <summary>The LiDARs a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
+        internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, string? on)
+        {
+            if (carried == null) yield break;
+            foreach (var l in carried.Lidars) yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec);
+        }
+
+        public JsonObject Describe()
+        {
+            var d = new JsonObject { ["module"] = _part };
+            if (_label != null) d["label"] = _label;
+            if (_lidar == null) return d;
+            d["model"] = _lidar.Id;
+            d["layers"] = _lidar.ChannelElevationsDeg.Length;
+            d["range_min"] = J.N(_lidar.MinRange);
+            d["range_max"] = J.N(_lidar.MaxRange);
+            return d;
+        }
+
+        public JsonObject Read()
+        {
+            var r = _latest();
+            var o = new JsonObject { ["valid"] = r is { Powered: true }, ["frame"] = Name };
+            if (r == null) return o;   // it has not measured yet
+            o["powered"] = r.Powered;
+            o["measured_at"] = J.N(r.Time);
+            if (!r.Powered) return o;
+            switch (r)
+            {
+                case LidarReading l: Scan(o, l.Scan); break;
+                case LineSensorReading line:
+                    o["channels"] = new JsonArray(line.Channels.Select(c => (JsonNode)new JsonObject
+                    {
+                        ["reflectance"] = J.N(c.Reflectance), ["distance"] = J.N(c.Distance), ["voltage"] = J.N(c.Voltage), ["low"] = c.DigitalLow
+                    }).ToArray());
+                    break;
+                case GpsReading { Fix: { } fix }:
+                    o["valid"] = fix.Valid;
+                    o["satellites"] = fix.Satellites;
+                    if (!fix.Valid) break;
+                    o["latitude"] = J.N(fix.Latitude);
+                    o["longitude"] = J.N(fix.Longitude);
+                    o["altitude"] = J.N(fix.Altitude);
+                    o["speed"] = J.N(fix.SpeedMps);
+                    o["course_deg"] = J.N(fix.CourseDeg);
+                    o["hdop"] = J.N(fix.Hdop);
+                    break;
+                case CompassReading c:
+                    o["field_gauss"] = J.V(c.Field);
+                    o["heading_deg"] = J.N(c.HeadingDeg);
+                    break;
+                case ImuReading i:
+                    o["linear_acceleration"] = J.V(i.Accel);
+                    o["angular_velocity"] = J.V(i.Gyro);
+                    o["temperature_c"] = J.N(i.TemperatureC);
+                    break;
+            }
+
+            return o;
+        }
+
+        /// <summary>The last whole turn under the names of an added LiDAR's reading: counter-clockwise from behind, layer by layer from the lowest.</summary>
+        private void Scan(JsonObject o, LidarScan scan)
+        {
+            var layers = (_lidar?.ChannelElevationsDeg ?? new[] { 0.0 }).OrderBy(e => e).ToArray();
+            var ranges = new JsonArray();
+            int hits = 0, samples = 0;
+            foreach (double e in layers)
+            {
+                var row = scan.Evenly((float)e);
+                samples = row.Length;
+                foreach (double r in row)
+                {
+                    if (!double.IsNaN(r)) hits++;
+                    ranges.Add(J.N(double.IsNaN(r) ? double.PositiveInfinity : Math.Round(r, 4)));
+                }
+            }
+
+            double step = 2 * Math.PI / Math.Max(1, samples);
+            o["scan_rate"] = J.N(scan.ScanRate);
+            o["angle_min"] = J.N(-Math.PI);
+            o["angle_max"] = J.N(-Math.PI + (samples - 1) * step);
+            o["angle_increment"] = J.N(step);
+            o["range_min"] = J.N(_lidar?.MinRange ?? 0);
+            o["range_max"] = J.N(_lidar?.MaxRange ?? 0);
+            o["layers"] = layers.Length;
+            o["vfov"] = J.N((layers[^1] - layers[0]) * Math.PI / 180);
+            o["elevation_min"] = J.N(layers[0] * Math.PI / 180);
+            o["hits"] = hits;
+            o["ranges"] = ranges;
+        }
+    }
+}

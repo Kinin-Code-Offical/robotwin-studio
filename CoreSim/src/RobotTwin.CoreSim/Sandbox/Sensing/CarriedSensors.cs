@@ -10,8 +10,9 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox.Sensing
 {
     /// <summary>
-    /// [arac-pusula] The compasses and GPS receivers on a vehicle or on a bare circuit: the Earth's field in the axes of what
-    /// carries them, and its place, at each module's own rate. In a world <see cref="WorldSensing"/> does this for each part.
+    /// [arac-pusula] The compasses, GPS receivers and LiDARs on a vehicle or on a bare circuit: the Earth's field in the axes of
+    /// what carries them, its place and what stands around it, at each module's own rate. In a world <see cref="WorldSensing"/>
+    /// does this for each part.
     /// </summary>
     public sealed class CarriedSensors
     {
@@ -26,6 +27,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private readonly Hmc5883l[] _compasses;
         private readonly double[] _next;
         private readonly Gps[] _gps;
+        private readonly LidarUnit[] _lidars;
+        private readonly LidarReading?[] _scans;
         private readonly Vec3 _earth;
 
         /// <param name="circuit">The run's circuit.</param>
@@ -42,7 +45,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _next = new double[_compasses.Length];
             var (x, y, z) = place.MagneticField();
             _earth = new Vec3(x, y, z) * 0.01;   // µT → Gauss
-            _gps = parts.Where(p => p.Def.Id == SensingParts.GpsId).Select(p => new Gps
+            var all = parts.ToList();
+            _lidars = all.Where(p => p.Def.Id == SensingParts.LidarId)
+                .Select(p => new LidarUnit(p.RefDes, p.RefDes, p.Parameters, Automation.J.StableHash(p.RefDes) ^ (seed * 104729), circuit)).ToArray();
+            _scans = new LidarReading?[_lidars.Length];
+            _gps = all.Where(p => p.Def.Id == SensingParts.GpsId).Select(p => new Gps
             {
                 RefDes = p.RefDes,
                 Receiver = GpsReceiver.Of(p.Parameters, place, Automation.J.StableHash(p.RefDes) ^ (seed * 7919)),
@@ -52,6 +59,34 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>The receiver of the GPS module with this designator; null when there is none.</summary>
         public GpsReceiver? Receiver(string refDes) => _gps.FirstOrDefault(g => string.Equals(g.RefDes, refDes, StringComparison.OrdinalIgnoreCase))?.Receiver;
+
+        /// <summary>[arac-lidar] Its LiDARs.</summary>
+        public IReadOnlyList<LidarUnit> Lidars => _lidars;
+
+        /// <summary>[arac-lidar] The last whole turn of the LiDAR with this designator, or that it stopped; null: it has not turned once.</summary>
+        public LidarReading? Scan(string refDes)
+        {
+            int i = Array.FindIndex(_lidars, l => string.Equals(l.RefDes, refDes, StringComparison.OrdinalIgnoreCase));
+            return i < 0 ? null : _scans[i];
+        }
+
+        /// <summary>[arac-lidar] The LiDARs' beams over the last <paramref name="dt"/>.</summary>
+        /// <param name="foot">Where each stands and how it is turned.</param>
+        /// <param name="cast">What a beam meets (origin, direction, farthest → distance, reflectance); null: nothing is around.</param>
+        public void Scan(AnalogSimulator sim, double dt, Func<LidarUnit, (Vec3 Position, Quat Orientation)>? foot = null,
+            Func<Vec3, Vec3, double, (double Distance, double Reflectance)>? cast = null)
+        {
+            for (int i = 0; i < _lidars.Length; i++)
+            {
+                var l = _lidars[i];
+                double gnd = _circuit.PinVoltage(sim, l.RefDes, "GND"), vcc = _circuit.PinVoltage(sim, l.RefDes, "VCC") - gnd;
+                var news = l.Advance(sim.Time, dt, double.IsNaN(vcc) ? 0 : vcc, _circuit.PinVoltage(sim, l.RefDes, "MOTOCTL") - gnd,
+                    foot?.Invoke(l) ?? (Vec3.Zero, Quat.Identity), cast ?? ((_, _, _) => (double.PositiveInfinity, 0)));
+                if (news == null) continue;
+                news.ObjectId = news.Name = l.RefDes;
+                _scans[i] = news;
+            }
+        }
 
         /// <summary>What they measure at <paramref name="sim"/>'s time on a carrier there, turned and moving so, at <paramref name="celsius"/>.</summary>
         public void Advance(AnalogSimulator sim, Vec3 position, Quat carrier, Vec3 velocity, double celsius)

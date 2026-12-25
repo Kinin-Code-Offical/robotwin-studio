@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private readonly Dictionary<string, int> _assembly = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, SceneBody?> _bodies = new Dictionary<string, SceneBody?>(StringComparer.OrdinalIgnoreCase);
         private readonly List<LineUnit> _lines = new List<LineUnit>();
-        private readonly List<LidarUnit> _lidars = new List<LidarUnit>();
+        private readonly List<(WorldObject Object, LidarUnit Unit)> _lidars = new List<(WorldObject, LidarUnit)>();
         private readonly List<GpsUnit> _gps = new List<GpsUnit>();
         private readonly List<EncoderUnit> _encoders = new List<EncoderUnit>();
         private readonly List<ImuUnit> _imus = new List<ImuUnit>();
@@ -90,41 +90,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                         s._lines.Add(new LineUnit(o, r, p, devices, seed++));
                         break;
                     case SensingParts.LidarId:
-                    {
-                        var unit = new LidarUnit(o, r, p, seed++);
-                        // [lidar-uart] an LD06 streams its points out of its TX pin, 230 400 baud 8N1
-                        if (unit.Scanner.Spec.Id == "LD06" && circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx)
-                        {
-                            var line = new Industrial.UartLine(null, tx, Ld06Encoder.Baud, new Industrial.SerialFormat(8, 0, 1));
-                            var encoder = new Ld06Encoder();
-                            unit.Scanner.Measured = (angle, range, strength, at, _) =>
-                            {
-                                var packet = encoder.Add(angle, range, strength, unit.Scanner.ScanRate * 360, at - unit.OnSince);
-                                if (packet != null) line.Send(packet, Math.Max(at, double.IsNaN(tx.Time) ? at : tx.Time));
-                            };
-                            unit.Encoder = encoder;
-                        }
-                        else if (unit.Scanner.Spec.Id == "A1" && circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } a1tx)
-                        {
-                            // [lidar-uart] an A1 answers RPLIDAR requests on its RX pin and, scanning, sends a node per measurement
-                            var a1rx = circuit.Compiled.Device<DigitalPin>(r + ".RXD");
-                            var line = new Industrial.UartLine(a1rx, a1tx, RplidarA1.Baud, new Industrial.SerialFormat(8, 0, 1));
-                            uint serial = 2166136261;   // its serial number from the object (FNV-1a: the same in every run)
-                            foreach (char ch in o.Id) serial = (serial ^ ch) * 16777619;
-                            var a1 = new RplidarA1(serial);
-                            double idleRate = unit.Scanner.Spec.SampleRate;
-                            a1.ScanModeChanged += rate => unit.Scanner.SetSampleRate(rate > 0 ? rate : idleRate);
-                            unit.Scanner.Measured = (angle, range, strength, at, turret) =>
-                            {
-                                if (a1.Measure(angle, range, strength, turret) is { } bytes) line.Send(bytes, Math.Max(at, double.IsNaN(a1tx.Time) ? at : a1tx.Time));
-                            };
-                            unit.A1 = a1;
-                            unit.Line = line;
-                        }
-
-                        s._lidars.Add(unit);
+                        s._lidars.Add((o, new LidarUnit(o.Id, r, p, seed++ * 104729, circuit.Compiled)));
                         break;
-                    }
                     case SensingParts.GpsId:
                     {
                         var unit = new GpsUnit(o, r, p, s.Environment, seed++);
@@ -262,7 +229,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 }
             }
 
-            foreach (var l in _lidars) SampleLidar(l, time, dt);
+            foreach (var (o, l) in _lidars) SampleLidar(o, l, time, dt);
             foreach (var g in _gps) SampleGps(g, time);
             foreach (var i in _imus) SampleImu(i, time, dt);
             foreach (var c in _compasses) SampleCompass(c, time);
@@ -366,7 +333,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (_physics != null && _physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
             {
                 best = hit.Distance;
-                refl = LightBack(hit, through);
+                refl = Optics.LightBack(hit, through);
             }
 
             if (_physics != null) Curtain(origin, dir, max, ref best, ref refl);
@@ -394,7 +361,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 if (batch.HitOptical(i, r.Origin, r.Direction, r.MaxDistance, out var hit, out double through))
                 {
                     best = hit.Distance;
-                    refl = LightBack(hit, through);
+                    refl = Optics.LightBack(hit, through);
                 }
 
                 Curtain(r.Origin, r.Direction, r.MaxDistance, ref best, ref refl);
@@ -565,15 +532,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             double best = double.PositiveInfinity, refl = 0;
             if (_physics == null) return (best, refl);
             if (_physics.Settled().Scene.RaycastOptical(origin, dir, max, out var hit, out double through, b => !SameAssembly(ownerId, b), false, Optics.ReturnAngle))
-                (best, refl) = (hit.Distance, LightBack(hit, through));
+                (best, refl) = (hit.Distance, Optics.LightBack(hit, through));
             Curtain(origin, dir, max, ref best, ref refl);
             return (best, refl);
         }
 
-        /// <summary>
-        /// [d20-9] What of a light beam comes back from where it stopped: a clear pane square on sends it straight back, as a
-        /// mirror (0.9); anything else its reflectance, dimmed by the glass the beam went through, there and back.
-        /// </summary>
         private static SceneRay[] Reach(IReadOnlyList<SceneRay> rays, double reach)
         {
             var scaled = new SceneRay[rays.Count];
@@ -581,86 +544,23 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             return scaled;
         }
 
-        private static double LightBack(SceneRayHit hit, double through) =>
-            hit.Body != null && Optics.Of(hit.Body) > 0 ? 0.9 : MechatronicSystem.Reflectance(hit.Material ?? string.Empty) * through * through;
-
         // ================================================================ LiDAR
 
-        private sealed class LidarUnit
+        /// <summary>[arac-lidar] The LiDAR an object is; null: it is none.</summary>
+        public LidarUnit? Lidar(string objectId) => _lidars.FirstOrDefault(l => string.Equals(l.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)).Unit;
+
+        private void SampleLidar(WorldObject o, LidarUnit u, double time, double dt)
         {
-            public LidarUnit(WorldObject o, string refDes, Dictionary<string, string> p, int seed)
-            {
-                Object = o;
-                RefDes = refDes;
-                Model = p.TryGetValue("model", out var m) ? m : "A1";
-                var spec = LidarSpec.For(Model);
-                double rate = SiValue.TryParse(p.TryGetValue("scanrate", out var sr) ? sr : "0", out double r) ? r : 0;
-                double az = SiValue.TryParse(p.TryGetValue("azimuth", out var a) ? a : "0", out double av) ? av : 0;
-                Scanner = new LidarScanner(spec, rate, spec.ChannelElevationsDeg.Length > 1 ? Math.Max(0.1, az) : 0, seed * 104729);
-                Centre = SensingParts.LidarCentre(Model);
-            }
-
-            public WorldObject Object;
-            public string RefDes;
-            public string Model;
-            public LidarScanner Scanner;
-
-            /// <summary>[lidar-uart] The LD06's packet encoder (null for a scanner that does not stream), and when it last started.</summary>
-            public Ld06Encoder? Encoder;
-
-            /// <summary>[lidar-uart] An A1's protocol and its UART (null for the others).</summary>
-            public RplidarA1? A1;
-
-            public Industrial.UartLine? Line;
-
-            public double OnSince;
-            public Vec3 Centre;
-        }
-
-        private void SampleLidar(LidarUnit u, double time, double dt)
-        {
-            double vcc = Supply(u.RefDes, "VCC", "GND");
-            double motor = Pin(u.RefDes, "MOTOCTL") - Pin(u.RefDes, "GND");
-            var fault = FaultOf(u.Object, time);
-            bool on = vcc >= u.Scanner.Spec.SupplyVoltage * 0.85 && (double.IsNaN(motor) || motor > 1.5 || _sim == null) && fault?.Id != "lidar_stalled";
+            var fault = FaultOf(o, time);
             double reach = fault?.Id == "lidar_dirty" ? Math.Max(0.01, Math.Min(1, fault.Value.Value / 100)) : 1;
-            if (u.Scanner.Running != on)
-            {
-                u.Scanner.Running = on;
-                u.OnSince = time;   // [lidar-uart] its timestamps count from power-up
-                u.Encoder?.Reset();
-                if (!on) u.A1?.Reset();
-                if (!on) Sensors.Publish(new LidarReading { ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Powered = false, Model = u.Scanner.Spec.Name });
-            }
-
-            if (u.A1 != null && u.Line != null)
-            {
-                // [lidar-uart] the requests the host's UART put on the RX pin, up to the circuit's time, and their answers
-                double circuit = u.Line.Rx is { } rx && !double.IsNaN(rx.Time) ? Math.Min(time, rx.Time) : time;
-                foreach (var (value, at, _, _) in u.Line.Receive(circuit))
-                {
-                    if (on && u.A1.Receive(value) is { } answer)
-                        u.Line.Send(answer, Math.Max(at, u.Line.Tx is { } tx && !double.IsNaN(tx.Time) ? tx.Time : at));
-                }
-            }
-
-            if (!on) return;
-            var (pos, q) = PoseOf(u.Object);
-            var origin = pos + q.Rotate(u.Centre);
-            var before = u.Scanner.Latest;
-            string id = u.Object.Id;
             // [per-gpu] an analysis's run (not the live world) casts a step's rays on the GPU when it has one and they are many
             var gpu = _physics?.Rays;
-            u.Scanner.Advance(time, dt, origin, q, (o, d, max) => Cast(id, o, d, max * reach),
-                gpu == null ? null : rays => CastMany(gpu, id, Reach(rays, reach)));
-            if (u.Scanner.Latest != null && !ReferenceEquals(before, u.Scanner.Latest))
-            {
-                Sensors.Publish(new LidarReading
-                {
-                    ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Model = u.Scanner.Spec.Name, Scan = u.Scanner.Latest,
-                    Channels = u.Scanner.Spec.ChannelElevationsDeg.Length
-                });
-            }
+            var news = u.Advance(time, dt, Supply(u.RefDes, "VCC", "GND"), Pin(u.RefDes, "MOTOCTL") - Pin(u.RefDes, "GND"), PoseOf(o),
+                (from, d, max) => Cast(o.Id, from, d, max * reach), gpu == null ? null : rays => CastMany(gpu, o.Id, Reach(rays, reach)), fault?.Id == "lidar_stalled");
+            if (news == null) return;
+            news.ObjectId = o.Id;
+            news.Name = o.Name;
+            Sensors.Publish(news);
         }
 
         // ================================================================ GPS

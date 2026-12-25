@@ -329,10 +329,14 @@ namespace RobotTwin.CoreSim.Automation
             return r;
         }
 
-        /// <summary>[sensor-zaman-esit] The sensor's reading now without its noise (the ground truth); a sensor with no noise model gives its reading.</summary>
-        public JsonObject ReadTruth(string name)
+        /// <summary>
+        /// [sensor-zaman-esit] The sensor's reading now without its noise (the ground truth); a sensor with no noise model gives its
+        /// reading, a module (<see cref="ModuleSensor"/>) null: its chip's noise is in what it measured.
+        /// </summary>
+        public JsonObject? ReadTruth(string name)
         {
             var s = Get(name);
+            if (s is ModuleSensor) return null;
             var r = s is MountedSensor m ? m.ReadTruth() : s.Read();
             r["time"] = J.N(_runner.Time);
             return r;
@@ -354,14 +358,21 @@ namespace RobotTwin.CoreSim.Automation
                     }
                 }
 
+                foreach (var s in ModuleSensor.Of(w)) yield return s;   // [arac-lidar]
                 foreach (var s in RobotSensors.Of(w)) yield return s;   // [robot-algilayici]
             }
             else if (_runner is VehicleRunner v && v.Mechanics != null)
             {
-                foreach (var link in v.Mechanics.Sensors) yield return new VehicleMountSensor(v, link);
+                foreach (var link in v.Mechanics.Sensors)
+                    if (link.Mount.Kind != SensorKind.Lidar) yield return new VehicleMountSensor(v, link);
+                foreach (var s in ModuleSensor.Of(v.Carried, VehicleRunner.VehicleId)) yield return s;   // [arac-lidar]
                 yield return new ImuSensor(v, new SensorSpec { Name = "imu", Type = "imu", Object = VehicleRunner.VehicleId });
                 yield return new GpsSensor(v, new SensorSpec { Name = "gps", Type = "gps", Object = VehicleRunner.VehicleId });
                 yield return new OdometrySensor(v, new SensorSpec { Name = "odom", Type = "odometry", Object = VehicleRunner.VehicleId });
+            }
+            else if (_runner is CircuitRunner c)
+            {
+                foreach (var s in ModuleSensor.Of(c.Carried, null)) yield return s;   // [arac-lidar]
             }
         }
     }

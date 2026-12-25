@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ApiSchema
     {
-        public const string Version = "1.3.0";
+        public const string Version = "1.4.0";
 
         public const string Id = "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json";
 
@@ -149,11 +149,24 @@ namespace RobotTwin.CoreSim.Automation
                     R("frame", Str()), R("value", Num()), R("triggered", Bool()), O("range", Num()), O("linear_acceleration", Ref("vec3")),
                     O("angular_velocity", Ref("vec3")), O("time", Num()),
                 }),
+                ["reading_module"] = Obj("What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates. valid is false before its first measurement, without a supply and without a fix.", new[]
+                {
+                    R("frame", Str()), R("valid", Bool()), O("powered", Bool()), O("measured_at", Num()), O("time", Num()),
+                    O("scan_rate", Num()), O("angle_min", Num()), O("angle_max", Num()), O("angle_increment", Num()), O("range_min", Num()), O("range_max", Num()),
+                    O("layers", Int()), O("vfov", Num()), O("elevation_min", Num()), O("hits", Int()), O("ranges", Arr(Num())),
+                    O("channels", Arr(Obj("One of a line module's eyes: what the floor sends back (0 … 1), how far it is (m), its output (V) and whether its digital pin is low", new[]
+                    {
+                        R("reflectance", Num()), R("distance", Num()), R("voltage", Num()), R("low", Bool()),
+                    }))),
+                    O("satellites", Int()), O("latitude", Num()), O("longitude", Num()), O("altitude", Num()), O("speed", Num()), O("course_deg", Num()), O("hdop", Num()),
+                    O("field_gauss", Ref("vec3")), O("heading_deg", Num()),
+                    O("linear_acceleration", Ref("vec3")), O("angular_velocity", Ref("vec3")), O("temperature_c", Num()),
+                }),
                 ["sensor_reading"] = new JsonObject
                 {
                     ["description"] = "What sensor.read gives for one sensor, by its type.",
                     ["anyOf"] = new JsonArray(new[] { "reading_invalid", "reading_imu", "reading_gps", "reading_odometry", "reading_lidar", "reading_range", "reading_contact", "reading_line",
-                        "reading_camera", "reading_ultrasonic", "reading_encoder", "reading_vehicle" }.Select(d => (JsonNode)Ref(d)).ToArray()),
+                        "reading_camera", "reading_ultrasonic", "reading_encoder", "reading_vehicle", "reading_module" }.Select(d => (JsonNode)Ref(d)).ToArray()),
                 },
                 ["observation"] = new JsonObject
                 {

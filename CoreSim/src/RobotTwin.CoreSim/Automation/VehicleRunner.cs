@@ -19,7 +19,7 @@ namespace RobotTwin.CoreSim.Automation
         public const string VehicleId = "vehicle";
         private readonly StepAcceleration _imuAcceleration = new StepAcceleration();
 
-        /// <summary>[arac-pusula] Its compasses and GPS receivers.</summary>
+        /// <summary>[arac-pusula] Its compasses, GPS receivers and LiDARs.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
 
 
@@ -80,6 +80,18 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAcceleration.Reset();
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
+            foreach (var l in Carried.Lidars)
+            {
+                // [arac-lidar] a level beam over the walls comes back from nothing
+                double plane = (Mechanics.FootOf(l.RefDes).Position.Z + l.Centre.Z) * 100, wall = Mechanics.Arena.WallHeight * 100;
+                if (!Mechanics.Arena.Walls || l.Scanner.Spec.ChannelElevationsDeg.Length > 1 || plane <= wall) continue;
+                AddEvent(new RunnerEvent(0, l.RefDes, RunnerEventKind.Warning,
+                    string.Format(TextCulture.Turkish, "LiDAR'ın ışınları yerden {0:0.#} cm yüksekte, duvarlar {1:0.#} cm: duvarları görmez", plane, wall))
+                {
+                    Code = EventCodes.LidarOverWalls,
+                    English = string.Format(System.Globalization.CultureInfo.InvariantCulture, "The LiDAR's beams pass {0:0.#} cm above the floor and the walls are {1:0.#} cm high: it does not see them", plane, wall)
+                });
+            }
             AddEvent(new RunnerEvent(0, "montaj", RunnerEventKind.Info,
                 $"{(Mechanics.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}")
             {
@@ -108,7 +120,9 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return;
             Mechanics.Advance(dt);
             UpdateImus(dt);
-            if (Simulator != null) Carried?.Advance(Simulator, Mechanics.Body.Position, Mechanics.Body.Orientation, Mechanics.Body.Velocity, AmbientC);
+            if (Simulator == null || Carried == null) return;
+            Carried.Advance(Simulator, Mechanics.Body.Position, Mechanics.Body.Orientation, Mechanics.Body.Velocity, AmbientC);
+            Carried.Scan(Simulator, dt, l => Mechanics.FootOf(l.RefDes), Mechanics.CastLight);   // [arac-lidar]
         }
 
         /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it (as the app does).</summary>
@@ -177,21 +191,18 @@ namespace RobotTwin.CoreSim.Automation
 
         private bool IsOwn(SceneBody b) => Mechanics != null && (b == Mechanics.World.VehicleBody || Mechanics.Links.Any(l => l.Body == b));
 
+        /// <summary>[arac-lidar] The arena as it stands: a flat ray to walls without a top saw them where there was only air, and none from above.</summary>
         public override bool Raycast(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, out SceneRayHit hit)
         {
             hit = default;
-            if (Mechanics == null) return false;
-            var d = direction.Normalized();
-            Func<SceneBody, bool> filter = b => b.SensorVisible && (ignoreObject == null || !IsOwn(b));
-            bool found = Mechanics.World.Scene.Raycast(origin, d, maxDistance, out hit, filter, true);
-            double arena = Math.Abs(d.Z) < 0.2 ? Mechanics.Arena.Raycast(origin, d, found ? hit.Distance : maxDistance) : maxDistance;
-            if (arena < (found ? hit.Distance : maxDistance) - 1e-9)
-            {
-                hit = new SceneRayHit { Distance = arena, Point = origin + d * arena, Normal = -d, Body = null, Material = "arena" };
-                return true;
-            }
+            return Mechanics != null && Mechanics.World.Cast(origin, direction.Normalized(), maxDistance, out hit, out _, b => ignoreObject != null && IsOwn(b));
+        }
 
-            return found;
+        public override bool RaycastOptical(Vec3 origin, Vec3 direction, double maxDistance, string? ignoreObject, double returnAngle, out SceneRayHit hit, out double transmitted)
+        {
+            hit = default;
+            transmitted = 1;
+            return Mechanics != null && Mechanics.World.Cast(origin, direction.Normalized(), maxDistance, out hit, out transmitted, b => ignoreObject != null && IsOwn(b), true, returnAngle);
         }
 
         public override Vec3 Gravity => Mechanics?.World.Gravity ?? new Vec3(0, 0, -9.81);
@@ -206,7 +217,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
-            if (body == null) return (0.62, 0.36, 0.25);
+            if (body == null || Equals(body.Tag, World3D.LegacyArenaTag)) return (0.62, 0.36, 0.25);   // the arena's walls and obstacles
             if (Mechanics != null && body == Mechanics.World.VehicleBody) return (0.16, 0.18, 0.22);
             return (0.85, 0.55, 0.2);
         }

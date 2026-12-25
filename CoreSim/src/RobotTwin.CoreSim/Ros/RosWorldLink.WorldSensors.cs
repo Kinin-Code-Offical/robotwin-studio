@@ -135,28 +135,9 @@ namespace RobotTwin.CoreSim.Ros
         private static JsonObject LaserScan(LidarReading reading, JsonObject header)
         {
             var s = reading.Scan;
-            int count = s.Ranges.Length;
-            var take = Enumerable.Range(0, count).ToList();
-            if (reading.Channels > 1 && s.ElevationsDeg.Length == count && count > 0)
-            {
-                float flat = s.ElevationsDeg.OrderBy(e => Math.Abs(e)).First();
-                take = take.Where(i => s.ElevationsDeg[i] == flat).ToList();
-            }
-
-            int n = Math.Max(1, take.Count);
-            double inc = 2 * Math.PI / n, maxRange = 0;
-            var bins = Enumerable.Repeat(double.NaN, n).ToArray();
-            foreach (int i in take)
-            {
-                double r = s.Ranges[i];
-                if (double.IsNaN(r)) continue;
-                maxRange = Math.Max(maxRange, r);
-                double a = -s.AnglesDeg[i] * Math.PI / 180;   // ROS: counter-clockwise
-                a = Math.IEEERemainder(a, 2 * Math.PI);   // −π … π
-                int k = (int)Math.Round((a + Math.PI) / inc) % n;
-                if (double.IsNaN(bins[k]) || r < bins[k]) bins[k] = r;
-            }
-
+            var bins = s.Evenly();   // [arac-lidar]
+            int n = bins.Length;
+            double inc = 2 * Math.PI / n, maxRange = bins.Where(r => !double.IsNaN(r)).DefaultIfEmpty(0).Max();
             double rangeMax = Math.Max(1, Math.Ceiling(maxRange));
             var ranges = new JsonArray();
             foreach (double r in bins) ranges.Add(double.IsNaN(r) ? rangeMax + 1 : Math.Round(r, 4));   // no return: past range_max

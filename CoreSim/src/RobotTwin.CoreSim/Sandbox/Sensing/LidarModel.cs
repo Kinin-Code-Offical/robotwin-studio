@@ -112,6 +112,35 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public Vec3 Origin { get; set; }
 
         public int Valid => Ranges.Count(r => !float.IsNaN(r));
+
+        /// <summary>
+        /// [arac-lidar] The turn as a laser scan is told: evenly spaced ranges (m), counter-clockwise from behind (−π) and one
+        /// increment (2π / count) apart, of one channel (<paramref name="elevationDeg"/>; null: the one nearest the horizon).
+        /// NaN: no return; the nearest of two that fall on the same bearing.
+        /// </summary>
+        public double[] Evenly(float? elevationDeg = null)
+        {
+            var take = Enumerable.Range(0, Ranges.Length);
+            if (ElevationsDeg.Length == Ranges.Length && Ranges.Length > 0)
+            {
+                float channel = elevationDeg ?? ElevationsDeg.OrderBy(Math.Abs).First();
+                take = take.Where(i => ElevationsDeg[i] == channel);
+            }
+
+            var mine = take.ToList();
+            int n = Math.Max(1, mine.Count);
+            var bins = Enumerable.Repeat(double.NaN, n).ToArray();
+            foreach (int i in mine)
+            {
+                double r = Ranges[i];
+                if (double.IsNaN(r)) continue;
+                double a = Math.IEEERemainder(-AnglesDeg[i] * Math.PI / 180, 2 * Math.PI);   // counter-clockwise, −π … π
+                int k = (int)Math.Round((a + Math.PI) / (2 * Math.PI / n)) % n;
+                if (double.IsNaN(bins[k]) || r < bins[k]) bins[k] = r;
+            }
+
+            return bins;
+        }
     }
 
     /// <summary>
