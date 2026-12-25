@@ -17410,7 +17410,7 @@
   "{…} viası {…} içinde (via yasak)": "{0} via inside {1} (vias forbidden)",
   "{…} dolgusu {…} içinde (dolgu yasak; yeniden doldurun)": "{0} pour inside {1} (pours forbidden; refill)",
   "{…} {…} içinde (parça yasak)": "{0} inside {1} (parts forbidden)",
-  "{…} ↔ {…}: ortak hacim {…} mm³, ortası ({…}, {…}, {…}) mm": "{0} ↔ {1}: common volume {2} mm³, centred at ({3}, {4}, {5}) mm",
+  "{…} ↔ {…}: derinlik {…} mm, ortak hacim {…} mm³, ortası ({…}, {…}, {…}) mm": "{0} ↔ {1}: {2} mm deep, common volume {3} mm³, centred at ({4}, {5}, {6}) mm",
   "Sorunlar: {…} hata, {…} uyarı": "Problems: {0} errors, {1} warnings",
   "{…} alanın denetimi eski": "{0} areas' checks are out of date",
   "{…}: denetlenmedi": "{0}: not checked",

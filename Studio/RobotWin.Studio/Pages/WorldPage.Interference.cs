@@ -79,7 +79,7 @@ namespace RobotWin.Studio.Pages
                 foreach (var p in found)
                 {
                     var row = new DockPanel();
-                    string volume = p.VolumeMm3 > 0 ? p.VolumeMm3.ToString(p.VolumeMm3 < 10 ? "0.##" : "0", CultureInfo.CurrentCulture) + " mm³" : Lang.T("değiyor");
+                    string volume = p.VolumeMm3 > 0 ? p.DepthMm.ToString("0.##", CultureInfo.CurrentCulture) + " mm · " + p.VolumeMm3.ToString(p.VolumeMm3 < 10 ? "0.##" : "0", CultureInfo.CurrentCulture) + " mm³" : Lang.T("değiyor");
                     var v = new TextBlock { Text = volume + (p.Joined ? " · " + Lang.T("bağlı") : string.Empty), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                     v.SetResourceReference(TextBlock.ForegroundProperty, "B.TextSecondary");
                     DockPanel.SetDock(v, Dock.Right);
@@ -94,7 +94,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (list.SelectedItem is not ListBoxItem { Tag: InterferencePair p }) return;
                 Scene.Select(p.A);
-                W.Status = Lang.T($"{NameOf(p.A)} ↔ {NameOf(p.B)}: ortak hacim {p.VolumeMm3:0.#} mm³, ortası ({p.Center.X * 1000:0.#}, {p.Center.Y * 1000:0.#}, {p.Center.Z * 1000:0.#}) mm");
+                W.Status = Lang.T($"{NameOf(p.A)} ↔ {NameOf(p.B)}: derinlik {p.DepthMm:0.##} mm, ortak hacim {p.VolumeMm3:0.#} mm³, ortası ({p.Center.X * 1000:0.#}, {p.Center.Y * 1000:0.#}, {p.Center.Z * 1000:0.#}) mm");
             };
             var dlg = RobotWin.Studio.Pcb.PcbForms.MakeDialog(Window.GetWindow(this), Lang.T("Çakışma algılama"), 520, panel, out var ok, "Kapat", withCancel: false);
             ok.Click += (_, _) => dlg.Close();

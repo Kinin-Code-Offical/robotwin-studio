@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A LiDAR on a vehicle and in a circuit of its own.** It turned only in a world; elsewhere not one byte left its TX pin and a scanning sketch said there was no LiDAR. On a vehicle it stands over the middle of the deck and sees the arena, its models and what is pushed about; on the bench it turns with no return. An RPLIDAR A1 and an LD06 measure the room they stand in within their own noise, and the packets read back off the LD06's pin hold the same walls. Turning above the arena's walls it says so (event `lidar_over_walls`). Test: `CarriedLidarTests` [arac-lidar]
 - **What a sensor module measured, through the API.** `sensor.list` and `sensor.read` have the modules a board reads: a world's LiDAR, line, GPS, compass and IMU modules (`<object>.lidar`, `.line` …) and a vehicle's or a circuit's LiDAR, as the module's own chip has it, its noise in it. Only the app's window could show them. The readings' schema is 1.4.0. Test: `ApiSchemaTests` [arac-lidar]
+- **How deep two parts share space, in the World's clash list.** Each pair's row says the depth beside the volume, and choosing it says both and where. [cakisma-derinlik]
 
 ### Fixed
 
