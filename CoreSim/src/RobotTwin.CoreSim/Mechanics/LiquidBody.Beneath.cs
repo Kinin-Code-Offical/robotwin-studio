@@ -23,20 +23,24 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private const double OwnPressure = 1.56;
 
-        /// <summary>One gap between two bodies (the second null: the ground), in cells on the plane they touch at.</summary>
+        /// <summary>
+        /// One gap between two bodies (the second null: the ground), in cells on the plane they touch at. [bilye-yuruyor] The second is the flatter of the two there, and the plane is
+        /// its: kept by a ball it turned with the ball as that rolled, and pressed it from behind, 0.8 mm off its middle. Balls went about in still water by themselves, for ever.
+        /// </summary>
         private sealed class Beneath
         {
             public SceneBody A = null!;
             public SceneBody? B;
             public Vec3 Middle, Next, Normal;  // by B: where its plane is, where it will be when its cells are found again, and the way from B to A
-            public Vec3 ByB;                   // where A stood by B when its cells were found
+            public bool Turned, Round;         // whether the two met the other way round, and whether neither is flat there
+            public Vec3 ByB;                   // where A stood by B when its cells were found: they go along with it
             public Quat TurnedB;
             public double Cell;
             public int Step;
             public Vec3 C, N, U, V;            // in the world now
             public readonly List<(int U, int V)> At = new List<(int U, int V)>();
             public readonly List<double> Share = new List<double>();   // of the cell's area that is in the gap
-            public readonly List<(Vec3 Way, double Off)> Face = new List<(Vec3, double)>();   // which way it is pressed there, one along N (in U, V, N), and how far off the plane
+            public readonly List<(Vec3 Way, double Off)> Face = new List<(Vec3, double)>();   // which way it is pressed there, by the area of the plane (in U, V, N), and how far off the plane
             public readonly Dictionary<(int U, int V), int> Of = new Dictionary<(int U, int V), int>();
             public readonly List<(int U, int V, Vec3 Out)> Beyond = new List<(int U, int V, Vec3 Out)>();   // the cells round it, and the way out there (in U, V)
             public int[] Side = Array.Empty<int>();       // four a cell, the next ones: in the gap, or past its count the ones beyond
@@ -44,7 +48,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public sbyte[] Room = Array.Empty<sbyte>();   // beyond: whether a particle finds room there, 0 not asked yet
             public double[] Phi = Array.Empty<double>();
             public double Heavy;               // the density of what is in it
-            public bool Fresh;                 // no pressure found in it yet
+            public bool Fresh, Lost;           // no pressure found in it yet; it is no longer where its cells were found
             public double Due, By;             // the pressure's push in it and what of that its particles press, evened over a few steps (N)
         }
 
@@ -76,26 +80,50 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var had in _beneath)
             {
-                if (had.A != m.A || had.B != m.B) continue;
-                var q = PoseOf(m.B).Q;
-                if (q.Rotate(had.Normal).Dot(m.Normal) < 0.8) continue;
+                if (had.Turned ? had.A != m.B || had.B != m.A : had.A != m.A || had.B != m.B) continue;
+                var q = PoseOf(had.B).Q;
+                var normal = had.Turned ? m.Normal * -1 : m.Normal;
+                double same = q.Rotate(had.Normal).Dot(normal);
+                if (same < 0.8) continue;
                 if (had.Step == _beneathStep) return;   // its other corners
+                if (had.Round && same < 0.9995) (had.Normal, had.Lost) = (q.InverseRotate(normal), true);   // one ball rolls on another: where they touch goes round both
                 if (!StillThere(scene, had)) continue;
                 return;
             }
 
             if (Between(scene, m.A, m.B, BeneathGap * Spacing).At.Count == 0) return;
-            var (x, turned) = PoseOf(m.B);
-            var gap = new Beneath { A = m.A, B = m.B, Next = turned.InverseRotate(m.At - x), Normal = turned.InverseRotate(m.Normal) };
+            double roundA = Rounds(m.A, m.At, m.Normal), roundB = m.B == null ? 0 : Rounds(m.B, m.At, m.Normal);
+            bool turns = m.B != null && roundA < 0.5 * roundB;
+            var (x, turned) = PoseOf(turns ? m.A : m.B);
+            var gap = new Beneath
+            {
+                A = turns ? m.B! : m.A, B = turns ? m.A : m.B, Turned = turns, Round = Math.Min(roundA, roundB) > 0.01,
+                Next = turned.InverseRotate(m.At - x), Normal = turned.InverseRotate(turns ? m.Normal * -1 : m.Normal)
+            };
             Place(gap);
             Spread(scene, gap);
             _beneath.Add(gap);
         }
 
+        /// <summary>How much a body's face turns about a point, half a spacing to every side: nought where it is flat.</summary>
+        private double Rounds(SceneBody body, Vec3 at, Vec3 normal)
+        {
+            if (!NearTo(body, at, Spacing, out _, out var here)) return 1;
+            Vec3 u = normal.AnyPerpendicular().Normalized(), v = normal.Cross(u);
+            double turns = 0;
+            for (int k = 0; k < 4; k++)
+                turns = Math.Max(turns, NearTo(body, at + (k < 2 ? u : v) * ((k % 2 - 0.5) * Spacing), 2 * Spacing, out _, out var there) ? 1 - here.Dot(there) : 1);
+            return turns;
+        }
+
+        private Gap Between(PhysicsScene scene, Beneath gap) =>
+            gap.Turned ? Between(scene, gap.B!, gap.A, BeneathGap * Spacing) : Between(scene, gap.A, gap.B, BeneathGap * Spacing);
+
         private void Place(Beneath gap)
         {
             var (x, q) = PoseOf(gap.B);
-            gap.C = x + q.Rotate(gap.Middle);
+            var gone = q.InverseRotate(gap.A.Position - x) - gap.ByB;
+            gap.C = x + q.Rotate(gap.Middle + gone - gap.Normal * gone.Dot(gap.Normal));
             gap.N = q.Rotate(gap.Normal);
             gap.U = q.Rotate(gap.Normal.AnyPerpendicular().Normalized());
             gap.V = gap.N.Cross(gap.U);
@@ -106,13 +134,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool StillThere(PhysicsScene scene, Beneath gap)
         {
             if (!_near.Contains(gap.A) || gap.B != null && !_near.Contains(gap.B)) return false;
-            if (gap.A.IsStatic && (gap.B == null || gap.B.IsStatic) || Between(scene, gap.A, gap.B, BeneathGap * Spacing).At.Count == 0) return false;
+            if (gap.A.IsStatic && (gap.B == null || gap.B.IsStatic) || Between(scene, gap).At.Count == 0) return false;
             Place(gap);
             var (x, q) = PoseOf(gap.B);
             var gone = q.InverseRotate(gap.A.Position - x) - gap.ByB;
-            double radius = gap.A.WireShape?.BoundingRadius ?? 0, up = gone.Dot(gap.Normal);
+            double radius = gap.A.WireShape is { } shape && shape.Kind != ShapeKind.Sphere ? shape.BoundingRadius : 0, up = gone.Dot(gap.Normal);
             // what slides along keeps its gap longer than what comes nearer or leans
-            if ((gone - gap.Normal * up).LengthSquared > 0.01 * Spacing * Spacing ||
+            if (gap.Lost || (gone - gap.Normal * up).LengthSquared > 0.01 * Spacing * Spacing ||
                 Moved((gap.ByB, gap.TurnedB), (gap.ByB + gap.Normal * up, (q.Conjugate * gap.A.Orientation).Normalized()), radius) > 0.02 * Spacing) Spread(scene, gap);
             return gap.At.Count > 0;
         }
@@ -124,22 +152,21 @@ namespace RobotTwin.CoreSim.Mechanics
             face = (Vec3.UnitZ, 0);
             if (!Apart(scene, gap, at, most, out double a, out double b, out var na, out var nb)) return false;
             // straight across: from a ball's side the nearest of the ball is not what is over the point
-            (a, b) = (Across(gap.A, at, gap.N, a, most), gap.B == null ? b : Across(gap.B, at, gap.N * -1, b, most));
+            (a, b) = (Across(gap.A, at, gap.N, a, most, ref na), gap.B == null ? b : Across(gap.B, at, gap.N * -1, b, most, ref nb));
             if (a + b >= most) return false;
-            // along the face of the one that goes: what presses a ball goes through its middle, and does not roll it
-            bool ofA = !gap.A.IsStatic, ofB = gap.B != null && !gap.B.IsStatic;
-            Vec3 way = Vec3.Zero;
-            if (ofA) way -= na / Math.Max(0.5, -na.Dot(gap.N));
-            if (ofB) way += nb / Math.Max(0.5, nb.Dot(gap.N));
-            if (ofA && ofB) way *= 0.5;
-            face = (new Vec3(way.Dot(gap.U), way.Dot(gap.V), 1), ofA && ofB ? 0.5 * (a - b) : ofA ? a : -b);
+            // along the face of the one that goes, the rounder where both do, and there: what presses a ball goes through its middle, and does not roll it
+            Vec3 way = gap.A.IsStatic ? nb : na * -1;
+            way /= Math.Max(0.5, way.Dot(gap.N));
+            face = (new Vec3(way.Dot(gap.U), way.Dot(gap.V), way.Dot(gap.N)), gap.A.IsStatic ? -b : a);
             return true;
         }
 
-        private double Across(SceneBody body, Vec3 at, Vec3 way, double nearest, double most)
+        private double Across(SceneBody body, Vec3 at, Vec3 way, double nearest, double most, ref Vec3 normal)
         {
             if (nearest < 0.02 * Spacing) return nearest;
-            return body.RaycastSolid(body.WireShape!, body.Orientation.InverseRotate(at - body.Position), body.Orientation.InverseRotate(way), most, out double t, out _) ? t : double.PositiveInfinity;
+            if (!body.RaycastSolid(body.WireShape!, body.Orientation.InverseRotate(at - body.Position), body.Orientation.InverseRotate(way), most, out double t, out var there)) return double.PositiveInfinity;
+            normal = body.Orientation.Rotate(there);
+            return t;
         }
 
         /// <summary>How far a point is from either face, where they look at each other.</summary>
@@ -162,7 +189,7 @@ namespace RobotTwin.CoreSim.Mechanics
             (gap.ByB, gap.TurnedB) = (q.InverseRotate(gap.A.Position - x), (q.Conjugate * gap.A.Orientation).Normalized());
             gap.Middle = gap.Next;
             Place(gap);
-            gap.Fresh = true;
+            (gap.Fresh, gap.Lost) = (true, false);
             // half way between the two: a plane left where a falling body was first met is inside it once it lies
             if (Apart(scene, gap, gap.C, 3 * Spacing, out double toA, out double toB, out _, out _))
             {
@@ -287,7 +314,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void PushIn(PhysicsScene scene, Beneath gap)
         {
-            var by = Between(scene, gap.A, gap.B, BeneathGap * Spacing);
+            var by = Between(scene, gap);
             int n = gap.At.Count;
             if (by.At.Count == 0 || n == 0 || !(_lastLamStep > 0)) return;
             if (gap.Phi.Length < n) gap.Phi = new double[n + n / 4];
@@ -399,7 +426,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!(p > 0) || area <= 0) continue;
                 var (way, off) = gap.Face[k];
                 var q = CellAt(gap, u, v) + gap.N * off;
-                var f = (gap.U * way.X + gap.V * way.Y + gap.N) * (p * area);
+                var f = (gap.U * way.X + gap.V * way.Y + gap.N * way.Z) * (p * area);
                 push += f;
                 onA += (q - gap.A.Position).Cross(f);
                 onB += (q - bx).Cross(f);

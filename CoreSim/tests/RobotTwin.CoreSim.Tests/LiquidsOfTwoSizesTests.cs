@@ -131,7 +131,7 @@ namespace RobotTwin.CoreSim.Tests
             var into = Run(true);
             _out.WriteLine($"left in the glass each 50 ms alone {string.Join(" ", alone.Left.Select(x => x.ToString("0.000")))}, over the pool {string.Join(" ", into.Left.Select(x => x.ToString("0.000")))}; the pool's particles got {into.High * 1000:0.0} mm up, {into.Pool:0.000} of it is the pool's");
             for (int i = 0; i < alone.Left.Length; i++) Assert.InRange(into.Left[i] - alone.Left[i], -0.02, 0.02);
-            Assert.InRange(into.High, 0, at);
+            Assert.InRange(into.High, 0, at + t);   // (one in twelve splashes up into the hole itself, by as little as a glass a micron to the side)
             Assert.InRange(into.Pool + into.Left[7], 0.93, 1.0001);   // the rest is in the stream
         }
 

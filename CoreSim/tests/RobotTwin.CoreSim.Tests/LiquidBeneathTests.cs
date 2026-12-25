@@ -49,6 +49,46 @@ namespace RobotTwin.CoreSim.Tests
         private static WorldPhysics Build(WorldDocument w, bool precise = false) =>
             WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null, precise ? new AnalysisSettings { Accuracy = AccuracyPreset.Fast }.LiquidQuality : null);
 
+        /// <summary>
+        /// [bilye-yuruyor] A steel ball let go rolling in a glass of still water comes to rest: what presses it goes through its middle and turns it no way. The gap under it was kept by the ball
+        /// itself, turned with it and pressed it from behind, so that balls went about for ever at 5 to 16 cm/s. In a glass that stands fast and in one that may go.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ABallRollingInStillWaterComesToRest(bool fast)
+        {
+            const double inner = 0.027, wall = 0.003, ball = 0.0136, density = 4800;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var glass = w.AddBody("cylinder", 2 * (inner + wall), 2 * (inner + wall), 0.08, new WorldPose(), "CAM");
+            glass.IsStatic = fast;
+            glass.MassKg = 0.15;
+            (glass.Parameters["tube.wall"], glass.Parameters["tube.bottom"]) = (Text(wall), Text(Floor));
+            var poured = w.AddBody("cylinder", 2 * inner - 0.0006, 2 * inner - 0.0006, 0.03, new WorldPose { Z = Floor + 0.0003 }, "PLA");
+            (poured.Parameters["liquid"], poured.Parameters["liquid.spacing"]) = ("water", Text(0.003));
+            var steel = w.AddBody("sphere", ball, ball, ball, new WorldPose { X = -0.008, Z = Floor }, "steel");
+            steel.MassKg = density * Math.PI / 6 * ball * ball * ball;
+            var p = Build(w);
+            var liquid = p.Liquids.Single().Body;
+            var rolls = p.Scene.Bodies.Where(b => !b.IsStatic).OrderBy(b => b.Mass).First();
+            for (int i = 0; i < 300; i++) p.Advance(1e-3, null);
+            (rolls.Velocity, rolls.AngularVelocity) = (new Vec3(0.05, 0, 0), new Vec3(0, 0.05 / (ball / 2), 0));
+            double turned = 0, went = 0;
+            for (int i = 0; i < 1500; i++)
+            {
+                p.Advance(1e-3, null);
+                // how it is turned the way it rolls, by its weight at its radius
+                var v = new Vec3(rolls.Velocity.X, rolls.Velocity.Y, 0);
+                if (i < 200 && liquid.LastTorques.TryGetValue(rolls, out var t)) turned += t.Dot(Vec3.UnitZ.Cross(v.Normalized())) / (rolls.Mass * 9.81 * ball / 2) / 200;
+                if (i >= 1000) went += v.Length / 500;
+            }
+
+            _out.WriteLine($"{(fast ? "fixed" : "free")} glass: the water turns the ball on by {turned:0.0000} of its weight at its radius; a second later it goes at {went * 1000:0.00} mm/s");
+            Assert.InRange(turned, -0.02, 0.002);
+            Assert.InRange(went, 0, 0.004);
+        }
+
         /// <summary>The liquid's push on each body, upwards, over the steps after it has settled.</summary>
         private static Dictionary<SceneBody, double> Pushes(WorldPhysics p, int settles, int steps)
         {
