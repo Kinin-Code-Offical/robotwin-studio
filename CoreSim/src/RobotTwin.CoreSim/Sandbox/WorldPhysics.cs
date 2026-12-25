@@ -920,7 +920,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var m = it.ServoMotor;
                     m.SupplyVoltage = sim == null || _circuit == null ? 5.0
-                        : _circuit.Compiled.PinVoltage(sim, it.ServoRef!, "V+") - _circuit.Compiled.PinVoltage(sim, it.ServoRef!, "GND");
+                        : it.Servo.DriveMotor();
                     double target = _servoHold.TryGetValue(it.Object.Id, out double held) ? held : it.Servo.TargetAngleDeg;   // [kin]
                     // Horn angle 0 = the servo's centre (90°).
                     m.CommandAngle = double.IsNaN(target) ? double.NaN : (target - 90.0) * Math.PI / 180;

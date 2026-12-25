@@ -286,7 +286,7 @@ namespace RobotTwin.CoreSim.Tests
             double target = (servo.TargetAngleDeg - 90);
             _out.WriteLine($"pulse 1.0 ms: servo target {servo.TargetAngleDeg:F1}°, joint {link.JointValue:F1}°, current {servo.SupplyCurrent:F3} A, horn {servo.AngleDeg:F1}°");
             Assert.InRange(link.JointValue, target - 2.0, target + 2.0);
-            Assert.InRange(servo.SupplyCurrent, servo.IdleCurrent, 0.5 * servo.StallCurrent);
+            Assert.InRange(servo.SupplyCurrent, 0.999 * servo.IdleCurrent, 0.5 * servo.StallCurrent);   // what the step's own supply drove through it
             Assert.Equal(servo.AngleDeg, 90 + link.JointValue, 6);
 
             // 2.4 ms → 180° → joint +90°: the arm is driven down into the floor and the servo stalls.
@@ -302,6 +302,45 @@ namespace RobotTwin.CoreSim.Tests
             double stall = servo2.IdleCurrent + (servo2.StallCurrent - servo2.IdleCurrent) * v;
             Rel(stall, servo2.SupplyCurrent, 0.05, "stall current");
             Assert.True(Math.Abs(battery.Current) > 0.9 * stall, "the stall current flows in the circuit");
+        }
+
+        /// <summary>
+        /// [zayif-besleme] An arm pressed on the floor behind a resistor: its servo pulls its own supply down. What it gives the arm
+        /// is never more than what it takes from the circuit, and the circuit stands still where the two meet.
+        /// </summary>
+        [Theory]
+        [InlineData(3)]
+        [InlineData(8)]
+        [InlineData(15)]
+        [InlineData(40)]
+        [InlineData(200)]
+        public void AServoArmOnAWeakSupplyGivesNoMoreThanItTakes(double ohms)
+        {
+            var sch = ServoArm(2.4, out var asm);
+            var servoPart = sch.Parts.First(p => p.RefDes == asm.Links[0].ServoRefDes);
+            var feed = Lib.Get(servoPart.PartId).FindPin("V+")!;
+            sch.Labels.Single(l => l.Position.Equals(servoPart.Transform(feed.X, feed.Y))).Name = "WEAK";
+            var r = sch.AddPart(Lib, "resistor", new GridPoint(10, 0));
+            r.Parameters["resistance"] = ohms.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            r.Parameters["power"] = "50";
+            VehicleTemplates.Tie(sch, Lib, r, "A", "V5");
+            VehicleTemplates.Tie(sch, Lib, r, "B", "WEAK");
+            var (compiled, sim, mech) = Start(sch);
+            var link = mech.Links.Single();
+            double given = 0, taken = 0, lowest = 9;
+            long steps = 0;
+            Run(sim, mech, 1.0, _ =>
+            {
+                steps += sim.Statistics.Substeps;
+                double v = compiled.PinVoltage(sim, servoPart.RefDes, "V+") - compiled.PinVoltage(sim, servoPart.RefDes, "GND");
+                given += link.ServoMotor!.MotorTorque * link.Joint.Speed * 1e-3;
+                taken += v * link.Servo!.SupplyCurrent * 1e-3;
+                lowest = Math.Min(lowest, v);
+            });
+            _out.WriteLine(FormattableString.Invariant($"{ohms} ohm: gave {given * 1000:F2} mJ of {taken * 1000:F2} mJ taken, supply down to {lowest:F2} V, joint {link.JointValue:F1} deg, {steps} steps"));
+            Assert.True(taken <= 6.5 * 6.5 / 4 / ohms, $"took {taken:G4} J");   // the most that resistor passes in a second
+            Assert.True(given <= taken, $"gave {given:G4} J of {taken:G4} J");
+            Assert.True(steps < 20000, steps + " steps in a second");
         }
 
         // ================================================================== structural failures

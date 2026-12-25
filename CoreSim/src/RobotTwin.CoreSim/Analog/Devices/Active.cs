@@ -85,33 +85,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double LastCurrent { get; set; }
 
         /// <summary>
-        /// [ters-besleme] The share of its current a stage still passes when its supply (V, <paramref name="high"/> to
-        /// <paramref name="low"/>) dies: all of it above half a volt, none at nought or turned round, and smoothly between, so a
-        /// circuit whose supply its own output pulls down stands still where the two meet. While a step is being solved
-        /// (<paramref name="solving"/>) the share follows the supply by bounded strides, halved each time it turns back: a stage
-        /// strong enough to pull its supply round had the solution leap over the half volt and back for good.
+        /// [ters-besleme] The supply (V, <paramref name="high"/> to <paramref name="low"/>) a stage gives its current from: under
+        /// half a volt it passes a share of it, at nought or turned round none (<see cref="SupplyShare"/>).
         /// </summary>
         public void Fed(double supply, int high, int low, StampContext? solving = null)
         {
-            const double full = 0.5;
-            double to = Math.Max(0.0, Math.Min(full, supply));
-            if (solving != null && to != _supply)
-            {
-                double by = to - _supply;
-                if (by * _stride < 0.0) _stride *= -0.5;
-                else if (_stride == 0.0) _stride = by > 0.0 ? 0.5 * full : -0.5 * full;
-                if (Math.Abs(by) > Math.Abs(_stride))
-                {
-                    to = _supply + _stride;
-                    solving.LimitingApplied = true;
-                }
-            }
-
-            double u = to / full;
-            (_share, _shareSlope, _supply, _high, _low) = (u * u * (3.0 - 2.0 * u), 6.0 * u * (1.0 - u) / full, to, high, low);
+            _fed.Look(supply, 0.0, 0.5, solving);
+            (_share, _high, _low) = (_fed.Share, high, low);
         }
 
-        private double _share = 1.0, _shareSlope, _supply = 0.5, _stride;
+        private SupplyShare _fed;
+        private double _share = 1.0;
         private int _high, _low;
 
         /// <summary>The current it would pass with its supply whole; one held at its limit holds it until the voltage says otherwise.</summary>
@@ -120,7 +104,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private int _switchesThisStep;
 
-        public void BeginStep() => (_switchesThisStep, _stride) = (0, 0.0);
+        public void BeginStep()
+        {
+            _switchesThisStep = 0;
+            _fed.BeginStep();
+        }
 
         /// <summary>
         /// Re-checks the mode against the current Newton iterate so that the solve
@@ -155,8 +143,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 case StageMode.CurrentLimit:
                     double limit = LastCurrent >= 0.0 ? SourceLimit : -SinkLimit;
                     ctx.AddMatrix(branch, branch, 1.0);
-                    ctx.AddRhs(branch, limit * (_share - _shareSlope * _supply));
-                    if (_shareSlope != 0.0) Slope(ctx, branch, -limit * _shareSlope);
+                    ctx.AddRhs(branch, limit * (_share - _fed.Slope * _fed.At));
+                    if (_fed.Slope != 0.0) Slope(ctx, branch, -limit * _fed.Slope);
                     break;
                 case StageMode.Off:
                     ctx.AddMatrix(branch, branch, 1.0);
@@ -174,8 +162,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     }
 
                     ctx.AddMatrix(branch, branch, OutputResistance + ReactiveImpedance);
-                    double over = _shareSlope * (target - ctx.V(output));
-                    ctx.AddRhs(branch, _share * (rhs + ReactiveVoltage) - over * _supply);
+                    double over = _fed.Slope * (target - ctx.V(output));
+                    ctx.AddRhs(branch, _share * (rhs + ReactiveVoltage) - over * _fed.At);
                     if (over != 0.0) Slope(ctx, branch, -over);
                     break;
             }
@@ -1647,6 +1635,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _riseTime = -1.0;
         private bool _high;
         private double _conductance;
+        private SupplyShare _fed;
+        private const double DeadVolts = 2.5, WholeVolts = 3.0;
+
+        private double _voltage;       // its supply in the last step (V)
+        private double _owed;          // J
+        private double _drivenAt;      // the voltage its motor was given in the mechanism's last step
+
+        /// <summary>
+        /// [zayif-besleme] The voltage its motor has for a mechanism's next step (V); <see cref="DrivenCurrent"/> then tells what it
+        /// took. That is told a step after it was taken: where the supply cannot give it, the work is owed, and the motor gets
+        /// nothing until it is paid. It twitches on what the supply has.
+        /// </summary>
+        public double DriveMotor() => _drivenAt = _owed > 0.0 ? 0.0 : _fed.Share * _voltage;
 
         public Servo(string id, int supply, int ground, int signal) : base(id)
         {
@@ -1712,13 +1713,43 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _high = false;
             TargetAngleDeg = double.NaN;
             AngleDeg = 90.0;
-            _conductance = 0.0;
+            _conductance = _owed = DrivenCurrent = _drivenAt = _voltage = 0.0;
+            _fed = default;
         }
 
+        public override bool IsNonlinear => true;
+
+        /// <summary>Its load is a straight line while the supply is whole; under that it is solved where it is.</summary>
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => _fed.Share >= 1.0 && ctx.V(Supply, Ground) >= WholeVolts;
+
+        public override void BeginStep(StepInfo step)
+        {
+            _fed.BeginStep();
+            if (!MechanicallyDriven || _owed > 0.0 && _drivenAt == 0.0) return;   // owing, it goes on drawing what it owes for
+            // a motor's current goes with its voltage: on a weak supply the two meet where the winding's resistance puts them
+            _conductance = DrivenCurrent > IdleCurrent && _drivenAt > 1.0 ? DrivenCurrent / _drivenAt : Math.Max(IdleCurrent, DrivenCurrent) / Math.Max(_voltage, WholeVolts);
+        }
+
+        /// <summary>
+        /// [zayif-besleme] Its electronics give up as the supply falls from 3 V to 2.5 V: what it takes, and how fast it turns, goes
+        /// with the share. It had stopped at 3 V and started again above it, and one that pulled its own supply under that (5 V
+        /// through 10 Ω) did so at the shortest steps there are until the circuit was given up.
+        /// </summary>
         public override void Stamp(StampContext ctx)
         {
             ctx.AddConductance(Signal, Ground, 1.0 / 1e6);
-            ctx.AddConductance(Supply, Ground, Math.Max(_conductance, 1e-9));
+            _fed.Look(ctx.V(Supply, Ground), DeadVolts, WholeVolts, ctx);
+            if (_fed.Share >= 1.0)
+            {
+                ctx.AddConductance(Supply, Ground, Math.Max(_conductance, 1e-9));
+                return;
+            }
+
+            double slope = _fed.Share + _fed.At * _fed.Slope;   // of the current, conductance · volts · share
+            ctx.AddConductance(Supply, Ground, Math.Max(_conductance * slope, 1e-9));
+            ctx.AddCurrent(Supply, Ground, _conductance * _fed.At * (_fed.Share - slope));
         }
 
         public override void Accept(AcceptContext ctx)
@@ -1757,16 +1788,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             _high = high;
+            _fed.Look(vs, DeadVolts, WholeVolts);
+            _voltage = vs;
             if (ctx.IsDc) return;
 
-            double current = IdleCurrent;
-            bool powered = vs > 3.0;
+            double current = IdleCurrent, share = _fed.Share;
+            SupplyCurrent = _conductance * Math.Max(0.0, vs) * share;   // what it took in the step just solved, not what it asks for next
             if (MechanicallyDriven)
             {
                 AngleDeg = DrivenAngleDeg;
-                current = Math.Max(IdleCurrent, DrivenCurrent);
+                _owed = share >= 1.0 ? 0.0 : Math.Max(0.0, _owed + (_drivenAt * DrivenCurrent - vs * SupplyCurrent) * ctx.Dt);
+                return;
             }
-            else if (powered && !double.IsNaN(TargetAngleDeg))
+
+            if (share > 0.0 && !double.IsNaN(TargetAngleDeg))
             {
                 double error = TargetAngleDeg - AngleDeg;
                 if (Blocked && Math.Abs(error) > 1.0)
@@ -1775,16 +1810,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
                 else if (Math.Abs(error) > 0.05)
                 {
-                    double speed = SpeedDegPerSec * AnalogMath.Clamp(vs / 5.0, 0.0, 1.4);
+                    double speed = share * SpeedDegPerSec * AnalogMath.Clamp(vs / 5.0, 0.0, 1.4);
                     double move = Math.Min(Math.Abs(error), speed * ctx.Dt);
                     AngleDeg += Math.Sign(error) * move;
                     current = MovingCurrent * AnalogMath.Clamp(Math.Abs(error) / 10.0, 0.2, 1.0);
                 }
             }
 
-            SupplyCurrent = powered ? current : 0.0;
             // The load changes gradually; no discontinuity is flagged so the step size can stay large.
-            _conductance = vs > 0.5 ? SupplyCurrent / vs : 0.0;
+            _conductance = current / Math.Max(vs, WholeVolts);
         }
 
         protected internal override bool ReportsHeat => false;

@@ -939,7 +939,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var m = l.ServoMotor;
             if (l.Servo != null)
             {
-                m.SupplyVoltage = _sim == null ? 5.0 : _circuit.PinVoltage(_sim, l.Mount.ServoRefDes, "V+") - _circuit.PinVoltage(_sim, l.Mount.ServoRefDes, "GND");
+                m.SupplyVoltage = _sim == null ? 5.0 : l.Servo.DriveMotor();
                 double target = l.Servo.TargetAngleDeg;
                 m.CommandAngle = double.IsNaN(target) ? double.NaN : (target - l.Mount.ServoOffsetDeg) * l.Mount.ServoScale * Math.PI / 180;
             }

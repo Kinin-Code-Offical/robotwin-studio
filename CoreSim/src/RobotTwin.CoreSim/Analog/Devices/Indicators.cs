@@ -144,32 +144,39 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override int BranchCount => 1;
 
+        private const double WholeVolts = 0.5;
+        private SupplyShare _fed;
+        private (double Share, double Volts) _aimed;
+        private double _solvedLevel, _lost;
         private bool _sinks;    // [devre-isi] its output takes current in, which goes to ground (it went up into the supply)
-        private SupplySide _side;
-        private double _lost;
 
         public override void Reset()
         {
-            _sinks = false;
-            _side = default;
+            _fed = default;
             _lost = 0.0;
         }
+
+        public override bool IsNonlinear => true;
+
+        /// <summary>[zayif-besleme] A straight line while its supply is whole, its current keeps its way and its level is under the supply.</summary>
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            double supply = ctx.V(Supply, Ground), i = ctx.Unknown(BranchBase);
+            return _fed.Share >= 1.0 && supply >= WholeVolts && (Math.Abs(i) <= amperes || i < 0.0 == _sinks) && Aims(_solvedLevel, supply) == _aimed;
+        }
+
+        public override void BeginStep(StepInfo step) => _fed.BeginStep();
 
         public override void Accept(AcceptContext ctx)
         {
             double i = ctx.Unknown(BranchBase), supply = ctx.V(Supply, Ground);
-            _lost = supply * supply * SupplyCurrent / 5.0 + ctx.V(Feeds, Output) * i;
-            if (_side.Update(supply, ctx)) ctx.RequestDiscontinuity();
-            bool sinks = i < -1e-6 || i <= 1e-6 && _sinks;
-            if (sinks == _sinks) return;
-            _sinks = sinks;
-            if (!_side.Off) ctx.RequestDiscontinuity();
+            _lost = supply * supply * SupplyCurrent / 5.0 + ctx.V(i < 0.0 ? Ground : Supply, Output) * i;
+            _fed.Look(supply, 0.0, WholeVolts);
         }
 
         protected internal override double HeatNow => _lost;
-
-        /// <summary>The side of its supply its output's current comes from, or goes to.</summary>
-        private int Feeds => _sinks || _side.Off ? Ground : Supply;
 
         /// <summary>
         /// [devre-isi] Its output as a share of the supply plus a fixed voltage. No output stands outside its supply: a level
@@ -191,22 +198,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double level = ToneAmplitude != 0 && ToneFrequency > 0 ? _level + ToneAmplitude * Math.Sin(2 * Math.PI * ToneFrequency * ctx.Time) : _level;
             if (Wave != null) level += Wave(ctx.Time);
 
-            ctx.AddBranchCurrent(Feeds, Output, k);
-            if (_side.Off)
-            {
-                ctx.AddRowNode(k, Output, 1.0);
-                ctx.AddRowNode(k, Ground, -1.0);
-                ctx.AddMatrix(k, k, SupplySide.LetGo);
-                return;
-            }
-
-            ctx.AddRowNode(k, Output, 1.0);
-            ctx.AddRowNode(k, Ground, -1.0);
-            ctx.AddMatrix(k, k, OutputResistance);   // [devre-isi] V = level − R·i, i going out: with the other sign its output rose with what it gave
-            var (share, volts) = Aims(level, ctx.V(Supply, Ground));
-            ctx.AddRowNode(k, Supply, -share);
-            ctx.AddRowNode(k, Ground, share);
-            ctx.AddRhs(k, volts);
+            double supply = ctx.V(Supply, Ground);
+            _solvedLevel = level;
+            _sinks = ctx.Unknown(k) < 0.0;
+            _fed.Look(supply, 0.0, WholeVolts, ctx);
+            ctx.AddBranchCurrent(_sinks ? Ground : Supply, Output, k);
+            // [devre-isi] V = level − R·i, i going out: with the other sign its output rose with what it gave
+            // [zayif-besleme] and R·i = (level − V) times what its dying supply still lets it pass
+            var (share, volts) = _aimed = Aims(level, supply);
+            double fed = _fed.Share;
+            ctx.AddRowNode(k, Output, fed);
+            ctx.AddRowNode(k, Ground, fed * (share - 1.0));
+            ctx.AddRowNode(k, Supply, -fed * share);
+            ctx.AddMatrix(k, k, fed < 1.0 ? Math.Max(OutputResistance, 1e-3) : OutputResistance);
+            ctx.AddRhs(k, fed * volts);
+            if (_fed.Slope == 0.0) return;
+            double bend = _fed.Slope * (ctx.V(Output, Ground) - share * supply - volts);
+            ctx.AddRowNode(k, Supply, bend);
+            ctx.AddRowNode(k, Ground, -bend);
+            ctx.AddRhs(k, bend * _fed.At);
         }
 
         public override void Report(ISignalSink sink) => sink.Write(Id, "LEVEL", _level);
