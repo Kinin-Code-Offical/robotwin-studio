@@ -323,14 +323,47 @@ namespace RobotTwin.CoreSim.Sandbox
                     (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((d.Body, d.Part, d.At, d.Load, d.Work, true, false));
             }
 
-            foreach (var (body, (pushed, torque)) in _breakLoad)
+            Breakable? Known(SceneBody body)
             {
-                if (!_breakables.TryGetValue(body, out var part))
+                if (_breakables.TryGetValue(body, out var part)) return part;
+                _breakables[body] = part = BreakableOf(body);
+                if (part != null) part.Since = Scene.Time;
+                return part;
+            }
+
+            // [darbe-hizi] a blow that reached several parts is followed on all of them at once: what each is asked below is known by then
+            _blows.Clear();
+            bool Flows(SceneBody b, Breakable part) => part.Bends && Pressed(b) && !JustBent(part.Item.Object.Id);
+            if (struck && _breakLoad.Count > 1)
+            {
+                var asked = new List<(SceneBody Body, Breakable Part, int Group, bool Flows)>();
+                foreach (var (body, (pushed, torque)) in _breakLoad)
                 {
-                    _breakables[body] = part = BreakableOf(body);
-                    if (part != null) part.Since = Scene.Time;
+                    if (!_groups.TryGetValue(body, out int group) || Known(body) is not { } part || Loses(body) || parting?.Exists(p => ReferenceEquals(p.Body, body)) == true) continue;
+                    double times = Math.Max(1, _struckGroups[group].Share) * MostAhead, force = pushed + body.Mass * body.AngularVelocity.LengthSquared * part.Sections.Reach;
+                    if (part.Sections.Could(force * times, torque * times, part.Bends ? part.Solid.Yield * part.Soft : part.Material.Ultimate)) asked.Add((body, part, group, Flows(body, part)));
                 }
 
+                void Ask(SceneBody body, Breakable part, int group, bool flows)
+                {
+                    LoadsOn(body);
+                    _blows[(body, flows)] = BlowOn(body, part, group, flows);
+                }
+
+                if (asked.Count > 1)
+                {
+                    foreach (var (body, part, group, flows) in asked) Ask(body, part, group, flows);
+                    Follow(_blows.Values);
+                    var bent = new HashSet<int>();   // (one blow opens one bend: the others of its group are asked whether they part)
+                    foreach (var (body, part, group, flows) in asked)
+                        if (flows && (bent.Contains(group) || _blows[(body, true)]?.First() is not { Pressed: true } || !bent.Add(group))) Ask(body, part, group, false);
+                    Follow(_blows.Values);
+                }
+            }
+
+            foreach (var (body, (pushed, torque)) in _breakLoad)
+            {
+                var part = Known(body);
                 if (part == null || Loses(body) || parting != null && parting.Any(p => ReferenceEquals(p.Body, body))) continue;
                 if (only == null) (part.OverWas, part.FlowsWas) = (part.Over, part.Flows);
                 else (part.Over, part.Flows) = (part.OverWas, part.FlowsWas);
@@ -362,8 +395,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (part.Bends)
                 {
                     // (one blow opens one bend: what it makes flow takes it, and the rest of the part is under no more than that passes on)
-                    var gives = group >= 0 && Pressed(body) && !JustBent(part.Item.Object.Id) && bending?.Exists(b => b.Again && _groups[b.Body] == group) != true
-                        && Struck(body, part, group, part.Solid.Yield * part.Soft) is { Pressed: true } at ? at.At : null;
+                    var gives = group >= 0 && Flows(body, part) && bending?.Exists(b => b.Again && _groups[b.Body] == group) != true
+                        && Struck(body, part, group, true) is { Pressed: true } at ? at.At : null;
                     bool hit = gives != null;
                     bool moment = false;
                     var plan = hit || group < 0 ? BendOf(body, part, LocalLoads(body), gives, out moment) : null;
@@ -382,7 +415,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 part.Over = stays is { } s && s.Load.Used >= 1 ? part.Over + Scene.StepTime : 0;
                 if (HasStayed(part.Over))
                     (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, stays!.Value.At, stays.Value.Load, stays.Value.At.Work(part.Material), false, false));
-                else if (group >= 0 && Struck(body, part, group, part.Material.Ultimate) is { } blow)
+                else if (group >= 0 && Struck(body, part, group, false) is { } blow)
                 {
                     double work = blow.At.Work(part.Material), when = Scene.Time - Scene.StepTime + blow.When;
                     if (!(_struckGroups[group].Energy >= work)) continue;
@@ -394,6 +427,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            _blows.Clear();
             var thrown = struck && springs && parting == null && bending == null && torn == null ? ThrownBack(b => _doomed.Exists(d => ReferenceEquals(d.Body, b)) || _bends.Exists(x => ReferenceEquals(x.Near, b) || ReferenceEquals(x.Far, b))) : null;
             KeepCalm(struck, only);
             if (parting == null && bending == null && torn == null)

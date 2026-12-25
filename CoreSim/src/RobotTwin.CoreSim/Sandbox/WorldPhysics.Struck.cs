@@ -141,12 +141,62 @@ namespace RobotTwin.CoreSim.Sandbox
             return _presses.TryGetValue(key, out double now) && now > 0 && _pressed.TryGetValue(key, out double was) ? Math.Min(1, was / now) : 0;
         }
 
-        /// <summary>
-        /// Where a blow on this part, or on what it is joined to, parts it, how long after the step began, and whether it still pressed
-        /// then. Null where the part holds.
-        /// </summary>
-        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group, double ultimate)
+        /// <summary>[darbe-hizi] A blow on one part set up along each of its axes, and what each of them found.</summary>
+        private sealed class Blow
         {
+            public readonly List<(StruckPart On, double Shortest, bool Watch)> Along = new List<(StruckPart, double, bool)>();
+            public StruckPart.Outcome?[]? Found;
+
+            /// <summary>Where it parts first, over its axes; null where it holds.</summary>
+            public (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? First()
+            {
+                (SolidSection, SolidSection.Load, double, bool)? found = null;
+                foreach (var one in Found!)
+                    if (one is { } o && o.Load.Used >= 1 && (found == null || o.When < found.Value.Item3)) found = (o.At, o.Load, o.When, o.Pressed);
+                return found;
+            }
+        }
+
+        private readonly Dictionary<(SceneBody Body, bool Flows), Blow?> _blows = new Dictionary<(SceneBody, bool), Blow?>();
+
+        /// <summary>[darbe-hizi] Blows set up are followed all at once, each on its own core: nothing of one is another's.</summary>
+        private static void Follow(IEnumerable<Blow?> blows)
+        {
+            var all = new List<(Blow Of, int Axis)>();
+            foreach (var b in blows)
+            {
+                if (b == null || b.Found != null) continue;
+                b.Found = new StruckPart.Outcome?[b.Along.Count];
+                for (int i = 0; i < b.Along.Count; i++) all.Add((b, i));
+            }
+
+            void One(int i)
+            {
+                var (of, axis) = all[i];
+                var (on, shortest, watch) = of.Along[axis];
+                of.Found![axis] = on.Run(shortest, watch: watch);
+            }
+
+            if (all.Count > 1) System.Threading.Tasks.Parallel.For(0, all.Count, One);
+            else if (all.Count == 1) One(0);
+        }
+
+        /// <summary>
+        /// Where a blow on this part, or on what it is joined to, parts it (or first makes it flow), how long after the step began, and whether it still
+        /// pressed then. Null where the part holds.
+        /// </summary>
+        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group, bool flows)
+        {
+            if (!_blows.TryGetValue((body, flows), out var blow)) blow = BlowOn(body, part, group, flows);
+            if (blow == null) return null;
+            if (blow.Found == null) Follow(new[] { blow });
+            return blow.First();
+        }
+
+        /// <summary>A blow set up on a part, with the loads found on it (<see cref="LoadsOn"/>); null where it cannot part it.</summary>
+        private Blow? BlowOn(SceneBody body, Breakable part, int group, bool flows)
+        {
+            double ultimate = flows ? part.Solid.Yield * part.Soft : part.Material.Ultimate;
             var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness);   // [canli-hasar] what it parts at, or what it flows at
             var turn = body.Orientation.Conjugate;
             Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
@@ -191,7 +241,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double shortest = double.PositiveInfinity;
             void Into(StruckPart to) => Surround(to, body, ends, group, places, out shortest);
 
-            (SolidSection, SolidSection.Load, double, bool)? found = null;
+            var blow = new Blow();
             double longest = Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitX)), Math.Max(part.Span(body.PrincipalAxes.Rotate(Vec3.UnitY)), part.Span(body.PrincipalAxes.Rotate(Vec3.UnitZ))));
             foreach (var unit in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
             {
@@ -210,10 +260,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 var (moves, spinning) = Moving(body, calm, gravity);
                 for (int i = 0; i < n; i++) (pull[i], bend[i]) = SolidSections.Through(chain.Sections[i], calm, moves, Vec3.Zero, spinning, gravity);
                 whole.Carries(pull, bend);
-                if (whole.Run(shortest, watch: ultimate < part.Material.Ultimate) is { } o && o.Load.Used >= 1 && (found == null || o.When < found.Value.Item3)) found = (o.At, o.Load, o.When, o.Pressed);
+                blow.Along.Add((whole, shortest, ultimate < part.Material.Ultimate));
             }
 
-            return found;
+            return blow;
         }
 
         /// <summary>What holds a part and what touches it, each where it does, on <paramref name="to"/>; where that is, and how long the shortest blow lasts on a rigid part (∞: nothing strikes). <paramref name="still"/>: the part stood still on what does not move, and the step's knocks on that are the blow's own.</summary>

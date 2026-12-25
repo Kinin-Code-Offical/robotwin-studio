@@ -50,8 +50,23 @@ kopmaz, 10 g'lık röle kopabilir. Duran bir yük enerjiyi kendisi verir; kırı
   kopan parçayı kalan yüksek parçaların zarfının içinde bırakırdı.
 - Devre: parçanın her ucu hattından ayrılır (`AnalogSimulator.Separate`), pedin bakırı hattı birleştirmeyi sürdürür. Takılı kablo parçayla gider.
 - Isı: parça kendi payıyla ayrı bir ısı düğümüdür, üstündeki aygıt onu ısıtır.
-- Görüntü: kart o parça olmadan (pedleri çıplak), parça kendi gövdesiyle çizilir.
+- Görüntü: kart o parça olmadan (pedleri çıplak), parça kendi modeliyle çizilir (`MeshModel.Carries`, `BoardLook.Broken`): pencerede, renderda
+  ve kayıtta (`carried.bin`) aynı. Yarılar da üstlerinde kalan parçaların kendi modellerini taşır.
+- Yerleşimi olmayan devre de (PCB'si çizilmemiş) böyle parça kaybeder: parçaların yeri dünyadaki kartın kendi dizilişidir (`PinPlaces`).
 - Olay: `part_came_off`; `world.breaks` satırında parçanın adı.
+
+## Fırlatılırken kırılan (`kirik-firlatma`)
+
+Hızlı vuruşların ölçümü, kırılmanın geri aldığı adımda tutucularla ilgili üç yanlış gösterdi; üçü de kartla sınırlı değildi:
+
+- Bir anda verilen hız (`Velocity`, `Spin`; süresi ve sınırı yok) adım boyunca bir tutucuyla veriliyordu. Parça o adımda kırılınca tutucu gidiyor,
+  parça havada duruyordu. Artık adımın başında verilir (`ThrowIt`, `PhysicsScene.Throw`); ara adım sayısı da o hıza göre seçilir, yoksa
+  100 m/s'lik şerit 100 mm'lik tek adımla bloğun içinden geçiyordu.
+- Tutucu, kırılan parçanın parçalarına adım yeniden yaşanmadan geri verilir (`HoldAgain`). Yalnız kalan yolu ister: baştan sayınca dönerek
+  dağılan çubuğun yarısı 3800 yerine 53 000 rad/s ile dönüyordu (enerji defteri kapanıyor, temas ısısı eksi 1060 J çıkıyordu).
+- Tutucunun işi ve itmesi adımla birlikte geri alınır (`KeepBooks`, `TakeBackBooks`); her yaşanışta yeniden yazılıyordu (151 yerine 229 J).
+
+Yargı: verilen iş = hareket + ısı (100 ve 400 m/s'de 1e-12 içinde), momentum = dışarıdan gelen, hiçbir parça tutulduğundan hızlı dönmez.
 
 ## Kartın dengesi (`kart-agirlik`, `kart-yani`)
 

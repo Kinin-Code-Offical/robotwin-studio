@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -367,6 +369,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private Mat3[] _turns = Array.Empty<Mat3>();      // the others' inverse inertias
         private double[,] _between = new double[0, 0];
         private double[] _lu = Array.Empty<double>();
+        private double[] _y = Array.Empty<double>();
         private int[] _active = Array.Empty<int>(), _swap = Array.Empty<int>();
         private int _count = -1;
 
@@ -501,7 +504,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            var y = new double[m];
+            if (_y.Length < m) _y = new double[m];
+            var y = _y;
             for (int i = 0; i < m; i++) y[i] = want[_active[i] / 4];
             for (int k = 0; k < m; k++)
             {
@@ -580,6 +584,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 bound[i] = (1 / s.Area, (s.Ivv * vmax + Math.Abs(s.Iuv) * umax) / det, (s.Iuu * umax + Math.Abs(s.Iuv) * vmax) / det, 1.5 / s.Area * 1.2, s.TwistModulus > 0 ? 1.4 / s.TwistModulus : 0);
             }
 
+            var passes = Passes(bound);   // [darbe-hizi]
+
             Outcome? worst = null;
             double most = 0, peak = 0, t = 0, crossed = double.NaN;
             int steps = 0;
@@ -589,7 +595,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (steps > 0 && steps % Even == 0 && (_bounce == null || steps == Even)) Prepare(_h * 2);
                 steps++;
                 t += _h;
-                for (int i = 0; i < _n; i++) to[i] = x[i] + _h * v[i] + _h * _h * (0.5 - Beta) * a[i];
+                Ahead(x, v, a, to);
                 for (int i = 0; i < _slices; i++)
                 {
                     int at = 6 * i;
@@ -668,19 +674,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     double p = push[i];
-                    if (p == 0) continue;
-                    var moves = r.Moves;
-                    for (int j = 0; j < _n; j++) free[j] += p * moves[j];
+                    if (p != 0) Add(r.Moves, p, free);
                 }
 
                 peak = Math.Max(peak, struck);
-                for (int i = 0; i < _n; i++)
-                {
-                    double next = (free[i] - to[i]) * _by;
-                    v[i] += _h * ((1 - Gamma) * a[i] + Gamma * next);
-                    a[i] = next;
-                    x[i] = free[i];
-                }
+                Arrive(free, to, x, v, a);
 
                 // [canli-hasar] past its strength: watched on, for whether what struck it is gone or comes again
                 if (!double.IsNaN(crossed))
@@ -704,7 +702,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 for (int i = 0; i < k; i++)
                 {
-                    if (!_c.Parts[i]) continue;
+                    if (!_c.Parts[i] || AtMost(passes, i, x) <= most * _strength.Ultimate) continue;
                     var (force, moment) = Through(i, x);
                     if (_calmForce != null) (force, moment) = (force + _calmForce[i], moment + _calmMoment![i]);
                     var s = _c.Sections[i];
@@ -751,10 +749,124 @@ namespace RobotTwin.CoreSim.Mechanics
             r.Closes = r.Speed + Apart(r, rigid);
         }
 
-        /// <summary>What goes through a section: the far side's pull on the near one, and its moment at the section's middle.</summary>
-        private (Vec3 Force, Vec3 Moment) Through(int i, double[] x)
+        /// <summary>[darbe-hizi] Rows and columns of one section in <see cref="Passes"/>: eight shares (two of them empty) of the twelve ways its two slices move, and the calm's.</summary>
+        private const int Shares = 8, Ways = 13;
+
+        /// <summary>
+        /// [darbe-hizi] Each section's rough stress as shares of how its two slices move (its pull, its two bendings, its twist and its two shears, each with the most it makes
+        /// of it): the look at every section of every step is a dozen columns added up, and only what may be the most so far is worked out.
+        /// </summary>
+        private double[] Passes((double Pull, double Mu, double Mv, double Across, double Twist)[] bound)
         {
-            int one = 6 * i, two = one + 6;
+            int k = _c.Sections.Length;
+            var all = new double[k * Shares * Ways];
+            var one = new double[12];
+            for (int i = 0; i < k; i++)
+            {
+                var (s, b) = (_c.Sections[i], bound[i]);
+                void Put(int way, Vec3 force, Vec3 moment)
+                {
+                    int at = (i * Ways + way) * Shares;
+                    (all[at], all[at + 1], all[at + 2], all[at + 3]) = (force.Dot(s.Normal) * b.Pull, moment.Dot(s.U) * b.Mu, moment.Dot(s.V) * b.Mv, moment.Dot(s.Normal) * b.Twist);
+                    (all[at + 4], all[at + 5]) = (force.Dot(s.U) * b.Across, force.Dot(s.V) * b.Across);
+                }
+
+                for (int j = 0; j < 12; j++)
+                {
+                    one[j] = 1;
+                    var (force, moment) = Through(i, one, 0);
+                    Put(j, force, moment);
+                    one[j] = 0;
+                }
+
+                if (_calmForce != null) Put(12, _calmForce[i], _calmMoment![i]);
+            }
+
+            return all;
+        }
+
+        /// <summary>No less than the rough stress of a section now (Pa).</summary>
+        private static double AtMost(double[] passes, int i, double[] x)
+        {
+            int one = 6 * i, wide = Vector<double>.Count;
+            var columns = passes.AsSpan(i * Ways * Shares, Ways * Shares);
+            Span<double> sum = stackalloc double[Shares];
+            if (wide == 4)
+            {
+                var c = MemoryMarshal.Cast<double, Vector<double>>(columns);
+                Vector<double> low = c[24], high = c[25];
+                for (int j = 0; j < 12; j++)
+                {
+                    var by = new Vector<double>(x[one + j]);
+                    low += by * c[2 * j];
+                    high += by * c[2 * j + 1];
+                }
+
+                var both = MemoryMarshal.Cast<double, Vector<double>>(sum);
+                (both[0], both[1]) = (low, high);
+            }
+            else
+            {
+                columns[(12 * Shares)..].CopyTo(sum);
+                for (int j = 0; j < 12; j++)
+                {
+                    double by = x[one + j];
+                    var c = columns.Slice(j * Shares, Shares);
+                    for (int r = 0; r < 6; r++) sum[r] += by * c[r];
+                }
+            }
+
+            // (a hair more: it is added up another way than the one that decides)
+            return (1 + 1e-9) * (Math.Abs(sum[0]) + Math.Abs(sum[1]) + Math.Abs(sum[2]) + Math.Abs(sum[3]) + Math.Sqrt(sum[4] * sum[4] + sum[5] * sum[5]));
+        }
+
+        /// <summary>Where everything would be a step on were nothing to push it: to = x + h·v + h²·(½ − β)·a.</summary>
+        private void Ahead(double[] x, double[] v, double[] a, double[] to)
+        {
+            double h = _h, half = _h * _h * (0.5 - Beta);
+            int i = 0, wide = Vector<double>.Count;
+            Vector<double> vh = new Vector<double>(h), vhalf = new Vector<double>(half);
+            for (; i + wide <= _n; i += wide) (new Vector<double>(x, i) + vh * new Vector<double>(v, i) + vhalf * new Vector<double>(a, i)).CopyTo(to, i);
+            for (; i < _n; i++) to[i] = x[i] + h * v[i] + half * a[i];
+        }
+
+        private void Add(double[] of, double by, double[] to)
+        {
+            int i = 0, wide = Vector<double>.Count;
+            var vby = new Vector<double>(by);
+            for (; i + wide <= _n; i += wide) (new Vector<double>(to, i) + vby * new Vector<double>(of, i)).CopyTo(to, i);
+            for (; i < _n; i++) to[i] += by * of[i];
+        }
+
+        /// <summary>The step's end: a = (x′ − to)/(β·h²), v += h·((1 − γ)·a₀ + γ·a), x = x′.</summary>
+        private void Arrive(double[] free, double[] to, double[] x, double[] v, double[] a)
+        {
+            int i = 0, wide = Vector<double>.Count;
+            Vector<double> by = new Vector<double>(_by), h = new Vector<double>(_h), old = new Vector<double>(1 - Gamma), now = new Vector<double>(Gamma);
+            for (; i + wide <= _n; i += wide)
+            {
+                var at = new Vector<double>(free, i);
+                var next = (at - new Vector<double>(to, i)) * by;
+                (new Vector<double>(v, i) + h * (old * new Vector<double>(a, i) + now * next)).CopyTo(v, i);
+                next.CopyTo(a, i);
+                at.CopyTo(x, i);
+            }
+
+            for (; i < _n; i++)
+            {
+                double next = (free[i] - to[i]) * _by;
+                v[i] += _h * ((1 - Gamma) * a[i] + Gamma * next);
+                a[i] = next;
+                x[i] = free[i];
+            }
+        }
+
+        private (Vec3 Force, Vec3 Moment) Through(int i, double[] x) => Through(i, x, 6 * i);
+
+        /// <summary>What goes through a section: the far side's pull on the near one, and its moment at the section's middle; its two slices' moves from <paramref name="one"/> on.</summary>
+        private (Vec3 Force, Vec3 Moment) Through(int i, double[] x, int one)
+        {
+            int two = one + 6;
             var at = _c.Sections[i].Centre;
             Vec3 t1 = new Vec3(x[one + 3], x[one + 4], x[one + 5]), t2 = new Vec3(x[two + 3], x[two + 4], x[two + 5]);
             var moved = new Vec3(x[two] - x[one], x[two + 1] - x[one + 1], x[two + 2] - x[one + 2]) + t2.Cross(at - _c.SliceCentre[i + 1]) - t1.Cross(at - _c.SliceCentre[i]);
