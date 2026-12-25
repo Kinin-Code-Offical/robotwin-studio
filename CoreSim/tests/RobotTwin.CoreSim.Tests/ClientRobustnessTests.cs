@@ -79,11 +79,11 @@ namespace RobotTwin.CoreSim.Tests
             return b;
         }
 
-        private static void Until(Func<bool> done, string what)
+        private static void Until(Func<bool> done, string what, Func<string>? now = null)
         {
             var w = Stopwatch.StartNew();
             while (!done() && w.Elapsed.TotalSeconds < 30) Thread.Sleep(2);
-            Assert.True(done(), what);
+            Assert.True(done(), what + (now == null ? string.Empty : "; now: " + now()));
         }
 
         // ================================================================ Modbus
@@ -188,7 +188,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain(true, plc.Outputs());
 
             Volatile.Write(ref wrong, false);
-            Until(() => plc.Healthy, "the device answers again");
+            long wrongs = plc.Errors;
+            Until(() => plc.Healthy, "the device answers again", () => plc.LastError + ", " + (plc.Errors - wrongs) + " errors more, " + device.Connections + " connections");
             Assert.True(plc.Outputs()[0]);
         }
 
