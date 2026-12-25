@@ -75,6 +75,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             public Vec3 Centre;
 
+            /// <summary>[katman-dayanimi] Its sides along its own axes (m).</summary>
+            public Vec3 Sides;
+
             /// <summary>[per-surec] Its number in the frames published (Sandbox/WorldPhysics.Frames.cs); -1 for none.</summary>
             public int FrameAt = -1;
 
@@ -336,7 +339,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double hub = 0;
             if (g.PortName != null) mass -= hub = Math.Min(0.01, 0.3 * mass);
             string material = MaterialOf(o).Surface;
-            var it = new Item { Object = o, Centre = centre, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize };
+            var it = new Item { Object = o, Centre = centre, Sides = size, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

@@ -305,6 +305,30 @@ namespace RobotTwin.CoreSim.Analysis
         public double Temperature { get; set; } = double.NaN;
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
+
+        /// <summary>
+        /// [katman-dayanimi] The largest share of what the planes between its layers or along its grain bear that they are asked for (1: it comes apart
+        /// there), and at which node; 0 for a material as strong every way. <see cref="Used"/>: each node's share of what it bears there, of its yield
+        /// or of such a plane's strength, whichever is nearer (empty where only the yield counts).
+        /// </summary>
+        public double Split { get; set; }
+
+        public int SplitNode { get; set; } = -1;
+        public float[] Used { get; set; } = Array.Empty<float>();
+
+        /// <summary>It is a weak plane that gives first, not the material.</summary>
+        public bool SplitsFirst => Split * MinSafetyFactor > 1 - 1e-9;
+
+        /// <summary>A node's share of what it bears (1: it gives): of its yield, or of its layers' or its grain's strength where they are nearer to parting.</summary>
+        public double UsedAt(int node, double yield) =>
+            node < Used.Length ? Used[node] : node < VonMises.Length ? VonMises[node] / Math.Max(1, yield) : double.NaN;
+
+        /// <summary>The largest of them.</summary>
+        public double UsedMost(double yield) => Split > 0 ? 1 / MinSafetyFactor : MaxVonMises / Math.Max(1, yield);
+
+        /// <summary>The part works harder in this one: by its largest stress, or by how near it is to giving where that is not the same.</summary>
+        internal bool Harder(StressFrame than) => Split > 0 || than.Split > 0 ? MinSafetyFactor < than.MinSafetyFactor : MaxVonMises > than.MaxVonMises;
+
         public double ReactionRatio { get; set; }
         public double TotalLoad { get; set; }
         public int Iterations { get; set; }
@@ -367,6 +391,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Beam: direction of the section height (thinnest side) in the body frame.</summary>
         public Vec3 BeamUp { get; set; } = Vec3.UnitZ;
 
+        /// <summary>[katman-dayanimi] The planes it may part along lie between layers (else along a grain); told by its frames' <see cref="StressFrame.Split"/>.</summary>
+        public bool Layered { get; set; }
+
         public List<StressFrame> Frames { get; } = new List<StressFrame>();
 
         /// <summary>[yorulma-cevrim] Miner's damage of one pass of the run at each node (empty in a file written before it was kept: then from the frames).</summary>
@@ -388,7 +415,17 @@ namespace RobotTwin.CoreSim.Analysis
         public int NodeCount => Nodes.Length / 3;
         public int NodesPerElement => Method == "beam" ? 2 : Order == 2 ? 10 : 4;
 
-        public StressFrame? Critical => Frames.Count == 0 ? null : Frames.OrderByDescending(f => f.MaxVonMises).First();
+        public StressFrame? Critical
+        {
+            get
+            {
+                StressFrame? most = null;
+                foreach (var f in Frames)
+                    if (most == null || f.Harder(most)) most = f;
+                return most;
+            }
+        }
+
         public Vec3 Node(int i) => new Vec3(Nodes[3 * i], Nodes[3 * i + 1], Nodes[3 * i + 2]);
     }
 
@@ -1995,13 +2032,27 @@ namespace RobotTwin.CoreSim.Analysis
             // [kayit-eksik] each instant's temperature, and the critical one as another solver takes it
             foreach (var f in x.Frames) w.Write(f.Temperature);
             w.Write(x.ExportForces != null && x.ExportFixed != null);
-            if (x.ExportForces == null || x.ExportFixed == null) return;
-            w.Write(x.ExportForces.Length);
-            foreach (double v in x.ExportForces) w.Write(v);
-            W(w, x.ExportFixed);
-            w.Write(x.ExportYoung);
-            w.Write(x.ExportPoisson);
-            w.Write(x.ExportTime);
+            if (x.ExportForces != null && x.ExportFixed != null)
+            {
+                w.Write(x.ExportForces.Length);
+                foreach (double v in x.ExportForces) w.Write(v);
+                W(w, x.ExportFixed);
+                w.Write(x.ExportYoung);
+                w.Write(x.ExportPoisson);
+                w.Write(x.ExportTime);
+            }
+
+            // [katman-dayanimi] how near its layers or its grain are to parting
+            bool weak = x.Frames.Exists(f => f.Split > 0);
+            w.Write(weak);
+            if (!weak) return;
+            w.Write(x.Layered);
+            foreach (var f in x.Frames)
+            {
+                w.Write(f.Split);
+                w.Write(f.SplitNode);
+                W(w, f.Used);
+            }
         }
 
         private static void Place(BinaryWriter w, Vec3 offset, Quat turn)
@@ -2087,6 +2138,12 @@ namespace RobotTwin.CoreSim.Analysis
                         for (int i = 0; i < forces.Length; i++) forces[i] = r.ReadDouble();
                         (x.ExportForces, x.ExportFixed) = (forces, Ia(r));
                         (x.ExportYoung, x.ExportPoisson, x.ExportTime) = (r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
+                    }
+
+                    if (r.BaseStream.Length - r.BaseStream.Position >= 1 && r.ReadBoolean())   // [katman-dayanimi]
+                    {
+                        x.Layered = r.ReadBoolean();
+                        foreach (var f in x.Frames) (f.Split, f.SplitNode, f.Used) = (r.ReadDouble(), r.ReadInt32(), Fa(r) ?? Array.Empty<float>());
                     }
                 }
             }

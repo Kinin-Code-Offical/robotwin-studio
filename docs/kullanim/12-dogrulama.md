@@ -316,6 +316,12 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.section-askew-->10 × 20 mm kesit, zayıf yönünden 18° kaçık momentte akıyor: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1,000 | 0,998 | −0,002 | −0,2 % | ±%1,5 |
 | <!--v:fracture.bend-cracked-->4 mm çelik tel çatlayana dek ileri geri bükülüyor: çevrimlerinin birim şekil ömrü doğrusundan düşülen payları toplamı (Miner) | 1,00 | 1,00 | 0 | ≈0 % | ±%10 |
 | <!--v:fracture.bent-stress-->Aktığı momentin 1,65 katıyla bükülmüş çelik çubuğun eğik hâlinde çözülen gerilmesi, üstündeki yük sürerken yarı yolda (kalan kolun M/S'si) | 192,4 MPa | 194,4 MPa | +2,0 MPa | +1,0 % | ±%7 |
+| <!--v:fracture.layers-pulled-->PLA çubuk (100 × 10 × 12 mm), katmanları boyuna dik, gittikçe daha sert çekiliyor: katmanlarının arasından ayrıldığı yük (dayanımının yarısı × kesit) | 3300 N | 3302 N | +2 N | +0,07 % | ±%1,5 |
+| <!--v:fracture.layers-askew-->Aynısı, katmanları 45° eğik: açılma ve kayma payları birlikte, b·h/(c·√(c²/Z² + s²/S²)) | 4667 N | 4670 N | +4 N | +0,07 % | ±%1,5 |
+| <!--v:fracture.layers-infill-->Aynısı katmanları dik ve %20 dolu (duvarlarla 0,48'i dolu) | 1584 N | 1585 N | +1 N | +0,07 % | ±%1,5 |
+| <!--v:fracture.layers-upright-->Bir ucu tutulu, dik basılmış PLA çubuk (120 × 10 × 12 mm), ucuna artan kuvvet: b·h²·Z/6 momentinde koptuğu yük | 57,9 N | 57,4 N | −0,4 N | −0,8 % | ±%4 |
+| <!--v:fracture.grain-pulled-->Lifine dik çekilen çam çubuk (100 × 10 × 12 mm): yarıldığı yük (2,9 MPa × kesit) | 348 N | 348 N | 0 N | +0,07 % | ±%1,5 |
+| <!--v:fracture.grain-split-->Bir ucu tutulu kısa çam çubuk (32 × 10 × 20 mm), ucuna artan kuvvet: lifi boyunca yarıldığı yük (1,5·F/(b·h) = 7,8 MPa) | 1040 N | 1041 N | +1 N | +0,07 % | ±%4 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 1/m | ≈0 % | ±1 % |

@@ -1,7 +1,7 @@
 # Katmanın ve lifin yönüne göre dayanım (`katman-dayanimi`)
 
-Durum: tasarım (26 Aralık 2026). `canli-hasar` maddesinin kalanı: baskı parça her yönden aynı yükü taşıyor, çam çıta damarı
-boyunca yarılmıyor, %20 dolu bir baskı som parça kadar dayanıyor.
+Durum: yazıldı ve ölçüldü (26 Aralık 2026). `canli-hasar` maddesinden: baskı parça her yönden aynı yükü taşıyordu, çam çıta damarı
+boyunca yarılmıyordu, %20 dolu bir baskı som parça kadar dayanıyordu.
 
 ## Hangi malzeme, hangi yön
 
@@ -20,7 +20,7 @@ Zayıf düzlemin iki dayanımı var: açılmaya karşı Z, kaymaya karşı S.
 | PETG | 53 MPa | 30 MPa | 30 MPa | üç yönde 47, 50 ve 30 ± 5; üreticide 18 ± 4, başka üreticilerde 0,68 ve 0,84'ü |
 | ABS | 42 MPa | 22 MPa | 22 MPa | katmana dik yükte %47,8 düşüş; bir üreticide 0,89'u |
 | Çam | 80 MPa | 2,9 MPa | 7,8 MPa | Wood Handbook çizelge 5-3a, ponderosa çamı, %12 nem (öbür çamlar 2,1–3,2 ve 6,2–9,6) |
-| Balsa | 14 MPa | 0,9 MPa | 2,8 MPa | aynı kitabın sert ağaç bağıntıları, 160 kg/m³ |
+| Balsa | 14 MPa | 0,93 MPa | 2,1 MPa | aynı kitabın sert ağaç bağıntıları, 160 kg/m³ |
 | Karbon çubuk | 1300 MPa | 40 MPa | 68 MPa | tek yönlü karbon–epoksi levhanın bilinen değerleri |
 | Kontrplak | 40 MPa | 2 MPa | 2 MPa | katların arasında yuvarlanma kesmesi |
 | MDF | 20 MPa | 0,55 MPa | 1,5 MPa | iç yapışma, EN 622-5 |
@@ -43,7 +43,13 @@ S = σ·n⊗n + τ·(n⊗t + t⊗n). Zayıf düzlemin gördüğü, S·q'nun düz
 Katmanlıda q = p. Liflide q, kesitin dikinin life dik payıdır; kesit life dikse kesmenin yönüdür (kısa kirişin damarı boyunca
 yarılması). Zayıf düzlem önce varıyorsa parça akmaz, eğilmez; o düzlemden ayrılır. Öbür durumda bugünkü hesap aynen geçerlidir.
 
-Kesitler parçanın üç asal eksenine diktir. Zayıf düzlem hiçbirine yakın değilse (8°'den uzak) ona dik bir kesit dizisi eklenir.
+Kesitler parçanın üç asal eksenine diktir; zayıf düzlem eğikse ölçüt onu yine bu kesitlerin gerilmesinden bulur. Zayıf düzleme dik
+ayrı bir kesit dizisi denendi, bırakıldı: eğik kesit çubuğun ucunda köşeyi keser, yükü o küçücük alana yığar. Çekilen
+baskı çubuğunda katmanlar 30°, 45° ve 55° eğikken kopma elle hesaba göre %13, %26 ve %48 erken geldi; yalnız asal kesitlerle fark en çok %0,1.
+
+Darbede zayıf düzlem ancak vuruşun enerjisi onu boydan boya açmaya yetiyorsa verir. Yetmiyorsa kapalı kalır ve parça bütünmüş gibi eğilir
+ya da enine kırılır: 0,3 m'lik yatık bir şeridin katmanını açmak 9 J ister, enine kırılması bunun çok altında bir enerjiyle olur. Kısmen
+açılan katman (vuruşun altında bir bölge) modellenmez.
 
 Kopan yer: zayıf düzlem kesitin kendisiyse kesit, değilse kesitin ağırlık merkezinden geçen zayıf düzlem.
 
@@ -58,7 +64,8 @@ Baskının ağırlığı duvarlar (%35) ile içinin doluluğundan bulunuyor. Day
 ## Nerelerde
 
 1. Canlı kırılma: duran yük, vuruşun parçadaki salınımı, yorulma (zayıf düzlemde gerilme, dayanımların oranı kadar büyük sayılır).
-2. Render'ın güvenlik katsayısı: aynı ölçüt her düğümün gerilmesinde; doluluk da burada.
+2. Render'ın güvenlik katsayısı: aynı ölçüt her düğümün gerilmesinde, kirişte kesitin dış lifleriyle ortasında; yorulması da o düzlemde
+   sayılır. Doluluk burada da dayanımı, sertliği ve ağırlığı indirir. Akma payı renklendirmesi hangisi yakınsa onu gösterir.
 3. Arayüz: Özellikler'de malzemenin altında yön seçimi. API: `world.object.set` ile `grain`; kopmanın düzlemi `breaks.list`te.
 
 ## Ölçütler
@@ -69,4 +76,9 @@ Baskının ağırlığı duvarlar (%35) ile içinin doluluğundan bulunuyor. Day
 - Kısa çam kiriş ortasından yüklenince 1,5·V/A = S'de damarı boyunca yarılır, uzunu enine kopar; geçiş boyu iki formülün
   kesiştiği yerdedir.
 - %20 dolu baskı, som olanın 0,48'inde kopar.
+- Render, kırılma sınamasının ankastre çubuğuna onu koparan yükün 1,3 katında 1,3 der.
 - Hazır dünyaların hiçbirinde kendiliğinden kopan parça yok.
+
+## Kalan
+
+Esnek parçaların akma denetimi ve Tasarım sayfasının parça analizi yönü bilmez: ikisi de malzemeyi her yönden aynı sayar.

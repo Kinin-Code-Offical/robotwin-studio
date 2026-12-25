@@ -37,6 +37,17 @@ namespace RobotTwin.CoreSim.Automation
                 if (infill < 1 && o.MassKg is { } mass) Warn(FormattableString.Invariant($"{o.Name} weighs the {mass * 1000:0.###} g it was given, whatever its infill (\"mass_g\": 0 works it out)"));
             }
 
+            // [katman-dayanimi] the axis its layers are stacked along or its fibres run along
+            if (J.Str(op, "grain") is { } grain)
+            {
+                if (o.Kind != WorldObjectKind.Body && o.Kind != WorldObjectKind.Model) throw ApiException.BadParam("grain", o.Name + " is a part, not a solid of one material");
+                if (Analysis.Fem.StructuralMaterial.For(o.Material).Grain == Analysis.Fem.MaterialGrain.None) throw ApiException.BadParam("grain", o.Material + " is as strong every way");
+                string way = grain.Trim().ToLowerInvariant();
+                if (way is not ("x" or "y" or "z" or "auto")) throw ApiException.BadParam("grain", "x, y, z (the object's own axes) or auto");
+                if (way == "auto") o.Parameters.Remove(WorldPhysics.GrainKey);
+                else o.Parameters[WorldPhysics.GrainKey] = way;
+            }
+
             if (op.ContainsKey("color")) o.Color = op["color"] == null ? null : ColourOf(op);
             if (op.ContainsKey("layer")) WorldLayers.SetLayer(o, LayerNo(doc, op["layer"], "layer", true));
         }

@@ -63,6 +63,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
 
+        /// <summary>[katman-dayanimi] As <see cref="FemSolution.Split"/>.</summary>
+        public double Split { get; set; }
+
+        public int SplitNode { get; set; } = -1;
+        public double[] Used { get; set; } = Array.Empty<double>();
+
         public Vec3 Displacement(int node) => new Vec3(Dof[6 * node], Dof[6 * node + 1], Dof[6 * node + 2]);
     }
 
@@ -95,6 +101,52 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public int NodeCount => Elements + 1;
         public BeamSection Section { get; }
         public StructuralMaterial Material { get; }
+
+        /// <summary>[katman-dayanimi] The planes it comes apart along (the frame its ends are given in); null: it is as strong every way.</summary>
+        public WeakPlanes? Weak { get; set; }
+
+        /// <summary>
+        /// Round a section where its stress is looked at: sixteen fibres of a circle, a box's corners and the middles of its sides, and the way a twist's
+        /// shear runs there (the beam's own y and z).
+        /// </summary>
+        internal List<(double Y, double Z, double Ty, double Tz)> Fibres()
+        {
+            var fibres = new List<(double, double, double, double)>();
+            for (int i = 0; i < 16 && Section.Circular; i++)
+            {
+                double c = Math.Cos(i * Math.PI / 8), d = Math.Sin(i * Math.PI / 8);
+                fibres.Add((c * Section.Diameter / 2, d * Section.Diameter / 2, -d, c));
+            }
+
+            for (int i = -1; i <= 1 && !Section.Circular; i++)
+                for (int j = -1; j <= 1; j++)
+                    if (i != 0 || j != 0) fibres.Add((i * Section.Width / 2, j * Section.Height / 2, j != 0 ? 1 : 0, j != 0 ? 0 : 1));
+            return fibres;
+        }
+
+        /// <summary>The stress of a section's forces (N, Vy, Vz, T, My, Mz from <paramref name="n"/>) in one of its fibres (xx yy zz xy yz zx).</summary>
+        internal void StressIn(double[] forces, int n, (double Y, double Z, double Ty, double Tz) at, double[] into, int o)
+        {
+            double twist = forces[n + 3] * Section.TorsionStressPerTorque;
+            into[o] = forces[n] / Section.Area + forces[n + 4] * at.Z / Section.Iy - forces[n + 5] * at.Y / Section.Iz;
+            (into[o + 1], into[o + 2], into[o + 3], into[o + 4], into[o + 5]) = (0, 0, twist * at.Ty, 0, twist * at.Tz);
+        }
+
+        /// <summary>[katman-dayanimi] How near a section's weak planes are to giving: in its outer fibres, and in its middle, where the force across it slides them most.</summary>
+        private double SplitAt(WeakPlanes weak, List<(double, double, double, double)> fibres, double[] forces, int n, double[] stress)
+        {
+            double most = 0;
+            foreach (var at in fibres)
+            {
+                StressIn(forces, n, at, stress, 0);
+                most = Math.Max(most, weak.At(stress, 0, Material.Ultimate, out _));
+            }
+
+            double slides = Section.Circular ? 4.0 / 3 : 1.5;
+            Array.Clear(stress, 0, 6);
+            (stress[0], stress[3], stress[5]) = (forces[n] / Section.Area, slides * forces[n + 1] / Section.Area, slides * forces[n + 2] / Section.Area);
+            return Math.Max(most, weak.At(stress, 0, Material.Ultimate, out _));
+        }
         public Vec3 Axis { get; }
         public Vec3 LocalY { get; private set; }
         public Vec3 LocalZ { get; private set; }
@@ -248,6 +300,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             double max = 0, maxU = 0;
+            var weak = Weak?.In(Axis, LocalY, LocalZ);
+            var fibres = weak != null ? Fibres() : null;
+            var point = new double[6];
+            if (weak != null) sol.Used = new double[nn];
             for (int i = 0; i < nn; i++)
             {
                 for (int k = 0; k < 6; k++) forces[i * 6 + k] /= Math.Max(1, cnt[i]);
@@ -267,6 +323,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 vm[i] = Math.Sqrt(sigma * sigma + 3 * tau * tau);
                 max = Math.Max(max, vm[i]);
                 maxU = Math.Max(maxU, sol.Displacement(i).Length);
+                if (weak == null) continue;
+                double split = SplitAt(weak, fibres!, forces, 6 * i, point);
+                if (split > sol.Split) (sol.Split, sol.SplitNode) = (split, i);
+                sol.Used[i] = Math.Max(split, vm[i] / Material.Yield);
             }
 
             sol.VonMises = vm;
@@ -274,6 +334,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             sol.MaxVonMises = max;
             sol.MaxDisplacement = maxU;
             sol.MinSafetyFactor = max > 0 ? Material.Yield / max : double.PositiveInfinity;
+            if (sol.Split > 0) sol.MinSafetyFactor = Math.Min(sol.MinSafetyFactor, 1 / sol.Split);
             return sol;
         }
 

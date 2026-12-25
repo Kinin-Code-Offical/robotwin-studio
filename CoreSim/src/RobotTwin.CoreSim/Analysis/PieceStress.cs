@@ -127,6 +127,7 @@ namespace RobotTwin.CoreSim.Analysis
         public string ObjectId = string.Empty;
         public (int Number, MeshModel Mesh)[] Pieces = Array.Empty<(int, MeshModel)>();
         public double Mass;
+        public WeakPlanes? Weak;   // [katman-dayanimi] the part's own
         public readonly List<LoadSample[]> Loads = new List<LoadSample[]>();
     }
 }

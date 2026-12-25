@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Automation
             "bearing", "bore_mm", "break_force", "break_torque", "collide", "factor", "follows", "friction", "lower", "max_force", "motor", "rest", "slide", "slide_drive", "slide_limit",   // [eklem-api]
             "spring", "swing_axis", "swing_deg", "tightening_torque", "turn", "turn_drive", "upper",
             "infill", "soldered_a", "soldered_b",   // [nesne-api]
+            "grain",   // [katman-dayanimi]
             "comments", "description", "grid_mm", "parent", "smooth_deg", "visible",   // [parca-gorunus] model.edit set, about; model.constrain
             "arm_length", "axle_x", "breakable", "pitch_deg", "prop_diameter", "role", "tyre", "wheel_width",   // [arac-yerlesim] circuit.edit vehicle, mount
             "attempts",   // [b52-rota-en-iyi] pcb.edit route

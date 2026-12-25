@@ -1323,7 +1323,7 @@ namespace RobotWin.Studio.Analysis
                         {
                             Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Shown(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}" :
                                    $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
-                                   + (crit.MinSafetyFactor < 1 ? "  — AKAR / KIRILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
+                                   + (crit.MinSafetyFactor < 1 ? !crit.SplitsFirst ? "  — AKAR / KIRILIR" : st.Layered ? "  — KATMANINDAN AYRILIR" : "  — LİFİ BOYUNCA YARILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
                                    + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
                             Foreground = broke != null || crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
                             TextWrapping = TextWrapping.Wrap
@@ -1580,6 +1580,7 @@ namespace RobotWin.Studio.Analysis
                 if (pose == null) continue;
                 var (pos, q, _) = pose.Value;
                 double vlo = vib || yield ? 0 : low, vhi = vib ? 1 : yield ? Math.Max(1, st.Yield) : high;
+                double Shown(int n) => yield && !vib && !fatigue ? f.UsedAt(n, st.Yield) * vhi : n < f.VonMises.Length ? f.VonMises[n] : 0;   // [katman-dayanimi] of its layers' strength, where they are nearer to parting
                 double U(double v) => vib || fatigue ? TextureU(Math.Clamp(v, 0, 1)) : TextureU(Frac(v, vlo, vhi, thr));
                 double maxDisp = vib ? f.MaxDisplacement : st.Frames.Max(x => x.MaxDisplacement);
                 double size = 0;
@@ -1596,11 +1597,11 @@ namespace RobotWin.Studio.Analysis
                         p += new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]) * exaggerate;
                     var w = place != null ? place(n, p) : centre + qb.Rotate(p);
                     mesh.Positions.Add(new Point3D(w.X, w.Y, w.Z));
-                    mesh.TextureCoordinates.Add(new Point(U(f.VonMises[n]), 0.5));
+                    mesh.TextureCoordinates.Add(new Point(U(Shown(n)), 0.5));
                 }
 
                 int stride = st.Order == 2 ? 6 : 3;
-                if (st.Method == "beam") BeamMesh(mesh, st, f, centre, q, exaggerate, U);
+                if (st.Method == "beam") BeamMesh(mesh, st, f, centre, q, exaggerate, n => U(Shown(n)));
                 else if (st.Surface.Length < stride) continue;
                 else for (int k = 0; k + stride <= st.Surface.Length; k += stride)
                 {
@@ -1625,11 +1626,13 @@ namespace RobotWin.Studio.Analysis
                 g.Children.Add(model);
                 hidden.Add(st.ObjectId);
                 if (vib || fatigue) continue;
-                double ratio = f.MaxVonMises / Math.Max(1, st.Yield);
+                double ratio = f.UsedMost(st.Yield);
                 if (ratio > worstRatio)
                 {
                     worstRatio = ratio;
-                    worst = $"{st.Name}: σ = {StressText(f.MaxVonMises)} (akmanın %{ratio * 100:0.#}'i)";
+                    worst = f.SplitsFirst
+                        ? $"{st.Name}: σ = {StressText(f.MaxVonMises)} ({(st.Layered ? "katman arasının" : "lif yanının")} %{ratio * 100:0.#}'i)"
+                        : $"{st.Name}: σ = {StressText(f.MaxVonMises)} (akmanın %{ratio * 100:0.#}'i)";
                 }
             }
 
@@ -1687,7 +1690,7 @@ namespace RobotWin.Studio.Analysis
         }
 
         /// <summary>A beam drawn with its real cross-section along the deformed axis, coloured per node.</summary>
-        private static void BeamMesh(MeshGeometry3D mesh, StressResult st, StressFrame f, Vec3 centre, Quat q, double exaggerate, Func<double, double> textureU)
+        private static void BeamMesh(MeshGeometry3D mesh, StressResult st, StressFrame f, Vec3 centre, Quat q, double exaggerate, Func<int, double> shade)
         {
             mesh.Positions.Clear();
             mesh.TextureCoordinates.Clear();
@@ -1703,7 +1706,7 @@ namespace RobotWin.Studio.Analysis
             {
                 var p = st.Node(i);
                 if (f.Displacement.Length >= 3 * n) p += new Vec3(f.Displacement[3 * i], f.Displacement[3 * i + 1], f.Displacement[3 * i + 2]) * exaggerate;
-                double u = textureU(f.VonMises.Length > i ? f.VonMises[i] : 0);
+                double u = shade(i);
                 foreach (var c in corners)
                 {
                     var w = centre + q.Rotate(p + c);

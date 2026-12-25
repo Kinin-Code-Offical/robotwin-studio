@@ -121,7 +121,21 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 double sf = crit.MinSafetyFactor > 0 && double.IsFinite(crit.MinSafetyFactor) ? crit.MinSafetyFactor : 1 / ratio;
                 string peak = w.Num(crit.MaxVonMises / 1e6, "MPa"), limit = w.Num(st.Yield / 1e6, "MPa");
                 var f = new SummaryFinding { Time = crit.Time, Source = st.Name, Value = sf, Unit = string.Empty };
-                if (ratio >= 1)
+                // [katman-dayanimi] what its layers or its grain bear is reached before its yield
+                if (crit.SplitsFirst && crit.Split >= 1)
+                {
+                    f.Severity = SummarySeverity.Failure;
+                    f.Code = "stress_split";
+                    string times = w.Num(crit.Split);
+                    f.Text = st.Layered
+                        ? w.T("comes apart between its layers: at its hardest moment " + times + " times what they bear (" + st.Material + ")",
+                              "katmanlarının arasından ayrılır: en yüklü anında onların taşıdığının " + times + " katı (" + st.Material + ")")
+                        : w.T("splits along its grain: at its hardest moment " + times + " times what it bears across it (" + st.Material + ")",
+                              "lifi boyunca yarılır: en yüklü anında lifin yanına taşıdığının " + times + " katı (" + st.Material + ")");
+                    f.Cause = w.Cause(events, new EventLine { Time = crit.Time, Source = st.ObjectId });
+                    s.Findings.Add(f);
+                }
+                else if (ratio >= 1)
                 {
                     f.Severity = SummarySeverity.Failure;
                     f.Code = "stress_yield";
@@ -134,8 +148,12 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 {
                     f.Severity = SummarySeverity.Warning;
                     f.Code = "stress_margin";
-                    f.Text = w.T("holds with a safety factor of only " + w.Num(sf) + " (" + peak + " against " + limit + ")",
-                                 "yalnız " + w.Num(sf) + " emniyet katsayısıyla dayanıyor (" + peak + ", sınır " + limit + ")");
+                    f.Text = !crit.SplitsFirst
+                        ? w.T("holds with a safety factor of only " + w.Num(sf) + " (" + peak + " against " + limit + ")",
+                              "yalnız " + w.Num(sf) + " emniyet katsayısıyla dayanıyor (" + peak + ", sınır " + limit + ")")
+                        : st.Layered
+                            ? w.T("holds with a safety factor of only " + w.Num(sf) + " between its layers", "katmanlarının arasında yalnız " + w.Num(sf) + " emniyet katsayısıyla dayanıyor")
+                            : w.T("holds with a safety factor of only " + w.Num(sf) + " across its grain", "lifinin yanına yalnız " + w.Num(sf) + " emniyet katsayısıyla dayanıyor");
                     s.Findings.Add(f);
                 }
                 else

@@ -339,6 +339,7 @@ namespace RobotWin.Studio.Pages
                         o.Infill = v / 100;
                         if (follows) o.MassKg = null;
                     }), 5, 100, "0"));
+                GrainField(o);   // [katman-dayanimi] Pages/WorldPage.Grain.cs
             }
 
             // the mass it has: the one typed, else the one its material and size give (the box read 0 then); a typed one is

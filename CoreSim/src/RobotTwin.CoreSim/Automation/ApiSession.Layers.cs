@@ -50,15 +50,14 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A solved part's value at one of its nodes, as its overlay reads it.</summary>
         private static double NodeValue(string kind, StressResult s, StressFrame f, int n)
         {
-            double vm = n < f.VonMises.Length ? f.VonMises[n] : double.NaN;
             switch (kind)
             {
                 case "strain": return n < s.NodeCount ? Analysis.NodalFields.Of(s, f).EquivalentStrain[n] : double.NaN;
                 case "principal_stress": return n < s.NodeCount ? Analysis.NodalFields.Of(s, f).Principal1[n] : double.NaN;
                 case "mode_shape":
                     return ModeShape(s) is { } m && 3 * n + 2 < m.Length ? Math.Sqrt(m[3 * n] * m[3 * n] + m[3 * n + 1] * m[3 * n + 1] + m[3 * n + 2] * m[3 * n + 2]) : double.NaN;
-                case "stress": return vm / Math.Max(1, s.Yield);
-                case "safety_factor": return vm > 0 ? Math.Min(1e3, s.Yield / vm) : 1e3;
+                case "stress": return f.UsedAt(n, s.Yield);
+                case "safety_factor": return f.UsedAt(n, s.Yield) is > 0 and var used ? Math.Min(1e3, 1 / used) : 1e3;
                 default:
                     return 3 * n + 2 < f.Displacement.Length ? new Vec3(f.Displacement[3 * n], f.Displacement[3 * n + 1], f.Displacement[3 * n + 2]).Length : double.NaN;
             }

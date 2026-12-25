@@ -157,7 +157,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
-        private readonly Dictionary<(SceneBody Body, bool Flows), Blow?> _blows = new Dictionary<(SceneBody, bool), Blow?>();
+        private readonly Dictionary<(SceneBody Body, bool Flows, bool Shut), Blow?> _blows = new Dictionary<(SceneBody, bool, bool), Blow?>();
 
         /// <summary>[darbe-hizi] Blows set up are followed all at once, each on its own core: nothing of one is another's.</summary>
         private static void Follow(IEnumerable<Blow?> blows)
@@ -187,17 +187,25 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Struck(SceneBody body, Breakable part, int group, bool flows)
         {
-            if (!_blows.TryGetValue((body, flows), out var blow)) blow = BlowOn(body, part, group, flows);
+            var first = Asked(body, part, group, flows, false);
+
+            // [katman-dayanimi] a blow that cannot pay for opening a weak plane all the way across leaves it shut: the part bends or breaks as a whole one does
+            return first is { Load: { Split: true } } f && !(_struckGroups[group].Energy >= part.Across(f.At, f.Load).Work(part.Material, true)) ? Asked(body, part, group, flows, true) : first;
+        }
+
+        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Asked(SceneBody body, Breakable part, int group, bool flows, bool shut)
+        {
+            if (!_blows.TryGetValue((body, flows, shut), out var blow)) blow = BlowOn(body, part, group, flows, shut);
             if (blow == null) return null;
             if (blow.Found == null) Follow(new[] { blow });
             return blow.First();
         }
 
         /// <summary>A blow set up on a part, with the loads found on it (<see cref="LoadsOn"/>); null where it cannot part it.</summary>
-        private Blow? BlowOn(SceneBody body, Breakable part, int group, bool flows)
+        private Blow? BlowOn(SceneBody body, Breakable part, int group, bool flows, bool shut = false)
         {
             double ultimate = flows ? part.Solid.Yield * part.Soft : part.Material.Ultimate;
-            var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness);   // [canli-hasar] what it parts at, or what it flows at
+            var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness, shut ? null : part.Material.Weak?.Against(ultimate / part.Material.Ultimate));   // [canli-hasar] what it parts at, or what it flows at
             var turn = body.Orientation.Conjugate;
             Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
             var gravity = turn.Rotate(Scene.Gravity);

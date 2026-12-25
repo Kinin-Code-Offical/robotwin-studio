@@ -2203,9 +2203,11 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 // [nesne-api] what world.edit's set takes back
                 if (o.Infill < 1 && MechatronicSystem.IsPrinted(o.Material) && o.Kind is WorldObjectKind.Body or WorldObjectKind.Model) j["infill"] = J.N(o.Infill);
+                if (o.Kind is WorldObjectKind.Body or WorldObjectKind.Model && Geometry.GeometryOf(o) is var solid && WorldPhysics.GrainOf(o, solid.Max - solid.Min) is { } grain)   // [katman-dayanimi]
+                    (j["grain"], j["grain_axis"]) = (WorldPhysics.GrainGiven(o) == null ? "auto" : WorldPhysics.GrainName(grain), WorldPhysics.GrainName(grain));
                 if (WorldLayers.LayerOf(o) is > 0 and var layer) j["layer"] = LayerName(layer);
-                if (o.Parameters.Any(p => p.Key != WorldLayers.LayerKey))
-                    j["params"] = new JsonObject(o.Parameters.Where(p => p.Key != WorldLayers.LayerKey).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
+                if (o.Parameters.Any(p => p.Key != WorldLayers.LayerKey && p.Key != WorldPhysics.GrainKey))
+                    j["params"] = new JsonObject(o.Parameters.Where(p => p.Key != WorldLayers.LayerKey && p.Key != WorldPhysics.GrainKey).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
                 if (o.Kind == WorldObjectKind.Body)
                 {
                     j["shape"] = o.Shape;

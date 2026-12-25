@@ -484,9 +484,9 @@ namespace RobotTwin.CoreSim.Automation
 
         private static (Dictionary<string, double>, double, double, string) StressValues(AnalysisResult r, double time)
         {
-            var v = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxVonMises / Math.Max(1, s.Yield));
+            var v = r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).UsedMost(s.Yield));
             foreach (string id in r.PieceStress.Select(x => x.ObjectId).Distinct().ToList())   // [parca-gerilme] its hardest piece, once it is in pieces
-                if (PieceStress.At(r, id, time + 1e-9) is { } pieces && pieces.Any(x => x.Stress != null)) v[id] = pieces.Where(x => x.Stress != null).Max(x => Nearest(x.Stress!, time).MaxVonMises / Math.Max(1, x.Stress!.Yield));
+                if (PieceStress.At(r, id, time + 1e-9) is { } pieces && pieces.Any(x => x.Stress != null)) v[id] = pieces.Where(x => x.Stress != null).Max(x => Nearest(x.Stress!, time).UsedMost(x.Stress!.Yield));
             return (v, 0, 1, "of yield");
         }
 

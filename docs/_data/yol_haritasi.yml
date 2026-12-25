@@ -6696,9 +6696,9 @@ asamalar:
     oncelik: P2
     kim: Ana oturum
     durum: kismen
-    tarih: 2026-12-16
-    kanit: 'LiveFatigueTests, LiveBendingTests; Sandbox/WorldPhysics.Fatigue.cs, WorldPhysics.Bending.cs, Mechanics/BendLaw.cs'
-    not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Sünek parça eğilip öyle kalıyor: alüminyum çubukta katman toplamının verdiği 7,28° yerine 7,39°; vuruşun enerjisini bükülme emiyor, ileri geri bükülen tel çatlıyor. Kalan: delaminasyon ve yapıştırıcı ayrılması, yönlü malzemelerin dayanımı.'
+    tarih: 2026-12-26
+    kanit: 'LiveFatigueTests, LiveBendingTests, GrainStrengthTests, GrainStressTests; Sandbox/WorldPhysics.Fatigue.cs, WorldPhysics.Bending.cs, WorldPhysics.Grain.cs, Mechanics/BendLaw.cs, Mechanics/WeakPlanes.cs'
+    not: 'Yorulma canlı: ankastre alüminyum çubuk S–N doğrusunun verdiği 1.646 çevrim yerine 1.700''de kopuyor, sürekli dayanımın altındaki çelik hiç yıpranmıyor, world.life harcanan ömrü veriyor. Sıcak parça daha az taşıyor, fazla hızlı dönen dağılıyor. Sünek parça eğilip öyle kalıyor: alüminyum çubukta katman toplamının verdiği 7,28° yerine 7,39°; vuruşun enerjisini bükülme emiyor, ileri geri bükülen tel çatlıyor. Baskı katmanlarının arasından, ahşap lifi boyunca ayrılıyor: katmanlara dik çekilen PLA çubuk elle hesaplanan 3.300 N yerine 3.302''de, eğik katmanlar binde bir farkla; render''ın emniyet katsayısı da aynı düzlemlere bakıyor. Kalan: delaminasyonun ilerlemesi ve yapıştırıcı ayrılması.'
   - id: parca-gerilme
     baslik: 'Kırılan ve eğilen parçanın gerilmesi'
     ayrinti: 'Render, parça kırıldıktan ya da eğildikten sonra gerilmeyi yeni şeklinden ve yeni yüklerinden çözer; renk haritası parçaları ve kıvrımı izler.'

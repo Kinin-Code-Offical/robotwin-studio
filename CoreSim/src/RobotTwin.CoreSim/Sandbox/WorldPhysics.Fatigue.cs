@@ -41,10 +41,11 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly IReadOnlyList<SolidSection> _sections;
         private readonly (double U, double V)[][] _fibres;
         private readonly double _born;
+        private readonly (double Pull, double Twist, double U, double V)[] _weak;
         private Channel? _worst;
         private int _worstKey;
 
-        internal PartFatigue(string part, string name, StructuralMaterial material, IReadOnlyList<SolidSection> sections, double time)
+        internal PartFatigue(string part, string name, StructuralMaterial material, IReadOnlyList<SolidSection> sections, double time, WeakPlanes? weak = null)
         {
             Part = part;
             Name = name;
@@ -52,6 +53,16 @@ namespace RobotTwin.CoreSim.Sandbox
             Floor = Least(material);
             _sections = sections;
             _born = time;
+
+            // [katman-dayanimi] between its layers or along its fibres a stress wears it as one so many times as large does along them
+            _weak = sections.Select(s =>
+            {
+                if (weak == null) return (1, 1, 1, 1);
+                var q = weak.Opened(s.Normal);
+                double c = Math.Abs(q.Dot(s.Normal)), slid = 1 / (Math.Sqrt(3) * weak.Slides);
+                double On(Vec3 way) => weak.Layers ? Math.Sqrt(c * c + Math.Pow(way.Dot(q), 2)) : 1;
+                return (Math.Max(1, c * c / weak.Opens), Math.Max(1, slid), Math.Max(1, slid * On(s.U)), Math.Max(1, slid * On(s.V)));
+            }).ToArray();
 
             // the outline's farthest points sixteen ways round: a box's corners, a round one's within 2 %
             _fibres = sections.Select(s => Enumerable.Range(0, 16).Select(i =>
@@ -148,7 +159,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     // the outline's points bend and twist; on the two middle lines what slides across is at its most
                     double bend = f < fibres.Length ? n + a * fibres[f].V - b * fibres[f].U : n;
-                    double slide = f < fibres.Length ? twist : twist + 1.5 * force.Dot(f == fibres.Length ? s.U : s.V) / s.Area;
+                    double slide = f < fibres.Length ? twist * _weak[k].Twist : f == fibres.Length ? twist * _weak[k].Twist + 1.5 * force.Dot(s.U) / s.Area * _weak[k].U : twist * _weak[k].Twist + 1.5 * force.Dot(s.V) / s.Area * _weak[k].V;
+                    if (bend > 0) bend *= _weak[k].Pull;   // (pressed, a weak plane stays shut)
                     bend /= strength;
                     slide *= Math.Sqrt(3) / strength;
                     for (int w = 0; w < Ways.Length; w++)
@@ -200,7 +212,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 part.Warm = now;
                 part.Soft = Math.Max(0.01, Math.Min(1, part.Solid.YieldFactor(PieceTemperature(body))));
-                part.Material = new PartingStrength(part.Solid.Ultimate * now, part.Solid.Elongation, part.Solid.E * part.Solid.ModulusFactor(PieceTemperature(body)), part.Solid.FractureToughness);
+                part.Material = new PartingStrength(part.Solid.Ultimate * now, part.Solid.Elongation, part.Solid.E * part.Solid.ModulusFactor(PieceTemperature(body)), part.Solid.FractureToughness, part.Material.Weak);
             }
 
             return part.Warm;
@@ -209,7 +221,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[canli-hasar] This step's loads on a part counted; the section that has had its life with what goes through it, or null.</summary>
         private (SolidSection At, SolidSection.Load Load)? Wears(SceneBody body, Breakable part, List<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads)
         {
-            part.Wear ??= new PartFatigue(part.Item.Object.Id, part.Item.Object.Name, part.Solid, part.Sections.Sections, part.Since) { Body = body };
+            part.Wear ??= new PartFatigue(part.Item.Object.Id, part.Item.Object.Name, part.Solid, part.Sections.Sections, part.Since, part.Material.Weak) { Body = body };
             var gravity = body.Orientation.InverseRotate(Scene.Gravity);
             var (moves, spinning) = Moving(body, loads, gravity);
             var spin = body.Orientation.InverseRotate(body.AngularVelocity);

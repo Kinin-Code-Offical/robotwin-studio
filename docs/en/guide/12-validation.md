@@ -316,6 +316,12 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fracture.section-askew-->A 10 × 20 mm section flowing under a moment 18° off its weak way: M₁/M₁₀ + ¾·(M₂/M₂₀)² | 1.000 | 0.998 | −0.002 | −0.2 % | ±1.5 % |
 | <!--v:fracture.bend-cracked-->A 4 mm steel wire bent to and fro till it cracks: its cycles off the strain-life line, added up (Miner) | 1.00 | 1.00 | 0 | ≈0 % | ±10 % |
 | <!--v:fracture.bent-stress-->The stress of a steel bar bent by 1.65 times the moment it flows at, solved on its bent shape, half way along under the push that is still on it (M/S of the arm left) | 192.4 MPa | 194.4 MPa | +2.0 MPa | +1.0 % | ±7 % |
+| <!--v:fracture.layers-pulled-->A PLA bar (100 × 10 × 12 mm), its layers square to its length, pulled harder and harder: the load it comes apart between them at (half its strength × the section) | 3300 N | 3302 N | +2 N | +0.07 % | ±1.5 % |
+| <!--v:fracture.layers-askew-->The same with its layers 45° askew: opening and sliding together, b·h/(c·√(c²/Z² + s²/S²)) | 4667 N | 4670 N | +4 N | +0.07 % | ±1.5 % |
+| <!--v:fracture.layers-infill-->The same with its layers square and filled 20 % (0.48 of it solid with its walls) | 1584 N | 1585 N | +1 N | +0.07 % | ±1.5 % |
+| <!--v:fracture.layers-upright-->A clamped PLA bar printed upright (120 × 10 × 12 mm), a growing force on its tip: the load it snaps at, by the moment b·h²·Z/6 | 57.9 N | 57.4 N | −0.4 N | −0.8 % | ±4 % |
+| <!--v:fracture.grain-pulled-->A pine bar (100 × 10 × 12 mm) pulled square to its grain: the load it splits at (2.9 MPa × the section) | 348 N | 348 N | 0 N | +0.07 % | ±1.5 % |
+| <!--v:fracture.grain-split-->A clamped stubby pine bar (32 × 10 × 20 mm), a growing force on its tip: the load it splits along its grain at (1.5·F/(b·h) = 7.8 MPa) | 1040 N | 1041 N | +1 N | +0.07 % | ±4 % |
 | <!--v:fem.sharp-corner-->A sharp inside corner (90°): the largest stress's change each time the elements are halved, 1 − 2^−0.4555 (Williams) | 27.1 % | 27.0 % | 0 % | −0.1 % | ±2 points |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |

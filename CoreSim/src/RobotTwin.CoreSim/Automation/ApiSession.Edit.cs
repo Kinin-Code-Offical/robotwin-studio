@@ -850,12 +850,12 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly Dictionary<string, string[]> EditFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["add_part"] = new[] { "op", "part", "name", "fixed", "mass_g", "material", "color", "layer", "position", "rpy_deg", "params" },
-            ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "infill", "color", "layer", "position", "rpy_deg", "params" },
+            ["add_body"] = new[] { "op", "shape", "size", "name", "fixed", "mass_g", "material", "infill", "grain", "color", "layer", "position", "rpy_deg", "params" },
             ["add_light"] = new[] { "op", "kind", "name", "position", "rpy_deg", "lumens", "lux", "kelvin", "range_m", "angle_deg", "inner_pct" },   // [isik]
-            ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "infill", "color", "layer", "position", "rpy_deg", "params" },
+            ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "infill", "grain", "color", "layer", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
-            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "size", "infill", "color", "layer", "position", "rpy_deg", "params" },
+            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "size", "infill", "grain", "color", "layer", "position", "rpy_deg", "params" },
             ["remove"] = new[] { "op", "id" },
             ["connect"] = new[] { "op", "a", "b", "name" }.Concat(CableFields).ToArray(),
             ["cable"] = new[] { "op", "cable", "name" }.Concat(CableFields).ToArray(),   // [nesne-api]

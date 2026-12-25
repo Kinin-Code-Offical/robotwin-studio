@@ -7,13 +7,20 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>[canli-kirilma] What a material gives before it parts, as a section's check needs it.</summary>
     public readonly struct PartingStrength
     {
-        public PartingStrength(double ultimate, double elongation, double stiffness, double toughness)
+        public PartingStrength(double ultimate, double elongation, double stiffness, double toughness, WeakPlanes? weak = null)
         {
             Ultimate = ultimate;
             Elongation = elongation;
             Stiffness = stiffness;
             Toughness = toughness;
+            Weak = weak;
         }
+
+        /// <summary>[katman-dayanimi] The planes it comes apart along before that; null: it is as strong every way.</summary>
+        public WeakPlanes? Weak { get; }
+
+        /// <summary>The least it bears any way (Pa).</summary>
+        public double Least => Ultimate * (Weak?.Least ?? 1);
 
         /// <summary>The stress it parts at in tension (Pa), its strain there, its Young's modulus (Pa) and its fracture toughness K_Ic (Pa·√m; NaN: not known).</summary>
         public double Ultimate { get; }
@@ -135,12 +142,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>What a section carries at a moment: the force and the moment at its centroid the far side pulls the near side with, and how much of its strength that is.</summary>
         public readonly struct Load
         {
-            public Load(Vec3 force, Vec3 moment, double used, double tension)
+            public Load(Vec3 force, Vec3 moment, double used, double tension, Vec3 splits = default)
             {
                 Force = force;
                 Moment = moment;
                 Used = used;
                 Tension = tension;
+                Splits = splits;
             }
 
             public Vec3 Force { get; }
@@ -151,6 +159,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>The largest principal tension at its outline by the elastic section (Pa).</summary>
             public double Tension { get; }
+
+            /// <summary>[katman-dayanimi] The normal of the weak plane that gives first, between two layers or along the grain; zero where the material itself does.</summary>
+            public Vec3 Splits { get; }
+
+            public bool Split => Splits.LengthSquared > 0;
         }
 
         /// <summary>
@@ -159,6 +172,73 @@ namespace RobotTwin.CoreSim.Mechanics
         /// the shear and the twist beside them in squares.
         /// </summary>
         public Load Of(Vec3 force, Vec3 moment, in PartingStrength m)
+        {
+            var whole = Whole(force, moment, m);
+            if (m.Weak == null) return whole;
+            var (used, across) = Along(force, moment, m);
+            return used > whole.Used ? new Load(force, moment, used, whole.Tension, across) : whole;
+        }
+
+        /// <summary>
+        /// [katman-dayanimi] How near its weak planes are to giving, and which one: the stress the section carries, σ across it and τ in it,
+        /// pulls such a plane open and slides it, (σ/Z)² + (τ/S)² = 1. The outline bends and twists; on the middle line the force across slides most.
+        /// </summary>
+        private (double Used, Vec3 Across) Along(Vec3 force, Vec3 moment, in PartingStrength m)
+        {
+            var weak = m.Weak!;
+            double n = force.Dot(Normal), mu = moment.Dot(U), mv = moment.Dot(V), twist = TwistModulus > 0 ? Math.Abs(moment.Dot(Normal)) / TwistModulus : 0;
+            var slide = (force - Normal * n) * (1.5 / Area);
+            double det = Iuu * Ivv - Iuv * Iuv, most = 0;
+            double a = det > 0 ? (mu * Ivv + mv * Iuv) / det : 0, b = det > 0 ? (mv * Iuu + mu * Iuv) / det : 0;
+            foreach (var (u, v) in Outline) most = Math.Max(most, n / Area + a * v - b * u);
+            double open = weak.Opens * m.Ultimate, along = weak.Slides * m.Ultimate, used = 0;
+            var at = Vec3.Zero;
+
+            void Try(Vec3 q)
+            {
+                if (q.LengthSquared < 0.5) return;
+                double c = Normal.Dot(q);
+                var into = q - Normal * c;   // the plane's own way within the section
+                double turned = twist * Math.Max(Math.Abs(c), into.Length * Narrow(into));
+                double Share(double pull, Vec3 slides, double twists)
+                {
+                    // S·q of S = σ·n⊗n + τ·(n⊗t + t⊗n)
+                    var on = Normal * (pull * c + slides.Dot(q)) + slides * c;
+                    double opens = on.Dot(q), slid = (on - q * opens).Length + twists;
+                    opens = Math.Max(0, opens) / open;
+                    return Math.Sqrt(opens * opens + slid * slid / (along * along));
+                }
+
+                double share = Math.Max(Share(most, Vec3.Zero, turned), Share(n / Area, slide, turned));
+                if (share <= used) return;
+                used = share;
+                at = q;
+            }
+
+            Try(weak.Opened(Normal));
+            if (!weak.Layers)
+            {
+                // a force across the fibres slides them along one another
+                foreach (var way in new[] { slide, U * twist, V * twist })
+                    if ((way - weak.Axis * way.Dot(weak.Axis)) is { LengthSquared: > 0 } across) Try(across.Normalized());
+            }
+
+            return (used, at);
+        }
+
+        /// <summary>A twist's stress on the side of the outline that faces a way, against its largest: 1 on a square's, 0.743 on a thin strip's narrow side.</summary>
+        private double Narrow(Vec3 way)
+        {
+            if (!(way.LengthSquared > 1e-12)) return 0;
+            double c = way.Dot(U), d = way.Dot(V), l = Math.Sqrt(c * c + d * d);
+            (c, d) = (c / l, d / l);
+            double here = 0, beside = 0;
+            foreach (var (u, v) in Outline) (here, beside) = (Math.Max(here, Math.Abs(u * c + v * d)), Math.Max(beside, Math.Abs(v * c - u * d)));
+            double thin = beside > 0 ? Math.Min(1, here / beside) : 1;
+            return 0.743 + 0.257 * thin * thin;
+        }
+
+        private Load Whole(Vec3 force, Vec3 moment, in PartingStrength m)
         {
             double n = force.Dot(Normal), mu = moment.Dot(U), mv = moment.Dot(V), twist = Math.Abs(moment.Dot(Normal));
             var across = force - Normal * n;
@@ -180,8 +260,9 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The energy parting it takes (J): the crack's G_c·A, or the plastic flow of a hinge as deep as half the section.</summary>
-        public double Work(in PartingStrength m)
+        public double Work(in PartingStrength m, bool split = false)
         {
+            if (split && m.Weak != null) return m.Weak.Energy * Area;
             if (m.Brittle)
             {
                 double gc = m.Toughness > 0 && m.Stiffness > 0 ? m.Toughness * m.Toughness / m.Stiffness : 100;   // (J/m²; a glass's is 10, a hard plastic's 300)

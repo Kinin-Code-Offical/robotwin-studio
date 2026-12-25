@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Analysis
                 {
                     var c = _result.Channels.Find("flexs/" + o.Id + "/" + k);
                     if (c == null) break;
-                    if (k == 0) yields[o.Id] = StructuralMaterial.For(o.Material).Yield;
+                    if (k == 0) yields[o.Id] = RobotTwin.CoreSim.Sandbox.WorldPhysics.SolidOf(o, o.Material).Yield;
                     if (i < c.Count && c[i] > worst)
                     {
                         worst = c[i];

@@ -20,6 +20,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         public Quat Orientation { get; set; } = Quat.Identity;
         public double Mass { get; set; }
 
+        /// <summary>[katman-dayanimi] How much of it is solid (a print's walls and infill), and the planes it comes apart along (the body's frame); null: as strong every way.</summary>
+        public double Solidity { get; set; } = 1;
+
+        public WeakPlanes? Weak { get; set; }
+
+        internal Fem.StructuralMaterial Stuff => Fem.StructuralMaterial.For(MaterialName).Filled(Solidity);
+
         /// <summary>[thermal] Part temperature at a simulation time (°C), from the recording; null = ambient.</summary>
         public Func<double, double>? TemperatureAt { get; set; }
 
@@ -75,7 +82,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             foreach (var p in parts)
             {
                 if (p.IsStatic) continue;   // held where it stands, each its own way
-                var first = kinds.Find(k => k.Shape == p.Shape && k.MaterialName == p.MaterialName && k.Solid.SameAs(p.Solid));
+                var first = kinds.Find(k => k.Shape == p.Shape && k.MaterialName == p.MaterialName && k.Solidity == p.Solidity && WeakPlanes.Same(k.Weak, p.Weak) && k.Solid.SameAs(p.Solid));
                 if (first == null) kinds.Add(first = p);
                 _first[p] = first;
                 _left[first] = (_left.TryGetValue(first, out int n) ? n : 0) + 1;
@@ -159,8 +166,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
         public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null)
         {
-            var mat = StructuralMaterial.For(part.MaterialName);
-            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
+            var mat = part.Stuff;
+            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Layered = part.Weak?.Layers == true, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
             var instants = ChooseInstants(loads, s.StressInstants);
             if (instants.Count == 0)
             {
@@ -340,11 +347,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             if (part.IsStatic) return null;
             return models.Once(part, () =>
             {
-                var mat = StructuralMaterial.For(part.MaterialName);
+                var mat = part.Stuff;
                 double tol = ToleranceOf(s);
                 ElasticModel On(TetMesh its)
                 {
-                    var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol };
+                    var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol, Weak = part.Weak };
                     m.Assemble(cancel);
                     return m;
                 }
@@ -353,9 +360,12 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 var mesh = made?.Mesh ?? TetMesh.FromSolid(part.Solid, CellOf(part, s), 2);
                 var model = made?.Model.Beside() ?? On(mesh);
                 if (made == null) models.Keep(part, mesh, model.Beside());
-                return new BlowResponse(part.Solid, mesh, model.Beside(), true, On, mat.Yield, s, cancel, many: true);
+                return new BlowResponse(part.Solid, mesh, model.Beside(), true, On, Bears(mat, part.Weak), s, cancel, many: true);
             });
         }
+
+        /// <summary>[katman-dayanimi] The least stress a part gives at any way.</summary>
+        private static double Bears(StructuralMaterial mat, WeakPlanes? weak) => weak == null ? mat.Yield : Math.Min(mat.Yield, mat.Ultimate * weak.Least);
 
         private static double CellOf(PartGeometry part, AnalysisSettings s)
         {
@@ -391,11 +401,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
 
             result.Method = "tet";
             double tol = ToleranceOf(s);
-            double baseYield = mat.Yield;
+            double baseYield = mat.Yield, bears = Bears(mat, part.Weak);
             bool relief = true;
             ElasticModel On(TetMesh its)
             {
-                var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol };
+                var m = new ElasticModel(its, mat.Clone()) { Tolerance = tol, Weak = part.Weak };
                 if (part.IsStatic)
                 {
                     // A static part stands on its lowest face: hold the nodes there, no inertia relief.
@@ -463,7 +473,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 BlowResponse Make()
                 {
                     model.PrepareDirect(relief, cancel, s.Cores);   // [genis-carpan] factored here, once: the blows' own and every instant after go by it
-                    return new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, baseYield, s, cancel);
+                    return new BlowResponse(part.Solid, mesh, model.Beside(), relief, On, bears, s, cancel);
                 }
 
                 var blow = models?.Once(part, Make) ?? Make();
@@ -483,7 +493,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         if (!ls.Struck || ls.Joined.Count == 0) return;
                         var em = blow.Beside();
                         At(em, ls);
-                        light[k] = 2 * BlowResponse.Largest(blow.StressOf(em, ls), Array.Empty<double[]>(), Array.Empty<double>()) < HardFrom * baseYield;
+                        light[k] = 2 * BlowResponse.Largest(blow.StressOf(em, ls), Array.Empty<double[]>(), Array.Empty<double>()) < HardFrom * bears;
                     });
                     for (int k = 0; k < asked.Length; k++)
                         if (!light[k])
@@ -593,6 +603,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         MaxVonMises = sol.MaxVonMises,
                         MaxDisplacement = sol.MaxDisplacement,
                         MinSafetyFactor = sol.MinSafetyFactor,
+                        Split = sol.Split,
+                        SplitNode = sol.SplitNode,
+                        Used = Floats(sol.Used),
                         ReactionRatio = sol.ReactionRatio,
                         TotalLoad = sol.TotalLoad,
                         LoadCount = loads[instants[k]].Loads.Count,
@@ -610,9 +623,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             {
                 int at = 0;
                 for (int k = 1; k < frames.Length; k++)
-                    if (frames[k].MaxVonMises > frames[at].MaxVonMises) at = k;
+                    if (frames[k].Harder(frames[at])) at = k;
                 return at;
             }
+
+            // [katman-dayanimi] the stress a mesh is judged by, and where: the largest, or where a weak plane gives before the material does what that plane feels
+            (double Peak, int Node) Judged(double most, int node, double split, int splitNode, double safety) =>
+                split * safety > 1 - 1e-9 ? (split * mat.Ultimate, splitNode) : (most, node);
 
             // [hf-render] The mesh a part that works hard needs: its hardest instant solved again with elements half as long round the
             // place where the stress is largest, and again, until that stress changes by no more than the render's 5 % or a finer mesh
@@ -626,9 +643,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     int k = Hardest();
                     double works = 1 / frames[k].MinSafetyFactor;   // its share of the strength
                     if (!(works > HardFrom && works < GivesWay)) return;
-                    double peak = frames[k].MaxVonMises, was = double.PositiveInfinity;
+                    var (peak, node) = Judged(frames[k].MaxVonMises, Array.IndexOf(frames[k].VonMises, frames[k].VonMises.Max()), frames[k].Split, frames[k].SplitNode, frames[k].MinSafetyFactor);
+                    double was = double.PositiveInfinity;
                     int stuck = 0;
-                    int node = Array.IndexOf(frames[k].VonMises, frames[k].VonMises.Max());
                     var (onMesh, onModel) = (mesh, model);
                     result.MeshChosen = true;
                     for (int round = 0; ; round++)
@@ -642,8 +659,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                             its = On(finer);
                             At(its, asked[k].Loads);
                             var sol = its.Solve(CaseAt(k), cancel);
-                            off = Math.Abs(sol.MaxVonMises - peak) / Math.Max(1e-300, sol.MaxVonMises);
-                            (peak, node, works) = (sol.MaxVonMises, sol.MaxVonMisesNode, 1 / sol.MinSafetyFactor);
+                            var (now, there) = Judged(sol.MaxVonMises, sol.MaxVonMisesNode, sol.Split, sol.SplitNode, sol.MinSafetyFactor);
+                            off = Math.Abs(now - peak) / Math.Max(1e-300, now);
+                            (peak, node, works) = (now, there, 1 / sol.MinSafetyFactor);
                         }
 
                         if (its != null)
@@ -715,6 +733,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             {
                 double temp = part.TemperatureAt?.Invoke(ls.Time) ?? part.ReferenceTemperature;
                 em.Material.Yield = baseYield * mat.YieldFactor(temp);
+                if (part.Weak != null) em.Material.Ultimate = mat.Ultimate * mat.UltimateFactor(temp);
                 em.ThermalStrain = mat.Alpha * (temp - part.ReferenceTemperature) * mat.ModulusFactor(temp);
                 return temp;
             }
@@ -724,7 +743,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             // inertia-relief body forces, and the supports that were used.
             int ci = -1;
             for (int k = 0; k < result.Frames.Count; k++)
-                if (ci < 0 || result.Frames[k].MaxVonMises > result.Frames[ci].MaxVonMises) ci = k;
+                if (ci < 0 || result.Frames[k].Harder(result.Frames[ci])) ci = k;
             if (ci >= 0)
             {
                 var critCase = CaseAt(ci);
@@ -766,6 +785,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                              (modal.Converged ? string.Empty : " (yakınsamadı)"));
             result.Notes.Add($"En düşük doğal frekans {Hz(modal.Frequencies[0])}: parçayı bu frekansa yakın sallayan bir motor, pervane ya da dişli onu rezonansa sokar.");
         }
+
+        private static float[] Floats(double[] values) => values.Length == 0 ? Array.Empty<float>() : values.Select(v => (float)v).ToArray();
 
         /// <summary>98th percentile of nodal von Mises: the peak away from point-load singularities.</summary>
         public static double P98(float[] values)
@@ -895,7 +916,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             result.BeamWidth = section.Circular ? section.Diameter : section.Width;
             result.BeamHeight = section.Circular ? section.Diameter : section.Height;
             result.ElementSize = len / elements;
-            var proto = new BeamModel(start, end, elements, section, mat, up);
+            var proto = new BeamModel(start, end, elements, section, mat, up) { Weak = part.Weak };
             result.Nodes = new float[(elements + 1) * 3];
             for (int i = 0; i <= elements; i++)
             {
@@ -915,7 +936,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             {
                 cancel.ThrowIfCancellationRequested();
                 var ls = loads[instants[k]];
-                var beam = new BeamModel(start, end, elements, section, mat, up);
+                var beam = new BeamModel(start, end, elements, section, mat, up) { Weak = part.Weak };
                 var sol = beam.Solve(CaseOf(ls, true));
                 var disp = new float[(elements + 1) * 3];
                 for (int i = 0; i <= elements; i++)
@@ -932,6 +953,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                     MaxVonMises = sol.MaxVonMises,
                     MaxDisplacement = sol.MaxDisplacement,
                     MinSafetyFactor = sol.MinSafetyFactor,
+                    Split = sol.Split,
+                    SplitNode = sol.SplitNode,
+                    Used = Floats(sol.Used),
                     TotalLoad = ls.Magnitude,
                     LoadCount = ls.Loads.Count,
                     VonMises = sol.VonMises.Select(v => (float)v).ToArray(),
@@ -942,7 +966,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             });
             result.Frames.AddRange(beamFrames);
 
-            WearBeam(() => new BeamModel(start, end, elements, section, mat, up), MomentsOf(loads, new Dictionary<int, HardBlow>(), MostBetweenInABeam), mat, result, s, cancel);
+            WearBeam(() => new BeamModel(start, end, elements, section, mat, up) { Weak = part.Weak }, MomentsOf(loads, new Dictionary<int, HardBlow>(), MostBetweenInABeam), mat, result, s, cancel);
             return result;
         }
     }

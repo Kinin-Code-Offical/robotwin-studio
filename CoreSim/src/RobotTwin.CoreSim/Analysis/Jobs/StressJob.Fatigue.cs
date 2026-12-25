@@ -221,7 +221,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             AnalysisSettings s, CancellationToken cancel)
         {
             if (result.Frames.Count < 2) return;
-            double worst = Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => x.MaxVonMises)));
+            double worst = Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => Math.Max(x.MaxVonMises, x.Split * model.Material.Ultimate))));
             if (MostBetween / worst < Idle)
             {
                 result.Fatigue = Fatigue.Evaluate(model.Material, result);
@@ -296,6 +296,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 for (int q = 0; q < few.Count; q++) Solve(model.Beside(), q);
 
             var worn = new StressCycles.Worn[nodes];
+            var planes = model.Weak?.Counted() ?? Array.Empty<Vec3>();
             Shared((nodes + 63) / 64, s, cancel, b =>
             {
                 var stress = new double[6 * count];
@@ -313,7 +314,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         }
                     }
 
-                    worn[n] = Worn(mat, stress, count, samples, run.Every, room);
+                    worn[n] = Worn(mat, model.Weak, planes, stress, count, samples, run.Every, room);
                 }
             });
             Tell(mat, worn, moments, result, left);
@@ -328,27 +329,19 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var samples = Samples(run);
             var inside = new double[count][];
             Shared(count, s, cancel, k => inside[k] = made().Solve(CaseOf(moments[k].Loads, true)).InternalForces);
-            var section = made().Section;
-            var fibres = new List<(double Y, double Z)>();
-            for (int i = 0; i < 16 && section.Circular; i++) fibres.Add((Math.Cos(i * Math.PI / 8) * section.Diameter / 2, Math.Sin(i * Math.PI / 8) * section.Diameter / 2));
-            for (int i = -1; i <= 1 && !section.Circular; i++)
-                for (int j = -1; j <= 1; j++)
-                    if (i != 0 || j != 0) fibres.Add((i * section.Width / 2, j * section.Height / 2));
+            var beam = made();
+            var fibres = beam.Fibres();
+            var weak = beam.Weak?.In(beam.Axis, beam.LocalY, beam.LocalZ);
+            var planes = weak?.Counted() ?? Array.Empty<Vec3>();
             var worn = new StressCycles.Worn[inside[0].Length / 6];
             Shared(worn.Length, s, cancel, n =>
             {
                 var stress = new double[6 * count];
                 var room = new StressCycles.Room();
-                foreach (var (y, z) in fibres)
+                foreach (var fibre in fibres)
                 {
-                    for (int k = 0; k < count; k++)
-                    {
-                        var g = inside[k];
-                        stress[6 * k] = g[6 * n] / section.Area + g[6 * n + 4] * z / section.Iy - g[6 * n + 5] * y / section.Iz;
-                        stress[6 * k + 3] = g[6 * n + 3] * section.TorsionStressPerTorque;
-                    }
-
-                    var w = Worn(mat, stress, count, samples, run.Every, room);
+                    for (int k = 0; k < count; k++) beam.StressIn(inside[k], 6 * n, fibre, stress, 6 * k);
+                    var w = Worn(mat, weak, planes, stress, count, samples, run.Every, room);
                     if (w.Damage > worn[n].Damage || worn[n].Damage == w.Damage && w.Amplitude > worn[n].Amplitude) worn[n] = w;
                 }
             });
@@ -358,6 +351,22 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>The samples among the moments, where the turns were looked at between some of them only; else none.</summary>
         private static int[] Samples((List<Moment> Moments, int Every) run) =>
             run.Every == 1 ? Array.Empty<int>() : Enumerable.Range(0, run.Moments.Count).Where(k => !run.Moments[k].Between).ToArray();
+
+        /// <summary>[katman-dayanimi] A point's wear: the material's own, or that of the plane between its layers or along its grain that wears most.</summary>
+        private static StressCycles.Worn Worn(StructuralMaterial mat, WeakPlanes? weak, Vec3[] planes, double[] stress, int count, int[] samples, int every, StressCycles.Room room)
+        {
+            var most = Worn(mat, stress, count, samples, every, room);
+            if (weak == null) return most;
+            var felt = room.Felt(6 * count);
+            foreach (var plane in planes)
+            {
+                for (int k = 0; k < count; k++) weak.Felt(stress, 6 * k, plane, felt, 6 * k);
+                var w = Worn(mat, felt, count, samples, every, room);
+                if (w.Damage > most.Damage || w.Damage == most.Damage && w.Amplitude > most.Amplitude) most = w;
+            }
+
+            return most;
+        }
 
         /// <summary>A point's wear over the run: what the turns looked at add to the samples' own, as many times as there are turns like them.</summary>
         private static StressCycles.Worn Worn(StructuralMaterial mat, double[] stress, int count, int[] samples, int every, StressCycles.Room room)

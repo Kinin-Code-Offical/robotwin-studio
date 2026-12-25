@@ -58,6 +58,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             var list = new List<Finding>();
             FromEvents(r, list);
             Yield(r, list);
+            Split(r, list);
             Stalls(r.Channels, list);
             Oscillations(r.Channels, list, ChannelEnglish.Of(r));
             foreach (var a in r.AeroFrames.Where(a => !a.Converged).Take(1))
@@ -101,6 +102,23 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     Code = "yield", Time = over[0].Time, Until = over.Count > 1 ? over[^1].Time : double.NaN, Count = over.Count, Severity = Critical,
                     Objects = { s.ObjectId }, Value = peak.MaxVonMises, Unit = "Pa", Limit = s.Yield,
                     Message = s.Name + " passed its yield stress (" + s.Material + "): " + (peak.MaxVonMises / 1e6).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " MPa",
+                });
+            }
+        }
+
+        /// <summary>[katman-dayanimi] A solved part asked for more than its layers or its grain bear before its yield (one that did break there is told by its break).</summary>
+        private static void Split(AnalysisResult r, List<Finding> list)
+        {
+            foreach (var s in r.Stress)
+            {
+                var over = s.Frames.Where(f => f.SplitsFirst && f.Split >= 1).ToList();
+                if (over.Count == 0 || r.Breaks?.BrokeAt(s.ObjectId) != null) continue;
+                double most = over.Max(f => f.Split);
+                list.Add(new Finding
+                {
+                    Code = "break", Time = over[0].Time, Until = over.Count > 1 ? over[^1].Time : double.NaN, Count = over.Count, Severity = Critical,
+                    Objects = { s.ObjectId }, Value = most, Limit = 1,
+                    Message = s.Name + (s.Layered ? " comes apart between its layers (" : " splits along its grain (") + s.Material + "): " + most.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " times what they bear",
                 });
             }
         }

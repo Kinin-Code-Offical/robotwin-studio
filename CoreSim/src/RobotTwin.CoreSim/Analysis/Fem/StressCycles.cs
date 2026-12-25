@@ -46,6 +46,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             /// <summary>For the samples' own stresses: never the array a way is in.</summary>
             public double[] Own(int count) => _own.Length == count ? _own : _own = new double[count];
+
+            /// <summary>[katman-dayanimi] A point's stresses as one of its weak planes feels them.</summary>
+            public double[] Felt(int count) => _felt.Length == count ? _felt : _felt = new double[count];
+
+            private double[] _felt = Array.Empty<double>();
         }
 
         /// <summary>

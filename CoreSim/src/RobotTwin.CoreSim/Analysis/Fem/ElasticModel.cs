@@ -117,6 +117,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double MaxDisplacement { get; set; }
         public double MinSafetyFactor { get; set; }
 
+        /// <summary>
+        /// [katman-dayanimi] With <see cref="ElasticModel.Weak"/> planes: the largest share of what they bear (1: one parts), its node, and each node's
+        /// share of what it bears, of its yield or of such a plane's strength, whichever is nearer.
+        /// </summary>
+        public double Split { get; set; }
+
+        public int SplitNode { get; set; } = -1;
+        public double[] Used { get; set; } = Array.Empty<double>();
+
         /// <summary>[fem-yukler] Each node's yield stress (its weakest material's, at its own temperature; ∞ where nothing touches it).</summary>
         public double[] YieldAt { get; set; } = Array.Empty<double>();
 
@@ -174,6 +183,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         public TetMesh Mesh { get; }
         public StructuralMaterial Material { get; private set; }
+
+        /// <summary>[katman-dayanimi] The planes the part comes apart along (the mesh's frame): what is read of a solution then says how near they are to it; null: it is as strong every way.</summary>
+        public WeakPlanes? Weak { get; set; }
         public SparseMatrix? Stiffness { get; private set; }
 
         /// <summary>Fixed displacement components (3 per node).</summary>
@@ -1079,8 +1091,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var own = OwnNodes();
             var shapes = ShapesAt(own);
             var yieldAt = new double[nn];
+            var partsAt = Weak != null ? new double[nn] : null;   // [katman-dayanimi]
             var s0 = new double[6];
             for (int i = 0; i < nn; i++) yieldAt[i] = double.PositiveInfinity;
+            if (partsAt != null)
+                for (int i = 0; i < nn; i++) partsAt[i] = double.PositiveInfinity;
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
@@ -1107,6 +1122,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * (ThermalStrain + FreeStrainAt(e, el[a]));
                     int o = el[a] * 6;
                     yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
+                    if (partsAt != null) partsAt[el[a]] = Math.Min(partsAt[el[a]], me.Ultimate);
                     s[o] += tr + 2 * mu * exx;
                     s[o + 1] += tr + 2 * mu * eyy;
                     s[o + 2] += tr + 2 * mu * ezz;
@@ -1125,6 +1141,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var vm = new double[nn];
+            if (partsAt != null) sol.Used = new double[nn];
             double max = 0, maxU = 0, safety = double.PositiveInfinity;
             int maxNode = 0;
             for (int i = 0; i < nn; i++)
@@ -1134,6 +1151,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         s[i * 6 + k] /= count[i];
                 vm[i] = VonMises(s, i);
                 if (vm[i] > 0 && count[i] > 0) safety = Math.Min(safety, yieldAt[i] / vm[i]);   // each node against its weakest material
+                if (partsAt != null && count[i] > 0)
+                {
+                    double split = Weak!.At(s, 6 * i, partsAt[i], out _);
+                    if (split > sol.Split) (sol.Split, sol.SplitNode) = (split, i);
+                    sol.Used[i] = Math.Max(split, vm[i] / yieldAt[i]);
+                }
                 if (vm[i] > max)
                 {
                     max = vm[i];
@@ -1149,6 +1172,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             sol.MaxVonMises = max;
             sol.MaxVonMisesNode = maxNode;
             sol.MaxDisplacement = maxU;
+            if (sol.Split > 0) safety = Math.Min(safety, 1 / sol.Split);
             sol.MinSafetyFactor = max > 0 ? safety : double.PositiveInfinity;
         }
 

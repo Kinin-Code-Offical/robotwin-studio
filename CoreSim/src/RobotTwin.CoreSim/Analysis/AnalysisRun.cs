@@ -711,7 +711,7 @@ namespace RobotTwin.CoreSim.Analysis
             return new PartGeometry
             {
                 ObjectId = floor.ObjectId, Name = floor.Name, Solid = Of(t), Walled = thick => Of(Math.Max(t, thick)), MaterialName = floor.MaterialName, IsStatic = floor.IsStatic, Position = floor.Position, Orientation = floor.Orientation,
-                Mass = floor.Mass + walls.Sum(w => w.Mass), Shape = "shell", Size = half, BodyOffset = floor.BodyOffset, BodyTurn = floor.BodyTurn, ReferenceTemperature = floor.ReferenceTemperature
+                Mass = floor.Mass + walls.Sum(w => w.Mass), Solidity = floor.Solidity, Weak = floor.Weak, Shape = "shell", Size = half, BodyOffset = floor.BodyOffset, BodyTurn = floor.BodyTurn, ReferenceTemperature = floor.ReferenceTemperature
             };
         }
 
@@ -764,7 +764,7 @@ namespace RobotTwin.CoreSim.Analysis
                     var part = new PartGeometry
                     {
                         ObjectId = o.Id, Name = name, Solid = solid, MaterialName = o.Kind == WorldObjectKind.Board ? "FR4" : o.Material, Mass = piece.Mass, Shape = "mesh", Size = solid.Bounds.Size * 0.5,
-                        ReferenceTemperature = world.Environment.AmbientC
+                        Solidity = WorldPhysics.SolidShare(o, o.Material), Weak = piece.Weak, ReferenceTemperature = world.Environment.AmbientC
                     };
 
                     var stress = StressJob.Run(part, s, held?.Loads ?? piece.Loads.Select(l => l[0]).ToList(), cancel, p => progress?.Invoke("Gerilme: " + name, p));
@@ -836,6 +836,8 @@ namespace RobotTwin.CoreSim.Analysis
                 Name = o.Name,
                 Solid = solid,
                 MaterialName = o.Material,
+                Solidity = WorldPhysics.SolidShare(o, o.Material),
+                Weak = physics?.WeakPlanesOf(objectId),
                 IsStatic = body.IsStatic,
                 Position = whole is { } at && pose is { } its ? its.Position + its.Orientation.Rotate(at.Centre) : body.Position,
                 Orientation = body.Orientation,

@@ -189,6 +189,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly SectionChain _c;
         private readonly double _e, _g;
         private readonly PartingStrength _strength;
+        private readonly double _least;   // [katman-dayanimi] what it bears along its weakest plane: a quick look has to be past that
         private readonly List<Other> _others;
         private readonly List<Row> _rows = new List<Row>();
         private readonly int _slices, _n;
@@ -201,6 +202,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _e = young;
             _g = young / (2 * (1 + poisson));
             _strength = strength;
+            _least = strength.Least;
             _others = others;
             _slices = chain.SliceMass.Length;
             _n = 6 * (_slices + others.Count);
@@ -702,14 +704,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 for (int i = 0; i < k; i++)
                 {
-                    if (!_c.Parts[i] || AtMost(passes, i, x) <= most * _strength.Ultimate) continue;
+                    if (!_c.Parts[i] || AtMost(passes, i, x) <= most * _least) continue;
                     var (force, moment) = Through(i, x);
                     if (_calmForce != null) (force, moment) = (force + _calmForce[i], moment + _calmMoment![i]);
                     var s = _c.Sections[i];
                     var b = bound[i];
                     double along = force.Dot(s.Normal), twist = moment.Dot(s.Normal);
                     double rough = Math.Abs(along) * b.Pull + Math.Abs(moment.Dot(s.U)) * b.Mu + Math.Abs(moment.Dot(s.V)) * b.Mv + (force - s.Normal * along).Length * b.Across + Math.Abs(twist) * b.Twist;
-                    if (rough <= most * _strength.Ultimate) continue;
+                    if (rough <= most * _least) continue;
                     var load = s.Of(force, moment, _strength);
                     if (load.Used <= most) continue;
                     most = load.Used;

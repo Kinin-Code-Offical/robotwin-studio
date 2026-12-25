@@ -183,6 +183,24 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(objects > 300 && cables > 100);
         }
 
+        /// <summary>[katman-dayanimi] Which way a print's layers lie: by its shape, or as given; described as it is taken back.</summary>
+        [Fact]
+        public void TheWayItsLayersLieIsGivenAndTold()
+        {
+            using var s = Empty();
+            Edit(s, "{'op':'add_body','shape':'box','name':'Bar','size':[0.1,0.01,0.02],'material':'PLA','position':[0,0,0.3]}", "{'op':'add_body','shape':'box','name':'Beam','size':[0.1,0.01,0.02],'material':'AHŞAP','grain':'z','position':[0,0.2,0.3]}",
+                "{'op':'add_body','shape':'box','name':'Plate','size':[0.1,0.01,0.02],'material':'ÇELİK','position':[0,0.4,0.3]}");
+            Assert.Equal(("auto", "y"), ((string)Of(s, "Bar")["grain"]!, (string)Of(s, "Bar")["grain_axis"]!));
+            Assert.Equal(("z", "z"), ((string)Of(s, "Beam")["grain"]!, (string)Of(s, "Beam")["grain_axis"]!));
+            Assert.Null(Of(s, "Beam")["params"]);
+            Assert.Null(Of(s, "Plate")["grain"]);
+            Edit(s, "{'op':'set','id':'Bar','grain':'x'}", "{'op':'set','id':'Beam','grain':'auto'}");
+            Assert.Equal(("x", "x"), ((string)Of(s, "Bar")["grain"]!, (string)Of(s, "Bar")["grain_axis"]!));
+            Assert.Equal(("auto", "x"), ((string)Of(s, "Beam")["grain"]!, (string)Of(s, "Beam")["grain_axis"]!));
+            Assert.Contains("as strong every way", Refused(s, "{'op':'set','id':'Plate','grain':'x'}"));
+            Assert.Contains("auto", Refused(s, "{'op':'set','id':'Bar','grain':'up'}"));
+        }
+
         /// <summary>What does not fit is refused by its name, and the world stays as it was.</summary>
         [Fact]
         public void WhatDoesNotFitIsRefused()

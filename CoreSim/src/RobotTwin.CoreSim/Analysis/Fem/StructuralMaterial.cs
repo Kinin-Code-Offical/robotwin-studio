@@ -4,6 +4,14 @@ using System.Linq;
 
 namespace RobotTwin.CoreSim.Analysis.Fem
 {
+    /// <summary>[katman-dayanimi] How a material is weak one way: not at all, between stacked layers, or along its fibres.</summary>
+    public enum MaterialGrain
+    {
+        None,
+        Layers,
+        Fibres
+    }
+
     /// <summary>
     /// [analysis] Bulk properties for the offline solvers: elasticity (E, ν), strength (yield or
     /// tensile strength for brittle/printed parts), density and thermal data (k, c_p, ε).
@@ -243,6 +251,38 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return m;
         }
 
+        /// <summary>
+        /// [katman-dayanimi] The planes it is weak along: between layers (a print, plywood, MDF) or along its fibres (a wood, a pultruded
+        /// carbon). What such a plane bears pulled open and slid along are shares of <see cref="Ultimate"/>; parting it takes <see cref="SplitEnergy"/> (J/m²).
+        /// <para>
+        /// PLA 27 MPa of 55: a maker's own interlayer test 17 ± 3 (51 along), two others' upright bars 0.77 and 0.89 of the flat ones, printed
+        /// upright in a study 14–22. PETG 30 of 53: 47, 50 and 30 ± 5 along the three axes; the makers 18 ± 4, 0.68 and 0.84. ABS 0.52: 47.8 % less
+        /// across the layers. Pine: ponderosa at 12 % moisture, 2.9 and 7.8 MPa (Wood Handbook, Table 5–3a). Balsa 0.93 (Table 5–11a, hardwoods,
+        /// 10.1·G^1.3) and 2.1 MPa (Table 5–5a). Carbon 40 and 68 MPa, a unidirectional carbon–epoxy ply's. Plywood 2 MPa, its plies' rolling shear;
+        /// MDF's internal bond 0.55 MPa (EN 622-5). A print's layers part at 0.75–2.4 kJ/m² (PLA, double cantilever beams).
+        /// </para>
+        /// </summary>
+        public MaterialGrain Grain { get; set; }
+
+        public double OpensShare { get; set; } = 1;
+        public double SlidesShare { get; set; } = 1;
+        public double SplitEnergy { get; set; } = 300;
+
+        /// <summary>[katman-dayanimi] A print that is not solid: its walls and its infill bear and give as their share of a solid part's section.</summary>
+        public StructuralMaterial Filled(double share)
+        {
+            if (!(share > 0 && share < 1)) return this;
+            var m = Clone();
+            double ultimate = Ultimate, fatigue = FatigueStrength;
+            (m.E, m.Yield, m._ultimate, m._fatigue) = (E * share, Yield * share, ultimate * share, fatigue * share);
+            if (BasquinCoefficient > 0) m.BasquinCoefficient = BasquinCoefficient * share;
+            if (StressStrain != null) m.StressStrain = StressStrain.Select(p => (p.Strain, p.Stress * share)).ToList();
+            if (!double.IsNaN(FractureToughness)) m.FractureToughness = FractureToughness * share;   // (G_c = K²/E falls with the share too)
+            m.SplitEnergy = SplitEnergy * share;
+            m.Density = Density * share;
+            return m;
+        }
+
         public double ShearModulus => E / (2 * (1 + Nu));
         public double Lame => E * Nu / ((1 + Nu) * (1 - 2 * Nu));
         public double Diffusivity => Conductivity / (Density * SpecificHeat);
@@ -251,20 +291,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         private static readonly Dictionary<string, StructuralMaterial> Table = new Dictionary<string, StructuralMaterial>(StringComparer.OrdinalIgnoreCase)
         {
-            ["PLA"] = new StructuralMaterial { Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6, Elongation = 0.06 },
-            ["ABS"] = new StructuralMaterial { Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1040, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6, Elongation = 0.2 },
-            ["PETG"] = new StructuralMaterial { Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6, Elongation = 0.25 },
+            ["PLA"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.5, SlidesShare = 0.5, SplitEnergy = 1000, Name = "PLA", E = 3.5e9, Nu = 0.36, Yield = 50e6, Density = 1240, Conductivity = 0.13, SpecificHeat = 1800, Emissivity = 0.92, Alpha = 68e-6, GlassTransition = 60, MeltingPoint = 160, RubberyRatio = 0.02, Ultimate = 55e6, FatigueStrength = 17e6, Elongation = 0.06 },
+            ["ABS"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.52, SlidesShare = 0.52, SplitEnergy = 1000, Name = "ABS", E = 2.2e9, Nu = 0.35, Yield = 40e6, Density = 1040, Conductivity = 0.17, SpecificHeat = 1400, Emissivity = 0.92, Alpha = 90e-6, GlassTransition = 105, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 42e6, FatigueStrength = 12e6, Elongation = 0.2 },
+            ["PETG"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.566, SlidesShare = 0.566, SplitEnergy = 1000, Name = "PETG", E = 2.1e9, Nu = 0.38, Yield = 50e6, Density = 1270, Conductivity = 0.2, SpecificHeat = 1200, Emissivity = 0.9, Alpha = 68e-6, GlassTransition = 80, MeltingPoint = 230, RubberyRatio = 0.01, Ultimate = 53e6, FatigueStrength = 15e6, Elongation = 0.25 },
             ["ALÜMİNYUM"] = new StructuralMaterial { FractureToughness = 29e6, Name = "Alüminyum 6061-T6", E = 69e9, Nu = 0.33, Yield = 276e6, Density = 2700, Conductivity = 167, SpecificHeat = 896, Emissivity = 0.1, Alpha = 23e-6, SofteningPerK = 0.0004, MeltingPoint = 582, Ultimate = 310e6, FatigueStrength = 97e6, Elongation = 0.12,
                 ECurve = TemperatureCurves.AluminiumE, YieldCurve = TemperatureCurves.AluminiumYield, UltimateCurve = TemperatureCurves.AluminiumUltimate, SpecificHeatCurve = TemperatureCurves.AluminiumSpecificHeat },
             ["ÇELİK"] = new StructuralMaterial { ParisC = 6.89e-12, ParisM = 3.0, ThresholdDeltaK = 6.0e6, Name = "Yapı çeliği S235", E = 200e9, Nu = 0.29, Yield = 235e6, Density = 7850, Conductivity = 50, SpecificHeat = 490, Emissivity = 0.3, Alpha = 12e-6, SofteningPerK = 0.0003, MeltingPoint = 1450, Ultimate = 360e6, FatigueStrength = 180e6, EnduranceLimit = true, Elongation = 0.26,
                 ECurve = TemperatureCurves.SteelE, YieldCurve = TemperatureCurves.SteelYield, ConductivityCurve = TemperatureCurves.SteelConductivity, SpecificHeatCurve = TemperatureCurves.SteelSpecificHeat, AlphaCurve = TemperatureCurves.SteelExpansion },
-            ["AHŞAP"] = new StructuralMaterial { Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
-            ["MDF"] = new StructuralMaterial { Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
-            ["KONTRPLAK"] = new StructuralMaterial { Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },
+            ["AHŞAP"] = new StructuralMaterial { Grain = MaterialGrain.Fibres, OpensShare = 0.03625, SlidesShare = 0.0975, SplitEnergy = 250, Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
+            ["MDF"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.0275, SlidesShare = 0.075, SplitEnergy = 50, Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
+            ["KONTRPLAK"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.05, SlidesShare = 0.05, SplitEnergy = 300, Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },
             ["FR4"] = new StructuralMaterial { Name = "FR4", E = 22e9, Nu = 0.14, Yield = 300e6, Density = 1850, Conductivity = 0.3, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 14e-6, GlassTransition = 135, MeltingPoint = 300, RubberyRatio = 0.3, Ultimate = 320e6, FatigueStrength = 96e6, Elongation = 0.02 },
             ["KAUÇUK"] = new StructuralMaterial { Name = "Kauçuk", E = 5e6, Nu = 0.48, Yield = 15e6, Density = 1100, Conductivity = 0.16, SpecificHeat = 2000, Emissivity = 0.92, Alpha = 200e-6, SofteningPerK = 0.003, MeltingPoint = 200, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 5 },
-            ["BALSA"] = new StructuralMaterial { Name = "Balsa (lif yönü)", E = 3.4e9, Nu = 0.3, Yield = 12e6, Density = 160, Conductivity = 0.05, SpecificHeat = 2900, Emissivity = 0.9, Alpha = 4e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 14e6, FatigueStrength = 4e6, Elongation = 0.01 },
-            ["KARBON"] = new StructuralMaterial { Name = "Karbon fiber (pultrüzyon)", E = 110e9, Nu = 0.3, Yield = 1200e6, Density = 1600, Conductivity = 5, SpecificHeat = 800, Emissivity = 0.9, Alpha = 1e-6, GlassTransition = 120, MeltingPoint = 300, RubberyRatio = 0.6, Ultimate = 1300e6, FatigueStrength = 780e6, Elongation = 0.012 },
+            ["BALSA"] = new StructuralMaterial { Grain = MaterialGrain.Fibres, OpensShare = 0.066, SlidesShare = 0.15, SplitEnergy = 100, Name = "Balsa (lif yönü)", E = 3.4e9, Nu = 0.3, Yield = 12e6, Density = 160, Conductivity = 0.05, SpecificHeat = 2900, Emissivity = 0.9, Alpha = 4e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 14e6, FatigueStrength = 4e6, Elongation = 0.01 },
+            ["KARBON"] = new StructuralMaterial { Grain = MaterialGrain.Fibres, OpensShare = 0.0308, SlidesShare = 0.0523, SplitEnergy = 250, Name = "Karbon fiber (pultrüzyon)", E = 110e9, Nu = 0.3, Yield = 1200e6, Density = 1600, Conductivity = 5, SpecificHeat = 800, Emissivity = 0.9, Alpha = 1e-6, GlassTransition = 120, MeltingPoint = 300, RubberyRatio = 0.6, Ultimate = 1300e6, FatigueStrength = 780e6, Elongation = 0.012 },
             ["KURŞUN"] = new StructuralMaterial { Name = "Kurşun", E = 16e9, Nu = 0.44, Yield = 12e6, Density = 11340, Conductivity = 35, SpecificHeat = 130, Emissivity = 0.08, Alpha = 29e-6, SofteningPerK = 0.002, MeltingPoint = 327, Ultimate = 17e6, FatigueStrength = 7e6, Elongation = 0.5 },
             // [gas] bottle PET is biaxially stretched (much stronger than moulded PET); kraft paper tube for airframes.
             ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6, Elongation = 0.8 },

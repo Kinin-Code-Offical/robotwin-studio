@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddBreakMethods()
         {
-            Add("breaks.list", "→ {enabled, breaks:[{object, name, part (the electronic part that came off this board; else null), time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load|fatigue, cycles (fatigue), pieces}], bends:[{object, name, time, kind: bend|twist, point, axis, angle_deg, holds_nm (the moment that bends it further), strain (at its outside), energy_j, parted}] (a ductile part that flowed stays bent; its sides are pieces held together), pieces:[{object, mass_kg, position, orientation, velocity, temperature_c, parts (a broken board's components on that piece), part (the electronic part this piece is, come off its board; else null)}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
+            Add("breaks.list", "→ {enabled, breaks:[{object, name, part (the electronic part that came off this board; else null), time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load|fatigue, along: layers|grain (it came apart between two layers or along its fibres; else null), cycles (fatigue), pieces}], bends:[{object, name, time, kind: bend|twist, point, axis, angle_deg, holds_nm (the moment that bends it further), strain (at its outside), energy_j, parted}] (a ductile part that flowed stays bent; its sides are pieces held together), pieces:[{object, mass_kg, position, orientation, velocity, temperature_c, parts (a broken board's components on that piece), part (the electronic part this piece is, come off its board; else null)}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
             {
                 var w = WorldOnly("breaks.list");
                 var ph = w.Physics;
@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["breaks"] = new JsonArray((ph?.Breaks ?? System.Array.Empty<Sandbox.WorldPhysics.PartBreak>()).Select(b => (JsonNode)new JsonObject
                     {
                         ["object"] = b.ObjectId, ["name"] = w.World.Find(b.ObjectId)?.Name, ["part"] = b.Part, ["time"] = J.N(b.Time), ["point"] = J.V(b.Point), ["normal"] = J.V(b.Normal),
-                        ["area_m2"] = J.N(b.Area), ["tension_pa"] = J.N(b.Stress), ["used"] = J.N(b.Used), ["energy_j"] = J.N(b.Energy), ["cause"] = b.Cycles > 0 ? "fatigue" : b.Knock ? "knock" : "load", ["cycles"] = b.Cycles > 0 ? J.N(b.Cycles) : null, ["pieces"] = b.Pieces,
+                        ["area_m2"] = J.N(b.Area), ["tension_pa"] = J.N(b.Stress), ["used"] = J.N(b.Used), ["energy_j"] = J.N(b.Energy), ["cause"] = b.Cycles > 0 ? "fatigue" : b.Knock ? "knock" : "load", ["along"] = b.Along switch { Analysis.Fem.MaterialGrain.Layers => "layers", Analysis.Fem.MaterialGrain.Fibres => "grain", _ => null }, ["cycles"] = b.Cycles > 0 ? J.N(b.Cycles) : null, ["pieces"] = b.Pieces,
                     }).ToArray()),
                     ["bends"] = new JsonArray((ph?.Bends ?? System.Array.Empty<Sandbox.WorldPhysics.PartBend>()).Select(b => (JsonNode)new JsonObject   // [canli-hasar]
                     {

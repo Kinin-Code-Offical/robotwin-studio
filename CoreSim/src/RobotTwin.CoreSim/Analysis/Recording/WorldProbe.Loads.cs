@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     {
                         if (IsStruck(scene, lot)) continue;
                         string key = KeyOf(id, lot);
-                        if (!_result.PieceLoads.TryGetValue(key, out var kept)) _result.PieceLoads[key] = kept = new PieceRecord { ObjectId = id, Pieces = lot.Select(x => (x.Number, x.Mesh)).ToArray(), Mass = lot.Sum(x => x.Body.Mass) };
+                        if (!_result.PieceLoads.TryGetValue(key, out var kept)) _result.PieceLoads[key] = kept = new PieceRecord { ObjectId = id, Pieces = lot.Select(x => (x.Number, x.Mesh)).ToArray(), Mass = lot.Sum(x => x.Body.Mass), Weak = _runner.Physics.WeakPlanesOf(id) };
                         var all = LoadsOnHeld(scene, lot, t);
                         if (_hardestHeld.TryGetValue(key, out var top) && kept.Loads.Count > 0 && top[0].Time > kept.Loads[kept.Loads.Count - 1][0].Time + 1e-9 && top[0].Time < t - 1e-9 &&
                             Sum(top) > HarderThanSamples * Math.Max(Sum(all), Sum(kept.Loads[kept.Loads.Count - 1]))) kept.Loads.Add(top);

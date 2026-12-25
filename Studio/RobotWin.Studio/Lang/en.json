@@ -3,6 +3,12 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "  — KATMANINDAN AYRILIR": "  — COMES APART BETWEEN ITS LAYERS",
+  "  — LİFİ BOYUNCA YARILIR": "  — SPLITS ALONG ITS GRAIN",
+  "Katman yönü": "Layer direction",
+  "Lif yönü": "Grain direction",
+  "Katman yönü değişti": "Layer direction changed",
+  "Lif yönü değişti": "Grain direction changed",
   "Çizim okunamadı": "The drawing could not be read",
   "Boş çizim kaydedilince okunamayanın yerine geçer.": "An empty drawing takes its place once it is saved.",
   "Boş çizimle başla": "Start an empty one",
@@ -13241,6 +13247,10 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KATMANINDAN AYRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — COMES APART BETWEEN ITS LAYERS",
+  "en kötü an t = {…} s: σ = {…}, emniyet {…}  — LİFİ BOYUNCA YARILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — SPLITS ALONG ITS GRAIN",
+  "{…}: σ = {…} (katman arasının %{…}'i)": "{0}: σ = {1} ({2}% of what its layers bear)",
+  "{…}: σ = {…} (lif yanının %{…}'i)": "{0}: σ = {1} ({2}% of what it bears across its grain)",
   "fişi {…} mm kaydı": "its plug slid {0} mm",
   "• Fiş yuvasından {…} mm kaydı: kablo {…} N'dan fazla çekildi. 4 mm'de yuvasından çıkar.": "• The plug slid {0} mm out of its socket: the cable was pulled with more than {1} N. At 4 mm it is out.",
   "Kayıtta mesaj yok ({…} satır okunamadı).": "The recording has no messages ({0} lines could not be read).",
