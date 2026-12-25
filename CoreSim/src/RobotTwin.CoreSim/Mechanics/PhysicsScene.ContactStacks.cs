@@ -106,8 +106,14 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>How often a point let go has been taken back in the system being solved.</summary>
             public readonly int[] Back = new int[MostChainPoints];
 
+            /// <summary>[masa-yuk] The mass of the heaviest it holds (kg): what its springs are of.</summary>
+            public double Heaviest;
+
             /// <summary>Its points a pass has still to visit since it solved the stack (0: solve it at the next one).</summary>
             public int Left;
+
+            /// <summary>[masa-yuk] The points that give as springs in the system being solved.</summary>
+            public uint Soft;
 
             /// <summary>[yigin-carpan] The sets of rows solved in this substep.</summary>
             public readonly RowSet[] Sets = new RowSet[MostRowSets];
@@ -122,6 +128,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private sealed class RowSet
         {
             public ulong Low, High;   // the rows, a bit each; the last bit: the normals' system, not the friction's
+            public uint Soft;   // [masa-yuk] the points that give as springs
             public bool Ok;
             public double[] K = Array.Empty<double>(), Factor = Array.Empty<double>();   // by rows, as wide as the set
         }
@@ -141,10 +148,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
             int have = Math.Min(st.SetCount, MostRowSets);
             for (int i = 0; i < have; i++)
-                if (st.Sets[i].Low == low && st.Sets[i].High == high) return st.Sets[i];
+                if (st.Sets[i].Low == low && st.Sets[i].High == high && st.Sets[i].Soft == st.Soft) return st.Sets[i];
             var set = st.Sets[st.SetCount % MostRowSets] ??= new RowSet();
             st.SetCount++;
-            (set.Low, set.High) = (low, high);
+            (set.Low, set.High, set.Soft) = (low, high, st.Soft);
             if (set.K.Length < m * m) (set.K, set.Factor) = (new double[m * m], new double[m * m]);
             for (int a = 0; a < m; a++)
                 for (int b = 0, from = w.Map[a] * w.S; b < m; b++) set.K[a * m + b] = w.Full[from + w.Map[b]];
@@ -350,7 +357,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     fresh.N = fresh.Units = fresh.BodyCount = fresh.Left = fresh.SetCount = 0;
                     fresh.Heavy = fresh.Hung = fresh.Answered = false;
                     fresh.Chains.Clear();
-                    fresh.Least = 0;
+                    fresh.Least = fresh.Heaviest = 0;
+                    fresh.Soft = 0;
                     Array.Clear(fresh.Slides, 0, MostChainPoints);
                     fresh.Full.Ready = fresh.Full.Ok = fresh.Normals.Ready = fresh.Normals.Ok = false;
                     _rootStack[r] = _stackCount++;
@@ -393,11 +401,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How many points a stack (by its root) may have.</summary>
         private int StackRoom(int root) => _unitChained.Length > root && _unitChained[root] ? MostChainPoints : MaxStack;
 
-        private static void TakeBody(ContactStack st, int body)
+        private void TakeBody(ContactStack st, int body)
         {
             for (int i = 0; i < st.BodyCount; i++)
                 if (st.Bodies[i] == body) return;
             st.Bodies[st.BodyCount++] = body;
+            st.Heaviest = Math.Max(st.Heaviest, 1 / _state[body].InvMass);
         }
 
         private void GrowUnits()
@@ -539,7 +548,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// One pass over a stack: normals and friction as one system; where a point would slide, the normals as one and the
         /// friction point by point; where neither can be, point by point and rigidly.
         /// </summary>
-        private void SolveStack(ContactStack st, bool useBias, double biasRate, double invH, bool relax)
+        private void SolveStack(ContactStack st, bool useBias, double biasRate, double softness, double invH, bool relax)
         {
             if (relax)
             {
@@ -548,11 +557,29 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!met) return;   // [degmeden-sekme]
             }
 
-            if (StackSystem(st, true, useBias, biasRate, invH, relax)) return;
-            if (!StackSystem(st, false, useBias, biasRate, invH, relax))
+            if (StackSystem(st, true, useBias, biasRate, softness, invH, relax)) return;
+            if (!StackSystem(st, false, useBias, biasRate, softness, invH, relax))
                 for (int q = 0; q < st.N; q++)
                     SolvePointNormal(ref _contacts[st.Contacts[q]], false, biasRate, 1, 0, invH, relax);
             for (int q = 0; q < st.N; q++) ConeFriction(ref _contacts[st.Contacts[q]]);
+        }
+
+        /// <summary>
+        /// [masa-yuk] Whether the stack's contacts give as springs in this pass. Rigid, they left it to chance what each of a table's light legs bore: it was off by an eighth of the whole weight, and
+        /// wandered by a twentieth a second. Its springs are of the heaviest it holds, so that what is light under it is as stiff as what is not (<see cref="ShareSprings"/>). What hangs
+        /// on joints, is pressed or struck is held rigidly.
+        /// </summary>
+        private bool Springs(ContactStack st, double biasRate, double softness)
+        {
+            if (st.Heavy || st.Hung || st.Answered || st.Chains.Count > 0 || st.N > 32) return false;
+            for (int q = 0; q < st.N; q++)
+            {
+                ref var c = ref _contacts[st.Contacts[q]];
+                if (!(c.MassG > 0) || c.Firm) return false;
+                if (GapNow(in c, false) <= Touching && RelativeVelocity(c).Dot(c.N) < -LetsIn(in c, biasRate, softness)) return false;
+            }
+
+            return true;
         }
 
         /// <summary>The stack's row r's direction: a point's normal (r &lt; N), or one of its two tangents.</summary>
@@ -617,7 +644,9 @@ namespace RobotTwin.CoreSim.Mechanics
                         // halfway to the way it slips: taken at its word each time, two faces answered each other, further each time
                         (w1, w2) = (t1 / f - v1 / v, t2 / f - v2 / v);
                         double l = Math.Sqrt(w1 * w1 + w2 * w2);
-                        (w1, w2) = l > 1e-3 ? (w1 / l * most, w2 / l * most) : (t1 / f * most, t2 / f * most);
+                        // [ters-surtunme] (there is no way between the two where it rubs the very way it slips: a load's front corners pushed the plate under it
+                        // back and its rear ones on, by as much, all of them taken for settled, and the plate stopped without it)
+                        (w1, w2) = l > 1e-3 ? (w1 / l * most, w2 / l * most) : t1 * v1 + t2 * v2 > 0 ? (-v1 / v * most, -v2 / v * most) : (t1 / f * most, t2 / f * most);
                     }
                     else if (f > 0) (w1, w2) = (t1 / f * most, t2 / f * most);
                     else if (v > 1e-9) (w1, w2) = (-v1 / v * most, -v2 / v * most);
@@ -731,10 +760,11 @@ namespace RobotTwin.CoreSim.Mechanics
             return moves > 0 ? HeldFast / moves : 0;
         }
 
-        private bool StackSystem(ContactStack st, bool friction, bool useBias, double biasRate, double invH, bool relax)
+        private bool StackSystem(ContactStack st, bool friction, bool useBias, double biasRate, double softness, double invH, bool relax)
         {
             var w = StackWork;
             int n = st.N, m = friction ? 3 * n : n, s = w.S;
+            bool springs = useBias && softness > 0 && Springs(st, biasRate, softness);
             bool rubs = !friction;
             for (int q = 0; q < n && !rubs; q++) rubs = _contacts[st.Contacts[q]].Mu > 0;
             if (!rubs) return false;
@@ -749,6 +779,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double sep = GapNow(in c, relax);
                     st.Open[q] = sep > Touching;
                     if (st.Open[q]) st.Closing[q] = target = sep * invH;
+                    else if (springs) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout) + softness / _contacts[st.Contacts[q]].MassG * c.Pn;
                     else if (useBias && sep < -LinearSlop) target = Math.Max(biasRate * (sep + LinearSlop), -MaxPushout);
                     st.Target[q] = target;
                     w.Acc[r] = c.Pn;
@@ -789,7 +820,15 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             for (int a = 0; a < m; a++) Array.Copy(sys.Full, a * s, w.Full, a * s, m);
-            if (useBias) LetPushedOut(st, w, m);
+            st.Soft = 0;
+            if (springs)
+                for (int q = 0; q < n; q++)
+                {
+                    if (st.Open[q]) continue;
+                    w.Full[q * s + q] += softness / _contacts[st.Contacts[q]].MassG;
+                    st.Soft |= 1u << q;
+                }
+            else if (useBias) LetPushedOut(st, w, m);
             // the points that slid in the last pass slide in this one till it shows otherwise
             if (friction)
                 for (int q = 0; q < n; q++)

@@ -36,6 +36,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(20)]
         [InlineData(35)]
         [InlineData(70)]
+        [InlineData(200)]
         [InlineData(1000)]
         public void ALoadStaysOnTheLightPlateThatStopsIt(double ratio)
         {

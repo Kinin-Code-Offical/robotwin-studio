@@ -28,7 +28,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (_contacts[end].TreadCount == 0 && _contacts[end].Sep <= Touching) points++;
                 double inv = _state[a].InvMass + (b >= 0 ? _state[b].InvMass : 0), each = inv > 0 && !InLongChain(a) && !InLongChain(b) ? 1 / (inv * Math.Max(1, points)) : 0;
                 for (; i < end; i++)
-                    if (!_contacts[i].Firm) _contacts[i].MassG = each;
+                {
+                    int sk = _stackCount > 0 ? _stackOf[i] : -1;
+                    if (!_contacts[i].Firm) _contacts[i].MassG = sk < 0 ? each : _stackPool[sk].Heaviest / Math.Max(1, points);
+                }
             }
         }
 

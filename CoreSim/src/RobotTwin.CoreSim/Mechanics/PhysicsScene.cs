@@ -2960,7 +2960,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         var st = _stackPool[sk];
                         if (st.Left == 0)
                         {
-                            SolveStack(st, useBias, biasRate, invH, relax);
+                            SolveStack(st, useBias, biasRate, massScale > 0 ? impulseScale / massScale : 0, invH, relax);
                             st.Left = st.N;
                         }
 

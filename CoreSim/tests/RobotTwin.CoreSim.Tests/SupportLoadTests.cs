@@ -95,6 +95,60 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(sunk, 0.999 * spring, 1.001 * spring);
         }
 
+        /// <summary>
+        /// [masa-yuk] A table on four light legs with a weight anywhere on it: each leg bears the like springs' share, and goes on bearing it. The contacts on both sides of a light part under a
+        /// heavy one were solved as one rigid system, which leaves it open who bears what: a leg was off by an eighth of the whole weight and its load wandered by a twentieth a second.
+        /// </summary>
+        [Theory]
+        [InlineData(0.02, 0.5)]
+        [InlineData(0.02, 5)]
+        [InlineData(0.05, 5)]
+        [InlineData(0.2, 5)]
+        public void ATablesLightLegsBearTheirShares(double leg, double top)
+        {
+            double worst = 0, wanders = 0;
+            for (int seed = 0; seed < 6; seed++)
+            {
+                var r = new Random(seed);
+                double U(double a, double b) => a + (b - a) * r.NextDouble();
+                var s = new PhysicsScene { AirDensity = 0 };
+                var legs = new SceneBody[4];
+                double x = U(0.12, 0.2), y = U(0.08, 0.15);
+                for (int i = 0; i < 4; i++)
+                    legs[i] = s.AddBody(SceneBody.Box("leg" + i, new Vec3(0.03, 0.03, 0.3), leg, new Vec3(i < 2 ? -x : x, i % 2 == 0 ? -y : y, 0.15), "wood"));
+                s.AddBody(SceneBody.Box("top", new Vec3(0.5, 0.4, 0.02), top, new Vec3(0, 0, 0.31), "wood"));
+                double wx = U(-0.08, 0.08), wy = U(-0.05, 0.05), weight = 0.6 * top;
+                s.AddBody(SceneBody.Box("weight", new Vec3(0.04, 0.04, 0.04), weight, new Vec3(wx, wy, 0.34), "steel"));
+                for (int i = 0; i < 2000; i++) s.Step(1e-3);
+                var touches = new List<ContactSample>();
+                double[] Bears()
+                {
+                    touches.Clear();
+                    s.CopyContacts(touches);
+                    return legs.Select(l => touches.Where(c => c.A == l && c.B == null).Sum(c => c.NormalForce) / 9.80665).ToArray();
+                }
+
+                // four square feet: like springs at their corners
+                double all = top + weight, xx = 4 * (x * x + 0.015 * 0.015), yy = 4 * (y * y + 0.015 * 0.015);
+                double Share(int i) => leg + all / 4 + weight * wx * (i < 2 ? -x : x) / xx + weight * wy * (i % 2 == 0 ? -y : y) / yy;
+                var first = Bears();
+                for (int k = 0; k < 10; k++)
+                {
+                    for (int i = 0; i < 50; i++) s.Step(1e-3);
+                    var now = Bears();
+                    for (int i = 0; i < 4; i++)
+                    {
+                        worst = Math.Max(worst, Math.Abs(now[i] - Share(i)) / all);
+                        wanders = Math.Max(wanders, Math.Abs(now[i] - first[i]) / all);
+                    }
+                }
+            }
+
+            _out.WriteLine($"legs of {leg} kg under {1.6 * top} kg: a leg's load at most {worst:P2} of the weight off, wanders by {wanders:E1} of it in half a second");
+            Assert.InRange(worst, 0, 0.004);
+            Assert.InRange(wanders, 0, 1e-6);
+        }
+
         private static SceneBody Ball(PhysicsScene s, double x, double y, double z, double mass, bool still)
         {
             var ball = SceneBody.Sphere("ball", 0.01, mass, new Vec3(x, y, z), "steel");
