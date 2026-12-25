@@ -23,12 +23,20 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private const double MostAhead = 4 * RoundsToStand;
 
+        /// <summary>
+        /// [pervane-defteri] How many times over the rounding between speeds and pushes may grow before the mixing starts afresh. Mixed alike they go on belonging to each other
+        /// but for rounding, and a mixture that goes so many changes on takes that so many times over: where the rounds did not settle (a propeller's
+        /// blade drawn on into the wall by its own friction) it grew sevenfold a round, and a frame of 125 g was given 3 mN·s that nothing had pushed it with.
+        /// </summary>
+        private const double MostDrift = 1e7;
+
         private sealed partial class JointChain
         {
             public double[] Mixed = Array.Empty<double>();   // by round: what it changed (the bodies' speeds, weighed), then its end: speeds, contacts' pushes, axes'
             public int MixCount, MixAt, MixWide;   // rounds kept, where the newest is, and how wide their ends are
             public double[] PushedWas = Array.Empty<double>();   // its contacts' pushes and its axes' as the round began
             public double MixLeft;   // the newest's change, squared
+            public double MixDrift;   // [pervane-defteri] how many times over what rounding left between speeds and pushes may have grown since the oldest kept
             public long RoundsDone, AxisRoundsDone, LoadsDone;   // over its rows, and over its axes in them; and how often what it stands on was worked out
         }
 
@@ -107,6 +115,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (ch.MixCount > 1 && !(left < 4 * had)) ch.MixCount = 1;   // (what held slides now, or the other way: they went another way before)
+            if (ch.MixCount == 1) ch.MixDrift = 1;
             int older = ch.MixCount - 1;
             if (older < 1) return false;
 
@@ -166,6 +175,15 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 double part = MostAhead * Math.Sqrt(went / ahead);
                 for (int j = 0; j < rank; j++) share[j] *= part;
+            }
+
+            double far = 0;
+            for (int j = 0; j < rank; j++) far += Math.Abs(share[j]);
+            ch.MixDrift = 1 + 2 * far * ch.MixDrift;
+            if (ch.MixDrift > MostDrift)
+            {
+                (ch.MixCount, ch.MixDrift) = (1, 1);
+                return false;
             }
 
             for (int i = 0; i < w; i++) speed[i] -= Back(i, end, share, of);
