@@ -206,7 +206,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 load /= _h;
                 bool bears = !builtIn && load > from && !_contacts[_unitStart[u]].Firm && !HeldTogether(_unitA[u], _unitB[u]) && !ButSqueezed(u, load);
                 double borne = 0;
-                for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) borne = Math.Max(borne, _contacts[q].Borne);
+                for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++)
+                    if (_contacts[q].Pn > 0 || !(load > 0)) borne = Math.Max(borne, _contacts[q].Borne);   // [eklem-yuku] (by the points that bear it)
                 if (!builtIn && (HangsHeavy(_unitA[u]) || HangsHeavy(_unitB[u]))) borne = bears ? 1 : Math.Max(0, borne - _h / HungFor);   // [dr-zincir-temas]
                 else borne = bears ? Math.Min(1, borne + _h * Math.Min(20, load / from)) : 0;   // (sooner the heavier it is)
                 for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) _contacts[q].Borne = borne;

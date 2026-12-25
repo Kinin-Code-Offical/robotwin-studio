@@ -553,7 +553,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (hi - lo > PatchFlatness) face = 0;
                 }
 
-                if (!c.Firm && !c.Gentle) c.Gentle = HeldTogether(ch, t, HeldBetween);   // [ic-ice]
+                if (!c.Firm && !c.Gentle && HeldTogether(ch, t, HeldBetween))   // [ic-ice]
+                {
+                    // [eklem-yuku] what it bears is what those joints pull, no load from outside: counted as a heavy one (Mechanics/PhysicsScene.HeavyLoads.cs) it was held
+                    // rigidly against them, and the two pushed each other harder every round, on milligrams to a million newtons
+                    c.Gentle = true;
+                    c.Borne = 0;
+                }
+
                 double way = face > 0 ? mean : s;
                 if (way > (useBias ? Touching : 0)) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
                 if (gives && way >= Touching - LinearSlop && s >= -LinearSlop - Touching && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)

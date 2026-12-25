@@ -125,6 +125,8 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     s.Step(1e-3);
                     touched |= s.PeakContactForce > 0;
+                    // [eklem-yuku] a corner the joints about it hold is pushed by those alone: held rigidly against them as a heavy load is, milligrams were pushed with 3 MN
+                    Assert.True(s.PeakContactForce < 1000, $"seed {seed}, step {i}: {s.PeakContactForce:G4} N");
                     double next = s.KineticEnergy();
                     Assert.True(next - now < 0.01 * began, $"seed {seed}, step {i}: {now * 1e3:G5} mJ became {next * 1e3:G5}");   // NaN too
                     worstE = Math.Max(worstE, (next - now) / began);
