@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             if (!_closed) return null;
             var weld = _mesh.WeldMap(0, out int points);
             var silent = new bool[n];
-            bool crossed = false;
+            bool crossed = _shared;   // [ortak-kenar] bodies that share an edge are one shell here, and may lie in each other
 
             // the faces an edge of another goes through, and those whose edge it is
             Parallel.For(0, n, () => new int[16], (t, _, room) =>

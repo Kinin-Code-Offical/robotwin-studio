@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Analysis.Geometry;
+using RobotTwin.CoreSim.Analysis.Studies;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -103,6 +105,98 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             var mesh = TetMesh.FromSolid(One(blocks), 0.0025, 1);
             _out.WriteLine($"{mesh.Elements.Count} elements, {mesh.Volume() * 1e9:F2} mm³ of {volume * 1e9:F2}");
             Assert.InRange(mesh.Volume() / volume, 0.99, 1.01);
+        }
+
+        /// <summary>[ortak-kenar] Two blocks of 20 mm that touch along one edge and nowhere else, with the corners of that edge the same points.</summary>
+        private static MeshModel Touching()
+        {
+            var all = new Block { Size = new Vec3(0.02, 0.02, 0.02), At = new Vec3(0.01, 0.01, 0) }.Mesh();
+            all.Append(new Block { Size = new Vec3(0.02, 0.02, 0.02), At = new Vec3(-0.01, -0.01, 0) }.Mesh());
+            return all;
+        }
+
+        [Fact]
+        public void BodiesThatTouchAlongAnEdgeHaveAnInside()
+        {
+            var pair = Touching();
+            var topology = pair.AnalyzeTopology();
+            Assert.Equal(1, topology.NonManifoldEdges);
+            Assert.False(topology.IsClosed);
+            Assert.True(topology.Encloses);
+
+            // its mass is its own, not that of the hull round it (half as much again)
+            var mass = MassProperties.FromMesh(pair, 1000);
+            Assert.Equal(MassPropertiesMethod.ExactSolid, mass.Method);
+            Assert.Equal(0.016, mass.Mass, 9);
+
+            var solid = new MeshSolid(pair, Vec3.Zero);
+            var r = new Random(4);
+            for (int i = 0; i < 20000; i++)
+            {
+                double reach = i % 2 == 0 ? 0.025 : 0.002;   // half of them close round the edge they share
+                var p = new Vec3((2 * r.NextDouble() - 1) * reach, (2 * r.NextDouble() - 1) * reach, (2 * r.NextDouble() - 1) * 0.012);
+                bool inside = Math.Abs(p.Z) < 0.01 && Math.Abs(p.X) < 0.02 && Math.Abs(p.Y) < 0.02 && p.X * p.Y > 0;
+                double d = solid.Distance(p);
+                if (Math.Abs(d) > 1e-9) Assert.True(d < 0 == inside, $"{p}: {(inside ? "inside" : "outside")}, its distance {d * 1000:F3} mm");
+            }
+
+            var mesh = TetMesh.FromSolid(solid, 0.005, 1);
+            _out.WriteLine($"{mesh.Elements.Count} elements, {mesh.Volume() * 1e9:F1} mm³ of 16000");
+            Assert.InRange(mesh.Volume() / 16e-6, 0.99, 1.01);
+        }
+
+        [Fact]
+        public void ASheetDrawnOnBothSidesAndABodyGivenTwiceHaveNone()
+        {
+            var sheet = new MeshModel();
+            foreach (var v in new[] { new Vec3(0, 0, 0), new Vec3(0.02, 0, 0), new Vec3(0.02, 0.02, 0), new Vec3(0, 0.02, 0) }) sheet.Vertices.Add(v);
+            sheet.AddTriangle(0, 1, 2);
+            sheet.AddTriangle(0, 2, 3);
+            sheet.AddTriangle(0, 2, 1);
+            sheet.AddTriangle(0, 3, 2);
+            Assert.False(sheet.AnalyzeTopology().Encloses);
+
+            var twice = MeshModel.CreateBox(new Vec3(0.02, 0.02, 0.02));
+            twice.Append(MeshModel.CreateBox(new Vec3(0.02, 0.02, 0.02)));
+            Assert.False(twice.AnalyzeTopology().Encloses);
+            // once is what is left of it when it is closed
+            var closed = ClosedPart.Of(PolyMesh.FromMeshModel(twice, 1000));
+            Assert.Equal(8000, closed!.Mesh.Volume(), 6);
+        }
+
+        [Fact]
+        public void APartIsClosedWhereItsBodiesShareAnEdgeAndWhereASliverIsLeftFlat()
+        {
+            // the pair with a triangle missing
+            var pair = Touching();
+            pair.Indices.RemoveRange(0, 3);
+            var closed = ClosedPart.Of(PolyMesh.FromMeshModel(pair, 1000));
+            Assert.Equal(16000, closed!.Mesh.Volume(), 6);
+            Assert.Equal(1, closed.Holes);
+            Assert.Single(closed.Added);
+
+            // a block with a flap of a tenth of a micron on its top edge: its corners fall together, and its two sides lie on each other
+            var block = MeshModel.CreateBox(new Vec3(0.02, 0.02, 0.02));
+            var (a, b, outer, upper) = (new Vec3(-0.01, 0.01, 0.01), new Vec3(0.01, 0.01, 0.01), new Vec3(0, 0.02, 0.01), new Vec3(0, 0.02, 0.0100001));
+            int First(Vec3 p) => block.Vertices.FindIndex(v => (v - p).Length < 1e-12);
+            int from = First(a), to = First(b), low = block.AddVertex(outer), high = block.AddVertex(upper);
+            block.AddTriangle(from, to, low);
+            block.AddTriangle(to, from, high);
+            block.AddTriangle(from, low, high);
+            block.AddTriangle(low, to, high);
+            var flat = ClosedPart.Of(PolyMesh.FromMeshModel(block, 1000));
+            Assert.Equal(8000, flat!.Mesh.Volume(), 1);
+            Assert.True(flat.Mesh.IsClosed);
+        }
+
+        [Fact]
+        public void AModelWithItsFacesTurnedInIsMeshedAsTheOneItIs()
+        {
+            var turned = new MeshSolid(new Block { Size = new Vec3(0.02, 0.02, 0.02), Hollow = true }.Mesh(), Vec3.Zero);
+            Assert.Equal(-0.01, turned.Distance(Vec3.Zero), 9);
+            Assert.Equal(0.01, turned.Distance(new Vec3(0.02, 0, 0)), 9);
+            var mesh = TetMesh.FromSolid(turned, 0.005, 1);
+            Assert.InRange(mesh.Volume() / 8e-6, 0.999, 1.001);
         }
 
         [Fact]

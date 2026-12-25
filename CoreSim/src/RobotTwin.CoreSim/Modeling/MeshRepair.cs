@@ -95,6 +95,47 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>
+        /// [ortak-kenar] Drops the faces that lie on each other back to back, both of them: where the corners of a sliver were made one its two sides are left
+        /// so, a fin with nothing in it, and one of them gone alone opens the body it stands on. Returns how many went.
+        /// </summary>
+        public static int RemoveFins(PolyMesh m)
+        {
+            var at = new Dictionary<string, List<int>>();
+            var gone = new HashSet<int>();
+            for (int f = 0; f < m.Faces.Count; f++)
+            {
+                string key = string.Join(",", m.Faces[f].OrderBy(i => i));
+                if (!at.TryGetValue(key, out var same)) at[key] = same = new List<int>();
+                int back = same.FindIndex(g => BackToBack(m.Faces[g], m.Faces[f]));
+                if (back < 0)
+                {
+                    same.Add(f);
+                    continue;
+                }
+
+                gone.Add(f);
+                gone.Add(same[back]);
+                same.RemoveAt(back);
+            }
+
+            if (gone.Count == 0) return 0;
+            var keep = m.Faces.Where((_, f) => !gone.Contains(f)).ToList();
+            m.Faces.Clear();
+            m.Faces.AddRange(keep);
+            return gone.Count;
+        }
+
+        /// <summary>The same corners, walked the other way.</summary>
+        private static bool BackToBack(int[] a, int[] b)
+        {
+            int n = a.Length, from = Array.IndexOf(b, a[0]);
+            if (b.Length != n || from < 0) return false;
+            for (int i = 0; i < n; i++)
+                if (b[(from - i + n) % n] != a[i]) return false;
+            return true;
+        }
+
+        /// <summary>
         /// Closes each hole (a loop of edges with a face on one side only) of at most <paramref name="maxEdges"/> edges: a
         /// triangle fan from its middle, wound against the faces around it so the fill faces the same way.
         /// </summary>

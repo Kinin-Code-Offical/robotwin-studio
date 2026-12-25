@@ -194,8 +194,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public int DegenerateTriangles { get; internal set; }
 
+        /// <summary>Edges with more faces walking them one way than the other: a gap, or a face turned the wrong way.</summary>
+        public int UnevenEdges { get; internal set; }
+
+        /// <summary>Triangles on the corners of an earlier one, counted where <see cref="NonManifoldEdges"/> are the only thing against the mesh.</summary>
+        public int RepeatedTriangles { get; internal set; }
+
         /// <summary>Watertight, two-manifold and consistently oriented.</summary>
         public bool IsClosed => Edges > 0 && BoundaryEdges == 0 && NonManifoldEdges == 0 && InconsistentEdges == 0;
+
+        /// <summary>
+        /// [ortak-kenar] The mesh has an inside: <see cref="IsClosed"/>, or closed but for edges that more than two faces share, as many one way as the
+        /// other (two boxes that touch along an edge). Its volume is as exact as a closed mesh's.
+        /// </summary>
+        public bool Encloses => Edges > 0 && UnevenEdges == 0 && RepeatedTriangles == 0;
 
         public override string ToString() =>
             $"kenar {Edges}, açık kenar {BoundaryEdges}, manifold olmayan {NonManifoldEdges}, yönü tutarsız {InconsistentEdges}, bozuk üçgen {DegenerateTriangles}";
@@ -577,9 +589,23 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int fwd = v & 0xFFFF, back = v >> 16;
                 int total = fwd + back;
+                if (fwd != back) topo.UnevenEdges++;
                 if (total == 1) topo.BoundaryEdges++;
                 else if (total > 2) topo.NonManifoldEdges++;
                 else if (fwd != 1) topo.InconsistentEdges++;
+            }
+
+            if (topo.NonManifoldEdges > 0 && topo.UnevenEdges == 0)
+            {
+                // a sheet given a face each side, or a body given twice, has as many faces one way as the other on every edge too
+                var seen = new HashSet<(int, int, int)>();
+                for (int t = 0; t < TriangleCount; t++)
+                {
+                    int a = remap[Indices[3 * t]], b = remap[Indices[3 * t + 1]], c = remap[Indices[3 * t + 2]];
+                    if (a == b || b == c || a == c) continue;
+                    int least = Math.Min(a, Math.Min(b, c)), most = Math.Max(a, Math.Max(b, c));
+                    if (!seen.Add((least, a + b + c - least - most, most))) topo.RepeatedTriangles++;
+                }
             }
 
             return topo;

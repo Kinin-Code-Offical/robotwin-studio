@@ -18,11 +18,15 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
         private readonly Aabb _bounds;
         private readonly Vec3[] _normals;
         private readonly double[] _areas;
-        private readonly bool _closed;
+        private readonly bool _closed, _shared;
         private List<(int Axis, double At, double Area)>? _flats;
 
         public MeshSolid(MeshModel mesh, Vec3 offset)
         {
+            var topology = mesh.AnalyzeTopology();
+            _closed = topology.Encloses;
+            _shared = _closed && topology.NonManifoldEdges > 0;
+            if (_closed && InsideOut(mesh)) mesh = Turned(mesh);
             _bvh = new MeshBvh(mesh);
             _mesh = mesh;
             _offset = offset;
@@ -37,8 +41,29 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 _normals[t] = _areas[t] > 0 ? n / (2 * _areas[t]) : Vec3.Zero;
             }
 
-            _closed = mesh.AnalyzeTopology().IsClosed;
             _silent = new Lazy<bool[]?>(FindSilent);
+        }
+
+        /// <summary>[ters-yuz] A closed model whose faces all look in, as some files have it: read as it came, all the room round it was the part and none of it was meshed.</summary>
+        private static bool InsideOut(MeshModel mesh)
+        {
+            double six = 0;
+            var from = mesh.Vertices[mesh.Indices[0]];
+            for (int t = 0; t < mesh.TriangleCount; t++)
+            {
+                var (a, b, c) = mesh.Triangle(t);
+                six += (a - from).Dot((b - from).Cross(c - from));
+            }
+
+            return six < 0;
+        }
+
+        private static MeshModel Turned(MeshModel mesh)
+        {
+            var turned = new MeshModel();
+            turned.Vertices.AddRange(mesh.Vertices);
+            for (int t = 0; t < mesh.TriangleCount; t++) turned.AddTriangle(mesh.Indices[3 * t], mesh.Indices[3 * t + 2], mesh.Indices[3 * t + 1]);
+            return turned;
         }
 
         public override Aabb Bounds => _bounds;

@@ -264,6 +264,9 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Watertight, two-manifold and consistently oriented.</summary>
         public bool IsClosed => Topology().IsClosed;
 
+        /// <summary>[ortak-kenar] It has an inside, whether or not more than two faces share an edge of it (<see cref="MeshTopology.Encloses"/>).</summary>
+        public bool Encloses => Topology().Encloses;
+
         // ------------------------------------------------------------------ cleanup
 
         /// <summary>Drops vertices no face uses; returns the number removed.</summary>

@@ -28,19 +28,28 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         /// <summary>The faces of <see cref="Mesh"/> that fill them: on none of the part's own.</summary>
         public List<int> Added { get; }
 
-        /// <summary>The part closed; null when it cannot be (an opening too large, a face three others share).</summary>
+        /// <summary>The part closed; null when it cannot be (an opening too large, a face three others share). [ortak-kenar] Bodies may touch along an edge.</summary>
         public static ClosedPart? Of(PolyMesh part)
         {
             if (part.IsClosed) return new ClosedPart(part, 0, new List<int>());
+            // a sheet's two sides lie back to back as a fin's do: a part drawn of such sheets is closed by one side of each
+            return Mended(part, fins: true) ?? Mended(part, fins: false);
+        }
+
+        private static ClosedPart? Mended(PolyMesh part, bool fins)
+        {
             var m = part.Clone();
             double tolerance = 1e-5 * Math.Max(1e-9, m.Bounds.Size.Length);
             m.Weld(tolerance);
             m.RemoveDegenerateFaces(tolerance * tolerance * 1e-3);
+            if (fins) MeshRepair.RemoveFins(m);
             MeshRepair.RemoveDuplicateFaces(m);
             m.FixTJunctions(tolerance);
+            if (m.Faces.Count == 0) return null;
             int own = m.Faces.Count, holes = MeshRepair.FillHoles(m);
-            MeshEdit.RecalculateNormals(m);
-            if (!m.IsClosed || !(m.Volume() > 0)) return null;
+            var topology = m.Topology();
+            if (topology.IsClosed || !topology.Encloses) MeshEdit.RecalculateNormals(m);   // (it walks from face to face, which four round an edge mislead)
+            if (!m.Encloses || !(m.Volume() > 0)) return null;
             var added = new List<int>();
             for (int f = own; f < m.Faces.Count; f++) added.Add(f);
             return new ClosedPart(m, holes, added);

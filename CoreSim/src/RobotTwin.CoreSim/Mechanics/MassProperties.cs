@@ -151,7 +151,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var notes = new List<string>();
             bool inverted = false;
 
-            if (topo.IsClosed)
+            if (topo.Encloses)
             {
                 var s = Integrals.Solid(mesh.Vertices, mesh.Indices, origin);
                 if (s.V < 0)
@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (s.V > 1e-12 * ext * ext * ext)
                 {
                     var r = FromSolid(s, density, mass, MassPropertiesMethod.ExactSolid);
-                    r.IsClosed = true;
+                    r.IsClosed = topo.IsClosed;
                     r.WindingInverted = inverted;
                     r.SurfaceArea = mesh.SurfaceArea();
                     if (topo.DegenerateTriangles > 0) notes.Add($"{topo.DegenerateTriangles} bozuk (alansız) üçgen yok sayıldı");

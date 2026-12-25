@@ -676,7 +676,7 @@ namespace RobotTwin.CoreSim.Analysis
         {
             if (o.Kind != WorldObjectKind.Model || part.Shape != "hull" || !(geometry.MeshOf(o) is { TriangleCount: > 0 } mesh)) return null;
             string? note = null;
-            if (!mesh.AnalyzeTopology().IsClosed)
+            if (!mesh.AnalyzeTopology().Encloses)
             {
                 if (!(ClosedPart.Of(PolyMesh.FromMeshModel(mesh, 1000)) is { } closed)) return $"{part.Name}: yüzeyi kapalı değil, gerilme dışbükey zarfında çözüldü.";
                 mesh = closed.Mesh.ToMeshModel(0.001);
