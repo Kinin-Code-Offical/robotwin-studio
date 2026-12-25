@@ -1,0 +1,60 @@
+using System;
+using System.Linq;
+using RobotTwin.CoreSim.Analysis.Cfd;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace RobotTwin.CoreSim.Tests
+{
+    /// <summary>
+    /// [cift-adim] A settled flow carries the same through every slice of its duct, what goes in through the open faces comes out of
+    /// them, and the run sees that it has settled. With few cells across and little viscosity the lattice flickers from one step to
+    /// the next beside a held pressure: read at one step alone, always the even one, such a flow never balanced and ran on to its last
+    /// allowed step. Beside an inlet an outlet lost a tenth to a quarter of the flow, the part that passes the corner between them.
+    /// </summary>
+    public class DuctSettleTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public DuctSettleTests(ITestOutputHelper output) => _out = output;
+
+        private static WorldCfd Duct(double speed, double cellMm, params string[] outlets)
+        {
+            var c = new WorldCfd { Min = new[] { 0.0, 0, 0 }, Max = new[] { 0.04, 0.01, 0.01 }, CellMm = cellMm };
+            c.Faces.Add(new WorldCfdFace { Face = "x_min", Kind = FlowFace.Velocity, VelocityMs = new[] { speed, 0, 0 } });
+            foreach (string f in outlets) c.Faces.Add(new WorldCfdFace { Face = f, Kind = FlowFace.Pressure });
+            return c;
+        }
+
+        [Theory]
+        [InlineData(0.05, 1.25)]   // eight cells across; Reynolds number 100
+        [InlineData(0.1, 1.25)]
+        [InlineData(0.05, 1.0)]
+        public void ASettledFlowIsTheSameThroughEverySlice(double speed, double cellMm)
+        {
+            var r = Duct(speed, cellMm, "x_max").Run();
+            double worst = r.SliceFlowX.Select(q => Math.Abs(q / r.Faces[0].FlowM3s - 1)).Max();
+            _out.WriteLine($"{speed} m/s, {cellMm} mm: {r.Steps} steps, in {r.Faces[0].FlowM3s:E4}, out {r.Faces[1].FlowM3s:E4}, the slices within {worst:P3}, drop {r.PressureDropPa:G5} Pa");
+            Assert.True(r.Converged);
+            Assert.True(r.Steps < 60000, $"{r.Steps} steps");   // 200 000, the most it may take, before
+            Assert.InRange(r.Faces[0].FlowM3s / (speed * 1e-4), 0.998, 1.002);
+            Assert.InRange(worst, 0, 2e-3);
+        }
+
+        [Theory]
+        [InlineData("y_max")]
+        [InlineData("z_min")]
+        [InlineData("y_min", "x_max")]
+        [InlineData("y_min", "y_max", "z_max")]
+        public void WhatGoesInComesOutBesideACorner(params string[] outlets)
+        {
+            var r = Duct(0.02, 1.25, outlets).Run();
+            double q = r.Faces[0].FlowM3s, sum = r.Faces.Where(f => double.IsFinite(f.FlowM3s)).Sum(f => f.FlowM3s);
+            _out.WriteLine(string.Join("+", outlets) + $": {r.Steps} steps, in {q:E4}, " + string.Join(", ", r.Faces.Where(f => outlets.Contains(f.Face)).Select(f => $"{f.Face} {f.FlowM3s:E4}")) + $", left over {sum / q:P3}");
+            Assert.True(r.Converged);
+            Assert.InRange(q / (0.02 * 1e-4), 0.998, 1.002);
+            Assert.InRange(sum / q, -2e-3, 2e-3);   // 0.1 … 0.25 before
+            Assert.All(r.Faces.Where(f => outlets.Contains(f.Face)), f => Assert.True(f.FlowM3s < 0, f.Face));
+        }
+    }
+}

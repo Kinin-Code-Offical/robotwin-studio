@@ -269,6 +269,34 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (unsteady && expect > 0) least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * longest / expect / dt));   // [cfd-sinir] developed: the flow through the box twice (not the viscous time across it, which a shedding wake never reaches)
             // a flow that keeps swinging (a wake at high Reynolds number) never settles step to step: it is taken as settled in the
             // mean when two windows of 25 checks in a row give the same mean flows, and the answer is the last window's mean
+            // whose the cells of the open faces' layers are: a velocity's before a pressure's where two meet, as the solver holds them
+            var owner = new sbyte[nx * ny * nz];
+            for (int i = 0; i < owner.Length; i++) owner[i] = -1;
+            var layer = new int[6][];
+            foreach (int f in Enumerable.Range(0, 6).Where(Open).OrderBy(f => given[f] == null))
+            {
+                var cells = new List<int>();
+                int at = f % 2 == 0 ? 0 : (f < 2 ? nx : f < 4 ? ny : nz) - 1;
+                for (int b = 0; b < (axis[f] == 2 ? ny : nz); b++)
+                for (int a = 0; a < (axis[f] == 0 ? ny : nx); a++)
+                {
+                    int i = axis[f] == 0 ? lbm.Index(at, a, b) : axis[f] == 1 ? lbm.Index(a, at, b) : lbm.Index(a, b, at);
+                    if (owner[i] >= 0) continue;
+                    owner[i] = (sbyte)f;
+                    cells.Add(i);
+                }
+
+                layer[f] = cells.ToArray();
+            }
+
+            // along the face's axis, as a flow through a slice is
+            double Through(int f) => (f % 2 == 0 ? 1 : -1) * lbm.Given(layer[f], owner, (sbyte)f);
+
+            // [cift-adim] every reading is the mean of two steps in a row: with little viscosity to a cell the lattice keeps a
+            // flicker that turns round at each step (1 − 1/τ near −1), strongest beside a held pressure. In a settled flow the mean
+            // of the two is the flow exactly; one step alone, always the even one, showed a flow that never balanced.
+            var before = new double[6];
+            var pressure = new double[6];
             const int window = 25;
             var winQ = new double[6];
             var winP = new double[6];
@@ -277,14 +305,23 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             bool inMean = false;
             while (steps < s.MaxSteps && !cancel.IsCancellationRequested)
             {
-                lbm.Step(chunk, cancel);
+                lbm.Step(chunk - 1, cancel);
+                for (int f = 0; f < 6; f++)
+                {
+                    if (!Open(f)) continue;
+                    before[f] = Through(f);
+                    pressure[f] = lbm.MeanPressure(axis[f], Inside(f)) / 2;
+                }
+
+                lbm.Step(1, cancel);
                 steps += chunk;
                 if ((steps / chunk) % 10 == 0) Finite(lbm);
                 double change = 0, size0 = 0, balance = 0;
                 for (int f = 0; f < 6; f++)
                 {
                     if (!Open(f)) continue;
-                    double q = lbm.FlowRate(axis[f], Inside(f));
+                    double q = (before[f] + Through(f)) / 2;
+                    pressure[f] += lbm.MeanPressure(axis[f], Inside(f)) / 2;
                     change = Math.Max(change, Math.Abs(q - last[f]));
                     size0 = Math.Max(size0, Math.Abs(q));
                     balance += f % 2 == 0 ? q : -q;   // what comes in less what goes out
@@ -311,7 +348,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     {
                         if (!Open(f)) continue;
                         winQ[f] += last[f];
-                        winP[f] += lbm.MeanPressure(axis[f], Inside(f));
+                        winP[f] += pressure[f];
                     }
 
                     if (++inWindow == window)
@@ -343,6 +380,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (unsteady && !cancel.IsCancellationRequested) Follow(s, lbm, result, origin, dx, dt, scaleP, Open, axis, Inside, ref steps, cancel);
             result.Steps = steps;
             if (!result.Converged && !unsteady) result.Notes.Add("Adımlar bittiğinde akış henüz oturmamıştı.");
+            for (int f = 0; f < 6 && (unsteady || steps == 0); f++)
+                if (Open(f)) (last[f], pressure[f]) = (Through(f), lbm.MeanPressure(axis[f], Inside(f)));
             if (inMean) result.Notes.Add($"Akış oturmuyor, dalgalanıyor: debiler ve basınçlar son {window * chunk} adımın ortalaması; dalgalanmayı izlemek için süre (seconds) verin.");
             for (int f = 0; f < 6; f++)
             {
@@ -353,16 +392,29 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     continue;
                 }
 
-                double q = (inMean ? last[f] : lbm.FlowRate(axis[f], Inside(f))) * flowScale;
+                double q = last[f] * flowScale;
                 result.Inflow[f] = f % 2 == 0 ? q : -q;
-                result.MeanPressure[f] = ((inMean ? winP[f] : lbm.MeanPressure(axis[f], Inside(f))) * 3 - 1) / 3 * scaleP;
+                result.MeanPressure[f] = ((inMean ? winP[f] : pressure[f]) * 3 - 1) / 3 * scaleP;
             }
 
-            result.SliceFlowX = Enumerable.Range(0, nx).Select(x => lbm.FlowRate(0, x) * flowScale).ToArray();
-            result.SlicePressureX = Enumerable.Range(0, nx).Select(x => (lbm.MeanPressure(0, x) * 3 - 1) / 3 * scaleP).ToArray();
+            // the field: this step's and the next one's mean
+            var flowX = Enumerable.Range(0, nx).Select(x => lbm.FlowRate(0, x)).ToArray();
+            var pressureX = Enumerable.Range(0, nx).Select(x => lbm.MeanPressure(0, x)).ToArray();
+            float[] ux = (float[])lbm.Ux.Clone(), uy = (float[])lbm.Uy.Clone(), uz = (float[])lbm.Uz.Clone();
+            lbm.Step(1);
+            result.SliceFlowX = Enumerable.Range(0, nx).Select(x => (flowX[x] + lbm.FlowRate(0, x)) / 2 * flowScale).ToArray();
+            result.SlicePressureX = Enumerable.Range(0, nx).Select(x => ((pressureX[x] + lbm.MeanPressure(0, x)) / 2 * 3 - 1) / 3 * scaleP).ToArray();
+            // an open face's own cells hold what the face is given (its velocity, up to the walls), not what crosses them
+            if (Open(0)) result.SliceFlowX[0] = result.Inflow[0];
+            if (Open(1)) result.SliceFlowX[nx - 1] = -result.Inflow[1];
             double umax = 0;
             for (int i = 0; i < lbm.Solid.Length; i++)
-                if (!lbm.Solid[i]) umax = Math.Max(umax, Math.Sqrt(lbm.Ux[i] * lbm.Ux[i] + lbm.Uy[i] * lbm.Uy[i] + lbm.Uz[i] * lbm.Uz[i]));
+            {
+                if (lbm.Solid[i]) continue;
+                double vx = (ux[i] + lbm.Ux[i]) / 2.0, vy = (uy[i] + lbm.Uy[i]) / 2.0, vz = (uz[i] + lbm.Uz[i]) / 2.0;
+                umax = Math.Max(umax, Math.Sqrt(vx * vx + vy * vy + vz * vz));
+            }
+
             result.MaxSpeed = umax * dx / dt;
             result.Reynolds = result.MaxSpeed * narrow / nu;
             if (unsteady && double.IsFinite(result.StrouhalLength)) result.Reynolds = result.StrouhalSpeed * result.StrouhalLength / nu;   // the body's

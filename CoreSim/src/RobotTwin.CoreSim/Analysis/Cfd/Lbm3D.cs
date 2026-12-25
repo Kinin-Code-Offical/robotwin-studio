@@ -184,6 +184,33 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             return q;
         }
 
+        /// <summary>
+        /// [cift-adim] The mass <paramref name="who"/>'s cells give the fluid cells round them in the step to come, less what those give
+        /// them (lattice units): what flows in through a face whose cells they are. Mass goes from cell to cell and none is lost, so in
+        /// a settled flow the faces' sum is nought, whichever way they meet; the flows through slices across the box are not, where a
+        /// corner lies between two open faces. (Run without the GPU only: it reads the populations.)
+        /// </summary>
+        public double Given(int[] cells, sbyte[] owner, sbyte who)
+        {
+            int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
+            double sum = 0;
+            foreach (int i in cells)
+            {
+                if (owner[i] != who || Solid[i]) continue;
+                int x = i % nx, y = i / nx % ny, z = i / (nx * ny);
+                for (int q = 1; q < 19; q++)
+                {
+                    int tx = x + Cx[q], ty = y + Cy[q], tz = z + Cz[q];
+                    if (PeriodicZ) tz = (tz + nz) % nz;
+                    if (tx < 0 || ty < 0 || tz < 0 || tx >= nx || ty >= ny || tz >= nz) continue;
+                    int j = (tz * ny + ty) * nx + tx;
+                    if (owner[j] != who && !Solid[j]) sum += _f[q * n + i] - _f[Opp[q] * n + j];
+                }
+            }
+
+            return sum;
+        }
+
         /// <summary>[cfd-sinir] The mean pressure over a slice across an axis (c_s²·ρ, lattice units).</summary>
         public double MeanPressure(int axis, int index)
         {
