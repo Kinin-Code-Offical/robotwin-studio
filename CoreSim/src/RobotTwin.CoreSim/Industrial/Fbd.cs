@@ -110,15 +110,35 @@ namespace RobotTwin.CoreSim.Industrial
         public static FbdProgram Load(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return new FbdProgram();
+            FbdProgram read;
             try
             {
-                return JsonSerializer.Deserialize<FbdProgram>(text, Json) ?? new FbdProgram();
+                read = JsonSerializer.Deserialize<FbdProgram>(text, Json) ?? new FbdProgram();
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                return new FbdProgram();
+                return new FbdProgram { _unreadable = DrawnPlaces.Unreadable("blok diyagramı", "block diagram", ex) };
             }
+
+            read.Declarations ??= "";   // what a file from elsewhere may leave out
+            (read.Networks ??= new List<FbdNetwork>()).RemoveAll(n => n == null);
+            foreach (var net in read.Networks)
+            {
+                net.Comment ??= "";
+                (net.Blocks ??= new List<FbdBlock>()).RemoveAll(b => b == null);
+                (net.Links ??= new List<FbdLink>()).RemoveAll(l => l == null);
+                foreach (var b in net.Blocks) (b.Id, b.Kind, b.Name, b.Value) = (b.Id ?? "", b.Kind ?? "", b.Name ?? "", b.Value ?? "");
+                foreach (var l in net.Links) (l.From, l.Output, l.To, l.Input) = (l.From ?? "", l.Output ?? "", l.To ?? "", l.Input ?? "");
+            }
+
+            return read;
         }
+
+        private Told? _unreadable;
+
+        /// <summary>[cizim-okunmadi] Why the file it came from could not be read; null when it was read, or once something is drawn in its place.</summary>
+        [JsonIgnore]
+        public Told? Unreadable => Networks.Count == 0 && Declarations.Length == 0 ? _unreadable : null;
 
         private static readonly (string, FbdType, string?)[] Two = { ("IN1", FbdType.Bool, null), ("IN2", FbdType.Bool, null) };
         private static readonly (string, FbdType, string?)[] TwoNum = { ("IN1", FbdType.Num, null), ("IN2", FbdType.Num, null) };
@@ -392,6 +412,12 @@ namespace RobotTwin.CoreSim.Industrial
                 body.Append("(* ağ ").Append(line.ToString(CultureInfo.InvariantCulture));
                 if (net.Comment.Length > 0) body.Append(": ").Append(net.Comment.Replace("*)", "* )"));
                 body.AppendLine(" *)");
+                if (net.Blocks.GroupBy(b => b.Id).FirstOrDefault(g => g.Count() > 1) is { } twice)
+                {
+                    found.Add(StError.Drawn(line, $"{line}. ağda '{twice.Key}' kimlikli {twice.Count()} blok var.", $"Network {line} has {twice.Count()} blocks of the id '{twice.Key}'."));
+                    continue;
+                }
+
                 var order = Order(net);
                 if (order == null)
                 {
@@ -418,7 +444,16 @@ namespace RobotTwin.CoreSim.Industrial
                     string? In(string key)
                     {
                         var l = into[(b.Id, key)].FirstOrDefault();
-                        if (l != null) return expr.TryGetValue((l.From, l.Output), out var e) ? e : null;
+                        if (l != null && expr.TryGetValue((l.From, l.Output), out var e)) return e;
+                        if (l != null)
+                        {
+                            // [cizim-okunmadi] a link from nowhere left the block out, and nothing said so
+                            if (net.Block(l.From) is not { } from || (KindOf(from.Kind) is { } of && !of.Outputs.Any(o => o.Key == l.Output)))
+                                found.Add(StError.Drawn(line, $"{line}. ağ, '{b.Id}' ({k.Key}): {key} girişinin geldiği '{l.From}.{l.Output}' çıkışı yok.",
+                                    $"Network {line}, '{b.Id}' ({k.Key}): there is no output '{l.From}.{l.Output}' for the input {key}."));
+                            return null;
+                        }
+
                         var spec = k.Inputs.First(i => i.Key == key);
                         if (spec.Default == "VALUE")
                         {
@@ -614,6 +649,12 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>Compiles the diagram: the program, or null with the errors (by network, or the Structured Text's).</summary>
         public StProgram? Compile(out List<StError> errors)
         {
+            if (Unreadable is { } why)
+            {
+                errors = new List<StError> { StError.Drawn(0, why.Turkish, why.English) };
+                return null;
+            }
+
             string st = Text(out var links, out var places, out var problems);
             if (problems.Count > 0)
             {

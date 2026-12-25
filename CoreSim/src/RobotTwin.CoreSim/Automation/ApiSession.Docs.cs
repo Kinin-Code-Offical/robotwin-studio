@@ -206,12 +206,14 @@ namespace RobotTwin.CoreSim.Automation
                     if (kind == "ladder")
                     {
                         var program = LdProgram.Load(text ?? string.Empty);
+                        if (program.Unreadable is { } why) throw new ApiException(ApiException.Unsupported, plc.Name + ": " + why.English, "no_program", "object");
                         plot = PlcPlot.Ladder(program);
                         extra["rungs"] = program.Rungs.Count;
                     }
                     else
                     {
                         var program = FbdProgram.Load(text ?? string.Empty);
+                        if (program.Unreadable is { } why) throw new ApiException(ApiException.Unsupported, plc.Name + ": " + why.English, "no_program", "object");
                         int? network = J.Int(p, "network");
                         if (network is int n && (n < 0 || n >= program.Networks.Count)) throw ApiException.BadParam("network", "0 … " + (program.Networks.Count - 1));
                         plot = PlcPlot.Fbd(program, network);

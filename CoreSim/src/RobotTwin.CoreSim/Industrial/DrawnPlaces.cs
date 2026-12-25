@@ -35,6 +35,13 @@ namespace RobotTwin.CoreSim.Industrial
             return k < 0 ? ((int, string, string)?)null : (_starts[k].Number, _starts[k].Turkish, _starts[k].English);
         }
 
+        /// <summary>[cizim-okunmadi] A drawn program's file that is not one: it ran as an empty program, and nothing said so.</summary>
+        internal static Told Unreadable(string turkish, string english, System.Text.Json.JsonException ex)
+        {
+            string at = (ex.Path is { Length: > 1 } path ? path : "$") + (ex.LineNumber is { } line ? ", " + (line + 1) + ":" + ((ex.BytePositionInLine ?? 0) + 1) : string.Empty);
+            return new Told($"{turkish} okunamadı ({at})", $"the {english} could not be read ({at})");
+        }
+
         /// <summary>The compiler's errors, each where it is drawn.</summary>
         public List<StError> Named(IEnumerable<StError> errors) => errors.Select(e => Of(e.Line) is { } at
             ? StError.Drawn(at.Number, $"{at.Turkish}: {e.Message}", $"{at.English}: {e.English}")

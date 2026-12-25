@@ -119,15 +119,46 @@ namespace RobotTwin.CoreSim.Industrial
         public static LdProgram Load(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return new LdProgram();
+            LdProgram read;
             try
             {
-                return JsonSerializer.Deserialize<LdProgram>(text, Json) ?? new LdProgram();
+                read = JsonSerializer.Deserialize<LdProgram>(text, Json) ?? new LdProgram();
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                return new LdProgram();
+                return new LdProgram { _unreadable = DrawnPlaces.Unreadable("merdiven", "ladder", ex) };
             }
+
+            // what a file from elsewhere may leave out, or say of a place no rung has
+            read.Declarations ??= string.Empty;
+            (read.Rungs ??= new List<LdRung>()).RemoveAll(r => r == null);
+            foreach (var rung in read.Rungs)
+            {
+                rung.Comment ??= string.Empty;
+                (rung.Cells ??= new List<LdCell>()).RemoveAll(c => c == null);
+                foreach (var c in rung.Cells)
+                {
+                    (c.Operand, c.Param, c.Reset) = (c.Operand ?? string.Empty, c.Param ?? string.Empty, c.Reset ?? string.Empty);
+                    if (c.Row < 0 || c.Row >= Most || c.Col < 0 || c.Col >= Most || !Enum.IsDefined(typeof(LdKind), c.Kind))
+                        return new LdProgram
+                        {
+                            _unreadable = new Told($"merdiven okunamadı: {read.Rungs.IndexOf(rung) + 1}. basamakta {c.Row}. satır {c.Col}. sütunda bir hücre olamaz",
+                                $"the ladder could not be read: rung {read.Rungs.IndexOf(rung) + 1} cannot have a cell at row {c.Row}, column {c.Col}")
+                        };
+                }
+            }
+
+            return read;
         }
+
+        /// <summary>The most rows or columns a rung may have.</summary>
+        public const int Most = 200;
+
+        private Told? _unreadable;
+
+        /// <summary>[cizim-okunmadi] Why the file it came from could not be read; null when it was read, or once something is drawn in its place.</summary>
+        [JsonIgnore]
+        public Told? Unreadable => Rungs.Count == 0 && Declarations.Length == 0 ? _unreadable : null;
 
         internal static bool IsCoil(LdKind k) => k is LdKind.Coil or LdKind.CoilNot or LdKind.Set or LdKind.Reset;
 
@@ -357,6 +388,12 @@ namespace RobotTwin.CoreSim.Industrial
         /// <summary>Compiles the ladder: the program, or null with the errors (by rung, or the Structured Text's).</summary>
         public StProgram? Compile(out List<StError> errors)
         {
+            if (Unreadable is { } why)
+            {
+                errors = new List<StError> { StError.Drawn(0, why.Turkish, why.English) };
+                return null;
+            }
+
             string st = Text(out var places, out var problems);
             if (problems.Count > 0)
             {

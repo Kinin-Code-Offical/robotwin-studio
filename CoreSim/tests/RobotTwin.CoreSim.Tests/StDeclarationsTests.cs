@@ -31,7 +31,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void EditsAddsAndRemovalsGoBackIntoTheBlocks()
         {
-            const string text = "(* başlık *)\nVAR\n    A, B : BOOL; (* iki ad: tablo tutamaz *)\n    Hiz AT %MW1 : INT := 10; (* ayar *)\n    Lamba AT %QX0.0 : BOOL;\nEND_VAR\nVAR\n    Eski : INT;\nEND_VAR\n\nLamba := A AND B;\n";
+            const string text = "(* başlık *)\nVAR\n    A, B : BOOL; (* iki ad: tablo tutamaz *)\n    Hiz AT %MW1 : INT := 10; (* ayar *)\n    Lamba AT %QX0.0 : BOOL;\nEND_VAR\nVAR\n    Eski : REAL;\nEND_VAR\n\nLamba := A AND B;\n";
             var rows = StDeclarations.Read(text);
             Assert.Equal(new[] { "Hiz", "Lamba", "Eski" }, rows.Select(r => r.Name));
             Assert.Equal("ayar", rows[0].Comment);
