@@ -10,6 +10,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// the scene's own (<see cref="PhysicsScene.MaxSubstep"/>).
         /// </summary>
         public double SubstepLimit { get; set; } = double.PositiveInfinity;
+
+        internal int LastRate;   // [hiz-degisimi] how many substeps it took in each of the scene's when it last went at its own rate (0: it slept)
     }
 
     /// <summary>
@@ -149,6 +151,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_rateOf.Length < count) _rateOf = new int[Math.Max(count, 2 * _rateOf.Length)];
             int fineCount = 0, most = 1;
+            bool regroup = _warmByRate.Count != rates.Count;
             _groups.Clear();
             for (int i = 0; i < count; i++)
             {
@@ -156,7 +159,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_rateOf[i] > 0) _groups[_rateOf[i]] = (_groups.TryGetValue(_rateOf[i], out var c) ? c : 0) + 1;
                 if (_rateOf[i] > 1) fineCount++;
                 most = Math.Max(most, _rateOf[i]);
+                regroup |= _rateOf[i] > 0 && _rateOf[i] != Bodies[i].LastRate;
+                Bodies[i].LastRate = _rateOf[i];
             }
+
+            if (regroup) ShareWarm(rates);
 
             // one pass a rate, slowest first, each with the others held still and its own warm start
             if (_asleepSaved.Length < _asleep.Length) _asleepSaved = new bool[_asleep.Length];
@@ -165,8 +172,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int substeps = 0;
             foreach (int m in rates)
             {
-                if (!_warmByRate.TryGetValue(m, out var pair))
-                    _warmByRate[m] = pair = (new Dictionary<long, WarmImpulse>(_warm), new Dictionary<long, WarmImpulse>());
+                var pair = _warmByRate[m];
                 for (int i = 0; i < count; i++) _asleep[i] = _asleepSaved[i] || (!Bodies[i].IsStatic && _rateOf[i] != m);
                 var (sceneWarm, sceneNext) = (_warm, _warmNext);
                 (_warm, _warmNext) = pair;
@@ -178,14 +184,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 (_warm, _warmNext) = (sceneWarm, sceneNext);
             }
 
-            // rates no island needs any more give their warm starts back
-            foreach (int m in new List<int>(_warmByRate.Keys))
-                if (!rates.Contains(m))
-                {
-                    foreach (var kv in _warmByRate[m].Cur) _warm[kv.Key] = kv.Value;
-                    _warmByRate.Remove(m);
-                }
-
             Array.Copy(_asleepSaved, _asleep, _asleep.Length);
             Time = start + dt;
             MultiRateFactor = most;
@@ -194,12 +192,36 @@ namespace RobotTwin.CoreSim.Mechanics
             return true;
         }
 
+        /// <summary>
+        /// [hiz-degisimi] An island goes on from what its contacts pushed last, at whatever rate that was. One that came to a rate no other had was given the scene's, kept since all had
+        /// gone at one: a string of milligram parts was pushed anew with 44 N·s that had long died away, and came to no number.
+        /// </summary>
+        private void ShareWarm(SortedSet<int> rates)
+        {
+            GatherWarm();
+            foreach (int m in new List<int>(_warmByRate.Keys))
+                if (!rates.Contains(m)) _warmByRate.Remove(m);
+            foreach (int m in rates)
+            {
+                if (!_warmByRate.TryGetValue(m, out var pair)) _warmByRate[m] = pair = (new Dictionary<long, WarmImpulse>(), new Dictionary<long, WarmImpulse>());
+                pair.Cur.Clear();
+                foreach (var kv in _warm) pair.Cur[kv.Key] = kv.Value;
+            }
+        }
+
+        /// <summary>What each rate's last substep ended with is the scene's, and nothing older.</summary>
+        private void GatherWarm()
+        {
+            if (_warmByRate.Count == 0) return;
+            _warm.Clear();
+            foreach (var pair in _warmByRate.Values)
+                foreach (var kv in pair.Cur) _warm[kv.Key] = kv.Value;
+        }
+
         /// <summary>Back to one rate: the rates' warm starts are the scene's again.</summary>
         private bool MergeWarm()
         {
-            if (_warmByRate.Count == 0) return false;
-            foreach (var pair in _warmByRate.Values)
-                foreach (var kv in pair.Cur) _warm[kv.Key] = kv.Value;
+            GatherWarm();
             _warmByRate.Clear();
             return false;
         }

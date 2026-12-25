@@ -75,5 +75,47 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 0.005, "the bodies end within 5 mm of where one rate leaves them");
             Assert.True(multi.Seconds < one.Seconds, "it is faster");
         }
+
+        /// <summary>
+        /// [hiz-degisimi] A pile pressed while the scene went at one rate, then let go and at rest beside a finer body, comes to a rate no other body has: it goes on from what its parts
+        /// press each other with now. It was given what they had pressed with under the load, and stirred at 0.06 mm/s.
+        /// </summary>
+        [Theory]
+        [InlineData(2)]
+        [InlineData(4)]
+        public void APileAtRestLiesStillAsItsRateChanges(int parts)
+        {
+            var s = new PhysicsScene { AirDensity = 0, MultiRate = true };
+            var random = new Random(3);
+            var pile = new List<SceneBody>();
+            for (int i = 0; i < parts; i++)
+                pile.Add(s.AddBody(SceneBody.Box($"part{i}", new Vec3(0.02, 0.02, 0.02), 0.01 + 0.02 * random.NextDouble(),
+                    new Vec3((random.NextDouble() - 0.5) * 0.004, (random.NextDouble() - 0.5) * 0.004, 0.01 + 0.02 * i), "steel")));
+            var finer = s.AddBody(SceneBody.Box("finer", new Vec3(0.02, 0.02, 0.02), 0.003, new Vec3(5, 0, 0.01), "steel"));
+            void Go(int steps, double press)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    pile[parts - 1].Force = new Vec3(0, 0, -press);
+                    s.Step(1e-3);
+                }
+            }
+
+            Go(200, 100);
+            finer.SubstepLimit = 1e-4;
+            Go(100, 100);
+            Go(200, 0);
+            Assert.True(s.MultiRateFactor > 1, "the two go at rates of their own");
+            foreach (var part in pile) part.SubstepLimit = 2.5e-4;
+            double fastest = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                Go(1, 0);
+                foreach (var part in pile) fastest = Math.Max(fastest, part.Velocity.Length);
+            }
+
+            _out.WriteLine($"{parts} parts: {fastest * 1e3:G3} mm/s at most after the change");
+            Assert.InRange(fastest, 0, 1e-7);
+        }
     }
 }
