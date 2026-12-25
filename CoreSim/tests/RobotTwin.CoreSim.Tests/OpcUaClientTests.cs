@@ -22,13 +22,14 @@ namespace RobotTwin.CoreSim.Tests
         {
             var w = Stopwatch.StartNew();
             // 30 s: the full suite runs the physics tests beside it and a loaded machine answers late; it returns as soon as it is done
-            while (!done() && w.Elapsed.TotalSeconds < 30)
+            bool ok;
+            while (!(ok = done()) && w.Elapsed.TotalSeconds < 30)
             {
                 Assert.True(p.Scan(10), p.Fault);
                 System.Threading.Thread.Sleep(1);
             }
 
-            Assert.True(done(), "the request did not finish");
+            Assert.True(ok, "the request did not finish");
         }
 
         [Fact]

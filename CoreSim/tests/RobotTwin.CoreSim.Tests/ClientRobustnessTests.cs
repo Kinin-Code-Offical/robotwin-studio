@@ -82,8 +82,9 @@ namespace RobotTwin.CoreSim.Tests
         private static void Until(Func<bool> done, string what, Func<string>? now = null)
         {
             var w = Stopwatch.StartNew();
-            while (!done() && w.Elapsed.TotalSeconds < 30) Thread.Sleep(2);
-            Assert.True(done(), what + (now == null ? string.Empty : "; now: " + now()));
+            bool ok;   // asked once more after it held, a connection was made a second time, and a state that comes and goes was gone
+            while (!(ok = done()) && w.Elapsed.TotalSeconds < 30) Thread.Sleep(2);
+            Assert.True(ok, what + (now == null ? string.Empty : "; now: " + now()));
         }
 
         // ================================================================ Modbus
