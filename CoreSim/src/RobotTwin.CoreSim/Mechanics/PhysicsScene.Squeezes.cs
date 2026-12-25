@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <para>
     /// What all that touches a part gives it together is what it really is under: at rest its weight and whatever else presses or pulls it, and in a blow what stops it. Added
     /// up over the parts that lie on one another it is the most there is to be borne between them, and a wedge or a lever makes some times that of it. The two sides of a
-    /// squeeze take each other away in it.
+    /// squeeze take each other away in it. What a joint or a rope gives a part is in it as well: at rest its contacts give it just that back.
     /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
@@ -20,7 +20,6 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool _heapsFound;
         private int[] _heap = Array.Empty<int>();              // by body: one of those it lies on or under, or itself
-        private bool[] _heapTied = Array.Empty<bool>();        // by heap: a joint or a rope is at it, which gives it loads too
         private double[] _heapGiven = Array.Empty<double>();   // and what its parts are given, each by all that touches it, added up (N)
         private Vec3[] _givenPush = Array.Empty<Vec3>(), _givenTurn = Array.Empty<Vec3>();   // by body
         private double[] _givenReach = Array.Empty<double>();
@@ -30,7 +29,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (!_heapsFound) FindHeaps();
             int h = HeapOf(Moves(_unitA[u]) ? _unitA[u] : _unitB[u]);
-            return !_heapTied[h] && (MostLeverage * _heapGiven[h] < load || AgainstBuiltIn(u, load));
+            return MostLeverage * _heapGiven[h] < load || AgainstBuiltIn(u, load);
         }
 
         /// <summary>
@@ -73,13 +72,13 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_heap.Length < count)
             {
                 int n = 2 * count;
-                (_heap, _heapTied, _heapGiven) = (new int[n], new bool[n], new double[n]);
+                (_heap, _heapGiven) = (new int[n], new double[n]);
                 (_givenPush, _givenTurn, _givenReach) = (new Vec3[n], new Vec3[n], new double[n]);
             }
 
             for (int i = 0; i < count; i++)
             {
-                (_heap[i], _heapTied[i], _heapGiven[i], _givenReach[i]) = (i, false, 0, 0);
+                (_heap[i], _heapGiven[i], _givenReach[i]) = (i, 0, 0);
                 _givenPush[i] = _givenTurn[i] = Vec3.Zero;
             }
 
@@ -99,17 +98,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!Moves(i)) continue;
                 int h = HeapOf(i);
-                if (_hung[i]) _heapTied[h] = true;
                 double reach = Math.Sqrt(_givenReach[i]);
                 _heapGiven[h] += (_givenPush[i].Length + (reach > 1e-9 ? _givenTurn[i].Length / reach : 0)) / _h;
-            }
-
-            foreach (var t in Tethers)
-            {
-                if (!t.Enabled) continue;
-                Tie(t.A);
-                Tie(t.B);
-                foreach (var w in t.Wraps) Tie(w.Body);
             }
 
             void Give(int body, Vec3 push, Vec3 turn, Vec3 arm)
@@ -117,12 +107,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 _givenPush[body] += push;
                 _givenTurn[body] += turn;
                 _givenReach[body] = Math.Max(_givenReach[body], arm.LengthSquared);
-            }
-
-            void Tie(SceneBody? body)
-            {
-                int s = TetherSlot(body);
-                if (s >= 0 && SolverIndex(s) is var x && Moves(x)) _heapTied[HeapOf(x)] = true;
             }
         }
     }

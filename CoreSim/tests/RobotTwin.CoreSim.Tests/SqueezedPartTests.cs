@@ -92,6 +92,45 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [eklemli-sikisma] And so with a small ball on it, on a hinge or a rope that asks nothing of it: on a joint, a part's squeeze was a load all the same, and grew by some
+        /// kN a second. (One of 3000 random pairs stood between a ramp and a wall under 280 times its weight, and more each second.)
+        /// </summary>
+        [Theory]
+        [InlineData("hinge")]
+        [InlineData("rope")]
+        public void WhatHangsOnAJammedPartMakesNoLoadOfItsSqueeze(string by)
+        {
+            var worst = new List<(double Times, int Seed)>();
+            double fastest = 0;
+            foreach (int seed in Enumerable.Range(0, 20).Concat(new[] { 180, 435, 498, 529, 595 }))
+            {
+                var (s, part) = Jam(seed);
+                var ball = s.AddBody(SceneBody.Sphere("ball", 0.003, 0.001, new Vec3(-0.045, 0, 0.003), "steel"));
+                if (by == "hinge") s.AddJoint(JointKind.Hinge, ball, part, ball.Position, Vec3.UnitY).CollideConnected = false;
+                else s.Tethers.Add(new SceneTether(part, Vec3.Zero, ball, Vec3.Zero) { Length = 0.1, Stiffness = 1000 });
+                var touches = new List<ContactSample>();
+                double times = 0;
+                for (int i = 0; i < 2000; i++)
+                {
+                    s.Step(1e-3);
+                    if (i < 1500) continue;
+                    touches.Clear();
+                    s.CopyContacts(touches);
+                    foreach (var c in touches)
+                        if (c.Penetration > 2e-6 && (c.A == part || c.B == part)) times = Math.Max(times, c.NormalForce / (Spring(s, part.Mass) * c.Penetration));
+                    fastest = Math.Max(fastest, part.Velocity.Length);
+                }
+
+                worst.Add((times, seed));
+            }
+
+            foreach (var w in worst.OrderByDescending(w => w.Times).Take(4)) _out.WriteLine($"{by}: {w.Times:G4} times its spring's push: {w.Seed}");
+            _out.WriteLine($"{by}: {fastest:E1} m/s at most");
+            Assert.True(worst.Max(w => w.Times) < 1.05, "pushed by more than its overlap gives");
+            Assert.True(fastest < 1e-3, "one does not stand still");
+        }
+
+        /// <summary>
         /// And with 300 N on it from above, which its contacts are to bear without giving: what comes on top is some times that load, as a wedge makes it, and does not grow.
         /// 435 was held by 257 MN; 837 by 86 kN where the way out alone was asked for, whatever its friction held.
         /// </summary>
