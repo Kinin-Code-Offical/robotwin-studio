@@ -86,6 +86,14 @@ namespace RobotTwin.CoreSim.Modeling
             return why;
         }
 
+        /// <summary>[cubuk-yeri] A measure of a feature being made: what waits behind the rollback bar was placed on the part without it, and does not go along with its first size.</summary>
+        internal static Told? SetMade(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
+        {
+            var why = SetMeasure(doc, o, f, key, value);
+            o.Invalidate();
+            return why;
+        }
+
         private static Told? SetMeasure(ModelDocument doc, ModelObject o, ModelFeature f, string key, double value)
         {
             if (!double.IsFinite(value)) return new Told("sayı değil", "not a number");

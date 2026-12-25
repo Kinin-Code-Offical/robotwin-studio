@@ -594,6 +594,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             Primitive = null;
             Features = null;   // [history] the mesh is the whole part now
+            RollbackAt = null;   // [cubuk-yeri] (kept, it hid the second feature put on the mesh)
             Mesh = MeshData.From(mesh);
             _cache = mesh.Clone();
             _cacheKey = "mesh";

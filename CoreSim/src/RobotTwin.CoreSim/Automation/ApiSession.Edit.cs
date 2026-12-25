@@ -344,6 +344,7 @@ namespace RobotTwin.CoreSim.Automation
                     var mesh = ModelOps.ToMeshModel(part, parts, part.Title);
                     if (mesh.TriangleCount == 0) throw ApiException.BadParam("objects", "the part has no shape to put into the world");
                     var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op, doc: doc) ?? "PLA");
+                    AsDesigned(o, part, parts, op);
                     Common(doc, o, op);
                     PlaceByOrigin(doc, o, mesh, op);
                     return o.Id;
@@ -1002,6 +1003,24 @@ namespace RobotTwin.CoreSim.Automation
         private static string? VectorText(string key, JsonNode? value) =>
             BodyParameters.IsVector(key) && value is JsonArray { Count: 3 } a && a.All(x => x is JsonValue v && v.TryGetValue(out double n) && double.IsFinite(n))
                 ? string.Join(",", a.Select(x => ((double)x!).ToString("R", CultureInfo.InvariantCulture))) : null;
+
+        /// <summary>
+        /// [parca-gorunus] What a part was designed of comes into the world with it, as when the Part page sends it: its biggest
+        /// piece's material and infill, a colour it was painted, and what all of them weigh when they are not of one kind. It came as solid PLA.
+        /// </summary>
+        private static void AsDesigned(WorldObject o, ModelDocument part, List<ModelObject> parts, JsonObject op)
+        {
+            var solid = parts.Where(x => !x.IsReference).ToList();
+            if (solid.Count == 0) return;
+            var main = solid.OrderByDescending(x => ModelMeasure.Of(part, x).VolumeMm3).First();
+            var of = ModelMaterials.Get(main.Material);
+            if (!string.Equals(main.Color, of.Color, StringComparison.OrdinalIgnoreCase) && !string.Equals(main.Color, new ModelObject().Color, StringComparison.OrdinalIgnoreCase)) o.Color = main.Color;
+            if (J.Has(op, "material")) return;   // given another: all of it is of that, solid unless the edit says otherwise
+            o.Material = of.Name;
+            o.Infill = of.Printed ? Math.Max(0.01, Math.Min(1, main.Infill)) : 1;
+            if (!J.Has(op, "infill") && solid.Any(x => ModelMaterials.Get(x.Material) != of || (of.Printed && Math.Abs(x.Infill - main.Infill) > 1e-9)))
+                o.MassKg = Math.Round(ModelMeasure.Total(part, solid).MassG / 1000, 9);
+        }
 
         /// <summary>What add_part, add_body and set share: the name, fixed or free, the mass, the material and the parameters.</summary>
         private void Common(WorldDocument doc, WorldObject o, JsonObject op)

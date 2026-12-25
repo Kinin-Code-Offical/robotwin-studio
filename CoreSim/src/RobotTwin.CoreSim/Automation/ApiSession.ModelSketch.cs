@@ -170,10 +170,10 @@ namespace RobotTwin.CoreSim.Automation
                 var world = new Affine(across.X, up.X, z.X, across.Y, up.Y, z.Y, across.Z, up.Z, z.Z, at.X, at.Y, at.Z);
                 feature.Placement = doc.WorldMatrix(part).Inverse() * world;
                 feature.Name = J.Str(p, "name") ?? (make == "cut" ? "Eskiz cebi" : "Eskiz çıkıntısı");
-                (part.Features ??= new List<ModelFeature>()).Add(feature);
+                ModelFeatures.Put(part, feature);
                 ModelFeatures.IdOf(part, feature);
                 if (formulas != null) feature.Expressions = formulas;
-                if (J.Has(p, "depth")) SetFeature(doc, part, feature, "depth", J.Get(p, "depth")!, "depth");
+                if (J.Has(p, "depth")) SetFeature(doc, part, feature, "depth", J.Get(p, "depth")!, "depth", made: true);
                 else if (make == "boss") throw ApiException.BadParam("depth", "how far the boss stands out (mm)");
                 return (part, feature);
             }

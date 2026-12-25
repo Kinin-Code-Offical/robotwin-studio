@@ -86,8 +86,10 @@ namespace RobotTwin.CoreSim.Modeling
             new ModelMaterial("KAUÇUK", 1100, "#242427", false)
         };
 
-        public static ModelMaterial Get(string? name) =>
-            All.FirstOrDefault(m => string.Equals(Plain(m.Name), Plain(name), StringComparison.OrdinalIgnoreCase)) ?? All[0];
+        public static ModelMaterial Get(string? name) => Find(name) ?? All[0];
+
+        /// <summary>The material of that name; null when the list has none.</summary>
+        public static ModelMaterial? Find(string? name) => All.FirstOrDefault(m => string.Equals(Plain(m.Name), Plain(name), StringComparison.OrdinalIgnoreCase));
 
         /// <summary>"Çelik" is ÇELİK: i and İ, ı and I are one letter's cases only in Turkish, so they are made one for every host.</summary>
         private static string? Plain(string? name) => name?.Replace('İ', 'i').Replace('ı', 'i');

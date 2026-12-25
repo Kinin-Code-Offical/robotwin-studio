@@ -22,8 +22,8 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddModelFeatureMethods()
         {
-            Add("model.feature", "{id, kind: hole|pocket|boss|thread|fillet|chamfer|\"boolean\"|pattern|mirror|set|suppress|unsuppress|remove|move, name?, at? [x,y,z] | [[x,y,z]…] (hole, pocket, boss, thread; each a number or a formula), direction? [x,y,z]=[0,0,-1] (into the part), size?=M3 (M6, M8x1), type?: clearance|counterbore|countersink|tapped|threaded|insert, fit?: close|normal|loose, depth?: number | formula (0: through), shape?: rect|round (pocket, boss), width?: number | formula, length?: number | formula, diameter?: number | formula, external?: bool, clearance? (thread), edges?: all|vertical|[[x,y,z]…] (fillet, chamfer), radius?: number | formula, segments?, tools?[], mode?: cut|join|intersect (boolean), of?[] (pattern, mirror: the features by id, name or place), count?: number | formula, step? [x,y,z], count2?: number | formula, step2? [x,y,z], axis?: x|y|z|[x,y,z], center? [x,y,z], angle?: number | formula (pattern), plane?: x|y|z, normal? (mirror), feature?: name | integer | index?: integer, values? {<measure>: number|formula} (set), to?: integer (move)} → {id, made[], features[{index, id, name, kind, suppressed, values{}, formulas?, note}], volume_mm3, size}", ModelFeatureOp);
-            Add("model.constrain", "{rename? {<name>: new_name} (first; the formulas follow), parameters? {<name>: formula}, bind? [{id, param, formula}], place? [{id, face: top|bottom|left|right|front|back, to: id, to_face?, offset?: number | formula (mm), center? [x|y|z…]}]} → {parameters[{name, expression, value}], objects[]}", ModelConstrain);
+            Add("model.feature", "{id, kind: hole|pocket|boss|thread|fillet|chamfer|\"boolean\"|pattern|mirror|set|suppress|unsuppress|remove|move|rollback, name?, at? [x,y,z] | [[x,y,z]…] (hole, pocket, boss, thread; each a number or a formula), direction? [x,y,z]=[0,0,-1] (into the part), size?=M3 (M6, M8x1), type?: clearance|counterbore|countersink|tapped|threaded|insert, fit?: close|normal|loose, depth?: number | formula (0: through), shape?: rect|round (pocket, boss), width?: number | formula, length?: number | formula, diameter?: number | formula, external?: bool, clearance? (thread), edges?: all|vertical|[[x,y,z]…] (fillet, chamfer), radius?: number | formula, segments?, tools?[], mode?: cut|join|intersect (boolean), of?[] (pattern, mirror: the features by id, name or place), count?: number | formula, step? [x,y,z], count2?: number | formula, step2? [x,y,z], axis?: x|y|z|[x,y,z], center? [x,y,z], angle?: number | formula (pattern), plane?: x|y|z, normal? (mirror), feature?: name | integer | index?: integer, values? {<measure>: number|formula} (set), to?: integer|null (move: its new place; rollback: how many are applied, the rest kept waiting, null: all)} → {id, made[], applied?, features[{index, id, name, kind, suppressed, values{}, formulas?, note}], volume_mm3, size}", ModelFeatureOp);
+            Add("model.constrain", "{rename? {<name>: new_name} (first; the formulas follow), parameters? {<name>: formula}, comments? {<name>: text}, bind? [{id, param, formula}], place? [{id, face: top|bottom|left|right|front|back, to: id, to_face?, offset?: number | formula (mm), center? [x|y|z…]}]} → {parameters[{name, expression, value}], objects[]}", ModelConstrain);
         }
 
         /// <summary>A model edit made on a copy, kept only when all of it works.</summary>
@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] FeatureKinds =
         {
-            "hole", "pocket", "boss", "thread", "fillet", "chamfer", "boolean", "pattern", "mirror", "set", "suppress", "unsuppress", "remove", "move"
+            "hole", "pocket", "boss", "thread", "fillet", "chamfer", "boolean", "pattern", "mirror", "set", "suppress", "unsuppress", "remove", "move", "rollback"
         };
 
         private JsonNode ModelFeatureOp(JsonObject? p)
@@ -119,6 +119,17 @@ namespace RobotTwin.CoreSim.Automation
                     case "mirror":
                         Pattern(doc, o, p!, kind == "mirror");
                         break;
+                    case "rollback":
+                    {
+                        // [cubuk-yeri] the history taken back to its first ones, as the Part page's rollback bar does it
+                        int all = o.Features?.Count ?? 0;
+                        if (!p!.ContainsKey("to")) throw ApiException.BadParam("to", "how many of its features are applied (0 … " + all + "), or null for all of them");
+                        int to = J.Int(p, "to") ?? all;
+                        if (to < 0 || to > all) throw ApiException.BadParam("to", "0 … " + all);
+                        ModelFeatures.RollTo(o, to);
+                        break;
+                    }
+
                     case "set":
                     {
                         var f = FindFeature(o, p!, "feature");
@@ -142,9 +153,7 @@ namespace RobotTwin.CoreSim.Automation
                         {
                             int to = J.Int(p, "to") ?? throw ApiException.BadParam("to", "its new place in the part's history (0 …)");
                             if (to < 0 || to >= o.Features.Count) throw ApiException.BadParam("to", "0 … " + (o.Features.Count - 1));
-                            o.Features.RemoveAt(index);
-                            o.Features.Insert(to, f);
-                            o.Invalidate();
+                            ModelFeatures.MoveTo(o, index, to);
                         }
                         else
                         {
@@ -246,7 +255,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>One of a feature's measures set to a number, or bound to a formula that sets it again whenever a parameter changes.</summary>
-        private static void SetFeature(ModelDocument doc, ModelObject o, ModelFeature f, string key, JsonNode? value, string where)
+        private static void SetFeature(ModelDocument doc, ModelObject o, ModelFeature f, string key, JsonNode? value, string where, bool made = false)
         {
             double v;
             string? formula;
@@ -254,7 +263,7 @@ namespace RobotTwin.CoreSim.Automation
             var choice = f.Primitive == null ? null : PrimitiveSchema.For(f.Primitive).FirstOrDefault(x => x.Choices != null && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
             if (choice != null) (v, formula) = ChoiceOf(doc, choice, value, where);
             else (v, formula) = NumberOrFormula(doc, value, where);
-            var why = ModelFeatures.SetDimensionTold(doc, o, f, key, v);
+            var why = made ? ModelFeatures.SetMade(doc, o, f, key, v) : ModelFeatures.SetDimensionTold(doc, o, f, key, v);
             if (why != null)
             {
                 var known = ModelFeatures.Dimensions(doc, o, f).Select(d => d.Key).ToList();
@@ -297,7 +306,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var f = ModelFeatures.AddHole(doc, o, at, -dir, spec);
                 f.Expressions = formulas;
-                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth", made: true);
             }
         }
 
@@ -305,7 +314,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             // [api-cad] the tool stands on the face: its depth, its place and a through cut's reach are worked out each time the part is rebuilt
             var f = new ModelFeature { Kind = kind, Primitive = tool, OnFace = true, Placement = doc.WorldMatrix(o).Inverse() * FrameAlong(at, kind == FeatureKind.Cut ? into : -into) };
-            (o.Features ??= new List<ModelFeature>()).Add(f);
+            ModelFeatures.Put(o, f);
             ModelFeatures.IdOf(o, f);
             return f;
         }
@@ -325,8 +334,8 @@ namespace RobotTwin.CoreSim.Automation
                 f.Expressions = formulas;
                 f.Through = !boss;
                 foreach (var (name, key, what) in shape == "rect" ? new[] { ("width", "x", "a rectangular one's width (mm)"), ("length", "y", "a rectangular one's length (mm)") } : new[] { ("diameter", "d", "a round one's diameter (mm)") })
-                    SetFeature(doc, o, f, key, J.Get(p, name) ?? throw ApiException.BadParam(name, what), name);
-                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+                    SetFeature(doc, o, f, key, J.Get(p, name) ?? throw ApiException.BadParam(name, what), name, made: true);
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth", made: true);
                 string deep = f.Through ? "boydan boya" : f.Primitive!.Get(shape == "rect" ? "z" : "h").ToString("0.###", CultureInfo.InvariantCulture) + " mm";
                 f.Name = (boss ? "Çıkıntı " : shape == "rect" ? "Cep " : "Yuvarlak cep ") + deep;
             }
@@ -356,7 +365,7 @@ namespace RobotTwin.CoreSim.Automation
                 var world = doc.WorldMatrix(o).Inverse();
                 var f = ModelFeatures.AddThread(o, world.Apply(at), world.ApplyVector(dir).Normalized(), d, pitch, 0, external, J.Num(p, "clearance", 0, 1) ?? 0);
                 f.Expressions = formulas;
-                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth");
+                if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth", made: true);
                 if (external && f.Through) throw ApiException.BadParam("depth", "how far the thread runs along the bar (mm)");
             }
 
@@ -456,9 +465,10 @@ namespace RobotTwin.CoreSim.Automation
             var made = ModelFeatures.AddPattern(o, sources, pattern);
             made.Expressions = formulas;
             foreach (string name in new[] { "count", "count2", "angle" })
-                if (J.Has(p, name)) SetFeature(doc, o, made, name, J.Get(p, name), name);
+                if (J.Has(p, name)) SetFeature(doc, o, made, name, J.Get(p, name), name, made: true);
             made.Name = pattern.Describe();
-            if (o.FeatureNotesTold[o.Features!.IndexOf(made)] is { } note && ModelFeatures.SaysFailed(note)) throw ApiException.BadParam("of", note.English);
+            // (made of features behind the rollback bar it waits with them: nothing to say yet)
+            if (o.Features!.IndexOf(made) is var place && place < o.FeatureNotesTold.Count && o.FeatureNotesTold[place] is { } note && ModelFeatures.SaysFailed(note)) throw ApiException.BadParam("of", note.English);
         }
 
         private static T Parse<T>(string text, string name, T fallback) where T : struct, Enum =>
@@ -492,12 +502,14 @@ namespace RobotTwin.CoreSim.Automation
                 features.Add(j);
             }
 
-            return new JsonObject
+            var json = new JsonObject
             {
                 ["id"] = o.Id, ["name"] = o.Name, ["features"] = features,
                 ["volume_mm3"] = J.N(Math.Abs(mesh.Volume()) * Math.Abs(s.X * s.Y * s.Z)),
                 ["size"] = b.IsEmpty ? null : J.Arr(new[] { b.Max.X - b.Min.X, b.Max.Y - b.Min.Y, b.Max.Z - b.Min.Z })
             };
+            if (o.AppliedFeatures.Count < features.Count) json["applied"] = o.AppliedFeatures.Count;   // [cubuk-yeri] the rest wait behind the rollback bar
+            return json;
         }
 
         private JsonNode ModelConstrain(JsonObject? p)
@@ -527,6 +539,16 @@ namespace RobotTwin.CoreSim.Automation
                         var have = doc.Parameters.FirstOrDefault(x => x.Name == kv.Key);
                         if (have != null) have.Expression = expr;
                         else doc.Parameters.Add(new ModelParameter { Name = kv.Key, Expression = expr });
+                    }
+                }
+
+                if (J.Get(p, "comments") is { } notes)   // [parca-gorunus]
+                {
+                    if (!(notes is JsonObject ns)) throw ApiException.BadParam("comments", "expected {name: text}");
+                    foreach (var kv in ns)
+                    {
+                        var parameter = doc.Parameters?.FirstOrDefault(x => x.Name == kv.Key) ?? throw ApiException.Missing("parameter", kv.Key, (doc.Parameters ?? new List<ModelParameter>()).Select(x => x.Name));
+                        parameter.Comment = Words(ns, kv.Key, 400);
                     }
                 }
 

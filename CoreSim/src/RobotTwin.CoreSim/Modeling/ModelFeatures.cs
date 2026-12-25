@@ -398,7 +398,7 @@ namespace RobotTwin.CoreSim.Modeling
                 Kind = FeatureKind.Bevel, Edges = ends.ToArray(), Width = width, Segments = segments,
                 Name = BevelName(width, segments, ends.Count / 6)
             };
-            (o.Features ??= new List<ModelFeature>()).Add(f);
+            Put(o, f);
             o.Invalidate();
             return f;
         }
@@ -570,7 +570,7 @@ namespace RobotTwin.CoreSim.Modeling
                 Rib = new[] { start.X, start.Y, start.Z, end.X, end.Y, end.Z, normal.X, normal.Y, normal.Z },
                 Thickness = thickness
             };
-            (target.Features ??= new List<ModelFeature>()).Add(f);
+            Put(target, f);
             target.Invalidate();
             return f;
         }
@@ -630,7 +630,7 @@ namespace RobotTwin.CoreSim.Modeling
                     Mesh = plain ? null : MeshData.From(t.LocalMesh()),
                     Placement = inverse * doc.WorldMatrix(t)
                 };
-                (target.Features ??= new List<ModelFeature>()).Add(f);
+                Put(target, f);
                 made.Add(f);
                 doc.Remove(t);
             }
@@ -650,30 +650,58 @@ namespace RobotTwin.CoreSim.Modeling
                 Drill = new DrillSpec { Type = spec.Type, Size = spec.Size, Fit = spec.Fit, Depth = spec.Depth },
                 Placement = HoleWizard.Frame(inverse.Apply(worldPoint), inverse.ApplyVector(worldNormal).Normalized())
             };
-            (target.Features ??= new List<ModelFeature>()).Add(f);
+            Put(target, f);
             target.Invalidate();
             return f;
         }
 
-        /// <summary>Moves a feature one step up or down the history.</summary>
-        public static bool Move(ModelObject o, int index, int by)
+        /// <summary>
+        /// [cubuk-yeri] A new feature goes in where the part's history stands: at its end, or just before the rollback bar, which goes on
+        /// past it, so what is added is seen at once and what waits still waits. (It went to the end, behind the bar: a hole drilled in a
+        /// part rolled back was not there.) What is made of features that wait (<paramref name="after"/>) waits behind the last of them.
+        /// </summary>
+        internal static void Put(ModelObject o, ModelFeature f, IEnumerable<ModelFeature>? after = null)
         {
-            if (o.Features == null || index < 0 || index >= o.Features.Count) return false;
-            int to = index + by;
-            if (to < 0 || to >= o.Features.Count) return false;
+            int bar = o.AppliedFeatures.Count;
+            var list = o.Features ??= new List<ModelFeature>();
+            bool rolled = bar < list.Count;
+            int at = Math.Max(bar, (after ?? Enumerable.Empty<ModelFeature>()).Select(s => list.IndexOf(s) + 1).DefaultIfEmpty(0).Max());
+            list.Insert(at, f);
+            RollTo(o, !rolled ? list.Count : at == bar ? bar + 1 : bar);
+        }
+
+        /// <summary>[cubuk-yeri] The history rolled back to its first <paramref name="applied"/> features, the rest kept and waiting; as many as there are, or more: none waits.</summary>
+        public static void RollTo(ModelObject o, int applied)
+        {
+            o.RollbackAt = applied >= (o.Features?.Count ?? 0) ? (int?)null : Math.Max(0, applied);
+            o.Invalidate();
+        }
+
+        /// <summary>Moves a feature one step up or down the history.</summary>
+        public static bool Move(ModelObject o, int index, int by) => MoveTo(o, index, index + by);
+
+        /// <summary>Moves a feature to another place in the history. Past the rollback bar it begins to wait, or no longer does; the others stay on their side of it.</summary>
+        public static bool MoveTo(ModelObject o, int index, int to)
+        {
+            if (o.Features == null || index < 0 || index >= o.Features.Count || to < 0 || to >= o.Features.Count) return false;
+            int bar = o.AppliedFeatures.Count;
+            bool rolled = bar < o.Features.Count, was = index < bar;
             var f = o.Features[index];
             o.Features.RemoveAt(index);
             o.Features.Insert(to, f);
-            o.Invalidate();
+            int others = was ? bar - 1 : bar;
+            RollTo(o, !rolled ? o.Features.Count : to < others || (was && to == others) ? others + 1 : others);
             return true;
         }
 
         public static void Remove(ModelObject o, int index)
         {
             if (o.Features == null || index < 0 || index >= o.Features.Count) return;
+            int bar = o.AppliedFeatures.Count;
+            bool rolled = bar < o.Features.Count;
             o.Features.RemoveAt(index);
+            RollTo(o, !rolled ? o.Features.Count : index < bar ? bar - 1 : bar);
             if (o.Features.Count == 0) o.Features = null;
-            o.Invalidate();
         }
 
         /// <summary>Gives back a feature's tool as a model object of its own where it is (SolidWorks has no such step; it undoes a boolean).</summary>

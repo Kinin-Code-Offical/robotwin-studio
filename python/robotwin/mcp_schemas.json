@@ -2327,7 +2327,7 @@
   }
  },
  "model.edit": {
-  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing",
+  "help": "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove|about, …}], dry_run?} → model — all or nothing",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -2336,7 +2336,7 @@
      "type": "boolean"
     },
     "ops": {
-     "description": "ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}]",
+     "description": "ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove|about, …}]",
      "type": "array"
     }
    },
@@ -2367,7 +2367,7 @@
   }
  },
  "model.get": {
-  "help": "→ {title, parameters[{name, expression, value, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}",
+  "help": "→ {title, description?, grid_mm, parameters[{name, expression, value, comment?, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], applied? (how many of them, the history rolled back), material, infill?, color, visible, parent?, smooth_deg?, position, rotation, scale, size, volume_mm3, mass_g}], size}",
   "params": {
    "additionalProperties": false,
    "properties": {},

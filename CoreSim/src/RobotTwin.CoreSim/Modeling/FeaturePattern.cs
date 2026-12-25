@@ -124,7 +124,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             pattern.Sources = sources.Select(f => IdOf(o, f)).Distinct().ToList();
             var made = new ModelFeature { Kind = FeatureKind.Pattern, Pattern = pattern, Name = pattern.Describe() };
-            (o.Features ??= new List<ModelFeature>()).Add(made);
+            Put(o, made, after: sources);
             IdOf(o, made);
             o.Invalidate();
             return made;
@@ -233,7 +233,7 @@ namespace RobotTwin.CoreSim.Modeling
             string name = "Diş: M" + d.ToString("0.##", CultureInfo.InvariantCulture);
             if (pitch > 0 && Math.Abs(pitch - RobotParts.CoarsePitch(d)) > 1e-9) name += " × " + pitch.ToString("0.###", CultureInfo.InvariantCulture);
             var f = new ModelFeature { Kind = FeatureKind.Cut, Primitive = tool, OnFace = true, Through = depth <= 0, Placement = HoleWizard.Frame(at, into), Name = name + (external ? " (dış)" : "") };
-            (o.Features ??= new List<ModelFeature>()).Add(f);
+            Put(o, f);
             IdOf(o, f);
             o.Invalidate();
             return f;

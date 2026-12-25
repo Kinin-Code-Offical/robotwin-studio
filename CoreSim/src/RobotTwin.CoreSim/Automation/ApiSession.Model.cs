@@ -35,8 +35,8 @@ namespace RobotTwin.CoreSim.Automation
                 _model = ModelDocument.Load(path);
                 return ModelJson(_model);
             });
-            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove, …}], dry_run?} → model — all or nothing", ModelEdit);
-            Add("model.get", "→ {title, parameters[{name, expression, value, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], position, rotation, scale, size, volume_mm3}], size}", p => ModelJson(ModelDraft));
+            Add("model.edit", "{ops:[{op: add_shape|add_part|move|set|boolean|duplicate|array|remove|about, …}], dry_run?} → model — all or nothing", ModelEdit);
+            Add("model.get", "→ {title, description?, grid_mm, parameters[{name, expression, value, comment?, error?}], objects[{id, name, kind, template?, params{}, formulas?, features?[], applied? (how many of them, the history rolled back), material, infill?, color, visible, parent?, smooth_deg?, position, rotation, scale, size, volume_mm3, mass_g}], size}", p => ModelJson(ModelDraft));
             Add("model.save", "{path} → path — saves the draft as a .rwmodel (the Part page opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ModelDocument.Extension);
@@ -122,14 +122,15 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly Dictionary<string, string[]> ModelFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes" },
-            ["add_part"] = new[] { "op", "template", "params", "at", "name" },
+            ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes", "material", "infill", "color" },
+            ["add_part"] = new[] { "op", "template", "params", "at", "name", "material", "infill", "color" },
             ["move"] = new[] { "op", "id", "position", "rotation", "scale" },
-            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes" },
+            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes", "material", "infill", "color", "visible", "parent", "smooth_deg" },
             ["boolean"] = new[] { "op", "target", "tools", "mode", "keep_tools" },
             ["duplicate"] = new[] { "op", "id" },
             ["array"] = new[] { "op", "id", "count", "step", "axis", "center", "angle" },
             ["remove"] = new[] { "op", "id" },
+            ["about"] = new[] { "op", "title", "description", "grid_mm" },   // [parca-gorunus]
         };
 
         /// <summary>The shapes the API adds, by the names the Part page's library gives them in English.</summary>
@@ -159,6 +160,7 @@ namespace RobotTwin.CoreSim.Automation
                     SetParams(doc, o, PrimitiveSchema.For(shape), J.Get(op, "params") as JsonObject);
                     o.Anchor = "bottom";   // [api-cad] placed by the point it stands on, and kept there when it changes
                     o.Transform.Position = new Vec3(at.X, at.Y, at.Z + PrimitiveSchema.BottomOffset(o.Primitive!));
+                    Looks(o, op);
                     return o.Id;
                 }
 
@@ -172,6 +174,7 @@ namespace RobotTwin.CoreSim.Automation
                     added[0].Transform.Position = new Vec3(at.X, at.Y, at.Z + PrimitiveSchema.BottomOffset(added[0].Primitive!));   // its own foot, at the height asked
                     added[0].Anchor = "bottom";
                     if (J.Str(op, "name") is { } n) added[0].Name = n;
+                    foreach (var o in added) Looks(o, op);
                     return J.Strs(added.Select(o => o.Id));
                 }
 
@@ -201,7 +204,22 @@ namespace RobotTwin.CoreSim.Automation
                         SetParams(doc, o, specs, ps);
                     }
 
+                    if (o.IsReference && ModelFields["add_shape"].Skip(5).Concat(new[] { "smooth_deg" }).FirstOrDefault(op.ContainsKey) is { } solid) throw ApiException.BadParam(solid, "'" + o.Name + "' is a reference, not a part");
+                    Looks(o, op);
+                    if (op.ContainsKey("visible")) o.Visible = J.Bool(op, "visible", true);
+                    if (op.ContainsKey("smooth_deg")) (o.SmoothShading, o.AutoSmoothAngle) = J.Num(op, "smooth_deg", 0, 180) is { } sharp ? (true, sharp) : (false, o.AutoSmoothAngle);
+                    if (op.ContainsKey("parent")) Under(doc, o, J.Str(op, "parent") is { } above ? FindModelObject(doc, above) : null);
                     return o.Id;
+                }
+
+                case "about":
+                {
+                    // [parca-gorunus] what the part is called and what it is, and the step the page's own grid holds to
+                    if (!op.ContainsKey("title") && !op.ContainsKey("description") && !op.ContainsKey("grid_mm")) throw ApiException.BadParam("about", "title, description or grid_mm");
+                    if (op.ContainsKey("title")) doc.Title = Words(op, "title", 200) is { Length: > 0 } title ? title : throw ApiException.BadParam("title", "1 … 200 characters");
+                    if (op.ContainsKey("description")) doc.Description = Words(op, "description", 4000);
+                    if (op.ContainsKey("grid_mm")) doc.GridMm = J.ReqNum(op, "grid_mm", 1e-3, 1e4);
+                    return "about";
                 }
 
                 case "boolean":
@@ -318,6 +336,36 @@ namespace RobotTwin.CoreSim.Automation
             o.Invalidate();
         }
 
+        /// <summary>[parca-gorunus] What an edit says of a part's material, infill and colour. A part not painted by hand takes its material's own colour, as on the Part page.</summary>
+        private static void Looks(ModelObject o, JsonObject op)
+        {
+            if (MaterialOf(op) is { } named)
+            {
+                var material = ModelMaterials.Find(LibraryName(named)) ?? ModelMaterials.Find(named) ?? throw ApiException.UnknownMaterial(named, ModelMaterials.All.Select(m => m.Name), "material");
+                bool plain = string.Equals(o.Color, new ModelObject().Color, StringComparison.OrdinalIgnoreCase) || string.Equals(o.Color, ModelMaterials.Get(o.Material).Color, StringComparison.OrdinalIgnoreCase);
+                o.Material = material.Name;
+                if (plain) o.Color = material.Color;
+            }
+
+            if (J.Num(op, "infill", 0, 1) is { } infill)
+            {
+                if (infill < 1 && !ModelMaterials.Get(o.Material).Printed) throw ApiException.BadParam("infill", o.Material + " is not printed: it is solid");
+                o.Infill = infill;
+            }
+
+            if (op.ContainsKey("color")) o.Color = ColourOf(op);
+        }
+
+        /// <summary>[parca-gorunus] A part hung on another (null: on none), where it stands: it goes with it from then on.</summary>
+        private static void Under(ModelDocument doc, ModelObject o, ModelObject? parent)
+        {
+            for (var p = parent; p != null; p = doc.Find(p.ParentId))
+                if (p == o) throw ApiException.BadParam("parent", "'" + parent!.Name + "' hangs on '" + o.Name + "' itself");
+            var stands = doc.WorldMatrix(o);
+            o.ParentId = parent?.Id;
+            ModelOps.SetWorldMatrix(doc, o, stands);
+        }
+
         private static Vec3? Point(JsonObject op, string name)
         {
             if (J.Get(op, name) is not { } n) return null;
@@ -340,10 +388,23 @@ namespace RobotTwin.CoreSim.Automation
                 var j = new JsonObject
                 {
                     ["id"] = o.Id, ["name"] = o.Name,
-                    ["kind"] = o.Primitive == null ? "mesh" : o.Primitive.Template != null ? "part" : o.Primitive.Kind.ToString().ToLowerInvariant(),
+                    ["kind"] = o.IsReference ? "reference" : o.Primitive == null ? "mesh" : o.Primitive.Template != null ? "part" : o.Primitive.Kind.ToString().ToLowerInvariant(),
                     ["position"] = V(o.Transform.Position), ["rotation"] = V(o.Transform.Rotation), ["scale"] = V(o.Transform.Scale),
                     ["size"] = b.IsEmpty ? null : V(b.Max - b.Min), ["volume_mm3"] = J.N(Math.Abs(o.LocalMesh().Volume() * doc.WorldMatrix(o).Determinant))
                 };
+                // [parca-gorunus] what it is made of and how it looks: the file kept them, and nothing said so
+                j["visible"] = o.Visible;
+                if (doc.Find(o.ParentId) is { } parent) j["parent"] = parent.Id;
+                if (!o.IsReference)
+                {
+                    var of = ModelMaterials.Get(o.Material);
+                    j["material"] = of.Name;
+                    if (of.Printed) j["infill"] = J.N(o.Infill);
+                    j["color"] = o.Color;
+                    if (o.SmoothShading) j["smooth_deg"] = J.N(o.AutoSmoothAngle);
+                    j["mass_g"] = J.N((double)j["volume_mm3"]! * 1e-6 * of.EffectiveDensity(o.Infill));
+                }
+
                 if (o.Primitive?.Template is { } tid) j["template"] = tid;
                 if (o.Primitive != null)
                 {
@@ -354,13 +415,19 @@ namespace RobotTwin.CoreSim.Automation
                     if (o.Primitive.Sketch?.Constrained != null) j["sketch"] = true;
                 }
 
-                if (o.Features is { Count: > 0 }) j["features"] = FeatureJson(doc, o)["features"]!.DeepClone();   // [api-cad]
+                if (o.Features is { Count: > 0 })
+                {
+                    var history = FeatureJson(doc, o);
+                    j["features"] = history["features"]!.DeepClone();   // [api-cad]
+                    if (history["applied"] is { } applied) j["applied"] = applied.DeepClone();
+                }
 
                 objects.Add(j);
             }
 
             var all = ModelOps.WorldBounds(doc, doc.Objects);
-            var json = new JsonObject { ["title"] = doc.Title, ["objects"] = objects, ["size"] = all.IsEmpty ? null : V(all.Max - all.Min) };
+            var json = new JsonObject { ["title"] = doc.Title, ["grid_mm"] = J.N(doc.GridMm), ["objects"] = objects, ["size"] = all.IsEmpty ? null : V(all.Max - all.Min) };
+            if (!string.IsNullOrEmpty(doc.Description)) json["description"] = doc.Description;
             if (doc.Parameters is { Count: > 0 })
             {
                 ModelParameters.Evaluate(doc);
@@ -373,6 +440,7 @@ namespace RobotTwin.CoreSim.Automation
         private static JsonArray ParametersJson(ModelDocument doc) => new JsonArray((doc.Parameters ?? new List<ModelParameter>()).Select(x =>
         {
             var one = new JsonObject { ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = x.Error == null ? J.N(x.Value) : null };
+            if (!string.IsNullOrEmpty(x.Comment)) one["comment"] = x.Comment;
             if (x.ErrorTold is { } why) one["error"] = why.English;   // a formula of an opened file that has no value: its last one was given as if it had
             return (JsonNode)one;
         }).ToArray());
