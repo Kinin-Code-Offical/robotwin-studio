@@ -38,6 +38,8 @@ namespace RobotTwin.CoreSim.Firmware.Debug
         private readonly byte[] _data;
         private readonly Dictionary<string, (int Offset, int Size)> _sections = new Dictionary<string, (int, int)>(StringComparer.Ordinal);
 
+        private readonly List<(uint Address, int Offset, int Size)> _loaded = new List<(uint, int, int)>();
+
         private ElfImage(byte[] data)
         {
             _data = data;
@@ -100,6 +102,7 @@ namespace RobotTwin.CoreSim.Firmware.Debug
                 if (type == 8) size = 0;   // SHT_NOBITS (.bss): no bytes in the file
                 if (offset < 0 || size < 0 || (long)offset + size > data.Length) size = 0;
                 headers[i] = (U32(data, h), type, offset, size, U32(data, h + 24));
+                if (size > 0 && (U32(data, h + 8) & 2) != 0) elf._loaded.Add((U32(data, h + 12), offset, size));   // SHF_ALLOC
             }
 
             int strOffset = shstrndx < shnum ? headers[shstrndx].Offset : 0;
@@ -134,6 +137,17 @@ namespace RobotTwin.CoreSim.Firmware.Debug
         /// <summary>The bytes of a section (empty when the file has no such section).</summary>
         public ReadOnlySpan<byte> Section(string name) =>
             _sections.TryGetValue(name, out var s) ? new ReadOnlySpan<byte>(_data, s.Offset, s.Size) : ReadOnlySpan<byte>.Empty;
+
+        /// <summary>
+        /// [rtc-saati] The sections with bytes of their own that start in an address range, as a chip's image has them. (A segment's
+        /// bytes also cover what lies between two of its sections, a variable no start may set among them.)
+        /// </summary>
+        public IEnumerable<(uint Address, byte[] Bytes)> LoadedIn(uint start, uint size)
+        {
+            foreach (var (address, offset, length) in _loaded)
+                if (address - start < size)
+                    yield return (address, new ReadOnlySpan<byte>(_data, offset, length).ToArray());
+        }
 
         public bool HasSection(string name) => _sections.TryGetValue(name, out var s) && s.Size > 0;
 

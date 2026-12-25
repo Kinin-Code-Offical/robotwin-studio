@@ -1660,6 +1660,7 @@ extern "C" void esp_fill_random(void* buf, size_t len) {
 
 namespace rw {
 void system_restart(int reset_reason) {
+    rtc_save();
     if (has_api && api.system_event) {
         ApiScope s;
         api.system_event(api.user, RW_EVENT_RESTART, reset_reason);
@@ -1671,6 +1672,7 @@ void system_restart(int reset_reason) {
 
 extern "C" void esp_restart(void) {
     rw::log(RW_LOG_INFO, "esp_restart() requested by the sketch");
+    rw::rtc_save();
     if (has_api && api.system_event) {
         ApiScope s;
         api.system_event(api.user, RW_EVENT_RESTART, 0);
@@ -1782,6 +1784,7 @@ extern "C" esp_err_t gpio_wakeup_disable(gpio_num_t gpio_num) {
 }
 
 extern "C" void esp_deep_sleep_start(void) {
+    rw::rtc_save();
     if (has_api && api.system_event) {
         ApiScope s;
         if (g_ext0_gpio >= 0) api.system_event(api.user, RW_EVENT_EXT0_WAKEUP, g_ext0_gpio | (g_ext0_level << 8));

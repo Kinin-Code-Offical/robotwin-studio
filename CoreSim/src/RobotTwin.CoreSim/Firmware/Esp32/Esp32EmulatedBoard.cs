@@ -63,6 +63,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         // Deep sleep: RTC memory kept for the wake, when the timer wakes the chip, the EXT0 pad and level.
         private byte[]? _rtcKept;
+        private double _rtcZero;   // [rtc-saati] when the RTC's counter started: the last power-on
         private double _wakeAt = double.NaN;
         private (int Gpio, bool Level) _ext0 = (-1, false);
 
@@ -341,6 +342,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                         WatchdogResets++;
                     }
 
+                    _rtcKept = _soc.SaveRtcMemory();
                     Boot(end, reason);
                 }
                 else if (_soc.DeepSleepRequested)
@@ -376,8 +378,6 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             soc.Load(_elf);
             if (_flashKept != null) soc.LoadFlash(_flashKept);   // [nvs] what the firmware wrote stays
             else if (_flashImage != null) soc.LoadFlash(_flashImage);
-            if (romResetReason == 5 && _rtcKept != null) soc.WakeFromDeepSleep(_rtcKept, wakeCause);   // RTC memory survives
-            _rtcKept = null;
             _wakeAt = double.NaN;
             _ext0 = (-1, false);
             soc.PadVoltage = gpio => gpio >= 0 && gpio < _pads.Length && _pads[gpio].Pin is { } pin ? pin.Voltage : 0;
@@ -428,6 +428,15 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             // The ROM and the 2nd-stage bootloader (not emulated: the application is loaded straight away) take their time
             // before the application starts, so setup() comes when it does in the fast mode and on the chip.
             _bootTime = time + Math.Max(0.0, Options.BootDelay - Options.AppStartTime);
+            // [rtc-saati] The RTC domain stays powered through deep sleep and every reset but a power-on's and a brown-out's.
+            if (romResetReason == 1 || romResetReason == 15) _rtcZero = _bootTime;
+            else
+            {
+                soc.RtcOrigin = _bootTime - _rtcZero;
+                if (_rtcKept != null) soc.KeepRtc(_rtcKept, _elf, romResetReason == 5 ? wakeCause : (uint?)null);
+            }
+
+            _rtcKept = null;
             if (Wifi != null)
             {
                 Wifi.Reset(0);
@@ -439,7 +448,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             var mac = Wifi?.Mac ?? soc.FactoryMac;
             ulong seed = 0x9E3779B97F4A7C15UL;
             foreach (byte b in mac) seed = (seed ^ b) * 0x100000001B3UL;
-            soc.SeedRandom(seed ^ (ulong)romResetReason);
+            soc.SeedRandom(seed ^ (ulong)romResetReason ^ (ulong)BootCount << 8);   // (and each start other numbers)
             State = Esp32BoardState.Running;
             BootCount++;
             _everRan = true;

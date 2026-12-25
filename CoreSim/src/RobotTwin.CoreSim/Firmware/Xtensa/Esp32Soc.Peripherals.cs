@@ -246,7 +246,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (register == 0x3FF48010 || register == 0x3FF48014)
             {
                 // RTC_CNTL_TIME0/1: the RTC slow clock's 48-bit count (the 150 kHz RC oscillator), from chip time
-                ulong rtc = (ulong)(Seconds * 150_000.0);
+                ulong rtc = RtcTicks;
                 value = register == 0x3FF48010 ? (uint)rtc : (uint)(rtc >> 32) & 0xFFFF;
                 return true;
             }

@@ -156,6 +156,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             " -fno-pie -pthread -ffp-contract=off -fno-strict-aliasing -fwrapv -fno-delete-null-pointer-checks" +
             " -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 -Wno-psabi";
 
+        /// <summary>[cizim-saati] The C library's calls that reach the HAL's own clock and calendar instead (rw_clock.cpp), by the names glibc's headers give them with a 64-bit time_t and without.</summary>
+        private const string GccWraps = "time __time64 localtime __localtime64 localtime_r __localtime64_r gmtime __gmtime64 gmtime_r __gmtime64_r mktime __mktime64" +
+            " timegm __timegm64 ctime __ctime64 ctime_r __ctime64_r gettimeofday __gettimeofday64 settimeofday __settimeofday64 asctime asctime_r strftime" +
+            " getenv setenv unsetenv tzset rand srand";
+
         private static string GccFlags(bool c) => GccBaseFlags + (c ? " -std=gnu11" : " -std=gnu++17") +
             (Esp32Gcc.Clang ? string.Empty : " -fno-isolate-erroneous-paths-dereference");
 
@@ -200,6 +205,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             var link = new StringBuilder("-m32 -static -no-pie -pthread -s -o \"").Append(program).Append("\" \"").Append(sketch).Append('"');
             foreach (string o in objects) link.Append(" \"").Append(o).Append('"');
             link.Append(" \"").Append(Path.Combine(Path.GetDirectoryName(shimLibrary)!, GccHostObject)).Append('"');
+            foreach (string name in GccWraps.Split(' ')) link.Append(" -Wl,--wrap=").Append(name);
             link.Append(" -Wl,--whole-archive \"").Append(shimLibrary).Append("\" -Wl,--no-whole-archive");
             exit = Esp32Gcc.Run(Esp32Gcc.Compiler!, link.ToString(), buildDir, out output);
             log.AppendLine("g++ " + link).Append(output);

@@ -151,7 +151,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>Why the sketch is not in the sandbox although it was asked for (null when it is, or was not asked).</summary>
         public Told? SandboxNote { get; }
 
-        public Esp32SketchProcess(string dllPath, string hostPath, Esp32Callbacks callbacks, bool sandbox)
+        public Esp32SketchProcess(string dllPath, string hostPath, Esp32Callbacks callbacks, bool sandbox, string? kept = null)
         {
             bool windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
             if (IntPtr.Size != 8 || (!windows && !RuntimeInformation.IsOSPlatform(OSPlatform.Linux)))
@@ -165,7 +165,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _view = _link.View;
                 Marshal.WriteInt32(_view, 0, unchecked((int)Magic));
                 Marshal.WriteInt32(_view, 4, (int)LayoutVersion);
-                Isolation = _link.Start(dll, host, sandbox, out Told? note);
+                Isolation = _link.Start(dll, host, sandbox, kept, out Told? note);
                 SandboxNote = note;
 
                 // The host loads the sketch and says whether it could.

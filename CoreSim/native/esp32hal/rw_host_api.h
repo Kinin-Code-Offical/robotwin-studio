@@ -143,6 +143,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_TWAI_RECEIVE    0x95  /* out: u32 id, u32 flags, u8 dlc, u8 data[8]; ret: 1 / 0 */
 #define RW_RADIO_TWAI_STATUS     0x96  /* out: u32 state, to_tx, to_rx, tec, rec, tx_failed, rx_missed, arb_lost, bus_errors */
 #define RW_RADIO_TWAI_ALERTS     0x97  /* out: u32 alerts raised since the last call */
+#define RW_RADIO_RTC_SAVE        0x69  /* [uyku-bellegi] in: u32 n, u32 m, n bytes of RTC_DATA_ATTR variables, m of RTC_NOINIT_ATTR ones */
 #define RW_RADIO_TWAI_CLEAR      0x98  /* the transmit queue emptied */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */

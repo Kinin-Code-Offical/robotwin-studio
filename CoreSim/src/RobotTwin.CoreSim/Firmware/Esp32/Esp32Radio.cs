@@ -108,6 +108,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         // 2 floating, 3 floating with its pull-up, 4 with its pull-down, 8 the PIO takes the pin, 9 gives it back.
         public const int PioPins = 0x68;
 
+        // [uyku-bellegi] The RTC memory as the chip sleeps or restarts (handled by the board, which gives it to the next start).
+        public const int RtcSave = 0x69;          // in: u32 n, u32 m, n bytes of RTC_DATA_ATTR variables, m of RTC_NOINIT_ATTR ones   ret: 0
+
         // [d8-8] The ESP32's TWAI (CAN) controller (handled by the board, on the bus of the transceiver its TX pin drives).
         public const int TwaiInstall = 0x90;      // in: i32 tx, i32 rx, i32 mode, u32 bitrate, u32 code, u32 mask, i32 single, i32 txq, i32 rxq   ret: 0, -1
         public const int TwaiUninstall = 0x91;

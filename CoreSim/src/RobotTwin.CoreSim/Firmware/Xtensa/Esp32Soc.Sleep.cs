@@ -1,4 +1,5 @@
 using System;
+using RobotTwin.CoreSim.Firmware.Debug;
 
 namespace RobotTwin.CoreSim.Firmware.Xtensa
 {
@@ -30,7 +31,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if ((_lightSleepSources & 8) != 0)
             {
                 ulong alarm = (ulong)(Reg(RtcSlpTimer1) & 0xFFFF) << 32 | Reg(RtcSlpTimer0);
-                ulong now = (ulong)(Seconds * 150_000.0);
+                ulong now = RtcTicks;
                 _lightSleepWakeAt = Seconds + (alarm > now ? (alarm - now) / 150_000.0 : 0);
             }
 
@@ -122,7 +123,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if ((enable & 8) != 0)
             {
                 ulong alarm = (ulong)(Reg(RtcSlpTimer1) & 0xFFFF) << 32 | Reg(RtcSlpTimer0);
-                ulong now = (ulong)(Seconds * 150_000.0);
+                ulong now = RtcTicks;
                 WakeAfterSeconds = alarm > now ? (alarm - now) / 150_000.0 : 0;
             }
 
@@ -136,28 +137,51 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             return false;
         }
 
-        /// <summary>What RTC memory holds (slow then fast), to carry over a deep sleep.</summary>
+        // RTC_CNTL_STORE0–7: eight words that only a power-on clears (IDF keeps the clock's calibration and its boot time there).
+        private static readonly uint[] RtcStore = { 0x3FF4804C, 0x3FF48050, 0x3FF48054, 0x3FF48058, 0x3FF480B0, 0x3FF480B4, 0x3FF480B8, 0x3FF480BC };
+
+        /// <summary>
+        /// [rtc-saati] What the RTC's 48-bit counter had, in seconds, as the cores started: it counts from the power-on, on
+        /// through deep sleep and every reset, and the firmware's clock goes by it.
+        /// </summary>
+        public double RtcOrigin { get; set; }
+
+        private ulong RtcTicks => (ulong)((RtcOrigin + Seconds) * 150_000.0);
+
+        /// <summary>What the RTC domain holds: the slow memory, the fast one and the store registers.</summary>
         public byte[] SaveRtcMemory()
         {
-            var data = new byte[_rtcSlow.Length + _rtcFast.Length];
+            var data = new byte[_rtcSlow.Length + _rtcFast.Length + 4 * RtcStore.Length];
             Array.Copy(_rtcSlow, data, _rtcSlow.Length);
             Array.Copy(_rtcFast, 0, data, _rtcSlow.Length, _rtcFast.Length);
+            for (int i = 0; i < RtcStore.Length; i++)
+                BitConverter.GetBytes(Reg(RtcStore[i])).CopyTo(data, _rtcSlow.Length + _rtcFast.Length + 4 * i);
             return data;
         }
 
         /// <summary>
-        /// Starts after a deep sleep: RTC memory as it was (after <see cref="Load"/>, which the bootloader skips for it on a
-        /// wake), and the wake cause in WAKEUP_STATE (1 EXT0, 8 the RTC timer).
+        /// [rtc-saati] Starts with the RTC domain as it was, after <see cref="Load"/>: every start but a power-on's. Out of deep
+        /// sleep (<paramref name="wakeCause"/>: 1 EXT0, 8 the RTC timer) the bootloader leaves the RTC memory alone; after any
+        /// other reset it loads the program's initial values there again, and only what the program does not set
+        /// (RTC_NOINIT_ATTR) is left as it was.
         /// </summary>
-        public void WakeFromDeepSleep(byte[] rtcMemory, uint cause)
+        public void KeepRtc(byte[] kept, byte[] elfBytes, uint? wakeCause)
         {
-            if (rtcMemory != null && rtcMemory.Length == _rtcSlow.Length + _rtcFast.Length)
+            int memory = _rtcSlow.Length + _rtcFast.Length;
+            if (kept == null || kept.Length != memory + 4 * RtcStore.Length) return;
+            Array.Copy(kept, _rtcSlow, _rtcSlow.Length);
+            Array.Copy(kept, _rtcSlow.Length, _rtcFast, 0, _rtcFast.Length);
+            for (int i = 0; i < RtcStore.Length; i++) _registers[RtcStore[i]] = BitConverter.ToUInt32(kept, memory + 4 * i);
+            if (wakeCause is { } cause)
             {
-                Array.Copy(rtcMemory, _rtcSlow, _rtcSlow.Length);
-                Array.Copy(rtcMemory, _rtcSlow.Length, _rtcFast, 0, _rtcFast.Length);
+                _registers[RtcWakeupState] = cause & 0x7FF;
+                return;
             }
 
-            _registers[RtcWakeupState] = cause & 0x7FF;
+            var elf = ElfImage.Read(elfBytes);
+            foreach (var (start, size) in new[] { (RtcSlowBase, RtcSlowSize), (RtcFastBase, RtcFastSize), (RtcFastIBase, RtcFastSize) })
+                foreach (var (address, bytes) in elf.LoadedIn(start, size))
+                    for (uint i = 0; i < bytes.Length; i++) Poke(address + i, bytes[i]);
         }
     }
 }

@@ -179,7 +179,9 @@ void hal_pio_slice_end(uint64_t end_ns);                   /* and ends: the in-s
 void hal_pio_pin_mode(int gpio);                           /* pinMode() on a pin: back to the SIO */
 bool hal_pin_drives(int gpio);                             /* the sketch drives the pin (output, LEDC, DAC, tone) */                                      /* chip reset: every RMT channel released (rw_rmt.cpp) */
 
-time_t wall_clock();   /* [fs] the chip's clock, s since 1970 (rw_time_sync.cpp) */
+time_t wall_clock();   /* [fs] the chip's clock, s since 1970 (rw_clock.cpp) */
+void set_wall_clock(int64_t utc_us);
+void rtc_save();       /* [uyku-bellegi] the RTC memory to the host, for the next start (rw_rtc.cpp) */
 
 /* ---- [nvs] the chip's flash for what outlives a restart, by key (rw_flash.cpp) ---- */
 int flash_read(const char* key, void* out, int cap);       /* the stored length (more than cap: cut), or -1 none */

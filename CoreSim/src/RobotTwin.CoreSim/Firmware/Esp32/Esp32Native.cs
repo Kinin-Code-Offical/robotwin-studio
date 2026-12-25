@@ -116,7 +116,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private readonly string _loadedPath;
         private readonly bool _isCopy;
 
-        public Esp32SketchModule(string dllPath)
+        /// <param name="kept">[uyku-bellegi] The RTC memory this start finds (<see cref="Esp32RtcMemory"/>), read while the module loads.</param>
+        public Esp32SketchModule(string dllPath, string? kept = null)
         {
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -140,10 +141,12 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     _isCopy = true;
                 }
 
+                if (kept != null) Kernel32.SetEnvironmentVariableW(Esp32RtcMemory.Variable, kept);
                 _handle = Kernel32.LoadLibraryW(_loadedPath);
+                int err = Marshal.GetLastWin32Error();
+                if (kept != null) Kernel32.SetEnvironmentVariableW(Esp32RtcMemory.Variable, null);
                 if (_handle == IntPtr.Zero)
                 {
-                    int err = Marshal.GetLastWin32Error();
                     throw new InvalidOperationException($"Derlenmiş ESP32 kodu yüklenemedi: '{_loadedPath}' (Win32 hata kodu {err}).");
                 }
 
@@ -267,6 +270,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
             public static extern IntPtr LoadLibraryW(string path);
+
+            [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
+            public static extern bool SetEnvironmentVariableW(string name, string? value);
 
             [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Ansi, ExactSpelling = true, BestFitMapping = false)]
             public static extern IntPtr GetProcAddress(IntPtr module, string name);

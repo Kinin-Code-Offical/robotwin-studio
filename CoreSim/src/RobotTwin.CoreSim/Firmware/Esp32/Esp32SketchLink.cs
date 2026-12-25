@@ -23,8 +23,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>The shared section.</summary>
         IntPtr View { get; }
 
-        /// <summary>Starts the process; it runs in the sandbox when asked for and it can be had (<paramref name="note"/>: why not).</summary>
-        Esp32Isolation Start(string program, string host, bool sandbox, out Told? note);
+        /// <summary>Starts the process; it runs in the sandbox when asked for and it can be had (<paramref name="note"/>: why not). <paramref name="kept"/>: the RTC memory this start finds (<see cref="Esp32RtcMemory"/>).</summary>
+        Esp32Isolation Start(string program, string host, bool sandbox, string? kept, out Told? note);
 
         /// <summary>A packet waits for the host.</summary>
         void Signal();
@@ -84,13 +84,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public IntPtr View => (IntPtr)_at;
 
-        public Esp32Isolation Start(string program, string host, bool sandbox, out Told? note)
+        public Esp32Isolation Start(string program, string host, bool sandbox, string? kept, out Told? note)
         {
             note = null;
             var psi = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = "/" };
             psi.ArgumentList.Add(_path);
             if (!sandbox) psi.ArgumentList.Add("open");
             psi.Environment.Clear();   // nothing of the user's environment reaches the sketch
+            if (kept != null) psi.Environment[Esp32RtcMemory.Variable] = kept;
             try
             {
                 _process = Process.Start(psi) ?? throw new Esp32IsolationException("çizim süreci başlatılamadı", "the sketch process could not start");

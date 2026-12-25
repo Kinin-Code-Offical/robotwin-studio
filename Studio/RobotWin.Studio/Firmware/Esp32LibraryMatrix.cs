@@ -295,7 +295,17 @@ void loop() { delay(100); }
             // not a library: SNTP through the gateway's DNS to the world's server
             new Case("NTP saati (çekirdek)", "",
                 "#include <WiFi.h>\n#include <time.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);configTime(0,0,\"pool.ntp.org\");struct tm tm;bool ok=getLocalTime(&tm,10000);Serial.printf(\"SONUC ntp=%d year=%d\\n\",ok,ok?tm.tm_year+1900:0);}\nvoid loop(){delay(100);}\n",
-                @"^SONUC ntp=1 year=20[2-9][0-9]$", "configTime + getLocalTime: pool.ntp.org dünyanın sunucusuna çözülür"),
+                @"^SONUC ntp=1 year=20[2-9][0-9]$", "configTime + getLocalTime: pool.ntp.org dünyanın sunucusuna çözülür", Seconds: 16),
+            // [uyku-bellegi] not libraries: the RTC memory and the C library's clock, which go on through deep sleep and a restart
+            new Case("RTC belleği (derin uyku)", "",
+                "#include <sys/time.h>\nRTC_DATA_ATTR int boots=40;RTC_NOINIT_ATTR uint32_t resets;RTC_NOINIT_ATTR int woke;\nvoid setup(){Serial.begin(115200);if(esp_reset_reason()==ESP_RST_POWERON){resets=0;timeval tv={1750000000,0};settimeofday(&tv,NULL);}boots++;resets++;if(resets<3)esp_deep_sleep(200000);if(resets==3){woke=boots;ESP.restart();}int s=(int)(time(NULL)-1750000000);Serial.printf(\"SONUC uyku=%d acilis=%d sifirlama=%u saat=%d\\n\",woke,boots,(unsigned)resets,s>=1&&s<4);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC uyku=43 acilis=41 sifirlama=4 saat=1$", "RTC_DATA_ATTR uykudan, RTC_NOINIT_ATTR yeniden başlatmadan da sağ çıkar", Seconds: 4),
+            new Case("C saati ve takvimi", "",
+                "#include <time.h>\nvoid setup(){Serial.begin(115200);setenv(\"TZ\",\"CET-1CEST,M3.5.0,M10.5.0/3\",1);tzset();char a[40],b[40];struct tm l;time_t t=1711846799;localtime_r(&t,&l);strftime(a,sizeof a,\"%F %T %Z %V\",&l);t++;localtime_r(&t,&l);strftime(b,sizeof b,\"%c %z\",&l);int back=(int)(mktime(&l)-t);srand(5);int r=rand();Serial.printf(\"SONUC %s|%s|%d|%d|%d\\n\",a,b,back,r,(int)time(NULL)<5);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC 2024-03-31 01:59:59 CET 13\|Sun Mar 31 03:00:00 2024 \+0200\|0\|(\d+)\|1$", "yaz saati kuralı, strftime, mktime ve rand yonganın C kütüphanesindeki gibi"),
+            new Case("SNTP (esp_sntp)", "",
+                "#include <WiFi.h>\n#include <esp_sntp.h>\nvolatile int told=0;void synced(struct timeval* tv){told++;}\nvoid setup(){Serial.begin(115200);sntp_set_time_sync_notification_cb(synced);configTime(3*3600,0,\"pool.ntp.org\");WiFi.begin(\"RobotWin\",\"12345678\");while(WiFi.status()!=WL_CONNECTED)delay(50);unsigned long t0=millis();while(time(nullptr)<1600000000&&millis()-t0<25000)delay(100);time_t now=time(nullptr);struct tm l,g;localtime_r(&now,&l);gmtime_r(&now,&g);Serial.printf(\"SONUC saat=%d bildirim=%d fark=%d\\n\",now>1600000000,told,(l.tm_hour-g.tm_hour+24)%24);}\nvoid loop(){delay(100);}\n",
+                @"^SONUC saat=1 bildirim=1 fark=3$", "ağdan önce başlatılan istemci saati arkada ayarlar", Seconds: 30),
             new Case("Adafruit SSD1306", "Adafruit_SSD1306",
                 "#include <Wire.h>\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\nAdafruit_SSD1306 oled(128,64,&Wire,-1);\nvoid setup(){Serial.begin(115200);bool ok=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);oled.clearDisplay();oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);oled.setCursor(0,0);oled.print(\"RobotWin\");oled.display();Serial.printf(\"SONUC begin=%d w=%d\\n\",ok,oled.width());}\nvoid loop(){delay(100);}\n",
                 @"^SONUC begin=[01] w=128$", "ekran takılı değil: çizim çalışır, I²C yanıtsız"),

@@ -1044,8 +1044,12 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
         }
     }
 
-    if (g_crashed) return RW_STATUS_CRASHED;
+    if (g_crashed) {
+        rtc_save();   // [uyku-bellegi] RTC_NOINIT_ATTR variables outlive the crash
+        return RW_STATUS_CRASHED;
+    }
     if (g_sim_wdt) {
+        rtc_save();
         // [h-esp32-hesap-zamani] a task computed for watchdog_ms of simulated time without an Arduino call
         unsigned long ms = (unsigned long)(uptime_ns() / 1000000ull);
         report(RW_STATUS_WATCHDOG,

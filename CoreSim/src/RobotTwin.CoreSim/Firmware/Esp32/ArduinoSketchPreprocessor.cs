@@ -53,6 +53,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public List<FunctionInfo> Functions { get; } = new List<FunctionInfo>();
         }
 
+        private static readonly System.Text.RegularExpressions.Regex RtcLast = new System.Text.RegularExpressions.Regex(
+            @"(?<=^|[;{}\n])(?<lead>[ \t]*)(?<decl>[A-Za-z_][^;{}=()#\n]*?[\w\]])[ \t]+(?<attr>RTC_(?:DATA|NOINIT|SLOW|FAST)_ATTR)(?=[ \t]*[=;{])",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>[uyku-bellegi] "int boots RTC_DATA_ATTR = 0;", as GCC takes it, with the attribute in front, as MSVC does; lines stay where they are.</summary>
+        internal static string RtcFirst(string source) =>
+            source.IndexOf("_ATTR", StringComparison.Ordinal) < 0 ? source : RtcLast.Replace(source, "${lead}${attr} ${decl}");
+
         public static Result Process(IReadOnlyList<SketchSourceFile> files)
         {
             if (files == null || files.Count == 0) throw new ArgumentException("No sketch source.", nameof(files));
@@ -78,7 +86,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 }
             }
 
-            string source = merged.ToString();
+            string source = RtcFirst(merged.ToString());
             char[] original = source.ToCharArray();
             char[] noComments;
             char[] masked;

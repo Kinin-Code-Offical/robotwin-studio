@@ -28,6 +28,12 @@
 #include <ctype.h>
 #include <limits.h>
 #include <float.h>
+#include <time.h>
+#include <sys/time.h>   /* [cizim-saati] the chip's clock (rw_clock.cpp) */
+#ifdef _WIN32
+#undef RAND_MAX
+#define RAND_MAX 0x7fffffff   /* newlib's rand() (rw_clock.cpp) */
+#endif
 #ifdef __cplusplus
 /* Standard C++ headers are pulled in before the Arduino macros below are defined. */
 #include <algorithm>
@@ -143,16 +149,8 @@ static inline unsigned long long __builtin_bswap64(unsigned long long x) { retur
 #define __builtin_constant_p(x) 0   /* "not known while compiling": the library takes its general path */
 #endif
 #endif
-#define IRAM_ATTR
-#define DRAM_ATTR
-#define EXT_RAM_ATTR
-#define RTC_DATA_ATTR
-#define RTC_RODATA_ATTR
-#define RTC_NOINIT_ATTR
-#define RTC_IRAM_ATTR
+#include "esp_attr.h"   /* IRAM_ATTR, RTC_DATA_ATTR ... */
 #define ARDUINO_ISR_ATTR
-#define WORD_ALIGNED_ATTR
-#define NOINLINE_ATTR
 #define ICACHE_RAM_ATTR
 #define PROGMEM
 #define PGM_P const char*

@@ -9,6 +9,7 @@
  */
 #pragma once
 #include <stdint.h>
+#include <sys/time.h>
 #include <stddef.h>
 #include "esp_system.h"
 
@@ -61,17 +62,12 @@ typedef struct {
 } camera_config_t;
 
 typedef struct {
-    long tv_sec;
-    long tv_usec;
-} rw_cam_timeval;
-
-typedef struct {
     uint8_t* buf;
     size_t len;
     size_t width;
     size_t height;
     pixformat_t format;
-    rw_cam_timeval timestamp;
+    struct timeval timestamp;
 } camera_fb_t;
 
 #define OV7670_PID 0x76

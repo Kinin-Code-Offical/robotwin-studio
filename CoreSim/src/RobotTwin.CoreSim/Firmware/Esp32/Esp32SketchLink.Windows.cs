@@ -46,9 +46,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public IntPtr View => _view;
 
-        public Esp32Isolation Start(string dll, string host, bool sandbox, out Told? note)
+        public Esp32Isolation Start(string dll, string host, bool sandbox, string? kept, out Told? note)
         {
             note = null;
+            _environment = SketchEnvironment(kept);
             IntPtr up = _upEvent!.Raw, process = IntPtr.Zero;
             var isolation = Esp32Isolation.Process;
             string cmd = "\"" + host + "\" \"" + dll + "\" " + (ulong)_section.ToInt64() + " " + (ulong)up.ToInt64() + " " + (ulong)_hostEvent.ToInt64();
@@ -161,13 +162,28 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return job;
         }
 
+        private string _environment = "\0\0";
+
+        /// <summary>
+        /// [uyku-bellegi] The sketch's whole environment: what Windows needs to start a process and the RTC memory it wakes with.
+        /// Nothing of the user's reaches it (their name, their folders, what other programs keep there).
+        /// </summary>
+        private static string SketchEnvironment(string? kept)
+        {
+            var block = new StringBuilder();
+            if (kept != null) block.Append(Esp32RtcMemory.Variable).Append('=').Append(kept).Append('\0');   // (names in order)
+            foreach (string name in new[] { "SystemDrive", "SystemRoot", "windir" })
+                if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) block.Append(name).Append('=').Append(value).Append('\0');
+            return block.Append('\0').ToString();
+        }
+
         private IntPtr Launch(string host, string commandLine, IntPtr[] handles, IntPtr appContainerSid)
         {
             IntPtr size = IntPtr.Zero;
             Native.InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref size);
             IntPtr list = Marshal.AllocHGlobal(size);
             IntPtr handleArray = Marshal.AllocHGlobal(IntPtr.Size * handles.Length);
-            IntPtr token = IntPtr.Zero;
+            IntPtr token = IntPtr.Zero, environment = Marshal.StringToHGlobalUni(_environment);
             bool listReady = false;
             try
             {
@@ -185,11 +201,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 si.lpAttributeList = list;
                 var cmd = new StringBuilder(commandLine);
                 string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-                uint flags = Native.EXTENDED_STARTUPINFO_PRESENT | Native.CREATE_SUSPENDED | Native.CREATE_NO_WINDOW | Native.OneAbove(Native.GetPriorityClass(Native.GetCurrentProcess()));
+                uint flags = Native.EXTENDED_STARTUPINFO_PRESENT | Native.CREATE_SUSPENDED | Native.CREATE_NO_WINDOW | Native.CREATE_UNICODE_ENVIRONMENT | Native.OneAbove(Native.GetPriorityClass(Native.GetCurrentProcess()));
                 Native.PROCESS_INFORMATION pi;
                 bool started = token != IntPtr.Zero
-                    ? Native.CreateProcessAsUserW(token, host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, system, ref si, out pi)
-                    : Native.CreateProcessW(host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, IntPtr.Zero, system, ref si, out pi);
+                    ? Native.CreateProcessAsUserW(token, host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, environment, system, ref si, out pi)
+                    : Native.CreateProcessW(host, cmd, IntPtr.Zero, IntPtr.Zero, true, flags, environment, system, ref si, out pi);
                 if (!started) throw token != IntPtr.Zero ? Fail("korumalı alanda (AppContainer) süreç başlatılamadı", "the process could not start in the sandbox (AppContainer)")
                     : Fail("çizim süreci başlatılamadı", "the sketch process could not start");
                 if (!Native.AssignProcessToJobObject(_job, pi.hProcess))
@@ -210,6 +226,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (listReady) Native.DeleteProcThreadAttributeList(list);
                 Marshal.FreeHGlobal(list);
                 Marshal.FreeHGlobal(handleArray);
+                Marshal.FreeHGlobal(environment);
                 if (token != IntPtr.Zero) Native.CloseHandle(token);
             }
         }
@@ -338,6 +355,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
             public const uint CREATE_SUSPENDED = 0x00000004;
             public const uint CREATE_NO_WINDOW = 0x08000000;
+            public const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
 
             /// <summary>
             /// [cizim-sirasi] The priority class a sketch's process starts with. It works for microseconds at a time while the simulation

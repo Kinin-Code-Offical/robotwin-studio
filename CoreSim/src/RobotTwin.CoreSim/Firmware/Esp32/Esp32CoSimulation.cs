@@ -705,7 +705,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 try
                 {
-                    var process = new Esp32SketchProcess(DllPath, host, _callbacks, sandbox);
+                    var process = new Esp32SketchProcess(DllPath, host, _callbacks, sandbox, _rtcMemory.ForStart(ResetReason));
                     if (sandbox && process.Isolation != Esp32Isolation.Sandbox && !weakerAllowed)
                     {
                         process.Dispose();
@@ -742,7 +742,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
 
             Isolation = Esp32Isolation.InProcess;
-            return new Esp32SketchModule(DllPath);
+            return new Esp32SketchModule(DllPath, _rtcMemory.ForStart(ResetReason));
         }
 
         private IEsp32SketchModule? Refuse(Told why)
@@ -1645,6 +1645,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public void EraseFlash() => _flash.Clear();
 
         private readonly byte[] _flashKey = new byte[48];
+        private readonly Esp32RtcMemory _rtcMemory = new Esp32RtcMemory();
 
         private int OnFlashRequest(int op, IntPtr input, int inputLength, IntPtr output, int outputCapacity)
         {
@@ -1697,6 +1698,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (op == Esp32RadioOp.UartPins) return OnUartPins(input, inputLength);
             if (op == Esp32RadioOp.PioPins) return OnPioPins(input, inputLength);
             if (op >= Esp32RadioOp.TwaiInstall && op <= Esp32RadioOp.TwaiClear) return OnTwaiRequest(op, input, inputLength, output, outputCapacity);   // [d8-8]
+            if (op == Esp32RadioOp.RtcSave) return _rtcMemory.Save(input, inputLength);   // [uyku-bellegi]
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             if (!Options.HasRadio) return op == Esp32RadioOp.Reset ? Esp32RadioOp.NoHardware : Esp32RadioOp.NotSupported;   // [pico-w]
             var radio = Radio;
