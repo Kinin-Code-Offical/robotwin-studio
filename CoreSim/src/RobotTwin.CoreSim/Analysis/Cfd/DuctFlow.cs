@@ -269,28 +269,30 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             if (unsteady && expect > 0) least = (int)Math.Min(s.MaxSteps, Math.Max(5 * chunk, 2 * longest / expect / dt));   // [cfd-sinir] developed: the flow through the box twice (not the viscous time across it, which a shedding wake never reaches)
             // a flow that keeps swinging (a wake at high Reynolds number) never settles step to step: it is taken as settled in the
             // mean when two windows of 25 checks in a row give the same mean flows, and the answer is the last window's mean
-            // whose the cells of the open faces' layers are: a velocity's before a pressure's where two meet, as the solver holds them
-            var owner = new sbyte[nx * ny * nz];
-            for (int i = 0; i < owner.Length; i++) owner[i] = -1;
+            // the open faces' layers: a cell where two meet is a velocity's before a pressure's, as the solver holds it, and shared by pressures
             var layer = new int[6][];
-            foreach (int f in Enumerable.Range(0, 6).Where(Open).OrderBy(f => given[f] == null))
+            var share = new double[6][];
+            int At(int f, int i) => axis[f] == 0 ? i % nx : axis[f] == 1 ? i / nx % ny : i / (nx * ny);
+            bool In(int f, int i) => Open(f) && At(f, i) == (f % 2 == 0 ? 0 : (f < 2 ? nx : f < 4 ? ny : nz) - 1);
+            for (int f = 0; f < 6; f++)
             {
+                if (!Open(f)) continue;
                 var cells = new List<int>();
-                int at = f % 2 == 0 ? 0 : (f < 2 ? nx : f < 4 ? ny : nz) - 1;
-                for (int b = 0; b < (axis[f] == 2 ? ny : nz); b++)
-                for (int a = 0; a < (axis[f] == 0 ? ny : nx); a++)
+                var parts = new List<double>();
+                for (int i = 0; i < nx * ny * nz; i++)
                 {
-                    int i = axis[f] == 0 ? lbm.Index(at, a, b) : axis[f] == 1 ? lbm.Index(a, at, b) : lbm.Index(a, b, at);
-                    if (owner[i] >= 0) continue;
-                    owner[i] = (sbyte)f;
+                    if (!In(f, i)) continue;
+                    int first = Enumerable.Range(0, 6).Where(o => given[o] != null && In(o, i)).DefaultIfEmpty(-1).First();
+                    if (first >= 0 && first != f) continue;
                     cells.Add(i);
+                    parts.Add(first == f ? 1 : 1.0 / Enumerable.Range(0, 6).Count(o => In(o, i)));
                 }
 
-                layer[f] = cells.ToArray();
+                (layer[f], share[f]) = (cells.ToArray(), parts.ToArray());
             }
 
             // along the face's axis, as a flow through a slice is
-            double Through(int f) => (f % 2 == 0 ? 1 : -1) * lbm.Given(layer[f], owner, (sbyte)f);
+            double Through(int f) => (f % 2 == 0 ? 1 : -1) * lbm.Given(layer[f], share[f]);
 
             // [cift-adim] every reading is the mean of two steps in a row: with little viscosity to a cell the lattice keeps a
             // flicker that turns round at each step (1 − 1/τ near −1), strongest beside a held pressure. In a settled flow the mean

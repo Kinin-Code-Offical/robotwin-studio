@@ -185,27 +185,31 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         }
 
         /// <summary>
-        /// [cift-adim] The mass <paramref name="who"/>'s cells give the fluid cells round them in the step to come, less what those give
-        /// them (lattice units): what flows in through a face whose cells they are. Mass goes from cell to cell and none is lost, so in
-        /// a settled flow the faces' sum is nought, whichever way they meet; the flows through slices across the box are not, where a
-        /// corner lies between two open faces. (Run without the GPU only: it reads the populations.)
+        /// [cift-adim] The mass these cells give the fluid cells round them in the step to come, less what those give them (lattice
+        /// units), each cell's by its <paramref name="share"/>: what flows in through a face whose layer they are, a cell of two faces
+        /// shared between them. Mass goes from cell to cell and none is lost, so in a settled flow the faces' sum is nought, whichever
+        /// way they meet; the flows through slices across the box are not, where a corner lies between two open faces. (Without the
+        /// GPU only: it reads the populations.)
         /// </summary>
-        public double Given(int[] cells, sbyte[] owner, sbyte who)
+        public double Given(int[] cells, double[] share)
         {
             int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
             double sum = 0;
-            foreach (int i in cells)
+            for (int c = 0; c < cells.Length; c++)
             {
-                if (owner[i] != who || Solid[i]) continue;
-                int x = i % nx, y = i / nx % ny, z = i / (nx * ny);
+                int i = cells[c], x = i % nx, y = i / nx % ny, z = i / (nx * ny);
+                if (Solid[i]) continue;
+                double given = 0;
                 for (int q = 1; q < 19; q++)
                 {
                     int tx = x + Cx[q], ty = y + Cy[q], tz = z + Cz[q];
                     if (PeriodicZ) tz = (tz + nz) % nz;
                     if (tx < 0 || ty < 0 || tz < 0 || tx >= nx || ty >= ny || tz >= nz) continue;
                     int j = (tz * ny + ty) * nx + tx;
-                    if (owner[j] != who && !Solid[j]) sum += _f[q * n + i] - _f[Opp[q] * n + j];
+                    if (!Solid[j]) given += _f[q * n + i] - _f[Opp[q] * n + j];
                 }
+
+                sum += share[c] * given;
             }
 
             return sum;
@@ -1053,12 +1057,21 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                         }
 
                         // [cfd-sinir] the pressure faces, after streaming: the entering populations from the leaving ones
-                        if (zouIn) ZouHeX(fq, rhoIn, 1);
-                        if (zouOut) ZouHeX(fq, rhoOut, -1);
-                        if (zouY0) ZouHe(fq, rhoY0, 1, 1);
-                        if (zouY1) ZouHe(fq, rhoY1, 1, -1);
-                        if (zouZ0) ZouHe(fq, rhoZ0, 2, 1);
-                        if (zouZ1) ZouHe(fq, rhoZ1, 2, -1);
+                        int held = (zouIn ? 1 : 0) + (zouOut ? 1 : 0) + (zouY0 ? 1 : 0) + (zouY1 ? 1 : 0) + (zouZ0 ? 1 : 0) + (zouZ1 ? 1 : 0);
+                        if (held > 1)
+                        {
+                            // [basinc-kosesi] where two such faces meet each one's rule lacks what comes in through the other (counted as
+                            // none, it ran away at any speed): the edge rests at the mean of the pressures. Moving as the cell inside it
+                            // does, it drove a flow of its own round the corner
+                            double mean = ((zouIn ? rhoIn : 0) + (zouOut ? rhoOut : 0) + (zouY0 ? rhoY0 : 0) + (zouY1 ? rhoY1 : 0) + (zouZ0 ? rhoZ0 : 0) + (zouZ1 ? rhoZ1 : 0)) / held;
+                            for (int q = 0; q < 19; q++) fq[q] = wL[q] * mean;
+                        }
+                        else if (zouIn) ZouHeX(fq, rhoIn, 1);
+                        else if (zouOut) ZouHeX(fq, rhoOut, -1);
+                        else if (zouY0) ZouHe(fq, rhoY0, 1, 1);
+                        else if (zouY1) ZouHe(fq, rhoY1, 1, -1);
+                        else if (zouZ0) ZouHe(fq, rhoZ0, 2, 1);
+                        else if (zouZ1) ZouHe(fq, rhoZ1, 2, -1);
                         if (fvOn)
                         {
                             // [cfd-sinir] a face held at a velocity: the equilibrium there at the cell's last density

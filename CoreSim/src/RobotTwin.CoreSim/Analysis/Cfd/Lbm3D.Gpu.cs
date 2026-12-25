@@ -1120,12 +1120,20 @@ void Step(uint3 id : SV_DispatchThreadID)
     [loop] for (int q = 0; q < 19; q++) f[q] = Pull(q, i, x, y, z, inner, me, wb, link, rhoI, uxI, uyI, uzI, zou);
 
     // the pressure faces, after streaming: the entering populations from the leaving ones
-    if ((zou & 1u) != 0) ZouHeX(f, RhoIn, 1);
-    if ((zou & 2u) != 0) ZouHeX(f, RhoOut, -1);
-    if ((zou & 4u) != 0) ZouHe(f, RhoY0, 1, 1);
-    if ((zou & 8u) != 0) ZouHe(f, RhoY1, 1, -1);
-    if ((zou & 16u) != 0) ZouHe(f, RhoZ0, 2, 1);
-    if ((zou & 32u) != 0) ZouHe(f, RhoZ1, 2, -1);
+    uint held = countbits(zou);
+    if (held > 1)
+    {
+        // where two such faces meet the edge rests at the mean of the pressures
+        float mean = (((zou & 1u) != 0 ? RhoIn : 0) + ((zou & 2u) != 0 ? RhoOut : 0) + ((zou & 4u) != 0 ? RhoY0 : 0) + ((zou & 8u) != 0 ? RhoY1 : 0)
+            + ((zou & 16u) != 0 ? RhoZ0 : 0) + ((zou & 32u) != 0 ? RhoZ1 : 0)) / held;
+        [unroll] for (int qe = 0; qe < 19; qe++) f[qe] = WQ[qe] * mean;
+    }
+    else if (zou == 1u) ZouHeX(f, RhoIn, 1);
+    else if (zou == 2u) ZouHeX(f, RhoOut, -1);
+    else if (zou == 4u) ZouHe(f, RhoY0, 1, 1);
+    else if (zou == 8u) ZouHe(f, RhoY1, 1, -1);
+    else if (zou == 16u) ZouHe(f, RhoZ0, 2, 1);
+    else if (zou == 32u) ZouHe(f, RhoZ1, 2, -1);
 
     float rho = 0, mx = 0, my = 0, mz = 0;
     [unroll] for (int q1 = 0; q1 < 19; q1++) { float v = f[q1]; rho += v; mx += CX[q1] * v; my += CY[q1] * v; mz += CZ[q1] * v; }
