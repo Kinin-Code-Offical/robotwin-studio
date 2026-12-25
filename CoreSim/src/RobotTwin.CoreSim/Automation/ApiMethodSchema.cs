@@ -105,6 +105,9 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (string kind in other.Kinds) MayBe(kind);
         }
 
+        /// <summary>A null means something of its own ("variant?: string|null"), so it may be sent.</summary>
+        public bool Nullable { get; private set; }
+
         /// <summary>[api-imza] Its value is told in words after a colon ("side?: top|bottom"): the words after a "|" are its choices, not names.</summary>
         internal bool Worded { get; set; }
 
@@ -114,6 +117,12 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         internal void Choice(string value)
         {
+            if (value == "null")
+            {
+                Nullable = true;
+                return;
+            }
+
             if (OneOf.Count == 0 && Default != null) OneOf.Add(Default);
             if (Type == null && _kinds.Count == 0 && OneOf.Count == 0 && !Worded) Type = ApiParamKinds.Of(Name);   // "a | [a]": what its name stands for, or a list
             bool literal = value.Length > 1 && value[0] == '"' && value[value.Length - 1] == '"';   // a value that is also a kind's name: "boolean"
@@ -376,8 +385,14 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var p in Params)
             {
                 var o = new JsonObject { ["description"] = p.Text };
-                if (p.Kinds.Count > 0) o["type"] = p.Kinds.Count == 1 ? (JsonNode)p.Kinds[0] : new JsonArray(p.Kinds.Select(k => (JsonNode)k).ToArray());
-                if (p.Values() is { } values) o["enum"] = values;
+                var kinds = p.Kinds.Count > 0 && p.Nullable ? p.Kinds.Append("null").ToList() : p.Kinds;
+                if (kinds.Count > 0) o["type"] = kinds.Count == 1 ? (JsonNode)kinds[0] : new JsonArray(kinds.Select(k => (JsonNode)k).ToArray());
+                if (p.Values() is { } values)
+                {
+                    if (p.Nullable) values.Add((JsonNode?)null);
+                    o["enum"] = values;
+                }
+
                 if (p.Default != null)
                     o["default"] = p.Type == "boolean" ? p.Default == "true" : p.Type is "number" or "integer" && ApiParam.IsNumber(p.Default, out double number) ? number : (JsonNode)p.Default;
                 if (p.Instead.Count > 0) o["x-instead-of"] = new JsonArray(p.Instead.Select(x => (JsonNode)x).ToArray());

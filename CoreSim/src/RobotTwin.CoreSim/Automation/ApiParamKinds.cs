@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Automation
                 "gravity_case group hex hole_material host id ignore imu inputs joint joints_topic key kind language layer lidar make material material_a material_b method metric " +
                 "mode model name net new_ref node object odom of op out output overlay package palette param part part_material path pin plane plc point port pose_topic prefix " +
                 "rename preset project_data projection purpose quantity query queue_id ref reference resume robot root_link rope run_id runtime schema_version search severity " +
-                "shaft_material shape side source space stress_unit style subject target tcp template test text time_column title to_face topic type units url view " +
+                "shaft_material shape side source space stress_unit style subject target tcp template test text time_column title to_face topic type units url variant view " +
                 "with world world_data world_json zone",
             ["boolean"] =
                 "again air all apply armed bodies cable_ropes cache circuit clear clear_obstacles colours construction contacts damage determinism dry_run earth " +

@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Design
                 results.Add(r);
                 try
                 {
-                    Measure(Variants.Resolve(schematic, variant), library, seconds, net, ambientC, r, token, code, package);
+                    Measure(Variants.Resolve(schematic, variant, library), library, seconds, net, ambientC, r, token, code, package);
                 }
                 catch (Exception ex) when (ex is AnalogSimulationException || ex is InvalidOperationException || ex is ArgumentException || ex is KeyNotFoundException || ex is Automation.ApiException)
                 {

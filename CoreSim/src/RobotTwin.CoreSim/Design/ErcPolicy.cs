@@ -64,7 +64,16 @@ namespace RobotTwin.CoreSim.Design
             new ErcRuleInfo("label-single", "Tek etiket", ErcSeverity.Warning, "Aynı adda başka etiket yok ve hatta tek pin var"),
             new ErcRuleInfo("nc-floating", "Boşta NC işareti", ErcSeverity.Warning, "NC işareti bir pinin üzerinde değil"),
             new ErcRuleInfo("hier-label-no-pin", "Pinsiz hiyerarşik etiket", ErcSeverity.Warning, "Hiyerarşik etiketin sayfa sembolünde pini yok"),
-            new ErcRuleInfo("sheet-pin-no-label", "Etiketsiz sayfa pini", ErcSeverity.Warning, "Sayfa pininin alt sayfada hiyerarşik etiketi yok")
+            new ErcRuleInfo("sheet-pin-no-label", "Etiketsiz sayfa pini", ErcSeverity.Warning, "Sayfa pininin alt sayfada hiyerarşik etiketi yok"),
+            // [sema-api] rules the check has that could be neither set nor listed
+            new ErcRuleInfo("value-unreadable", "Okunamayan değer", ErcSeverity.Warning, "Parçanın değeri sayı olarak okunamıyor"),
+            new ErcRuleInfo("net-crosses-boards", "Demetsiz geçen hat", ErcSeverity.Error, "Bir hat iki kart arasında kablo demeti olmadan geçiyor"),
+            new ErcRuleInfo("harness-end-missing", "Ucu eksik demet", ErcSeverity.Error, "Kablo demetinin bir ucundaki parça yok"),
+            new ErcRuleInfo("harness-not-connector", "Konnektörsüz demet", ErcSeverity.Warning, "Kablo demetinin bir ucu konnektör değil"),
+            new ErcRuleInfo("harness-same-board", "Aynı karta dönen demet", ErcSeverity.Warning, "Kablo demetinin iki ucu da aynı kartta"),
+            new ErcRuleInfo("harness-pin-count", "Demette pin sayısı", ErcSeverity.Error, "Kablo demetinin iki ucundaki konnektörlerin pin sayısı farklı"),
+            new ErcRuleInfo("harness-shorts-nets", "Demette kısa devre", ErcSeverity.Error, "Kablo demeti adları farklı iki hattı birleştiriyor"),
+            new ErcRuleInfo("harness-open-end", "Demette boş uç", ErcSeverity.Warning, "Kablo demetinin bir teli öbür kartta hiçbir şeye bağlı değil")
         };
 
         public static ErcRuleInfo? Find(string code) => Rules.FirstOrDefault(r => string.Equals(r.Code, code, StringComparison.Ordinal));
@@ -117,7 +126,7 @@ namespace RobotTwin.CoreSim.Design
                     ErcRuleSeverity.Info => ErcSeverity.Info,
                     _ => v.Severity
                 };
-                var shown = level == v.Severity ? v : new ErcViolation(level, v.Code, v.Message, v.Location, v.RefDes, v.Net);
+                var shown = level == v.Severity ? v : new ErcViolation(level, v.Code, v.Message, v.Location, v.RefDes, v.Net) { Sheet = v.Sheet };
                 if (held.FirstOrDefault(e => Matches(e, v)) is { } ex) result.Excluded.Add((shown, ex));
                 else result.Shown.Add(shown);
             }

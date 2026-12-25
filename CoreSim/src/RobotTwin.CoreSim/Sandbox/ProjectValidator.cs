@@ -115,7 +115,8 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             if (unknown || custom.Count > 0) return;   // the rules want every part known
-            foreach (var v in ElectricalRulesChecker.Check(project.Schematic, library).Where(v => v.Severity == ErcSeverity.Error))
+            // [sema-api] with the severities and the accepted markers its owner set, as the Circuit page counts them
+            foreach (var v in ErcPolicy.Apply(project.Schematic, ElectricalRulesChecker.Check(project.Schematic, library)).Shown.Where(v => v.Severity == ErcSeverity.Error))
                 add("error", "erc", v.RefDes ?? v.Net ?? v.Code, v.Code + ": " + v.Message);
         }
 

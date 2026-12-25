@@ -67,7 +67,8 @@ namespace RobotTwin.CoreSim.Design
         /// parts not fitted are taken out (their wires and labels stay, so the nets keep their names), swapped parts take
         /// the other definition or preset, values are overridden. Everything that simulates or lists the design reads this.
         /// </summary>
-        public static Schematic Resolve(Schematic schematic, DesignVariant? variant)
+        /// <param name="library">Where its ready parts are found (null: the catalogue).</param>
+        public static Schematic Resolve(Schematic schematic, DesignVariant? variant, PartLibrary? library = null)
         {
             if (variant == null || variant.Parts.Values.All(o => o.IsEmpty)) return schematic;
             schematic.EnsurePartUids();
@@ -84,7 +85,13 @@ namespace RobotTwin.CoreSim.Design
                     p.PresetId = null;
                 }
 
-                if (o.PresetId != null) p.PresetId = o.PresetId;
+                if (o.PresetId != null)
+                {
+                    // [sema-api] another ready part brings its own values: the drawn part's do not cover them
+                    p.PresetId = o.PresetId;
+                    foreach (var key in (library ?? PartLibrary.Default).FindPreset(o.PresetId)?.Parameters.Keys ?? Enumerable.Empty<string>()) p.Parameters.Remove(key);
+                }
+
                 foreach (var kv in o.Parameters) p.Parameters[kv.Key] = kv.Value;
             }
 

@@ -58,8 +58,8 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware|harness|remove_harness|rename_board|remove_board, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
-            Add("circuit.netlist", "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}", p => DraftJson(Draft));
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware|harness|remove_harness|rename_board|remove_board|title|variant|remove_variant|use_variant|fit|severity|accept|no_connect|source|bom|annotate|net_class|note|draw, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
+            Add("circuit.netlist", "→ {title, variant, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[{severity: error|warning|info, code, message, ref, net, sheet}], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}", p => DraftJson(Draft));
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
             {
@@ -166,7 +166,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             // [gercek-deger] the circuit page's part-tolerance setting and its Monte Carlo analysis
             Add("circuit.tolerances", "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is", CircuitTolerances);
-            Add("circuit.monte_carlo", "{net, metric=final: final|mean|max|min|peak_to_peak|rms, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run", CircuitMonteCarlo);
+            Add("circuit.monte_carlo", "{net, metric: final|mean|max|min|peak_to_peak|rms = final, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run", CircuitMonteCarlo);
             Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[]} → describe — loads the draft as the session's simulation", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
@@ -189,6 +189,7 @@ namespace RobotTwin.CoreSim.Automation
                 File.WriteAllText(path, netlist);
                 return new JsonObject { ["path"] = path, ["left_out"] = J.Strs(leftOut) };
             });
+            AddDesignMethods();   // [sema-api]
             Add("circuit.save", "{path} → path — saves the draft as a .rwproj (the app opens it)", p =>
             {
                 string path = SafePath(J.ReqStr(p, "path"), ProjectPackage.Extension);
@@ -234,7 +235,7 @@ namespace RobotTwin.CoreSim.Automation
         private static ProjectPackage CopyOf(ProjectPackage pkg) => ProjectPackage.FromBytes(pkg.ToBytes());
 
         /// <summary>[varyant-her-yerde] The draft's circuit as the chosen alternative has it: what is solved and written out.</summary>
-        private Schematic Chosen => Variants.Active(Draft.Schematic);
+        private Schematic Chosen => Variants.Resolve(Draft.Schematic, Variants.Find(Draft.Schematic, Draft.Schematic.ActiveVariant), _host.Library);
 
         /// <summary>The edits on a copy of the draft; the copy takes its place only when every one of them took.</summary>
         private JsonNode CircuitEdit(JsonObject? p)
@@ -320,6 +321,8 @@ namespace RobotTwin.CoreSim.Automation
 
                 case "remove":
                 {
+                    if (J.Has(op, "notes") || J.Has(op, "drawings"))
+                        return J.Has(op, "ref") ? throw ApiException.BadParam("ref", "a part or drawings, one edit each") : RemoveDrawn(doc, op);
                     var part = PartOf(doc, J.ReqStr(op, "ref"));
                     WiredEditing.Remove(doc, lib, part);   // [telli-sema] a label a wire also holds stays
                     pkg.Firmware.RemoveAll(f => string.Equals(f.BoardRefDes, part.RefDes, StringComparison.OrdinalIgnoreCase));
@@ -397,7 +400,8 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 default:
-                    throw ApiException.BadParam("op", "one of " + string.Join(" | ", CircuitFields.Keys));
+                    if (DesignOps.Contains(kind)) return DesignOp(pkg, kind, op);   // [sema-api]
+                    throw ApiException.UnknownName("op", kind, CircuitFields.Keys, "op", "invalid_param");
             }
         }
 
@@ -500,7 +504,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             ["add_part"] = new[] { "op", "part", "ref", "x", "y", "rotation", "params", "board" },
             ["set"] = new[] { "op", "ref", "new_ref", "x", "y", "rotation", "params", "board" },
-            ["remove"] = new[] { "op", "ref" },
+            ["remove"] = new[] { "op", "ref", "notes", "drawings" },
             ["connect"] = new[] { "op", "a", "b", "net" },
             ["net"] = new[] { "op", "pins", "pin", "name" },
             ["disconnect"] = new[] { "op", "pin" },
@@ -509,6 +513,21 @@ namespace RobotTwin.CoreSim.Automation
             ["remove_harness"] = new[] { "op", "name" },
             ["rename_board"] = new[] { "op", "name", "new_name" },
             ["remove_board"] = new[] { "op", "name" },
+            // [sema-api] ApiSession.Design.cs
+            ["title"] = new[] { "op", "title" },
+            ["variant"] = new[] { "op", "name", "new_name", "note", "copy_of" },
+            ["remove_variant"] = new[] { "op", "name" },
+            ["use_variant"] = new[] { "op", "name" },
+            ["fit"] = new[] { "op", "variant", "ref", "refs", "fitted", "part", "params", "reset" },
+            ["severity"] = new[] { "op", "rule", "severity" },
+            ["accept"] = new[] { "op", "rule", "ref", "net", "comment", "remove" },
+            ["no_connect"] = new[] { "op", "pin", "pins", "on", "x", "y", "sheet" },
+            ["source"] = new[] { "op", "ref", "manufacturer", "mpn", "supplier", "supplier_pn", "unit_price", "minimum_order", "remove" },
+            ["bom"] = new[] { "op", "currency", "boards" },
+            ["annotate"] = new[] { "op", "order", "reset", "power_symbols" },
+            ["net_class"] = new[] { "op", "net", "class" },
+            ["note"] = new[] { "op", "index", "text", "x", "y", "size", "boxed", "bold", "sheet" },
+            ["draw"] = new[] { "op", "index", "shape", "points", "width", "filled", "dashed", "net_class", "cells", "column_widths", "row_heights", "text_size", "sheet" },
         };
 
         private void SetParams(SchematicPart part, JsonObject op)
@@ -602,7 +621,13 @@ namespace RobotTwin.CoreSim.Automation
             foreach (string by in name == null ? new[] { target, WiredEditing.FreeName(doc) } : new[] { target })
             {
                 Label(doc, netlist, on, by);
-                if (WiredEditing.Nets(doc, _host.Library, names: false).SequenceEqual(Expected(by), StringComparer.Ordinal)) return by;
+                if (WiredEditing.Nets(doc, _host.Library, names: false).SequenceEqual(Expected(by), StringComparer.Ordinal))
+                {
+                    // [sema-api] a pin joined to something is not left open any more: its flag goes
+                    foreach (var x in on) doc.NoConnects.RemoveAll(f => Schematic.SameSheet(f.Sheet, x.Part.Sheet) && f.Position.Equals(x.Tip));
+                    return by;
+                }
+
                 back();
             }
 
@@ -757,6 +782,7 @@ namespace RobotTwin.CoreSim.Automation
             var lib = _host.Library;
             var doc = pkg.Schematic;
             var netlist = doc.BuildNetlist(lib);
+            var checkedNow = ErcPolicy.Apply(doc, ElectricalRulesChecker.Check(doc, lib));   // [sema-api] with the severities and the accepted markers of its owner
             var parts = new JsonArray();
             foreach (var part in doc.Parts)
             {
@@ -793,13 +819,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var erc = new JsonArray();
-            foreach (var v in ElectricalRulesChecker.Check(doc, lib))
-            {
-                var row = new JsonObject { ["severity"] = v.SeverityText, ["code"] = v.Code, ["message"] = v.Message };
-                if (v.RefDes != null) row["ref"] = v.RefDes;
-                if (v.Net != null) row["net"] = v.Net;
-                erc.Add(row);
-            }
+            foreach (var v in checkedNow.Shown) erc.Add(Marker(doc, v, "code"));
 
             var firmware = new JsonArray(pkg.Firmware.Select(f => (JsonNode)new JsonObject
             {
@@ -809,6 +829,7 @@ namespace RobotTwin.CoreSim.Automation
             return new JsonObject
             {
                 ["title"] = doc.Title,
+                ["variant"] = Variants.Find(doc, doc.ActiveVariant)?.Name,
                 ["parts"] = parts,
                 ["nets"] = nets,
                 ["unconnected"] = J.Strs(unconnected),

@@ -40,6 +40,8 @@ namespace RobotTwin.CoreSim.Automation
             "bottom", "elements", "height_mm", "panel", "top", "width_mm", "x_mm", "y_mm", "after_ply", "delamination", "mm", "push", "strength_mpa", "toughness_j_m2",   // [kompozit-2] part.laminate panel
             "currents", "thickness",   // [uretim-api] pcb.drc, pcb.edit
             "new_name", "reversed",   // [kart-secimi] circuit.edit rename_board, harness
+            "boards", "bold", "boxed", "copy_of", "currency", "dashed", "fitted", "manufacturer", "minimum_order", "mpn", "net_class", "note", "notes", "on", "order", "power_symbols", "refs", "sheet",
+            "supplier", "supplier_pn", "unit_price", "variant",   // [sema-api] circuit.edit, circuit.bom, circuit.erc
             "model",   // [hf-baglanti] world.couplings
             "brake", "buttons", "pairing", "power", "release",   // [api-kumanda] gamepad.set
             "command", "key",   // [api-ir] ir.send
@@ -89,7 +91,7 @@ namespace RobotTwin.CoreSim.Automation
             "temperature_c", "temperatures", "template", "test", "text", "thickness_m", "thickness_mm", "thread_friction", "three_d", "threshold", "threshold_m",
             "threshold_rad", "throttle", "tied", "time", "time_column", "time_step_check", "timeout_ms", "timeout_s", "title",
             "to", "to_face", "token", "tolerance", "tones", "tools", "topic", "topics", "torque_nm", "track", "track_scale",
-            "truncated", "truth", "tunnel", "turn", "turn_deg", "type", "u", "uncertainty_runs", "unit", "units", "until", "upper_mm", "url",
+            "truncated", "truth", "tunnel", "turn", "turn_deg", "turns", "type", "u", "uncertainty_runs", "uneven", "unit", "units", "until", "upper_mm", "url",
             "v", "value", "vars", "vary", "velocity", "velocity_m_s", "verify", "version", "video", "view", "viscosity", "viscous", "volume", "w", "wait_hello", "wait_s",
             "wall", "walls", "wheel_radius", "width", "with", "world", "world_data", "world_json", "world_solids", "x", "y", "yaw", "yaw_deg", "z",
         };

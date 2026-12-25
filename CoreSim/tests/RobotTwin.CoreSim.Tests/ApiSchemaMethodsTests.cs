@@ -51,6 +51,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(methods.Count, ((JsonArray)doc["methods"]!).Count);
         }
 
+        /// <summary>[sema-api] "format=json: json|csv" had "json: json" for its default and no choices; "string|null" did not let a null in.</summary>
+        [Fact]
+        public void AChoiceHasItsDefaultAmongItsValuesAndANullIsTold()
+        {
+            using var s = new ApiSession();
+            var bom = Ok(s, "api.schema", "{\"method\":\"circuit.bom\"}")["params"]!["properties"]!;
+            Assert.Equal("json", (string?)bom["format"]!["default"]);
+            Assert.Equal(5, bom["format"]!["enum"]!.AsArray().Count);
+            Assert.Equal("[\"string\",\"null\"]", bom["variant"]!["type"]!.ToJsonString());
+
+            var wrong = new System.Collections.Generic.List<string>();
+            foreach (string method in ((JsonObject)Ok(s, "methods")).Select(kv => kv.Key))
+            {
+                if (Ok(s, "api.schema", "{\"method\":\"" + method + "\"}")["params"]?["properties"] is not JsonObject told) continue;
+                foreach (var p in told)
+                {
+                    if (p.Value!["default"] is not JsonValue d) continue;
+                    if (d.ToString().Contains(": ") || (p.Value["enum"] is JsonArray of && !of.Any(x => x?.ToString() == d.ToString()))) wrong.Add($"{method} {p.Key} = {d}");
+                }
+            }
+
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        }
+
         [Fact]
         public void ASlipInANameIsRefusedAFarNameWarned()
         {

@@ -774,6 +774,94 @@
    "type": "object"
   }
  },
+ "circuit.bom": {
+  "help": "{variant?: string|null, boards?: integer, format: json|csv|jlcpcb|digikey|mouser = json, path?} → {variant, boards, currency, total, per_board, unpriced, lines[{refs[], quantity, value, name, part, footprint, manufacturer, mpn, supplier, supplier_pn, unit_price, minimum_order, order, cost}]}, or {text | path, lines, left_out[]} of a file's format — the parts to buy; variant: left out the chosen alternative, null the design as drawn",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "boards": {
+     "description": "boards?: integer",
+     "type": "integer"
+    },
+    "format": {
+     "default": "json",
+     "description": "format: json",
+     "enum": [
+      "json",
+      "csv",
+      "jlcpcb",
+      "digikey",
+      "mouser"
+     ],
+     "type": "string"
+    },
+    "path": {
+     "description": "path?",
+     "type": "string"
+    },
+    "variant": {
+     "description": "variant?: string",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  }
+ },
+ "circuit.compare_variants": {
+  "help": "{seconds=1, net?, ambient=25, firmware=false} → {seconds, results[{name, parts, supply_w, peak_supply_w, charge_mah, hottest, hottest_c, net_v, failures[], notes[], serial{board: text}, error}]} — every alternative and the design as drawn (name null) run alike",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ambient": {
+     "default": 25,
+     "description": "ambient=25",
+     "type": "number"
+    },
+    "firmware": {
+     "default": false,
+     "description": "firmware=false",
+     "type": "boolean"
+    },
+    "net": {
+     "description": "net?",
+     "type": "string"
+    },
+    "seconds": {
+     "default": 1,
+     "description": "seconds=1",
+     "type": "number"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "circuit.drawings": {
+  "help": "→ {title, notes[{index, text, x, y, size, boxed, bold, sheet}], drawings[{index, shape, points, width, filled, dashed, net_class, cells, column_widths, row_heights, text_size, sheet}], no_connects[{pin, x, y}], net_classes{net: class}} — what the sheet says beside its circuit",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "circuit.erc": {
+  "help": "{variant?: string|null} → {variant, errors, warnings, infos, violations[{severity: error|warning|info, rule, message, ref, net, sheet, x, y}], accepted[{severity, rule, message, ref, net, comment}], ignored{rule: count}, checks[{rule, about, default, severity}]} — the electrical-rule check with the draft's own severities and accepted markers; variant: an alternative as it is built (left out: the design as drawn)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "variant": {
+     "description": "variant?: string",
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.export_spice": {
   "help": "{path?} → {netlist, left_out[]}, or {path, left_out[]} with a path — writes the circuit as a SPICE netlist (.cir); left_out: the parts it could not write",
   "params": {
@@ -788,7 +876,7 @@
   }
  },
  "circuit.monte_carlo": {
-  "help": "{net, metric=final: final|mean|max|min|peak_to_peak|rms, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run",
+  "help": "{net, metric: final|mean|max|min|peak_to_peak|rms = final, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -813,8 +901,16 @@
      "type": "number"
     },
     "metric": {
-     "default": "final: final",
-     "description": "metric=final: final",
+     "default": "final",
+     "description": "metric: final",
+     "enum": [
+      "final",
+      "mean",
+      "max",
+      "min",
+      "peak_to_peak",
+      "rms"
+     ],
      "type": "string"
     },
     "net": {
@@ -837,7 +933,7 @@
   }
  },
  "circuit.netlist": {
-  "help": "→ {title, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
+  "help": "→ {title, variant, parts[{ref, part, board, params, pins{pin: net}}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[{severity: error|warning|info, code, message, ref, net, sheet}], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -977,6 +1073,14 @@
      "type": "integer"
     }
    },
+   "type": "object"
+  }
+ },
+ "circuit.variants": {
+  "help": "→ {active, variants[{name, note, parts[{ref, fitted, part, params}]}]} — the design's alternatives and what each changes; active: null for the design as drawn",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
    "type": "object"
   }
  },

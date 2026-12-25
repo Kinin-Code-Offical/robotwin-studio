@@ -187,16 +187,18 @@ namespace RobotTwin.CoreSim.Automation
             "events.subscribe", "events.unsubscribe", "project.diff", "project.validate",
             // [geri-donus-dosya] pictures, reports, files and calculations made from the run, which stays as it is
             "doc.render", "report.build", "dataset.generate", "world.export_fmu", "cloth.export", "cfd.solve", "board.solder_life", "material.calibrate", "parts.import",
-            // the draft's assembly: opened, it is a world of its own that the load holds; saved, it is the draft's
-            "assembly.open", "assembly.save",
+            "world.check",
             // an edit taken back: a world's is in the load that follows it, a draft's is not the run's
             "edit.undo", "edit.redo", "world.undo", "world.redo",
-            // [d12-6] the circuit draft is not the run: building it again on a restore would build it twice
-            "circuit.new", "circuit.open", "circuit.edit", "circuit.netlist", "circuit.export_spice", "circuit.save", "circuit.run",
         };
 
-        /// <summary>Whole families that leave the run as it is: studies on worlds of their own, pictures, the part's and the board's drafts.</summary>
-        private static readonly string[] PureFamilies = { "analysis.", "experiment.", "render.", "model.", "pcb." };
+        /// <summary>
+        /// Whole families that leave the run as it is: studies on worlds of their own, pictures, the part's and the board's drafts, and
+        /// [d12-6] the circuit's (made again on a restore it was built twice; its tolerances went back to what they had been, [sema-api]);
+        /// a part's strength and vibration, solved again they made a restore 40 times slower; the draft's assembly, which opened is a world
+        /// of its own that the load holds; measuring between solids.
+        /// </summary>
+        private static readonly string[] PureFamilies = { "analysis.", "experiment.", "render.", "model.", "pcb.", "circuit.", "part.", "assembly.", "geometry." };
 
         /// <summary>[geri-donus-dosya] Calls that move the run and also write a file: made again without the file.</summary>
         internal static readonly Dictionary<string, string> WritesFile = new Dictionary<string, string>(StringComparer.Ordinal)

@@ -116,10 +116,13 @@ namespace RobotTwin.CoreSim.Design
         private static string Money(double v) => v.ToString("0.####", CultureInfo.InvariantCulture);
 
         /// <summary>The full list: references, quantities for the boards, maker, MPN, supplier, prices.</summary>
-        public static string ToCsv(BomCost cost)
+        public static string ToCsv(BomCost cost) => ToCsv(cost, Localization.T);
+
+        /// <param name="say">The headings' and the values' language.</param>
+        public static string ToCsv(BomCost cost, Func<string, string> say)
         {
             var sb = new StringBuilder();
-            sb.Append(string.Join(",", new[] { "Referans", "Adet/kart", "Sipariş", "Değer", "Kılıf", "Üretici", "Üretici parça no", "Tedarikçi", "Tedarikçi parça no", "Birim fiyat", "Tutar" }.Select(Localization.T)))
+            sb.Append(string.Join(",", new[] { "Referans", "Adet/kart", "Sipariş", "Değer", "Kılıf", "Üretici", "Üretici parça no", "Tedarikçi", "Tedarikçi parça no", "Birim fiyat", "Tutar" }.Select(say)))
               .Append(" (").Append(cost.Currency).Append(")\r\n");
             foreach (var l in cost.Lines)
             {
@@ -131,15 +134,21 @@ namespace RobotTwin.CoreSim.Design
                 })).Append("\r\n");
             }
 
-            sb.Append(Localization.T("Toplam")).Append(",,,,,,,,,,").Append(Money(cost.Total)).Append("\r\n");
+            sb.Append(say("Toplam")).Append(",,,,,,,,,,").Append(Money(cost.Total)).Append("\r\n");
             return sb.ToString();
         }
+
+        /// <summary>Whether a line goes into a supplier's file (<c>jlcpcb</c>, <c>digikey</c>, <c>mouser</c>); every line goes into the full list.</summary>
+        internal static bool IsIn(string format, BomSource s) => format switch
+        {
+            "jlcpcb" => Is(s, "LCSC") || Is(s, "JLCPCB"), "digikey" => Is(s, "Digi-Key") || Is(s, "DigiKey"), "mouser" => Is(s, "Mouser"), _ => true
+        };
 
         /// <summary>JLCPCB's assembly BOM: Comment, Designator, Footprint, LCSC Part # (the lines with an LCSC number).</summary>
         public static string ToJlcpcb(BomCost cost)
         {
             var sb = new StringBuilder("Comment,Designator,Footprint,LCSC Part #\r\n");
-            foreach (var l in cost.Lines.Where(l => Is(l.Source, "LCSC") || Is(l.Source, "JLCPCB")))
+            foreach (var l in cost.Lines.Where(l => IsIn("jlcpcb", l.Source)))
                 sb.Append(Csv(l.Line.Value)).Append(',').Append(Csv(l.Line.ReferenceText)).Append(',').Append(Csv(l.Line.Footprint)).Append(',').Append(Csv(l.Source.SupplierPn)).Append("\r\n");
             return sb.ToString();
         }
@@ -148,7 +157,7 @@ namespace RobotTwin.CoreSim.Design
         public static string ToDigiKey(BomCost cost)
         {
             var sb = new StringBuilder("Quantity,Part Number,Customer Reference\r\n");
-            foreach (var l in cost.Lines.Where(l => Is(l.Source, "Digi-Key") || Is(l.Source, "DigiKey")))
+            foreach (var l in cost.Lines.Where(l => IsIn("digikey", l.Source)))
                 sb.Append(l.Order.ToString(CultureInfo.InvariantCulture)).Append(',').Append(Csv(l.Source.SupplierPn.Length > 0 ? l.Source.SupplierPn : l.Source.Mpn)).Append(',').Append(Csv(l.Line.ReferenceText)).Append("\r\n");
             return sb.ToString();
         }
@@ -157,7 +166,7 @@ namespace RobotTwin.CoreSim.Design
         public static string ToMouser(BomCost cost)
         {
             var sb = new StringBuilder("Mouser Part Number,Quantity,Customer Part Number\r\n");
-            foreach (var l in cost.Lines.Where(l => Is(l.Source, "Mouser")))
+            foreach (var l in cost.Lines.Where(l => IsIn("mouser", l.Source)))
                 sb.Append(Csv(l.Source.SupplierPn.Length > 0 ? l.Source.SupplierPn : l.Source.Mpn)).Append(',').Append(l.Order.ToString(CultureInfo.InvariantCulture)).Append(',').Append(Csv(l.Line.ReferenceText)).Append("\r\n");
             return sb.ToString();
         }

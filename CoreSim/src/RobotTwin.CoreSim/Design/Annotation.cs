@@ -171,7 +171,8 @@ namespace RobotTwin.CoreSim.Design
         /// components of every board, the harnesses' ends and the mechanical assembly mounts. Swaps (R1 ↔ R2) are handled; of two
         /// parts that had one designator, what refers to it stays with the one that keeps it.
         /// </summary>
-        public static void ApplyToLinkedData(Schematic doc, IReadOnlyCollection<RefDesChange> changes)
+        /// <param name="firmware">The project's boards' code: it goes with the board it is for.</param>
+        public static void ApplyToLinkedData(Schematic doc, IReadOnlyCollection<RefDesChange> changes, IEnumerable<Formats.FirmwareSource>? firmware = null)
         {
             if (changes.Count == 0) return;
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -186,6 +187,7 @@ namespace RobotTwin.CoreSim.Design
                 if (board != null)
                     foreach (var comp in board.Components) comp.RefDes = Map(comp.RefDes);
             foreach (var h in doc.Harnesses) (h.A, h.B) = (Map(h.A), Map(h.B));
+            foreach (var f in firmware ?? Enumerable.Empty<Formats.FirmwareSource>()) f.BoardRefDes = Map(f.BoardRefDes);
 
             if (doc.Assembly != null)
             {
