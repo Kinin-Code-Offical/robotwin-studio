@@ -47,6 +47,71 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(hot - cold, 0.97 * theory, 1.03 * theory);
         }
 
+        /// <summary>
+        /// [isi-genlesme] A wheel of 96 corners a side stays one as it warms: seen from the side, all round, its rim stands where the drawn
+        /// one's does times 1 + α·ΔT. Built again from the 64 corners it touches things with, it was 0.1 % smaller at 50 °C instead of 0.6 % larger.
+        /// </summary>
+        [Fact]
+        public void AWarmWheelKeepsItsCorners()
+        {
+            const double r = 0.05;
+            var points = new System.Collections.Generic.List<Vec3>();
+            for (int i = 0; i < 96; i++)
+                for (int side = -1; side <= 1; side += 2)
+                    points.Add(new Vec3(r * Math.Cos(2 * Math.PI * i / 96), r * Math.Sin(2 * Math.PI * i / 96), side * 0.01));
+            var drawn = CollisionShape.ConvexHull(points);
+            var w = new WorldDocument();
+            var wheel = w.AddBody("box", 0.1, 0.1, 0.02, new WorldPose(), "pla");
+            wheel.IsStatic = true;
+            w.Environment.AmbientC = 20;
+            var p = WorldPhysics.Build(w, _ => new WorldBodyGeometry { Min = new Vec3(-r, -r, -0.01), Max = new Vec3(r, r, 0.01), MassKg = 0.19, Shape = "hull", Hull = points }, null);
+            var body = p.Scene.Bodies.Single();
+            Assert.Equal(192, body.Shape!.AllCorners.Count);
+            p.SetTemperature(wheel.Id, 50);
+            for (int i = 0; i < 60; i++) p.Advance(1e-3, null);
+            double k = 1 + RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("pla").Alpha * (p.TemperatureOf(wheel.Id) - 20);
+            Assert.NotSame(drawn, body.Shape);
+            Assert.Equal(k * k * k, body.Shape!.Volume / drawn.Volume, 6);
+            double worst = 0;
+            for (int i = 0; i < 360; i++)
+            {
+                var from = new Vec3(0.2 * Math.Cos(i * Math.PI / 180 + 0.003), 0.2 * Math.Sin(i * Math.PI / 180 + 0.003), 0.004);
+                var inward = new Vec3(-from.X, -from.Y, 0).Normalized();
+                Assert.True(drawn.RaycastLocal(from, inward, 1, out double was, out _));
+                Assert.True(p.Scene.Raycast(from, inward, 1, out var hit, ground: false));
+                worst = Math.Max(worst, Math.Abs((0.2 - hit.Distance) - k * (0.2 - was)));
+            }
+
+            _out.WriteLine($"grown {(k - 1) * 1e3:F3} ‰: the rim within {worst * 1e6:F3} µm of the drawn one's times that, {body.Shape.Vertices.Count} corners to touch with");
+            Assert.InRange(worst, 0, 1e-6);
+        }
+
+        /// <summary>[isi-genlesme] A grown hull answers as the drawn one does at the place grown back: how far a point is, its core and its skin.</summary>
+        [Fact]
+        public void AGrownHullIsTheDrawnOneTimesItsGrowth()
+        {
+            var dice = new Random(5);
+            for (int trial = 0; trial < 30; trial++)
+            {
+                var points = new System.Collections.Generic.List<Vec3>();
+                for (int i = 0; i < 12 + 10 * trial; i++)
+                    points.Add(new Vec3(dice.NextDouble() - 0.4, 0.5 * dice.NextDouble(), 0.3 * dice.NextDouble()) * 0.1);
+                var drawn = CollisionShape.ConvexHull(points);
+                double k = 0.98 + 0.04 * dice.NextDouble();
+                var grown = drawn.Grown(k)!;
+                Assert.Equal(drawn.Planes.Length, grown.Planes.Length);
+                Assert.Equal(drawn.AllCorners.Count, grown.AllCorners.Count);
+                Assert.Equal(drawn.Skin * k, grown.Skin, 12);
+                for (int i = 0; i < 50; i++)
+                {
+                    var q = new Vec3(dice.NextDouble() - 0.5, dice.NextDouble() - 0.3, dice.NextDouble() - 0.4) * 0.15;
+                    bool a = drawn.SignedDistance(q, 0.03, out double was, out _), b = grown.SignedDistance(q * k, 0.03 * k, out double now, out _);
+                    Assert.Equal(a, b);
+                    if (a) Assert.Equal(was * k, now, 10);
+                }
+            }
+        }
+
         /// <summary>[d21-1b] The validation page's row: the cube's growth, then the shaft turned cold and seized.</summary>
         private static void Expansion((double A, double B)[] r)
         {

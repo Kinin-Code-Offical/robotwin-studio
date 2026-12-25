@@ -104,6 +104,34 @@ namespace RobotTwin.CoreSim.Sandbox
             _cast = null;
         }
 
+        private static int _castTried;
+
+        /// <summary>
+        /// [ilk-gorus] One part's views cast and thrown away as the process's first run is built: the first cast of a run comes seconds
+        /// into it, and the machine's own code for it was made there (150 methods, 40 ms of a drive's one step). It reads the
+        /// scene and leaves nothing behind.
+        /// </summary>
+        private void TryCast()
+        {
+            var nodes = RadiatingNodes().FindAll(n => n.Item.Body.EffectiveShape != null);
+            if (nodes.Count < 2 || System.Threading.Interlocked.Exchange(ref _castTried, 1) != 0) return;
+            foreach (var spread in new[] { true, false })
+            {
+                BeginCast(nodes, new List<ThermalNode> { nodes[0] }, again: false, whole: true, spread);
+                if (_cast is { } c)
+                {
+                    ThrowRows(c, c.Rows.Count / 2);
+                    _cast = null;
+                }
+            }
+
+            BuildRadiationLinks();
+            _radiationLinks.Clear();
+            (LastCastRays, ViewCastsSpread) = (default, 0);
+            BuildRadiation();
+            foreach (var n in _thermalNodes) n.Shaded = 0;
+        }
+
         /// <summary>[fizik-uyku] Whether the views cast last still stand: the same parts, and no body moved or turned since.</summary>
         private bool ViewsStand(List<ThermalNode> nodes)
         {
@@ -258,6 +286,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return;
             }
 
+            bool begins = double.IsPositiveInfinity(_viewAge);   // (the first look since the world was built, or put together anew)
             _viewAge += h;
             // [gorus-yayili] the cast under way has had its time (its rows thrown step by step, see ShareOfCast): it takes effect
             if (_cast is { } due && due.Age >= ViewLag - 1e-9)
@@ -283,11 +312,13 @@ namespace RobotTwin.CoreSim.Sandbox
                         // difference are looked at again. All of them anew every FullCastEvery casts, so parts that creep
                         // inside what counts as standing do not creep on for good.
                         bool again = !ViewsInFull && SameParts(nodes) && ++_castsSinceFull < FullCastEvery;
-                        // [gorus-yayili] thrown over the steps that follow, from where the bodies stand now; a run's first
-                        // cast alone is done at once (a world that starts with a hot part: its exchange begins with the run).
+                        // [gorus-yayili] thrown over the steps that follow, from where the bodies stand now; only a cast at the
+                        // run's own beginning is done at once (a world that starts with a hot part: its exchange begins with the run).
+                        // [ilk-gorus] A car's first cast comes when its motor has warmed by half a kelvin, seconds into the drive:
+                        // 45 to 85 ms in one step, the longest stop of the whole drive.
                         // (A car's parts are within half a kelvin of each other for its first seconds, and their views are
                         // let go; the cast that brings them back, 43 parts' 53 thousand rays, was 27 to 37 ms in one step.)
-                        bool spread = ViewsSpread && ViewCasts > 0;
+                        bool spread = ViewsSpread && !begins;
                         if (again)
                         {
                             foreach (var cold in _viewRays.Keys.Where(k => !warm.Contains(k)).ToList()) _viewRays.Remove(cold);
@@ -618,6 +649,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var c = new ViewCast { Nodes = nodes, From = from, Whole = whole, Bodies = Scene.Bodies.Count, Parts0 = _thermalNodes.Count };
             c.Boxes = new Dictionary<ThermalNode, (Vec3 Middle, Vec3 Half)>();
+            if (_viewBoxes.Count > 64 + 4 * Scene.Bodies.Count) _viewBoxes.Clear();   // (a part has a new shape with every step of its growth: the ones it had are let go)
             foreach (var n in nodes)
                 if (n.Item.Body.EffectiveShape != null) c.Boxes[n] = ViewBox(n);
             c.Poses = new Dictionary<SceneBody, (Vec3 P, Quat Q)>(Scene.Bodies.Count);

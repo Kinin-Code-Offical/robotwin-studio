@@ -323,6 +323,7 @@ namespace RobotTwin.CoreSim.Analog
             {
                 device.Reset();
                 device.Moved = null;   // [kirilma-kart] a new run's boards are whole
+                if (device is Devices.DigitalPin pin) pin.Alone = false;   // [bos-uc] until the run's first steps have found it so
                 // [cold-cell] every part starts at the room's temperature, not 25 °C (a cell in a −10 °C room took over
                 // twenty minutes to cool from 25 °C); a world's heat network sets it from there
                 if (ThermalState.Of(device) is { Driven: false } thermal) thermal.Reset(Options.AmbientTempC);

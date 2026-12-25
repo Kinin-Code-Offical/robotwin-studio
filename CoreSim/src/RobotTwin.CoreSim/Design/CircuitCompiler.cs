@@ -141,7 +141,23 @@ namespace RobotTwin.CoreSim.Design
                 compiled.DevicesByPart[refDes] = devices;
             }
 
+            MarkUnwired(circuit, netlist, null);
             return compiled;
+        }
+
+        /// <summary>
+        /// [bos-uc] The digital pins alone on a net of their own (nothing wired to them, no label on them) are told so.
+        /// <paramref name="cabled"/>: the nets a world's cables go to, by name.
+        /// </summary>
+        internal static void MarkUnwired(AnalogCircuit circuit, Netlist netlist, HashSet<string>? cabled)
+        {
+            foreach (var net in netlist.Nets)
+            {
+                if (!net.IsAutoNamed || net.IsGround || net.Connections.Count != 1 || cabled?.Contains(net.Name) == true) continue;
+                var c = net.Connections[0];
+                if (circuit.TryGetNode(net.Name, out int node) && node > 0 &&
+                    circuit.Find<Analog.Devices.DigitalPin>(c.RefDes + "." + c.Pin) is { } pin && pin.Pin == node) pin.OnNoNet = true;
+            }
         }
 
         private static string OpenNode(string refDes, string pin) => refDes + "." + pin + "#open";

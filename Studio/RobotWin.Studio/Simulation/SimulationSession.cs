@@ -1423,6 +1423,25 @@ namespace RobotWin.Studio.Simulation
                     probe.Read = device == null ? () => double.NaN : () => DeviceCurrent(device);
                 }
             }
+
+            TellLookedAt();
+        }
+
+        /// <summary>[bos-uc] The solver ends its steps at the edges of a pin that nothing is wired to only while a probe or a lead is on it.</summary>
+        private void TellLookedAt()
+        {
+            if (Compiled == null || Simulator == null) return;
+            var nodes = new List<int>();
+            void On(string? net)
+            {
+                if (net != null && Compiled!.NodeByNet.TryGetValue(net, out int n)) nodes.Add(n);
+            }
+
+            foreach (var probe in Probes)
+                if (probe.Kind == ProbeKind.Voltage) On(probe.Name);
+            On(MeterRedNet);
+            On(MeterBlackNet);
+            Simulator.LookAt(nodes);
         }
 
         // ------------------------------------------------------------------ live values
@@ -1738,6 +1757,7 @@ namespace RobotWin.Studio.Simulation
             if (red < 0 || black < 0) ProbeMeter.Connect(-1, -1, MeterJack);
             else ProbeMeter.Connect(red, black, MeterJack);
             Simulator?.NotifyDiscontinuity();
+            TellLookedAt();
         }
 
         private void AttachInstruments()

@@ -46,28 +46,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (b.Shape is not { } shape || b.Pieces != null) continue;
                 if (!_drawn.TryGetValue(b, out var drawn)) _drawn[b] = drawn = (shape, 1);
                 if (Math.Abs(scale - drawn.Scale) < ExpansionStep) continue;
-                if (Grown(drawn.Drawn, scale) is not { } grown) continue;
+                if (drawn.Drawn.Grown(scale) is not { } grown) continue;
                 b.Shape = grown;
                 _drawn[b] = (drawn.Drawn, scale);
                 Scene.WakeAlone(b);
             }
-        }
-
-        /// <summary>A shape scaled about its origin, built by its own kind's factory; null for a kind that is not scaled.</summary>
-        private static CollisionShape? Grown(CollisionShape s, double k) => s.Kind switch
-        {
-            ShapeKind.Box => CollisionShape.Box(s.HalfExtents * (2 * k)),
-            ShapeKind.Sphere => CollisionShape.Sphere(s.Radius * k),
-            ShapeKind.Cylinder => CollisionShape.Cylinder(s.Radius * k, 2 * s.HalfHeight * k),
-            ShapeKind.ConvexHull => CollisionShape.ConvexHull(Scaled(s.Vertices, k)),
-            _ => null
-        };
-
-        private static List<Vec3> Scaled(IReadOnlyList<Vec3> v, double k)
-        {
-            var list = new List<Vec3>(v.Count);
-            foreach (var p in v) list.Add(p * k);
-            return list;
         }
 
         /// <summary>

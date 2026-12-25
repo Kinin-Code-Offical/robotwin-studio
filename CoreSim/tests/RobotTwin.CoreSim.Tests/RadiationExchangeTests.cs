@@ -467,6 +467,45 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [ilk-gorus] A world whose parts begin alike looks for the first time when one of them has warmed, in the middle of the
+        /// run: that cast is thrown over the steps too. One that begins with a hot part exchanges from its first step on.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheFirstLookOfARunningWorldIsSpreadToo(bool hotFromTheStart)
+        {
+            const double s = 0.1, t = 0.003;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var hot = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 }, "PLA");
+            var cold = w.AddBody("box", s, s, t, new WorldPose { Z = 0.5 + t + 0.03 }, "PLA");
+            foreach (var o in new[] { hot, cold })
+            {
+                o.IsStatic = true;
+                o.MassKg = 0.03;
+            }
+
+            var p = WorldPhysics.Build(w, Geometry, null);
+            void Steps(int steps, double celsius)
+            {
+                for (int i = 0; i < steps; i++)
+                {
+                    p.SetTemperature(hot.Id, celsius);
+                    p.Advance(0.001, null);
+                }
+            }
+
+            Steps(1200, hotFromTheStart ? 100 : 20);
+            Assert.Equal(hotFromTheStart ? 1 : 0, p.ViewCasts);
+            Assert.Equal(0, p.ViewCastsSpread);
+            Steps(1200, 100);
+            Assert.Equal(1, p.ViewCasts);
+            Assert.Equal(hotFromTheStart ? 0 : 1, p.ViewCastsSpread);
+            Assert.True(p.RadiationBetween(hot.Id, cold.Id) > 0.05);
+        }
+
+        /// <summary>
         /// [gorus-yayili] A cast's views take effect a fixed time after the poses they were cast from, whatever the step: a
         /// shutter put between two plates cuts their exchange <see cref="WorldPhysics.ViewLag"/> later than it does when the cast
         /// is thrown and applied in one step, with steps of a millisecond and of half a millisecond alike.

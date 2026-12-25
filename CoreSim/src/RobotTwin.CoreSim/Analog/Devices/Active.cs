@@ -1227,10 +1227,40 @@ namespace RobotTwin.CoreSim.Analog.Devices
             set
             {
                 if (_mode == value) return;
+                bool unseen = Unseen(_mode, value);
                 _mode = value;
-                PendingDiscontinuity = true;
+                if (!unseen) PendingDiscontinuity = true;
             }
         }
+
+        /// <summary>[bos-uc] The compiler put it on no net: a pin of a board that nothing is wired to.</summary>
+        internal bool OnNoNet { get; set; }
+
+        private bool _alone, _reachedSupply;
+
+        /// <summary>
+        /// [bos-uc] It is on no net and the solver has found no other device on its node: what it drives reaches nothing but its
+        /// own leakage. Such a pin's levels change nothing the circuit has to be solved for, so no step ends at their edges and
+        /// none restarts for them; the edges themselves are still told with their times (<see cref="TakeEdges"/>). A sketch's
+        /// serial line on a free TX pin had two hundred and seventy restarts of a car's whole circuit in four milliseconds.
+        /// </summary>
+        internal bool Alone
+        {
+            get => _alone;
+            set
+            {
+                _alone = value;
+                if (!value) _reachedSupply = false;
+            }
+        }
+
+        /// <summary>
+        /// [bos-uc] Whether going from one mode to the other is seen by nothing in the circuit: both drive the pin and it is
+        /// alone. The first rise is not: a circuit solved in parts joins the pin to its supply's part then.
+        /// </summary>
+        private bool Unseen(PinMode from, PinMode to) =>
+            _alone && _reachedSupply && Failure == FailureMode.None && _pwmFrequency <= 0.0 &&
+            from is PinMode.OutputHigh or PinMode.OutputLow && to is PinMode.OutputHigh or PinMode.OutputLow;
 
         public double Voltage { get; private set; }
 
@@ -1379,8 +1409,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 var (_, mode) = _scheduled.Dequeue();
                 if (_mode != mode)
                 {
+                    bool unseen = Unseen(_mode, mode);
                     _mode = mode;
-                    PendingDiscontinuity = true;
+                    if (!unseen) PendingDiscontinuity = true;
                 }
             }
 
@@ -1399,9 +1430,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override double NextBreakpoint(double time)
         {
-            foreach (var (t, _) in _scheduled)
+            var last = _mode;
+            foreach (var (t, mode) in _scheduled)
             {
-                if (t > time + 1e-12) return Math.Min(t, PwmBreakpoint(time));
+                bool unseen = Unseen(last, mode);
+                last = mode;
+                if (t > time + 1e-12 && !unseen) return Math.Min(t, PwmBreakpoint(time));
             }
 
             return PwmBreakpoint(time);
@@ -1484,6 +1518,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double r = Failure == FailureMode.Short ? 50.0 : EffectiveMode == PinMode.InputPullup && !DrivingAverage ? PullupResistance : DriveResistance;
             _lost = Current * Current * r + v * v * InputLeakage / 5.0;
 
+            if (Drives == true) _reachedSupply = true;
+            if (!ctx.IsDc && vcc > 1e-3 && Unseen(_mode, _mode))
+            {
+                // [bos-uc] the level it was driven to since the last step, and every one its queue has inside this step
+                Drive(_mode, ctx.Time - ctx.Dt);
+                while (_scheduled.Count > 0 && _scheduled.Peek().Time <= ctx.Time + 1e-12 && Unseen(_mode, _scheduled.Peek().Mode))
+                {
+                    var (at, mode) = _scheduled.Dequeue();
+                    _mode = mode;
+                    Drive(mode, Math.Max(at, ctx.Time - ctx.Dt));
+                }
+
+                return;   // no current, no heat, nothing to break
+            }
+
             if (_level && v < 0.3 * vcc) _level = false;
             else if (!_level && v > 0.6 * vcc) _level = true;
             if (RecordEdges && _level != was && !ctx.IsDc)
@@ -1494,8 +1543,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double threshold = _level ? 0.6 * vcc : 0.3 * vcc, t = ctx.Time;
                 if (ctx.AfterBreak && ctx.Dt > 0) t = ctx.Time - ctx.Dt;
                 else if (ctx.Dt > 0 && Math.Abs(v - before) > 1e-12) t = ctx.Time - ctx.Dt * Math.Max(0, Math.Min(1, (v - threshold) / (v - before)));
-                _edges.Add((t, _level));
-                if (_edges.Count > 8192) _edges.RemoveRange(0, _edges.Count - 8192);
+                Edge(t);
             }
 
             if (ctx.IsDc || !ctx.EnableDamage || IsFailed) return;
@@ -1521,6 +1569,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 _overRated = false;
             }
+        }
+
+        private void Edge(double t)
+        {
+            _edges.Add((t, _level));
+            if (_edges.Count > 8192) _edges.RemoveRange(0, _edges.Count - 8192);
+        }
+
+        /// <summary>[bos-uc] A pin alone on its node is at what it drives, from the moment it does.</summary>
+        private void Drive(PinMode mode, double t)
+        {
+            bool high = mode == PinMode.OutputHigh;
+            if (_level == high) return;
+            _level = high;
+            if (RecordEdges) Edge(t);
         }
 
         private double _lost;        // [devre-isi] what its driver and its leakage turn into heat now, W

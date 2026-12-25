@@ -306,6 +306,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            CircuitCompiler.MarkUnwired(circuit, netlist, new HashSet<string>(cableEnds.SelectMany(c => new[] { c.KeyA, c.KeyB }), StringComparer.OrdinalIgnoreCase));
+
             // ---- cables
             foreach (var (cable, keyA, keyB, _, _, _, _) in cableEnds)
             {

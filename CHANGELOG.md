@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The longest stop of a drive is a third of what it was.** A car driven for 36 seconds had one step of 54 to 163 ms, when its motor had warmed enough for the parts to be seen exchanging heat; that work is spread over the steps that follow now, and the longest wait is about 30 ms. A sketch that prints a line a second no longer costs anything on a pin nothing is wired to: each of the line's 270 edges had the whole circuit solved anew. The slowest hundredth of the drive takes 12 to 14 ms for 10 ms where it took 18 to 19. Tests: `FreePinTests`, `RadiationExchangeTests` [ilk-gorus] [bos-uc]
 - **The fast mode takes longer steps while nothing changes.** Bodies whose contacts, holds and drives have stayed the same for four steps are stepped once a millisecond instead of twice, and as before at the first change. A driven car runs in 233 ms a second instead of 344. The accurate mode is as it was; `sim.mode` with `longer_steps` turns it on there too. Test: `FastModeTests` [sakin-adim]
 - **The PLC page lists every function.** Shifts, logarithms, trigonometry, conversions, the text functions, MUX and the OPC UA blocks are on its library; a ladder's library has what a rung can hold. Pressing an error of a ladder goes to its rung, or to its line among the variables. [plc-kitaplik]
 - **Driving at part throttle costs less.** The circuit of a machine whose motors are driven by PWM takes a third to a half fewer steps, and who touches whom and what the sources give is booked in under half the time between two steps, with the same results. A driven car with 25 cables runs at 2.15 times real time without a window, where it ran at 1.9.
@@ -43,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A warm part keeps its corners.** A part of more than 64 corners (a turned wheel, a printed gear) lost some of them at its first 0.3 K of warming and shrank instead of growing: a PLA wheel with 192 corners at 50 °C had 0.9991 times its volume, not 1.0061. Test: `ThermalExpansionTests` [isi-genlesme]
 - **The rail counts the circuit's errors as its check does.** Accepted findings and rules set to another severity were counted as errors there. Numbering a circuit with two parts of one name (two `U?`) no longer fails. [erc-policy]
 - **A camera let go outside its view does not wait.** Releasing the middle or right button past the view's edge held the window up until the running step was over. Test: self-test `gate-long-step` [tekerlek-beklemez]
 - **A chosen alternative reaches the whole app.** The Circuit page's DC, AC and value sweeps and its SPICE file solved the circuit as drawn; so did the sensors, the diagnosis and the vehicle's weight in a run, and the board in a world and in the 3D view stood with what is left off, up to 6 mm too high, with places for its cables. The readiness check counts what will be fitted. Test: self-test `variant-reach` [varyant-her-yerde]

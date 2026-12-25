@@ -130,7 +130,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (i > 0) _thermalNodes.Add(n);
                 // its shape is the one it has at this temperature: it grows and shrinks from there
                 double grown = 1 + n.Material.Alpha * (n.T - _ambient);
-                if (b.Shape is { } shape && double.IsFinite(grown) && n.Material.Alpha > 0 && Grown(shape, 1 / Math.Clamp(grown, 0.9, 1.1)) is { } cold) _drawn[b] = (cold, Math.Clamp(grown, 0.9, 1.1));
+                if (b.Shape is { } shape && double.IsFinite(grown) && n.Material.Alpha > 0 && shape.Grown(1 / Math.Clamp(grown, 0.9, 1.1)) is { } cold) _drawn[b] = (cold, Math.Clamp(grown, 0.9, 1.1));
                 else _drawn.Remove(b);
             }
 

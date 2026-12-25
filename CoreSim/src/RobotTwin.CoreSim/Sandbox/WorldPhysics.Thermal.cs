@@ -301,6 +301,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             BuildTouching();   // [temas-isi]
+            TryCast();   // [ilk-gorus]
         }
 
         private static void Attach(ThermalNode n, ThermalLink l, bool atA)

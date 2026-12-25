@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using RobotTwin.CoreSim.Analog.Devices;
 
 namespace RobotTwin.CoreSim.Analog
 {
@@ -217,13 +218,14 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             // every node is watched, each by its kind; of the branches, the ones something integrates
+            var alone = LonePins(p);
             var u = p.Unknowns;
             var watched = new List<int>();
             var kinds = new List<byte>();
             for (int j = 0; j < u.Length; j++)
             {
                 bool node = j < p.NodeCount, held = mark[u[j]];
-                if (!node && !held) continue;
+                if (!node && !held || alone != null && alone[u[j]]) continue;
                 watched.Add(j);
                 kinds.Add(!node ? Branch : held ? Integrated : Following);
             }
@@ -232,6 +234,57 @@ namespace RobotTwin.CoreSim.Analog
             p.Kinds = kinds.ToArray();
             p.Learning = false;
             p.Touched = null;
+        }
+
+        private HashSet<int>? _lookedAt;
+
+        /// <summary>
+        /// [bos-uc] The nodes something looks at between the circuit's steps without being a device on them (a probe's trace):
+        /// a pin that is alone there still has a step end at each of its edges. Replaces the ones given before.
+        /// </summary>
+        public void LookAt(IEnumerable<int> nodes)
+        {
+            var now = new HashSet<int>(nodes ?? throw new ArgumentNullException(nameof(nodes)));
+            if (_lookedAt == null ? now.Count == 0 : _lookedAt.SetEquals(now)) return;
+            _lookedAt = now;
+            foreach (var d in _devices)
+                if (d is DigitalPin { Alone: true } pin && now.Contains(pin.NodeNow(pin.Pin))) pin.Alone = false;
+            ForgetStates();
+        }
+
+        /// <summary>
+        /// [bos-uc] The pins on no net that nothing else has stamped on (<see cref="DigitalPin.Alone"/>), and their nodes: a level
+        /// that changes there inside a step is no error of the step. Null where there are none.
+        /// </summary>
+        private bool[]? LonePins(Part p)
+        {
+            var devices = p.Devices;
+            int[]? stampers = null;   // per unknown: how many devices stamp on it
+            bool[]? alone = null;
+            foreach (var d in devices)
+            {
+                if (d is not DigitalPin { OnNoNet: true } pin) continue;
+                if (stampers == null)
+                {
+                    stampers = new int[_size];
+                    var last = new int[_size];
+                    for (int i = 0; i < devices.Length; i++)
+                    {
+                        foreach (int g in p.Touched![i])
+                        {
+                            if ((uint)g >= (uint)_size || last[g] == i + 1) continue;
+                            last[g] = i + 1;
+                            stampers[g]++;
+                        }
+                    }
+                }
+
+                int node = pin.NodeNow(pin.Pin) - 1;
+                pin.Alone = node >= 0 && stampers[node] == 1 && _lookedAt?.Contains(node + 1) != true;
+                if (pin.Alone) (alone ??= new bool[_size])[node] = true;
+            }
+
+            return alone;
         }
     }
 }

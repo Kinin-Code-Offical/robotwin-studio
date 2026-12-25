@@ -350,6 +350,50 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private CollisionShape? _grownFrom;
+        private double _grownBy = 1;
+
+        /// <summary>
+        /// [isi-genlesme] The same solid <paramref name="k"/> times as large about its body's origin (a part grown with its
+        /// temperature): a box, a ball, a cylinder and a hull; null for a kind that is not scaled. A hull keeps its faces, its
+        /// corners, its triangles and which of its faces are cuts, each where it was times k: built again from the corners it
+        /// touches things with (64 at most), a wheel of 192 corners was left with a third of them by its first third of a kelvin and
+        /// grew smaller as it warmed, and a hull of many corners took 25 ms of the step it was built again in.
+        /// </summary>
+        internal CollisionShape? Grown(double k)
+        {
+            switch (Kind)
+            {
+                case ShapeKind.Box: return Box(HalfExtents * (2 * k));
+                case ShapeKind.Sphere: return Sphere(Radius * k);
+                case ShapeKind.Cylinder: return Cylinder(Radius * k, 2 * HalfHeight * k);
+                case ShapeKind.ConvexHull: break;
+                default: return null;
+            }
+
+            var s = new CollisionShape(ShapeKind.ConvexHull)
+            {
+                Verts = Array.ConvertAll(Verts, v => v * k),
+                Planes = Array.ConvertAll(Planes, p => new HullPlane(p.Normal, p.Offset * k)),
+                FloorPlane = (bool[])FloorPlane.Clone(),
+                HasFloorFace = HasFloorFace,
+                Shared = Shared,
+                Caster = (bool[])Caster.Clone(),
+                Volume = Volume * k * k * k,
+                BoundingRadius = BoundingRadius * k,
+                LocalCentre = LocalCentre * k,
+                _localRadius = LocalRadius * k,
+                _localLow = _localLow * k,
+                _localHigh = _localHigh * k,
+                _localBox = _localBox,
+                _faces = _faces,
+                _grownFrom = this,
+                _grownBy = k
+            };
+            if (_corners != null) s._corners = Array.ConvertAll(_corners, v => v * k);
+            return s;
+        }
+
         /// <summary>Contact point cloud (e.g. chassis corners) plus low-friction caster points.</summary>
         public static CollisionShape Points(IReadOnlyList<Vec3> points, IReadOnlyList<Vec3>? casters = null)
         {
@@ -656,6 +700,15 @@ namespace RobotTwin.CoreSim.Mechanics
             get
             {
                 if (_core != null) return _core;
+                if (_grownFrom is { } drawn)
+                {
+                    // [isi-genlesme] a grown hull's is the drawn one's, grown alike
+                    var inner = drawn.Core;
+                    if (ReferenceEquals(inner, drawn)) return _core = this;
+                    _skin = drawn._skin * _grownBy;
+                    return _core = inner.Grown(_grownBy)!;
+                }
+
                 if (Kind == ShapeKind.ConvexHull) return _core = HullCore(out _skin);
                 double thin = Kind == ShapeKind.Box ? Math.Min(HalfExtents.X, Math.Min(HalfExtents.Y, HalfExtents.Z)) : Kind == ShapeKind.Cylinder ? Math.Min(Radius, HalfHeight) : 0;
                 double skin = Math.Min(1e-3, 0.4 * thin);
