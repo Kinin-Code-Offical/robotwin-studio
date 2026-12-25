@@ -1393,9 +1393,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
             // ---------------------------------------------------------- contacts & joints
             _farMet.Clear();
+            _mayMeet.Clear();
         again:
             _contactCount = 0;
             Detect(h);
+            LetPassBy(h);   // [yandan-gecme] Mechanics/PhysicsScene.PassingBy.cs
             KeepFar(count);   // [temas-payi] Mechanics/PhysicsScene.FarPairs.cs
             PrepareFilms(h);   // [f-sikisma-filmi] a wet contact's squeeze film (Mechanics/PhysicsScene.Films.cs)
             NoteContactDepths();   // [d6-8] once the contacts are joined (the narrow phase may run side by side)

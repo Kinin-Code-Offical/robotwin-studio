@@ -100,8 +100,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 run.Far.Clear();
             }
 
-            if (_farMet.Count == 0) _farLooks = 0;
-            if (_farPairs.Count == 0) return;
+            if (_farMet.Count == 0 && _mayMeet.Count == 0) _farLooks = 0;
+            if (_farPairs.Count == 0 && _passers.Count == 0) return;
             Grow(ref _farV, count);
             Grow(ref _farW, count);
             for (int i = 0; i < count; i++) (_farV[i], _farW[i]) = (_state[i].V, _state[i].W);
@@ -157,8 +157,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>After the solve: whether two that were left aside now go so against each other that they may meet in this substep. All is then as before the solve.</summary>
         private bool MeetFar(int count, double h)
         {
-            if (_farPairs.Count == 0 || _farLooks == MostFarLooks) return false;
-            bool any = false;
+            if (_farPairs.Count == 0 && _passers.Count == 0 || _farLooks == MostFarLooks) return false;
+            bool any = MayMeetAfterAll(h);   // [yandan-gecme] Mechanics/PhysicsScene.PassingBy.cs
             foreach (var (a, b) in _farPairs)
             {
                 double clear = 0.002 + 1.5 * (_farV[a] - _farV[b]).Length * h;   // (nothing of theirs was as near as this)
