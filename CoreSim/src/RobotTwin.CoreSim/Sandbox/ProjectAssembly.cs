@@ -102,7 +102,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// or without its PCB, and follows them: <see cref="Sync"/> brings later circuit, PCB and code changes in, keeping
     /// where things were put and how they were joined.
     /// </summary>
-    public static class ProjectAssembly
+    public static partial class ProjectAssembly
     {
         /// <summary>
         /// [lang] The host's words for the names an assembly gives its parts (a battery's "Batarya", a chassis's "Şase"):
@@ -215,7 +215,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// Brings a project's current circuit, PCB and code into the Montaj: a part added to the circuit is added (and
         /// cabled), a part removed is removed, a changed part (type, values, code) is updated where it stands, the
         /// board takes the current PCB and code, and the cables follow the nets. Where parts were put and how they were
-        /// joined is kept; cables you laid yourself are left alone.
+        /// joined is kept; cables you laid yourself are left alone. [montaj-yeri] What comes to a rover goes on its chassis.
         /// </summary>
         public static AssemblyReport Sync(WorldDocument w, ProjectPackage package, PartLibrary library, string? sourcePath = null,
             AssemblyGeometry? geometry = null)
@@ -237,6 +237,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var onBoard = OnBoards(layouts);
             var mine = w.Objects.Where(o => IsFrom(o, pid) || BoardProject(w, o) == pid).ToList();
 
+            var came = new List<(WorldObject Object, Layout? Board)>();   // [montaj-yeri]
+
             // ---- the boards: the current PCBs and code (or gone, now that nothing is placed on them)
             var boards = w.Objects.Where(o => BoardProject(w, o) == pid).ToList();
             string NameIn(WorldObject o) => MultiBoard.MainName(w.FindDesign(o.DesignId)!.Package.Schematic);
@@ -250,6 +252,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var added = AddBoard(w, package, library, layout, sourcePath, Near(w, library, mine, geometry));
                     mine.Add(added);
+                    came.Add((added, layout));
                     report.Added++;
                 }
                 else
@@ -286,6 +289,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var added = AddPart(w, package, library, p, pid, Near(w, library, mine, geometry));
                     mine.Add(added);
+                    came.Add((added, null));
                     report.Added++;
                 }
             }
@@ -293,9 +297,12 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var kv in existing.Where(kv => wanted.All(p => !string.Equals(p.RefDes, kv.Key, StringComparison.OrdinalIgnoreCase))).ToList())
             {
                 Remove(w, kv.Value);
+                RemoveLeg(w, pid, kv.Key);
                 report.Removed++;
                 report.Left.Add((kv.Key, sch.FindPart(kv.Key) != null));
             }
+
+            OntoChassis(w, package, library, pid, layouts, came, geometry, report);
 
             // ---- cables follow the nets
             int before = w.Cables.Count(c => IsNetOf(c, pid));
@@ -429,7 +436,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// parts, fixed to the plate. False (and a note) when it cannot be built that way.
         /// </summary>
         private static bool BuildRover(WorldDocument w, Schematic sch, PartLibrary library, string pid, List<WorldObject> boards,
-            Dictionary<string, WorldObject> loose, AssemblyGeometry? geometry, AssemblyReport report)
+            Dictionary<string, WorldObject> loose, AssemblyGeometry? geometry, AssemblyReport report, double? plateLength = null)
         {
             var a = sch.Assembly?.Placed(sch, library);   // [arac-yerlesim]
             if (a == null || a.Kind != VehicleKind.Rover) return false;
@@ -454,7 +461,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double r = a.WheelRadius > 0.005 ? a.WheelRadius : 0.0325;
             double wheelW = a.WheelWidth > 0.004 ? a.WheelWidth : 0.026;
             double motorZ = r - shaftZ, plateZ = motorZ + height, deck = plateZ + 0.003;
-            double length = Math.Max(0.12, a.Length);
+            double length = plateLength ?? Math.Max(0.12, a.Length);
             const double plateWidth = 0.09;   // two gear motors back to back; the wheels run clear of its edges
             double axleX = Math.Max(-length / 2 + r * 0.6, Math.Min(length / 2 - 0.05, a.AxleX));
 
@@ -499,6 +506,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var s in a.Sensors)
             {
                 if (!loose.TryGetValue(s.RefDes, out var so)) continue;
+                if (s.Kind == SensorKind.Imu && LiesAnywhere(sch, s)) continue;   // [montaj-yeri] on the deck with the rest
                 double x = Math.Min(length / 2 + 0.01, s.X);
                 if (s.Kind == SensorKind.Line)
                 {
@@ -510,7 +518,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         var leg = w.AddBody("box", 0.006, 0.01, plateZ - top, new WorldPose { X = Math.Min(x - (hi.X - lo.X) / 2 - 0.004, length / 2 - 0.004), Y = s.Y, Z = top }, "PLA");
                         leg.Name = w.UniqueName(Words("Sensör ayağı"));
-                        leg.ProjectRef = pid + Own + "sensör-ayağı-" + s.RefDes;
+                        leg.ProjectRef = pid + Own + Leg + s.RefDes;
                         fixedTo.Add(leg);
                     }
                 }
@@ -523,7 +531,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     {
                         var leg = w.AddBody("box", 0.012, 0.012, up, new WorldPose { X = x, Y = s.Y, Z = deck }, "PLA");
                         leg.Name = w.UniqueName(Words("Sensör ayağı"));
-                        leg.ProjectRef = pid + Own + "sensör-ayağı-" + s.RefDes;
+                        leg.ProjectRef = pid + Own + Leg + s.RefDes;
                         fixedTo.Add(leg);
                     }
                 }
@@ -544,6 +552,7 @@ namespace RobotTwin.CoreSim.Sandbox
             deckItems.AddRange(loose.Where(kv => !placed.Contains(kv.Key)).Select(kv => kv.Value));
             double front = length / 2 - 0.02 - ball, back = -length / 2 + 0.004, rowX = front, rowDepth = 0, y = plateWidth / 2;
             var offDeck = new List<WorldObject>();
+            var seated = fixedTo.Select(o => SeatOf(o, plate, approx, geometry)).ToList();   // [montaj-yeri]
             foreach (var o in deckItems.OrderByDescending(o => Area(o, approx, geometry)))
             {
                 var (lo, hi) = LocalBounds(o, approx, geometry);
@@ -565,14 +574,32 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 double cx = rowX - sx / 2, cy = y - sy / 2;
-                y -= sy + 0.004;
-                rowDepth = Math.Max(rowDepth, sx);
                 double yaw = turn ? 90 : 0;
                 // Place by the bounds' centre: the part's frame need not be its middle.
                 double ox = turn ? -(lo.Y + hi.Y) / 2 : (lo.X + hi.X) / 2, oy = turn ? (lo.X + hi.X) / 2 : (lo.Y + hi.Y) / 2;
                 double z = o.Kind == WorldObjectKind.Component && library.Find(o.PartId ?? string.Empty)?.Symbol == SymbolKind.Board ? WorldExamples.OnPins(deck) : deck;
                 o.Pose = new WorldPose { X = cx - ox, Y = cy - oy, Z = z - lo.Z, Yaw = yaw };
+                var seat = SeatOf(o, plate, approx, geometry);
+                if (seated.Any(x => seat.Into(x)))
+                {
+                    offDeck.Add(o);   // a sensor stands there: it looks for another place
+                    continue;
+                }
+
+                y -= sy + 0.004;
+                rowDepth = Math.Max(rowDepth, sx);
+                seated.Add(seat);
                 fixedTo.Add(o);
+            }
+
+            // [montaj-yeri] what the rows had no room for goes where there is some
+            foreach (var o in offDeck.ToList())
+            {
+                if (!(OnDeck(o, null, library, plate, approx, geometry, s => seated.All(x => !s.Into(x, DeckGap))) is { } place)) continue;
+                Put(o, place, plate);
+                seated.Add(place);
+                fixedTo.Add(o);
+                offDeck.Remove(o);
             }
 
             if (offDeck.Count > 0)
@@ -971,6 +998,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 if (!byUid.TryGetValue(o.PartUid!, out var part) || string.Equals(part.RefDes, refDes, StringComparison.Ordinal)) continue;
                 o.ProjectRef = pid + "/" + part.RefDes;
+                foreach (var leg in w.Objects.Where(x => x.ProjectRef == pid + Own + Leg + refDes)) leg.ProjectRef = pid + Own + Leg + part.RefDes;   // [montaj-yeri]
                 if (o.Name.StartsWith(refDes + " ", StringComparison.Ordinal)) o.Name = w.UniqueName(part.RefDes + o.Name.Substring(refDes.Length));
                 report.Renamed.Add((refDes, part.RefDes));
             }

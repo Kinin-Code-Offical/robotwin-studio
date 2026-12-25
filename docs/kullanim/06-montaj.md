@@ -49,7 +49,8 @@ Yeni gelen her proje var olanların yanına, yere kurulur. Hiçbir şey başka b
 
 Montajı her açtığınızda, ya da sağdaki **Projeden güncelle** ile, projedeki değişiklikler gelir:
 
-- Devreye eklenen parça montaja eklenir ve kablolanır. Silinen parça kaldırılır.
+- Devreye eklenen parça montaja eklenir ve kablolanır. Araçta şaseye, boş bir yere takılır; başka montajda yanına konur. Silinen parça kaldırılır.
+- Tekerlek motorunun yerine konan motor onun yerini ve tekerleğini alır.
 - Değişen parça (tür, değer) ve kod yerinde güncellenir. Kart, PCB'nin ve kodun son halini alır.
 - Kablolar hatları izler.
 

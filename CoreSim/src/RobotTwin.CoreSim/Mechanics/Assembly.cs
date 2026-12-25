@@ -250,13 +250,24 @@ namespace RobotTwin.CoreSim.Mechanics
             return copy.Motors.SequenceEqual(Motors) && copy.Sensors.SequenceEqual(Sensors) && copy.Modules.SequenceEqual(Modules) ? this : copy;
         }
 
-        /// <summary>The first free place across the vehicle for one more sensor of a kind: the middle, then beside it, one side and the other.</summary>
-        private static double FreeY(AssemblyDocument doc, SensorMount mount, double step, int side)
+        /// <summary>
+        /// The first free place for one more sensor of a kind: where it stands, then beside it, one side and the other, as far as the
+        /// vehicle is wide. [montaj-yeri] Where the front is full it stands at the tail and looks back, and then in rows further in;
+        /// a line sensor in rows further in at once.
+        /// </summary>
+        private static void Stand(AssemblyDocument doc, SensorMount mount, double step, int side)
         {
-            for (int n = 0; ; n++)
+            double front = mount.X, half = Math.Max(0, doc.Width / 2);
+            for (int row = 0; ; row++)
             {
-                double y = (n % 2 == 0 ? side : -side) * step * ((n + 1) / 2) + 0.0;   // (never -0)
-                if (doc.Sensors.All(s => s == mount || s.Kind != mount.Kind || Math.Abs(s.X - mount.X) > 0.02 || Math.Abs(s.Y - y) >= step * 0.6)) return y;
+                bool tail = row == 1 && mount.Kind != SensorKind.Line;
+                mount.X = tail ? -front : front - 0.025 * (mount.Kind == SensorKind.Line ? row : Math.Max(0, row - 1));
+                mount.Yaw = tail ? 180 : 0;
+                for (int n = 0; step * ((n + 1) / 2) <= half + 1e-9; n++)
+                {
+                    mount.Y = (n % 2 == 0 ? side : -side) * step * ((n + 1) / 2) + 0.0;   // (never -0)
+                    if (doc.Sensors.All(s => s == mount || s.Kind != mount.Kind || Math.Abs(s.X - mount.X) > 0.02 || Math.Abs(s.Y - mount.Y) >= step * 0.6)) return;
+                }
             }
         }
 
@@ -327,24 +338,24 @@ namespace RobotTwin.CoreSim.Mechanics
                         case SensorKind.Line:
                             mount.X = front + 0.004;
                             mount.Z = -(doc.WheelRadius + 0.004) + 0.008 - doc.DeckZ;
-                            if (linesStand) mount.Y = FreeY(doc, mount, 0.016, 1);
+                            if (linesStand) Stand(doc, mount, 0.016, 1);
                             else lineSensors.Add(mount);
                             break;
                         case SensorKind.Obstacle:
                             mount.X = front;
-                            mount.Y = FreeY(doc, mount, 0.03, 1);
-                            mount.Yaw = mount.Y * 600;
+                            Stand(doc, mount, 0.03, 1);
+                            mount.Yaw += mount.Y * (mount.Yaw == 0 ? 600 : -600);
                             mount.Z = 0.01;
                             break;
                         case SensorKind.Ultrasonic:
                             mount.X = front - 0.01;
-                            mount.Y = FreeY(doc, mount, 0.048, 1);   // one is 45 mm wide
+                            Stand(doc, mount, 0.048, 1);   // one is 45 mm wide
                             mount.Z = 0.025;
                             break;
                         case SensorKind.Camera:
                             // [arac-kamera] at the front, over the ranger where there is one; more of them side by side
                             mount.X = front - 0.01;
-                            mount.Y = FreeY(doc, mount, 0.03, -1);
+                            Stand(doc, mount, 0.03, -1);
                             mount.Z = parts.Any(p => p.Def!.Id == "hc-sr04") ? 0.05 : 0.02;
                             break;
                         case SensorKind.Lidar:

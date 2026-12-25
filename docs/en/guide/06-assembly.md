@@ -49,7 +49,8 @@ Each project joining the Assembly is set up beside what is there, on the floor. 
 
 Each time you open the Assembly (or press **Update from project** on the right), the project's changes come in:
 
-- A part added to the circuit is added and cabled. A part removed is removed.
+- A part added to the circuit is added and cabled. On a vehicle it is fixed to the chassis in a free place; in any other Assembly it is put beside it. A part removed is removed.
+- A motor put in for a wheel motor takes its place and its wheel.
 - A changed part (type, values) and its code are updated where they stand. The board takes the latest PCB and code.
 - The cables follow the nets.
 
