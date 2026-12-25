@@ -492,6 +492,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 made++;
             }
 
+            LookQuiet(_pairStep);   // [sakin-adim] Mechanics/PhysicsScene.Quiet.cs
             return made;
         }
 

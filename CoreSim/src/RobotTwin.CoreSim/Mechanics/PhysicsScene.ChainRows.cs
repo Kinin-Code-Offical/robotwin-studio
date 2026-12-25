@@ -264,6 +264,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             int n = touching ? ch.TouchCount : 0, bodies = ch.BodyCount, m = 6 * bodies, w = ch.Width;
             if (n == 0 && ch.AxisCount == 0) return;
+            long done = ch.RoundsDone;
             if (rounds > 1) rounds *= RoundsToStand;
             var speed = ch.Speed;
             for (int b = 0, at = 0; b < bodies; b++, at += 6)
@@ -396,6 +397,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (n > 0 && round + 1 < rounds) mixed |= MixRounds(ch, n, m, w, moved);
             }
 
+            NoteRounds(ch, ch.RoundsDone - done);   // [sakin-adim]
             if (relax || useBias)
             {
                 if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));

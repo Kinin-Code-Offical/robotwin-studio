@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Tests
 
         public SteeredCarTests(ITestOutputHelper output) => _out = output;
 
-        private sealed class Car
+        internal sealed class Car
         {
             public PhysicsScene Scene = null!;
             public SceneBody Chassis = null!;
@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>The car: a 360 g body on four 6 g wheels of 30 mm, the front ones in 2.5 g knuckles 10.5 mm inboard.</summary>
-        private static Car Build(string tyre = "", double mass = 0.36)
+        internal static Car Build(string tyre = "", double mass = 0.36)
         {
             const double r = 0.015;
             var car = new Car { Scene = new PhysicsScene { AirDensity = 0 } };

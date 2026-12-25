@@ -1010,6 +1010,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int n = Math.Max(1, (int)Math.Ceiling(dt * _clock / MaxSubstep - 1e-9));   // [phys] shorter under strong gravity
             bool adaptive = StepMode == StepMode.Adaptive;
             if (adaptive) n = AdaptiveCoarse(dt, n);   // [adaptif-adim] Mechanics/PhysicsScene.Adaptive.cs
+            else n = QuietCount(dt, n);   // [sakin-adim] longer ones while nothing changes (Mechanics/PhysicsScene.Quiet.cs)
             n = CcdSubsteps(dt, n); // [phys] more substeps for fast thin bodies
             double h = dt / n;
             _h = h;
@@ -1133,6 +1134,7 @@ namespace RobotTwin.CoreSim.Mechanics
             TakeCouplingsOutOfHeld();   // [bag-yuku]
             LockedDrives();   // [kilitli-surucu] a drive inside one rigid body still pushes (Mechanics/PhysicsScene.Welds.cs)
 
+            EndQuiet();   // [sakin-adim]
             EndPairPushes();   // [cift-itis]
             EndThrown();   // [agir-yuk]
             foreach (var b in Bodies)
