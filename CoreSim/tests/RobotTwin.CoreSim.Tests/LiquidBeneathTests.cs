@@ -108,7 +108,8 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// A body that lies on the floor of a tank bears on it with its weight less that of the water it displaces (Archimedes). No particle gets into the gap under it, and nothing
         /// pushed it from below: a stone block bore on the floor with one and a half times its weight, a plate of 6 mm with four times. The floor and the walls together still
-        /// bear the water and what the body lost. (As a precise render solves it, the mean of five places across one spacing: how the particles happen to stand round the foot moves one by up to 0.1.)
+        /// bear the water and what the body lost. [render-ilik] A precise render found each particle's pressure a fifth of the tank's off, and the lift by where the body stood: the
+        /// cylinder bore 0.49 to 0.63 of its weight at five places within one spacing. As the running world does it, 0.58 to 0.60.
         /// </summary>
         [Theory]
         [InlineData("box", 0.030, 0.020, false, "liq.on-the-floor")]
@@ -119,24 +120,17 @@ namespace RobotTwin.CoreSim.Tests
         public void WhatLiesOnTheFloorBearsItsWeightLessTheWaterItDisplaces(string shape, double side, double tall, bool precise, string? row)
         {
             const double density = 2500;
-            double volume = side * side * tall * (shape == "box" ? 1 : Math.PI / 4), load = 0, theory = 1 - Water / density, all = 0;
-            var places = precise ? new[] { 0, 0.0009, 0.0018, 0.0027, 0.0036 } : new[] { 0.0 };
-            foreach (double at in places)
-            {
-                var w = Tank();
-                Pour(w, 0, Side, Side, 0.036);
-                w.AddBody(shape, side, side, tall, new WorldPose { X = at, Z = Floor + 0.0001 }, "steel").MassKg = density * volume;
-                var p = Build(w, precise);
-                var body = p.Scene.Bodies.Single(b => !b.IsStatic);
-                var pushes = Pushes(p, 300, precise ? 450 : 700);
-                double one = 1 - pushes[body] / (body.Mass * 9.81);
-                load += one / places.Length;
-                all += -pushes.Values.Sum() / (p.Liquids.Single().Body.TotalMass * 9.81) / places.Length;
-                _out.WriteLine($"{at * 1e3:0.0} mm off the middle: {one:0.000}");
-            }
-
+            var w = Tank();
+            Pour(w, 0, Side, Side, 0.036);
+            double volume = side * side * tall * (shape == "box" ? 1 : Math.PI / 4);
+            w.AddBody(shape, side, side, tall, new WorldPose { Z = Floor + 0.0001 }, "steel").MassKg = density * volume;
+            var p = Build(w, precise);
+            var body = p.Scene.Bodies.Single(b => !b.IsStatic);
+            var pushes = Pushes(p, 300, 700);
+            double load = 1 - pushes[body] / (body.Mass * 9.81), theory = 1 - Water / density, all = -pushes.Values.Sum() / (p.Liquids.Single().Body.TotalMass * 9.81);
             _out.WriteLine($"{shape} {side * 1e3:0}x{tall * 1e3:0} mm{(precise ? ", precise" : "")}: bears on the floor with {load:0.000} of its weight, {theory:0.000} by Archimedes; all the bodies bear {all:0.000} of the water's weight");
-            Assert.InRange(load, theory - 0.1, theory + 0.1);
+            double off = precise ? 0.04 : 0.1;
+            Assert.InRange(load, theory - off, theory + off);
             Assert.InRange(all, 0.98, 1.02);
             if (row != null) ValidationRecord.Row(row, theory, load, "", 3);
         }

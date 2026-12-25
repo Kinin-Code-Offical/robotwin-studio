@@ -34,11 +34,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// Where particles leapt, what they press together beyond the liquid's own density is left over, to be let go little by little: all of a leaper's own, and of what stands
-        /// beside it as much as the leaper adds to it. Called with the densities of the first round; whether there were any.
+        /// beside it as much as the leaper adds to it. Called with the densities of the first round.
         /// </summary>
-        private bool EaseLeaps(int n)
+        private void EaseLeaps(int n)
         {
-            if (_leaps == 0) return false;
+            if (_leaps == 0) return;
             _leaps = 0;
             if (_byLeaps.Length < n) _byLeaps = new double[_x.Length / 3];
             _leapers.Clear();
@@ -71,7 +71,6 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             _besideLeaps.Clear();
-            return true;
         }
     }
 }

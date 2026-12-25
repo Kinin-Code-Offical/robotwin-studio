@@ -1444,17 +1444,15 @@ namespace RobotTwin.CoreSim.Mechanics
             LastIterations = cap;
             // [sivi-ilik-basinc] each particle's λ = −p·h²/ρ₀ gathered over the rounds: a round may take back what one before it gave, the
             // whole only pushes. The first gives a share of what the last substep came to. Each substep from nothing, and every round
-            // only pushing, still water was pressed by its weight and thrown back a thousand times a second. (A liquid solved to a
-            // tolerance goes on until it is there, and keeps its rounds; what they come to is its pressure all the same: PushBeneath asks for it.)
-            bool gathered = tol <= 0, found = false;
+            // only pushing, still water was pressed by its weight and thrown back a thousand times a second. [render-ilik] So was a
+            // liquid solved to a tolerance until 25 December: as dense as asked, and each particle's pressure a fifth of the tank's off, so
+            // that a cylinder on its floor was lifted by 1.01 to 1.30 of what it displaces, by where it stood. It goes on until it is there.
+            bool found = false;
             int ids = 0;
             for (int i = 0; i < n; i++) ids = Math.Max(ids, _id[i] + 1);
             if (_lastLam.Length < ids) Array.Resize(ref _lastLam, ids + ids / 4);
             if (_sumLam.Length < n) _sumLam = new double[_x.Length / 3];
-            if (gathered)
-            {
-                if (_cAt.Length < n) (_cAt, _softAt, _gAt, _sAt) = (new double[_x.Length / 3], new double[_x.Length / 3], new double[_x.Length], new double[2 * _x.Length]);
-            }
+            if (_cAt.Length < n) (_cAt, _softAt, _gAt, _sAt) = (new double[_x.Length / 3], new double[_x.Length / 3], new double[_x.Length], new double[2 * _x.Length]);
 
             if (_mirrored) MirrorsFor(n);
             double begin = _lastLamStep > 0 ? BeginWith * _substep * _substep / (_lastLamStep * _lastLamStep) : 0;
@@ -1478,7 +1476,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Action<int, int>? look = null, share = null, push = null;   // [per-takim] made once, not every round
             for (int it = 0; it < cap; it++)
             {
-                (last, first, wide) = (it == cap - 1, it == 0, gathered && it == 1);   // [sivi-kaba-duzey]
+                (last, first, wide) = (it == cap - 1, it == 0, it == 1);   // [sivi-kaba-duzey]
                 _wdAt = _wd;
                 look ??= (from, to) =>
                 {
@@ -1570,23 +1568,14 @@ namespace RobotTwin.CoreSim.Mechanics
                             continue;
                         }
 
-                        if (gathered)
-                        {
-                            double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased[(found ? it - 2 : it - 1) % Eased.Length] * c / soft);
-                            _lam[i] = now - had;
-                            _sumLam[i] = now;
-                        }
-                        else
-                        {
-                            _lam[i] = -Math.Max(0, c) / soft;
-                            _sumLam[i] = (first ? 0 : _sumLam[i]) + _lam[i];
-                        }
-
+                        double had = first ? 0 : _sumLam[i], now = Math.Min(0, first ? begin * _lastLam[_id[i]] : had - Eased[(found ? it - 2 : it - 1) % Eased.Length] * c / soft);
+                        _lam[i] = now - had;
+                        _sumLam[i] = now;
                         Even(i, _lam[i], sxx, syy, szz, sxy, syz, szx);
                     }
                 };
                 For(n, look);
-                if (first && eases && EaseLeaps(n) && !gathered) For(n, look);   // (its first round goes by them already)
+                if (first && eases) EaseLeaps(n);
 
                 if (wide)
                 {
