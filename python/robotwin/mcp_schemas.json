@@ -1159,6 +1159,14 @@
    "type": "object"
   }
  },
+ "circuit.vehicle": {
+  "help": "→ {kind: none|rover|quadcopter, arena, length, width, wheel_radius, wheel_width, axle_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, motors[{ref, role, reverse, efficiency, backlash, automatic}], sensors[{ref, kind, x, y, z, yaw_deg, pitch_deg, range, automatic}], modules[{ref, x, y, yaw_deg, mass_g, break_force, automatic}], missing[]} — the vehicle the draft is: x forward, y left, z over the deck (m); automatic: nobody gave it its place, a run finds it one; missing: wheels or propellers no motor turns. circuit.edit's vehicle and mount change it",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "circuit.voltage": {
   "help": "{node: text (a net's name, or \"object:pin\")} → number (V)",
   "params": {

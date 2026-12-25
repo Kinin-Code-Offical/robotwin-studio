@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     public sealed class VehicleRunner : SimRunner, ICameraCarrier
     {
         public const string VehicleId = "vehicle";
-        private readonly StepAcceleration _imuAcceleration = new StepAcceleration();
+        private readonly Dictionary<string, StepAcceleration> _imuAccelerations = new Dictionary<string, StepAcceleration>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[arac-pusula] Its compasses, GPS receivers, LiDARs and cameras.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
@@ -101,7 +101,7 @@ namespace RobotTwin.CoreSim.Automation
             AttachBoards(active.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
-            _imuAcceleration.Reset();
+            _imuAccelerations.Clear();
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
             Pictures.Attach();   // [arac-kamera]
             foreach (var l in Carried.Lidars)
@@ -142,6 +142,7 @@ namespace RobotTwin.CoreSim.Automation
         protected override void AdvanceMechanics(double dt)
         {
             if (Mechanics == null) return;
+            Mechanics.AirTemperatureC = AmbientC;   // [arac-yanki]
             Mechanics.Advance(dt);
             UpdateImus(dt);
             if (Simulator == null || Carried == null) return;
@@ -155,12 +156,14 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Mechanics == null || I2cDevices.Count == 0 || dt <= 0) return;
             var body = Mechanics.Body;
-            var accelWorld = _imuAcceleration.Update(body.Velocity, Mechanics.Time);
-            var specific = body.Orientation.InverseRotate(accelWorld - Gravity);
-            var rates = body.BodyRates;
             foreach (var s in Mechanics.Sensors)
             {
                 if (s.Mount.Kind != SensorKind.Imu || !(I2cDevice(s.Mount.RefDes) is Firmware.Devices.Mpu6050 mpu)) continue;
+                // [arac-yerlesim] where it sits and the way it is turned: off the centre it feels the turn's pull too
+                if (!_imuAccelerations.TryGetValue(s.Mount.RefDes, out var felt)) _imuAccelerations[s.Mount.RefDes] = felt = new StepAcceleration();
+                var (at, turned) = Mechanics.FootOf(s.Mount.RefDes);
+                var specific = turned.InverseRotate(felt.Update(body.Velocity + body.AngularVelocity.Cross(at - body.Position), Mechanics.Time) - Gravity);
+                var rates = turned.InverseRotate(body.AngularVelocity);
                 mpu.AccelX = specific.X;
                 mpu.AccelY = specific.Y;
                 mpu.AccelZ = specific.Z;

@@ -125,6 +125,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Value { get; internal set; }
 
         public bool Triggered { get; internal set; }
+
+        /// <summary>[arac-yanki] The way its last echo came from; when it is measured and looked for anew (s).</summary>
+        internal Vec3 EchoWay { get; set; }
+
+        internal double EchoAt { get; set; }
+        internal double EchoLook { get; set; }
     }
 
     /// <summary>A jointed part of the vehicle (arm segment, gripper finger) and the servo driving it.</summary>
@@ -210,7 +216,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public MechatronicSystem(AssemblyDocument assembly, Schematic schematic, PartLibrary library, CompiledCircuit circuit, AnalogSimulator? simulator)
         {
-            Assembly = assembly;
+            Assembly = assembly.Placed(schematic, library);   // [arac-yerlesim] a part added to the circuit has a place too
             _circuit = circuit;
             _sim = simulator;
             Arena = assembly.CreateArena();
@@ -253,6 +259,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double Speed => new Vec3(Body.Velocity.X, Body.Velocity.Y, 0).Length;
         public double Altitude => Body.Position.Z - CenterOfMass.Z - RideHeight;
+
+        /// <summary>[arac-yanki] The air's temperature (°C): sound goes by it.</summary>
+        public double AirTemperatureC { get; set; } = 20;
 
         public IReadOnlyList<MechEvent> DrainEvents()
         {
@@ -808,6 +817,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (w.Motor != null) w.Motor.LoadInertia = w.BaseLoadInertia;
             }
 
+            foreach (var s in _sensors) s.EchoAt = s.EchoLook = 0;
             b.Orientation = Quat.FromYaw(yaw);
             double ground = Arena.GroundHeight(x, y);
             b.Position = new Vec3(x, y, ground + RideHeight + 0.0005) + b.Orientation.Rotate(CenterOfMass);
@@ -974,10 +984,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public (Vec3 Position, Quat Orientation) FootOf(string refDes)
         {
-            (Vec3, Quat) At(double x, double y, double z, double yaw) =>
-                (Body.ToWorld(new Vec3(x, y, z) - CenterOfMass), (Body.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, yaw * Math.PI / 180)).Normalized());
+            (Vec3, Quat) Turned(double x, double y, double z, Quat turn) => (Body.ToWorld(new Vec3(x, y, z) - CenterOfMass), (Body.Orientation * turn).Normalized());
+            (Vec3, Quat) At(double x, double y, double z, double yaw) => Turned(x, y, z, Quat.FromAxisAngle(Vec3.UnitZ, yaw * Math.PI / 180));
             bool Is(string other) => string.Equals(other, refDes, StringComparison.OrdinalIgnoreCase);
-            if (Assembly.Sensors.FirstOrDefault(s => Is(s.RefDes)) is { } sensor) return At(sensor.X, sensor.Y, sensor.Z + Assembly.DeckZ, sensor.Yaw);
+            if (Assembly.Sensors.FirstOrDefault(s => Is(s.RefDes)) is { } sensor) return Turned(sensor.X, sensor.Y, sensor.Z + Assembly.DeckZ, sensor.Turn);
             if (Assembly.Modules.FirstOrDefault(m => Is(m.RefDes)) is not { } module) return At(0, 0, Assembly.DeckZ, 0);
             if (_detached.FirstOrDefault(d => d.Mount == module) is not { } torn) return At(module.X, module.Y, Assembly.DeckZ, module.Rotation);
             var turned = (torn.Body.Orientation * Quat.FromAxisAngle(Vec3.UnitZ, module.Rotation * Math.PI / 180)).Normalized();
@@ -1005,8 +1015,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var m = s.Mount;
                 var origin = Body.ToWorld(new Vec3(m.X, m.Y, m.Z + Assembly.DeckZ) - CenterOfMass);
-                double yaw = m.Yaw * Math.PI / 180;
-                var dir = Body.Orientation.Rotate(new Vec3(Math.Cos(yaw), Math.Sin(yaw), 0));
+                var dir = (Body.Orientation * m.Turn).Rotate(Vec3.UnitX);
                 switch (m.Kind)
                 {
                     case SensorKind.Line:
@@ -1055,7 +1064,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     case SensorKind.Obstacle:
                     {
-                        double d = World.Raycast(origin, dir, 2.0, IsOwnBody);
+                        double d = Math.Min(2.0, CastLight(origin, dir, 2.0).Distance);   // [arac-yanki] as high as things stand
                         s.Value = d;
                         bool on = s.Triggered ? d < m.Range * 1.1 : d < m.Range;
                         s.Triggered = on;
@@ -1070,21 +1079,43 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     case SensorKind.Ultrasonic:
                     {
-                        double best = double.PositiveInfinity;
-                        foreach (double off in new[] { -0.13, 0.0, 0.13 })
-                        {
-                            double a = yaw + off;
-                            var d2 = Body.Orientation.Rotate(new Vec3(Math.Cos(a), Math.Sin(a), 0));
-                            best = Math.Min(best, World.Raycast(origin, d2, 4.5, IsOwnBody));
-                        }
-
+                        double best = Echo(s, origin, dir);
                         s.Value = best;
                         s.Triggered = best < 0.2;
-                        if (s.Ranger != null) s.Ranger.Distance = best;
+                        if (s.Ranger != null) (s.Ranger.Distance, s.Ranger.AirTemperatureC) = (best, AirTemperatureC);
                         break;
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// [arac-yanki] The nearest thing whose echo an ultrasonic module hears, as in a world: walls as high as they stand, the floor when
+        /// it is tilted, no leaning wall. Looked for every 40 ms and followed between, every 5 ms.
+        /// </summary>
+        private double Echo(SensorLink s, Vec3 from, Vec3 axis)
+        {
+            const double rated = 4, most = rated + 0.5;
+            if (Time < s.EchoAt) return s.Value;
+            s.EchoAt = Time + 0.005 - 1e-9;
+            double Range(Vec3 way, out Vec3 normal)
+            {
+                bool met = World.Cast(from, way, most, out var hit, out _, b => b == Body || IsOwnBody(b));
+                normal = met ? hit.Normal : default;
+                return met ? hit.Distance : double.PositiveInfinity;
+            }
+
+            if (Time < s.EchoLook)
+            {
+                if (s.Value >= most) return most;
+                double there = Range(s.EchoWay, out _);
+                if (Math.Abs(there - s.Value) < 0.02 + 0.02 * s.Value) return there;
+            }
+
+            s.EchoLook = Time + 0.04 - 1e-9;
+            var (range, way) = Sandbox.Sensing.SonarEcho.First(Range, axis, rated, AirTemperatureC);
+            s.EchoWay = way;
+            return Math.Min(range, most);
         }
 
         /// <summary>Infrared reflectance of an object's surface (white paper ≈ 0.85, black rubber ≈ 0.08).</summary>

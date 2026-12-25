@@ -1729,6 +1729,7 @@ namespace RobotTwin.CoreSim.Automation
             ["y"] = J.N(_link.Mount.Y),
             ["z"] = J.N(_link.Mount.Z),
             ["yaw_deg"] = J.N(_link.Mount.Yaw),
+            ["pitch_deg"] = J.N(_link.Mount.Pitch),
             ["range"] = J.N(_link.Mount.Range)
         };
 

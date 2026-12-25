@@ -323,7 +323,9 @@ TOOLS: List[Tool] = [
          "nets, the pins on none and the electrical-rule check. ops, all or none: add_part {part (an id from parts.list, "
          "e.g. resistor, led5-red, bat-9v, arduino-uno), ref?, params? {resistance: \"470\"}, x?, y?}; connect {a, b as "
          "\"REF.PIN\" (\"R1.A\", \"U1.D13\"), net?}; net {pins[], name} (GND is the ground); disconnect {pin}; set {ref, "
-         "params?, new_ref?}; remove {ref}; firmware {board, path (.hex, or .ino for an ESP32) or hex}. Two named nets are "
+         "params?, new_ref?}; remove {ref}; firmware {board, path (.hex, or .ino for an ESP32) or hex}; vehicle {kind: rover or "
+         "quadcopter, arena?} makes it a vehicle; mount {ref, x?, y?, yaw_deg?, pitch_deg?, role?} puts a part where it is "
+         "wanted on it (circuit_vehicle tells where they are). Two named nets are "
          "never joined (a short); keep=true edits the draft there is instead of starting a new one. run_circuit runs it.",
          _schema({"ops": {"type": "array", "items": {"type": "object"}, "maxItems": 500},
                   "title": {"type": "string"}, "keep": {"type": "boolean"}}),
@@ -491,6 +493,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_bom", "circuit.bom", "The parts to buy, costed, or a supplier's order file", False),
     ("circuit_variants", "circuit.variants", "A design's alternatives and what each changes", True),
     ("circuit_compare_variants", "circuit.compare_variants", "A design's alternatives run side by side", True),
+    ("circuit_vehicle", "circuit.vehicle", "The vehicle a circuit is: its size, and where its motors, sensors and boards are", True),
     ("circuit_drawings", "circuit.drawings", "A sheet's notes, drawings, open pins and net classes", True),
     ("circuit_voltage", "circuit.voltage", "A net's voltage", True),
     ("circuit_scope", "scope.set", "Put an oscilloscope on the running circuit: probes, trigger, maths, decoder", False),

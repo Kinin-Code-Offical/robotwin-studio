@@ -139,7 +139,7 @@ class ProtocolTests(unittest.TestCase):
         domains = [n.split("_")[0] for n in names]
         self.assertTrue(set(domains) <= set(DOMAINS), set(domains) - set(DOMAINS))
         self.assertEqual(domains, sorted(domains, key=DOMAINS.index), "grouped by domain in the listing")
-        self.assertEqual(["project_compare", "project_map", "project_validate", "circuit_build", "circuit_run", "circuit_open", "circuit_netlist", "circuit_erc", "circuit_bom", "circuit_variants", "circuit_compare_variants", "circuit_drawings", "circuit_voltage",
+        self.assertEqual(["project_compare", "project_map", "project_validate", "circuit_build", "circuit_run", "circuit_open", "circuit_netlist", "circuit_erc", "circuit_bom", "circuit_variants", "circuit_compare_variants", "circuit_vehicle", "circuit_drawings", "circuit_voltage",
                           "circuit_scope", "circuit_scope_read", "circuit_meter", "circuit_meter_read",
                           "circuit_sweep", "circuit_tolerances", "circuit_monte_carlo", "circuit_ac", "circuit_noise", "circuit_export_spice", "pcb_layout", "pcb_edit", "pcb_get", "pcb_items", "pcb_settings", "pcb_report", "pcb_impedance", "pcb_drc", "pcb_readiness", "pcb_gerber", "pcb_export_kicad", "pcb_import_kicad", "model_get", "model_edit", "model_export",
                           "assembly_sync", "assembly_add", "assembly_remove", "assembly_open", "assembly_save", "assembly_fit", "assembly_tolerance", "assembly_bolt", "assembly_contact", "world_load", "world_parts", "world_edit", "world_describe", "world_pose",

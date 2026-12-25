@@ -41,6 +41,8 @@ Vehicle examples (**Vehicle: Obstacle Avoider (Arduino)**, **Vehicle: Line Follo
 
 On a rover the right motor is mounted mirrored and its leads are swapped, as on real kits, so "forward" in the code drives forward.
 
+A sensor, a board, a battery or a motor added to the vehicle's circuit later takes a free place on it by itself: sensors side by side at the front, boards on the deck, a motor on the wheel that has none.
+
 Each project joining the Assembly is set up beside what is there, on the floor. Nothing starts inside anything else (the physics would throw such bodies apart).
 
 ## The Assembly follows its project

@@ -124,6 +124,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public double Z { get; set; }
         public double Yaw { get; set; }
 
+        /// <summary>[arac-yerlesim] Tilt in degrees, + looks down, as a world's rpy_deg turns.</summary>
+        public double Pitch { get; set; }
+
+        /// <summary>[arac-yerlesim] How it is turned on the vehicle.</summary>
+        internal Quat Turn => (Quat.FromYaw(Yaw * Math.PI / 180) * Quat.FromAxisAngle(Vec3.UnitY, Pitch * Math.PI / 180)).Normalized();
+
         /// <summary>Switching distance of a proximity sensor (m).</summary>
         public double Range { get; set; } = 0.12;
     }
@@ -224,6 +230,39 @@ namespace RobotTwin.CoreSim.Mechanics
         public static AssemblyDocument AutoConfigure(Schematic schematic, PartLibrary library, AssemblyDocument? existing = null)
         {
             var doc = existing ?? new AssemblyDocument();
+            Configure(doc, schematic, library, existing == null, decides: true);
+            return doc;
+        }
+
+        /// <summary>
+        /// [arac-yerlesim] The vehicle as a run builds it: a part of the circuit nobody gave a place takes a free one, a motor nobody gave a
+        /// task takes a wheel or a propeller that has none; what the circuit no longer has is left out. This very document when nothing
+        /// is missing, else a copy: the project's own stays as it is (docs/gelistirici/tasarim/arac-yerlesim-api.md).
+        /// </summary>
+        public AssemblyDocument Placed(Schematic schematic, PartLibrary library)
+        {
+            if (Kind == VehicleKind.None) return this;
+            var copy = (AssemblyDocument)MemberwiseClone();
+            copy.Motors = new List<MotorMount>(Motors);
+            copy.Sensors = new List<SensorMount>(Sensors);
+            copy.Modules = new List<ModuleMount>(Modules);
+            Configure(copy, schematic, library, false, decides: false);
+            return copy.Motors.SequenceEqual(Motors) && copy.Sensors.SequenceEqual(Sensors) && copy.Modules.SequenceEqual(Modules) ? this : copy;
+        }
+
+        /// <summary>The first free place across the vehicle for one more sensor of a kind: the middle, then beside it, one side and the other.</summary>
+        private static double FreeY(AssemblyDocument doc, SensorMount mount, double step, int side)
+        {
+            for (int n = 0; ; n++)
+            {
+                double y = (n % 2 == 0 ? side : -side) * step * ((n + 1) / 2) + 0.0;   // (never -0)
+                if (doc.Sensors.All(s => s == mount || s.Kind != mount.Kind || Math.Abs(s.X - mount.X) > 0.02 || Math.Abs(s.Y - y) >= step * 0.6)) return y;
+            }
+        }
+
+        /// <param name="decides">The circuit says what kind of vehicle it is; else it stays the kind it is.</param>
+        private static void Configure(AssemblyDocument doc, Schematic schematic, PartLibrary library, bool fresh, bool decides)
+        {
             var netlist = schematic.BuildNetlist(library);
             var parts = schematic.Parts.Select(p => (Part: p, Def: library.Find(p.PartId))).Where(x => x.Def != null).ToList();
             var motors = parts.Where(x => x.Def!.Symbol == SymbolKind.Motor).Select(x => x.Part).ToList();
@@ -233,10 +272,18 @@ namespace RobotTwin.CoreSim.Mechanics
             doc.Sensors.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
             doc.Modules.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
 
-            if (fc != null)
+            if (decides && fc != null)
             {
                 doc.Kind = VehicleKind.Quadcopter;
-                if (doc.Arena == "oval" && existing == null) doc.Arena = "empty";
+                if (doc.Arena == "oval" && fresh) doc.Arena = "empty";
+            }
+            else if (decides && motors.Count >= 2)
+            {
+                doc.Kind = VehicleKind.Rover;
+            }
+
+            if (doc.Kind == VehicleKind.Quadcopter && fc != null)
+            {
                 foreach (var role in new[] { "M1", "M2", "M3", "M4" })
                 {
                     if (doc.MotorFor(role) != null) continue;
@@ -248,22 +295,22 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 }
             }
-            else if (motors.Count >= 2)
+            else if (doc.Kind == VehicleKind.Rover)
             {
-                doc.Kind = VehicleKind.Rover;
                 var ordered = motors.OrderBy(m => m.Position.X).ThenBy(m => m.Position.Y).ToList();
-                if (doc.MotorFor("L") == null && doc.Motors.All(x => x.RefDes != ordered[0].RefDes))
-                    doc.Motors.Add(new MotorMount { RefDes = ordered[0].RefDes, Role = "L" });
-                var right = ordered.FirstOrDefault(m => doc.Motors.All(x => x.RefDes != m.RefDes));
-                if (doc.MotorFor("R") == null && right != null) doc.Motors.Add(new MotorMount { RefDes = right.RefDes, Role = "R" });
+                foreach (var role in new[] { "L", "R" })
+                {
+                    var free = ordered.FirstOrDefault(m => doc.Motors.All(x => x.RefDes != m.RefDes));
+                    if (doc.MotorFor(role) == null && free != null) doc.Motors.Add(new MotorMount { RefDes = free.RefDes, Role = role });
+                }
             }
             else if (doc.Kind == VehicleKind.None)
             {
-                return doc;
+                return;
             }
 
             // Sensors
-            int line = 0, prox = 0, cameras = 0;
+            bool linesStand = doc.Sensors.Any(s => s.Kind == SensorKind.Line);
             var lineSensors = new List<SensorMount>();
             foreach (var (part, def) in parts)
             {
@@ -280,26 +327,25 @@ namespace RobotTwin.CoreSim.Mechanics
                         case SensorKind.Line:
                             mount.X = front + 0.004;
                             mount.Z = -(doc.WheelRadius + 0.004) + 0.008 - doc.DeckZ;
-                            lineSensors.Add(mount);
-                            line++;
+                            if (linesStand) mount.Y = FreeY(doc, mount, 0.016, 1);
+                            else lineSensors.Add(mount);
                             break;
                         case SensorKind.Obstacle:
                             mount.X = front;
-                            mount.Y = (prox % 2 == 0 ? 1 : -1) * 0.03 * ((prox + 1) / 2);
+                            mount.Y = FreeY(doc, mount, 0.03, 1);
                             mount.Yaw = mount.Y * 600;
                             mount.Z = 0.01;
-                            prox++;
                             break;
                         case SensorKind.Ultrasonic:
                             mount.X = front - 0.01;
+                            mount.Y = FreeY(doc, mount, 0.048, 1);   // one is 45 mm wide
                             mount.Z = 0.025;
                             break;
                         case SensorKind.Camera:
                             // [arac-kamera] at the front, over the ranger where there is one; more of them side by side
                             mount.X = front - 0.01;
-                            mount.Y = (cameras % 2 == 0 ? -1 : 1) * 0.03 * ((cameras + 1) / 2);
+                            mount.Y = FreeY(doc, mount, 0.03, -1);
                             mount.Z = parts.Any(p => p.Def!.Id == "hc-sr04") ? 0.05 : 0.02;
-                            cameras++;
                             break;
                         case SensorKind.Lidar:
                             mount.Z = 0.03;   // on stand-offs, over the boards
@@ -335,8 +381,6 @@ namespace RobotTwin.CoreSim.Mechanics
                                              doc.Motors.All(m => m.RefDes != x.Part.RefDes))
                 .OrderBy(x => x.Def!.Symbol == SymbolKind.Board ? 0 : x.Def!.Symbol == SymbolKind.Battery ? 1 : 2)
                 .Select(x => x.Part).ToList();
-            double gx = doc.Kind == VehicleKind.Quadcopter ? 0.0 : doc.Length / 2 - 0.05, gy = 0.0;
-            int idx = doc.Modules.Count;
             foreach (var part in mountable)
             {
                 if (doc.Modules.Any(m => m.RefDes == part.RefDes)) continue;
@@ -346,14 +390,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                int col = idx % 2, row = idx / 2;
-                gx = doc.Length / 2 - 0.045 - row * 0.06;
-                gy = col == 0 ? 0.03 : -0.03;
+                double gx, gy;
+                int idx = 0;
+                do
+                {
+                    gx = doc.Length / 2 - 0.045 - idx / 2 * 0.06;
+                    gy = idx % 2 == 0 ? 0.03 : -0.03;
+                    idx++;
+                }
+                while (doc.Modules.Any(m => Math.Abs(m.X - gx) < 0.03 && Math.Abs(m.Y - gy) < 0.03));
                 doc.Modules.Add(new ModuleMount { RefDes = part.RefDes, X = gx, Y = gy });
-                idx++;
             }
-
-            return doc;
         }
 
         public static SensorKind? SensorKindOf(PartDefinition def, IReadOnlyDictionary<string, string> parameters)

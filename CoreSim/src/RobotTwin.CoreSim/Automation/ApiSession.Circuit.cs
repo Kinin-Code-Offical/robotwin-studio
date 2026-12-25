@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Automation
                 _draft = pkg;
                 return DraftJson(pkg);
             });
-            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware|harness|remove_harness|rename_board|remove_board|title|variant|remove_variant|use_variant|fit|severity|accept|no_connect|source|bom|annotate|net_class|note|draw|sheet|sheet_pin|remove_sheet, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
+            Add("circuit.edit", "{ops:[{op: add_part|set|remove|connect|net|disconnect|firmware|harness|remove_harness|rename_board|remove_board|title|variant|remove_variant|use_variant|fit|severity|accept|no_connect|source|bom|annotate|net_class|note|draw|sheet|sheet_pin|remove_sheet|vehicle|mount, …}], dry_run?} → {results[], parts, nets, …} — all or nothing", CircuitEdit);
             Add("circuit.netlist", "→ {title, variant, parts[{ref, part, board, params, x, y, rotation, sheet, pins{pin: net}}], sheets[{name, path, sheet, x, y, width, height, parts[], pins[{name, shape, x, y, net}]}], nets[{name, ground, pins[]}], unconnected[], warnings[], erc[{severity: error|warning|info, code, message, ref, net, sheet}], firmware[], boards[{name, main, parts, laid_out}], harnesses[{name, a, b, reversed, length_mm, awg}]}", p => DraftJson(Draft));
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
@@ -410,6 +410,8 @@ namespace RobotTwin.CoreSim.Automation
                     return name;
                 }
 
+                case "vehicle": return VehicleOp(doc, lib, op);   // [arac-yerlesim] ApiSession.Vehicle.cs
+                case "mount": return MountOp(doc, lib, op);
                 default:
                     if (DesignOps.Contains(kind)) return DesignOp(pkg, kind, op);   // [sema-api]
                     throw ApiException.UnknownName("op", kind, CircuitFields.Keys, "op", "invalid_param");
@@ -519,6 +521,8 @@ namespace RobotTwin.CoreSim.Automation
             ["net_class"] = new[] { "op", "net", "class" },
             ["note"] = new[] { "op", "index", "text", "x", "y", "size", "boxed", "bold", "sheet" },
             ["draw"] = new[] { "op", "index", "shape", "points", "width", "filled", "dashed", "net_class", "cells", "column_widths", "row_heights", "text_size", "sheet" },
+            ["vehicle"] = new[] { "op", "kind", "arena", "length", "width", "wheel_radius", "wheel_width", "axle_x", "tyre", "arm_length", "prop_diameter", "material", "infill", "mass_g", "breakable", "start" },
+            ["mount"] = new[] { "op", "ref", "x", "y", "z", "yaw_deg", "pitch_deg", "range", "mass_g", "break_force", "role", "reverse", "efficiency", "backlash", "reset" },
             // [sayfa-api] ApiSession.Sheets.cs
             ["sheet"] = new[] { "op", "name", "new_name", "sheet", "x", "y", "width", "height" },
             ["sheet_pin"] = new[] { "op", "sheet", "name", "new_name", "shape", "x", "y", "inside", "remove" },

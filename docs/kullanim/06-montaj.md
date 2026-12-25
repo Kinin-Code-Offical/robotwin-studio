@@ -41,6 +41,8 @@ Araç örneklerinde (**Araç: Engelden Kaçan**, **Araç: Çizgi İzleyen**) pen
 
 Bir araçta sağ motor gerçek kitlerdeki gibi aynalı takılır ve kabloları ters bağlanır. Böylece koddaki "ileri" gerçekten ileri gider.
 
+Aracın devresine sonradan eklenen algılayıcı, kart, pil ya da motor araçta boş bir yere kendiliğinden konur: algılayıcılar öne yan yana, kartlar güverteye, motor boşta kalan tekerleğe.
+
 Yeni gelen her proje var olanların yanına, yere kurulur. Hiçbir şey başka bir şeyin içinde başlamaz; iç içe başlayan gövdeleri fizik birbirinden fırlatırdı.
 
 ## Montaj projeyi izler

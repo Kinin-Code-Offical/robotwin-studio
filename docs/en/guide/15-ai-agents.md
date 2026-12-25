@@ -109,6 +109,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
 | Check a circuit's electrical rules, set their severities, accept a marker with its reason | `circuit.erc`, `circuit.edit` | `circuit_erc`, `circuit_build` |
 | Keep a design's alternatives, choose one, run them side by side | `circuit.variants`, `circuit.compare_variants`, `circuit.edit` | `circuit_variants`, `circuit_compare_variants`, `circuit_build` |
+| Make a circuit a vehicle, place its sensors, boards and motors on it | `circuit.vehicle`, `circuit.edit` | `circuit_vehicle`, `circuit_build` |
 | List the parts to buy with sources and prices, write a supplier's order file | `circuit.bom`, `circuit.edit` | `circuit_bom`, `circuit_build` |
 | Split a circuit over several sheets, joined by the sheets' pins | `circuit.edit`, `circuit.netlist` | `circuit_build` |
 | Number the parts, put notes, tables and drawings on the sheet, give nets their class | `circuit.edit`, `circuit.drawings` | `circuit_build`, `circuit_drawings` |

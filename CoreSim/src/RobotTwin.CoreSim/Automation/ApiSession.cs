@@ -512,6 +512,7 @@ namespace RobotTwin.CoreSim.Automation
             AddModelSketchMethods();   // [api-cad] model.sketch (Automation/ApiSession.ModelSketch.cs)
             AddModelFeatureMethods();   // [basliksiz-uretim] model.feature, model.constrain (Automation/ApiSession.ModelFeature.cs)
             AddModelMethods();   // [d12-6] model.new, model.open, model.edit, model.get, model.save, model.export (Automation/ApiSession.Model.cs)
+            AddVehicleMethods();   // [arac-yerlesim] circuit.vehicle (Automation/ApiSession.Vehicle.cs)
             AddAssemblyBuildMethods();   // [montaj-kur-api] assembly.sync, assembly.add, assembly.remove (Automation/ApiSession.AssemblyBuild.cs)
             AddAssemblyMethods();   // [d12-6] assembly.open, assembly.save: the draft's Montaj built as a world
             AddRegionMethods();   // [mesh-bolge] region.list, region.set (Automation/ApiSession.Regions.cs)

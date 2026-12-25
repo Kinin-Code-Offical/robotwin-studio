@@ -431,7 +431,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static bool BuildRover(WorldDocument w, Schematic sch, PartLibrary library, string pid, List<WorldObject> boards,
             Dictionary<string, WorldObject> loose, AssemblyGeometry? geometry, AssemblyReport report)
         {
-            var a = sch.Assembly;
+            var a = sch.Assembly?.Placed(sch, library);   // [arac-yerlesim]
             if (a == null || a.Kind != VehicleKind.Rover) return false;
             var leftMount = a.MotorFor("L");
             var rightMount = a.MotorFor("R");
@@ -518,7 +518,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     // [arac-lidar] as high as its mount says, on a post
                     double up = Math.Max(0, s.Z);
-                    so.Pose = new WorldPose { X = x, Y = s.Y, Z = deck + up, Yaw = s.Yaw };
+                    so.Pose = new WorldPose { X = x, Y = s.Y, Z = deck + up, Yaw = s.Yaw, Pitch = s.Pitch };
                     if (up > 0.002)
                     {
                         var leg = w.AddBody("box", 0.012, 0.012, up, new WorldPose { X = x, Y = s.Y, Z = deck }, "PLA");
@@ -531,6 +531,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     double z = s.Kind == SensorKind.Imu ? deck : WorldExamples.OnPins(deck);
                     so.Pose = new WorldPose { X = Math.Min(length / 2, s.X), Y = s.Y, Z = z, Yaw = FacingYaw(so, s.Yaw, approx, geometry) };
+                    if (s.Pitch != 0) Tilt(so.Pose, s.Yaw, s.Pitch);
                 }
 
                 fixedTo.Add(so);
@@ -632,6 +633,17 @@ namespace RobotTwin.CoreSim.Sandbox
             if (axis == null || Math.Abs(axis.Value.X) + Math.Abs(axis.Value.Y) < 1e-6) return mountYaw;
             double own = Math.Atan2(axis.Value.Y, axis.Value.X) * 180 / Math.PI;
             return mountYaw - own;
+        }
+
+        /// <summary>[arac-yerlesim] Tilted about the axis across the way it faces, however its own frame lies.</summary>
+        private static void Tilt(WorldPose pose, double facingDeg, double pitchDeg)
+        {
+            double face = facingDeg * Math.PI / 180;
+            var across = new Vec3(-Math.Sin(face), Math.Cos(face), 0);
+            var (roll, pitch, yaw) = (Quat.FromAxisAngle(across, pitchDeg * Math.PI / 180) * pose.Orientation).ToEuler();
+            pose.Roll = roll * 180 / Math.PI;
+            pose.Pitch = pitch * 180 / Math.PI;
+            pose.Yaw = yaw * 180 / Math.PI;
         }
 
         /// <summary>
