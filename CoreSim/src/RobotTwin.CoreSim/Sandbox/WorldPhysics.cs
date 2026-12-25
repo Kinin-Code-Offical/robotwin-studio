@@ -394,6 +394,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     break;
             }
 
+            if (o.Kind == WorldObjectKind.Board) Balance(it, body);   // [kart-agirlik] Sandbox/WorldPhysics.Mounts.cs
             if (CollisionShapeOf(o) == "none") body.Collides = false;   // [carpisma-sekli] it meets nothing: carried by what holds it
             if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) _bores[o.Id] = MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
             else if (IsCoil(o)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore

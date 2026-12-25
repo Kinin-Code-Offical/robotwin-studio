@@ -76,7 +76,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static BoardDocument? BoardOf(Schematic schematic, PartLibrary library)
         {
             var board = schematic.Board;
-            if (board == null || board.Components.Count == 0)
+            if (board == null || board.Components.Count == 0 && schematic.Parts.Count > 0)   // (a bare one is as its outline was drawn)
             {
                 board = BoardDocument.Synchronize(schematic, library);
                 AutoPlacer.Place(board);

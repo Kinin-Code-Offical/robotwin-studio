@@ -133,6 +133,43 @@ namespace RobotTwin.CoreSim.Sandbox
             return mesh;
         }
 
+        /// <summary>
+        /// [parca-kopma] The board as convex solids once parts came off it (the board object's frame): its laminate, and the parts still on it
+        /// taken together as far as no place left empty lies between them.
+        /// </summary>
+        public static List<List<Vec3>> Blocks(BoardDocument board, IEnumerable<PartMount> on, IReadOnlyList<PartMount> lost)
+        {
+            var outline = board.OutlinePolygon(0.05).Select(p => (p.X, p.Y)).ToList();
+            if (outline.Count < 3) outline = new List<(double, double)> { (0, 0), (board.Width, 0), (board.Width, board.Height), (0, board.Height) };
+            double thick = (board.Stackup?.Thickness is > 0 and var made ? made : 1.6) * 1e-3;
+            var blocks = new List<List<Vec3>> { new[] { 0, thick }.SelectMany(z => outline.Select(p => new Vec3((p.Item1 - board.Width / 2) * 1e-3, (board.Height / 2 - p.Item2) * 1e-3, z))).ToList() };
+            blocks.AddRange(Standing(on, lost));
+            return blocks;
+        }
+
+        /// <summary>The parts on a board as convex solids, taken together as far as nothing that is gone from it lies between them.</summary>
+        internal static List<List<Vec3>> Standing(IEnumerable<PartMount> on, IReadOnlyList<PartMount> lost)
+        {
+            var blocks = new List<List<Vec3>>();
+            foreach (var side in on.GroupBy(p => p.Under)) Take(side.ToList(), lost.Where(p => p.Under == side.Key).ToList());
+            return blocks;
+
+            void Take(List<PartMount> parts, List<PartMount> gone)
+            {
+                double x0 = parts.Min(p => p.Low.X), x1 = parts.Max(p => p.High.X), y0 = parts.Min(p => p.Low.Y), y1 = parts.Max(p => p.High.Y);
+                if (parts.Count == 1 || !gone.Any(g => g.Low.X < x1 && g.High.X > x0 && g.Low.Y < y1 && g.High.Y > y0))
+                {
+                    blocks.Add(parts.SelectMany(p => p.Body().Vertices).ToList());
+                    return;
+                }
+
+                bool wide = x1 - x0 > y1 - y0;
+                var row = parts.OrderBy(p => wide ? p.Middle.X : p.Middle.Y).ThenBy(p => p.RefDes, StringComparer.Ordinal).ToList();
+                Take(row.Take(row.Count / 2).ToList(), gone);
+                Take(row.Skip(row.Count / 2).ToList(), gone);
+            }
+        }
+
         private static bool WithinOutline(IReadOnlyList<Vec2> ring, Vec2 p)
         {
             bool within = false;

@@ -84,8 +84,8 @@ namespace RobotWin.Studio.World
         /// <summary>Detailed model of a free-standing part (live hooks: heat, charring, light, screen).</summary>
         public Models3D.ComponentInstance? Instance { get; set; }
 
-        /// <summary>[kirilma-kart] A designed board's own group (mm): its laminate first, then a group a part, its solder last.</summary>
-        public Model3DGroup? Board { get; set; }
+        /// <summary>[kirilma-kart] A designed board's own scene (mm): its laminate first, then a group a part, its solder last.</summary>
+        public Models3D.BoardScene? Board { get; set; }
 
         /// <summary>Detailed models of the parts on a board, by inner refdes.</summary>
         public List<(string RefDes, Models3D.ComponentInstance Instance)> Parts { get; } = new List<(string, Models3D.ComponentInstance)>();
@@ -538,19 +538,13 @@ namespace RobotWin.Studio.World
             if (sch == null) return null;
             try
             {
-                var board = sch.Board;
-                if (board == null || board.Components.Count == 0)
-                {
-                    board = BoardDocument.Synchronize(sch, library);
-                    AutoPlacer.Place(board);
-                }
-
+                if (RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(sch, library) is not { } board) return null;
                 var scene = Models3D.BoardModels.BuildScene(board, sch, library);
                 var m = new ObjectModel();
                 var root = new Model3DGroup { Transform = new MatrixTransform3D(MmToM) };
                 root.Children.Add(scene.Root);
                 m.Body.Children.Add(root);
-                m.Board = scene.Root;
+                m.Board = scene;
                 foreach (var part in scene.Parts)
                 {
                     m.Parts.Add((part.RefDes, part.Instance));

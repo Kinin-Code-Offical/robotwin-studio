@@ -1311,6 +1311,7 @@ namespace RobotTwin.CoreSim.Analysis
                     using (var s = zip.CreateEntry("breaks.bin", CompressionLevel.Optimal).Open()) Breaks.Write(s);
                     using (var s = zip.CreateEntry("bends.bin", CompressionLevel.Optimal).Open()) Breaks.WriteBends(s);   // [canli-hasar]
                     using (var s = zip.CreateEntry("pieces.bin", CompressionLevel.Optimal).Open()) Breaks.WritePlaces(s);   // [kayit-eksik]
+                    using (var s = zip.CreateEntry("carried.bin", CompressionLevel.Optimal).Open()) Breaks.WriteCarried(s);   // [parca-kopma]
                 }
                 if (Vapour != null)
                 {
@@ -1607,6 +1608,7 @@ namespace RobotTwin.CoreSim.Analysis
             Binary(zip, "breaks.bin", rd => r.Breaks = BreakTrack.Read(rd));
             Binary(zip, "bends.bin", rd => r.Breaks?.ReadBends(rd));
             Binary(zip, "pieces.bin", rd => r.Breaks?.ReadPlaces(rd));
+            Binary(zip, "carried.bin", rd => r.Breaks?.ReadCarried(rd));
             Binary(zip, "vapour.bin", rd => r.Vapour = ReadVapour(rd));
             Binary(zip, "steam.bin", rd =>
             {

@@ -158,6 +158,22 @@ namespace RobotTwin.CoreSim.Pcb
             return Mesh;
         }
 
+        /// <summary>[parca-kopma] A part off its board, where it was on it: its body and the leads or the solder under it.</summary>
+        internal static BoardMesh Loose(PartMount on)
+        {
+            const uint tin = 0xC4C8CC;
+            var m = new BoardMesh();
+            m.Box(on.Low, on.High, Body);
+            foreach (var j in on.Joints)
+            {
+                double r = j.Reach / 2, z = on.Foot.Z, to = z + (on.Under ? 1 : -1) * (j.Lead ? 3e-3 : 1e-4);
+                if (!j.Lead) r = Math.Min(r, 6e-4);
+                m.Box(new Vec3(j.At.X - r, j.At.Y - r, Math.Min(z, to)), new Vec3(j.At.X + r, j.At.Y + r, Math.Max(z, to)), tin);
+            }
+
+            return m;
+        }
+
         /// <param name="off">Parts the chosen alternative leaves off the board: their pads stay bare.</param>
         public static BoardMesh Build(BoardDocument board, ICollection<string>? off = null) => Build(board, null, BoardCuts.Whole, null, off);
 

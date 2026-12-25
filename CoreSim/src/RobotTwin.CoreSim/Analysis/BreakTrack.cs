@@ -346,6 +346,31 @@ namespace RobotTwin.CoreSim.Analysis
                 mesh.InWhole = r.ReadBoolean() ? new Vec3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()) : (Vec3?)null;
         }
 
+        /// <summary>[parca-kopma] What is on each piece of a board: its parts are drawn in their own models in a file opened again too.</summary>
+        internal void WriteCarried(Stream s)
+        {
+            using var w = new BinaryWriter(s, Encoding.UTF8, true);
+            foreach (var mesh in Stages.SelectMany(stage => stage.Meshes))
+            {
+                w.Write(mesh.Carries?.Count ?? -1);
+                if (mesh.Carries is not { } parts) continue;
+                foreach (string name in parts) w.Write(name);
+                w.Write(mesh.IsPart);
+            }
+        }
+
+        internal void ReadCarried(BinaryReader r)
+        {
+            foreach (var mesh in Stages.SelectMany(stage => stage.Meshes))
+            {
+                int n = r.ReadInt32();
+                if (n < 0) continue;
+                var parts = new List<string>();
+                for (int i = 0; i < n; i++) parts.Add(r.ReadString());
+                (mesh.Carries, mesh.IsPart) = (parts, r.ReadBoolean());
+            }
+        }
+
         internal static BreakTrack Read(BinaryReader r)
         {
             var track = new BreakTrack();

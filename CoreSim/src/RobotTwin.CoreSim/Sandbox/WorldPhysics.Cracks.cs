@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double bends = part.Material.Ultimate * part.Material.Ultimate * length * width * thick / (18 * part.Material.Stiffness);
             double energy = knock && _groups.TryGetValue(body, out int g) ? _struckGroups[g].Energy : 0;
             int rays = (int)Math.Round(FewestRays * Math.Pow(Math.Max(1, energy / bends), 0.25));
-            int left = MostFragments - (_broken.TryGetValue(o.Id, out var list) ? list.Count : 1);
+            int left = MostFragments - (_broken.TryGetValue(o.Id, out var list) ? Fragments(list) : 1);
             rays = Math.Min(Math.Max(FewestRays, rays), Math.Min(MostRays, left));
             if (rays < FewestRays) return null;
             int seed = 7919 * (_breaks.Count + 1) + o.Id.Length;

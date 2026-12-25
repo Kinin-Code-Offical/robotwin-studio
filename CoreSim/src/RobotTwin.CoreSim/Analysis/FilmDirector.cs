@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Analysis
     /// </summary>
     public sealed class FilmDirector
     {
-        private static readonly string[] BreakCodes = { EventCodes.PartBroken, EventCodes.BodyBroken };
+        private static readonly string[] BreakCodes = { EventCodes.PartBroken, EventCodes.BodyBroken, EventCodes.PartCameOff };
         private static readonly string[] PartingCodes = { EventCodes.JointBroken, EventCodes.CableBroken, EventCodes.CableUnplugged, EventCodes.LivingHingeTorn };
 
         /// <summary>

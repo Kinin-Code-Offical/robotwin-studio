@@ -225,6 +225,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[kirilma-kart] A broken part's piece: where its frame's origin was in the whole part's own frame (m); null for any other mesh.</summary>
         public Vec3? InWhole { get; set; }
 
+        /// <summary>[parca-kopma] A broken board's piece: the electronic parts on it, by their designators (one that came off: itself); null for any other mesh.</summary>
+        public IReadOnlyList<string>? Carries { get; set; }
+
+        /// <summary>It is such a part, off its board: none of the laminate is in it.</summary>
+        public bool IsPart { get; set; }
+
         /// <summary>[video-olay] What it looks like, in the same frame with a colour at each corner, where that is more than its shape: a broken board's piece with its copper and parts.</summary>
         public Lazy<MeshModel>? Look { get; set; }
 

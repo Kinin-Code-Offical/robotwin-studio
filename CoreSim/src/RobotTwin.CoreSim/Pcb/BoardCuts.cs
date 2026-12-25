@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Pcb
     /// [kirilma-kart] Where a board has broken, and which parts its copper still joins. Each cut is a straight line across one piece
     /// (layout millimetres); a piece that breaks again is cut again. A track, a via or a pour belongs to the piece it is on, a track or
     /// a pour over the line to both, joined no more. A part stays with the piece under the middle of its body; its pads over the line
-    /// are torn off.
+    /// are torn off. [parca-kopma] One that came off altogether is on none; its pads stay where they are, each joining what copper it did.
     /// </summary>
     public sealed class BoardCuts
     {
@@ -20,10 +20,20 @@ namespace RobotTwin.CoreSim.Pcb
 
         private readonly Dictionary<int, Cut> _cuts = new Dictionary<int, Cut>();   // a piece that is no more, by its number
         private readonly Dictionary<string, int> _on = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _lost = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int _last;
 
         /// <summary>The whole board's number.</summary>
         public const int Whole = 0;
+
+        /// <summary>[parca-kopma] Where a part is that came off.</summary>
+        public const int Off = -1;
+
+        /// <summary>[parca-kopma] A part comes off the board.</summary>
+        public void Lose(string refDes) => _lost.Add(refDes);
+
+        /// <summary>The piece a pad still conducts on; <see cref="Off"/> for one torn off with its part's lead.</summary>
+        internal int PadOn(PlacedPad p) => PieceAt(p.X, p.Y) is var at && (_lost.Contains(p.Component.RefDes) || PieceOf(p.Component) == at) ? at : Off;
 
         /// <summary>A net's name on one piece.</summary>
         internal static string Net(string net, int piece) => net + "\u0001" + piece;
@@ -54,6 +64,7 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>The piece a part stays on.</summary>
         public int PieceOf(BoardComponent part)
         {
+            if (_lost.Contains(part.RefDes)) return Off;
             if (_on.TryGetValue(part.RefDes, out int known)) return known;
             double x = part.X, y = part.Y;
             if (FootprintLibrary.Get(part.FootprintId) is { } fp)
@@ -127,32 +138,34 @@ namespace RobotTwin.CoreSim.Pcb
         /// <summary>
         /// Each net's parts (designators) as the broken board's copper still joins them, the largest group first; nets still in one
         /// piece are left out. A part torn off a net altogether is a group of its own. What the layout had not routed yet is taken as
-        /// joined, as the circuit took it, while both its ends are on one piece.
+        /// joined, as the circuit took it, while both its ends are on one piece. [parca-kopma] A part that came off is a group of its own,
+        /// and joins its pads no more.
         /// </summary>
         public Dictionary<string, List<List<string>>> Parted(BoardDocument board)
         {
             var result = new Dictionary<string, List<List<string>>>(StringComparer.OrdinalIgnoreCase);
-            if (_cuts.Count == 0) return result;
+            if (_cuts.Count == 0 && _lost.Count == 0) return result;
             var whole = BoardConnectivity.Build(board);
             var now = BoardConnectivity.Build(board, true, this);
             foreach (string net in board.NetNames())
             {
                 var routed = whole.PadGroups(net);
                 var root = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (var pad in routed.SelectMany(g => g)) root[pad.Component.RefDes] = pad.Component.RefDes;
-                if (root.Count < 2) continue;
+                string Key(PlacedPad pad) => _lost.Contains(pad.Component.RefDes) ? Net(pad.Component.RefDes, 0) + pad.Pad.Name : pad.Component.RefDes;
+                foreach (var pad in routed.SelectMany(g => g)) root[Key(pad)] = Key(pad);
+                if (routed.SelectMany(g => g).Select(p => p.Component.RefDes).Distinct(StringComparer.OrdinalIgnoreCase).Count() < 2) continue;
                 string Root(string x)
                 {
                     while (root[x] != x) x = root[x];
                     return x;
                 }
 
-                for (int piece = 1; piece <= _last; piece++)
+                for (int piece = Whole; piece <= _last; piece++)
                 {
                     if (_cuts.ContainsKey(piece)) continue;
                     var here = now.PadGroups(Net(net, piece));
                     foreach (var g in here)
-                        foreach (var pad in g) root[Root(pad.Component.RefDes)] = Root(g[0].Component.RefDes);
+                        foreach (var pad in g) root[Root(Key(pad))] = Root(Key(g[0]));
                     // (an unrouted link: from each of the layout's pieces of copper, its largest part here)
                     var ends = new List<List<PlacedPad>>();
                     if (routed.Count > 1)
@@ -162,10 +175,11 @@ namespace RobotTwin.CoreSim.Pcb
                             if (here.FirstOrDefault(h => h.Any(x => pads.Contains((x.Component.RefDes, x.Pad.Name)))) is { } end) ends.Add(end);
                         }
 
-                    for (int k = 1; k < ends.Count; k++) root[Root(ends[k][0].Component.RefDes)] = Root(ends[0][0].Component.RefDes);
+                    for (int k = 1; k < ends.Count; k++) root[Root(Key(ends[k][0]))] = Root(Key(ends[0][0]));
                 }
 
-                var groups = root.Keys.GroupBy(Root, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList())
+                var off = routed.SelectMany(g => g).Select(p => p.Component.RefDes).Where(_lost.Contains).Distinct(StringComparer.OrdinalIgnoreCase).Select(x => new List<string> { x });
+                var groups = root.Keys.Where(k => k.IndexOf('\u0001') < 0).GroupBy(Root, StringComparer.OrdinalIgnoreCase).Select(g => g.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList()).Concat(off)
                     .OrderByDescending(g => g.Count).ThenBy(g => g[0], StringComparer.OrdinalIgnoreCase).ToList();
                 if (groups.Count > 1) result[net] = groups;
             }

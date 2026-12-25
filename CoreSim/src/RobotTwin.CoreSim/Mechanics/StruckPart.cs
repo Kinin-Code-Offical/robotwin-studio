@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// none between two of them. Where it is struck and held (<paramref name="at"/>) its bending is the sharpest: the sections nearest
         /// to those points stand there.
         /// </summary>
-        public static SectionChain? Of(MeshModel mesh, Vec3 axis, double mass, double density, int count, IReadOnlyList<Vec3>? at = null)
+        public static SectionChain? Of(MeshModel mesh, Vec3 axis, double mass, double density, int count, IReadOnlyList<Vec3>? at = null, IReadOnlyList<MassProperties>? riders = null)
         {
             if (SolidSections.Span(mesh, axis, density) is not { } span) return null;
             var (lo, hi, first, last) = span;
@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < count; k++)
             {
                 if (SolidSections.At(mesh, axis, where[k], density) is not { } s) return null;
-                chain.Sections[k] = s;
+                chain.Sections[k] = s.With(riders);
                 chain.Parts[k] = Math.Min(where[k] - lo, hi - where[k]) >= 0.999 * SolidSections.Thin(s);
                 chain.Long[k] = (k == count - 1 ? hi : (where[k] + where[k + 1]) / 2) - (k == 0 ? lo : (where[k - 1] + where[k]) / 2);
                 double least = Least(s);
@@ -105,6 +105,8 @@ namespace RobotTwin.CoreSim.Mechanics
             double m = all.Mass;
             var c = all.CenterOfMass;
             var about = AboutOrigin(all.Inertia, m, c);
+            foreach (var r in riders ?? Array.Empty<MassProperties>())   // [kart-agirlik]
+                (m, c, about) = (m + r.Mass, (c * m + r.CenterOfMass * r.Mass) / (m + r.Mass), about + AboutOrigin(r.Inertia, r.Mass, r.CenterOfMass));
             for (int k = 0; k <= count; k++)
             {
                 double m1 = k < count ? chain.Sections[k].Mass : 0;

@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim
         public const string PartBroken = "part_broken";
         public const string PartBent = "part_bent";
         public const string BoardNetsOpened = "board_nets_opened";
+        public const string PartCameOff = "part_came_off";
         public const string Impact = "impact";
         public const string JointBroken = "joint_broken";
         public const string CableUnplugged = "cable_unplugged";
@@ -293,6 +294,7 @@ namespace RobotTwin.CoreSim
             [SwitchClosed] = "A timed switch (a launcher's valve, an igniter's switch) closed.",
             [SwitchOpened] = "A timed switch opened.",
             [BoardNetsOpened] = "A circuit board broke and copper tracks with it: the nets named are in pieces that no longer conduct to one another; the value is how many.",
+            [PartCameOff] = "An electronic part came off its circuit board: its solder or its leads could not carry the load; the value is that load in N.",
             [PartBent] = "A ductile part flowed at a section and stays bent (or twisted) there; the value is the moment it flowed at, in N·m.",
             [PartBroken] = "A rigid part parted where a section of it could not carry its load, or where a load that came and went had worn it out; the value is the tension there in Pa.",
             [LoadStarted] = "A timed load began; the value is its size in its own unit.",

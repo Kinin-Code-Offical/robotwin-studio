@@ -122,20 +122,39 @@ namespace RobotTwin.CoreSim.Automation
         {
             var drawn = _world.FindDesign(o.DesignId)?.Package.Schematic;
             var board = drawn == null ? null : PinPlaces.BoardOf(drawn, _library);
-            var design = drawn == null ? null : Variants.Active(drawn);   // [varyant-her-yerde] what is left off is not on it
             var off = drawn == null ? null : Variants.LeftOff(drawn);
             double w = board != null && board.Width > 0 ? board.Width * 1e-3 : 0.0686, h = board != null && board.Height > 0 ? board.Height * 1e-3 : 0.0533;
             const double laminate = PinPlaces.BoardThickness * 1e-3;
-            double mass = w * h * laminate * MaterialDensity.Fr4, top = PinPlaces.BoardHeight(board, off) * 1e-3;
-            foreach (var on in board?.Components ?? new List<Pcb.BoardComponent>())
+            double mass = w * h * laminate * MaterialDensity.Fr4 + PartMasses(o).Values.Sum(), top = PinPlaces.BoardHeight(board, off) * 1e-3;
+            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board, off) : null);
+        }
+
+        /// <summary>What each part standing on a design's board weighs (kg), by its designator; those the chosen alternative leaves off are not on it.</summary>
+        internal Dictionary<string, double> PartMasses(WorldObject o)
+        {
+            var masses = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (_world.FindDesign(o.DesignId)?.Package.Schematic is not { } drawn || PinPlaces.BoardOf(drawn, _library) is not { } board) return masses;
+            var design = Variants.Active(drawn);   // [varyant-her-yerde] what is left off is not on it
+            foreach (var on in board.Components)
             {
                 if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)
-                if (design!.FindPart(on.RefDes) is not { } part) continue;
+                if (design.FindPart(on.RefDes) is not { } part) continue;
                 var body = ComponentGeometry(new WorldObject { Kind = WorldObjectKind.Component, PartId = part.PartId, PresetId = part.PresetId, Parameters = new Dictionary<string, string>(part.Parameters) });
-                mass += body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
+                masses[on.RefDes] = Beside(body, on) is { } header ? header : body.Assumed && !body.Weighed ? 0.0008 : body.MassKg;   // (a part no one has weighed: under a gram, as most on a board)
             }
 
-            return (new Vec3(-w / 2, -h / 2, 0), new Vec3(w / 2, h / 2, top), mass, board != null ? BoardBody.Hull(board, off) : null);
+            return masses;
+        }
+
+        /// <summary>
+        /// [kart-yani] A motor, a scanner or a breaker is far larger than the header it is wired to: it is beside the board and the header alone
+        /// on it, 0.11 g a pin (a strip of 40 weighs 4.4 g). A board weighed its stepper motor's 280 g more. Null for a part that stands on its footprint.
+        /// </summary>
+        private static double? Beside(WorldBodyGeometry body, Pcb.BoardComponent on)
+        {
+            if (Pcb.FootprintLibrary.Get(on.FootprintId) is not { } fp) return null;
+            double yard = (fp.CourtyardMaxX - fp.CourtyardMinX) * (fp.CourtyardMaxY - fp.CourtyardMinY) * 1e-6;
+            return (body.Max.X - body.Min.X) * (body.Max.Y - body.Min.Y) > 3 * yard ? 0.11e-3 * fp.Pads.Count : (double?)null;
         }
 
         /// <summary>

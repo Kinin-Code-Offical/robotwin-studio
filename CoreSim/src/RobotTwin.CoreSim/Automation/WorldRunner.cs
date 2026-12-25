@@ -891,7 +891,7 @@ namespace RobotTwin.CoreSim.Automation
             // [canli-kirilma] a broken part as its pieces stand now
             foreach (var o in World.Objects)
             {
-                if (Physics.PiecesShown(o.Id) is { } pieces) list.Add(InPieces(o, pieces));
+                if (Physics.PiecesShown(o.Id) is { } pieces) InPieces(o, pieces, list, lifelike);
             }
 
             foreach (var (first, xyz, velocities) in LiquidSurface.Joined(Physics.Liquids.Select(l => (l.Body.Kind.Id, l.Body.Spacing, l.Body.Snapshot(), (float[]?)l.Body.VelocitySnapshot())).ToList()))
@@ -930,14 +930,41 @@ namespace RobotTwin.CoreSim.Automation
             return list;
         }
 
-        private VisualSurface InPieces(WorldObject o, IEnumerable<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces)
+        private void InPieces(WorldObject o, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces, List<VisualSurface> list, bool lifelike)
         {
-            var known = pieces.ToList();
-            if (known.All(p => p.Mesh.Look != null)) return Coloured(o, known.Select(p => (p.Mesh.Look!.Value, p.Position, p.Orientation)));
+            if (lifelike && BoardInPieces(o, pieces, list)) return;
+            if (pieces.All(p => p.Mesh.Look != null))
+            {
+                list.Add(Coloured(o, pieces.Select(p => (p.Mesh.Look!.Value, p.Position, p.Orientation))));
+                return;
+            }
+
             var all = new MeshModel();
-            foreach (var (mesh, position, orientation) in known) all.Append(VisualMeshes.Placed(mesh, position, orientation));
-            return new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, all, replacesBody: true);
+            foreach (var (mesh, position, orientation) in pieces) all.Append(VisualMeshes.Placed(mesh, position, orientation));
+            list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), ColorOfObject(o), 1, all, replacesBody: true));
         }
+
+        /// <summary>[parca-kopma] A board in pieces as it is made: each with its laminate and the parts on it in their own models, one that came off by itself. False where the pieces do not say what is on them.</summary>
+        private bool BoardInPieces(WorldObject o, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces, List<VisualSurface> list)
+        {
+            if (o.Kind != WorldObjectKind.Board || pieces.Count == 0 || pieces.Any(p => p.Mesh.InWhole == null || p.Mesh.Carries == null)) return false;
+            if (!_brokenLooks.TryGetValue(o.Id, out var looks))
+                _brokenLooks[o.Id] = looks = World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { Width: > 0, Height: > 0 } board
+                    ? new BoardLook.Broken(board, Variants.Active(design), Library) : null;
+            if (looks == null) return false;
+            foreach (var (mesh, position, turned) in pieces)
+            {
+                var at = position - turned.Rotate(mesh.InWhole!.Value);
+                void Put(LookMesh look) => list.Add(new VisualSurface(o.Id, o.Name, "board", ColorOfObject(o), look, at, turned, null, ScreensOf(o, look)));
+                if (!mesh.IsPart) Put(looks.Piece(mesh));
+                foreach (string name in mesh.Carries!)
+                    if (looks.Part(name) is { } part) Put(part);
+            }
+
+            return true;
+        }
+
+        private readonly Dictionary<string, BoardLook.Broken?> _brokenLooks = new Dictionary<string, BoardLook.Broken?>(StringComparer.Ordinal);
 
         /// <summary>[basliksiz-render-kumas] What a recording kept at its moment: cloths, flexible bodies, liquids, the water's waves then.</summary>
         private void ReplaySurfaces(ReplayMoment replay, List<VisualSurface> list, bool lifelike)
@@ -953,7 +980,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (replay.Broken(o.Id) is { } broken)
                 {
                     list.RemoveAll(s => s.Key == o.Id);
-                    list.Add(InPieces(o, broken));   // [canli-kirilma]
+                    InPieces(o, broken, list, lifelike);   // [canli-kirilma]
                 }
                 else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
@@ -1179,7 +1206,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (!_laid.TryGetValue(cable.Id, out var lies) || Physics.PoseOf(cable.A.ObjectId) is not { } from || Physics.PoseOf(cable.B.ObjectId) is not { } to) return null;
+            if (!_laid.TryGetValue(cable.Id, out var lies) || PlugFrame(cable.A) is not { } from || PlugFrame(cable.B) is not { } to) return null;
             var points = new Vec3[lies.Along.Length];
             for (int i = 0; i < points.Length; i++)
                 points[i] = (from.Position + from.Orientation.Rotate(lies.InA[i])) * (1 - lies.Along[i]) + (to.Position + to.Orientation.Rotate(lies.InB[i])) * lies.Along[i];
@@ -1190,7 +1217,17 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Where a cable's end is plugged in, in the world.</summary>
         private Vec3? PinOf(CableEnd end) =>
-            World.Find(end.ObjectId) is { } o && Physics.PoseOf(o.Id) is { } pose ? pose.Position + pose.Orientation.Rotate(CorePins.PinPlace(o, end.Pin)) : (Vec3?)null;
+            World.Find(end.ObjectId) is { } o && PlugFrame(end) is { } pose ? pose.Position + pose.Orientation.Rotate(CorePins.PinPlace(o, end.Pin)) : (Vec3?)null;
+
+        /// <summary>[parca-kopma] An object's frame as the part a cable's end is plugged into has it: on a broken board the piece it is on, or the part itself.</summary>
+        private (Vec3 Position, Quat Orientation)? PlugFrame(CableEnd end)
+        {
+            string? name = WorldPhysics.PartOf(end);
+            if (name != null && Replay?.Broken(end.ObjectId) is { } pieces)
+                foreach (var (mesh, position, turned) in pieces)
+                    if (mesh.InWhole is { } at && mesh.Carries?.Contains(name, StringComparer.OrdinalIgnoreCase) == true) return (position - turned.Rotate(at), turned);
+            return Physics.PoseOfPart(end.ObjectId, name);
+        }
 
         private ApproximateGeometry CorePins => _pinPlaces ??= Geometry as ApproximateGeometry ?? new ApproximateGeometry(World, Library);
 

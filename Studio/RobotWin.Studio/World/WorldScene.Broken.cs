@@ -110,11 +110,13 @@ namespace RobotWin.Studio.World
         /// </summary>
         private static List<Model3DGroup>? BoardPieces(Item it, BrokenLook look, IReadOnlyList<MeshModel> pieces)
         {
-            if (it.Model.Board is not { } board || board.Children.Count == 0 || board.Children[0] is not Model3DGroup laminate || laminate.Children.Count < 3 || pieces.Any(p => p.InWhole == null)) return null;
+            if (it.Model.Board is not { Root: var board } scene || board.Children.Count == 0 || board.Children[0] is not Model3DGroup laminate || laminate.Children.Count < 3 || pieces.Any(p => p.InWhole == null)) return null;
             if (laminate.Children[0] is not GeometryModel3D side || laminate.Children[1] is not GeometryModel3D top || laminate.Children[2] is not GeometryModel3D under) return null;
             var size = side.Geometry.Bounds;   // mm, centred
             const double mm = 1e-3, flat = 1e-6;
-            double hi = pieces.Max(p => p.Vertices.Max(v => v.Z + p.InWhole!.Value.Z)), lo = pieces.Min(p => p.Vertices.Min(v => v.Z + p.InWhole!.Value.Z));
+            var boards = pieces.Where(p => !p.IsPart).ToList();   // [parca-kopma] (a part that came off reaches higher than the board's face)
+            if (boards.Count == 0) return null;
+            double hi = boards.Max(p => p.Vertices.Max(v => v.Z + p.InWhole!.Value.Z)), lo = boards.Min(p => p.Vertices.Min(v => v.Z + p.InWhole!.Value.Z));
             var caps = new List<List<(Vec3 A, Vec3 B, Vec3 C)>>();
             var made = new List<Model3DGroup>();
             foreach (var mesh in pieces)
@@ -122,7 +124,7 @@ namespace RobotWin.Studio.World
                 var c = mesh.InWhole!.Value;
                 MeshGeometry3D faces = new MeshGeometry3D(), above = new MeshGeometry3D(), below = new MeshGeometry3D();
                 var cap = new List<(Vec3, Vec3, Vec3)>();
-                for (int t = 0; t < mesh.TriangleCount; t++)
+                for (int t = 0; t < mesh.TriangleCount && !mesh.IsPart; t++)
                 {
                     var corners = Enumerable.Range(0, 3).Select(k => mesh.Vertices[mesh.Indices[3 * t + k]]).ToArray();
                     bool up = corners.All(v => v.Z + c.Z > hi - flat), down = corners.All(v => v.Z + c.Z < lo + flat);
@@ -162,6 +164,14 @@ namespace RobotWin.Studio.World
                 return best;
             }
 
+            // the piece a part is on, or the part's own: as the physics has it, or in a recording that does not say, by what is under it
+            int With(string? refDes, double x, double y)
+            {
+                for (int i = 0; refDes != null && i < pieces.Count; i++)
+                    if (pieces[i].Carries?.Contains(refDes, StringComparer.OrdinalIgnoreCase) == true) return i;
+                return Under(x, y);
+            }
+
             var on = pieces.Select(p =>
             {
                 var m = Matrix3D.Identity;
@@ -175,30 +185,28 @@ namespace RobotWin.Studio.World
                 if (child is GeometryModel3D { Geometry: MeshGeometry3D solder } joints)
                 {
                     // the solder is one mesh: each piece its own joints
-                    for (int i = 0; i < pieces.Count; i++)
+                    var own = pieces.Select(_ => new MeshGeometry3D()).ToList();
+                    for (int t = 0, part = 0; t + 2 < solder.TriangleIndices.Count; t += 3)
                     {
-                        var own = new MeshGeometry3D();
-                        for (int t = 0; t + 2 < solder.TriangleIndices.Count; t += 3)
+                        while (part < scene.Joints.Count && t / 3 >= scene.Joints[part].Until) part++;
+                        var first = solder.Positions[solder.TriangleIndices[t]];
+                        var into = own[With(part < scene.Joints.Count ? scene.Joints[part].RefDes : null, first.X, first.Y)];
+                        for (int k = 0; k < 3; k++)
                         {
-                            var first = solder.Positions[solder.TriangleIndices[t]];
-                            if (Under(first.X, first.Y) != i) continue;
-                            for (int k = 0; k < 3; k++)
-                            {
-                                own.TriangleIndices.Add(own.Positions.Count);
-                                own.Positions.Add(solder.Positions[solder.TriangleIndices[t + k]]);
-                            }
+                            into.TriangleIndices.Add(into.Positions.Count);
+                            into.Positions.Add(solder.Positions[solder.TriangleIndices[t + k]]);
                         }
-
-                        if (own.Positions.Count > 0) on[i].Children.Add(new GeometryModel3D(own, joints.Material));
                     }
 
+                    for (int i = 0; i < own.Count; i++)
+                        if (own[i].Positions.Count > 0) on[i].Children.Add(new GeometryModel3D(own[i], joints.Material));
                     continue;
                 }
 
                 var box = child.Bounds;
                 if (box.IsEmpty) continue;
                 board.Children.Remove(child);
-                on[Under(box.X + box.SizeX / 2, box.Y + box.SizeY / 2)].Children.Add(child);
+                on[With(scene.Stands.FirstOrDefault(s => ReferenceEquals(s.Model, child)).RefDes, box.X + box.SizeX / 2, box.Y + box.SizeY / 2)].Children.Add(child);
             }
 
             for (int i = 0; i < made.Count; i++) made[i].Children.Add(on[i]);
@@ -208,13 +216,61 @@ namespace RobotWin.Studio.World
         /// <summary>A board's parts back on the whole board.</summary>
         private static void MendBoard(Item it, BrokenLook look)
         {
-            if (look.Board is not { } was || it.Model.Board is not { } board) return;
+            if (look.Board is not { } was || it.Model.Board is not { Root: var board }) return;
             look.Board = null;
             foreach (var p in look.Pieces)
                 if (p.Model is Model3DGroup g)
                     foreach (var on in g.Children.OfType<Model3DGroup>()) on.Children.Clear();
             board.Children.Clear();
             foreach (var child in was) board.Children.Add(child);
+        }
+
+        /// <summary>[parca-kopma] A point an object's part had while it was whole (the object's frame, m), where the piece that part is on has it now: a cable stays in the header that came off with it.</summary>
+        private Point3D OnPiece(string objectId, string pin, Point3D local)
+        {
+            if (pin.IndexOf('.') is not (> 0 and var dot) || !_brokenLooks.TryGetValue(objectId, out var look)) return local;
+            foreach (var (mesh, _, _, at) in look.Pieces)
+                if (mesh.InWhole is { } was && mesh.Carries?.Contains(pin.Substring(0, dot), StringComparer.OrdinalIgnoreCase) == true)
+                    return at.Matrix.Transform(local - new Vector3D(was.X, was.Y, was.Z));
+            return local;
+        }
+
+        /// <summary>Where each part of a board is drawn: its model's middle (world, m).</summary>
+        internal IEnumerable<(string RefDes, Point3D At)> BoardPartsDrawn(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Model.Board is not { } scene) yield break;
+            _brokenLooks.TryGetValue(objectId, out var look);
+            var held = (look?.Pieces ?? new()).SelectMany(p => p.Model is Model3DGroup g ? g.Children.OfType<Model3DGroup>().Select(on => (On: on, p.At)) : Array.Empty<(Model3DGroup, MatrixTransform3D)>()).ToList();
+            foreach (var (name, model) in scene.Stands)
+            {
+                var box = model.Bounds;
+                if (box.IsEmpty) continue;
+                var middle = new Point3D(box.X + box.SizeX / 2, box.Y + box.SizeY / 2, box.Z + box.SizeZ / 2);
+                if (scene.Root.Children.Contains(model)) yield return (name, it.Current.Transform(new Point3D(middle.X / 1000, middle.Y / 1000, middle.Z / 1000)));
+                else
+                    foreach (var (on, at) in held)
+                        if (on.Children.Contains(model)) yield return (name, it.Current.Transform(at.Matrix.Transform(on.Transform.Transform(middle))));
+            }
+        }
+
+        /// <summary>How much of a board in pieces is drawn with its upper face's print, and with its lower face's (m²); null for a whole one.</summary>
+        internal (double Top, double Under)? PrintedAreaOf(string objectId)
+        {
+            if (!_items.TryGetValue(objectId, out var it) || it.Model.Board is not { Root: var board } || !_brokenLooks.TryGetValue(objectId, out var look) || board.Children[0] is not Model3DGroup laminate) return null;
+            double Of(int face)
+            {
+                var print = ((GeometryModel3D)laminate.Children[face]).Material;
+                double area = 0;
+                foreach (var piece in look.Pieces)
+                    if (piece.Model is Model3DGroup g)
+                        foreach (var model in g.Children.OfType<GeometryModel3D>().Where(m => ReferenceEquals(m.Material, print)))
+                            if (model.Geometry is MeshGeometry3D mesh)
+                                for (int t = 0; t + 2 < mesh.TriangleIndices.Count; t += 3)
+                                    area += Vector3D.CrossProduct(mesh.Positions[mesh.TriangleIndices[t + 1]] - mesh.Positions[mesh.TriangleIndices[t]], mesh.Positions[mesh.TriangleIndices[t + 2]] - mesh.Positions[mesh.TriangleIndices[t]]).Length / 2;
+                return area;
+            }
+
+            return (Of(1), Of(2));
         }
 
         /// <summary>The whole part again.</summary>

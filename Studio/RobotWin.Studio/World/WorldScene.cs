@@ -944,7 +944,7 @@ namespace RobotWin.Studio.World
         {
             if (!_items.TryGetValue(o.Id, out var it)) return new Point3D(o.Pose.X, o.Pose.Y, o.Pose.Z);
             var a = it.Model.Pins.FirstOrDefault(p => p.Pin == pin);
-            return a.Pin == null ? new Point3D(o.Pose.X, o.Pose.Y, o.Pose.Z) : it.Current.Transform(a.Local);
+            return a.Pin == null ? new Point3D(o.Pose.X, o.Pose.Y, o.Pose.Z) : it.Current.Transform(OnPiece(o.Id, pin, a.Local));
         }
 
         public IReadOnlyList<PinAnchor> PinsOf(string objectId) =>

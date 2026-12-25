@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Pcb
             {
                 if (string.IsNullOrEmpty(p.Net)) continue;
                 if (cuts == null) G(p.Net).Pads.Add(p);
-                else if (cuts.PieceOf(p.Component) is var on && cuts.PieceAt(p.X, p.Y) == on) G(BoardCuts.Net(p.Net, on)).Pads.Add(p);   // a pad on the other side is torn off
+                else if (cuts.PadOn(p) is var on && on != BoardCuts.Off) G(BoardCuts.Net(p.Net, on)).Pads.Add(p);   // a pad on the other side is torn off
             }
 
             foreach (var t in board.Tracks)

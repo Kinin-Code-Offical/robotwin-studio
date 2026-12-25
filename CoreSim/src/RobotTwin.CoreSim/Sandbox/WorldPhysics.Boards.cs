@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Pcb;
@@ -14,7 +15,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// the piece under its middle, a lead over the crack is torn off its pad (Pcb/BoardCuts.cs); the pieces go on with what they
     /// still have: one that keeps its supply runs, one that lost it goes dark.
     /// <para>
-    /// Limits: the parts and their solder do not stiffen the laminate, and a part's body over the crack does not break.
+    /// [kart-agirlik] Its parts weigh on it where they stand, and ride on the piece they are on. Limits: the parts and their solder do not
+    /// stiffen the laminate, and a part's body over the crack does not break.
     /// </para>
     /// </summary>
     public sealed partial class WorldPhysics
@@ -27,13 +29,28 @@ namespace RobotTwin.CoreSim.Sandbox
             public readonly Dictionary<SceneBody, int> On = new Dictionary<SceneBody, int>();   // each piece's number in the cuts
             public readonly Dictionary<(string Net, string Part), int> Node = new Dictionary<(string, string), int>();   // where a part is, once off its net's first node
             public readonly List<SceneBody> Beside = new List<SceneBody>();   // two pieces of one side of a cut, the other now cut again
-            public bool Waiting;   // a cut the circuit has not followed yet
+            public readonly Dictionary<string, SceneBody> Carries = new Dictionary<string, SceneBody>(StringComparer.OrdinalIgnoreCase);   // [kart-agirlik] which piece each part rides on, once in pieces
+            public bool Waiting, Cracked;   // a change the circuit has not followed yet, and whether copper broke in it
+            public readonly Dictionary<string, SceneBody> Off = new Dictionary<string, SceneBody>(StringComparer.OrdinalIgnoreCase);   // [parca-kopma] the parts that came off
+            public readonly List<PartMount> Lost = new List<PartMount>();   // and where they were
         }
 
         private WorldDocument _world = new WorldDocument();   // the run's
         private readonly Dictionary<string, BrokenBoard> _brokenBoards = new Dictionary<string, BrokenBoard>(StringComparer.OrdinalIgnoreCase);
 
-        private BoardDocument? BoardOf(WorldObject o) => o.Kind == WorldObjectKind.Board ? _world.FindDesign(o.DesignId)?.Package.Schematic.Board : null;
+        private readonly Dictionary<string, BoardDocument?> _boardDocuments = new Dictionary<string, BoardDocument?>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The board an object is, as it is shown and weighed: a circuit with no board laid out has the one its parts are placed on. Only a
+        /// laid-out one broke, and none of the ready worlds' other boards did at 100 m/s.
+        /// </summary>
+        private BoardDocument? BoardOf(WorldObject o)
+        {
+            if (o.Kind != WorldObjectKind.Board) return null;
+            if (!_boardDocuments.TryGetValue(o.Id, out var board))
+                _boardDocuments[o.Id] = board = _world.FindDesign(o.DesignId)?.Package.Schematic is { } drawn ? PinPlaces.BoardOf(drawn, PartLibrary.Default) : null;
+            return board;
+        }
 
         /// <summary>Which piece of a broken board each of its parts is on: the piece's body, by the part's designator. Null for a whole board.</summary>
         public Dictionary<string, SceneBody>? BoardPartsOn(string objectId)
@@ -41,13 +58,31 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!_brokenBoards.TryGetValue(objectId, out var b)) return null;
             var on = new Dictionary<string, SceneBody>(StringComparer.OrdinalIgnoreCase);
             foreach (var part in b.Board.Components)
-            {
-                int piece = b.Cuts.PieceOf(part);
-                foreach (var kv in b.On)
-                    if (kv.Value == piece) on[part.RefDes] = kv.Key;
-            }
-
+                if (PieceWith(b, part) is { } body) on[part.RefDes] = body;
             return on;
+        }
+
+        /// <summary>The body one of a broken board's parts is on, or the part's own where it came off.</summary>
+        private static SceneBody? PieceWith(BrokenBoard b, BoardComponent part)
+        {
+            if (b.Off.TryGetValue(part.RefDes, out var body) || b.Carries.TryGetValue(part.RefDes, out body)) return body;
+            int piece = b.Cuts.PieceOf(part);
+            foreach (var kv in b.On)
+                if (kv.Value == piece) body = kv.Key;
+            return body;
+        }
+
+        /// <summary>
+        /// [parca-kopma] Where an object's frame is for one of its board's parts: as the piece it is on carries it, or the part itself once it came off,
+        /// so a point the part had on the whole board is where it is now. Any other part's, and a whole board's, is <see cref="PoseOf(string)"/>.
+        /// </summary>
+        public (Vec3 Position, Quat Orientation)? PoseOfPart(string objectId, string? refDes)
+        {
+            if (!_items.TryGetValue(objectId, out var it)) return null;
+            if (refDes != null && _brokenBoards.TryGetValue(objectId, out var b)
+                && b.Board.Components.Find(c => string.Equals(c.RefDes, refDes, StringComparison.OrdinalIgnoreCase)) is { } part && PieceWith(b, part) is { } body)
+                return PoseOf(OwnerOf(it, body));
+            return PoseOf(it);
         }
 
         /// <summary>A whole board's laminate as a closed mesh in its body's frame.</summary>
@@ -117,12 +152,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void CutBoard(Item it, SceneBody body, Vec3 centre, Vec3 normal, IReadOnlyList<(SceneBody Body, Vec3 Offset)> pieces)
         {
             if (BoardOf(it.Object) is not { } board) return;
-            if (!_brokenBoards.TryGetValue(it.Object.Id, out var b))
-            {
-                _brokenBoards[it.Object.Id] = b = new BrokenBoard { Item = it, Board = board };
-                b.On[body] = BoardCuts.Whole;
-            }
-
+            var b = BrokenOf(it, board, body);
             var whole = OwnerOf(it, body).Centre;
             int piece = b.On[body];
             foreach (var other in b.On.Where(kv => kv.Value == piece && !ReferenceEquals(kv.Key, body)).Select(kv => kv.Key).ToList()) b.Beside.Add(other);
@@ -143,7 +173,28 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             b.Beside.Clear();
-            b.Waiting = true;
+            b.Waiting = b.Cracked = true;
+        }
+
+        private BrokenBoard BrokenOf(Item it, BoardDocument board, SceneBody body)
+        {
+            if (_brokenBoards.TryGetValue(it.Object.Id, out var b)) return b;
+            _brokenBoards[it.Object.Id] = b = new BrokenBoard { Item = it, Board = board };
+            b.On[body] = BoardCuts.Whole;
+            return b;
+        }
+
+        /// <summary>[parca-kopma] A part that came off, with its leads or its pads' solder under it.</summary>
+        private static void LookOfPart(Item it, BrokenPiece x, PartMount on)
+        {
+            var (turn, centre) = (it.ShapeTurn.Conjugate, x.Mesh.InWhole!.Value);
+            (x.Mesh.Carries, x.Mesh.IsPart) = (new[] { on.RefDes }, true);
+            x.Mesh.Look = new Lazy<MeshModel>(() =>
+            {
+                var look = BoardMesh.Loose(on).Coloured();
+                for (int i = 0; i < look.Vertices.Count; i++) look.Vertices[i] = turn.Rotate(look.Vertices[i] - centre);
+                return look;
+            });
         }
 
         /// <summary>[video-olay] A board's piece looks like the board it was: its copper, its print and the parts left on it.</summary>
@@ -151,7 +202,10 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             if (!_brokenBoards.TryGetValue(it.Object.Id, out var b) || !b.On.TryGetValue(x.Body, out int piece) || x.Mesh.Look != null) return;
             var (mesh, turn, centre) = (x.Mesh, it.ShapeTurn, x.Mesh.InWhole!.Value);
-            var off = _world.FindDesign(it.Object.DesignId)?.Package.Schematic is { } design ? RobotTwin.CoreSim.Design.Variants.LeftOff(design) : null;   // [varyant-her-yerde]
+            var off = new HashSet<string>(_world.FindDesign(it.Object.DesignId)?.Package.Schematic is { } design ? RobotTwin.CoreSim.Design.Variants.LeftOff(design) : Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);   // [varyant-her-yerde]
+            x.Mesh.Carries = b.Board.Components.Where(c => !off.Contains(c.RefDes) && ReferenceEquals(PieceWith(b, c), x.Body)).Select(c => c.RefDes).ToList();
+            foreach (var kv in b.Carries)
+                if (!ReferenceEquals(kv.Value, x.Body)) off.Add(kv.Key);
             x.Mesh.Look = new Lazy<MeshModel>(() =>
             {
                 var laminate = new MeshModel();
@@ -170,7 +224,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var b in _brokenBoards.Values)
             {
                 if (!b.Waiting) continue;
-                b.Waiting = false;
+                bool cracked = b.Cracked;
+                b.Waiting = b.Cracked = false;
                 var compiled = _circuit.Compiled;
                 string id = b.Item.Object.Id, prefix = WorldCircuit.Prefix(id);
                 var cuts = new List<(int Node, string Name, IReadOnlyCollection<AnalogDevice> Devices)>();
@@ -215,6 +270,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                 GiveDevices(b);
+                if (!cracked) continue;   // [parca-kopma] (that a part is off was told)
                 string names = string.Join(", ", opened.Take(6)) + (opened.Count > 6 ? " …" : string.Empty);
                 Scene.Report(new PhysicsEvent(Scene.Time, id, PhysicsEventKind.Information, EventCodes.BoardNetsOpened,
                     $"bakır koptu, açılan hatlar: {names}", $"copper broke, nets opened: {names}", opened.Count, true));

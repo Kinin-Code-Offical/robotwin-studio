@@ -41,10 +41,12 @@ namespace RobotWin.Studio.Models3D
     /// <summary>A populated board: scene graph plus the parts for live feedback.</summary>
     public sealed class BoardScene
     {
-        internal BoardScene(Model3DGroup root, List<PlacedComponent> parts, double width, double height)
+        internal BoardScene(Model3DGroup root, List<PlacedComponent> parts, List<(string RefDes, Model3D Model)> stands, List<(string RefDes, int Until)> joints, double width, double height)
         {
             Root = root;
             Parts = parts;
+            Stands = stands;
+            Joints = joints;
             Width = width;
             Height = height;
         }
@@ -53,6 +55,13 @@ namespace RobotWin.Studio.Models3D
         public Model3DGroup Root { get; }
 
         public IReadOnlyList<PlacedComponent> Parts { get; }
+
+        /// <summary>[parca-kopma] What stands on the board itself, by each part's designator (a module with all that is on its own board).</summary>
+        internal IReadOnlyList<(string RefDes, Model3D Model)> Stands { get; }
+
+        /// <summary>Whose solder joints the triangles of the solder's mesh are, in their order: each part's up to a number of them.</summary>
+        internal IReadOnlyList<(string RefDes, int Until)> Joints { get; }
+
         public double Width { get; }
         public double Height { get; }
     }
@@ -101,6 +110,8 @@ namespace RobotWin.Studio.Models3D
             root.Children.Add(Substrate(board));
 
             var solder = new MeshBuilder(new Frame());
+            var stands = new List<(string, Model3D)>();
+            var joints = new List<(string, int)>();
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
@@ -120,6 +131,7 @@ namespace RobotWin.Studio.Models3D
                     else using (solder.Frame.At(Mx.Rx(180) * Mx.T(x, y, 0))) solder.Frustum(r, 0.36, 0, 0.75, 14, false, true);
                 }
 
+                joints.Add((comp.RefDes, solder.TriangleCount));
                 if (skip != null && skip(comp.RefDes)) continue;
 
                 var module = depth < 3 ? ModuleBuilder.SpecForFootprint(fp.Id) : null;
@@ -158,10 +170,11 @@ namespace RobotWin.Studio.Models3D
                 }
 
                 root.Children.Add(group);
+                stands.Add((comp.RefDes, group));
             }
 
             if (!solder.IsEmpty) root.Children.Add(new GeometryModel3D(solder.ToGeometry(), Mat.Solder.ToWpf()));
-            return new BoardScene(root, parts, w, h);
+            return new BoardScene(root, parts, stands, joints, w, h);
         }
 
         /// <summary>Model frame of a part (see <see cref="ComponentModels"/>) → board frame (centred, z = 0 at the bottom face).</summary>

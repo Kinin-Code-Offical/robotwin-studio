@@ -6685,10 +6685,10 @@ asamalar:
     alan: Fizik
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
-    tarih: 2026-12-16
-    kanit: 'BoardFractureTests; Pcb/BoardCuts.cs, Analog/AnalogSimulator.Separate.cs, Sandbox/WorldPhysics.Boards.cs'
-    not: 'Kart bitti: 80 × 30 × 1,6 mm levha elle hesaplanan 53,3 N yerine 53,4 N''da kırılıyor, çalışan devrenin ağı kırık boyunca ayrılıyor, iki LED''den beslemesi kalan yanıyor, kopan parça yeniden kırılabiliyor. Kalan: elektronik parçanın gövdesi ve bacakları.'
+    durum: bitti
+    tarih: 2026-12-25
+    kanit: 'BoardFractureTests, PartsComeOffTests; Pcb/BoardCuts.cs, Pcb/PartMount.cs, Sandbox/WorldPhysics.Boards.cs, Sandbox/WorldPhysics.Mounts.cs'
+    not: 'Kart bitti: 80 × 30 × 1,6 mm levha elle hesaplanan 53,3 N yerine 53,4 N''da kırılıyor, çalışan devrenin ağı kırık boyunca ayrılıyor, iki LED''den beslemesi kalan yanıyor, kopan parça yeniden kırılabiliyor. Elektronik parça lehimi ya da bacağı taşıyamayınca kopup kendi cismi oluyor: yonga dirençler ölçülen kesme kuvvetinin %15 içinde, dönen karttaki röle elle hesaplanan 998 rad/s yerine 1022''de. Parçanın gövdesi kırılmaz.'
   - id: canli-hasar
     baslik: 'Canlı koşuda kalıcı hasar, yorulma ve ayrılma'
     ayrinti: 'Parça analizindeki plastik akma, çatlak ilerlemesi, yorulma, delaminasyon ve yapıştırıcı ayrılması canlı koşunun yükleriyle ilerler; yönlü ve katmanlı malzemelerin dayanımı yönüne göre.'

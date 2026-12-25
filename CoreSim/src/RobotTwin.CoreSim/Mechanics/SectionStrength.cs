@@ -114,6 +114,24 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 MassCentre { get; internal set; }
         public Mat3 Inertia { get; internal set; }
 
+        /// <summary>[kart-agirlik] What rides on the solid beyond the section, a board's parts, moves with it.</summary>
+        internal SolidSection With(IReadOnlyList<MassProperties>? riders)
+        {
+            if (riders == null) return this;
+            double at = Centre.Dot(Normal), mass = Mass;
+            var first = MassCentre * Mass;
+            foreach (var r in riders)
+                if (r.CenterOfMass.Dot(Normal) >= at) (mass, first) = (mass + r.Mass, first + r.CenterOfMass * r.Mass);
+            if (!(mass > Mass)) return this;
+            var middle = first / mass;
+            Mat3 Far(double m, Vec3 d) => (Mat3.Identity * d.LengthSquared - Mat3.Outer(d, d)) * m;
+            var inertia = Inertia + Far(Mass, MassCentre - middle);
+            foreach (var r in riders)
+                if (r.CenterOfMass.Dot(Normal) >= at) inertia += r.Inertia + Far(r.Mass, r.CenterOfMass - middle);
+            (Mass, MassCentre, Inertia) = (mass, middle, inertia);
+            return this;
+        }
+
         /// <summary>What a section carries at a moment: the force and the moment at its centroid the far side pulls the near side with, and how much of its strength that is.</summary>
         public readonly struct Load
         {
@@ -197,16 +215,16 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// The sections of a closed mesh in its body's frame (the origin its centre of mass), <paramref name="axes"/> its principal
-        /// axes, <paramref name="mass"/> its mass. Null when the mesh has no inside.
+        /// axes, <paramref name="mass"/> its mass and that of what rides on it (<paramref name="riders"/>). Null when the mesh has no inside.
         /// </summary>
-        public static SolidSections? Of(MeshModel mesh, Quat axes, double mass)
+        public static SolidSections? Of(MeshModel mesh, Quat axes, double mass, IReadOnlyList<MassProperties>? riders = null)
         {
             var sections = new List<SolidSection>();
             double volume = 0;
             for (int t = 0; t + 2 < mesh.Indices.Count; t += 3) volume += mesh.Vertices[mesh.Indices[t]].Dot(mesh.Vertices[mesh.Indices[t + 1]].Cross(mesh.Vertices[mesh.Indices[t + 2]])) / 6;
             volume = Math.Abs(volume);
             if (!(volume > 0)) return null;
-            double density = mass / volume;
+            double density = (mass - (riders?.Sum(r => r.Mass) ?? 0)) / volume;
             foreach (var axis in new[] { axes.Rotate(Vec3.UnitX), axes.Rotate(Vec3.UnitY), axes.Rotate(Vec3.UnitZ) })
             {
                 if (Span(mesh, axis, density) is not { } span) continue;
@@ -214,7 +232,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int k = 0; k < PerAxis; k++)
                 {
                     double at = first + (last - first) * k / (PerAxis - 1);
-                    if (At(mesh, axis, at, density) is { } s && Math.Min(at - lo, hi - at) >= 0.999 * Thin(s)) sections.Add(s);
+                    if (At(mesh, axis, at, density) is { } s && Math.Min(at - lo, hi - at) >= 0.999 * Thin(s)) sections.Add(s.With(riders));
                 }
             }
 

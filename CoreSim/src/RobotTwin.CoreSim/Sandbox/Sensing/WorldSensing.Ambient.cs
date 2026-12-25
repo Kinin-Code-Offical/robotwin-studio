@@ -329,7 +329,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Where a light shines from now and where it points.</summary>
         private void Place(LightUnit e)
         {
-            var (pos, q) = PoseOf(e.Object);
+            var (pos, q) = e.Part.Length > 0 && _physics?.PoseOfPart(e.Object.Id, e.Part) is { } on ? on : PoseOf(e.Object);   // [parca-kopma]
             if (e.Emitter.Kind != SceneKind.Part)
             {
                 // [isik] a scene light: from the object's origin, along its −Z
