@@ -367,6 +367,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Carry(k, ref _next, false);
             for (int i = 0; i < size; i++) _next[i] = _squeezed[i] + low * (_next[i] - _squeezed[i]);
             GoTo(k, _next);
+            TakeAllGiven(k);
 
             // what it gives past what it took; by restitution: past what it is to give of that
             double Over(double far, bool byRestitution)
@@ -479,7 +480,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
             var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
             var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
-            int size = 6 * (_blowBodies.Count + ct - cf + pt - pf) + rt - rf + 2 * (gt - gf) + _ropeCount, n = 0;
+            int size = 6 * (_blowBodies.Count + pt - pf) + 9 * (ct - cf) + rt - rf + 2 * (gt - gf) + _ropeCount, n = 0;
             if (x.Length < size) x = new double[2 * size];
             var row = x;
             void One(ref double v)
@@ -511,6 +512,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 One(ref c.Pr1);
                 One(ref c.Pr2);
                 One(ref c.Ps);
+
+                // [tutucu-defteri] and what its face's friction turns the two with: the middle of the load it rubs about moves on between the rounds
+                var turns = FrictionCouple(in c);
+                Three(ref turns);
+                if (!back || c.Nearer == 0) continue;
+                var gives = FrictionCouple(in c);
+                if ((gives - turns).LengthSquared > 1e-24 * gives.LengthSquared) ApplyAngular(c.SA, c.SB, gives - turns);
             }
 
             for (int t = pf; t < pt; t++)

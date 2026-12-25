@@ -173,6 +173,39 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(flight, 0, 1e-10);
         }
 
+        /// <summary>
+        /// [tutucu-defteri] A steel block held at 8 m/s goes through five to twelve small pieces of glass in a row: what holds it gives what the motion and the contacts got. A face rubs about
+        /// the middle of its load, which moves on as the blow is worked out, and the couple that goes with it was left out where its rounds were followed on: up to 7 µJ of 16 J in 80 rows of 200.
+        /// </summary>
+        [Fact]
+        public void WhatHoldsAPartThroughABlowIsBooked()
+        {
+            var worst = new List<(double Off, int Seed)>();
+            foreach (int seed in Enumerable.Range(0, 20).Concat(new[] { 25, 47, 122, 135 }))
+            {
+                var rnd = new Random(seed);
+                var w = Space();
+                w.Environment.Fracture = false;
+                var hit = w.AddBody("box", 0.04, 0.03, 0.05, new WorldPose { X = -0.05, Y = 0.004, Z = 9.99 }, "ÇELİK");
+                for (double y = -0.05; y < 0.05;)
+                {
+                    double l = 0.004 + 0.03 * rnd.NextDouble();
+                    w.AddBody("box", 0.004, l, 0.03, new WorldPose { Y = y + l / 2, Z = 10 }, "CAM");
+                    y += l + 1e-3 * rnd.NextDouble();
+                }
+
+                w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = hit.Id, Kind = TimedLoadKind.Velocity, X = 8, Start = 0, Duration = 0.05 } };
+                var p = Build(w);
+                for (int i = 0; i < 30; i++) p.Advance(p.Step, null);
+                double given = p.Energy.Sites.Where(s => s.To == EnergyAccount.Mechanical || s.From == EnergyAccount.Mechanical).Sum(s => s.To == EnergyAccount.Mechanical ? s.Joules : -s.Joules);
+                Assert.True(given > 10, "nothing was struck");
+                worst.Add((Math.Abs(given - p.Scene.KineticEnergy() - p.Scene.ContactHeatTotal) / given, seed));
+            }
+
+            foreach (var x in worst.OrderByDescending(x => x.Off).Take(4)) _out.WriteLine($"{x.Off:E1} of what was given, seed {x.Seed}");
+            Assert.InRange(worst.Max(x => x.Off), 0, 1e-11);
+        }
+
         /// <summary>By how much (J) the worst step's loss differs from what its contacts booked.</summary>
         private static double WorstOff(WorldPhysics p, double until)
         {
