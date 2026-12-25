@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// of contacts and joints are the same in both (<see cref="MostOfRate"/>), so nothing that stands moves as they change.
     /// <para>
     /// What the length of a substep matters to by itself is never quiet: a part on its own in flight (its fall is off by half a substep's way), two that come
-    /// at each other, a film being squeezed out, a flexible body, one that turns more than <see cref="QuietTurn"/> in it.
+    /// at each other, a film being squeezed out, a flexible body, one that turns more than <see cref="QuietTurn"/> in it, a stack (<see cref="StirStacks"/>).
     /// </para>
     /// <para>The count comes from the state alone and is part of it: a run repeats exactly, and so does one taken up from a saved state.</para>
     /// </summary>
@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var w in t.Wraps) With(TetherSlot(w.Body), -1, 2L * k + (w.Off ? 1 : 0) + (1L << 42));
             }
 
+            StirStacks(count);
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
@@ -154,6 +155,46 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (a >= 0) _quietWith[a] = unchecked(_quietWith[a] + mixed);
                 if (b >= 0) _quietWith[b] = unchecked(_quietWith[b] + mixed);
             }
+        }
+
+        /// <summary>By body, how high it stands: on what does not move, or held by joints (1), on such a one (2), or higher (0).</summary>
+        private byte[] _quietLayer = Array.Empty<byte>();
+
+        /// <summary>
+        /// [sakin-yigin] A stack is not solved at once, for all that nothing in it changes. Its contacts are solved in turn, and in one of four blocks a pass takes six
+        /// thousandths off the slowest of what is left, the lean of them all; in substeps of a millisecond with springs as stiff as those of half of one what was left fed the lean:
+        /// three blocks swayed at up to 0.4 mm/s for as long as they stood, five at 0.2 and ten at 2 to 7. In the usual ones they rest. What stands on a part that stands on
+        /// another that moves makes a stack; the contacts a chain of joints solves within itself are not in turn.
+        /// </summary>
+        private void StirStacks(int count)
+        {
+            if (_quietLayer.Length < count) _quietLayer = new byte[Math.Max(count, 2 * _quietLayer.Length)];
+            Array.Clear(_quietLayer, 0, count);
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref readonly var c = ref _contacts[i];
+                if (!(c.Pn > 0)) continue;
+                bool held = _answers && _touchOf[i] >= 0;
+                if (held || !MovesAt(c.B) || Hung(c.A)) _quietLayer[c.A] = 1;
+                if (c.B >= 0 && (held || !MovesAt(c.A) || Hung(c.B))) _quietLayer[c.B] = 1;
+            }
+
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref readonly var c = ref _contacts[i];
+                if (!InTurn(i, in c)) continue;
+                if (_quietLayer[c.A] == 1 && _quietLayer[c.B] == 0) _quietLayer[c.B] = 2;
+                if (_quietLayer[c.B] == 1 && _quietLayer[c.A] == 0) _quietLayer[c.A] = 2;
+            }
+
+            for (int i = 0; i < _contactCount; i++)
+            {
+                ref readonly var c = ref _contacts[i];
+                if (InTurn(i, in c) && (_quietLayer[c.A] == 0 || _quietLayer[c.B] == 0)) Bodies[c.A].Restless = Bodies[c.B].Restless = true;
+            }
+
+            bool MovesAt(int body) => body >= 0 && !Bodies[body].IsStatic;
+            bool InTurn(int i, in Contact c) => c.Pn > 0 && MovesAt(c.A) && MovesAt(c.B) && !(_answers && _touchOf[i] >= 0);
         }
 
         /// <summary>A chain's pass took <paramref name="rounds"/> rounds.</summary>

@@ -15,11 +15,12 @@ namespace RobotTwin.CoreSim.Tests
 
         public LongerWhileQuietTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>A box on another: what is higher keeps the usual ones (LongerSubstepTests).</summary>
         [Fact]
         public void AStackDoesNotStirAsItsSubstepsChange()
         {
             var s = new PhysicsScene { AirDensity = 0, LongerWhileQuiet = true };
-            var boxes = Enumerable.Range(0, 5).Select(i => s.AddBody(SceneBody.Box("b" + i, new Vec3(0.04, 0.03, 0.02), 0.05 * (i + 1), new Vec3(0, 0, 0.0105 + 0.0202 * i)))).ToArray();
+            var boxes = Enumerable.Range(0, 2).Select(i => s.AddBody(SceneBody.Box("b" + i, new Vec3(0.04, 0.03, 0.02), 0.05 * (i + 1), new Vec3(0, 0, 0.0105 + 0.0202 * i)))).ToArray();
             for (int i = 0; i < 1000; i++) s.Step(1e-3);
             Assert.InRange(s.QuietStepsTaken, 1, 999);
             double most = 0;

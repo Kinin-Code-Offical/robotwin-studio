@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void WhatStandsStaysWhereItIsAsTheSubstepChanges()
         {
-            var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false };
+            var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false, LongerWhileQuiet = true };
             var parts = new List<SceneBody>();
             for (int i = 0; i < 3; i++) parts.Add(s.AddBody(SceneBody.Box("box " + i, new Vec3(0.05, 0.05, 0.05), 0.5, new Vec3(0, 0, 0.025 + 0.05 * i), "steel")));
             parts.Add(s.AddBody(SceneBody.Sphere("ball", 0.02, 0.2, new Vec3(0.3, 0, 0.02), "steel")));
@@ -46,6 +46,79 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Assert.True(moved < 1e-7, $"{moved * 1e6:F3} um");
+        }
+
+        /// <summary>
+        /// [sakin-yigin] A stack comes to rest where substeps grow as in the usual ones. Its contacts are solved in turn, and what that left of its lean grew in the longer ones: five
+        /// blocks, every other 2 mm aside, swayed at 0.2 mm/s for good and ten at 2 to 7. A block alone still has them, and so has one on another.
+        /// </summary>
+        [Theory]
+        [InlineData(1, true)]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        [InlineData(4, false)]
+        [InlineData(5, false)]
+        [InlineData(10, false)]
+        [InlineData(15, false)]
+        public void AStackComesToRest(int high, bool longer)
+        {
+            var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false, LongerWhileQuiet = true };
+            var parts = new List<SceneBody>();
+            for (int i = 0; i < high; i++) parts.Add(s.AddBody(SceneBody.Box("block " + i, new Vec3(0.05, 0.05, 0.05), 0.5, new Vec3(i % 2 == 0 ? 0 : 0.002, 0, 0.025 + 0.05 * i), "steel")));
+            for (int i = 0; i < 8000; i++) s.Step(1e-3);
+            double speed = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                s.Step(1e-3);
+                speed = Math.Max(speed, parts.Max(p => p.Velocity.Length));
+            }
+
+            _out.WriteLine($"{high} high: {speed * 1e3:0.0e0} mm/s, {100.0 * s.QuietStepsTaken / 8500:F0} % of the steps in longer substeps");
+            Assert.True(speed < 1e-7, $"{speed * 1e3} mm/s");
+            Assert.Equal(longer, s.QuietStepsTaken > 4000);
+        }
+
+        /// <summary>[sakin-yigin] And whatever its blocks: one of three of twelve such stacks swayed at 0.4 mm/s.</summary>
+        [Fact]
+        public void ThreeBlocksOfAnySizeStandStill()
+        {
+            for (int seed = 0; seed < 12; seed++)
+            {
+                var rng = new Random(seed);
+                double U(double a, double b) => a + (b - a) * rng.NextDouble();
+                var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false, LongerWhileQuiet = true };
+                var parts = new List<SceneBody>();
+                double z = 0;
+                for (int i = 0; i < 3; i++)
+                {
+                    double high = U(0.02, 0.06), wide = U(0.03, 0.06);
+                    parts.Add(s.AddBody(SceneBody.Box("block " + i, new Vec3(wide, wide, high), U(0.03, 0.3), new Vec3(U(-0.006, 0.006), U(-0.006, 0.006), z + high / 2), "wood")));
+                    z += high;
+                }
+
+                double speed = 0;
+                for (int i = 0; i < 5000; i++)
+                {
+                    s.Step(1e-3);
+                    if (i >= 4500) speed = Math.Max(speed, parts.Max(p => p.Velocity.Length));
+                }
+
+                Assert.True(speed < 1e-9, $"stack {seed}: {speed * 1e3} mm/s");
+            }
+        }
+
+        /// <summary>[sakin-yigin] What stands on several parts is no stack: a table keeps its longer substeps, and stands still in them.</summary>
+        [Fact]
+        public void ATableStandsStillInLongerSubsteps()
+        {
+            var s = new PhysicsScene { AirDensity = 0, SleepEnabled = false, LongerWhileQuiet = true };
+            var parts = new List<SceneBody>();
+            foreach (var (x, y) in new[] { (-0.08, -0.08), (0.08, -0.08), (-0.08, 0.08), (0.08, 0.08) })
+                parts.Add(s.AddBody(SceneBody.Box("leg " + parts.Count, new Vec3(0.02, 0.02, 0.05), 0.2, new Vec3(x, y, 0.025), "wood")));
+            parts.Add(s.AddBody(SceneBody.Box("top", new Vec3(0.2, 0.2, 0.01), 0.5, new Vec3(0, 0, 0.055), "wood")));
+            for (int i = 0; i < 3000; i++) s.Step(1e-3);
+            Assert.True(s.QuietStepsTaken > 2000, $"{s.QuietStepsTaken} of 3000");
+            Assert.True(parts.Max(p => p.Velocity.Length) < 1e-9);
         }
     }
 }
