@@ -203,6 +203,7 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 case "dc-motor":
+                case SensingParts.EncoderMotorId:
                     Vary("rpm", "Yüksüz devir", "rpm", Band("tolerance", 10));
                     Vary("istall", "Kilitlenme akımı", "A", Band("tolerance", 10));
                     Vary("i0", "Yüksüz akım", "A", Band("tolerance", 15));
@@ -254,6 +255,7 @@ namespace RobotTwin.CoreSim.Design
                     Vary("speed", "Hız", "s", 20);
                     break;
                 case "dc-motor":
+                case SensingParts.EncoderMotorId:
                     Vary("istall", "Kilitlenme akımı", "A", 35);
                     Vary("i0", "Yüksüz akım", "A", 40);
                     Vary("rpm", "Yüksüz devir", "rpm", 20);
@@ -278,6 +280,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 case "servo":
                 case "dc-motor":
+                case SensingParts.EncoderMotorId:
                     return clone ? (0.40, model + " klon: sargı ve sürücü farkı") : (0.15, model + ": datasheet tipik değeri");
                 case "resistor":
                     return (ToleranceBand.Parse(parameters.TryGetValue("tolerance", out var t) ? t : null, 5).Upper, "direnç toleransı");

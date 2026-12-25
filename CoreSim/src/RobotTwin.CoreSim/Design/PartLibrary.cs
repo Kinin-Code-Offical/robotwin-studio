@@ -134,6 +134,10 @@ namespace RobotTwin.CoreSim.Design
         public double HalfHeight { get; set; } = 1.0;
 
         public List<PinDefinition> Pins { get; } = new List<PinDefinition>();
+
+        /// <summary>[kodlayicili-motor] The two leads of a part that is a motor, a gear motor with an encoder too; null for any other part.</summary>
+        public (string A, string B)? MotorLeads =>
+            Symbol == SymbolKind.Motor ? ("A", "B") : string.Equals(Id, SensingParts.EncoderMotorId, StringComparison.OrdinalIgnoreCase) ? ("M1", "M2") : ((string, string)?)null;
         public string Footprint { get; set; } = string.Empty;
         public List<ParameterDefinition> Parameters { get; } = new List<ParameterDefinition>();
 

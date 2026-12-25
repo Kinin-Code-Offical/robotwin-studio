@@ -1114,7 +1114,7 @@ namespace RobotTwin.CoreSim.Pcb
                                  var p = schematic.FindPart(c.RefDes);
                                  var d = p != null ? library.Find(p.PartId) : null;
                                  return d != null && (d.Symbol == SymbolKind.Battery || d.Symbol == SymbolKind.VoltageSource ||
-                                                      d.Symbol == SymbolKind.Motor || d.Symbol == SymbolKind.Regulator && c.Pin != "GND");
+                                                      d.MotorLeads is { } lead && (c.Pin == lead.A || c.Pin == lead.B) || d.Symbol == SymbolKind.Regulator && c.Pin != "GND");
                              });
                 if (power && liveNets.Contains(net.Name)) board.PowerNets.Add(net.Name);
             }

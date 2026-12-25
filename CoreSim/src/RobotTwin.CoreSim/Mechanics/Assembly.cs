@@ -293,7 +293,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var netlist = schematic.BuildNetlist(library);
             var parts = schematic.Parts.Select(p => (Part: p, Def: library.Find(p.PartId))).Where(x => x.Def != null).ToList();
-            var motors = parts.Where(x => x.Def!.Symbol == SymbolKind.Motor).Select(x => x.Part).ToList();
+            var motors = parts.Where(x => x.Def!.MotorLeads != null).Select(x => x.Part).ToList();
             var fc = parts.FirstOrDefault(x => x.Def!.Id == "flight-controller").Part;
 
             doc.Motors.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
@@ -338,6 +338,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 return;
             }
+
+            doc.Modules.RemoveAll(m => doc.Motors.Any(x => x.RefDes == m.RefDes));   // [kodlayicili-motor] it lay on the deck as a module does
 
             // Sensors
             bool linesStand = doc.Sensors.Any(s => s.Kind == SensorKind.Line);

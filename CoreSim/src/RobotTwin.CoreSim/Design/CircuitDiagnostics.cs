@@ -881,10 +881,10 @@ namespace RobotTwin.CoreSim.Design
         {
             foreach (var (part, def, p) in m.Parts.Values)
             {
-                bool motor = def.Symbol == SymbolKind.Motor;
+                bool motor = def.MotorLeads != null;
                 bool relay = def.Symbol == SymbolKind.Relay;
                 if (!motor && !relay) continue;
-                string pa = motor ? "A" : "COIL1", pb = motor ? "B" : "COIL2";
+                var (pa, pb) = def.MotorLeads ?? ("COIL1", "COIL2");
                 string? na = m.Net(part.RefDes, pa), nb = m.Net(part.RefDes, pb);
                 if (na == null || nb == null) continue;
 

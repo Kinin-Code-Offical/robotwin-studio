@@ -450,14 +450,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
             string motorId = ml.PresetId ?? ml.PartId ?? string.Empty;
             var approx = new ApproximateGeometry(w, library);
-            var m = geometry?.Motor?.Invoke(motorId) ?? SideShaft(ml, approx);
+            var m = geometry?.Motor?.Invoke(motorId) is { } own ? (own.ShaftX, own.ShaftZ, own.ShaftTip, own.Height, Yaw: 0.0) : SideShaft(ml, approx);
             if (m == null)
             {
                 report.Notes.Add("araç gövdesi kurulamadı: motorun mili yana çıkmıyor (tekerlek doğrudan takılamaz)");
                 return false;
             }
 
-            var (shaftX, shaftZ, shaftTip, height) = m.Value;
+            var (shaftX, shaftZ, shaftTip, height, yaw0) = m.Value;
             double r = a.WheelRadius > 0.005 ? a.WheelRadius : 0.0325;
             double wheelW = a.WheelWidth > 0.004 ? a.WheelWidth : 0.026;
             double motorZ = r - shaftZ, plateZ = motorZ + height, deck = plateZ + 0.003;
@@ -471,16 +471,24 @@ namespace RobotTwin.CoreSim.Sandbox
             plate.ProjectRef = pid + Own + "şase";
             var fixedTo = new List<WorldObject>();
 
-            ml.Pose = new WorldPose { X = axleX - shaftX, Y = 0.03, Z = motorZ };
+            // [kodlayicili-motor] as far apart as it takes for the two not to stand in each other and for the wheels to clear the plate
+            // (both were fitted to a TT motor: a longer one stood in its twin, a wheel on a short shaft jammed at the plate's edge)
+            var turnedOut = Quat.FromAxisAngle(Vec3.UnitZ, yaw0 * Math.PI / 180);
+            var (mlo, mhi) = LocalBounds(ml, approx, geometry);
+            double inner = new[] { mlo, mhi }.Min(c => Math.Min(turnedOut.Rotate(new Vec3(mlo.X, c.Y, 0)).Y, turnedOut.Rotate(new Vec3(mhi.X, c.Y, 0)).Y));
+            double side = Math.Max(yaw0 == 0 ? 0.03 : 0, Math.Max(0.001 - inner, plateWidth / 2 + 0.001 - shaftTip));
+            ml.Pose = new WorldPose { X = axleX - shaftX, Y = side, Z = motorZ, Yaw = yaw0 };
             // Rolled over (as on a real kit) so both shafts share one axle; raised so its shaft is at the same height
             // as the left one's (the gearbox shaft is not at mid-height): both wheels touch the floor, the robot sits level.
-            mr.Pose = new WorldPose { X = axleX - shaftX, Y = -0.03, Z = motorZ + 2 * shaftZ, Roll = 180 };
+            // One whose shaft leaves at its end is turned about instead, the two end to end.
+            mr.Pose = yaw0 == 0 ? new WorldPose { X = axleX - shaftX, Y = -side, Z = motorZ + 2 * shaftZ, Roll = 180 }
+                : new WorldPose { X = axleX + shaftX, Y = -side, Z = motorZ, Yaw = yaw0 > 0 ? yaw0 - 180 : yaw0 + 180 };
             ml.MirroredLeads = leftMount.Reverse;
             mr.MirroredLeads = !rightMount.Reverse;   // mirrored on the axle: swapped leads make "forward" forward
             fixedTo.Add(ml);
             fixedTo.Add(mr);
-            var wl = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = 0.03 + shaftTip + wheelW / 2 + 0.002, Z = 0 });
-            var wr = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = -0.03 - shaftTip - wheelW / 2 - 0.002, Z = 0 });
+            var wl = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = side + shaftTip + wheelW / 2 + 0.002, Z = 0 });
+            var wr = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axleX, Y = -side - shaftTip - wheelW / 2 - 0.002, Z = 0 });
             wl.Name = w.UniqueName(Words("Sol tekerlek"));
             wr.Name = w.UniqueName(Words("Sağ tekerlek"));
             wl.ProjectRef = pid + Own + "tekerlek-sol";
@@ -620,14 +628,21 @@ namespace RobotTwin.CoreSim.Sandbox
             return true;
         }
 
-        /// <summary>A gear motor's output shaft across its body (a TT motor): shaft x / z, tip y, body height; null otherwise.</summary>
-        private static (double ShaftX, double ShaftZ, double ShaftTip, double Height)? SideShaft(WorldObject motor, ApproximateGeometry approx)
+        /// <summary>
+        /// A motor's output shaft once the motor is turned (by the yaw, degrees) so that it points to the left: shaft x / z, tip y,
+        /// body height; null for one whose shaft stands up. [kodlayicili-motor] Only a shaft across the body (a TT motor's) was taken:
+        /// a rover on N20 or 25GA motors, whose shaft leaves at the end, was not built.
+        /// </summary>
+        private static (double ShaftX, double ShaftZ, double ShaftTip, double Height, double Yaw)? SideShaft(WorldObject motor, ApproximateGeometry approx)
         {
             try
             {
                 var g = approx.GeometryOf(motor);
-                if (g.PortName != "shaft" || Math.Abs(g.PortAxis.Y) < 0.9 || g.Max.Z <= 0) return null;
-                return (g.PortPivot.X, g.PortPivot.Z, Math.Abs(g.PortPivot.Y), g.Max.Z);
+                if (g.PortName != "shaft" || Math.Abs(g.PortAxis.Z) > 0.1 || g.Max.Z <= 0) return null;
+                double yaw = Math.Round(90 - Math.Atan2(g.PortAxis.Y, g.PortAxis.X) * 180 / Math.PI, 6);
+                if (yaw > 180) yaw -= 360;
+                var tip = yaw == 0 ? g.PortPivot : Quat.FromAxisAngle(Vec3.UnitZ, yaw * Math.PI / 180).Rotate(g.PortPivot);
+                return (tip.X, g.PortPivot.Z, Math.Abs(tip.Y), g.Max.Z, yaw);
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is KeyNotFoundException || ex is InvalidOperationException)
             {
@@ -1065,7 +1080,13 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var b in w.Objects.Where(o => BoardProject(w, o) == pid))
                 foreach (var p in w.FindDesign(b.DesignId)!.Package.Schematic.Parts)
                     onBoard.TryAdd(p.RefDes, b);
-            string Pin(WorldObject o, string pin) => o.MirroredLeads ? pin == "A" ? "B" : pin == "B" ? "A" : pin : pin;
+            string Pin(WorldObject o, string pin)
+            {
+                if (!o.MirroredLeads) return pin;
+                var (a, b) = (o.PartId != null ? library.Find(o.PartId)?.MotorLeads : null) ?? ("A", "B");
+                // [kodlayicili-motor] an encoder's two outputs with them: it counts up as its wheel rolls ahead
+                return pin == a ? b : pin == b ? a : pin == "C1" ? "C2" : pin == "C2" ? "C1" : pin;
+            }
 
             var wanted = new List<(CableEnd A, CableEnd B, double Awg, string Color, string Net, double Length)>();
             // A pin joined inside its part to another (an Uno's GND1, GND2, GND3): which of those groups it is in, or null.

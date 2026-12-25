@@ -223,16 +223,17 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var module = a.Modules.FirstOrDefault(m => Is(m.RefDes));
+            if (library.Find(part.PartId)?.MotorLeads != null && op.ContainsKey("role"))
+            {
+                var added = new MotorMount { RefDes = name };
+                var driven = MotorOp(a, added, op);
+                a.Motors.Add(added);
+                if (module != null) a.Modules.Remove(module);   // from the deck to a wheel
+                return driven;
+            }
+
             if (module == null)
             {
-                bool turns = library.Find(part.PartId)?.Symbol == SymbolKind.Motor;
-                if (turns && op.ContainsKey("role"))
-                {
-                    var added = new MotorMount { RefDes = name };
-                    a.Motors.Add(added);
-                    return MotorOp(a, added, op);
-                }
-
                 if (!(AssemblyDocument.PartMass(part, library) > 0)) throw ApiException.BadParam("ref", name + " has no weight to place: it is no part of the vehicle");
                 a.Modules.Add(module = new ModuleMount { RefDes = name });   // a servo, a buzzer: its weight, where it is put
             }
