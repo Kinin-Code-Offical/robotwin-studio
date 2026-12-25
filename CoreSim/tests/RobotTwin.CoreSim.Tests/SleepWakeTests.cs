@@ -213,5 +213,34 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"UYAN gear gone: {(from - arm.Position.Z) * 1000:0.0} mm down in a tenth of a second, free {0.5 * 0.75 * 9.81 * 0.01 * 1000:0.0}");
             Assert.InRange(from - arm.Position.Z, 0.03, 0.04);
         }
+
+        /// <summary>
+        /// [yigin-alti] A part that carries far more than itself and grows a little as it sleeps: woken without what lies on it, it held a load
+        /// thousands of times its own with nothing of the load's to move, and was thrown 0.6 mm into the one or the other.
+        /// </summary>
+        [Theory]
+        [InlineData(100)]
+        [InlineData(10000)]
+        public void WhatCarriesAPileWakesWithIt(double ratio)
+        {
+            var scene = new PhysicsScene { AirDensity = 0, SleepEnabled = true };
+            var light = SceneBody.Box("light", new Vec3(0.05, 0.05, 0.05), 1 / ratio, new Vec3(0, 0, 0.025), "pla");
+            var heavy = SceneBody.Box("heavy", new Vec3(0.05, 0.05, 0.05), 1, new Vec3(0, 0, 0.075), "pla");
+            scene.AddBody(light);
+            scene.AddBody(heavy);
+            for (int i = 0; i < 2000 && !scene.IsSleeping(heavy); i++) scene.Step(1e-3);
+            Assert.True(scene.IsSleeping(light) && scene.IsSleeping(heavy));
+
+            light.Shape = light.Shape!.Grown(1 + 1e-5)!;
+            scene.WakeAlone(light);
+            double most = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                scene.Step(1e-3);
+                most = Math.Max(most, Math.Max(Math.Abs(light.Position.Z - 0.025), Math.Abs(heavy.Position.Z - 0.075)));
+            }
+
+            Assert.InRange(most, 0, 5e-6);
+        }
     }
 }

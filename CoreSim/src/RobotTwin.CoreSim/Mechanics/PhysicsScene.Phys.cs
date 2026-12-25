@@ -402,10 +402,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (o.Pile == pile) Rouse(o);
         }
 
-        /// <summary>Wakes a body and leaves what it lies on asleep.</summary>
+        /// <summary>Wakes a body and leaves what it lies on asleep; one that carries far more than itself wakes with all of its pile.</summary>
         internal void WakeAlone(SceneBody body)
         {
-            if (_sleep.TryGetValue(body, out var s)) Rouse(s);
+            if (!_sleep.TryGetValue(body, out var s)) return;
+            if (s.Bears) Wake(body);
+            else Rouse(s);
         }
 
         private static void Rouse(SleepInfo s)

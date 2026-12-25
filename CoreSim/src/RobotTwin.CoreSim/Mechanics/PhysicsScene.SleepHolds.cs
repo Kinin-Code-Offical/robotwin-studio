@@ -50,6 +50,12 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>Which pile it fell asleep in (0: awake).</summary>
             public int Pile;
 
+            /// <summary>
+            /// [yigin-alti] Whether it was pressed with <see cref="StackRatio"/> times its weight as it fell asleep. Such a one is solved as one
+            /// with what it carries: awake by itself it would hold that load with nothing of the load's to move (0.1 g under 1 kg jumped 1 mm).
+            /// </summary>
+            public bool Bears;
+
             public Standing Own;
             public readonly List<(SceneBody Body, Standing Was)> On = new List<(SceneBody, Standing)>();
 
@@ -66,6 +72,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private int[] _ties = Array.Empty<int>();
         private double[] _tieSettings = Array.Empty<double>();
+        private double[] _pressed = Array.Empty<double>();   // by body: with what force its contacts press it, all together (N)
         private (bool, double?, object?, int, uint, int) _sleepWorld;
         private int _piles;
 
@@ -161,6 +168,15 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             CountTies();
             var now = new HashSet<int>(asleep);
+            if (_pressed.Length < Bodies.Count) _pressed = new double[2 * Bodies.Count];
+            Array.Clear(_pressed, 0, Bodies.Count);
+            for (int k = 0; k < _contactCount; k++)
+            {
+                ref var c = ref _contacts[k];
+                if (c.A >= 0) _pressed[c.A] += c.Pn / _pass.H;
+                if (c.B >= 0) _pressed[c.B] += c.Pn / _pass.H;
+            }
+
             foreach (int i in asleep)
             {
                 var s = _sleep[Bodies[i]];
@@ -170,6 +186,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.GroundMaterial = GroundMaterialAt(Bodies[i].Position.X, Bodies[i].Position.Y);
                 s.Ties = _ties[i];
                 s.TieSettings = _tieSettings[i];
+                s.Bears = _pressed[i] > StackRatio * Bodies[i].Mass * Gravity.Length;
             }
 
             // one pile for all that touches, with the piles it has come to lie against
