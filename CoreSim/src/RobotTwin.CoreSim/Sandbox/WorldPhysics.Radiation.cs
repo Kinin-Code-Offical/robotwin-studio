@@ -115,6 +115,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var nodes = RadiatingNodes().FindAll(n => n.Item.Body.EffectiveShape != null);
             if (nodes.Count < 2 || System.Threading.Interlocked.Exchange(ref _castTried, 1) != 0) return;
+            long version = _viewVersion, built = _radiationFor;
             foreach (var spread in new[] { true, false })
             {
                 BeginCast(nodes, new List<ThermalNode> { nodes[0] }, again: false, whole: true, spread);
@@ -129,6 +130,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _radiationLinks.Clear();
             (LastCastRays, ViewCastsSpread) = (default, 0);
             BuildRadiation();
+            (_viewVersion, _radiationFor) = (version, built);   // [ilk-gorus-iz] the count too: a process's first run had another digest than the same run after it
             foreach (var n in _thermalNodes) n.Shaded = 0;
         }
 
