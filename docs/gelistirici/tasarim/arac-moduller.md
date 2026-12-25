@@ -30,7 +30,8 @@ API'den okunması, dünyadakilerle aynı modeli kullanması ve aracın istenen h
    pusula bugünkü gibi beslemesiz de değer verir.
 5. **Hız.** `mode: speed` (varsayılan) araçta tekerleği istenen hızda tutar: görev oranını motorun hızı belirler, bir robotun
    kodlayıcılı hız döngüsü gibi. `max_speed` ya da `mode: voltage` verilirse bugünkü pay davranışı kalır. `actuator.set`
-   tekerlek motorunda `speed` de alır. Sürücüler tek yönlü olduğundan yavaşlamak boşa bırakmaktır.
+   tekerlek motorunda `speed` de alır. Tek yönlü sürücüde yavaşlamak boşa bırakmaktır; motoru H köprüsünün iki
+   çıkışı arasında olan araç geri de gider ve fren yapar.
 
 ## Sınırlar
 

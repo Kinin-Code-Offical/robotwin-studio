@@ -598,7 +598,7 @@ Extending (C#): other modules register part sensors with
 
 | Method | Params | Result |
 |---|---|---|
-| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants; what it does now: `angle_rad`, `speed_rad_s`, `speed_rpm`; a motor's `voltage_v`, `current_a`, `winding_c`, `jammed`; a servo's `angle_deg` and `target_deg` on its 0 … 180° scale) and per PWM driver device; vehicle: wheel/prop motors (with their driver, `duty`, `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`) and drivers |
+| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants; what it does now: `angle_rad`, `speed_rad_s`, `speed_rpm`; a motor's `voltage_v`, `current_a`, `winding_c`, `jammed`; a servo's `angle_deg` and `target_deg` on its 0 … 180° scale) and per PWM driver device; vehicle: wheel/prop motors (with their driver, `two_way` (an H-bridge turns it back too), `duty` (below nought backwards), `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`) and drivers |
 | `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | see below |
 | `actuator.release` | `name?` (all when omitted) | `true` — back to the circuit/firmware |
 | `pin.write` | `board?` (object id/name/refdes; optional with one board), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin state |
@@ -614,7 +614,8 @@ Actuation levels:
    still goes through the real circuit (drivers, H-bridges, servos).
 2. **Drivers** — `mode: duty` on a PWM switch (motor-driver channel, FC MOSFET): its logic input is ignored
    while commanded. Vehicles: wheel/prop motors are addressed by refdes and resolved to their driver. A driver's
-   channel takes `duty` and `release` only, a vehicle's wheel motor `speed` too (rad/s at the wheel, held through its duty).
+   channel takes `duty` and `release` only, a vehicle's wheel motor `speed` too (rad/s at the wheel, held through its duty);
+   on an H-bridge both have a sign, + ahead.
 3. **Joints** (world mode) — ideal command of a moving port, bypassing the circuit: `voltage` (DC-motor
    torque–speed line from the part's motor constant, resistance and gear ratio), `duty` (= value × `supply`),
    `speed` (rad/s at the output shaft, limited by `max_torque`), `torque` (N·m), `angle` (servo horn, degrees,
@@ -625,7 +626,8 @@ forward of the base object, default: what the motors are fixed to), wheel radius
 attached wheels, then commands output-shaft speeds. It is open loop: close the loop with `odom` for accuracy
 (caster scrub and slip make the real turn rate lower, four wheels scrub sideways and turn a sixth to a half less, the less the further apart the axles). In vehicle mode it holds the driven wheels
 at the speeds `v` and `w` ask (the track being their spacing), whatever the battery and the load, through their drivers' duty: a
-wheel slips a little, and single-direction drivers cannot reverse or brake. With `max_speed`, or `mode: voltage` (0.6 m/s then),
+wheel slips a little. A motor between the two outputs of an H-bridge (DRV8833) goes back and brakes too; a single-direction
+channel cannot reverse or brake (`clipped`). With `max_speed`, or `mode: voltage` (0.6 m/s then),
 the duty is a fixed share, `side speed / max_speed`.
 
 ### Flight (UAV, vehicle mode, quadcopter)

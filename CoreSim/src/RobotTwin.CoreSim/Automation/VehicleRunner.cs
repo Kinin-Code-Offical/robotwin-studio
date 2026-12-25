@@ -260,8 +260,55 @@ namespace RobotTwin.CoreSim.Automation
         // ================================================================ actuators
 
         /// <summary>The PWM switch (driver channel / FC MOSFET) whose output feeds a motor, if any.</summary>
-        private AveragedPwmDriver? DriverOf(DcMotor m) =>
-            Compiled?.Circuit.Devices.OfType<AveragedPwmDriver>().FirstOrDefault(d => d.Output == m.A || d.Output == m.B);
+        /// <summary>
+        /// [arac-geri] What turns a motor: one switched output, or the two of an H-bridge with the motor between them, which turn it both
+        /// ways. <c>Sign</c> is +1 where the first one high turns the motor forwards.
+        /// </summary>
+        private sealed class MotorDrive
+        {
+            public AveragedPwmDriver First = null!;
+            public AveragedPwmDriver? Second;
+            public int Sign = 1;
+
+            /// <summary>The share of the supply on the motor now, + where it turns the motor forwards.</summary>
+            public double Share => Second == null ? First.Duty : Sign * (First.Duty - Second.Duty);
+        }
+
+        /// <summary>The motor's drive; an H-bridge's two outputs in the circuit's order, whichever way round the motor hangs on them.</summary>
+        private MotorDrive? DriveOf(DcMotor m)
+        {
+            var on = (Compiled?.Circuit.Devices.OfType<AveragedPwmDriver>() ?? Enumerable.Empty<AveragedPwmDriver>()).Where(d => d.Output == m.A || d.Output == m.B).ToList();
+            if (on.Count == 0) return null;
+            var other = on.FirstOrDefault(d => d.Output != on[0].Output);
+            return new MotorDrive { First = on[0], Second = other, Sign = other != null && on[0].Output == m.B ? -1 : 1 };
+        }
+
+        /// <summary>[arac-geri] A wheel's drive: forwards is the way the wheel rolls the vehicle ahead.</summary>
+        private MotorDrive? DriveOf(WheelLink wheel)
+        {
+            var d = wheel.Motor != null ? DriveOf(wheel.Motor) : null;
+            if (d?.Second != null && wheel.Mount.Reverse) d.Sign = -d.Sign;
+            return d;
+        }
+
+        /// <summary>[arac-geri] Holds a drive at a share of its supply, below nought backwards where it can; what it does of it.</summary>
+        private double SetShare(MotorDrive d, double share)
+        {
+            if (d.Second == null)
+            {
+                SetDriverDuty(d.First, share);
+                return d.First.Duty;
+            }
+
+            SetDriverDuty(d.First, d.Sign * share);
+            SetDriverDuty(d.Second, -d.Sign * share);
+            return d.Share;
+        }
+
+        private void LetGo(AveragedPwmDriver driver)
+        {
+            foreach (var held in _held.Where(h => h.Key == driver || h.Value.Drive.Second == driver).Select(h => h.Key).ToList()) _held.Remove(held);
+        }
 
         public override JsonArray ListActuators()
         {
@@ -269,15 +316,16 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics == null) return list;
             foreach (var w in Mechanics.Wheels)
             {
-                var d = w.Motor != null ? DriverOf(w.Motor) : null;
+                var d = DriveOf(w);
                 var item = new JsonObject
                 {
                     ["name"] = w.Mount.RefDes,
                     ["type"] = "wheel-motor",
                     ["role"] = w.Mount.Role,
-                    ["driver"] = d?.Id,
+                    ["driver"] = d?.First.Id,
+                    ["two_way"] = d?.Second != null,
                     ["modes"] = J.Strs(d != null ? new[] { "duty", "speed", "release" } : new[] { "release" }),
-                    ["commanded"] = d != null && DriverOverridden(d)
+                    ["commanded"] = d != null && DriverOverridden(d.First)
                 };
                 AddMotorState(item, w.Motor, d);
                 item["detached"] = w.Detached;
@@ -286,15 +334,16 @@ namespace RobotTwin.CoreSim.Automation
 
             foreach (var p in Mechanics.Props)
             {
-                var d = p.Motor != null ? DriverOf(p.Motor) : null;
+                var d = p.Motor != null ? DriveOf(p.Motor) : null;
                 var item = new JsonObject
                 {
                     ["name"] = p.Mount?.RefDes ?? "M" + (p.Index + 1),
                     ["type"] = "prop-motor",
                     ["index"] = p.Index,
-                    ["driver"] = d?.Id,
+                    ["driver"] = d?.First.Id,
+                    ["two_way"] = d?.Second != null,
                     ["modes"] = J.Strs(new[] { "duty", "release" }),
-                    ["commanded"] = d != null && DriverOverridden(d)
+                    ["commanded"] = d != null && DriverOverridden(d.First)
                 };
                 AddMotorState(item, p.Motor, d);
                 item["broken"] = p.Broken;
@@ -312,9 +361,9 @@ namespace RobotTwin.CoreSim.Automation
         /// wheel and propeller motors gave only their name and driver, so a script could not tell a stalled wheel from a
         /// spinning one, or why the rover drove at 0.29 m/s on half duty.
         /// </summary>
-        private static void AddMotorState(JsonObject item, DcMotor? m, AveragedPwmDriver? d)
+        private static void AddMotorState(JsonObject item, DcMotor? m, MotorDrive? d)
         {
-            if (d != null) item["duty"] = J.N(d.Duty);
+            if (d != null) item["duty"] = J.N(d.Share);
             if (m == null) return;
             item["voltage_v"] = J.N(m.Voltage);
             item["current_a"] = J.N(m.Current);
@@ -349,15 +398,15 @@ namespace RobotTwin.CoreSim.Automation
                 driven.Average(w => w.Wheel.Radius), track);
         }
 
-        private AveragedPwmDriver ResolveDriver(string name)
+        private MotorDrive ResolveDrive(string name)
         {
             var dev = Compiled?.Circuit.Devices.OfType<AveragedPwmDriver>().FirstOrDefault(d => string.Equals(d.Id, name, StringComparison.OrdinalIgnoreCase));
-            if (dev != null) return dev;
+            if (dev != null) return new MotorDrive { First = dev };
             if (Mechanics != null)
             {
-                DcMotor? motor = Mechanics.Wheels.FirstOrDefault(w => string.Equals(w.Mount.RefDes, name, StringComparison.OrdinalIgnoreCase))?.Motor
-                    ?? Mechanics.Props.FirstOrDefault(p => string.Equals(p.Mount?.RefDes ?? "M" + (p.Index + 1), name, StringComparison.OrdinalIgnoreCase))?.Motor;
-                if (motor != null) return DriverOf(motor) ?? throw new ApiException(ApiException.Unsupported, name + ": no PWM driver drives this motor");
+                var wheel = Mechanics.Wheels.FirstOrDefault(w => w.Motor != null && string.Equals(w.Mount.RefDes, name, StringComparison.OrdinalIgnoreCase));
+                DcMotor? motor = wheel?.Motor ?? Mechanics.Props.FirstOrDefault(p => string.Equals(p.Mount?.RefDes ?? "M" + (p.Index + 1), name, StringComparison.OrdinalIgnoreCase))?.Motor;
+                if (motor != null) return (wheel != null ? DriveOf(wheel) : DriveOf(motor)) ?? throw new ApiException(ApiException.Unsupported, name + ": no PWM driver drives this motor");
             }
 
             throw ApiException.Missing("actuator", name);
@@ -365,34 +414,41 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonObject SetActuator(string name, JsonObject p)
         {
-            var driver = ResolveDriver(name);
+            var drive = ResolveDrive(name);
             string mode = (J.Str(p, "mode") ?? "duty").ToLowerInvariant();
             var wheel = Mechanics?.Wheels.FirstOrDefault(w => string.Equals(w.Mount.RefDes, name, StringComparison.OrdinalIgnoreCase));
             if (mode == "speed" && wheel?.Motor != null)
             {
                 double speed = J.ReqNum(p, "value");
-                Hold(driver, wheel, speed);
-                return new JsonObject { ["name"] = name, ["driver"] = driver.Id, ["speed"] = J.N(Math.Max(0, speed)), ["clipped"] = speed < 0 };
+                bool clipped = drive.Second == null && speed < 0;
+                Hold(drive, wheel, speed);
+                return new JsonObject { ["name"] = name, ["driver"] = drive.First.Id, ["speed"] = J.N(clipped ? 0 : speed), ["clipped"] = clipped };
             }
             if (mode == "release")
             {
-                ReleaseDriver(driver);
+                Release(drive);
                 return new JsonObject { ["name"] = name, ["released"] = true };
             }
 
             if (mode != "duty") throw ApiException.BadParam("mode", "one of duty | release on a vehicle, on its wheel motors speed too");
             double duty = J.Num(p, "value") ?? J.ReqNum(p, "duty");
-            _held.Remove(driver);
-            SetDriverDuty(driver, duty);
-            return new JsonObject { ["name"] = name, ["driver"] = driver.Id, ["duty"] = J.N(driver.Duty) };
+            LetGo(drive.First);
+            return new JsonObject { ["name"] = name, ["driver"] = drive.First.Id, ["duty"] = J.N(SetShare(drive, duty)) };
         }
 
-        public override void ReleaseActuator(string name) => ReleaseDriver(ResolveDriver(name));
+        public override void ReleaseActuator(string name) => Release(ResolveDrive(name));
+
+        private void Release(MotorDrive drive)
+        {
+            ReleaseDriver(drive.First);
+            if (drive.Second != null) ReleaseDriver(drive.Second);
+        }
 
         /// <summary>[arac-hiz] A wheel motor held at a speed.</summary>
         private sealed class HeldSpeed
         {
             public DcMotor Motor = null!;
+            public MotorDrive Drive = null!;
             public double Target, Share, At, Pace;
         }
 
@@ -400,16 +456,24 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// [arac-hiz] Holds a wheel motor's output at <paramref name="speed"/> (rad/s) through its driver's duty, as a robot's
-        /// speed loop does from its encoder. A one-way driver only drives: slower than it rolls, it lets it coast.
+        /// speed loop does from its encoder. A one-way driver only drives: slower than it rolls, it lets it coast. [arac-geri] An H-bridge
+        /// turns it backwards too. A second motor on the same outputs, whichever way round, follows the first.
         /// </summary>
-        private void Hold(AveragedPwmDriver driver, WheelLink wheel, double speed)
+        private void Hold(MotorDrive drive, WheelLink wheel, double speed)
         {
             if (DryRun) return;
-            if (!_held.TryGetValue(driver, out var h) || !DriverOverridden(driver))
-                _held[driver] = h = new HeldSpeed { Motor = wheel.Motor!, Share = driver.Duty, At = Mechanics!.Time, Pace = UsualSpeed / Math.Max(1e-3, wheel.Wheel.Radius) };
-            h.Target = Math.Max(0, speed);
+            if (!_held.TryGetValue(drive.First, out var h) || !DriverOverridden(drive.First))
+                _held[drive.First] = h = new HeldSpeed { Motor = wheel.Motor!, Drive = drive, Share = drive.Share, At = Mechanics!.Time, Pace = UsualSpeed / Math.Max(1e-3, wheel.Wheel.Radius) };
+            h.Target = drive.Second == null ? Math.Max(0, speed) : speed * drive.Sign * h.Drive.Sign;
             if (h.Target == 0) h.Share = 0;
-            SetDriverDuty(driver, h.Share);
+            SetShare(h.Drive, h.Share);
+        }
+
+        /// <summary>How fast the motor held turns its wheel (rad/s), + ahead; a one-way driver's, however fast it turns.</summary>
+        private static double TurnsAt(HeldSpeed h)
+        {
+            double speed = h.Motor.OutputRpm * 2 * Math.PI / 60;
+            return h.Drive.Second == null ? Math.Abs(speed) : (h.Drive.First.Output == h.Motor.A ? 1 : -1) * h.Drive.Sign * speed;
         }
 
         /// <summary>The top speed a small rover is taken to have where nothing says it (m/s).</summary>
@@ -422,7 +486,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (!DriverOverridden(driver))
                 {
-                    _held.Remove(driver);   // let go
+                    LetGo(driver);
                     continue;
                 }
 
@@ -430,10 +494,10 @@ namespace RobotTwin.CoreSim.Automation
                 if (dt < 1e-3 * 0.999) continue;   // its speed changes with the mechanics' steps
                 h.At = Mechanics.Time;
                 if (h.Target == 0) continue;
-                double off = (h.Target - Math.Abs(h.Motor.OutputRpm) * 2 * Math.PI / 60) / h.Pace;
+                double off = (h.Target - TurnsAt(h)) / h.Pace, least = h.Drive.Second == null ? 0 : -1;
                 double share = h.Share + off * dt / 0.1, duty = share + 1.5 * off;
-                if (duty is > 0 and < 1 || (duty >= 1 ? off < 0 : off > 0)) h.Share = Math.Max(0, Math.Min(1, share));   // at its end it does not wind up
-                SetDriverDuty(driver, Math.Max(0, Math.Min(1, duty)));
+                if (duty > least && duty < 1 || (duty >= 1 ? off < 0 : off > 0)) h.Share = Math.Max(least, Math.Min(1, share));   // at its end it does not wind up
+                SetShare(h.Drive, Math.Max(least, Math.Min(1, duty)));
             }
         }
 
@@ -447,13 +511,15 @@ namespace RobotTwin.CoreSim.Automation
             double vmax = most ?? UsualSpeed;
             var result = new JsonArray();
             int i = 0;
+            bool oneWay = false;
             foreach (var wl in Mechanics.Wheels)
             {
                 bool left = wl.Mount.Role.StartsWith("L", StringComparison.OrdinalIgnoreCase) || (string.IsNullOrEmpty(wl.Mount.Role) && i % 2 == 0);
                 i++;
-                if (wl.Motor == null) continue;
-                var d = DriverOf(wl.Motor);
+                var d = DriveOf(wl);
                 if (d == null) continue;
+                bool back = d.Second != null;
+                oneWay |= !back;
                 double side = left ? v - w * track / 2 : v + w * track / 2;
                 if (hold)
                 {
@@ -461,24 +527,25 @@ namespace RobotTwin.CoreSim.Automation
                     Hold(d, wl, speed);
                     result.Add(new JsonObject
                     {
-                        ["motor"] = wl.Mount.RefDes, ["side"] = left ? "left" : "right", ["driver"] = d.Id, ["wheel_speed"] = J.N(Math.Max(0, speed)), ["radius"] = J.N(wl.Wheel.Radius),
-                        ["clipped"] = side < 0
+                        ["motor"] = wl.Mount.RefDes, ["side"] = left ? "left" : "right", ["driver"] = d.First.Id, ["wheel_speed"] = J.N(back ? speed : Math.Max(0, speed)), ["radius"] = J.N(wl.Wheel.Radius),
+                        ["clipped"] = side < 0 && !back
                     });
                     continue;
                 }
 
-                double duty = Math.Max(0, Math.Min(1, side / vmax));
-                _held.Remove(d);
-                SetDriverDuty(d, duty);
+                double duty = Math.Max(back ? -1 : 0, Math.Min(1, side / vmax));
+                LetGo(d.First);
+                SetShare(d, duty);
                 result.Add(new JsonObject
                 {
-                    ["motor"] = wl.Mount.RefDes, ["side"] = left ? "left" : "right", ["driver"] = d.Id, ["duty"] = J.N(duty),
-                    ["clipped"] = side < 0 || side > vmax
+                    ["motor"] = wl.Mount.RefDes, ["side"] = left ? "left" : "right", ["driver"] = d.First.Id, ["duty"] = J.N(duty),
+                    ["clipped"] = back ? Math.Abs(side) > vmax : side < 0 || side > vmax
                 });
             }
 
             if (result.Count == 0) throw new ApiException(ApiException.Unsupported, "No PWM driver drives the wheel motors");
-            var driven = new JsonObject { ["track"] = J.N(track), ["wheels"] = result, ["note"] = "one-way drivers: no reverse" };
+            var driven = new JsonObject { ["track"] = J.N(track), ["wheels"] = result };
+            if (oneWay) driven["note"] = "one-way drivers: no reverse";
             if (!hold) driven["max_speed"] = J.N(vmax);
             NoteUnused(driven, p, hold ? "a vehicle's driven wheels are held at the speeds v and w ask, all of them" : "a vehicle's drivers are set to a share of max_speed, all of them", "left", "right", "base", "wheel_radius", "max_torque", "supply");
             return driven;
