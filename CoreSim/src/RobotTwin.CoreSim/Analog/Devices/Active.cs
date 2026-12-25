@@ -117,8 +117,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public void Reconcile(StampContext ctx, int branch, int output, double target)
         {
-            if (_switchesThisStep >= 8) return;
             double current = Mode == StageMode.Off ? 0.0 : Whole(ctx.Unknown(branch), ctx.V(output), target);
+            if (_switchesThisStep >= 8)
+            {
+                // [cikis-kipi] over time the next step puts it right; an operating point has none, and an amplifier held at its
+                // 30 mA the wrong way round stood at 30 V on a 12 V supply for one
+                if (ctx.IsDc && Next(current, ctx.V(output), target) != Mode) ctx.LimitingApplied = true;
+                return;
+            }
+
             double saved = LastCurrent;
             if (Update(current, ctx.V(output), target))
             {
@@ -655,6 +662,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _iPrev, _vPrev, _wPrev, _wDotPrev;
         private double _req, _veq, _alpha, _wHist;
         private double _friction;
+        private double _ironPrev, _ironVoltsPrev, _ironReq, _ironVeq, _ironOhms, _eddyPrev;   // [sargi-kayip] the field in the iron
 
         public DcMotor(string id, int a, int b) : base(id)
         {
@@ -667,6 +675,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double Resistance { get; set; } = 2.0;
         public double Inductance { get; set; } = 1e-3;
+
+        /// <summary>
+        /// [sargi-kayip] The frequency (Hz) at which the eddy currents in the motor's iron keep half of its field out: the
+        /// winding's inductance is the catalogue's (measured at 1 kHz) well below it and falls to a fifth of that above, what
+        /// lags being a resistance. 84 % is left at 20 kHz, half at 50 kHz, a third at 100 kHz. 0 for a winding without iron.
+        /// </summary>
+        public double EddyFrequency { get; set; } = 40e3;
+
+        /// <summary>[sargi-kayip] The part of the inductance whose field goes through the iron; the rest closes in the air about the winding.</summary>
+        private const double IronShare = 0.8;
+
+        private bool Ironed => EddyFrequency > 0 && Inductance > 0;
+        private double IronInductance => Ironed ? IronShare * Inductance : 0;
+        private double AirInductance => Inductance - IronInductance;
+
+        /// <summary>[sargi-kayip] What a PWM's ripple loses in the iron right now (W): eddy currents. It heats the housing's node, where the iron is.</summary>
+        public double IronLoss { get; private set; }
 
         /// <summary>Back-EMF constant (V*s/rad) = torque constant (N*m/A).</summary>
         public double MotorConstant { get; set; } = 0.01;
@@ -693,7 +718,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _share = 1.0;   // the share it was solved with last
 
         /// <summary>[devre-isi] Its turning rotor's energy and its winding's field.</summary>
-        internal override double Stored => 0.5 * TotalInertia * AngularVelocity * AngularVelocity + 0.5 * Inductance * Current * Current;
+        internal override double Stored => 0.5 * TotalInertia * AngularVelocity * AngularVelocity + 0.5 * AirInductance * Current * Current
+            + 0.5 * IronInductance * _ironPrev * _ironPrev;
 
         /// <summary>Friction loss right now (W): brushes and bearings, and a gear train's running friction (Coulomb and viscous).</summary>
         public double FrictionLoss { get; private set; }
@@ -808,8 +834,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[disli-verim] The share the circuit solves its rotor with.</summary>
         private double LoadShare(double load, double teeth) => GearsInShaft ? 1 : GearShare(load, teeth);
 
-        public override int BranchCount => 2;
-        public override bool IntegratesInBranches => true;   // [durum-hata] its current and its speed
+        public override int BranchCount => 3;
+        public override bool IntegratesInBranches => true;   // [durum-hata] its current, its speed and the current its iron's field stands for
 
         /// <summary>Fills the model from typical datasheet numbers.</summary>
         public void SetFromDatasheet(double ratedVoltage, double noLoadRpm, double noLoadCurrent, double stallCurrent,
@@ -922,7 +948,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            _iPrev = _vPrev = _wPrev = _wDotPrev = 0.0;
+            _iPrev = _vPrev = _wPrev = _wDotPrev = _ironPrev = _ironVoltsPrev = _eddyPrev = 0.0;
             _teeth = 0;
             OutputAngle = 0.0;
             Thermal.Reset(25.0);
@@ -985,24 +1011,29 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _loadUsed = LoadTorque;
             if (!step.IsDc) _shaftOpen = false;   // [rotor-satir] the bodies' next steps begin a new mean
             _shareUsed = LoadShare(LoadTorque, _teeth);
+            _ironOhms = 2 * Math.PI * EddyFrequency * IronInductance;
             if (step.IsDc)
             {
-                _req = 0.0;
-                _veq = 0.0;
+                _req = _ironReq = 0.0;
+                _veq = _ironVeq = 0.0;
                 _alpha = 0.0;
                 _wHist = 0.0;
             }
             else if (step.Trapezoidal)
             {
-                _req = 2.0 * Inductance / step.Dt;
+                _req = 2.0 * AirInductance / step.Dt;
                 _veq = -_req * _iPrev - _vPrev;
+                _ironReq = 2.0 * IronInductance / step.Dt;
+                _ironVeq = -_ironReq * _ironPrev - _ironVoltsPrev;
                 _alpha = 2.0 / step.Dt;
                 _wHist = TotalInertia * (_alpha * _wPrev + _wDotPrev);
             }
             else
             {
-                _req = Inductance / step.Dt;
+                _req = AirInductance / step.Dt;
                 _veq = -_req * _iPrev;
+                _ironReq = IronInductance / step.Dt;
+                _ironVeq = -_ironReq * _ironPrev;
                 _alpha = 1.0 / step.Dt;
                 _wHist = TotalInertia * _alpha * _wPrev;
             }
@@ -1024,8 +1055,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Stamp(StampContext ctx)
         {
-            int ki = BranchBase, kw = BranchBase + 1;
+            int ki = BranchBase, kw = BranchBase + 1, kf = BranchBase + 2;
             bool open = Failure == FailureMode.Open;
+
+            // [sargi-kayip] the iron's field changes by what the eddy currents, in parallel with it, leave to it: Re (i - f) = Lf df/dt
+            ctx.AddMatrix(kf, kf, _ironOhms > 0 ? -(_ironOhms + _ironReq) : -1.0);
+            ctx.AddMatrix(kf, ki, _ironOhms > 0 ? _ironOhms : 1.0);
+            ctx.AddRhs(kf, _ironVeq);
 
             ctx.AddBranchCurrent(A, B, ki);
             if (open)
@@ -1034,12 +1070,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                // V(A) - V(B) - (R + Req) i / s - Ke w = Veq / s, s the share of the time a feeding bridge conducts
+                // V(A) - V(B) - ((R + Req) i + Re (i - f)) / s - Ke w = Veq / s, s the share of the time a feeding bridge conducts
                 double s = Conducting();
                 _share = s;
                 ctx.AddRowNode(ki, A, 1.0);
                 ctx.AddRowNode(ki, B, -1.0);
-                ctx.AddMatrix(ki, ki, -(HotResistance + _req) / s);
+                ctx.AddMatrix(ki, ki, -(HotResistance + _req + _ironOhms) / s);
+                ctx.AddMatrix(ki, kf, _ironOhms / s);
                 ctx.AddMatrix(ki, kw, -K);
                 ctx.AddRhs(ki, _veq / s);
             }
@@ -1072,7 +1109,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [rotor-satir] what the shaft would have gained unloaded: the rotor's own gain and what the load took from it
             if (!ctx.IsDc && !Jammed && TotalInertia > 0) _freeGain += (w - _wPrev) / GearRatio + _loadUsed * _shareUsed * ctx.Dt / (TotalInertia * GearRatio * GearRatio);
             _iPrev = i;
-            _vPrev = ctx.IsDc ? 0.0 : vL;
+            _ironPrev = _ironOhms > 0 ? ctx.Unknown(BranchBase + 2) : i;
+            double eddy = ctx.IsDc ? 0.0 : i - _ironPrev;
+            IronLoss = _ironOhms * (_eddyPrev * _eddyPrev + _eddyPrev * eddy + eddy * eddy) / 3 / share;   // over the step: it dies away in microseconds
+            _eddyPrev = eddy;
+            _ironVoltsPrev = _ironOhms * eddy;
+            _vPrev = ctx.IsDc ? 0.0 : vL - _ironVoltsPrev;
             double turned = 0.5 * (w + _wPrev);
             _wPrev = w;
             _wDotPrev = ctx.IsDc || _stands ? 0.0 : wDot;   // [motor-durma] at rest: the stop's own deceleration is over
@@ -1084,7 +1126,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             FrictionLoss = Math.Abs(_dry * turned) + ViscousFriction * w * w;
             GearLoss = _loadUsed * w / GearRatio * (_shareUsed - 1);
             _teeth = Slide(_teeth, w * ctx.Dt);
-            AdvanceThermal(CopperLoss, FrictionLoss + GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
+            AdvanceThermal(CopperLoss, FrictionLoss + GearLoss + IronLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
             {
                 Fail(FailureMode.Open, EventCodes.MotorWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, motor zorlanıyor/kilitli olabilir)",
@@ -1724,12 +1766,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => _fed.Share >= 1.0 && ctx.V(Supply, Ground) >= WholeVolts;
 
+        /// <summary>
+        /// [servo-akim] How long (s) its load takes to follow its supply. Inside one step it is a resistance; its motor comes
+        /// to the current its work asks for as its rotor comes to its new speed. Set anew at every step from the voltage
+        /// before, it was a load that grew by a factor per step however short the step: behind a coil or a motor's winding
+        /// its supply was thrown to 40 V and the solver stopped.
+        /// </summary>
+        private const double Follows = 1e-3;
+
+        private void Follow(double conductance, double seconds) => _conductance += (conductance - _conductance) * (1 - Math.Exp(-seconds / Follows));
+
         public override void BeginStep(StepInfo step)
         {
             _fed.BeginStep();
             if (!MechanicallyDriven || _owed > 0.0 && _drivenAt == 0.0) return;   // owing, it goes on drawing what it owes for
             // a motor's current goes with its voltage: on a weak supply the two meet where the winding's resistance puts them
-            _conductance = DrivenCurrent > IdleCurrent && _drivenAt > 1.0 ? DrivenCurrent / _drivenAt : Math.Max(IdleCurrent, DrivenCurrent) / Math.Max(_voltage, WholeVolts);
+            if (DrivenCurrent > IdleCurrent && _drivenAt > 1.0) _conductance = DrivenCurrent / _drivenAt;
+            else Follow(Math.Max(IdleCurrent, DrivenCurrent) / Math.Max(_voltage, WholeVolts), step.IsDc ? 0 : step.Dt);
         }
 
         /// <summary>
@@ -1818,7 +1871,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             // The load changes gradually; no discontinuity is flagged so the step size can stay large.
-            _conductance = current / Math.Max(vs, WholeVolts);
+            Follow(current / Math.Max(vs, WholeVolts), ctx.Dt);
         }
 
         protected internal override bool ReportsHeat => false;

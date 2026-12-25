@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using Xunit;
@@ -77,17 +78,24 @@ namespace RobotTwin.CoreSim.Tests
             // Held at 1 A the unloaded rotor is a spring of N·K·I = 50 × 0.166 × 1 = 8.3 N·m/rad on 5.4e-6 kg·m²: it rings at
             // √(k/J)/2π ≈ 197 Hz. Full steps at that rate kick it in time with its swing and it loses steps, as a bare NEMA 17
             // does between 100 and 300 full steps a second; 1/16 steps at the same speed move it by 1/16 of the swing and it
-            // follows. Both far from the resonance follow.
-            var full = Build(200);
-            Run(full, 1.0);
+            // follows. Both far from the resonance follow. How many are lost at one rate is chaos: a step a second more or less, or a finer
+            // step of the solver, makes it 1 or 80, so what is judged is the loss over the rates about the resonance.
+            var lost = new double[9];
+            Parallel.For(0, lost.Length, i =>
+            {
+                double rate = 192 + 2 * i;
+                var full = Build(rate);
+                Run(full, 1.0);
+                lost[i] = rate - full.Motor.FullSteps;
+            });
             var micro = Build(3200, sixteenth: true);
             Run(micro, 1.0);
             var slow = Build(150);
             Run(slow, 1.0);
             var fast = Build(300);
             Run(fast, 1.0);
-            _out.WriteLine($"1 s: tam adım 200/s mil {full.Motor.FullSteps:0.00}, 1/16 3200/s mil {micro.Motor.FullSteps:0.00}, tam adım 150/s {slow.Motor.FullSteps:0.00}, 300/s {fast.Motor.FullSteps:0.00}");
-            Assert.True(full.Motor.FullSteps < 195, "full steps at its resonance lose steps");
+            _out.WriteLine($"1 s: tam adım 192–208/s kayıp {string.Join(" ", lost.Select(l => l.ToString("0.0")))}, 1/16 3200/s mil {micro.Motor.FullSteps:0.00}, tam adım 150/s {slow.Motor.FullSteps:0.00}, 300/s {fast.Motor.FullSteps:0.00}");
+            Assert.True(lost.Sum() > 60, "full steps at its resonance lose steps");
             Assert.InRange(micro.Motor.FullSteps, 198, 201.5);
             Assert.InRange(slow.Motor.FullSteps, 148.5, 151.5);
             Assert.InRange(fast.Motor.FullSteps, 298.5, 301.5);

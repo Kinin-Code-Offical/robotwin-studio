@@ -1076,8 +1076,9 @@ namespace RobotTwin.CoreSim.Analog
         /// the last one and the same way, no longer than a junction's, is such a walk; it is taken four times as long. (A transistor's
         /// square law has walks too, of volts, and lengthened they never end.)
         /// </summary>
-        private double Share(Part p, double[] solved, int iteration, bool never)
+        private double Share(Part p, double[] solved, int iteration, bool never, bool isDc)
         {
+            if (isDc) return iteration < DampFrom ? 1.0 : iteration < 34 ? 0.5 : 0.2;   // no step is shorter there, and no walk ends in one
             var u = p.Unknowns;
             double along = 0.0, last = 0.0, longest = 0.0, all = 0.0, turned = 0.0;
             for (int i = 0; i < p.NodeCount; i++)
@@ -1186,7 +1187,14 @@ namespace RobotTwin.CoreSim.Analog
                         solved = mna.Solve(scratch, out singular);
                     }
 
-                    if (!solved) throw new AnalogSimulationException(DescribeSingular(p, singular));
+                    if (!solved)
+                    {
+                        // [uzak-tahmin] a guess far off (a Zener diode in a long step, its current past any conductance beside it), not the
+                        // circuit: it had an answer where the step began. A shorter step stays near that one.
+                        if (!stamp.IsDc && iterations > 1 && !(p.HoldAll && stamp.Dt <= Options.MinStep * 1.0001)) return false;
+                        throw new AnalogSimulationException(DescribeSingular(p, singular));
+                    }
+
                     if (!_floatingReported && !p.FloatingReported)
                     {
                         // [split] said once per part, so parts solved side by side decide it alone (deterministic)
@@ -1223,7 +1231,7 @@ namespace RobotTwin.CoreSim.Analog
                 // [newton-sonum] An iteration that has gone on this long goes back and forth between two guesses (a MOSFET
                 // conducting backwards beside its body diode: -3.2 V, 620 V, -3.2 V, ...): shorter steps end it. What is
                 // accepted is judged by the whole step, so the answer is the same.
-                double part = converged || iterations < DampFrom - 1 ? 1.0 : Share(p, scratch, iterations, stamp.LimitingApplied || stamp.IsDc);
+                double part = converged || iterations < DampFrom - 1 ? 1.0 : Share(p, scratch, iterations, stamp.LimitingApplied, stamp.IsDc);
                 if (part == 1.0) for (int i = 0; i < size; i++) _xNew[u[i]] = scratch[i];
                 else for (int i = 0; i < size; i++) _xNew[u[i]] += part * (scratch[i] - _xNew[u[i]]);
                 if (!nonlinear) return true;

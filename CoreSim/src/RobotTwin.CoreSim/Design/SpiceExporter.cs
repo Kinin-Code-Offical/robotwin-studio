@@ -208,7 +208,7 @@ namespace RobotTwin.CoreSim.Design
                     {
                         // V source behind its series resistance: + → R → V → -.
                         string top = Node(source.Plus);
-                        if (source.SeriesResistance > 0)
+                        if (source.SeriesResistance > 0 && !(source is Ammeter))   // SPICE's own ammeter is a source of 0 V
                         {
                             string inner = Internal(device, "rs");
                             Line(Element('R', device, "RS"), top, inner, F(source.SeriesResistance));

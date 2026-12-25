@@ -1289,7 +1289,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var mt in _motorThermal)
             {
                 var (copper, friction, gear) = _booksKept ? _circuitBooks.MotorLoss(mt.Motor)
-                    : (mt.Motor.CopperLoss * dt, mt.Motor.FrictionLoss * dt, mt.Motor.GearLoss * dt);
+                    : (mt.Motor.CopperLoss * dt, (mt.Motor.FrictionLoss + mt.Motor.IronLoss) * dt, mt.Motor.GearLoss * dt);
                 mt.CopperJ += copper;
                 mt.FrictionJ += friction;
                 mt.GearJ += gear;

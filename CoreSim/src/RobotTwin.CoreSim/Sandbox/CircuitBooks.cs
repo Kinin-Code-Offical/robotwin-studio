@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         break;
                     case DcMotor m:
                         Copper += m.CopperLoss * dt;
-                        Friction += m.FrictionLoss * dt;
+                        Friction += (m.FrictionLoss + m.IronLoss) * dt;   // [sargi-kayip] both are the housing's heat
                         Gear += m.GearLoss * dt;
                         break;
                     case VoltageSource v:
