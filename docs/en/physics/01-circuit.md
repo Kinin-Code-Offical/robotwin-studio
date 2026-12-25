@@ -41,7 +41,7 @@ Capacitors and inductors are replaced in every step by an equivalent conductance
 i_{n+1} = \frac{2C}{h}\left(v_{n+1} - v_n\right) - i_n
 ```
 
-After an abrupt change (a switch, a PWM edge, a device failing) a few backward-Euler steps follow so the trapezoidal rule cannot ring: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$. Where the rule still leaves a node zigzagging about its answer (a drain behind a MOSFET's few milliohms), one more backward-Euler step ends it.
+After an abrupt change (a switch, a PWM edge, a device failing) two backward-Euler steps of 0.1 µs follow so the trapezoidal rule cannot ring: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$. Their curvature sets the length of the third, up to a sixth of the pace the circuit was going at, and from there on every step is held to the tolerance: what follows an edge is resolved, and an edge nothing follows (a logic level into an input's few picofarads) costs a handful of steps. Behind one pole of a microsecond or longer every solved point of a pulse train is within 0.45 % of the closed form, and none passes the level it goes to by more than 0.2 %. Where the rule still leaves a node zigzagging about its answer (a drain behind a MOSFET's few milliohms), one more backward-Euler step ends it.
 
 The step size follows the local truncation error, estimated for the trapezoidal rule from the third derivative of the voltages:
 
@@ -55,7 +55,7 @@ Each unknown is held to its own error. What a device integrates over the step (a
 | --- | --- | --- |
 | Quiet circuit | Trapezoidal | up to 1 ms; at rest up to 10 ms, and the step in which something wakes it is taken again in short ones |
 | Fast change, PWM edge | Trapezoidal, shrinking step | microseconds |
-| After a switch / failure | Backward Euler (a few steps) | smallest step |
+| After a switch / failure | Backward Euler (two steps, a third where something fast is still dying away) | 0.1 µs, then what those two allow |
 
 ### Independent parts
 

@@ -449,6 +449,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _lastCurrent;
         private bool _parting;            // opened carrying a current: its gap is watched for breakdown as it opens
         private double _vPrev, _gc;       // the gap's capacitance's last voltage and conductance this step
+        private bool _told;               // [kenar-adim] the spark that burns now was told: its going out is too
         private bool _ran;                // [acik-kontak] a step of the run has been taken: contacts open before the first have always been open
 
         public Switch(string id, int a, int b, bool closed = false) : base(id)
@@ -515,7 +516,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     {
                         _arc ??= new ArcColumn(ContactMaterial);
                         _arc.Gap = 0;
-                        if (Math.Abs(_lastCurrent) >= ContactMaterial.ArcMinCurrent) _arc.Strike(_lastCurrent);
+                        if (Math.Abs(_lastCurrent) >= ContactMaterial.ArcMinCurrent)
+                        {
+                            _arc.Strike(_lastCurrent);
+                            _told = true;
+                        }
                     }
                 }
             }
@@ -566,7 +571,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 {
                     Current = 0;
                     ctx.RequestDiscontinuity();
-                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcOut,
+                    if (_told) ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcOut,
                         Invariant($"kontaklar arasındaki ark söndü ({_travelled * 1000:F2} mm)"), Invariant($"the arc across the contacts went out ({_travelled * 1000:F2} mm)")));
                 }
 
@@ -585,13 +590,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _travelled = Math.Min(Travel, _travelled + OpeningSpeed * ctx.Dt);
                 // an inductive spike past the gap's breakdown: a spark crosses and burns while the circuit keeps it
                 if (_travelled >= Travel && !(_arc?.Burning ?? false) && Math.Abs(Voltage) < 0.5 * BreakdownVoltage) _parting = false;
-                if (ContactMaterial != null && !IsFailed && !(_arc?.Burning ?? false) && Math.Abs(Voltage) >= BreakdownVoltage)
+                // [kenar-adim] (no arc stands on less than its own falls: a gap a few atoms wide has nothing to burn at 5 V)
+                if (ContactMaterial != null && !IsFailed && !(_arc?.Burning ?? false) && Math.Abs(Voltage) >= Math.Max(BreakdownVoltage, ContactMaterial.ArcVoltage))
                 {
                     _arc ??= new ArcColumn(ContactMaterial);
                     _arc.Gap = _travelled;
                     _arc.Strike(Voltage);
                     ctx.RequestDiscontinuity();
-                    ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.GapBreakdown,
+                    // told from a micrometre on: nearer than that the rough faces have not parted everywhere, and a supply of
+                    // some tens of volts crosses for a moment at every opening
+                    _told = _travelled >= 1e-6;
+                    if (_told) ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.GapBreakdown,
                         Invariant($"{_travelled * 1e6:F0} µm'lik aralık {Math.Abs(Voltage):F0} V'ta delindi, kıvılcım"), Invariant($"the {_travelled * 1e6:F0} µm gap broke down at {Math.Abs(Voltage):F0} V: a spark")));
                 }
             }

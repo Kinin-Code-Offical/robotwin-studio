@@ -41,7 +41,7 @@ Kondansatör ve endüktans, her adımda eşdeğer bir iletkenlik ve akım kayna�
 i_{n+1} = \frac{2C}{h}\left(v_{n+1} - v_n\right) - i_n
 ```
 
-Ani değişimlerden sonra (anahtar, PWM kenarı, eleman arızası) salınım yapmasın diye birkaç adım geri Euler kullanılır: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$. Kural yine de bir düğümü cevabının çevresinde zikzak çizer bırakırsa (bir MOSFET'in birkaç miliohm'unun arkasındaki savak gibi) bir geri Euler adımı daha bunu bitirir.
+Ani değişimlerden sonra (anahtar, PWM kenarı, eleman arızası) salınım yapmasın diye 0,1 µs'lik iki adım geri Euler ile atılır: $`i_{n+1} = \tfrac{C}{h}(v_{n+1} - v_n)`$. Üçüncü adımın boyunu bu ikisinin eğriliği belirler (en çok, devrenin önceki adımının altıda biri) ve oradan sonra her adım toleransa tutulur: kenarın ardından gelen çözülür, ardından bir şey gelmeyen kenar (bir girişin birkaç pikofaradına giden lojik seviye) birkaç adıma geçilir. Zaman sabiti bir mikrosaniye ve üstü olan tek kutbun arkasında darbe dizisinin çözülen her noktası kapalı formdan en çok %0,45 sapar, hiçbiri gittiği seviyeyi %0,2'den fazla aşmaz. Kural yine de bir düğümü cevabının çevresinde zikzak çizer bırakırsa (bir MOSFET'in birkaç miliohm'unun arkasındaki savak gibi) bir geri Euler adımı daha bunu bitirir.
 
 Adım boyu yerel kesme hatasına göre ayarlanır. Trapez kuralında hata, gerilimin üçüncü türevinden kestirilir:
 
@@ -55,7 +55,7 @@ Her bilinmeyen kendi hatasına göre tutulur. Cihazların adım boyunca integre 
 | --- | --- | --- |
 | Sakin devre | Trapez | 1 ms'ye kadar; dinlenirken en çok 10 ms, onu uyandıran adım kısa adımlarla yeniden atılır |
 | Hızlı değişim, PWM kenarı | Trapez, küçülen adım | µs mertebesi |
-| Anahtar / arıza sonrası | Geri Euler (birkaç adım) | en küçük adım |
+| Anahtar / arıza sonrası | Geri Euler (iki adım, hızlı bir şey hâlâ sönüyorsa üçüncüsü de) | 0,1 µs, sonra bu ikisinin izin verdiği kadar |
 
 ### Bağımsız parçalar
 

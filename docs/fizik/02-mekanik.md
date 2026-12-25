@@ -279,7 +279,7 @@ Sınırlar:
 Tek ark modeli erimiş telin kopan uçlarına, sigortanın teline ve açılan kontaklara hizmet eder. Elektrot düşümleriyle (gümüş 12 V, bakır 13 V) artı sütunun milimetre başına 1,5 V'uyla yanar, en küçük akımının (0,4 A) altında söner; düşümlerin ısısı elektrotları eritir. Anahtarın ve rölenin gümüş kontakları 0,5 m/s ile 0,4 mm açılır:
 
 - **Erimiş köprü:** en küçük ark akımı kadar akım taşırken ayrılırlarsa hemen ark çekerler.
-- **Endüktif sıçrama:** daha küçük bir akım kesilince bobinin sıçraması aralığın 10 pF'ını hava delinene kadar doldurur. Delinme Paschen yasasıyla (A = 11,25 /(Pa·m), B = 273,75 V/(Pa·m), γ = 0,01) ya da mikro aralıkta 75 V/µm alan emisyonuyla, hangisi küçükse. Kıvılcım atlar (`gap_breakdown`).
+- **Endüktif sıçrama:** daha küçük bir akım kesilince bobinin sıçraması aralığın 10 pF'ını hava delinene kadar doldurur. Delinme Paschen yasasıyla (A = 11,25 /(Pa·m), B = 273,75 V/(Pa·m), γ = 0,01) ya da mikro aralıkta 75 V/µm alan emisyonuyla, hangisi küçükse, ama arkın kendi düşümünün (gümüşte 12 V) altında olmaz: daha azıyla yanan bir şey yoktur. Kıvılcım atlar (`gap_breakdown`).
 - **Baştan açık:** koşu başlamadan açık olan kontaklar tam yolları kadar ayrıktır (0,4 mm, birkaç kilovolt); yalnız koşu içinde ayrılan kontaklar sıfırdan açılır.
 - **Süren ark:** devrenin yanık tuttuğu ark (0,4 mm'de 48 V DC) kontakları düşümlerinin erittiği hacim kadar aşındırır, sonunda kontak etmezler (`contacts_worn`). Serbest geçiş diyotu sıçramayı, dolayısıyla kıvılcımı önler.
 

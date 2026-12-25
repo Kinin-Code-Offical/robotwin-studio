@@ -58,6 +58,7 @@ namespace RobotTwin.CoreSim.Analog
             internal double HNext, HPrev, HPrev2;
             internal double WorstLte;   // [d6-8] the last error estimate at its worst unknown (V; A or its own unit on a branch)
             internal int WorstAt = -1;  // [adimi-tutan] and which unknown that was
+            internal bool WorstCubic;   // [kenar-adim] its estimate was the third difference's: the error goes with the step's cube
 
             // [durum-hata] The unknowns a step's error is watched on (AnalogSimulator.States.cs): positions in Unknowns (every
             // node, and the branches something integrates) and each one's kind; null until learned (every node, as before).
@@ -72,10 +73,9 @@ namespace RobotTwin.CoreSim.Analog
             internal readonly StepReads StepReads = new StepReads();
 
             /// <summary>
-            /// [perf] The step the part was going at before its last discontinuity: a restart begins at a hundredth of it
-            /// (never below <see cref="AnalogOptions.RestartStep"/>). A fixed 0.1 µs restart made every edge of a circuit that
-            /// otherwise strides along climb back over a dozen steps: the ESP32 quadcopter's circuit took 20 500 steps per
-            /// simulated second, 14 200 now.
+            /// [perf] The step the part was going at before its last discontinuity: after two short steps it is taken up again from a
+            /// sixth of it where nothing is seen to bend (<see cref="Stride"/>). Climbing back from 0.1 µs by growth alone took a
+            /// dozen steps at every edge.
             /// </summary>
             internal double HCruise;
 
@@ -90,7 +90,10 @@ namespace RobotTwin.CoreSim.Analog
             internal bool Quiet;
             internal int QuietSteps;
 
-            internal double RestartStep(AnalogOptions o) => Math.Min(Math.Max(o.RestartStep, HCruise * 0.01), o.MaxStep);
+            internal double RestartStep(AnalogOptions o) => Math.Min(o.RestartStep, o.MaxStep);
+
+            /// <summary>[kenar-adim] The longest the first judged step after a restart may be (AnalogSimulator.Foreseen): a sixth of the pace before it.</summary>
+            internal double Stride(AnalogOptions o) => Math.Min(Math.Max(16 * o.RestartStep, HCruise * 0.16), o.MaxStep);
 
             /// <summary>Something changed abruptly: the next step restarts small with backward Euler.</summary>
             internal void Restart(AnalogOptions o)

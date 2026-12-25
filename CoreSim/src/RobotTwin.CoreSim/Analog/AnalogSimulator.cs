@@ -51,7 +51,7 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>[uyanma] Times the tolerance a part at rest has to change by to have been woken, rather than to drift.</summary>
         internal const double Wakes = 100;
 
-        /// <summary>Step used right after a discontinuity (switch, edge, device failure).</summary>
+        /// <summary>The two steps taken right after a discontinuity (switch, edge, device failure); the next is as long as they allow.</summary>
         public double RestartStep { get; set; } = 1e-7;
 
         public IntegrationMethod Method { get; set; } = IntegrationMethod.Trapezoidal;
@@ -469,7 +469,7 @@ namespace RobotTwin.CoreSim.Analog
                     // h·ratio^(-1/(order+1)), so steps settle where the error is just inside
                     // tolerance instead of oscillating between doubling and rejection.
                     double ratio = EstimateErrorRatio(p, h, trapezoidal);
-                    double exponent = trapezoidal && p.StepsSinceDiscontinuity >= 3 ? 1.0 / 3.0 : 0.5;
+                    double exponent = p.WorstCubic ? 1.0 / 3.0 : 0.5;
                     double factor = ratio > 1e-12 ? 0.9 * Math.Pow(ratio, -exponent) : 4.0;
                     if (ratio > 1.0 && h > Options.MinStep * 4.0)
                     {
@@ -592,6 +592,20 @@ namespace RobotTwin.CoreSim.Analog
                     // Never below the floor: a step accepted at the minimum because the error could not be met there would
                     // otherwise halve on every step, down to 1e-21 s where the companion models are all round-off.
                     p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep);
+                    if (p.StepsSinceDiscontinuity == 1 && !p.Zigzag && !damped)
+                    {
+                        // [kenar-adim] A second short step: the first two go unjudged, and a restart at a hundredth of the pace
+                        // before it (14 µs, then four times that) went past whatever followed the edge. A coil's current chopped
+                        // at 1 kHz was 2 % off, a 50 Ω and 10 nF rise of 1.1 µs read 7.6 µs, and the trapezoidal rule's first
+                        // step from there swung its output 5 % past its level.
+                        p.ForceBackwardEuler = true;
+                        p.HNext = Math.Min(p.RestartStep(Options), p.HNext);
+                    }
+                    else if (p.StepsSinceDiscontinuity == 2 && Options.ErrorControl)
+                    {
+                        p.HNext = Math.Max(Options.MinStep, Math.Min(p.Stride(Options), Foreseen(p, out bool dying)));
+                        p.ForceBackwardEuler = dying;
+                    }
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
                     // call goes on at the step that was planned, not at four times the cut one
                     if (cut && !hitsBreakpoint && growth >= 4.0 - 1e-9) p.HNext = Math.Max(p.HNext, planned);
@@ -601,6 +615,49 @@ namespace RobotTwin.CoreSim.Analog
 
             p.Time = tEnd;
         }
+
+        /// <summary>
+        /// [kenar-adim] The step the curvature of the two short steps after a discontinuity allows: what is integrated goes on
+        /// from where it was, so three points of it stand there. What is far quicker than those steps (an input's few
+        /// picofarads) is all but there already and dies in one step of the backward Euler rule, however long
+        /// (<paramref name="dying"/>); the trapezoidal rule would swing it about its answer.
+        /// </summary>
+        private double Foreseen(Part p, out bool dying)
+        {
+            dying = false;
+            if (!Options.ErrorOnStates || p.Checked is not { } check || p.HPrev2 <= 0) return double.PositiveInfinity;
+            double h2 = p.HPrev, h1 = p.HPrev2, euler = double.PositiveInfinity, most = double.PositiveInfinity;
+            var u = p.Unknowns;
+            for (int c = 0; c < check.Length; c++)
+            {
+                byte kind = p.Kinds![c];
+                if (kind != Integrated && kind != Branch) continue;
+                int i = u[check[c]];
+                double was = (_xPrev[i] - _xPrev2[i]) / h1, now = (_x[i] - _xPrev[i]) / h2;   // its slopes
+                if (Math.Abs(now - was) * h2 <= (kind == Branch ? Options.CurrentTol : Options.VoltageTol) + 1e-9 * Math.Abs(_x[i])) continue;   // what the iteration leaves
+                double allowed = Options.ErrorRelTol * Math.Abs(_x[i]) + (kind == Branch ? Options.ErrorAbsTolBranch : Options.ErrorAbsTol);
+                double half = Math.Abs(now - was) / (h1 + h2);   // x″/2
+                if (Math.Abs(now) < 0.5 * Math.Abs(was))
+                {
+                    dying = true;
+                    double rate = now == 0 ? double.PositiveInfinity : (Math.Abs(was / now) - 1) / h2, s = rate * p.Stride(Options);
+                    // what it has left to go is x′/rate: within the tolerance of its swing as it stands (who reads the waveform
+                    // draws a line to the next point), and what that step leaves of it too little for the trapezoidal rule to swing
+                    double left = Math.Abs(now) / rate;
+                    if (now == 0 || left <= allowed + Options.ErrorRelTol * Math.Abs(was) * h1 && left / (1 + s) <= 0.1 * allowed) continue;
+                }
+
+                // the trapezoidal rule's own order from there: h³·x‴/12, and what dies away has x‴ = x″²/x′
+                double second = Math.Sqrt(allowed / half), third = Math.Pow(3 * allowed * Math.Abs(now) / (half * half), 1.0 / 3.0);
+                euler = Math.Min(euler, second);
+                most = Math.Min(most, Math.Max(second, third));
+            }
+
+            return 0.9 * (dying ? euler : most);
+        }
+
+        /// <summary>How much of a step's change the backward Euler rule is off by where a slope dies away in it at <paramref name="s"/> per step: (1 − (1 + s)·e⁻ˢ)/s.</summary>
+        private static double EulerShare(double s) => s < 1e-3 ? s / 2 : (1 - (1 + s) * Math.Exp(-s)) / s;
 
         private bool Woke(Part p)
         {
@@ -1191,6 +1248,10 @@ namespace RobotTwin.CoreSim.Analog
             double relTol = Options.ErrorRelTol, absTol = Options.ErrorAbsTol, absBranch = Options.ErrorAbsTolBranch;
             double h1 = p.HPrev, h2 = p.HPrev2;
             bool third = trapezoidal && h2 > 0.0 && p.StepsSinceDiscontinuity >= 3;
+            // [kenar-adim] two steps after a discontinuity the oldest point is the one before it: what is integrated went on
+            // from there, and has its third difference already
+            bool early = trapezoidal && h2 > 0.0 && p.StepsSinceDiscontinuity == 2;
+            p.WorstCubic = third;
             var u = p.Unknowns;
             // [durum-hata] every node, each held by its kind once that is known, and the branches something integrates
             var check = Options.ErrorOnStates ? p.Checked : null;
@@ -1205,8 +1266,24 @@ namespace RobotTwin.CoreSim.Analog
                 double d1a = (xn - x0) / h, d1b = (x0 - x1) / h1;
                 double d2a = (d1a - d1b) / (h + h1);
                 double lte;
-                bool swings = false;
-                if (third)
+                bool swings = false, cubic = third;
+                if (early && kinds != null && (kinds[c] == Integrated || kinds[c] == Branch))
+                {
+                    double d1c = (x1 - _xPrev2[i]) / h2;
+                    double d3 = (d2a - (d1b - d1c) / (h1 + h2)) / (h + h1 + h2);
+                    double second = h * h * Math.Abs(d2a);
+                    lte = 0.5 * h * h * h * Math.Abs(d3);
+                    cubic = lte < second;
+                    if (!cubic) lte = second;
+                }
+                else if (!trapezoidal && p.StepsSinceDiscontinuity == 2)
+                {
+                    lte = h * h * Math.Abs(d2a);
+                    double before = (x1 - _xPrev2[i]) / h2;   // [kenar-adim] what dies in this step is as far off as its rate says
+                    if (Math.Abs(d1b) < 0.5 * Math.Abs(before))
+                        lte = Math.Min(lte, d1b == 0 ? 0 : EulerShare((Math.Abs(before / d1b) - 1) * h / h1) * Math.Abs(xn - x0));
+                }
+                else if (third)
                 {
                     double d1c = (x1 - _xPrev2[i]) / h2;
                     double d2b = (d1b - d1c) / (h1 + h2);
@@ -1216,6 +1293,8 @@ namespace RobotTwin.CoreSim.Analog
                     double s1 = xn - x0, s2 = x0 - x1, s3 = x1 - _xPrev2[i];
                     swings = s1 * s2 < 0 && s2 * s3 < 0 && Math.Abs(s1 + s2) < 0.5 * Math.Abs(s2) && Math.Abs(s3 + s2) < 0.5 * Math.Abs(s2);
                     if (d3 * d1b < 0 && !swings) lte *= Ringing;
+                    // [kenar-adim] the oldest slope is still the edge's: gone since, it is no bend of the waveform now
+                    if (p.StepsSinceDiscontinuity == 3) lte = Math.Min(lte, h * h * Math.Abs(d2a));
                 }
                 else
                 {
@@ -1230,6 +1309,7 @@ namespace RobotTwin.CoreSim.Analog
                     worst = ratio;
                     p.WorstLte = lte;
                     p.WorstAt = i;
+                    p.WorstCubic = cubic;
                     zigzag = swings;
                 }
             }

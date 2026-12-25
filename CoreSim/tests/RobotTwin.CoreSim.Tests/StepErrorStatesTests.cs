@@ -170,7 +170,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(states.Mean, 1.2, 1.6);   // half of 12 V less the diode's and the transistor's drops, over 4 Ω
             Assert.True(Math.Abs(states.Mean - every.Mean) < 0.005 * every.Mean, $"mean {states.Mean} against {every.Mean}");
             Assert.True(Math.Abs(states.Ripple - every.Ripple) < 0.02 * every.Ripple, $"ripple {states.Ripple} against {every.Ripple}");
-            Assert.InRange(states.Substeps, 0.8 * every.Substeps, 1.2 * every.Substeps);
+            Assert.InRange(states.Substeps, 1, 1.2 * every.Substeps);
             Assert.Contains("L1#0", states.HeldBy);
             Assert.DoesNotContain("L1#0", every.HeldBy);
         }

@@ -279,7 +279,7 @@ Limits:
 One arc model serves a melted wire's parted ends, a fuse's element and opening contacts. It burns at its electrodes' falls (silver 12 V, copper 13 V) plus 1.5 V a millimetre of column, goes out below its least current (0.4 A), and its falls' heat melts the electrodes. A switch's or a relay's silver contacts part at 0.5 m/s over 0.4 mm:
 
 - **Molten bridge:** parting with at least the least arc current, they draw an arc at once.
-- **Inductive spike:** cutting a smaller current, a coil's spike charges the gap's 10 pF until the air breaks down. That is Paschen's law (A = 11.25 /(Pa·m), B = 273.75 V/(Pa·m), γ = 0.01), or field emission at 75 V/µm in a micro-gap, whichever is less. A spark crosses (`gap_breakdown`).
+- **Inductive spike:** cutting a smaller current, a coil's spike charges the gap's 10 pF until the air breaks down. That is Paschen's law (A = 11.25 /(Pa·m), B = 273.75 V/(Pa·m), γ = 0.01), or field emission at 75 V/µm in a micro-gap, whichever is less, and never under the arc's own falls (12 V on silver): nothing burns on less. A spark crosses (`gap_breakdown`).
 - **Open from the start:** contacts that were open before the run began stand their whole travel apart (0.4 mm, some kilovolts); only contacts that part in the run open from nothing.
 - **Lasting arc:** an arc the circuit keeps burning (48 V DC across 0.4 mm) wears the contacts away by the volume its falls melt, until they no longer make contact (`contacts_worn`). A flyback diode keeps the spike, and the spark, away.
 
