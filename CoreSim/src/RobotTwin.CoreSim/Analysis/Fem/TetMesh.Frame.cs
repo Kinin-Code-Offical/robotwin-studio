@@ -213,13 +213,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var rims = Rims(solid);
             var sides = Sides();
             var was = new Dictionary<int, Vec3>();
-            foreach (int n in _unsnapped)
+            var belong = Belong(solid, _unsnapped, rims, sides, h);
+            for (int i = 0; i < belong.Length; i++)
             {
+                int n = _unsnapped[i];
                 var p = Nodes[n];
-                var target = rims.TryGetValue(n, out var rim) && RimAt(solid, p, rim.Out, rim.Side, h) is { } edge ? edge : Onto(solid, n, sides, h);
-                if ((target - p).Length > 1.5 * h || Math.Abs(solid.Distance(target)) > 1e-3 * h) continue;
+                if ((belong[i] - p).Length > 1.5 * h || Math.Abs(solid.Distance(belong[i])) > 1e-3 * h) continue;
                 was[n] = p;
-                Nodes[n] = target;
+                Nodes[n] = belong[i];
             }
 
             var off = new HashSet<int>();
@@ -229,18 +230,26 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 var back = new HashSet<int>();
                 var held = new List<int>();
                 var seen = new HashSet<int>();
+                var poor = new List<int>();
                 foreach (int n in was.Keys)
                     foreach (int e in incident[n])
-                    {
-                        if (!seen.Add(e) || Vol(e) > 0 && ScaledJacobian(e) >= _sound) continue;
-                        var el = Elements[e];
-                        double size = double.MaxValue;   // the cells are finer round a hole: its own size, not the mesh's
-                        for (int k = 0; k < 6; k++) size = Math.Min(size, Math.Max((Nodes[el[Edges[k, 0]]] - Nodes[el[Edges[k, 1]]]).Length, 1e-3 * h));
-                        bool flat = solid.Distance((Nodes[el[0]] + Nodes[el[1]] + Nodes[el[2]] + Nodes[el[3]]) * 0.25) > -0.08 * size;
-                        foreach (int c in el) flat &= boundary.Contains(c) && Math.Abs(solid.Distance(Nodes[c])) < 0.05 * size;
-                        if (flat) off.Add(e);
-                        else held.Add(e);
-                    }
+                        if (seen.Add(e) && !(Vol(e) > 0 && ScaledJacobian(e) >= _sound)) poor.Add(e);
+                var flat = new bool[poor.Count];
+                Each(flat.Length, i =>
+                {
+                    var el = Elements[poor[i]];
+                    foreach (int c in el)
+                        if (!boundary.Contains(c)) return;
+                    double size = double.MaxValue;   // the cells are finer round a hole: its own size, not the mesh's
+                    for (int k = 0; k < 6; k++) size = Math.Min(size, Math.Max((Nodes[el[Edges[k, 0]]] - Nodes[el[Edges[k, 1]]]).Length, 1e-3 * h));
+                    if (!(solid.Distance((Nodes[el[0]] + Nodes[el[1]] + Nodes[el[2]] + Nodes[el[3]]) * 0.25) > -0.08 * size)) return;
+                    foreach (int c in el)
+                        if (!(Math.Abs(solid.Distance(Nodes[c])) < 0.05 * size)) return;
+                    flat[i] = true;
+                });
+                for (int i = 0; i < flat.Length; i++)
+                    if (flat[i]) off.Add(poor[i]);
+                    else held.Add(poor[i]);
 
                 if (held.Count == 0) break;
 
@@ -299,12 +308,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var before = Elements.ConvertAll(el => (int[])el.Clone()).ToArray();
             var gone = new HashSet<int>();
             var stuck = new HashSet<int>(_unsnapped);
-            foreach (int n in _unsnapped)
+            var belong = Belong(solid, _unsnapped, rims, sides, h);
+            var ways = new Vec3[belong.Length];
+            Each(ways.Length, i => ways[i] = solid.Gradient(belong[i], 1e-3 * h));
+            for (int i = 0; i < belong.Length; i++)
             {
+                int n = _unsnapped[i];
                 var p = Nodes[n];
                 bool rim = rims.TryGetValue(n, out var edge);
-                var target = rim && RimAt(solid, p, edge.Out, edge.Side, h) is { } at ? at : Onto(solid, n, sides, h);
-                var way = solid.Gradient(target, 1e-3 * h);
+                Vec3 target = belong[i], way = ways[i];
                 var near = new SortedSet<int>();
                 foreach (int e in incident[n])
                     foreach (int m in Elements[e])

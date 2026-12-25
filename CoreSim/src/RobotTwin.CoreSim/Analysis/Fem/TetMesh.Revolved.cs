@@ -191,6 +191,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             public override Aabb Bounds => new Aabb(new Vec3(0, _t.Lo, 0), new Vec3(_t.Radius, _t.Hi, _w));
 
+            internal override bool SidesHold => _t.Solid.SidesHold;
+
             public override double Distance(Vec3 p) => Math.Max(_t.Section(p.X, p.Y), Math.Max(-p.Z, p.Z - _w));
 
             public override IReadOnlyList<(int Axis, double At, double Area)> Flats => _flats ??= FindFlats();

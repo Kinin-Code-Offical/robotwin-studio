@@ -205,7 +205,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (regions != null && regions.Count > 0) spun.Bisect(solid, regions, 2 * maxCells);
                     if (order == 2) spun.MakeQuadratic(solid);
                     spun.FindSurface();
-                    foreach (var s in spun.Surface) spun.Deepest = Math.Max(spun.Deepest, Math.Abs(solid.Distance((spun.Nodes[s[0]] + spun.Nodes[s[1]] + spun.Nodes[s[2]]) / 3)));
+                    spun.Deepest = Math.Max(spun.Deepest, spun.FarthestFace(solid));
                     return spun;
                 }
 
@@ -294,8 +294,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (!planes) mesh.Smooth(solid);
             if (order == 2) mesh.MakeQuadratic(solid);
             mesh.FindSurface();
-            foreach (int n in mesh._unsnapped) mesh.Deepest = Math.Max(mesh.Deepest, Math.Abs(solid.Distance(mesh.Nodes[n])));
-            foreach (var s in mesh.Surface) mesh.Deepest = Math.Max(mesh.Deepest, Math.Abs(solid.Distance((mesh.Nodes[s[0]] + mesh.Nodes[s[1]] + mesh.Nodes[s[2]]) / 3)));
+            mesh.Deepest = Math.Max(mesh.Deepest, Math.Max(Farthest(solid, mesh._unsnapped.Count, i => mesh.Nodes[mesh._unsnapped[i]]), mesh.FarthestFace(solid)));
             return mesh;
         }
 
@@ -710,23 +709,28 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int pass = 0; pass < SnapPasses && left.Count > 0; pass++)
             {
                 var kept = new List<int>();
-                foreach (int n in left)
+                // where each goes: a node moves in its own turn only, so all are asked before the first does
+                var goes = new Vec3?[left.Count];
+                Each(goes.Length, i =>
                 {
+                    int n = left[i];
                     var p = Nodes[n];
-                    Vec3 target;
                     if (rims.TryGetValue(n, out var rim) && RimAt(solid, p, rim.Out, rim.Side, h) is { } edge)
                     {
-                        target = edge;   // on a flat face's edge: along the face, onto the edge
-                        if ((target - p).Length < 1e-9 * h) continue;
-                    }
-                    else
-                    {
-                        double d = solid.Distance(p);
-                        if (Math.Abs(d) < 1e-9 * h || Math.Abs(d) > 1.2 * h) continue;
-                        target = Onto(solid, n, sides, h);
-                        if ((target - p).Length > 1.5 * h) continue;
+                        if (!((edge - p).Length < 1e-9 * h)) goes[i] = edge;   // on a flat face's edge: along the face, onto the edge
+                        return;
                     }
 
+                    double d = solid.Distance(p);
+                    if (Math.Abs(d) < 1e-9 * h || Math.Abs(d) > 1.2 * h) return;
+                    var on = Onto(solid, n, sides, h);
+                    if (!((on - p).Length > 1.5 * h)) goes[i] = on;
+                });
+                for (int i = 0; i < goes.Length; i++)
+                {
+                    if (!(goes[i] is { } target)) continue;
+                    int n = left[i];
+                    var p = Nodes[n];
                     bool ok = false;
                     foreach (double f in SnapSteps)
                     {
@@ -776,7 +780,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             _unsnapped = left;
-            UnsnappedNodes = left.FindAll(n => Math.Abs(solid.Distance(Nodes[n])) > 0.02 * h).Count;
+            var far = new bool[left.Count];
+            Each(far.Length, i => far[i] = Math.Abs(solid.Distance(Nodes[left[i]])) > 0.02 * h);
+            UnsnappedNodes = Array.FindAll(far, f => f).Length;
         }
 
         private List<int> _unsnapped = new List<int>();
@@ -843,6 +849,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
             var rims = solid != null ? Rims(solid) : null;
             var mids = new Dictionary<long, int>();
+            var curved = new List<(int Mid, int A, int B)>();
             for (int e = 0; e < Elements.Count; e++)
             {
                 var el = Elements[e];
@@ -854,21 +861,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     long key = EdgeKey(a, b);
                     if (!mids.TryGetValue(key, out int m))
                     {
-                        var mid = (Nodes[a] + Nodes[b]) * 0.5;
-                        if (solid != null && boundaryEdges.Contains(key))
-                        {
-                            double len = (Nodes[a] - Nodes[b]).Length;
-                            // [ag-kenar] along a round face's edge the middle is on the face already: it goes out to the edge with its ends
-                            var t = rims!.TryGetValue(a, out var ra) && rims.TryGetValue(b, out var rb) && ra.Side.Dot(rb.Side) > 0.5 && ra.Out[0].Dot(rb.Out[0]) > 0.9 && Math.Abs((Nodes[a] - Nodes[b]).Dot(ra.Out[0])) < 1e-9 * len
-                                    && RimAt(solid, mid, new List<Vec3> { ra.Out[0] }, (ra.Side + rb.Side).Normalized(), ElementSize) is { } edge && (edge - mid).Length < 0.15 * len
-                                ? edge
-                                : solid.Project(mid, ElementSize);
-                            if ((t - mid).Length < 0.2 * len) mid = t;
-                        }
-
                         m = Nodes.Count;
-                        Nodes.Add(mid);
+                        Nodes.Add((Nodes[a] + Nodes[b]) * 0.5);
                         mids[key] = m;
+                        if (solid != null && boundaryEdges.Contains(key)) curved.Add((m, a, b));
                     }
 
                     q[4 + k] = m;
@@ -876,6 +872,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                 Elements[e] = q;
             }
+
+            var onto = new Vec3[curved.Count];
+            Each(onto.Length, i =>
+            {
+                var (m, a, b) = curved[i];
+                var mid = Nodes[m];
+                double len = (Nodes[a] - Nodes[b]).Length;
+                // [ag-kenar] along a round face's edge the middle is on the face already: it goes out to the edge with its ends
+                var t = rims!.TryGetValue(a, out var ra) && rims.TryGetValue(b, out var rb) && ra.Side.Dot(rb.Side) > 0.5 && ra.Out[0].Dot(rb.Out[0]) > 0.9 && Math.Abs((Nodes[a] - Nodes[b]).Dot(ra.Out[0])) < 1e-9 * len
+                                    && RimAt(solid, mid, new List<Vec3> { ra.Out[0] }, (ra.Side + rb.Side).Normalized(), ElementSize) is { } edge && (edge - mid).Length < 0.15 * len
+                    ? edge
+                    : solid!.Project(mid, ElementSize);
+                onto[i] = (t - mid).Length < 0.2 * len ? t : mid;
+            });
+            for (int i = 0; i < onto.Length; i++) Nodes[curved[i].Mid] = onto[i];
 
             Order = 2;
             if (solid != null) StraightenBadElements();
@@ -931,8 +942,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private double DetJ(int[] q, double[] l)
         {
             // dN/dL_i for every node, then dx/dξ_a = Σ x (dN/dL_{a+1} − dN/dL_1).
-            var j = new double[9];
-            void Add(Vec3 x, double d1, double d2, double d3, double d4)
+            Span<double> j = stackalloc double[9], dl = stackalloc double[4];
+            static void Add(Span<double> j, Vec3 x, double d1, double d2, double d3, double d4)
             {
                 double a = d2 - d1, b = d3 - d1, c = d4 - d1;
                 j[0] += x.X * a; j[1] += x.X * b; j[2] += x.X * c;
@@ -943,16 +954,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int i = 0; i < 4; i++)
             {
                 double d = 4 * l[i] - 1;
-                Add(Nodes[q[i]], i == 0 ? d : 0, i == 1 ? d : 0, i == 2 ? d : 0, i == 3 ? d : 0);
+                Add(j, Nodes[q[i]], i == 0 ? d : 0, i == 1 ? d : 0, i == 2 ? d : 0, i == 3 ? d : 0);
             }
 
             for (int k = 0; k < 6; k++)
             {
                 int a = Edges[k, 0], b = Edges[k, 1];
-                var dl = new double[4];
+                dl.Clear();
                 dl[a] = 4 * l[b];
                 dl[b] = 4 * l[a];
-                Add(Nodes[q[4 + k]], dl[0], dl[1], dl[2], dl[3]);
+                Add(j, Nodes[q[4 + k]], dl[0], dl[1], dl[2], dl[3]);
             }
 
             return j[0] * (j[4] * j[8] - j[5] * j[7]) - j[1] * (j[3] * j[8] - j[5] * j[6]) + j[2] * (j[3] * j[7] - j[4] * j[6]);

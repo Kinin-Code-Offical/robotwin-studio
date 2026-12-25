@@ -33,15 +33,33 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[ince-cidar] The share of the part's volume the mesh's cells took up as they were chosen (1: all of it); what is left out is walls thinner than the grid could be cut to.</summary>
         public double Filled { get; private set; } = 1;
 
-        /// <summary>The cells whose middle lies in the part, and those that keep them from hanging together by an edge alone.</summary>
+        /// <summary>
+        /// The cells whose middle lies in the part, and those that keep them from hanging together by an edge alone. [ag-hiz] A row at a time: a
+        /// middle as far from the surface as the next ones are from it answers for them.
+        /// </summary>
         private static bool[] KeepInside(Solid solid, double[] xs, double[] ys, double[] zs)
         {
             int nx = xs.Length - 1, ny = ys.Length - 1, nz = zs.Length - 1;
             var keep = new bool[nx * ny * nz];
-            for (int k = 0; k < nz; k++)
-            for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++)
-                keep[(k * ny + j) * nx + i] = Inside(solid, new Vec3((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2), xs[i + 1] - xs[i]);
+            double close = solid.SidesHold ? 1e-6 * (xs[nx] - xs[0]) : double.PositiveInfinity;   // (more than a cell's own bound)
+            Each(ny * nz, row =>
+            {
+                int j = row % ny, k = row / ny;
+                double until = double.NegativeInfinity;
+                bool inside = false;
+                for (int i = 0; i < nx; i++)
+                {
+                    double x = (xs[i] + xs[i + 1]) / 2;
+                    if (!(x < until))
+                    {
+                        double d = solid.Distance(new Vec3(x, (ys[j] + ys[j + 1]) / 2, (zs[k] + zs[k + 1]) / 2));
+                        inside = d < -1e-7 * (xs[i + 1] - xs[i]);
+                        until = x + Math.Abs(d) - close;
+                    }
+
+                    keep[row * nx + i] = inside;
+                }
+            });
             Unpinch(solid, keep, xs, ys, zs);
             return keep;
         }
@@ -149,42 +167,52 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 int u = (axis + 1) % 3, v = (axis + 2) % 3, nu = Lines(long_[u], h), nv = Lines(long_[v], h);
                 double tiny = h / 400, unseen = cells * long_[axis] / Lines(long_[axis], h) / over, per = long_[u] / nu * (long_[v] / nv), from = low[axis], to = from + long_[axis];
-                for (int a = 0; a < nu; a++)
-                for (int b = 0; b < nv; b++)
+                var met = new List<(double Thick, double Across)>[nu];   // what each row of lines goes through (across 0: no thin wall)
+                Each(nu, a =>
                 {
-                    double cu = low[u] + (a + 0.5) * long_[u] / nu, cv = low[v] + (b + 0.5) * long_[v] / nv;
-                    Vec3 At(double t) => axis == 0 ? new Vec3(t, cu, cv) : axis == 1 ? new Vec3(cv, t, cu) : new Vec3(cu, cv, t);
-                    double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
-                    while (t0 < to + tiny)
+                    var its = met[a] = new List<(double, double)>();
+                    for (int b = 0; b < nv; b++)
                     {
-                        double t1 = Math.Min(to + 2 * tiny, t0 + Math.Max(tiny, Math.Abs(d0))), d1 = solid.Distance(At(t1));
-                        if (d0 < 0 != d1 < 0)
+                        double cu = low[u] + (a + 0.5) * long_[u] / nu, cv = low[v] + (b + 0.5) * long_[v] / nv;
+                        Vec3 At(double t) => axis == 0 ? new Vec3(t, cu, cv) : axis == 1 ? new Vec3(cv, t, cu) : new Vec3(cu, cv, t);
+                        double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
+                        while (t0 < to + tiny)
                         {
-                            double at = t0 + (t1 - t0) * d0 / (d0 - d1);
-                            if (d1 < 0) enter = at;
-                            else if (!double.IsNaN(enter))
+                            double t1 = Math.Min(to + 2 * tiny, t0 + Math.Max(tiny, Math.Abs(d0))), d1 = solid.Distance(At(t1));
+                            if (d0 < 0 != d1 < 0)
                             {
-                                double thick = at - enter, step = 0.05 * thick;
-                                if (axis == 2) all += per * thick;
-                                if (thick <= unseen && thick > 4 * tiny)
+                                double at = t0 + (t1 - t0) * d0 / (d0 - d1);
+                                if (d1 < 0) enter = at;
+                                else if (!double.IsNaN(enter))
                                 {
-                                    var n = solid.Gradient(At(enter + step), step / 2);
-                                    double across = Math.Abs(axis == 0 ? n.X : axis == 1 ? n.Y : n.Z);
-                                    if (across >= 0.6 && n.Dot(solid.Gradient(At(at - step), step / 2)) < -0.94)
+                                    double thick = at - enter, step = 0.05 * thick;
+                                    double wall = 0;
+                                    if (thick <= unseen && thick > 4 * tiny)
                                     {
-                                        // (a leaning wall is met along each axis it leans to: by the squares, which come to one, it counts once)
-                                        thin += per * thick * across * across;
-                                        area += per * across;
-                                        if (across > 0.9999) flat += per;
+                                        var n = solid.Gradient(At(enter + step), step / 2);
+                                        double across = Math.Abs(axis == 0 ? n.X : axis == 1 ? n.Y : n.Z);
+                                        if (across >= 0.6 && n.Dot(solid.Gradient(At(at - step), step / 2)) < -0.94) wall = across;
                                     }
+
+                                    its.Add((thick, wall));
+                                    enter = double.NaN;
                                 }
-
-                                enter = double.NaN;
                             }
-                        }
 
-                        (t0, d0) = (t1, d1);
+                            (t0, d0) = (t1, d1);
+                        }
                     }
+                });
+
+                foreach (var row in met)
+                foreach (var (thick, across) in row)
+                {
+                    if (axis == 2) all += per * thick;
+                    if (across == 0) continue;
+                    // (a leaning wall is met along each axis it leans to: by the squares, which come to one, it counts once)
+                    thin += per * thick * across * across;
+                    area += per * across;
+                    if (across > 0.9999) flat += per;
                 }
             }
 
@@ -336,10 +364,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         private static List<Wall> MissedWalls(Solid solid, bool[] keep, double[] xs, double[] ys, double[] zs, double climbs, double sight, out double filled)
         {
-            var walls = new List<Wall>();
+            var found = new List<Wall>();
             var axes = new[] { xs, ys, zs };
             int nx = xs.Length - 1, ny = ys.Length - 1;
-            double inside = 0, kept = 0;
+            double material = 0, held = 0;
             for (int axis = 0; axis < 3; axis++)
             {
                 int u = (axis + 1) % 3, v = (axis + 2) % 3;
@@ -347,94 +375,108 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 double least = double.MaxValue;
                 for (int i = 1; i < along.Length; i++) least = Math.Min(least, along[i] - along[i - 1]);
                 double from = along[0], to = along[along.Length - 1], tiny = (to - from) / (along.Length - 1) / sight;
-                for (int a = 0; a + 1 < us.Length; a++)
-                for (int b = 0; b + 1 < vs.Length; b++)
+                var rows = new (List<Wall> Walls, double Inside, double Kept)[us.Length - 1];
+                Each(rows.Length, a =>
                 {
-                    double cu = (us[a] + us[a + 1]) / 2, cv = (vs[b] + vs[b + 1]) / 2, area = (us[a + 1] - us[a]) * (vs[b + 1] - vs[b]);
-                    Vec3 At(double t) => axis == 0 ? new Vec3(t, cu, cv) : axis == 1 ? new Vec3(cv, t, cu) : new Vec3(cu, cv, t);
-                    bool Kept(int i)
+                    var walls = new List<Wall>();
+                    double inside = 0, kept = 0;
+                    for (int b = 0; b + 1 < vs.Length; b++)
                     {
-                        int x = axis == 0 ? i : axis == 1 ? b : a, y = axis == 0 ? a : axis == 1 ? i : b, z = axis == 0 ? b : axis == 1 ? a : i;
-                        return keep[(z * ny + y) * nx + x];
-                    }
-
-                    if (axis == 2)
-                        for (int i = 0; i + 1 < along.Length; i++)
-                            if (Kept(i)) kept += area * (along[i + 1] - along[i]);
-                    // along the line by the distance to the surface, never less than a thirtieth of a cell (or what <see cref="ThinWalls"/> asks)
-                    double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
-                    while (t0 < to + tiny)
-                    {
-                        double t1 = Math.Min(to + 2 * tiny, t0 + Math.Max(tiny, Math.Abs(d0))), d1 = solid.Distance(At(t1));
-                        if (d0 < 0 != d1 < 0)
+                        double cu = (us[a] + us[a + 1]) / 2, cv = (vs[b] + vs[b + 1]) / 2, area = (us[a + 1] - us[a]) * (vs[b + 1] - vs[b]);
+                        Vec3 At(double t) => axis == 0 ? new Vec3(t, cu, cv) : axis == 1 ? new Vec3(cv, t, cu) : new Vec3(cu, cv, t);
+                        bool Kept(int i)
                         {
-                            double at = t0 + (t1 - t0) * d0 / (d0 - d1);
-                            if (d1 < 0) enter = at;
-                            else if (!double.IsNaN(enter))
+                            int x = axis == 0 ? i : axis == 1 ? b : a, y = axis == 0 ? a : axis == 1 ? i : b, z = axis == 0 ? b : axis == 1 ? a : i;
+                            return keep[(z * ny + y) * nx + x];
+                        }
+
+                        if (axis == 2)
+                            for (int i = 0; i + 1 < along.Length; i++)
+                                if (Kept(i)) kept += area * (along[i + 1] - along[i]);
+                        // along the line by the distance to the surface, never less than a thirtieth of a cell (or what <see cref="ThinWalls"/> asks)
+                        double t0 = from - tiny, d0 = solid.Distance(At(t0)), enter = double.NaN;
+                        while (t0 < to + tiny)
+                        {
+                            double t1 = Math.Min(to + 2 * tiny, t0 + Math.Max(tiny, Math.Abs(d0))), d1 = solid.Distance(At(t1));
+                            if (d0 < 0 != d1 < 0)
                             {
-                                double thick = at - enter;
-                                if (axis == 2) inside += area * thick;
-                                if (thick > 4 * tiny) Stretch(enter, at, thick);
-                                enter = double.NaN;
+                                double at = t0 + (t1 - t0) * d0 / (d0 - d1);
+                                if (d1 < 0) enter = at;
+                                else if (!double.IsNaN(enter))
+                                {
+                                    double thick = at - enter;
+                                    if (axis == 2) inside += area * thick;
+                                    if (thick > 4 * tiny) Stretch(enter, at, thick);
+                                    enter = double.NaN;
+                                }
                             }
+
+                            (t0, d0) = (t1, d1);
                         }
 
-                        (t0, d0) = (t1, d1);
+                        void Stretch(double near, double far, double thick)
+                        {
+                            // what the kept cells make of it: those whose middles lie on this stretch
+                            double got = 0, widest = 0;
+                            for (int i = 0; i + 1 < along.Length; i++)
+                            {
+                                double mid = (along[i] + along[i + 1]) / 2, w = along[i + 1] - along[i];
+                                if (along[i + 1] > near && along[i] < far) widest = Math.Max(widest, w);
+                                if (mid > near && mid < far && Kept(i)) got += w;
+                            }
+
+                            double du = us[a + 1] - us[a], dv = vs[b + 1] - vs[b];
+                            if (thick > 3 * Math.Max(widest, Math.Max(du, dv))) return;
+                            bool missed = Math.Abs(got - thick) > WallMissed * thick;
+                            if (!missed && Math.Max(du, dv) <= climbs * thick) return;
+                            // a wall crossed within 45° of straight: as deep at its middle as half of it, its two faces away from each other
+                            if (-solid.Distance(At((near + far) / 2)) < 0.35 * thick) return;
+                            double step = 0.05 * thick;
+                            var n = solid.Gradient(At(near + step), step / 2);
+                            var m = solid.Gradient(At(far - step), step / 2);
+                            if (n.Dot(m) > -0.94) return;
+                            // [kama-ucu] faces that close on each other meet thick / |n + m| further on, the way n + m points: where that is nearer
+                            // than a cell, this is the last of a wedge, thinner the nearer its edge one looks, and the wall before it has the cells
+                            // it needs. Cut for its own sake, every pass found a thinner one: a tail's trailing edge came to 0.03 mm cells, and the
+                            // tail to 70 000 elements for 23 000
+                            var close = n + m;
+                            if (close.Length > 1e-3)
+                            {
+                                double Along(int i) => Math.Abs(i == 0 ? close.X : i == 1 ? close.Y : close.Z) / close.Length;
+                                if (thick / close.Length < Along(u) * du + Along(v) * dv + Along(axis) * widest) return;
+                            }
+
+                            double Part(int i) => Math.Abs(i == 0 ? n.X : i == 1 ? n.Y : n.Z);
+                            if (Part(axis) < 0.6) return;   // [koni-ag] the faces nearest its two ends are not the ones it goes through (a corner's): no wall, and none to cut to nothing
+                            // along the wall its cells climb with it: one that climbs more than the wall is thick meets the next only
+                            // at an edge, so a leaning wall is cut along every axis it leans to, t/|n| of its thickness each
+                            double wall = thick * Part(axis);
+                            if (!missed && du * Part(u) <= climbs * wall && dv * Part(v) <= climbs * wall) return;
+                            bool leans = Math.Max(Part(0), Math.Max(Part(1), Part(2))) < 0.95;
+                            void Cut(int i, double lo, double hi)
+                            {
+                                if (Part(i) > 0.05) walls.Add(new Wall(i, lo, hi, wall / (leans ? CellsPerLeaningWall : CellsPerWall) / Part(i), i == axis && Part(i) > 0.9999, leans));
+                            }
+
+                            Cut(axis, near, far);
+                            Cut(u, us[a], us[a + 1]);
+                            Cut(v, vs[b], vs[b + 1]);
+                        }
                     }
 
-                    void Stretch(double near, double far, double thick)
-                    {
-                        // what the kept cells make of it: those whose middles lie on this stretch
-                        double got = 0, widest = 0;
-                        for (int i = 0; i + 1 < along.Length; i++)
-                        {
-                            double mid = (along[i] + along[i + 1]) / 2, w = along[i + 1] - along[i];
-                            if (along[i + 1] > near && along[i] < far) widest = Math.Max(widest, w);
-                            if (mid > near && mid < far && Kept(i)) got += w;
-                        }
+                    rows[a] = (walls, inside, kept);
+                });
 
-                        double du = us[a + 1] - us[a], dv = vs[b + 1] - vs[b];
-                        if (thick > 3 * Math.Max(widest, Math.Max(du, dv))) return;
-                        bool missed = Math.Abs(got - thick) > WallMissed * thick;
-                        if (!missed && Math.Max(du, dv) <= climbs * thick) return;
-                        // a wall crossed within 45° of straight: as deep at its middle as half of it, its two faces away from each other
-                        if (-solid.Distance(At((near + far) / 2)) < 0.35 * thick) return;
-                        double step = 0.05 * thick;
-                        var n = solid.Gradient(At(near + step), step / 2);
-                        var m = solid.Gradient(At(far - step), step / 2);
-                        if (n.Dot(m) > -0.94) return;
-                        // [kama-ucu] faces that close on each other meet thick / |n + m| further on, the way n + m points: where that is nearer
-                        // than a cell, this is the last of a wedge, thinner the nearer its edge one looks, and the wall before it has the cells
-                        // it needs. Cut for its own sake, every pass found a thinner one: a tail's trailing edge came to 0.03 mm cells, and the
-                        // tail to 70 000 elements for 23 000
-                        var close = n + m;
-                        if (close.Length > 1e-3)
-                        {
-                            double Along(int i) => Math.Abs(i == 0 ? close.X : i == 1 ? close.Y : close.Z) / close.Length;
-                            if (thick / close.Length < Along(u) * du + Along(v) * dv + Along(axis) * widest) return;
-                        }
-
-                        double Part(int i) => Math.Abs(i == 0 ? n.X : i == 1 ? n.Y : n.Z);
-                        if (Part(axis) < 0.6) return;   // [koni-ag] the faces nearest its two ends are not the ones it goes through (a corner's): no wall, and none to cut to nothing
-                        // along the wall its cells climb with it: one that climbs more than the wall is thick meets the next only
-                        // at an edge, so a leaning wall is cut along every axis it leans to, t/|n| of its thickness each
-                        double wall = thick * Part(axis);
-                        if (!missed && du * Part(u) <= climbs * wall && dv * Part(v) <= climbs * wall) return;
-                        bool leans = Math.Max(Part(0), Math.Max(Part(1), Part(2))) < 0.95;
-                        void Cut(int i, double lo, double hi)
-                        {
-                            if (Part(i) > 0.05) walls.Add(new Wall(i, lo, hi, wall / (leans ? CellsPerLeaningWall : CellsPerWall) / Part(i), i == axis && Part(i) > 0.9999, leans));
-                        }
-
-                        Cut(axis, near, far);
-                        Cut(u, us[a], us[a + 1]);
-                        Cut(v, vs[b], vs[b + 1]);
-                    }
+                foreach (var row in rows)
+                {
+                    found.AddRange(row.Walls);
+                    material += row.Inside;
+                    held += row.Kept;
                 }
             }
 
-            filled = inside > 0 ? kept / inside : 1;
-            return walls;
+            filled = material > 0 ? held / material : 1;
+            return found;
         }
     }
 }

@@ -17,6 +17,9 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 
         public bool Contains(Vec3 p) => Distance(p) < 0;
 
+        /// <summary>[ag-hiz] Whether all places nearer to a point than its distance says lie on the same side of the surface as it does; not of an open mesh, whose nearest face tells the side.</summary>
+        internal virtual bool SidesHold => true;
+
         /// <summary>[ag-cerceve] Its flat faces square to the axes: which axis (0 x, 1 y, 2 z), where along it and how large (m²), as far as it knows them.</summary>
         public virtual IReadOnlyList<(int Axis, double At, double Area)> Flats => Array.Empty<(int, double, double)>();
 
@@ -198,6 +201,9 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 return list;
             }
         }
+
+        internal override bool SidesHold => _a.SidesHold && _b.SidesHold;
+
         public override double Distance(Vec3 p) => Math.Max(_a.Distance(p), -_b.Distance(p));
     }
 
@@ -229,6 +235,8 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 return list;
             }
         }
+
+        internal override bool SidesHold => _parts.TrueForAll(s => s.SidesHold);
 
         public override double Distance(Vec3 p)
         {
@@ -271,6 +279,8 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 return box;
             }
         }
+
+        internal override bool SidesHold => _s.SidesHold;
 
         public override double Distance(Vec3 p) => _s.Distance(_q.InverseRotate(p - _x));
     }

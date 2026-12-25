@@ -7,9 +7,10 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
 {
     /// <summary>
     /// Closed triangle mesh (frame offset subtracted): the distance by BVH, inside by the nearest face's normal; where the
-    /// nearest place is an edge or a corner, whose faces may each say otherwise, by the first face a ray towards it meets.
+    /// nearest place is an edge or a corner, whose faces may each say otherwise, by the first face a ray towards it meets. [ic-ice] Where
+    /// bodies drawn into one model run through each other, by how many times the mesh goes round the place (MeshSolid.Sides.cs).
     /// </summary>
-    public sealed class MeshSolid : Solid
+    public sealed partial class MeshSolid : Solid
     {
         private readonly MeshBvh _bvh;
         private readonly MeshModel _mesh;
@@ -37,6 +38,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             }
 
             _closed = mesh.AnalyzeTopology().IsClosed;
+            _silent = new Lazy<bool[]?>(FindSilent);
         }
 
         public override Aabb Bounds => _bounds;
@@ -57,11 +59,15 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
             return true;
         }
 
+        internal override bool SidesHold => _closed;
+
         public override double Distance(Vec3 p)
         {
             var q = p + _offset;
             double reach = (_bounds.Size.Length + 1e-3) * 2;
-            if (!_bvh.ClosestPoint(q, reach, out var c, out var fn, out double dist)) return reach;
+            if (!_bvh.ClosestPoint(q, reach, out var c, out var fn, out double dist, out int face)) return reach;
+            var silent = _silent.Value;
+            if (silent != null && silent[face] && dist > 0 && Winding(q) is { } round) return round != 0 ? -dist : dist;
             var d = q - c;
             double off = fn.Dot(d);
             bool inside = off < 0;
@@ -70,6 +76,7 @@ namespace RobotTwin.CoreSim.Analysis.Geometry
                 // [isaret-kenar] on an edge's line, or round a sharp one, the nearest face alone does not tell the side: the plane of a
                 // notch's floor carried on into the part read as outside there
                 if (!_bvh.Raycast(q, -d + new Vec3(0.013, -0.007, 0.011) * dist, reach, out var hit)) inside = false;
+                else if (silent != null && silent[hit.Triangle] && Winding(q) is { } times) inside = times != 0;
                 else
                 {
                     double facing = _normals[hit.Triangle].Dot(hit.Point - q);

@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// Bounding volume hierarchy over a triangle mesh for ray casts (Möller–Trumbore).
     /// The mesh is copied at construction; rebuild after changing it.
     /// </summary>
-    public sealed class MeshBvh
+    public sealed partial class MeshBvh
     {
         private const int LeafSize = 4;
 
@@ -505,8 +505,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Closest point of the mesh surface to <paramref name="p"/> within <paramref name="maxDistance"/>,
         /// with the (winding-oriented, i.e. outward for a correctly wound closed mesh) face normal.
         /// </summary>
-        public bool ClosestPoint(Vec3 p, double maxDistance, out Vec3 closest, out Vec3 faceNormal, out double distance)
+        public bool ClosestPoint(Vec3 p, double maxDistance, out Vec3 closest, out Vec3 faceNormal, out double distance) => ClosestPoint(p, maxDistance, out closest, out faceNormal, out distance, out _);
+
+        /// <summary>The same, and which triangle of the mesh it lies on (−1: none).</summary>
+        internal bool ClosestPoint(Vec3 p, double maxDistance, out Vec3 closest, out Vec3 faceNormal, out double distance, out int triangle)
         {
+            triangle = -1;
             closest = default;
             faceNormal = Vec3.UnitZ;
             distance = maxDistance;
@@ -558,6 +562,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var e2 = new Vec3(_tri[o + 6], _tri[o + 7], _tri[o + 8]);
             faceNormal = e1.Cross(e2).Normalized();
             distance = Math.Sqrt(best2);
+            triangle = _triId[bestTri];
             return true;
         }
 
