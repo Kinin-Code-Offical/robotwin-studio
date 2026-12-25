@@ -28,6 +28,16 @@ namespace RobotWin.Studio.Firmware
         private sealed record Case(string Library, string Folder, string Sketch, string Expect, string Note = "", int[]? Pins = null, string? Peer = null,
             double Seconds = 0);
 
+        // a fast-mode client for the web server row
+        private const string WebServerPeer = @"#include <WiFi.h>
+#include <HTTPClient.h>
+String get(const char* path,const char* password=nullptr){HTTPClient h;h.begin(String(""http://192.168.4.1"")+path);if(password)h.setAuthorization(""pilot"",password);int c=h.GET();String r=String(c);if(c==200)r+="":""+h.getString();h.end();return r;}
+void setup(){Serial.begin(115200);delay(1500);WiFi.begin(""kart"",""12345678"");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<20000)delay(50);
+String r=get(""/led/5/ac"")+"" ""+get(""/sayi/42"")+"" ""+get(""/sayi/x"")+"" ""+get(""/gizli"")+"" ""+get(""/gizli"",""yanlis"")+"" ""+get(""/gizli"",""esp32"")+"" ""+get(""/parca"");
+Serial.printf(""SONUC %s\n"",r.c_str());}
+void loop(){delay(100);}
+";
+
         // [ble] a fast-mode Bluedroid-API client for the BLE server rows: finds the service, reads, subscribes, writes
         private const string BleClientPeer = @"#include <BLEDevice.h>
 static BLEUUID svc(""4fafc201-1fb5-459e-8fcc-c5c9c331914b"");
@@ -296,6 +306,83 @@ void loop() { delay(100); }
             new Case("NTP saati (çekirdek)", "",
                 "#include <WiFi.h>\n#include <time.h>\nvoid setup(){Serial.begin(115200);WiFi.begin(\"RobotWin\",\"12345678\");unsigned long t0=millis();while(WiFi.status()!=WL_CONNECTED&&millis()-t0<4000)delay(50);configTime(0,0,\"pool.ntp.org\");struct tm tm;bool ok=getLocalTime(&tm,10000);Serial.printf(\"SONUC ntp=%d year=%d\\n\",ok,ok?tm.tm_year+1900:0);}\nvoid loop(){delay(100);}\n",
                 @"^SONUC ntp=1 year=20[2-9][0-9]$", "configTime + getLocalTime: pool.ntp.org dünyanın sunucusuna çözülür", Seconds: 16),
+            // [uyku-uyandirma] [dokunma-kesmesi] [led-solma] [ornek-uyum] not libraries: the core's calls that wait on the chip's own parts
+            new Case("Uykudan uyanma (EXT0, EXT1, dokunma)", "", @"#include ""driver/rtc_io.h""
+RTC_DATA_ATTR int starts=0;RTC_DATA_ATTR char said[120];
+void none(){}
+void setup(){Serial.begin(115200);if(starts++==0)said[0]=0;
+uint64_t e=esp_sleep_get_ext1_wakeup_status();char one[48];
+snprintf(one,sizeof one,""%s%d:%lx%08lx:%d"",starts>1?"" "":"""",(int)esp_sleep_get_wakeup_cause(),(unsigned long)(e>>32),(unsigned long)e,(int)esp_sleep_get_touchpad_wakeup_status());strcat(said,one);
+switch(starts){
+case 1:rtc_gpio_pullup_en(GPIO_NUM_33);rtc_gpio_pulldown_dis(GPIO_NUM_33);esp_sleep_enable_ext0_wakeup(GPIO_NUM_33,0);esp_sleep_enable_timer_wakeup(100000);break;
+case 2:rtc_gpio_pullup_en(GPIO_NUM_33);rtc_gpio_pulldown_dis(GPIO_NUM_33);rtc_gpio_pullup_dis(GPIO_NUM_32);rtc_gpio_pulldown_en(GPIO_NUM_32);esp_sleep_enable_ext1_wakeup((1ULL<<33)|(1ULL<<32),ESP_EXT1_WAKEUP_ANY_HIGH);break;
+case 3:rtc_gpio_pullup_dis(GPIO_NUM_25);rtc_gpio_pulldown_en(GPIO_NUM_25);rtc_gpio_pullup_dis(GPIO_NUM_32);rtc_gpio_pulldown_en(GPIO_NUM_32);esp_sleep_enable_ext1_wakeup((1ULL<<25)|(1ULL<<32),ESP_EXT1_WAKEUP_ALL_LOW);break;
+case 4:touchAttachInterrupt(32,none,200);touchSleepWakeUpEnable(32,200);break;
+default:Serial.printf(""SONUC %s hata=%d\n"",said,(int)esp_sleep_enable_ext1_wakeup(1ULL<<5,ESP_EXT1_WAKEUP_ANY_HIGH));return;}
+Serial.flush();esp_deep_sleep_start();}
+void loop(){delay(100);}
+",
+                @"^SONUC 0:000000000:-1 4:000000000:-1 3:200000000:-1 3:102000000:-1 5:000000000:512 hata=258$", "uyku bacağının çekme direnci uykuda da tutar; hangi bacağın uyandırdığı okunur", Seconds: 6),
+            new Case("Dokunma kesmesi", "", @"volatile int calls=0;volatile int last=-1;
+void touched(void* arg){calls=calls+1;*(volatile int*)arg=touchInterruptGetLastStatus(4);}
+void setup(){Serial.begin(115200);unsigned long t0=micros();int a=touchRead(32),b=touchRead(33);int first=(micros()-t0+2500)/5000;
+touchAttachInterruptArg(4,touched,(void*)&last,40);delay(100);int n1=calls,l1=last;
+touchAttachInterruptArg(4,touched,(void*)&last,a+50);delay(100);int n2=calls,l2=last;
+touchDetachInterrupt(4);touchAttachInterrupt(4,nullptr,40);delay(100);
+Serial.printf(""SONUC okuma=%d,%d sure=%d birakma=%d,%d dokunma=%d,%d sonra=%d durum=%d\n"",a,b,first,n1,l1,n2,l2,calls,touchInterruptGetLastStatus(4));}
+void loop(){delay(100);}
+",
+                @"^SONUC okuma=75,75 sure=(9|10) birakma=1,0 dokunma=2,1 sonra=2 durum=0$", "süzülmüş değer eşiğin altına inince ve geri çıkınca kesme gelir; ilk kullanım ölçümü bekler"),
+            new Case("LEDC solma (çekirdek ve IDF sürücüsü)", "", @"#include ""driver/ledc.h""
+volatile unsigned long ended=0;void done(){ended=micros();}
+void setup(){Serial.begin(115200);
+ledcAttach(13,5000,8);unsigned long t0=micros();bool ok=ledcFadeWithInterrupt(13,0,255,500,done);delay(230);int mid=ledcRead(13);while(!ended&&micros()-t0<2000000)delay(1);int took=(ended-t0+500)/1000,end=ledcRead(13);
+ledc_timer_config_t t={};t.speed_mode=LEDC_LOW_SPEED_MODE;t.duty_resolution=LEDC_TIMER_13_BIT;t.timer_num=LEDC_TIMER_1;t.freq_hz=4000;t.clk_cfg=LEDC_AUTO_CLK;esp_err_t a=ledc_timer_config(&t);
+ledc_channel_config_t c={};c.gpio_num=25;c.speed_mode=LEDC_LOW_SPEED_MODE;c.channel=LEDC_CHANNEL_2;c.timer_sel=LEDC_TIMER_1;c.duty=0;esp_err_t b=ledc_channel_config(&c);
+ledc_set_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2,2048);ledc_update_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2);delay(2);int set=ledc_get_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2);
+ledc_fade_func_install(0);t0=micros();ledc_set_fade_with_time(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2,6144,256);ledc_fade_start(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2,LEDC_FADE_WAIT_DONE);int idf=(micros()-t0+500)/1000;
+Serial.printf(""SONUC cekirdek=%d,%d,%d,%d idf=%d,%d,%d,%d,%d\n"",ok,mid>105&&mid<140,end,took,a,b,set,idf,(int)ledc_get_duty(LEDC_LOW_SPEED_MODE,LEDC_CHANNEL_2));}
+void loop(){delay(100);}
+",
+                @"^SONUC cekirdek=1,1,256,(45\d|46\d|47\d|48\d|49\d|50\d) idf=0,0,2048,25[5-9],6144$", "solma süresini donanım belirler; 500 ms istenen solma tam adımlarla 461 ms sürer"),
+            new Case("Özet, HMAC, PBKDF2, base64", "", @"#include <MD5Builder.h>
+#include <SHA1Builder.h>
+#include <SHA2Builder.h>
+#include <HMACBuilder.h>
+#include <PBKDF2_HMACBuilder.h>
+#include <base64.h>
+void setup(){Serial.begin(115200);
+MD5Builder m;m.begin();m.add(""abc"");m.calculate();SHA1Builder s1;s1.begin();s1.add(""abc"");s1.calculate();
+SHA256Builder s;HMACBuilder h(&s);h.setKey(""key"");h.begin();h.add(""The quick brown fox jumps over the lazy dog"");h.calculate();
+PBKDF2_HMACBuilder p(&s,""parola"",""tuz"",100);p.calculate();
+SHA512Builder big;String longKey;for(int i=0;i<100;i++)longKey+='k';HMACBuilder h5(&big);h5.setKey(longKey);h5.begin();h5.add(""Robot"");h5.calculate();String t=h5.toString();
+Serial.printf(""SONUC %s %s %s %s %s %s\n"",m.toString().substring(0,8).c_str(),s1.toString().substring(0,8).c_str(),h.toString().substring(0,16).c_str(),p.toString().c_str(),t.substring(112).c_str(),base64::encode(""Robots"").c_str());}
+void loop(){delay(100);}
+",
+                @"^SONUC 90015098 a9993e36 f7bc83f430538424 e24963dc3183a977a16bbc9834e17998280a80fbc688eeb2830d0d3439715577 1b970d79a194a69d Um9ib3Rz$", "RFC 1321, 2104, 8018 ve FIPS 180 değerleri"),
+            new Case("WiFiMulti ve eşzamansız tarama", "", @"#include <WiFi.h>
+#include <WiFiMulti.h>
+WiFiMulti multi;
+void setup(){Serial.begin(115200);WiFi.mode(WIFI_STA);int first=WiFi.scanNetworks(true);unsigned long t0=millis();while(WiFi.scanComplete()==WIFI_SCAN_RUNNING&&millis()-t0<15000)delay(20);int found=WiFi.scanComplete();WiFi.scanDelete();int gone=WiFi.scanComplete();
+multi.addAP(""yok"",""12345678"");multi.addAP(""RoboTwin-Lab"",""12345678"");int st=0;for(int i=0;i<5&&st!=WL_CONNECTED;i++)st=multi.run(15000);
+Serial.printf(""SONUC basla=%d bulunan=%d silinen=%d durum=%d ag=%s sta=%d\n"",first,found>0,gone,st,WiFi.SSID().c_str(),WiFi.STA.hasIP());}
+void loop(){delay(100);}
+",
+                @"^SONUC basla=-1 bulunan=1 silinen=-2 durum=3 ag=RoboTwin-Lab sta=1$", "bilinen ağlardan havada olanına bağlanır", Seconds: 40),
+            new Case("WebServer (yol kalıbı, parola, parçalı yanıt)", "", @"#include <WiFi.h>
+#include <WebServer.h>
+#include <uri/UriBraces.h>
+#include <uri/UriRegex.h>
+WebServer s(80);
+void setup(){Serial.begin(115200);WiFi.softAP(""kart"",""12345678"");
+s.on(UriBraces(""/led/{}/{}""),[](){s.send(200,""text/plain"",s.pathArg(0)+""=""+s.pathArg(1));});
+s.on(UriRegex(""^\\/sayi\\/([0-9]+)$""),HTTP_GET,[](){s.send(200,""text/plain"",s.pathArg(0));});
+s.on(""/gizli"",[](){if(!s.authenticateBasicSHA1(""pilot"",""8cb124f8c277c16ec0b2ee00569fd151a08e342b""))return s.requestAuthentication();s.send(200,""text/plain"",""girdi"");});
+s.on(""/parca"",[](){s.chunkResponseBegin(""text/plain"");for(int i=0;i<3;i++)s.chunkWrite(""abc"",3);s.chunkResponseEnd();});
+s.begin();}
+void loop(){s.handleClient();delay(2);}
+",
+                @"^SONUC 200:5=ac 200:42 404 401 401 200:girdi 200:abcabcabc$", "ikinci bir kart, sunucunun ağına bağlanıp ister", Peer: WebServerPeer, Seconds: 30),
             // [uyku-bellegi] not libraries: the RTC memory and the C library's clock, which go on through deep sleep and a restart
             new Case("RTC belleği (derin uyku)", "",
                 "#include <sys/time.h>\nRTC_DATA_ATTR int boots=40;RTC_NOINIT_ATTR uint32_t resets;RTC_NOINIT_ATTR int woke;\nvoid setup(){Serial.begin(115200);if(esp_reset_reason()==ESP_RST_POWERON){resets=0;timeval tv={1750000000,0};settimeofday(&tv,NULL);}boots++;resets++;if(resets<3)esp_deep_sleep(200000);if(resets==3){woke=boots;ESP.restart();}int s=(int)(time(NULL)-1750000000);Serial.printf(\"SONUC uyku=%d acilis=%d sifirlama=%u saat=%d\\n\",woke,boots,(unsigned)resets,s>=1&&s<4);}\nvoid loop(){delay(100);}\n",

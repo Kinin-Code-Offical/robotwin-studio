@@ -88,6 +88,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             ServiceMcpwmCapture();
             ServiceMcpwmEvents();
             ServiceMcpwmFaults();
+            ServiceTouch();
             ServiceLightSleep();
             ServiceWifi();
             ServiceBluetooth();   // [ble]

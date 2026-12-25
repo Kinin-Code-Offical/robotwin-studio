@@ -119,6 +119,7 @@ void dispatch(const PollOut& ev) {
             if (!client && g_server) {
                 if (g_server->_connected > 0) g_server->_connected--;
                 if (g_server->_cb) g_server->_cb->onDisconnect(g_server);
+                if (g_server->_again) BLEDevice::startAdvertising();
             }
             break;
         }
@@ -221,7 +222,7 @@ String BLEAdvertisedDevice::toString() const {
 /* ---------------------------------------------------------------- device */
 void rw_hal_set_bt(unsigned user, bool on);
 
-void BLEDevice::init(const String& deviceName) {
+bool BLEDevice::init(const String& deviceName) {
     rw::charge(rw::cost(50000000.0));  // controller + host stack start ≈ 50 ms
     rw_hal_set_bt(1, true);   // [radio-current] the controller draws while it is on
     if (!g_name) g_name = new String();
@@ -229,12 +230,13 @@ void BLEDevice::init(const String& deviceName) {
     g_init = true;
     if (!rw::radio_available()) {
         rw::log_once(0x900, RW_LOG_INFO, "BLE on a lone board: no other radios exist (place the board in a RobotWin world)");
-        return;
+        return true;
     }
 
     uint8_t mac[6];
     if (rw::radio(RW_RADIO_BLE_INIT, deviceName.c_str(), (int)deviceName.length() + 1, mac, 6) >= 6) memcpy(g_bt_mac, mac, 6);
     ensure_task();
+    return true;
 }
 
 void BLEDevice::deinit(bool) {

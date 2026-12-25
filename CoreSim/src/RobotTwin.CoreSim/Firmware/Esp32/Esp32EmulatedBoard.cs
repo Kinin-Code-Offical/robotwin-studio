@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public DigitalPin? Pin;
             public Esp32PadAux? Aux;
             public double AppliedFrequency = double.NaN, AppliedDuty = double.NaN;
+            public int SleepPull;   // [uyku-uyandirma] the pull held in deep sleep: 1 up, -1 down
         }
 
         private readonly byte[] _elf;
@@ -65,7 +66,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private byte[]? _rtcKept;
         private double _rtcZero;   // [rtc-saati] when the RTC's counter started: the last power-on
         private double _wakeAt = double.NaN;
-        private (int Gpio, bool Level) _ext0 = (-1, false);
+        private Esp32SleepWake _sleepWake = new Esp32SleepWake();   // [uyku-uyandirma]
 
         /// <param name="elf">The application ELF the hardware build made (its segments and its ROM symbols).</param>
         /// <param name="flashImage">The merged flash image (bootloader, partition table, application), when there is one.</param>
@@ -269,6 +270,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (port >= 0 && port <= 2) _soc?.SendToUart(port, System.Text.Encoding.UTF8.GetBytes(text));
         }
 
+        private bool _brownOutDetector = true;
+
         public void Advance(double dt, double now)
         {
             if (_disposed) throw new ObjectDisposedException(nameof(Esp32EmulatedBoard));
@@ -277,7 +280,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (double.IsNaN(vdd)) vdd = 0;
             double en = _chip != null && !double.IsNaN(_chip.EnableVoltage) ? _chip.EnableVoltage : vdd;
             _vdd = vdd > 0.5 ? vdd : 3.3;
-            bool powerOk = InBrownOut ? vdd >= Esp32CoSimulation.BrownOutReleaseVoltage : vdd >= Esp32CoSimulation.BrownOutVoltage;
+            // [sde-yazmac] RTC_CNTL_BROWN_OUT_REG's enable bit: a sketch that clears it runs on down to the chip's lowest supply
+            if (vdd < Esp32CoSimulation.BrownOutVoltage && State == Esp32BoardState.Running && _soc != null) _brownOutDetector = (_soc.Read32(0x3FF480D4) & (1u << 30)) != 0;
+            else if (vdd >= Esp32CoSimulation.BrownOutReleaseVoltage && State == Esp32BoardState.Running) _brownOutDetector = true;
+            bool powerOk = InBrownOut ? vdd >= Esp32CoSimulation.BrownOutReleaseVoltage : vdd >= (_brownOutDetector ? Esp32CoSimulation.BrownOutVoltage : Esp32CoSimulation.LeastSupplyVoltage);
             if (State == Esp32BoardState.Off && !InBrownOut && !_everRan) powerOk = vdd >= Esp32CoSimulation.BrownOutReleaseVoltage;
             _enHigh = _enHigh ? en > 0.25 * vdd : en > 0.75 * vdd;
             if (State == Esp32BoardState.Off) _minVddWhileOff = Math.Min(_minVddWhileOff, vdd);
@@ -286,7 +292,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 if (State != Esp32BoardState.Off)
                 {
-                    if (!powerOk && vdd > 1.8) Emit("\r\nBrownout detector was triggered\r\n\r\n");
+                    if (!powerOk && vdd > 1.8 && _brownOutDetector) Emit("\r\nBrownout detector was triggered\r\n\r\n");
                     if (powerOk) Note(("EN pini düşük tutuldu (sıfırlama)", "EN pin held low (reset)"));
                     else Note((FormattableString.Invariant($"besleme düştü (brown-out): {vdd:F2} V"), FormattableString.Invariant($"supply dropped (brown-out): {vdd:F2} V")), true);
                     Shutdown();
@@ -298,7 +304,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             else if (State == Esp32BoardState.Off && Halted == null)
             {
                 // A dip the brown-out detector caught is a brown-out reset; a real power cycle is power-on.
-                Boot(now, InBrownOut && _minVddWhileOff > 1.0 ? 15 : 1);
+                Boot(now, InBrownOut && _minVddWhileOff > 1.0 && _brownOutDetector ? 15 : 1);
+                _brownOutDetector = true;
                 InBrownOut = false;
             }
             else if (_resetRequested)
@@ -311,8 +318,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 // The RTC timer, or the EXT0 pad reaching its level (the pad keeps its own Schmitt-free reading here).
                 bool timer = !double.IsNaN(_wakeAt) && now >= _wakeAt;
-                bool ext0 = _ext0.Gpio >= 0 && _pads[_ext0.Gpio].Pin is { } wakePin && (wakePin.Voltage > 0.5 * _vdd) == _ext0.Level;
-                if (timer || ext0) Boot(now, 5, ext0 ? 1u : 8u);
+                int cause = _sleepWake.Cause(timer, g => _pads[g].Pin is { } pin && pin.Voltage > 0.5 * _vdd, g => _touch[g]);
+                if (cause != 0) Boot(now, 5, cause);
             }
 
             _resetRequested = false;
@@ -350,7 +357,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     // Into deep sleep: the RTC memory is kept, the rest powers down until the timer or EXT0 wakes it.
                     _rtcKept = _soc.SaveRtcMemory();
                     _wakeAt = _soc.WakeAfterSeconds is { } after ? end + after : double.NaN;
-                    _ext0 = _soc.Ext0Wake;
+                    _sleepWake = _soc.SleepWake;
+                    for (int g = 0; g < _pads.Length; g++)
+                    {
+                        if (_pads[g].Pin == null || !_sleepWake.KeepsPull(g)) { _pads[g].SleepPull = 0; continue; }
+                        var held = _soc.PadDrive(g);
+                        _pads[g].SleepPull = held.PullUp ? 1 : held.PullDown ? -1 : 0;
+                    }
+
                     Note(_soc.WakeAfterSeconds is { } s
                         ? (FormattableString.Invariant($"derin uyku: {s * 1e6:F0} µs"), FormattableString.Invariant($"deep sleep: {s * 1e6:F0} µs"))
                         : ("derin uyku (zamanlayıcıyla uyanma yok)", "deep sleep (no timer wake-up)"));
@@ -371,7 +385,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private static bool Stopped(Esp32Soc soc) => soc.Stopped != null || soc.Pro.AtBreak || soc.RestartRequested;
 
-        private void Boot(double time, int romResetReason, uint wakeCause = 0)
+        private void Boot(double time, int romResetReason, int wakeCause = 0)
         {
             Shutdown();
             var soc = new Esp32Soc { RomResetReason = romResetReason, PadSupply = _vdd, DriverNvs = _wifiNvs };
@@ -379,7 +393,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (_flashKept != null) soc.LoadFlash(_flashKept);   // [nvs] what the firmware wrote stays
             else if (_flashImage != null) soc.LoadFlash(_flashImage);
             _wakeAt = double.NaN;
-            _ext0 = (-1, false);
+            var woken = _sleepWake;
+            _sleepWake = new Esp32SleepWake();
             soc.PadVoltage = gpio => gpio >= 0 && gpio < _pads.Length && _pads[gpio].Pin is { } pin ? pin.Voltage : 0;
             soc.PadEdges = TakePadEdges;
             ReleaseUarts();
@@ -433,7 +448,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             else
             {
                 soc.RtcOrigin = _bootTime - _rtcZero;
-                if (_rtcKept != null) soc.KeepRtc(_rtcKept, _elf, romResetReason == 5 ? wakeCause : (uint?)null);
+                if (_rtcKept != null) soc.KeepRtc(_rtcKept, _elf, romResetReason == 5 ? wakeCause : 0, woken);
             }
 
             _rtcKept = null;
@@ -518,7 +533,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (pad.Pin == null) continue;
                 if (_soc == null || State != Esp32BoardState.Running)
                 {
-                    Release(pad);
+                    if (State != Esp32BoardState.DeepSleep || pad.SleepPull == 0)
+                    {
+                        Release(pad);
+                    }
+                    else
+                    {
+                        pad.Pin.Mode = pad.SleepPull > 0 ? PinMode.InputPullup : PinMode.Input;   // [uyku-uyandirma] the wake pad's pull stays
+                        if (pad.Aux != null) pad.Aux.Pulldown = pad.SleepPull < 0;
+                    }
+
                     continue;
                 }
 

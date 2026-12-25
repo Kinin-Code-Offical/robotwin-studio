@@ -12,6 +12,7 @@
 #include <sys/time.h>
 #include <stddef.h>
 #include "esp_system.h"
+#include "hal/ledc_types.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,8 +37,6 @@ typedef enum {
 
 typedef enum { CAMERA_GRAB_WHEN_EMPTY, CAMERA_GRAB_LATEST } camera_grab_mode_t;
 typedef enum { CAMERA_FB_IN_PSRAM, CAMERA_FB_IN_DRAM } camera_fb_location_t;
-typedef enum { LEDC_TIMER_0, LEDC_TIMER_1, LEDC_TIMER_2, LEDC_TIMER_3 } rw_ledc_timer_t;
-typedef enum { LEDC_CHANNEL_0, LEDC_CHANNEL_1, LEDC_CHANNEL_2, LEDC_CHANNEL_3, LEDC_CHANNEL_4, LEDC_CHANNEL_5, LEDC_CHANNEL_6, LEDC_CHANNEL_7 } rw_ledc_channel_t;
 
 typedef struct {
     int pin_pwdn;

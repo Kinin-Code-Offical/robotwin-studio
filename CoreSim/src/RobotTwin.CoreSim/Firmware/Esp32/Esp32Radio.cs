@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         public const int UdpBind = 0x20;          // in: u16 port, u16 on
         public const int UdpSend = 0x21;          // in: u32 ip, u16 dport, u16 sport, payload    ret: receivers
-        public const int UdpRecv = 0x22;          // in: u16 port   out: u32 ip, u16 sport, u16 len, payload  ret: bytes written (0 = none)
+        public const int UdpRecv = 0x22;          // in: u16 port [, u16 1: with the destination]   out: u32 ip, u16 sport, u16 len [, u32 destination], payload  ret: bytes written (0 = none)
         public const int TcpListen = 0x23;        // in: u16 port, u16 on
         public const int TcpConnectSecure = 0x2A; // [netsrv-tls] in: u32 ip, u16 port   ret: id > 0 or < 0 (a server's TLS port, in plain)
         public const int TcpConnect = 0x24;       // in: u32 ip, u16 port     ret: id > 0 or < 0
@@ -110,6 +110,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         // [uyku-bellegi] The RTC memory as the chip sleeps or restarts (handled by the board, which gives it to the next start).
         public const int RtcSave = 0x69;          // in: u32 n, u32 m, n bytes of RTC_DATA_ATTR variables, m of RTC_NOINIT_ATTR ones   ret: 0
+
+        // [sde-yazmac] The brown-out detector's switch (handled by the board): off, the chip runs on down to its lowest working supply.
+        public const int BrownOut = 0x6A;         // in: i32 on   ret: 0
+        public const int SleepWake = 0x6B;        // in: u64 EXT1's pads, i32 any high, i32[10] the touch pads' thresholds (0: off)   ret: 0
+        public const int WokenBy = 0x6C;          // out: u64 the pads EXT1 saw, i32 the touch pads under their thresholds   ret: bytes
 
         // [d8-8] The ESP32's TWAI (CAN) controller (handled by the board, on the bus of the transceiver its TX pin drives).
         public const int TwaiInstall = 0x90;      // in: i32 tx, i32 rx, i32 mode, u32 bitrate, u32 code, u32 mask, i32 single, i32 txq, i32 rxq   ret: 0, -1

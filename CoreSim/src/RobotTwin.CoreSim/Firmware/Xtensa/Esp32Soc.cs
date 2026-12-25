@@ -148,6 +148,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
             LoadRomImage();   // [d8-3] the ROM's own code for the functions not served here (Esp32Soc.RomImage.cs)
             BindRom();
+            BindSyscalls(elf);   // [rom-yazma] Esp32Soc.Syscalls.cs
             FillRomData(elf);
             BindAppFunctions(elf);
             BindHostCalls(elf);
@@ -584,6 +585,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private bool ServeRom(XtensaCore core)
         {
             if (core.Pc == HostCallReturn && FinishHostCall(core)) return true;
+            if (core.Pc == DriverTaskReturn && FinishDriverCall(core)) return true;   // [surucu-gorevi]
+            if (core.Pc == DriverTaskEntry && ServeDriverTask(core)) return true;
+            if (core.Pc == SyscallReentReturn && ResumeSyscall(core)) return true;
             if (core.Pc == SortCompareReturn && ResumeSort(core)) return true;   // [d8-3] the ROM's qsort, between comparisons
             if (core == App && core.Pc == 0x40000400)
             {

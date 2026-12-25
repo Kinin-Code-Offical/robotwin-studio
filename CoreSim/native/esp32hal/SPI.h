@@ -65,6 +65,7 @@ public:
         return true;
     }
     void end() { rw_spi_end(_bus); }
+    int8_t pinSS() const { return (int8_t)_ss; }
 #if defined(ROBOTWIN_RP2040) || defined(ROBOTWIN_STM32)
     /* [rp2040] Arduino-Pico's pin choice before begin(); [stm32] STM32duino's setMOSI/setMISO/setSCLK/setSSEL */
     bool setSCLK(int pin) { _pinSck = pin; return true; }

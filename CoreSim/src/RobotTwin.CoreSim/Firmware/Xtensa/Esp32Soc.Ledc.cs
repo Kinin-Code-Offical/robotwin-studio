@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             bool tickSel = (conf & (1u << 25)) != 0;
             double clock = timer < 4
                 ? (tickSel ? ApbHz : 1e6)
-                : (tickSel ? ((_ledcConf & 1) != 0 ? ApbHz : 8e6) : 1e6);
+                : (tickSel ? ((_ledcConf & 1) != 0 ? ApbHz : FastOscillatorHz) : 1e6);
             int bits = (int)(conf & 0x1F);
             return divider * (1u << bits) / clock;
         }

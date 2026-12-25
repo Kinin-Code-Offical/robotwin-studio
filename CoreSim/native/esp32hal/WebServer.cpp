@@ -6,26 +6,12 @@
  * (else a 404). A response not sent by the handler is a 500, as the core's.
  */
 #include "WebServer.h"
+#include <string>
+#include "SHA1Builder.h"
+#include "base64.h"
 #include "rw_internal.h"
 
 namespace {
-
-const char* kB64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-String base64(const String& in) {
-    String out;
-    const unsigned char* p = reinterpret_cast<const unsigned char*>(in.c_str());
-    unsigned int n = in.length();
-    for (unsigned int i = 0; i < n; i += 3) {
-        uint32_t v = (uint32_t)p[i] << 16 | (i + 1 < n ? (uint32_t)p[i + 1] << 8 : 0) | (i + 2 < n ? p[i + 2] : 0);
-        out += kB64[(v >> 18) & 63];
-        out += kB64[(v >> 12) & 63];
-        out += i + 1 < n ? kB64[(v >> 6) & 63] : '=';
-        out += i + 2 < n ? kB64[v & 63] : '=';
-    }
-
-    return out;
-}
 
 HTTPMethod method_of(const String& m) {
     if (m == "GET") return HTTP_GET;
@@ -52,9 +38,15 @@ void WebServer::close() {
     if (_client) _client.stop();
 }
 
-void WebServer::on(const String& uri, HTTPMethod method, THandlerFunction fn) { _routes.push_back(Route{uri, method, fn, nullptr}); }
-
-void WebServer::on(const String& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn) { _routes.push_back(Route{uri, method, fn, ufn}); }
+RequestHandler& WebServer::on(const Uri& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn) {
+    std::unique_ptr<Route> r(new Route());
+    r->uri.reset(uri.clone());
+    r->method = method;
+    r->fn = fn;
+    r->ufn = ufn;
+    _routes.push_back(std::move(r));
+    return *_routes.back();
+}
 
 /* [wifimgr] The files of a multipart/form-data body to the upload handler, in pieces of HTTP_UPLOAD_BUFLEN: start, the
  * pieces, end, as the core's parser hands them over; the other fields become arguments. */
@@ -266,8 +258,9 @@ void WebServer::handleClient() {
     _chunked = false;
     _responded = false;
     bool handled = false;
-    for (auto& r : _routes) {
-        if (r.uri != _uri || (r.method != HTTP_ANY && r.method != _method)) continue;
+    for (size_t i = 0; i < _routes.size(); i++) {   // a handler may add routes
+        Route& r = *_routes[i];
+        if ((r.method != HTTP_ANY && r.method != _method) || !r.uri->canHandle(_uri, _pathArgs) || (r._filter && !r._filter(*this))) continue;
         if (_contentType.startsWith("multipart/form-data")) handleUploads(r.ufn ? r.ufn : _fileUpload);   // [wifimgr]
         if (r.fn) r.fn();
         handled = true;
@@ -303,6 +296,13 @@ void WebServer::send(int code, const char* content_type, const String& content) 
     _client.write(reinterpret_cast<const uint8_t*>(head.c_str()), head.length());
     if (content.length() > 0 && _method != HTTP_HEAD) sendContent(content);
 }
+
+void WebServer::chunkResponseBegin(const char* contentType) {
+    setContentLength(CONTENT_LENGTH_UNKNOWN);
+    send(200, contentType, String(""));
+}
+
+void WebServer::chunkResponseEnd() { finishResponse(); }
 
 void WebServer::sendContent(const char* content, size_t size) {
     if (size == 0) return;
@@ -418,12 +418,48 @@ bool WebServer::hasHeader(const String& name) const {
     return false;
 }
 
-bool WebServer::authenticate(const char* username, const char* password) {
+/* The sketch is asked for the password that goes with the name given; what it gives must be the one given. */
+bool WebServer::authenticate(THandlerFunctionAuthCheck fn) {
     String auth = header("Authorization");
-    if (!auth.startsWith("Basic ")) return false;
-    String given = auth.substring(6);
-    given.trim();
-    return given == base64(String(username) + ":" + password);
+    if (!fn || auth.length() == 0) return false;
+    if (!auth.startsWith("Basic ")) {
+        if (auth.startsWith("Digest ")) return false;   // requestAuthentication() never asks for one here
+        std::unique_ptr<String> other(fn(OTHER_AUTH, auth, nullptr));
+        return other != nullptr;
+    }
+
+    String text = auth.substring(6);
+    text.trim();
+    const std::string plain = base64::decode(text).c_str();
+    const size_t colon = plain.find(':');
+    if (colon == std::string::npos) return false;
+    const String user(plain.substr(0, colon).c_str());
+    String params[] = {String(plain.substr(colon + 1).c_str()), String("")};
+    const String given = params[0];
+    std::unique_ptr<String> password(fn(BASIC_AUTH, user, params));
+    return password && *password == given;
+}
+
+bool WebServer::authenticate(const char* username, const char* password) {
+    return authenticate([username, password](HTTPAuthMethod mode, String user, String*) -> String* {
+        return mode == BASIC_AUTH && user == username ? new String(password) : nullptr;
+    });
+}
+
+bool WebServer::authenticateBasicSHA1(const char* username, const char* sha1AsBase64orHex) {
+    return authenticate([username, sha1AsBase64orHex](HTTPAuthMethod mode, String user, String* params) -> String* {
+        if (mode != BASIC_AUTH || user != username) return nullptr;
+        SHA1Builder sha;
+        uint8_t hash[20];
+        sha.begin();
+        sha.add(params[0]);
+        sha.calculate();
+        sha.getBytes(hash);
+        const bool hex = strlen(sha1AsBase64orHex) == 40;
+        const String own = hex ? sha.toString() : base64::encode(hash, sizeof hash);
+        const bool same = hex ? own.equalsIgnoreCase(sha1AsBase64orHex) : own == sha1AsBase64orHex;
+        return same ? new String(params[0]) : nullptr;
+    });
 }
 
 void WebServer::requestAuthentication(HTTPAuthMethod mode, const char* realm, const String& authFailMsg) {

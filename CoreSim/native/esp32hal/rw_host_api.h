@@ -100,7 +100,7 @@ typedef struct rw_host_api {
 #define RW_RADIO_WIFI_SOFTAP_INFO 0x17 /* out: i32 stations */
 #define RW_RADIO_UDP_BIND        0x20  /* in: u16 port, u16 on */
 #define RW_RADIO_UDP_SEND        0x21  /* in: u32 ip, u16 dport, u16 sport, payload; ret: receivers */
-#define RW_RADIO_UDP_RECV        0x22  /* in: u16 port; out: u32 ip, u16 sport, u16 len, payload; ret: bytes (0 none) */
+#define RW_RADIO_UDP_RECV        0x22  /* in: u16 port [, u16 1: with the destination]; out: u32 ip, u16 sport, u16 len [, u32 destination], payload; ret: bytes (0 none) */
 #define RW_RADIO_TCP_LISTEN      0x23  /* in: u16 port, u16 on */
 #define RW_RADIO_TCP_CONNECT     0x24  /* in: u32 ip, u16 port; ret: id > 0, -2 unreachable, -3 refused */
 #define RW_RADIO_TCP_ACCEPT      0x25  /* in: u16 port; out: i32 id, u32 ip, u16 port; ret: id or 0 */
@@ -144,6 +144,9 @@ typedef struct rw_host_api {
 #define RW_RADIO_TWAI_STATUS     0x96  /* out: u32 state, to_tx, to_rx, tec, rec, tx_failed, rx_missed, arb_lost, bus_errors */
 #define RW_RADIO_TWAI_ALERTS     0x97  /* out: u32 alerts raised since the last call */
 #define RW_RADIO_RTC_SAVE        0x69  /* [uyku-bellegi] in: u32 n, u32 m, n bytes of RTC_DATA_ATTR variables, m of RTC_NOINIT_ATTR ones */
+#define RW_RADIO_BROWN_OUT       0x6A  /* [sde-yazmac] in: i32 the brown-out detector on (1, the start's) or off */
+#define RW_RADIO_SLEEP_WAKE      0x6B  /* [uyku-uyandirma] before deep sleep, in: u64 EXT1's pads, i32 any high, i32[10] touch thresholds (0: off) */
+#define RW_RADIO_WOKEN_BY        0x6C  /* [uyku-uyandirma] out: u64 the pads EXT1 saw, i32 the touch pads under their thresholds */
 #define RW_RADIO_TWAI_CLEAR      0x98  /* the transmit queue emptied */
 #define RW_RADIO_PAD_ENABLE      0x40  /* in: i32 allow_new */
 #define RW_RADIO_PAD_POLL        0x41  /* out: 4 x rw_pad_record; ret: slots */

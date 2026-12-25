@@ -12,6 +12,7 @@ void rw_hal_set_wifi(bool on);
 const IPAddress INADDR_NONE(0, 0, 0, 0);
 const IPAddress IN6ADDR_ANY(0, 0, 0, 0);
 WiFiClass WiFi;
+NetworkManager Network;
 
 namespace rw {
 void radio_reset();
@@ -402,14 +403,31 @@ uint8_t WiFiClass::softAPgetStationNum() {
     return (uint8_t)n;
 }
 
-int16_t WiFiClass::scanNetworks(bool, bool, bool, uint32_t, uint8_t, const char*, const uint8_t*) {
+int16_t WiFiClass::scanNetworks(bool async, bool, bool, uint32_t, uint8_t, const char*, const uint8_t*) {
     stub_notice();
     if (_mode == WIFI_MODE_NULL) {
         _mode = WIFI_MODE_STA;
         setRadio();
     }
 
-    rw::sleep_until(rw::now_ns() + 2000000000ull);  // a real active scan of 13 channels takes ~2 s
+    // a real active scan of 13 channels takes ~2 s; an asynchronous one goes on beside the sketch (scanComplete())
+    if (_scanCount == WIFI_SCAN_RUNNING) return WIFI_SCAN_RUNNING;
+    if (async) {
+        _scanCount = WIFI_SCAN_RUNNING;
+        _scanEndNs = rw::now_ns() + 2000000000ull;
+        return WIFI_SCAN_RUNNING;
+    }
+
+    rw::sleep_until(rw::now_ns() + 2000000000ull);
+    return scanRead();
+}
+
+int16_t WiFiClass::scanComplete() {
+    if (_scanCount == WIFI_SCAN_RUNNING && rw::now_ns() >= _scanEndNs) scanRead();
+    return _scanCount;
+}
+
+int16_t WiFiClass::scanRead() {
     _scanDone = true;   // [wifimgr] ARDUINO_EVENT_WIFI_SCAN_DONE
     if (!med()) {
         _scanCount = 3;
@@ -436,6 +454,22 @@ int16_t WiFiClass::scanNetworks(bool, bool, bool, uint32_t, uint8_t, const char*
 
     _scanCount = (int16_t)n;
     return _scanCount;
+}
+
+bool WiFiClass::getNetworkInfo(uint8_t i, String& ssid, uint8_t& security, int32_t& rssi, uint8_t*& bssid, int32_t& ch) {
+    if (_scanCount <= 0 || i >= _scanCount) return false;
+    static uint8_t address[6];
+    ssid = SSID(i);
+    security = (uint8_t)encryptionType(i);
+    rssi = RSSI(i);
+    bssid = BSSID(i, address);
+    ch = channel(i);
+    return true;
+}
+
+bool WiFiClass::rwHomeNetwork() {
+    static const uint8_t home[6] = {0x5C, 0x49, 0x79, 0x10, 0x20, 0x30};   // RadioMedium's implicit network
+    return !med() || (_scanCount == 1 && memcmp(_scan[0].bssid, home, 6) == 0);
 }
 
 String WiFiClass::SSID(uint8_t i) {
@@ -893,6 +927,7 @@ void WiFiClass::rwEventTick() {
         _evAp = ap;
     }
 
+    scanComplete();
     if (_scanDone) {
         _scanDone = false;
         memset(&info, 0, sizeof info);
@@ -1063,3 +1098,46 @@ esp_err_t esp_wifi_get_max_tx_power(int8_t* power) {
 
 /* [wifimgr] the core's updater (Update.h) */
 UpdateClass Update;
+
+/* ---------------------------------------------------------------- WiFi.STA and WiFi.AP */
+bool STAClass::begin(bool tryConnect) { return WiFi.enableSTA(true) && (!tryConnect || WiFi.begin() != WL_CONNECT_FAILED); }
+bool STAClass::end() { return WiFi.enableSTA(false); }
+bool STAClass::connect() { return WiFi.begin() != WL_CONNECT_FAILED; }
+bool STAClass::connect(const char* ssid, const char* passphrase, int32_t channel, const uint8_t* bssid, bool now) { return WiFi.begin(ssid, passphrase, channel, bssid, now) != WL_CONNECT_FAILED; }
+bool STAClass::reconnect() { return WiFi.reconnect(); }
+bool STAClass::disconnect(bool eraseap, unsigned long) { return WiFi.disconnect(false, eraseap); }
+bool STAClass::config(IPAddress ip, IPAddress gateway, IPAddress subnet, IPAddress dns1, IPAddress dns2) { return WiFi.config(ip, gateway, subnet, dns1, dns2); }
+wl_status_t STAClass::status() { return WiFi.status(); }
+bool STAClass::started() { return (WiFi.getMode() & WIFI_MODE_STA) != 0; }
+bool STAClass::connected() { return WiFi.isConnected(); }
+bool STAClass::hasIP() { return WiFi.isConnected(); }
+IPAddress STAClass::localIP() { return WiFi.localIP(); }
+IPAddress STAClass::subnetMask() { return WiFi.subnetMask(); }
+IPAddress STAClass::gatewayIP() { return WiFi.gatewayIP(); }
+IPAddress STAClass::dnsIP(uint8_t n) { return WiFi.dnsIP(n); }
+String STAClass::macAddress() { return WiFi.macAddress(); }
+String STAClass::SSID() { return WiFi.SSID(); }
+String STAClass::psk() { return WiFi.psk(); }
+String STAClass::BSSIDstr() { return WiFi.BSSIDstr(); }
+int8_t STAClass::RSSI() { return WiFi.RSSI(); }
+const char* STAClass::getHostname() { return WiFi.getHostname(); }
+bool STAClass::setHostname(const char* hostname) { return WiFi.setHostname(hostname); }
+
+bool APClass::begin() { return WiFi.enableAP(true); }
+bool APClass::end() { return WiFi.enableAP(false); }
+bool APClass::create(const char* ssid, const char* passphrase, int channel, int ssid_hidden, int max_connection, bool ftm_responder) {
+    return WiFi.softAP(ssid, passphrase, channel, ssid_hidden, max_connection, ftm_responder);
+}
+bool APClass::clear() { return WiFi.softAPdisconnect(false); }
+bool APClass::config(IPAddress ip, IPAddress gateway, IPAddress subnet, IPAddress, IPAddress) { return WiFi.softAPConfig(ip, gateway, subnet); }
+bool APClass::enableNAPT(bool enable) {
+    if (enable) log_e("NAPT is not simulated: the access point's stations do not reach the station's network");
+    return !enable;
+}
+bool APClass::started() { return (WiFi.getMode() & WIFI_MODE_AP) != 0; }
+IPAddress APClass::localIP() { return started() ? WiFi.softAPIP() : IPAddress((uint32_t)0); }
+String APClass::macAddress() { return WiFi.softAPmacAddress(); }
+String APClass::SSID() { return WiFi.softAPSSID(); }
+uint8_t APClass::stationCount() { return WiFi.softAPgetStationNum(); }
+const char* APClass::getHostname() { return WiFi.softAPgetHostname(); }
+bool APClass::setHostname(const char* hostname) { return WiFi.softAPsetHostname(hostname); }

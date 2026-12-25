@@ -90,7 +90,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             char[] original = source.ToCharArray();
             char[] noComments;
             char[] masked;
-            Mask(source, out noComments, out masked);
+            var directives = new List<int>();
+            Mask(source, out noComments, out masked, directives);
+            OneAlternative(noComments, masked, directives);
 
             int[] lineStart = LineStarts(source);
             var result = new Result();
@@ -327,6 +329,53 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return lo;
         }
 
+        /// <summary>
+        /// [kosullu-ayrac] "#ifdef A … if (a) { … #else … if (b) { … #endif": only one of the alternatives is compiled, but both
+        /// open a block. In every alternative after the first (and in one under "#if 0") whose braces do not balance they are masked as
+        /// ';', and its parentheses as spaces when those do not, so that the blocks outside are counted once.
+        /// </summary>
+        private static void OneAlternative(char[] noComments, char[] masked, List<int> directives)
+        {
+            var open = new Stack<(int From, bool Counts)>();
+            foreach (int at in directives)
+            {
+                int w = at + 1;
+                while (w < noComments.Length && (noComments[w] == ' ' || noComments[w] == '\t')) w++;
+                string word = Word(noComments, w);
+                int end = at;
+                while (end < masked.Length && masked[end] != '\n') end++;
+                if (word == "if" || word == "ifdef" || word == "ifndef")
+                {
+                    bool never = word == "if" && new string(noComments, w + 2, Math.Max(0, end - w - 2)).Trim() == "0";
+                    open.Push((end, !never));
+                }
+                else if (open.Count > 0 && (word == "else" || word.StartsWith("elif", StringComparison.Ordinal) || word == "endif"))
+                {
+                    var (from, counts) = open.Pop();
+                    if (!counts) MaskUnbalanced(masked, from, at);
+                    if (word != "endif") open.Push((end, !counts && word == "else"));
+                }
+            }
+        }
+
+        private static void MaskUnbalanced(char[] masked, int from, int to)
+        {
+            int braces = 0, parens = 0;
+            for (int i = from; i < to; i++)
+            {
+                if (masked[i] == '{') braces++;
+                else if (masked[i] == '}') braces--;
+                else if (masked[i] == '(') parens++;
+                else if (masked[i] == ')') parens--;
+            }
+
+            for (int i = from; i < to; i++)
+            {
+                if (braces != 0 && (masked[i] == '{' || masked[i] == '}')) masked[i] = ';';
+                else if (parens != 0 && (masked[i] == '(' || masked[i] == ')')) masked[i] = ' ';
+            }
+        }
+
         private static string Collapse(string s)
         {
             var sb = new StringBuilder(s.Length);
@@ -351,7 +400,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// noComments: comments replaced by spaces. masked: additionally string/char literal
         /// contents and whole preprocessor lines replaced by spaces. Newlines are kept in both.
         /// </summary>
-        private static void Mask(string s, out char[] noComments, out char[] masked)
+        private static void Mask(string s, out char[] noComments, out char[] masked, List<int>? directives = null)
         {
             noComments = s.ToCharArray();
             masked = s.ToCharArray();
@@ -377,6 +426,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (lineStart && c == '#')
                 {
                     // Preprocessor directive (with continuation lines): invisible to the scanner.
+                    directives?.Add(i);
                     while (i < n && s[i] != '\n')
                     {
                         if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n')

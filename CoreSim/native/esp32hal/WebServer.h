@@ -14,6 +14,8 @@
 #include "Arduino.h"
 #include "WiFi.h"
 #include "FS.h"
+#include "Uri.h"
+#include <memory>
 
 typedef enum {
     HTTP_DELETE = 0,
@@ -28,7 +30,7 @@ typedef enum {
     HTTP_ANY = 255,
 } HTTPMethod;
 
-enum HTTPAuthMethod { BASIC_AUTH, DIGEST_AUTH };
+enum HTTPAuthMethod { BASIC_AUTH, DIGEST_AUTH, OTHER_AUTH };
 
 #define CONTENT_LENGTH_UNKNOWN ((size_t)-1)
 #define CONTENT_LENGTH_NOT_SET ((size_t)-2)
@@ -50,9 +52,26 @@ typedef struct {
 } HTTPUpload;
 #define WEBSERVER_MAX_HEADERS 24
 
+class WebServer;
+/* What on() gives back: the route, which setFilter() may close to some requests. */
+class RequestHandler {
+public:
+    typedef std::function<bool(WebServer&)> FilterFunction;
+    RequestHandler& setFilter(FilterFunction filter) {
+        _filter = filter;
+        return *this;
+    }
+
+protected:
+    FilterFunction _filter;
+    friend class WebServer;
+};
+
 class WebServer {
 public:
     typedef std::function<void(void)> THandlerFunction;
+    /* the password a name goes with (a new String the server deletes), or null: user, realm's parameters */
+    typedef std::function<String*(HTTPAuthMethod mode, String enteredUsernameOrReq, String extraParams[])> THandlerFunctionAuthCheck;
 
     WebServer(int port = 80);
     WebServer(IPAddress addr, int port = 80);
@@ -64,9 +83,9 @@ public:
     void close();
     void stop() { close(); }
 
-    void on(const String& uri, THandlerFunction handler) { on(uri, HTTP_ANY, handler); }
-    void on(const String& uri, HTTPMethod method, THandlerFunction fn);
-    void on(const String& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn);
+    RequestHandler& on(const Uri& uri, THandlerFunction handler) { return on(uri, HTTP_ANY, handler); }
+    RequestHandler& on(const Uri& uri, HTTPMethod method, THandlerFunction fn) { return on(uri, method, fn, nullptr); }
+    RequestHandler& on(const Uri& uri, HTTPMethod method, THandlerFunction fn, THandlerFunction ufn);
     void onNotFound(THandlerFunction fn) { _notFound = fn; }
     void onFileUpload(THandlerFunction fn) { _fileUpload = fn; }
     HTTPUpload& upload() { return _upload; }
@@ -75,6 +94,8 @@ public:
     HTTPMethod method() const { return _method; }
     WiFiClient& client() { return _client; }
 
+    /* what stood in the path's braces, or in the expression's groups */
+    String pathArg(unsigned int i) const { return i < _pathArgs.size() ? _pathArgs[i] : String(""); }
     String arg(const String& name) const;
     String arg(int i) const;
     String argName(int i) const;
@@ -89,7 +110,9 @@ public:
     bool hasHeader(const String& name) const;
     String hostHeader() const { return header("Host"); }
 
+    bool authenticate(THandlerFunctionAuthCheck fn);
     bool authenticate(const char* username, const char* password);
+    bool authenticateBasicSHA1(const char* username, const char* sha1AsBase64orHex);
     void requestAuthentication(HTTPAuthMethod mode = BASIC_AUTH, const char* realm = NULL, const String& authFailMsg = String(""));
 
     void send(int code, const char* content_type = NULL, const String& content = String(""));
@@ -102,6 +125,10 @@ public:
     void sendHeader(const String& name, const String& value, bool first = false);
     void sendContent(const String& content) { sendContent(content.c_str(), content.length()); }
     void sendContent(const char* content, size_t size);
+    /* a response in pieces of any length: begun, written, ended by the handler */
+    void chunkResponseBegin(const char* contentType = "text/plain");
+    void chunkWrite(const char* data, size_t length) { sendContent(data, length); }
+    void chunkResponseEnd();
     void sendContent_P(PGM_P content) { sendContent(String(content)); }
     void sendContent_P(PGM_P content, size_t size) { sendContent(content, size); }
     /* [fs] a file as the response: its size as the length, the bytes in pieces; the bytes sent */
@@ -117,8 +144,8 @@ public:
     static String responseCodeToString(int code);
 
 private:
-    struct Route {
-        String uri;
+    struct Route : RequestHandler {
+        std::unique_ptr<Uri> uri;
         HTTPMethod method;
         THandlerFunction fn;
         THandlerFunction ufn;
@@ -139,7 +166,8 @@ private:
 
     WiFiServer _server;
     WiFiClient _client;
-    std::vector<Route> _routes;
+    std::vector<std::unique_ptr<Route>> _routes;
+    std::vector<String> _pathArgs;
     THandlerFunction _notFound;
     THandlerFunction _fileUpload;
     HTTPUpload _upload;

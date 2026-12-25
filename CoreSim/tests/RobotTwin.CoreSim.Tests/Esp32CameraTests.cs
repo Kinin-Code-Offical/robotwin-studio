@@ -34,7 +34,7 @@ void loop() {
   if (!fb) { Serial.println(""no frame""); delay(100); return; }
   unsigned long sum = 0;
   for (size_t i = 0; i < fb->len; i++) sum += fb->buf[i];
-  Serial.printf(""frame %dx%d len=%d mean=%lu t=%ld.%06ld\n"", (int)fb->width, (int)fb->height, (int)fb->len, sum / fb->len, fb->timestamp.tv_sec, fb->timestamp.tv_usec);
+  Serial.printf(""frame %dx%d len=%d mean=%lu t=%ld.%06ld\n"", (int)fb->width, (int)fb->height, (int)fb->len, sum / fb->len, (long)fb->timestamp.tv_sec, (long)fb->timestamp.tv_usec);
   esp_camera_fb_return(fb);
 }
 ";

@@ -16,6 +16,8 @@ public:
     vla(const vla&) = delete;
     vla& operator=(const vla&) = delete;
     operator T*() const { return p_; }
+    template <typename U>
+    explicit operator U*() const { return (U*)p_; }   /* (config_t*)buf, as an array decays and is cast */
 
 private:
     T* p_;

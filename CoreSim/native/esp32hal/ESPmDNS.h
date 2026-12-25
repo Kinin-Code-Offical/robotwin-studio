@@ -15,6 +15,7 @@ public:
     void end();
     void setInstanceName(const char*) {}
     void setInstanceName(const String&) {}
+    String instanceName(int idx) { return hostname(idx); }   /* the core's responder names an instance after its host */
     bool addService(const char* service, const char* proto, uint16_t port);
     bool addService(const String& service, const String& proto, uint16_t port) { return addService(service.c_str(), proto.c_str(), port); }
     bool addServiceTxt(const char*, const char*, const char*, const char*) { return _begun; }

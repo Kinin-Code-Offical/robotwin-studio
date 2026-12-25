@@ -52,7 +52,7 @@ void loop() {
   uint32_t dark = col[darkest] / 30;
   int contrast = (int)mean - (int)dark;
   Serial.printf("kare %u  t=%ld.%03ld s  ortalama %u  bant x=%d  kontrast %d  %s\n", frames,
-                fb->timestamp.tv_sec, fb->timestamp.tv_usec / 1000, mean, darkest, contrast,
+                (long)fb->timestamp.tv_sec, (long)(fb->timestamp.tv_usec / 1000), mean, darkest, contrast,
                 contrast > 25 ? "BANT VAR" : "bant yok");
   esp_camera_fb_return(fb);
   delay(200);

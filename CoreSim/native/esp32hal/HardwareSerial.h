@@ -2,7 +2,16 @@
 #ifndef RW_HARDWARE_SERIAL_H
 #define RW_HARDWARE_SERIAL_H
 #ifdef __cplusplus
+#include <functional>
 #include "Stream.h"
+
+/* the core's receive errors (onReceiveError()); the simulated line has none of its own */
+typedef enum { UART_NO_ERROR, UART_BREAK_ERROR, UART_BUFFER_FULL_ERROR, UART_FIFO_OVF_ERROR, UART_FRAME_ERROR, UART_PARITY_ERROR } hardwareSerial_error_t;
+typedef enum { UART_CLK_SRC_DEFAULT = 0, UART_CLK_SRC_APB = 4, UART_CLK_SRC_REF_TICK = 6 } SerialClkSrc;
+typedef std::function<void(void)> OnReceiveCb;
+typedef std::function<void(hardwareSerial_error_t)> OnReceiveErrorCb;
+/* the transmitter's signal onto the port's own receiver, inside the chip (the pin named is the receiver's) */
+void uart_internal_loopback(uint8_t uartNum, int8_t rxPin);
 
 #define SERIAL_5N1 0x8000010
 #define SERIAL_6N1 0x8000014
@@ -88,7 +97,10 @@ public:
 #endif
     bool setRxTimeout(uint8_t) { return true; }
     bool setRxFIFOFull(uint8_t) { return true; }
-    void onReceive(void (*function)(void), bool onlyOnTimeout = false);
+    void onReceive(OnReceiveCb function, bool onlyOnTimeout = false);
+    void onReceiveError(OnReceiveErrorCb function) { _onReceiveError = function; }
+    bool setClockSource(SerialClkSrc) { return true; }
+    void rwLoopback(bool on) { _loopback = on; }
 
     /* Simulator side: bytes arriving from the host. Returns how many fitted into the RX buffer. */
     int rwPush(const uint8_t* data, int length);
@@ -110,7 +122,10 @@ private:
     int _rxPin;
     int _txPin;
     uint32_t _config;
-    void (*_onReceive)(void);
+    OnReceiveCb _onReceive;
+    OnReceiveErrorCb _onReceiveError;
+    bool _loopback = false;
+    struct Back;
     void announcePins();   // [uart-pins] the host puts the port's frames on these pads
 };
 

@@ -69,12 +69,11 @@ namespace RobotTwin.CoreSim.Sdk.Scripting
             _process = Process.Start(start) ?? throw new InvalidOperationException("the script host did not start");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);
             _answers = new LineReader(_process.StandardOutput, "Script sandbox " + _process.Id);
-            _process.ErrorDataReceived += (_, e) =>
+            LineReader.Each(_process.StandardError, "Script sandbox " + _process.Id + " errors", line =>
             {
-                if (e.Data is { Length: > 0 } line) Say(line);
-                else if (e.Data == null) _saidAll.Set();
-            };
-            _process.BeginErrorReadLine();
+                if (line == null) _saidAll.Set();
+                else if (line.Length > 0) Say(line);
+            });
             Exchange(new JsonObject { ["op"] = "hello" }, null);
         }
 

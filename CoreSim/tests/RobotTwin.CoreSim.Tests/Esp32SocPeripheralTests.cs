@@ -247,6 +247,26 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [ozet-kopyasi] SHA-384 and SHA-512 share one engine and its state: IDF copies a running SHA-384 with SHA-512's LOAD, as a TLS
+        /// handshake does with its transcript. The digest of "abc" (FIPS 180-4), read by either LOAD.
+        /// </summary>
+        [Fact]
+        public void ARunningSha384IsReadWithSha512sLoad()
+        {
+            foreach (uint load in new uint[] { 0x3FF030A8, 0x3FF030B8 })   // SHA_384_LOAD, SHA_512_LOAD
+            {
+                var soc = Chip();
+                for (uint i = 0; i < 32; i++) soc.Write32(0x3FF03000 + 4 * i, i == 0 ? 0x61626380u : i == 31 ? 24u : 0u);
+                soc.Write32(0x3FF030A0, 1);   // SHA_384_START
+                soc.Write32(load, 1);
+                Assert.Equal(0xcb00753fu, soc.Read32(0x3FF03000));
+                Assert.Equal(0x45a35e8bu, soc.Read32(0x3FF03004));
+                Assert.Equal(0x58baeca1u, soc.Read32(0x3FF03028));
+                Assert.Equal(0x34c825a7u, soc.Read32(0x3FF0302C));
+            }
+        }
+
+        /// <summary>
         /// [crypto] The RSA accelerator driven as IDF's ESP32 bignum port does: the two-stage Montgomery product with
         /// r = R² mod M and M' = −M⁻¹ mod 2³², a plain product (mode 8 + blocks − 1) and an exponentiation, against BigInteger.
         /// </summary>

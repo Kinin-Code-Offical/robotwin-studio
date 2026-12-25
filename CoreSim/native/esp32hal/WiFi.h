@@ -47,7 +47,19 @@ typedef enum {
     WIFI_AUTH_WPA_WPA2_PSK,
     WIFI_AUTH_WPA2_ENTERPRISE,
     WIFI_AUTH_WPA3_PSK,
-    WIFI_AUTH_MAX
+    WIFI_AUTH_WPA2_WPA3_PSK,
+    WIFI_AUTH_WAPI_PSK,
+    WIFI_AUTH_OWE,
+    WIFI_AUTH_WPA3_ENT_192,
+    WIFI_AUTH_WPA3_EXT_PSK,
+    WIFI_AUTH_WPA3_EXT_PSK_MIXED_MODE,
+    WIFI_AUTH_DPP,
+    WIFI_AUTH_WPA3_ENTERPRISE,
+    WIFI_AUTH_WPA2_WPA3_ENTERPRISE,
+    WIFI_AUTH_WPA_ENTERPRISE,
+    WIFI_AUTH_UNKNOWN,
+    WIFI_AUTH_MAX,
+    WIFI_AUTH_ENTERPRISE = WIFI_AUTH_WPA2_ENTERPRISE
 } wifi_auth_mode_t;
 
 typedef enum {
@@ -81,11 +93,11 @@ typedef enum {
     ARDUINO_EVENT_ETH_GOT_IP,
     ARDUINO_EVENT_ETH_LOST_IP,
     ARDUINO_EVENT_ETH_GOT_IP6,
-    ARDUINO_EVENT_WIFI_OFF,
+    ARDUINO_EVENT_WIFI_OFF = 100,   /* the core's own numbers: sketches print them */
     ARDUINO_EVENT_WIFI_READY,
     ARDUINO_EVENT_WIFI_SCAN_DONE,
     ARDUINO_EVENT_WIFI_FTM_REPORT,
-    ARDUINO_EVENT_WIFI_STA_START,
+    ARDUINO_EVENT_WIFI_STA_START = 110,
     ARDUINO_EVENT_WIFI_STA_STOP,
     ARDUINO_EVENT_WIFI_STA_CONNECTED,
     ARDUINO_EVENT_WIFI_STA_DISCONNECTED,
@@ -93,13 +105,36 @@ typedef enum {
     ARDUINO_EVENT_WIFI_STA_GOT_IP,
     ARDUINO_EVENT_WIFI_STA_GOT_IP6,
     ARDUINO_EVENT_WIFI_STA_LOST_IP,
-    ARDUINO_EVENT_WIFI_AP_START,
+    ARDUINO_EVENT_WIFI_AP_START = 130,
     ARDUINO_EVENT_WIFI_AP_STOP,
     ARDUINO_EVENT_WIFI_AP_STACONNECTED,
     ARDUINO_EVENT_WIFI_AP_STADISCONNECTED,
     ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED,
     ARDUINO_EVENT_WIFI_AP_PROBEREQRECVED,
     ARDUINO_EVENT_WIFI_AP_GOT_IP6,
+    ARDUINO_EVENT_WPS_ER_SUCCESS = 140,
+    ARDUINO_EVENT_WPS_ER_FAILED,
+    ARDUINO_EVENT_WPS_ER_TIMEOUT,
+    ARDUINO_EVENT_WPS_ER_PIN,
+    ARDUINO_EVENT_WPS_ER_PBC_OVERLAP,
+    ARDUINO_EVENT_SC_SCAN_DONE = 150,
+    ARDUINO_EVENT_SC_FOUND_CHANNEL,
+    ARDUINO_EVENT_SC_GOT_SSID_PSWD,
+    ARDUINO_EVENT_SC_SEND_ACK_DONE,
+    ARDUINO_EVENT_PROV_INIT = 160,
+    ARDUINO_EVENT_PROV_DEINIT,
+    ARDUINO_EVENT_PROV_START,
+    ARDUINO_EVENT_PROV_END,
+    ARDUINO_EVENT_PROV_CRED_RECV,
+    ARDUINO_EVENT_PROV_CRED_FAIL,
+    ARDUINO_EVENT_PROV_CRED_SUCCESS,
+    ARDUINO_EVENT_PPP_START = 200,
+    ARDUINO_EVENT_PPP_STOP,
+    ARDUINO_EVENT_PPP_CONNECTED,
+    ARDUINO_EVENT_PPP_DISCONNECTED,
+    ARDUINO_EVENT_PPP_GOT_IP,
+    ARDUINO_EVENT_PPP_LOST_IP,
+    ARDUINO_EVENT_PPP_GOT_IP6,
     ARDUINO_EVENT_MAX
 } arduino_event_id_t;
 /* the core 1.x names */
@@ -183,6 +218,7 @@ typedef void (*WiFiEventCb)(arduino_event_id_t event);
 typedef std::function<void(arduino_event_id_t event, arduino_event_info_t info)> WiFiEventFuncCb;
 typedef void (*WiFiEventSysCb)(arduino_event_t* event);
 typedef size_t wifi_event_id_t;
+typedef wifi_event_id_t WiFiEventId_t;
 
 /* The core's WiFiGenericClass, as far as code names it: its static getMode(). */
 class WiFiGenericClass {
@@ -190,8 +226,67 @@ public:
     static wifi_mode_t getMode();
 };
 
+/* The 3.x core's two interface objects, WiFi.STA and WiFi.AP: the station and the access point by themselves. */
+class STAClass {
+public:
+    bool begin(bool tryConnect = false);
+    bool end();
+    bool connect();
+    bool connect(const char* ssid, const char* passphrase = nullptr, int32_t channel = 0, const uint8_t* bssid = nullptr, bool connect = true);
+    bool connect(const String& ssid, const String& passphrase = String()) { return connect(ssid.c_str(), passphrase.c_str()); }
+    bool reconnect();
+    bool disconnect(bool eraseap = false, unsigned long timeout = 0);
+    bool config(IPAddress ip, IPAddress gateway, IPAddress subnet, IPAddress dns1 = (uint32_t)0, IPAddress dns2 = (uint32_t)0);
+    wl_status_t status();
+    bool started();
+    bool connected();
+    bool hasIP();
+    IPAddress localIP();
+    IPAddress subnetMask();
+    IPAddress gatewayIP();
+    IPAddress dnsIP(uint8_t n = 0);
+    String macAddress();
+    String SSID();
+    String psk();
+    String BSSIDstr();
+    int8_t RSSI();
+    const char* getHostname();
+    bool setHostname(const char* hostname);
+};
+
+class APClass {
+public:
+    bool begin();
+    bool end();
+    bool create(const char* ssid, const char* passphrase = nullptr, int channel = 1, int ssid_hidden = 0, int max_connection = 4, bool ftm_responder = false);
+    bool create(const String& ssid, const String& passphrase = String(), int channel = 1, int ssid_hidden = 0, int max_connection = 4) {
+        return create(ssid.c_str(), passphrase.length() ? passphrase.c_str() : nullptr, channel, ssid_hidden, max_connection);
+    }
+    bool clear();
+    bool config(IPAddress ip, IPAddress gateway, IPAddress subnet, IPAddress dhcp_lease_start = (uint32_t)0, IPAddress dns = (uint32_t)0);
+    bool enableNAPT(bool enable = true);
+    bool enableDhcpCaptivePortal() { return started(); }
+    bool started();
+    bool hasIP() { return started(); }
+    IPAddress localIP();
+    String macAddress();
+    String SSID();
+    uint8_t stationCount();
+    const char* getHostname();
+    bool setHostname(const char* hostname);
+};
+
+typedef enum { WIFI_BAND_MODE_2G_ONLY = 1, WIFI_BAND_MODE_5G_ONLY = 2, WIFI_BAND_MODE_AUTO = 3 } wifi_band_mode_t;
+
 class WiFiClass : public WiFiGenericClass {
 public:
+    STAClass STA;
+    APClass AP;
+    /* the ESP32 has the 2.4 GHz band only */
+    bool setBandMode(wifi_band_mode_t band_mode) { return band_mode != WIFI_BAND_MODE_5G_ONLY; }
+    wifi_band_mode_t getBandMode() { return WIFI_BAND_MODE_2G_ONLY; }
+    void setScanTimeout(uint32_t ms) { (void)ms; }
+    void setScanActiveMinTime(uint32_t ms) { (void)ms; }
     wl_status_t begin(const char* ssid, const char* passphrase = nullptr, int32_t channel = 0, const uint8_t* bssid = nullptr, bool connect = true);
     wl_status_t begin(const String& ssid, const String& passphrase = String()) { return begin(ssid.c_str(), passphrase.c_str()); }
     wl_status_t begin();
@@ -248,7 +343,7 @@ public:
     String softAPSSID() const { return String(_apSsid); }
 
     int16_t scanNetworks(bool async = false, bool show_hidden = false, bool passive = false, uint32_t max_ms_per_chan = 300, uint8_t channel = 0, const char* ssid = nullptr, const uint8_t* bssid = nullptr);
-    int16_t scanComplete() { return _scanCount; }
+    int16_t scanComplete();
     void scanDelete() { _scanCount = WIFI_SCAN_FAILED; }
     String SSID(uint8_t networkItem);
     wifi_auth_mode_t encryptionType(uint8_t networkItem);
@@ -256,6 +351,7 @@ public:
     int32_t channel(uint8_t networkItem);
     uint8_t* BSSID(uint8_t networkItem, uint8_t* bssid = nullptr);
     String BSSIDstr(uint8_t networkItem);
+    bool getNetworkInfo(uint8_t networkItem, String& ssid, uint8_t& encryptionType, int32_t& RSSI, uint8_t*& BSSID, int32_t& channel);
 
     static int hostByName(const char* aHostname, IPAddress& aResult);
 
@@ -281,6 +377,8 @@ public:
         return _psk;
     }
 
+    /* Simulator: the scan found the virtual home network only, which lets in any name (a world without a router). */
+    bool rwHomeNetwork();
     /* Simulator: true when this board runs inside a RobotWin world radio medium. */
     static bool simulatedMedium();
 
@@ -312,6 +410,8 @@ private:
     IPAddress _dns = IPAddress(192, 168, 1, 1);
     IPAddress _apIP = IPAddress(192, 168, 4, 1);
     int16_t _scanCount = WIFI_SCAN_FAILED;
+    uint64_t _scanEndNs = 0;
+    int16_t scanRead();
     /* medium state (refreshed by status()) */
     int _medStatus = WL_IDLE_STATUS;
     int _medRssi = 0;
@@ -348,6 +448,9 @@ public:
     int read(uint8_t* buf, size_t size) override;
     int peek() override;
     void flush() override {}
+    void clear() {   /* what has come in is let go */
+        while (available() > 0) read();
+    }
     void stop() override;
     uint8_t connected() override;
     void setNoDelay(bool) {}
@@ -410,6 +513,7 @@ public:
     int read(char* buf, size_t len) override { return read(reinterpret_cast<unsigned char*>(buf), len); }
     int peek() override { return _rxPos < _rxLen ? _rx[_rxPos] : -1; }
     void flush() override { _rxPos = _rxLen; }
+    void clear() { _rxPos = _rxLen; }
     IPAddress remoteIP() override { return _remoteIP; }
     uint16_t remotePort() override { return _remotePort; }
 
@@ -425,5 +529,26 @@ private:
     IPAddress _remoteIP;
     uint16_t _remotePort = 0;
 };
+
+/* The 3.x core's names: its NetworkClient, NetworkServer and NetworkUDP are what WiFiClient & co. are here, and its Network
+ * object the events and the name service every interface shares. */
+typedef WiFiClient NetworkClient;
+typedef WiFiServer NetworkServer;
+typedef WiFiUDP NetworkUDP;
+typedef wifi_event_id_t network_event_handle_t;
+
+class NetworkManager {
+public:
+    bool begin() { return true; }
+    int hostByName(const char* name, IPAddress& result) { return WiFi.hostByName(name, result); }
+    uint8_t* macAddress(uint8_t* mac) { return WiFi.macAddress(mac); }
+    String macAddress() { return WiFi.macAddress(); }
+    static const char* getHostname() { return WiFi.getHostname(); }
+    static bool setHostname(const char* name) { return WiFi.setHostname(name); }
+    template <typename F> network_event_handle_t onEvent(F callback, arduino_event_id_t event = ARDUINO_EVENT_MAX) { return WiFi.onEvent(callback, event); }
+    template <typename F> void removeEvent(F callback, arduino_event_id_t event = ARDUINO_EVENT_MAX) { WiFi.removeEvent(callback, event); }
+    void removeEvent(network_event_handle_t id) { WiFi.removeEvent(id); }
+};
+extern NetworkManager Network;
 
 #endif

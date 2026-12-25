@@ -4,6 +4,7 @@
  * only blocks when the FIFO is full, as on the ESP32). Input bytes are pushed by the
  * host (rw_serial_rx) into a 256-byte RX buffer (setRxBufferSize to change).
  */
+#include <string>
 #include "Arduino.h"
 #include "rw_internal.h"
 
@@ -211,6 +212,11 @@ void HardwareSerial::flush(bool txOnly) {
 
 size_t HardwareSerial::write(uint8_t c) { return write(&c, 1); }
 
+struct HardwareSerial::Back {
+    HardwareSerial* port;
+    std::string bytes;
+};
+
 size_t HardwareSerial::write(const uint8_t* buffer, size_t size) {
     rw::charge(rw::cost(kCostSerialCall));
     if (!_begun || !buffer || size == 0) return 0;
@@ -226,6 +232,16 @@ size_t HardwareSerial::write(const uint8_t* buffer, size_t size) {
     _txDoneNs = start + byte_ns * size;
     uint64_t backlog = _txDoneNs - now;
     uint64_t allowed = byte_ns * kTxFifo;
+    if (_loopback) {
+        // [seri-geri] each byte is back when its stop bit has gone out; bytes written together come as one
+        Back* b = new Back{this, std::string(reinterpret_cast<const char*>(buffer), size)};
+        rw::schedule_event(_txDoneNs, [](void* p) {
+            Back* back = static_cast<Back*>(p);
+            back->port->rwPush(reinterpret_cast<const uint8_t*>(back->bytes.data()), (int)back->bytes.size());
+            delete back;
+        }, b);
+    }
+
     if (backlog > allowed) rw::charge(backlog - allowed);
     return size;
 }
@@ -259,7 +275,7 @@ bool HardwareSerial::setPins(int8_t rxPin, int8_t txPin, int8_t, int8_t) {
     return true;
 }
 
-void HardwareSerial::onReceive(void (*function)(void), bool) { _onReceive = function; }
+void HardwareSerial::onReceive(OnReceiveCb function, bool) { _onReceive = function; }
 
 int HardwareSerial::rwPush(const uint8_t* data, int length) {
     if (!_rx) {
@@ -277,7 +293,7 @@ int HardwareSerial::rwPush(const uint8_t* data, int length) {
 
     if (n > 0) {
         rw::notify(this);
-        if (_onReceive && _begun) rw::raise_isr([](void* fn) { reinterpret_cast<void (*)(void)>(fn)(); }, reinterpret_cast<void*>(_onReceive));
+        if (_onReceive && _begun) rw::raise_isr([](void* port) { static_cast<HardwareSerial*>(port)->_onReceive(); }, this);
     }
 
     return n;
@@ -287,6 +303,10 @@ void HardwareSerial::waitForData(unsigned long deadlineMillis) {
     uint64_t deadline = rw::ms_to_ns(deadlineMillis) + rw::config.time_origin_ns;
     if (_rxCount > 0) return;
     rw::wait_on(this, deadline);
+}
+
+void uart_internal_loopback(uint8_t uartNum, int8_t) {
+    if (uartNum < 3 && g_port[uartNum]) g_port[uartNum]->rwLoopback(true);
 }
 
 namespace rw {

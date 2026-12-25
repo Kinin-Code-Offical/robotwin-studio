@@ -132,6 +132,19 @@ private:
     bool _indicate = false;
 };
 
+/* A characteristic's description as people read it. */
+class BLE2901 : public BLEDescriptor {
+public:
+    BLE2901() : BLEDescriptor(BLEUUID((uint16_t)0x2901)) {}
+    void setDescription(const String& text) { _text = text; }
+    String getDescription() { return _text; }
+    void setValue(const String& text) { _text = text; }
+    void setAccessPermissions(uint16_t) {}
+
+private:
+    String _text;
+};
+
 class BLECharacteristic;
 class BLECharacteristicCallbacks {
 public:
@@ -214,10 +227,12 @@ public:
     uint32_t getConnectedCount() { return _connected; }
     BLEAdvertising* getAdvertising();
     void startAdvertising();
+    void advertiseOnDisconnect(bool on) { _again = on; }
     void disconnect(uint16_t connId);
 
     BLEServerCallbacks* _cb = nullptr;
     uint32_t _connected = 0;
+    bool _again = false;
 };
 
 class BLEAdvertisementData {
@@ -321,8 +336,8 @@ typedef enum { ESP_PWR_LVL_N12 = 0, ESP_PWR_LVL_N9, ESP_PWR_LVL_N6, ESP_PWR_LVL_
 
 class BLEDevice {
 public:
-    static void init(const String& deviceName);
-    static void init(const char* deviceName) { init(String(deviceName ? deviceName : "")); }
+    static bool init(const String& deviceName);
+    static bool init(const char* deviceName) { return init(String(deviceName ? deviceName : "")); }
     static void deinit(bool release_memory = false);
     static bool getInitialized();
     static BLEScan* getScan();

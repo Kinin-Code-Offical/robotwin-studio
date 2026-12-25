@@ -261,10 +261,11 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
 
             if (register == 0x3FF5F06C || register == 0x3FF6006C)
             {
-                // ... and its result: XTAL (40 MHz) cycles during the requested slow-clock (150 kHz) cycles, from bit 7
+                // ... and its result: XTAL (40 MHz) cycles during the requested cycles of the slow clock (150 kHz) or, CLK_SEL 1,
+                // of the 8 MHz oscillator's 256th, from bit 7
                 _registers.TryGetValue(register - 4, out uint config);
                 uint slowCycles = (config >> 16) & 0x7FFF;
-                value = (uint)(slowCycles * 40e6 / 150e3) << 7;
+                value = (uint)(slowCycles * 40e6 / ((config >> 13 & 3) == 1 ? FastOscillatorHz / 256 : 150e3)) << 7;
                 return true;
             }
 
@@ -294,6 +295,7 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             if (WriteCryptoRegister(register, value)) return true;   // [crypto] SHA and AES (Esp32Soc.Crypto.cs)
             if (WriteRsaRegister(register, value)) return true;   // [crypto] the RSA accelerator (Esp32Soc.Rsa.cs)
             WriteSleepRegister(register, value);
+            WriteTouchRegister(register, value);
             if (WriteTimerRegister(register, value)) return true;
             if (WriteAdcRegister(register, value)) return true;
             if (WriteLedcRegister(register, value)) return true;

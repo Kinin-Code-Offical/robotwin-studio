@@ -2,11 +2,14 @@
 #include "EEPROM.h"
 #include "SPI.h"
 #include "rw_internal.h"
+#include <string>
 #ifdef ROBOTWIN_STM32
 #include "rw_stm32_board.h"
 #endif
 
 EEPROMClass EEPROM;
+
+static std::string key(const char* name) { return strcmp(name, "eeprom") == 0 ? std::string(name) : std::string("eeprom.") + name; }
 SPIClass SPI(VSPI);
 
 bool EEPROMClass::begin(size_t size) {
@@ -25,7 +28,7 @@ bool EEPROMClass::begin(size_t size) {
     } else {
         // [nvs] what an earlier boot committed (as much of it as this size holds)
         static uint8_t stored[4096];
-        int n = rw::flash_read("eeprom", stored, (int)sizeof stored);
+        int n = rw::flash_read(key(_name).c_str(), stored, (int)sizeof stored);
         if (n > 0) memcpy(p, stored, (size_t)n < size ? (size_t)n : size);
     }
 
@@ -39,7 +42,7 @@ bool EEPROMClass::commit() {
     if (!_data) return false;
     if (!_dirty) return true;
     _dirty = false;
-    return rw::flash_write("eeprom", _data, (int)_size);
+    return rw::flash_write(key(_name).c_str(), _data, (int)_size);
 }
 
 void EEPROMClass::end() {

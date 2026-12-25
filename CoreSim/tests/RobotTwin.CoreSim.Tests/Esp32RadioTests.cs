@@ -361,6 +361,67 @@ void setup() {
 void loop() { delay(10); }
 ";
 
+        // [ornek-uyum] the core's path patterns, passwords and chunks, and datagrams handed to a function, between two boards
+        public const string PathServerSketch = @"
+#include <WiFi.h>
+#include <WebServer.h>
+#include <AsyncUDP.h>
+#include <uri/UriBraces.h>
+#include <uri/UriRegex.h>
+WebServer s(80);
+AsyncUDP udp;
+void setup() {
+  Serial.begin(115200);
+  WiFi.softAP(""kart"", ""12345678"");
+  s.on(UriBraces(""/led/{}/{}""), []() { s.send(200, ""text/plain"", s.pathArg(0) + ""="" + s.pathArg(1)); });
+  s.on(UriRegex(""^\\/sayi\\/([0-9]+)$""), HTTP_GET, []() { s.send(200, ""text/plain"", s.pathArg(0)); });
+  s.on(""/gizli"", []() {
+    if (!s.authenticateBasicSHA1(""pilot"", ""8cb124f8c277c16ec0b2ee00569fd151a08e342b"")) return s.requestAuthentication();
+    s.send(200, ""text/plain"", ""girdi"");
+  });
+  s.on(""/parca"", []() { s.chunkResponseBegin(""text/plain""); for (int i = 0; i < 3; i++) s.chunkWrite(""abc"", 3); s.chunkResponseEnd(); });
+  s.begin();
+  if (udp.listen(1234)) udp.onPacket([](AsyncUDPPacket packet) {
+    Serial.printf(""udp %u broadcast=%d multicast=%d port=%u "", (unsigned)packet.length(), packet.isBroadcast(), packet.isMulticast(), packet.localPort());
+    Serial.write(packet.data(), packet.length());
+    Serial.println();
+    packet.printf(""aldim %u"", (unsigned)packet.length());
+  });
+}
+void loop() { s.handleClient(); delay(2); }
+";
+
+        public const string PathClientSketch = @"
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <AsyncUDP.h>
+AsyncUDP udp;
+String get(const char* path, const char* password = nullptr) {
+  HTTPClient h;
+  h.begin(String(""http://192.168.4.1"") + path);
+  if (password) h.setAuthorization(""pilot"", password);
+  int c = h.GET();
+  String r = String(c);
+  if (c == 200) r += "":"" + h.getString();
+  h.end();
+  return r;
+}
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  WiFi.begin(""kart"", ""12345678"");
+  while (WiFi.status() != WL_CONNECTED) delay(50);
+  String r = get(""/led/5/ac"") + "" "" + get(""/sayi/42"") + "" "" + get(""/sayi/x"") + "" "" + get(""/gizli"") + "" "" + get(""/gizli"", ""yanlis"") + "" "" + get(""/gizli"", ""esp32"") + "" "" + get(""/parca"");
+  Serial.printf(""WEB %s\n"", r.c_str());
+  if (udp.connect(IPAddress(192, 168, 4, 1), 1234)) {
+    udp.onPacket([](AsyncUDPPacket& packet) { Serial.printf(""yanit %.*s\n"", (int)packet.length(), (char*)packet.data()); });
+    udp.print(""selam"");
+    udp.broadcastTo(""herkese"", 1234);
+  }
+}
+void loop() { delay(10); }
+";
+
         public Esp32RadioFixture()
         {
             Available = Esp32SketchCompiler.IsToolchainAvailable;
@@ -377,6 +438,8 @@ void loop() { delay(10); }
                 ["espnow"] = EspNow,
                 ["web-server"] = WebServerSketch,
                 ["web-client"] = WebClientSketch,
+                ["path-server"] = PathServerSketch,
+                ["path-client"] = PathClientSketch,
                 ["mdns-host"] = MdnsHostSketch,
                 ["mdns-ask"] = MdnsAskSketch,
                 ["spp-slave"] = SppSlaveSketch,
@@ -698,6 +761,22 @@ void loop() { delay(10); }
             Assert.Contains("R6 HTTP/1.1 200 OK | 4~bir ~3~iki~0~~", text);   // chunked
             Assert.Contains("R7 HTTP/1.1 200 OK | <b>dosya</b>", text);   // [fs] serveStatic from LittleFS
             Assert.Contains("DNS n=45 id=1234 rcode=0 ip=192.168.4.1", text);
+        }
+
+        [Esp32Fact]
+        public void PathPatternsPasswordsAndDatagramsToAFunction()
+        {
+            var m = new RadioMedium();
+            m.ImplicitNetworkEnabled = false;
+            using var server = new Board(m, "server", new Vec3(0, 0, 0.05), _fx.Dll("path-server"));
+            using var client = new Board(m, "client", new Vec3(1.5, 0, 0.05), _fx.Dll("path-client"));
+            Run(m, 4.0, 1e-3, server, client);
+            _out.WriteLine(server.Serial.ToString());
+            _out.WriteLine(client.Serial.ToString());
+            Assert.Contains("WEB 200:5=ac 200:42 404 401 401 200:girdi 200:abcabcabc\n", client.Serial.ToString());
+            Assert.Contains("udp 5 broadcast=0 multicast=0 port=1234 selam", server.Serial.ToString());
+            Assert.Contains("udp 7 broadcast=1 multicast=0 port=1234 herkese", server.Serial.ToString());
+            Assert.Contains("yanit aldim 5\n", client.Serial.ToString());
         }
 
         /// <summary>[mdns] ESPmDNS between two fast-mode boards: the name and the service are found through the medium.</summary>

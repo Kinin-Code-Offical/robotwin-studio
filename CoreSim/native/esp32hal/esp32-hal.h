@@ -66,7 +66,11 @@ void dacDisable(uint8_t pin);
 typedef uint32_t touch_value_t;
 touch_value_t touchRead(uint8_t pin);
 void touchAttachInterrupt(uint8_t pin, voidFuncPtr userFunc, touch_value_t threshold);
+void touchAttachInterruptArg(uint8_t pin, voidFuncPtrArg userFunc, void* arg, touch_value_t threshold);
 void touchDetachInterrupt(uint8_t pin);
+bool touchInterruptGetLastStatus(uint8_t pin);
+void touchSleepWakeUpEnable(uint8_t pin, touch_value_t threshold);
+void touchSetDefaultThreshold(float percentage);
 void touchSetCycles(uint16_t measure, uint16_t sleep);
 
 /* ---------------------------------------------------------------- RMT (Arduino-ESP32 3.x API)
@@ -173,7 +177,15 @@ uint32_t ledcRead(uint8_t chanOrPin);
 double ledcReadFreq(uint8_t chanOrPin);
 double ledcChangeFrequency(uint8_t chanOrPin, double freq, uint8_t resolution);
 bool ledcFade(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms);
+bool ledcFadeWithInterrupt(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms, voidFuncPtr userFunc);
+bool ledcFadeWithInterruptArg(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms, voidFuncPtrArg userFunc, void* arg);
+bool ledcWriteChannel(uint8_t channel, uint32_t duty);
 bool ledcOutputInvert(uint8_t pin, bool out_invert);
+
+/* ---------------------------------------------------------------- sigma-delta modulator */
+bool sigmaDeltaAttach(uint8_t pin, uint32_t freq);
+bool sigmaDeltaWrite(uint8_t pin, uint8_t duty);
+bool sigmaDeltaDetach(uint8_t pin);
 
 /* ---------------------------------------------------------------- hardware timers
  * core 2.x: timerBegin(num, divider, countUp); timerAttachInterrupt(t, fn, edge);
@@ -217,5 +229,20 @@ bool getLocalTime(struct tm* info, uint32_t ms = 5000);
 void enableLoopWDT();
 void disableLoopWDT();
 void feedLoopWDT();
+
+#if !defined(ROBOTWIN_RP2040) && !defined(ROBOTWIN_STM32)
+#ifndef BOOT_PIN
+#define BOOT_PIN 0   /* the development boards' button */
+#endif
+#ifndef RMT_SYMBOLS_PER_CHANNEL_BLOCK
+#define RMT_SYMBOLS_PER_CHANNEL_BLOCK 64
+#endif
+#ifdef __cplusplus
+/* loop()'s stack: the sketch's own figure, 8 KB without one (the fast mode's own stacks are larger) */
+size_t getArduinoLoopTaskStackSize(void);
+#define SET_LOOP_TASK_STACK_SIZE(sz) size_t getArduinoLoopTaskStackSize(void) { return (sz); }
+void log_print_buf(const uint8_t* b, size_t len);
+#endif
+#endif
 
 #endif

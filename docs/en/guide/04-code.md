@@ -129,7 +129,7 @@ ESP32 boards use installed Arduino libraries too:
   - Fast pulses from outside (a signal generator, a flow sensor, an encoder turning fast) are not lost either: the circuit records the moment each pin the board reads crosses its threshold, and the board takes those edges in time order. Pin interrupts, the pulse counter and MCPWM capture see every edge; a capture takes the edge's own time. In both modes a 10 kHz square wave counts 5000 in half a second.
 - To drive motors, the ESP32's MCPWM works in both modes: ESP-IDF's `driver/mcpwm_prelude.h` (timer, operator, comparator, generator, dead time). A half bridge's two pins get the complementary PWM with its dead time.
 - `ledcWrite` (servo and ESC writes included) waits, as on the chip, until the channel's previous duty update lands at the end of its PWM period. A loop that writes a 50 Hz servo more often than every 20 ms drops to 50 Hz; in a fast control loop, write the servo only every 20 ms.
-- The sleep modes work in both modes. `esp_deep_sleep_start()` powers the board down; the timer or EXT0 starts it again, with its `RTC_DATA_ATTR` variables and the chip's clock kept. `RTC_NOINIT_ATTR` variables are still there after `ESP.restart()` too. `esp_light_sleep_start()` sleeps until the timer, EXT0 or a pin level chosen with `gpio_wakeup_enable` wakes it, then carries on where it was: `esp_sleep_get_wakeup_cause()` names the source and `millis()` goes on by the time slept. Asleep the board draws little current (10 µA in deep sleep, 0.8 mA in light sleep), so battery life comes out as in reality.
+- The sleep modes work in both modes. `esp_deep_sleep_start()` powers the board down; the timer, EXT0, EXT1 (several pads) or a touch starts it again, with its `RTC_DATA_ATTR` variables and the chip's clock kept. `RTC_NOINIT_ATTR` variables are still there after `ESP.restart()` too. `esp_light_sleep_start()` sleeps until the timer, EXT0, EXT1, a touch or a pin level chosen with `gpio_wakeup_enable` wakes it, then carries on where it was: `esp_sleep_get_wakeup_cause()` names the source and `millis()` goes on by the time slept. Asleep the board draws little current (10 µA in deep sleep, 0.8 mA in light sleep), so battery life comes out as in reality.
 - Other libraries that reach into the ESP32's registers directly may not exist in the simulation layer. Then the error names the library that did not compile.
 
 ![An ESP32 sketch built with an installed library](../../images/en/code-esp32-libraries.png)
@@ -256,7 +256,9 @@ ESP32 code (a sketch) is compiled natively on your PC with MSVC (with g++ on Lin
 Supported:
 
 - `pinMode`, `digitalRead/Write`, `attachInterrupt`
-- `analogRead` (with attenuation and resolution settings), `analogWrite`, `ledc*` PWM, `dacWrite`, `touchRead`, `tone`, `pulseIn`
+- `analogRead` (with attenuation and resolution settings), `analogWrite`, `ledc*` PWM (`ledcFade…` and `ledcOutputInvert` included), `dacWrite`, `touchRead`, `touchAttachInterrupt`, `sigmaDeltaAttach`, `tone`, `pulseIn`
+- IDF drivers: `driver/ledc.h`, `driver/adc.h`, `esp_adc_cal.h`
+- `WiFiMulti`, `AsyncUDP`, `ArduinoOTA`; path patterns (`UriBraces`, `UriGlob`, `UriRegex`), passwords and chunked replies in `WebServer`; `MD5Builder`, `SHA1Builder`, `SHA2Builder`, `SHA3Builder`, `HMACBuilder`, `PBKDF2_HMACBuilder`, `base64`
 - Hardware timers, `millis`, `micros`, delays
 - FreeRTOS tasks, queues, semaphores, software timers (`xTimer…`), event groups, stream and message buffers; `esp_timer` and `Ticker`
 - `Serial`, `Wire` (I²C), `EEPROM`, `Servo` / `ESP32Servo`
@@ -308,8 +310,8 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | GPIO, `attachInterrupt` | ✓ | ✓ (GPIO matrix, Schmitt input, IDF's GPIO ISR service; the RTC pads' pulls from their RTC_IO registers) | `Esp32EmulatedBoardTests`: ten rising edges on GPIO4 counted exactly; `Esp32SocPeripheralTests`: GPIO4's pull | |
 | GPIO registers (`GPIO.out_w1ts` …), port register pointers | ✓ | ✓ | `Esp32Tests`: OneWire's and BusIO's way | in the fast mode what is written through a pointer reaches the pin at the sketch's next HAL call |
 | `analogRead` (ADC) | ✓ (ideal line) | ✓ (Espressif's characterisation) | the dimmer reads a 10k/4.7k divider within 5 mV | the two modes give different raw codes for the same voltage (fast mode 1.0 V → 1241); the calibrated voltage is the same |
-| `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC registers, hardware fade) | the dimmer's 5 kHz PWM; servo pulses in the library's ticks | |
-| `dacWrite`, `touchRead` | ✓ | ✓ | 75 untouched, 13 with a finger (through IDF's software filter) | |
+| `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC registers, hardware fade) | the dimmer's 5 kHz PWM; servo pulses in the library's ticks; `SketchDriverTests`: a fade's time, an inverted output | the hardware runs the fade: the sketch does not wait, an interrupt marks its end |
+| `dacWrite`, `touchRead`, `touchAttachInterrupt` | ✓ | ✓ | 75 untouched, 13 with a finger; the interrupt comes at the touch and at the release | values pass IDF's 10 ms software filter; the first `touchRead` waits for the measurement |
 | `Serial` (UART0–2) | ✓ (bit by bit on the pins) | ✓ (FIFO, baud rate; bit by bit on the pins: the GPIO matrix or the IO_MUX's UART function) | an echo firmware prints a long line from the FIFO; UART2 at 9600 baud; `UartPinTests`: a wire from IO17 to IO16 brings 8 characters back in 8.3 ms, an ESP32 and a Pico talk over crossed wires, a GPS's NMEA is read off the wire | in the fast mode `begin()`'s pins and frame (`SERIAL_8N1` …) are used; the TX pin belongs to its UART |
 | `Wire` (I²C) | ✓ | ✓ | a scan, repeated START, 40 bytes past the 32-byte FIFO, NACK from a missing module | |
 | `SPI` | ✓ | ✓ | a byte, a 16-bit word, a 40-byte buffer; 0xFF while not selected | |
@@ -323,7 +325,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | FreeRTOS (tasks, queues, semaphores) | ✓ | ✓ (two cores, inter-core interrupts) | the dimmer and every hardware firmware | |
 | Software timers (`esp_timer`, `Ticker`, `xTimer`), event groups, stream and message buffers | ✓ (on their own microsecond, beside a `loop()` that never waits too) | ✓ (the firmware's own kernel) | `SketchTimerTests`; the same line in both modes with the real chip build | no `ESP_TIMER_ISR` (Arduino-ESP32's build has none either) |
 | Watchdogs, panic | ✓ (task watchdog, `enableLoopWDT`; on simulated time, with IDF's messages; `abort()`, a failed `assert` and `configASSERT` too) | ✓ (interrupt and task watchdogs) | an endless loop with interrupts off: interrupt watchdog, panic report, `SW_CPU_RESET`, the sketch starts again | no interrupt watchdog in the fast mode (interrupts cannot be switched off on the PC) |
-| Deep / light sleep | ✓ | ✓ | deep sleep twice for 200 ms with `RTC_DATA_ATTR` kept; light sleep 0.5 s, woken at once by GPIO4 | |
+| Deep / light sleep | ✓ | ✓ | deep sleep twice for 200 ms with `RTC_DATA_ATTR` kept; light sleep 0.5 s, woken at once by GPIO4; `SketchDriverTests`: the timer, EXT0, EXT1 (any high, all low) and touch, with the pad that woke it | EXT0 and EXT1 on RTC pads only; a pad's pull resistor holds in sleep too |
 | RTC memory (`RTC_DATA_ATTR`, `RTC_NOINIT_ATTR`) and the chip's clock (`time`, `gettimeofday`, `settimeofday`, `localtime`, `setenv("TZ")`, SNTP) | ✓ (on simulated time; from 1970 at power-on) | ✓ (the firmware's own newlib) | `SketchClockTests`: a counter and the clock over deep sleeps and `ESP.restart()`; the same lines in both modes with the real chip build | |
 | Supply current with the radios | ✓ | ✓ | `Esp32RadioCurrentTests`: 80 mA with no radio, +50 with Wi-Fi on, +50 with the Bluetooth controller (BLE or Classic) on, +100 with both; back down when they go off (in the hardware-compatible mode from the drivers' own state) | an average: not the TX bursts' peaks (≈240 mA) |
 | Preferences (NVS), EEPROM, the saved Wi-Fi network | ✓ (in the board's flash: still there after `ESP.restart()`, a watchdog reset and deep sleep; NVS's 15-character name and type rules) | ✓ | `Esp32SpiWdtTests`: a boot counter, a byte committed to EEPROM and the network `WiFi.begin` saved, over three restarts; `Esp32FlashKeepingTests`: the world stopped, saved and opened again, the counter and a file go on where they were, a new upload leaves the data partitions | the flash is kept with the world (as if the board were switched off and on); **Erase flash** in the inspector makes the board as it was on its first day |
@@ -363,6 +365,12 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | RTC memory, deep sleep (core) | — | ✓ | ✓ | `uyku=43 acilis=41 sifirlama=4 saat=1` | `RTC_DATA_ATTR` lives through sleep, `RTC_NOINIT_ATTR` through a restart too |
 | C clock and calendar (core) | — | ✓ | ✓ | `2024-03-31 01:59:59 CET` | the summer-time rule, `strftime`, `mktime`, `rand` |
 | SNTP (core: `esp_sntp.h`) | — | ✓ | ✓ | `saat=1 bildirim=1` | a client started before the network sets the clock in the background |
+| Waking from sleep: EXT0, EXT1, touch (core) | — | ✓ | ✓ | `0:000000000 4:000000000 3:200000000 3:102000000 5:000000000` | the cause and the pads that woke it |
+| Touch interrupt (core) | — | ✓ | ✓ | `okuma=75,75 birakma=1,0 dokunma=2,1` | when the filtered value crosses the threshold |
+| LEDC fade (core and IDF driver) | — | ✓ | ✓ | `cekirdek=1,1,256,462` | a 500 ms fade takes 461 ms in whole steps |
+| Hashes, HMAC, PBKDF2, base64 (core) | — | ✓ | ✓ | `90015098 a9993e36 f7bc83f430538424` | the values of RFC 1321, 2104, 8018 and FIPS 180 |
+| WiFiMulti and a scan in the background (core) | — | ✓ | ✓ | `basla=-1 bulunan=1 durum=3 ag=RoboTwin-Lab` | |
+| WebServer: path patterns, password, chunked reply (core) | — | ✓ | ✓ | `200:5=ac 401 200:girdi` | between two boards |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | no display fitted: drawing runs, I²C unanswered |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | no sensor fitted |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 devices | no sensor fitted |

@@ -32,6 +32,11 @@ typedef enum {
 } esp_sleep_source_t;
 typedef esp_sleep_source_t esp_sleep_wakeup_cause_t;
 
+typedef enum {
+    TOUCH_PAD_NUM0 = 0, TOUCH_PAD_NUM1, TOUCH_PAD_NUM2, TOUCH_PAD_NUM3, TOUCH_PAD_NUM4,
+    TOUCH_PAD_NUM5, TOUCH_PAD_NUM6, TOUCH_PAD_NUM7, TOUCH_PAD_NUM8, TOUCH_PAD_NUM9, TOUCH_PAD_MAX,
+} touch_pad_t;
+
 #ifndef RW_GPIO_INT_TYPE
 #define RW_GPIO_INT_TYPE
 typedef enum {
@@ -48,8 +53,24 @@ typedef enum {
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef enum { ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_DOMAIN_RTC_SLOW_MEM, ESP_PD_DOMAIN_RTC_FAST_MEM, ESP_PD_DOMAIN_XTAL, ESP_PD_DOMAIN_RC_FAST, ESP_PD_DOMAIN_VDDSDIO, ESP_PD_DOMAIN_MAX } esp_sleep_pd_domain_t;
+typedef enum { ESP_PD_OPTION_OFF, ESP_PD_OPTION_ON, ESP_PD_OPTION_AUTO } esp_sleep_pd_option_t;
+/* which of the chip's parts keep their supply in sleep: the board's sleep current here is one figure whatever they are */
+static inline esp_err_t esp_sleep_pd_config(esp_sleep_pd_domain_t domain, esp_sleep_pd_option_t option) {
+    (void)option;
+    return domain < ESP_PD_DOMAIN_MAX ? 0 : 0x102;
+}
 esp_err_t esp_sleep_enable_timer_wakeup(uint64_t time_in_us);
 esp_err_t esp_sleep_enable_ext0_wakeup(gpio_num_t gpio_num, int level);
+/* [uyku-uyandirma] EXT1: RTC pads together, all of them low or any of them high */
+typedef enum { ESP_EXT1_WAKEUP_ALL_LOW = 0, ESP_EXT1_WAKEUP_ANY_HIGH = 1 } esp_sleep_ext1_wakeup_mode_t;
+esp_err_t esp_sleep_enable_ext1_wakeup(uint64_t io_mask, esp_sleep_ext1_wakeup_mode_t level_mode);
+esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t io_mask, esp_sleep_ext1_wakeup_mode_t level_mode);
+esp_err_t esp_sleep_disable_ext1_wakeup_io(uint64_t io_mask);
+uint64_t esp_sleep_get_ext1_wakeup_status(void);
+/* the touch pads touchSleepWakeUpEnable() set a threshold for */
+esp_err_t esp_sleep_enable_touchpad_wakeup(void);
+int esp_sleep_get_touchpad_wakeup_status(void);
 esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t source);
 void esp_deep_sleep_start(void);
 void esp_deep_sleep(uint64_t time_in_us);

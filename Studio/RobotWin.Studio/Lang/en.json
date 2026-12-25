@@ -3,6 +3,7 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Donanım uyumlu mod: gerçek yonga için derlenen yazılım RobotWin'in Xtensa emülatöründe çalışıyor. GPIO, LEDC, ADC, DAC, dokunma, zamanlayıcılar, bekçiler, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), darbe sayıcı (enkoder), MCPWM, flaş (Preferences, LittleFS), derin ve hafif uyku, Wi-Fi (istasyon ve erişim noktası, UDP/TCP, mDNS), ESP-NOW, TLS ve Bluetooth çalışır.": "Hardware-compatible mode: the firmware built for the real chip runs on RobotWin's Xtensa emulator. GPIO, LEDC, ADC, DAC, touch, timers, watchdogs, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), the pulse counter (encoders), MCPWM, flash (Preferences, LittleFS), deep and light sleep, Wi-Fi (station and access point, UDP/TCP, mDNS), ESP-NOW, TLS and Bluetooth work.",
   "Omurga": "Keel",
   "tam tur": "whole turns",
   "Sarım değişti": "Turns changed",
@@ -8314,7 +8315,6 @@
   "WS2812B şerit (8 LED)": "WS2812B strip (8 LEDs)",
   "NeoPixel şerit": "NeoPixel strip",
   "ESP32, 8 LED'lik WS2812B şeritte gökkuşağı döndürür.": "An ESP32 turns a rainbow along an 8-LED WS2812B strip.",
-  "Donanım uyumlu mod: gerçek yonga için derlenen yazılım RobotWin'in Xtensa emülatöründe çalışıyor. GPIO, LEDC, ADC, DAC, dokunma, zamanlayıcılar, bekçiler, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), darbe sayıcı (enkoder), MCPWM, flaş (Preferences, LittleFS), derin ve hafif uyku, Wi-Fi (istasyon ve erişim noktası, UDP/TCP, mDNS) ve ESP-NOW modellendi; Bluetooth ve TLS henüz yok.": "Hardware-compatible mode: the firmware built for the real chip runs on RobotWin's Xtensa emulator. GPIO, LEDC, ADC, DAC, touch, timers, watchdogs, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), the pulse counter (encoders), MCPWM, flash (Preferences, LittleFS), deep and light sleep, Wi-Fi (station and access point, UDP/TCP, mDNS) and ESP-NOW are modelled; Bluetooth and TLS not yet.",
   "Donanım uyumlu mod: çizim gerçek yonga için derleniyor (ilk derleme birkaç dakika sürebilir). Bu çalıştırma hızlı modda; derleme bitince burada haber verilir.": "Hardware-compatible mode: the sketch is being built for the real chip (the first build can take a few minutes). This run is the fast mode; you are told here when the build is done.",
   "  Serial.println(F(\"LCD + OLED hazir\"));": "  Serial.println(F(\"LCD + OLED ready\"));",
   "  Serial.println(\"Cizgi izleyen robot hazir (S: sol..sag, 1 = siyah)\");": "  Serial.println(\"Line follower ready (S: left..right, 1 = black)\");",

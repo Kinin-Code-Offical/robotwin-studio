@@ -41,6 +41,8 @@ struct PinState {
     bool in_known;
     int8_t ledc;
     bool ledc_v3;
+    bool ledc_inv;   // [led-solma] the LEDC signal inverted at the GPIO matrix (ledcOutputInvert)
+    float sdm;       // [led-solma] the sigma-delta modulator's sample rate on this pin (sigmaDeltaAttach); 0 none
     bool dac;
     bool tone;
     int tone_event;
@@ -66,6 +68,32 @@ struct Channel {
 #define RW_MAX_PINS 64
 PinState g_pins[RW_MAX_PINS];
 Channel g_ch[16];
+/* [led-solma] A channel's hardware fade: every `cycle` PWM periods the duty steps by `scale` until it is at its target. */
+struct Fade {
+    bool on;
+    uint32_t from, to, scale;
+    uint64_t start, steps;
+    double step_ns;
+    int event;
+    voidFuncPtr fn0;
+    voidFuncPtrArg fn1;
+    void* arg;
+};
+Fade g_fade[16];
+/* [dokunma-kesmesi] a touch pad in use, as the core's driver keeps it */
+struct TouchPad {
+    uint8_t pin;
+    voidFuncPtr fn0;
+    voidFuncPtrArg fn1;
+    void* arg;
+    touch_value_t threshold;
+    uint32_t smooth;    /* the software filter's output: what touchRead gives */
+    bool ready;
+    bool touched;
+};
+TouchPad g_touch[10];
+int g_touch_event;
+float g_touch_ratio = 0.015f;
 uint8_t g_read_bits = 12;
 uint8_t g_write_bits = 8;
 double g_write_freq = 1000.0;
@@ -203,7 +231,7 @@ void ledc_apply(int channel) {
     const Channel& c = g_ch[channel];
     double frac = channel_duty_fraction(c);
     for (int p = 0; p < RW_MAX_PINS; p++) {
-        if (g_pins[p].ledc == channel) host_pwm(p, c.freq, frac);
+        if (g_pins[p].ledc == channel) host_pwm(p, c.freq, g_pins[p].ledc_inv ? 1.0 - frac : frac);
     }
 }
 
@@ -213,16 +241,32 @@ void ledc_detach_pin(int pin, bool release_channel) {
     int c = s.ledc;
     s.ledc = -1;
     s.ledc_v3 = false;
+    s.ledc_inv = false;
     s.tone = false;
     host_pwm(pin, 0.0, -1.0);
     if (release_channel) {
         bool still = false;
         for (int p = 0; p < RW_MAX_PINS; p++) if (g_pins[p].ledc == c) still = true;
-        if (!still) g_ch[c].used = false;
+        if (!still) {
+            g_ch[c].used = false;
+            if (g_fade[c].on) {
+                cancel_event(g_fade[c].event);
+                g_fade[c].on = false;
+                notify(&g_fade[c]);
+            }
+        }
     }
 }
 
+/* [led-solma] The sigma-delta modulator lets go of the pin. */
+void sdm_detach_pin(int pin) {
+    if (!(g_pins[pin].sdm > 0.0f)) return;
+    g_pins[pin].sdm = 0.0f;
+    host_pwm(pin, 0.0, -1.0);
+}
+
 void dac_disable_pin(int pin) {
+    sdm_detach_pin(pin);
     if (!g_pins[pin].dac) return;
     g_pins[pin].dac = false;
     host_dac(pin, -1.0);
@@ -335,6 +379,22 @@ uint32_t adc_raw12(double v, int atten) {
     return (uint32_t)(code + 0.5);
 }
 
+}  // namespace
+
+/* [adc-surucu] what the older IDF driver (rw_adc_driver.cpp) asks: the pin voltage a 12-bit reading stands for, and Wi-Fi's hold on ADC2 */
+double rw_adc_volts_of(uint32_t raw12, int atten) {
+    double lo = 0.0, hi = 3.3;
+    for (int i = 0; i < 40; i++) {   // the curve only rises: halved until the reading's own voltage is left
+        const double mid = 0.5 * (lo + hi);
+        if (adc_raw12(mid, atten) < raw12 || (raw12 == 0 && adc_raw12(mid, atten) == 0)) lo = mid;
+        else hi = mid;
+    }
+
+    return 0.5 * (lo + hi);
+}
+bool rw_hal_wifi_on() { return g_wifi_on; }
+
+namespace {
 bool adc_prepare(uint8_t pin, const char* func) {
     int unit = adc_unit(pin);
     if (!valid_pin(pin) || unit == 0) {
@@ -463,6 +523,8 @@ rw_hw_timer* timer_alloc(int index, uint32_t freq) {
 }  // namespace
 
 /* ======================================================================= rw:: hooks */
+static void sleep_wake_reset();   /* [uyku-uyandirma] */
+
 namespace rw {
 uint32_t cpu_mhz() { return g_cpu_mhz; }   // [h-esp32-hesap-zamani] for the runtime's charges
 
@@ -476,6 +538,10 @@ void hal_reset() {
     }
 
     memset(g_ch, 0, sizeof g_ch);
+    memset(g_fade, 0, sizeof g_fade);
+    memset(g_touch, 0, sizeof g_touch);
+    g_touch_event = 0;
+    g_touch_ratio = 0.015f;
     memset(g_write_freq_pin, 0, sizeof g_write_freq_pin);
     memset(g_write_bits_pin, 0, sizeof g_write_bits_pin);
     memset(g_timers, 0, sizeof g_timers);
@@ -497,6 +563,7 @@ void hal_reset() {
     memset(g_gpio_wake, 0, sizeof g_gpio_wake);
     g_gpio_wake_on = false;
     g_light_wake_cause = 0;
+    sleep_wake_reset();
     g_wifi_on = false;
     g_min_free_heap = 0xFFFFFFFFu;
     hal_wifi_reset();
@@ -1064,25 +1131,99 @@ extern "C" void dacDisable(uint8_t pin) {
 }
 
 /* ======================================================================= touch */
+static TouchPad& touch_ready(int channel, uint8_t pin);
+
 extern "C" touch_value_t touchRead(uint8_t pin) {
     charge(cost(kCostTouch));
-    if (touch_channel(pin) < 0) {
+    const int channel = touch_channel(pin);
+    if (channel < 0) {
         core_log(RW_LOG_ERROR, "esp32-hal-touch.c", 240, "__touchRead", "No touch pad on selected pin %u!", pin);
         return 0;
     }
 
+    return touch_ready(channel, pin).smooth;
+}
+
+static int touch_value(int pin) {
     if (!has_api || !api.touch_read) return 0;
     ApiScope s;
-    int v = api.touch_read(api.user, pin);
-    return v < 0 ? 0 : (touch_value_t)v;
+    const int v = api.touch_read(api.user, pin);
+    return v < 0 ? 0 : v;
 }
 
-extern "C" void touchAttachInterrupt(uint8_t pin, voidFuncPtr, touch_value_t) {
-    log_once(0x400 + pin, RW_LOG_WARN, "[%6lu][W][esp32-hal-touch.c:200] __touchAttachInterrupt(): touch interrupts are not simulated; poll touchRead() instead",
-             now_ms());
+/* The core's driver looks at its pads every 10 ms: the filter takes half of the new count and half of what it had, and a pad's handler runs
+   when the filtered value goes under its threshold and when it is back at it or over it. */
+static const uint64_t kTouchFilterNs = 10000000ull;
+
+static void touch_scan(void*) {
+    g_touch_event = schedule_event(now_ns() + kTouchFilterNs, touch_scan, nullptr);
+    for (TouchPad& t : g_touch) {
+        if (!t.ready) continue;
+        const uint32_t raw = (uint32_t)touch_value(t.pin);
+        t.smooth = t.smooth ? t.smooth - (t.smooth >> 1) + (raw >> 1) : raw;
+    }
+
+    for (TouchPad& t : g_touch) {
+        const bool touched = t.ready && t.smooth < t.threshold;
+        if (!t.ready || touched == t.touched) continue;
+        t.touched = touched;
+        if (t.fn1) t.fn1(t.arg);
+        else if (t.fn0) t.fn0();
+    }
 }
 
-extern "C" void touchDetachInterrupt(uint8_t) {}
+static void touch_restart() {
+    if (g_touch_event) cancel_event(g_touch_event);
+    g_touch_event = schedule_event(now_ns() + kTouchFilterNs, touch_scan, nullptr);
+}
+
+/* A pad's first use: three measurements of the pads in use (5 ms each) under the driver's first threshold of 1000, which any pad is below,
+   so it counts as touched until the filter's next look; its own threshold is a share under what they gave. */
+static TouchPad& touch_ready(int channel, uint8_t pin) {
+    TouchPad& t = g_touch[channel];
+    if (t.ready) return t;
+    int pads = 1;
+    for (const TouchPad& other : g_touch) pads += other.ready;
+    charge(3ull * pads * 5030000ull);
+    t.pin = pin;
+    t.smooth = (uint32_t)touch_value(pin);
+    t.touched = t.smooth < 1000;
+    t.threshold = (touch_value_t)((float)t.smooth * (1.0f - g_touch_ratio));
+    t.ready = true;
+    touch_restart();
+    return t;
+}
+
+static void touch_attach(uint8_t pin, voidFuncPtr fn0, voidFuncPtrArg fn1, void* arg, touch_value_t threshold) {
+    const int channel = touch_channel(pin);
+    if (channel < 0) {
+        core_log(RW_LOG_ERROR, "esp32-hal-touch.c", 240, "__touchConfigInterrupt", "No touch pad on selected pin %u!", pin);
+        return;
+    }
+
+    TouchPad& t = fn0 || fn1 ? touch_ready(channel, pin) : g_touch[channel];
+    if (!t.ready) return;
+    t.fn0 = fn0;
+    t.fn1 = fn1;
+    t.arg = arg;
+    if (!threshold) return;
+    t.threshold = threshold;
+    touch_restart();
+}
+
+extern "C" void touchAttachInterrupt(uint8_t pin, voidFuncPtr userFunc, touch_value_t threshold) { touch_attach(pin, userFunc, nullptr, nullptr, threshold); }
+extern "C" void touchAttachInterruptArg(uint8_t pin, voidFuncPtrArg userFunc, void* arg, touch_value_t threshold) { touch_attach(pin, nullptr, userFunc, arg, threshold); }
+extern "C" void touchDetachInterrupt(uint8_t pin) {
+    const int channel = touch_channel(pin);
+    if (channel >= 0) g_touch[channel].fn0 = nullptr, g_touch[channel].fn1 = nullptr;
+}
+
+extern "C" bool touchInterruptGetLastStatus(uint8_t pin) {
+    const int channel = touch_channel(pin);
+    return channel >= 0 && g_touch[channel].touched;
+}
+
+extern "C" void touchSetDefaultThreshold(float percentage) { g_touch_ratio = percentage / 100.0f; }
 extern "C" void touchSetCycles(uint16_t, uint16_t) {}
 
 extern "C" float temperatureRead(void) { return 53.3f; }
@@ -1217,7 +1358,8 @@ void ledcAttachPin(uint8_t pin, uint8_t channel) {
     g_pins[pin].ledc = (int8_t)channel;
     g_pins[pin].ledc_v3 = false;
     const Channel& c = g_ch[channel];
-    host_pwm(pin, c.freq, channel_duty_fraction(c));
+    ledc_apply(channel);
+    (void)c;
 }
 
 void ledcDetachPin(uint8_t pin) {
@@ -1259,6 +1401,7 @@ bool ledcWrite(uint8_t chanOrPin, uint32_t duty) {
     // set: it lands at the LEDC timer's next period boundary) it waits a tick at a time. Writing a 50 Hz servo more often
     // than every 20 ms holds the caller to the servo's period, on the chip and here alike.
     Channel& ch = g_ch[c];
+    while (on_task() && !in_isr() && g_fade[c].on) wait_on(&g_fade[c], now_ns() + 1000000000ull);   // the channel is the fade's until it ends
     if (ch.freq > 0.0) {
         while (on_task() && !in_isr() && now_ns() < ch.pending_until) vTaskDelay(1);
         double period_ns = 1e9 / ch.freq;
@@ -1332,12 +1475,201 @@ double ledcChangeFrequency(uint8_t chanOrPin, double freq, uint8_t resolution) {
     return freq;
 }
 
-bool ledcFade(uint8_t pin, uint32_t, uint32_t target_duty, int) {
-    // Hardware fades are not stepped: the target duty is applied immediately.
-    return ledcWrite(pin, target_duty);
+/* [led-solma] The fade as IDF's driver programs the hardware: with more PWM periods in the time than steps to make, the duty
+   goes one at a time every `cycle` periods (1023 at the most), else by `scale` every period; rounding down makes it end
+   somewhat before the time it was given, as on the chip. Steps closer than a millisecond reach the circuit together. */
+static void ledc_fade_event(void* arg) {
+    const int c = (int)(intptr_t)arg;
+    Fade& f = g_fade[c];
+    if (!f.on) return;
+    Channel& ch = g_ch[c];
+    const uint64_t now = now_ns();
+    uint64_t k = now > f.start ? (uint64_t)((double)(now - f.start) / f.step_ns + 1e-6) : 0;
+    if (k >= f.steps) {
+        ch.duty = f.to;
+        ledc_apply(c);
+        f.on = false;
+        f.event = 0;
+        notify(&f);
+        if (f.fn1) f.fn1(f.arg);
+        else if (f.fn0) f.fn0();
+        return;
+    }
+
+    const uint32_t moved = (uint32_t)(k * f.scale);
+    ch.duty = f.to > f.from ? f.from + moved : f.from - moved;
+    if (k > 0) ledc_apply(c);
+    uint64_t stride = (uint64_t)ceil(1e6 / f.step_ns);
+    if (stride < 1) stride = 1;
+    uint64_t next = (k / stride + 1) * stride;
+    if (next > f.steps) next = f.steps;
+    f.event = schedule_event(f.start + (uint64_t)((double)next * f.step_ns + 0.5), ledc_fade_event, arg);
 }
 
-bool ledcOutputInvert(uint8_t, bool) { return true; }
+void rw_ledc_fade(int c, uint32_t target, uint32_t scale, uint32_t cycle, voidFuncPtr fn0, voidFuncPtrArg fn1, void* arg) {
+    Fade& f = g_fade[c];
+    Channel& ch = g_ch[c];
+    f.from = ch.duty;
+    f.to = target;
+    const uint32_t delta = f.to > f.from ? f.to - f.from : f.from - f.to;
+    f.scale = scale ? scale : delta;
+    f.steps = delta && f.scale ? (delta + f.scale - 1) / f.scale : 1;
+    f.step_ns = 1e9 / ch.freq * (cycle ? cycle : 1);
+    f.start = now_ns();
+    f.fn0 = fn0;
+    f.fn1 = fn1;
+    f.arg = arg;
+    f.on = true;
+    ledc_fade_event((void*)(intptr_t)c);
+}
+
+void rw_ledc_fade_time(int c, uint32_t target, int max_ms, voidFuncPtr fn0, voidFuncPtrArg fn1, void* arg) {
+    const Channel& ch = g_ch[c];
+    const uint32_t delta = target > ch.duty ? target - ch.duty : ch.duty - target;
+    const uint32_t total = (uint32_t)((double)(max_ms > 0 ? max_ms : 0) * ch.freq / 1000.0);
+    uint32_t scale = 0, cycle = 0;
+    if (delta > 0 && total > 0) {
+        if (total > delta) {
+            scale = 1;
+            cycle = total / delta > 1023 ? 1023 : total / delta;
+        } else {
+            cycle = 1;
+            scale = delta / total > 1023 ? 1023 : delta / total;
+        }
+    }
+
+    rw_ledc_fade(c, target, scale, cycle, fn0, fn1, arg);
+}
+
+/* [ledc-surucu] what the IDF's driver (rw_ledc_driver.cpp) does with a channel */
+bool rw_ledc_channel(int c, double freq, uint8_t res, uint32_t duty) {
+    Channel& ch = g_ch[c];
+    const uint32_t full = (uint32_t)(1ull << res);
+    ch.used = true;
+    ch.freq = freq;
+    ch.res = res;
+    ch.duty = duty > full ? full : duty;
+    ledc_apply(c);
+    return true;
+}
+
+bool rw_ledc_pin(int c, int gpio, bool invert) {
+    if (!output_pin(gpio)) return false;
+    if (g_pins[gpio].ledc >= 0 && g_pins[gpio].ledc != c) ledc_detach_pin(gpio, true);
+    dac_disable_pin(gpio);
+    g_pins[gpio].ledc = (int8_t)c;
+    g_pins[gpio].ledc_v3 = true;
+    g_pins[gpio].ledc_inv = invert;
+    ledc_apply(c);
+    return true;
+}
+
+void rw_ledc_idle(int c, int level) {
+    if (g_fade[c].on) {
+        cancel_event(g_fade[c].event);
+        g_fade[c].on = false;
+        notify(&g_fade[c]);
+    }
+
+    g_ch[c].duty = level ? (uint32_t)(1ull << g_ch[c].res) : 0;
+    ledc_apply(c);
+}
+
+bool rw_ledc_fading(int c) { return g_fade[c].on; }
+uint32_t rw_ledc_duty(int c) { return g_ch[c].duty; }
+void rw_ledc_wait(int c) {
+    while (on_task() && !in_isr() && g_fade[c].on) wait_on(&g_fade[c], now_ns() + 1000000000ull);
+}
+
+static bool ledc_fade_begin(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_ms, voidFuncPtr fn0, voidFuncPtrArg fn1, void* arg) {
+    pin = (uint8_t)rw_pin(pin);
+    const int c = pin < RW_MAX_PINS ? g_pins[pin].ledc : -1;
+    if (c < 0) {
+        core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 560, "ledcFadeConfig", "Pin %u is not attached to LEDC. Call ledcAttach first!", pin);
+        return false;
+    }
+
+    if (g_fade[c].on) {
+        core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 480, "ledcFadeConfig", "LEDC Fade is still running on pin %u! SoC does not support stopping fade.", pin);
+        return false;
+    }
+
+    const uint32_t max_duty = (uint32_t)((1ull << g_ch[c].res) - 1ull);
+    if (target_duty >= max_duty && max_duty != 1) target_duty = max_duty + 1;
+    else if (start_duty >= max_duty && max_duty != 1) start_duty = max_duty + 1;
+    if (!ledcWrite(pin, start_duty)) return false;
+    while (on_task() && !in_isr() && now_ns() < g_ch[c].pending_until) vTaskDelay(1);   // the start duty takes effect at the next period
+    rw_ledc_fade_time(c, target_duty, max_ms, fn0, fn1, arg);
+    return true;
+}
+
+bool ledcFade(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms) {
+    return ledc_fade_begin(pin, start_duty, target_duty, max_fade_time_ms, nullptr, nullptr, nullptr);
+}
+
+bool ledcFadeWithInterrupt(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms, voidFuncPtr userFunc) {
+    return ledc_fade_begin(pin, start_duty, target_duty, max_fade_time_ms, userFunc, nullptr, nullptr);
+}
+
+bool ledcFadeWithInterruptArg(uint8_t pin, uint32_t start_duty, uint32_t target_duty, int max_fade_time_ms, voidFuncPtrArg userFunc, void* arg) {
+    return ledc_fade_begin(pin, start_duty, target_duty, max_fade_time_ms, nullptr, userFunc, arg);
+}
+
+bool ledcWriteChannel(uint8_t channel, uint32_t duty) {
+    if (channel > 15 || !g_ch[channel].used) {
+        core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 300, "ledcWriteChannel", "Channel %u is not available", channel);
+        return false;
+    }
+
+    for (int p = 0; p < RW_MAX_PINS; p++) {
+        if (g_pins[p].ledc == channel && g_pins[p].ledc_v3) return ledcWrite((uint8_t)p, duty);
+    }
+
+    return ledcWrite(channel, duty);
+}
+
+bool ledcOutputInvert(uint8_t pin, bool out_invert) {
+    pin = (uint8_t)rw_pin(pin);
+    if (pin >= RW_MAX_PINS || g_pins[pin].ledc < 0) {
+        core_log(RW_LOG_ERROR, "esp32-hal-ledc.c", 440, "ledcOutputInvert", "Pin %u is not attached to LEDC. Call ledcAttach first!", pin);
+        return false;
+    }
+
+    g_pins[pin].ledc_inv = out_invert;
+    ledc_apply(g_pins[pin].ledc);
+    return true;
+}
+
+/* ======================================================================= sigma-delta modulator (esp32-hal-sigmadelta.h)
+ * A first-order modulator at `freq` samples a second: of every 256 samples `duty` are high, spread as evenly as they go, so the
+ * pin changes the oftener the nearer the duty is to a half. The circuit gets that rate and that share. */
+bool sigmaDeltaAttach(uint8_t pin, uint32_t freq) {
+    charge(cost(kCostLedcSetup));
+    pin = (uint8_t)rw_pin(pin);
+    if (!output_pin(pin) || freq == 0) return false;
+    if (g_pins[pin].ledc >= 0) ledc_detach_pin(pin, true);
+    dac_disable_pin(pin);
+    g_pins[pin].sdm = (float)freq;
+    host_pwm(pin, (double)freq, 0.0);
+    return true;
+}
+
+bool sigmaDeltaWrite(uint8_t pin, uint8_t duty) {
+    charge(cost(kCostLedc));
+    pin = (uint8_t)rw_pin(pin);
+    if (pin >= RW_MAX_PINS || !(g_pins[pin].sdm > 0.0f)) return false;
+    const double share = duty / 256.0;
+    const double pulses = (double)g_pins[pin].sdm * (share < 0.5 ? share : 1.0 - share);
+    host_pwm(pin, pulses > 0.0 ? pulses : (double)g_pins[pin].sdm, share);
+    return true;
+}
+
+bool sigmaDeltaDetach(uint8_t pin) {
+    pin = (uint8_t)rw_pin(pin);
+    if (pin >= RW_MAX_PINS || !(g_pins[pin].sdm > 0.0f)) return false;
+    sdm_detach_pin(pin);
+    return true;
+}
 
 /* ======================================================================= tone */
 void tone(uint8_t pin, unsigned int frequency, unsigned long duration) {
@@ -1747,8 +2079,106 @@ extern "C" esp_err_t esp_sleep_enable_timer_wakeup(uint64_t time_in_us) {
     return ESP_OK;
 }
 
+/* [uyku-uyandirma] EXT1's pads, and whether the touch pads in use wake the chip (each under its own threshold). */
+static uint64_t g_ext1_pads = 0;
+static int g_ext1_high = 0;
+static bool g_touch_wake_on = false;
+static uint64_t g_light_ext1 = 0;   /* what the last light sleep's EXT1 or touch pads saw */
+static int g_light_touch = 0;
+
+/* The pads the RTC controller sees: only these wake the chip from deep sleep. */
+static bool rtc_pin(int p) { return p == 0 || p == 2 || p == 4 || (p >= 12 && p <= 15) || (p >= 25 && p <= 27) || (p >= 32 && p <= 39); }
+
+extern "C" esp_err_t esp_sleep_enable_ext1_wakeup_io(uint64_t io_mask, esp_sleep_ext1_wakeup_mode_t level_mode) {
+    if (level_mode > ESP_EXT1_WAKEUP_ANY_HIGH) return ESP_ERR_INVALID_ARG;
+    for (int p = 0; p < 64; p++)
+        if ((io_mask >> p & 1) && !rtc_pin(p)) {
+            core_log(RW_LOG_ERROR, "sleep_modes.c", 1900, "esp_sleep_enable_ext1_wakeup_io", "Not an RTC IO: GPIO%d", p);
+            return ESP_ERR_INVALID_ARG;
+        }
+    g_ext1_pads |= io_mask;
+    g_ext1_high = level_mode;
+    return ESP_OK;
+}
+
+extern "C" esp_err_t esp_sleep_disable_ext1_wakeup_io(uint64_t io_mask) {
+    g_ext1_pads = io_mask ? g_ext1_pads & ~io_mask : 0;
+    return ESP_OK;
+}
+
+extern "C" esp_err_t esp_sleep_enable_ext1_wakeup(uint64_t io_mask, esp_sleep_ext1_wakeup_mode_t level_mode) {
+    if (io_mask == 0 && level_mode > ESP_EXT1_WAKEUP_ANY_HIGH) return ESP_ERR_INVALID_ARG;
+    esp_sleep_disable_ext1_wakeup_io(0);   // this call sets them all anew
+    return esp_sleep_enable_ext1_wakeup_io(io_mask, level_mode);
+}
+
+extern "C" esp_err_t esp_sleep_enable_touchpad_wakeup(void) {
+    if (g_ext0_gpio >= 0) {
+        core_log(RW_LOG_ERROR, "sleep_modes.c", 1750, "esp_sleep_enable_touchpad_wakeup", "Conflicting wake-up trigger: ext0");
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    g_touch_wake_on = true;
+    return ESP_OK;
+}
+
+void touchSleepWakeUpEnable(uint8_t pin, touch_value_t threshold) {
+    const int channel = touch_channel(pin);
+    (void)threshold;   // the ESP32's core leaves it unused: the pad's own threshold (touchAttachInterrupt's, or a share under the untouched value) decides
+    if (channel < 0) return;
+    touch_ready(channel, pin);
+    esp_sleep_enable_touchpad_wakeup();
+}
+
+static void sleep_wake_reset() {
+    g_ext1_pads = g_light_ext1 = 0;
+    g_ext1_high = g_light_touch = 0;
+    g_touch_wake_on = false;
+}
+
+static int touch_wake_seen() {
+    int seen = 0;
+    for (int t = 0; g_touch_wake_on && t < 10; t++)
+        if (g_touch[t].ready && touch_value(g_touch[t].pin) < (int)g_touch[t].threshold) seen |= 1 << t;
+    return seen;
+}
+
+/* What woke it: the last light sleep's own look, else what the host saw as it started the chip again. */
+static void woken_by(uint64_t* pads, int* touch) {
+    *pads = g_light_ext1;
+    *touch = g_light_touch;
+    if (g_light_wake_cause) return;
+    uint8_t out[12];
+    if (rw::radio(RW_RADIO_WOKEN_BY, nullptr, 0, out, sizeof out) < 12) return;
+    int32_t t;
+    memcpy(pads, out, 8);
+    memcpy(&t, out + 8, 4);
+    *touch = t;
+}
+
+extern "C" uint64_t esp_sleep_get_ext1_wakeup_status(void) {
+    uint64_t pads;
+    int touch;
+    if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_EXT1) return 0;
+    woken_by(&pads, &touch);
+    return pads;
+}
+
+extern "C" int esp_sleep_get_touchpad_wakeup_status(void) {
+    uint64_t pads;
+    int touch;
+    if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_TOUCHPAD) return -1;
+    woken_by(&pads, &touch);
+    return touch;   // the chip's build gives the pads' bits (T0 is 1, T9 512), not the pad's number its header speaks of
+}
+
 extern "C" esp_err_t esp_sleep_enable_ext0_wakeup(gpio_num_t gpio_num, int level) {
-    if (!valid_pin(gpio_num)) return ESP_ERR_INVALID_ARG;
+    if (!rtc_pin(gpio_num) || level < 0 || level > 1) return ESP_ERR_INVALID_ARG;
+    if (g_touch_wake_on) {
+        core_log(RW_LOG_ERROR, "sleep_modes.c", 1830, "esp_sleep_enable_ext0_wakeup", "Conflicting wake-up triggers: touch / ULP");
+        return ESP_ERR_INVALID_STATE;
+    }
+
     g_ext0_gpio = gpio_num;
     g_ext0_level = level ? 1 : 0;
     return ESP_OK;
@@ -1757,6 +2187,8 @@ extern "C" esp_err_t esp_sleep_enable_ext0_wakeup(gpio_num_t gpio_num, int level
 extern "C" esp_err_t esp_sleep_disable_wakeup_source(esp_sleep_source_t source) {
     if (source == ESP_SLEEP_WAKEUP_TIMER || source == ESP_SLEEP_WAKEUP_ALL) g_sleep_timer = false;
     if (source == ESP_SLEEP_WAKEUP_EXT0 || source == ESP_SLEEP_WAKEUP_ALL) g_ext0_gpio = -1;
+    if (source == ESP_SLEEP_WAKEUP_EXT1 || source == ESP_SLEEP_WAKEUP_ALL) g_ext1_pads = 0;
+    if (source == ESP_SLEEP_WAKEUP_TOUCHPAD || source == ESP_SLEEP_WAKEUP_ALL) g_touch_wake_on = false;
     if (source == ESP_SLEEP_WAKEUP_GPIO || source == ESP_SLEEP_WAKEUP_ALL) g_gpio_wake_on = false;
     return ESP_OK;
 }
@@ -1785,6 +2217,19 @@ extern "C" esp_err_t gpio_wakeup_disable(gpio_num_t gpio_num) {
 
 extern "C" void esp_deep_sleep_start(void) {
     rw::rtc_save();
+    if (g_ext1_pads || g_touch_wake_on) {
+        uint8_t in[52];
+        const int32_t high = g_ext1_high;
+        memcpy(in, &g_ext1_pads, 8);
+        memcpy(in + 8, &high, 4);
+        for (int t = 0; t < 10; t++) {
+            const int32_t below = g_touch_wake_on && g_touch[t].ready ? (int32_t)g_touch[t].threshold : 0;
+            memcpy(in + 12 + 4 * t, &below, 4);
+        }
+
+        rw::radio(RW_RADIO_SLEEP_WAKE, in, sizeof in, nullptr, 0);
+    }
+
     if (has_api && api.system_event) {
         ApiScope s;
         if (g_ext0_gpio >= 0) api.system_event(api.user, RW_EVENT_EXT0_WAKEUP, g_ext0_gpio | (g_ext0_level << 8));
@@ -1802,6 +2247,12 @@ extern "C" void esp_deep_sleep(uint64_t time_in_us) {
 /* The light-sleep wake level a source sees now, or 0: EXT0's pad at its level, a GPIO at its wake level. */
 static int light_sleep_level_cause() {
     if (g_ext0_gpio >= 0 && hal_pin_level(g_ext0_gpio) == g_ext0_level) return ESP_SLEEP_WAKEUP_EXT0;
+    g_light_ext1 = 0;
+    for (int p = 0; p < 40; p++)
+        if ((g_ext1_pads >> p & 1) && hal_pin_level(p) == g_ext1_high) g_light_ext1 |= 1ull << p;
+    if (g_ext1_pads && (g_ext1_high ? g_light_ext1 != 0 : g_light_ext1 == g_ext1_pads)) return ESP_SLEEP_WAKEUP_EXT1;
+    g_light_touch = touch_wake_seen();
+    if (g_light_touch) return ESP_SLEEP_WAKEUP_TOUCHPAD;
     if (g_gpio_wake_on)
         for (int p = 0; p < RW_MAX_PINS; p++) {
             if (!g_gpio_wake[p]) continue;
@@ -1819,7 +2270,7 @@ static int light_sleep_level_cause() {
  */
 extern "C" esp_err_t esp_light_sleep_start(void) {
     charge(cost(kCostTime));
-    bool any = g_sleep_timer || g_ext0_gpio >= 0 || g_gpio_wake_on;
+    bool any = g_sleep_timer || g_ext0_gpio >= 0 || g_ext1_pads || g_touch_wake_on || g_gpio_wake_on;
     if (!any) {
         log_once(0x500, RW_LOG_WARN, "W (%lu) sleep: light sleep without a wake-up source returns immediately in the simulation", now_ms());
         return ESP_OK;

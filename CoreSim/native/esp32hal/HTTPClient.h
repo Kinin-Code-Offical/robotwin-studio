@@ -56,6 +56,7 @@ public:
 
     void addHeader(const String& name, const String& value, bool first = false, bool replace = true);
     void collectHeaders(const char* headerKeys[], const size_t headerKeysCount);
+    void collectAllHeaders(bool collectAll = true) { _collectAll = collectAll; }
     String header(const char* name);
     String header(size_t i);
     String headerName(size_t i);
@@ -94,4 +95,5 @@ private:
     int _code = 0, _size = -1;
     transferEncoding_t _encoding = HTTPC_TE_IDENTITY;
     std::vector<Pair> _collected;
+    bool _collectAll = false;
 };

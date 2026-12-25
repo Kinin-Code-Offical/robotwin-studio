@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Firmware.Can
     public sealed class Esp32Twai : ICanNode
     {
         public const int Normal = 0, NoAck = 1, ListenOnly = 2;
-        public const uint AlertTxIdle = 0x01, AlertTxSuccess = 0x02, AlertRxData = 0x04, AlertTxFailed = 0x80, AlertRxQueueFull = 0x800;
+        public const uint AlertTxIdle = 0x01, AlertTxSuccess = 0x02, AlertRxData = 0x04, AlertTxFailed = 0x400, AlertRxQueueFull = 0x800;
 
         private readonly CanBus _bus;
         private readonly Queue<CanFrame> _tx = new Queue<CanFrame>();

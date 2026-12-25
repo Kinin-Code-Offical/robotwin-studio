@@ -41,6 +41,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cstdio>
+#include <string>
 #endif
 
 #define ARDUINO 10819

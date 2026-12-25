@@ -6,6 +6,7 @@
  */
 #ifndef RW_PREFERENCES_H
 #define RW_PREFERENCES_H
+#include <string>
 #include "Arduino.h"
 
 typedef enum { PT_I8, PT_U8, PT_I16, PT_U16, PT_I32, PT_U32, PT_I64, PT_U64, PT_STR, PT_BLOB, PT_INVALID } PreferenceType;
@@ -36,6 +37,7 @@ public:
     size_t putBool(const char* key, bool value) { return putUChar(key, (uint8_t)(value ? 1 : 0)); }
     size_t putString(const char* key, const char* value);
     size_t putString(const char* key, const String& value) { return putString(key, value.c_str()); }
+    size_t putString(const char* key, const std::string& value) { return putString(key, value.c_str()); }
     size_t putBytes(const char* key, const void* value, size_t len) { return put(key, PT_BLOB, value, len); }
 
     bool isKey(const char* key);
@@ -56,6 +58,8 @@ public:
     bool getBool(const char* key, bool defaultValue = false) { return getUChar(key, defaultValue ? 1 : 0) == 1; }
     size_t getString(const char* key, char* value, size_t maxLen);
     String getString(const char* key, String defaultValue = String());
+    std::string getString(const char* key, const std::string& defaultValue) { return std::string(getString(key, String(defaultValue.c_str())).c_str()); }
+    String getString(const char* key, const char* defaultValue) { return getString(key, String(defaultValue)); }
     size_t getBytesLength(const char* key);
     size_t getBytes(const char* key, void* buf, size_t maxLen);
     size_t freeEntries();

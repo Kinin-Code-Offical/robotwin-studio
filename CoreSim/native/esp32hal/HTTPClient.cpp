@@ -132,6 +132,7 @@ int HTTPClient::sendRequest(const char* type, uint8_t* payload, size_t size) {
     _bodyRead = false;
     _size = -1;
     _code = 0;
+    if (_collectAll) _collected.clear();
     for (auto& p : _collected) p.value = String();
     if (!connect()) return HTTPC_ERROR_CONNECTION_REFUSED;
     String head = String(type) + " " + _uri + (_http10 ? " HTTP/1.0\r\n" : " HTTP/1.1\r\n");
@@ -191,8 +192,10 @@ int HTTPClient::handleHeaderResponse() {
         if (name.equalsIgnoreCase("Content-Length")) _size = value.toInt();
         if (name.equalsIgnoreCase("Transfer-Encoding") && value.equalsIgnoreCase("chunked")) _encoding = HTTPC_TE_CHUNKED;
         if (name.equalsIgnoreCase("Connection") && value.equalsIgnoreCase("close")) keepAlive = false;
-        for (auto& p : _collected)
-            if (p.name.equalsIgnoreCase(name)) p.value = value;
+        if (_collectAll) _collected.push_back(Pair{name, value});
+        else
+            for (auto& p : _collected)
+                if (p.name.equalsIgnoreCase(name)) p.value = value;
     }
     _canReuse = keepAlive;
     if (_code == 100) {

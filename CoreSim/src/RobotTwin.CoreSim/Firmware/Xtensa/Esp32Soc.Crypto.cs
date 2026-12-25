@@ -16,7 +16,9 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
         private const uint ShaBase = 0x3FF03000, AesBase = 0x3FF01000;
         private readonly uint[] _sha1 = new uint[5];
         private readonly uint[] _sha256 = new uint[8];
-        private readonly ulong[] _sha384 = new ulong[8], _sha512 = new ulong[8];
+        // [ozet-kopyasi] SHA-384 and SHA-512 are one engine with one state: IDF copies a running SHA-384 (the transcript of a TLS
+        // handshake) with SHA-512's LOAD.
+        private readonly ulong[] _sha512 = new ulong[8];
 
         private bool WriteCryptoRegister(uint register, uint value)
         {
@@ -61,8 +63,8 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     Sha256Block(_sha256);
                     break;
                 case 2:
-                    if (start) Array.Copy(new ulong[] { 0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4 }, _sha384, 8);
-                    Sha512Block(_sha384);
+                    if (start) Array.Copy(new ulong[] { 0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4 }, _sha512, 8);
+                    Sha512Block(_sha512);
                     break;
                 default:
                     if (start) Array.Copy(new ulong[] { 0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179 }, _sha512, 8);
@@ -83,11 +85,10 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
                     for (int i = 0; i < 8; i++) _registers[at + 4 * (uint)i] = _sha256[i];
                     break;
                 default:
-                    var s = type == 2 ? _sha384 : _sha512;
                     for (int i = 0; i < 8; i++)
                     {
-                        _registers[at + 8 * (uint)i] = (uint)(s[i] >> 32);
-                        _registers[at + 8 * (uint)i + 4] = (uint)s[i];
+                        _registers[at + 8 * (uint)i] = (uint)(_sha512[i] >> 32);
+                        _registers[at + 8 * (uint)i + 4] = (uint)_sha512[i];
                     }
 
                     break;

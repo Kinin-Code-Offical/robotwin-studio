@@ -73,6 +73,28 @@ namespace RobotTwin.CoreSim.IPC
         }
 
         /// <summary>
+        /// Hands every line to <paramref name="line"/> as it comes, and null when the stream ends, on a thread of its own: a stream read by the
+        /// pool waits for a free thread, which on a busy computer was half a minute.
+        /// </summary>
+        public static void Each(TextReader reader, string name, Action<string?> line)
+        {
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    string? next;
+                    while ((next = reader.ReadLine()) != null) line(next);
+                }
+                catch (Exception ex) when (ex is IOException || ex is ObjectDisposedException)
+                {
+                }
+
+                line(null);
+            }) { IsBackground = true, Name = name };
+            thread.Start();
+        }
+
+        /// <summary>
         /// The next line: false when none came within <paramref name="timeoutMs"/>, true with null when the stream has ended. A
         /// broken pipe is thrown as the <see cref="IOException"/> it was.
         /// </summary>

@@ -179,13 +179,15 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 case Esp32RadioOp.UdpRecv:
                 {
                     var p = m.UdpReceive(e, P.U16(i, 0), t);
-                    if (p == null || cap < 8) return 0;
-                    int len = Math.Min(p.Data.Length, cap - 8);
+                    int head = n >= 4 && P.U16(i, 2) != 0 ? 12 : 8;
+                    if (p == null || cap < head) return 0;
+                    int len = Math.Min(p.Data.Length, cap - head);
                     P.Put(o, 0, p.SrcIp);
                     P.Put16(o, 4, p.SrcPort);
                     P.Put16(o, 6, len);
-                    Array.Copy(p.Data, 0, o, 8, len);
-                    return 8 + len;
+                    if (head == 12) P.Put(o, 8, p.DstIp);
+                    Array.Copy(p.Data, 0, o, head, len);
+                    return head + len;
                 }
 
                 case Esp32RadioOp.TcpListen:

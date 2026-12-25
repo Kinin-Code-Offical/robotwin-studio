@@ -40,6 +40,7 @@ public:
     String& operator=(const char* cstr);
     String& operator=(const __FlashStringHelper* str) { return *this = reinterpret_cast<const char*>(str); }
     String& operator=(String&& rval) noexcept;
+    String& operator=(char c) { return *this = String(c); }
 
     bool concat(const String& str);
     bool concat(const char* cstr);

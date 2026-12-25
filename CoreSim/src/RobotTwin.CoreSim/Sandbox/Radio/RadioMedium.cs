@@ -656,7 +656,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 for (int i = 0; i < n; i++)
                 {
                     int id = e.PendingAccepts.Dequeue();
-                    if (_streams.TryGetValue(id, out var c) && c.PortB == port && c.Open)
+                    if (_streams.TryGetValue(id, out var c) && c.PortB == port && (c.Open || c.ToB.Count > 0 || c.BufferB.Count > 0))   // [kapanan-baglanti] what was sent before the close is still to be read
                     {
                         c.Accepted = true;
                         var net = NetworkOf(c.A);
@@ -720,7 +720,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 var q = c.A == e ? c.ToA : c.ToB;
                 var buffer = c.A == e ? c.BufferA : c.BufferB;
                 Pull(q, buffer, t);
-                if (buffer.Count == 0) return c.Open ? 0 : -1;
+                if (buffer.Count == 0) return c.Open || q.Count > 0 ? 0 : -1;   // [kapanan-baglanti] the close comes after what is still on its way
                 int n = Math.Min(into.Length, buffer.Count);
                 buffer.CopyTo(0, into, 0, n);
                 buffer.RemoveRange(0, n);
@@ -741,7 +741,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                 if (c.Server != null) return (c.Open || q.Count > 0, buffer.Count, c.Server.Ip, c.PortB);
                 var other = c.A == e ? c.B : c.A;
                 var net = NetworkOf(other);
-                return (c.Open, buffer.Count, net != null ? IpOn(other, net) : 0, c.A == e ? c.PortB : c.PortA);
+                return (c.Open || q.Count > 0, buffer.Count, net != null ? IpOn(other, net) : 0, c.A == e ? c.PortB : c.PortA);
             }
         }
 

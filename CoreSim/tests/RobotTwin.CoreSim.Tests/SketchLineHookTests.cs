@@ -14,6 +14,24 @@ namespace RobotTwin.CoreSim.Tests
 
         public SketchLineHookTests(Xunit.Abstractions.ITestOutputHelper output) => _out = output;
 
+        /// <summary>
+        /// [kosullu-ayrac] A block opened in both branches of an #ifdef is one block: nothing is put outside the functions after it, the
+        /// prototypes are found, and the lines of the block are still hooked.
+        /// </summary>
+        [Fact]
+        public void ABlockOpenedInBothBranchesIsOneBlock()
+        {
+            const string sketch = "int cs = -1;\nvoid setup() {\n#ifdef OWN_PINS\n  if (!begin(cs)) {\n#else\n  if (!begin(5)) {\n#endif\n    fail();\n    return;\n  }\n  while (!ready()) {\n    wait();\n  }\n}\n"
+                + "#if 0\n  if (old) {\n#else\nint after(int v) {\n#endif\n  return v;\n}\nvoid loop() { }\n";
+            var result = ArduinoSketchPreprocessor.Process(new[] { new SketchSourceFile("a.ino", sketch) });
+            _out.WriteLine(result.Code);
+            Assert.Equal(new[] { "setup", "after", "loop" }, result.Functions.Select(f => f.Name).ToArray());
+            var lines = result.Code.Split('\n').ToList();
+            Assert.Contains(lines, l => l.StartsWith("    RW_LINE_C(", System.StringComparison.Ordinal) && l.EndsWith("fail();", System.StringComparison.Ordinal));
+            Assert.Contains(lines, l => l.StartsWith("  RW_LINE_C(", System.StringComparison.Ordinal) && l.EndsWith("return v;", System.StringComparison.Ordinal));
+            Assert.Equal("void loop() { }", lines.Last(l => l.Length > 0));
+        }
+
         private const string Sketch =
 @"struct Point {
   int x;

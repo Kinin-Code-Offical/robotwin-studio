@@ -17,6 +17,9 @@ namespace RobotTwin.CoreSim.Formats
         /// <summary>How long a save waits for another program to let go of the file (seconds).</summary>
         public const double Patience = 1.0;
 
+        /// <summary>And how often a read and a save look at the least: on a busy computer a second may hold two looks, both at a bad moment.</summary>
+        private const int LeastReads = 100, LeastPuts = 15;
+
         /// <summary>
         /// Puts the finished file <paramref name="made"/> in the place of <paramref name="path"/>. Windows does it in two strokes, and
         /// between them there is no such file for a moment (<see cref="Read"/> waits that out).
@@ -24,6 +27,7 @@ namespace RobotTwin.CoreSim.Formats
         public static void Put(string made, string path)
         {
             var clock = Stopwatch.StartNew();
+            int tries = 0;
             for (int wait = 5; ; wait = Math.Min(2 * wait, 100))
             {
                 try
@@ -40,7 +44,7 @@ namespace RobotTwin.CoreSim.Formats
 
                     return;
                 }
-                catch (Exception ex) when (MayPass(ex, made, path) && clock.Elapsed.TotalSeconds < Patience)
+                catch (Exception ex) when (MayPass(ex, made, path) && (++tries < LeastPuts || clock.Elapsed.TotalSeconds < Patience))
                 {
                 }
 
@@ -77,13 +81,14 @@ namespace RobotTwin.CoreSim.Formats
         public static FileStream Read(string path)
         {
             var clock = Stopwatch.StartNew();
+            int tries = 0;
             for (int wait = 1; ; wait = Math.Min(2 * wait, 8))
             {
                 try
                 {
                     return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
                 }
-                catch (Exception ex) when (clock.Elapsed.TotalSeconds < Patience && (IsTaken(ex) || (ex is FileNotFoundException || ex is UnauthorizedAccessException) && BeingPut(path)))
+                catch (Exception ex) when ((++tries < LeastReads || clock.Elapsed.TotalSeconds < Patience) && (IsTaken(ex) || (ex is FileNotFoundException || ex is UnauthorizedAccessException) && BeingPut(path)))
                 {
                 }
 

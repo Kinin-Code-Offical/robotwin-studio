@@ -129,7 +129,7 @@ ESP32 kartlarında da kurulu Arduino kütüphaneleri kullanılır:
   - Dışarıdan gelen hızlı darbeler de (sinyal jeneratörü, akış sensörü, hızlı dönen enkoder) kaybolmaz: devre kartın okuduğu her pinde eşiğin geçildiği anı kaydeder, kart bu kenarları zaman sırasıyla işler. Pin kesmeleri, darbe sayıcı ve MCPWM yakalaması her kenarı görür; yakalama kenarın kendi anını yazar. İki modda da 10 kHz kare dalga yarım saniyede 5000 kez sayılır.
 - Motor sürmek için ESP32'nin MCPWM'i iki modda da çalışır: ESP-IDF'nin `driver/mcpwm_prelude.h`'i (zamanlayıcı, operatör, karşılaştırıcı, üreteç, ölü zaman). Yarım köprünün iki pini tümleyen PWM'i ölü zamanıyla alır.
 - `ledcWrite` (servo ve ESC yazımları dahil) yongadaki gibi, kanalın önceki görev güncellemesi PWM periyodunun sonunda oturana dek bekler. 50 Hz bir servoyu 20 ms'den sık yazan döngü 50 Hz'e düşer; hızlı bir kontrol döngüsünde servoyu yalnızca 20 ms'de bir yazın.
-- Uyku modları iki modda da çalışır. `esp_deep_sleep_start()` kartı kapatır; zamanlayıcı ya da EXT0 uyandırınca yeniden açılır, `RTC_DATA_ATTR` değişkenleri ve yonganın saati korunur. `RTC_NOINIT_ATTR` değişkenleri `ESP.restart()`'tan sonra da yerindedir. `esp_light_sleep_start()` zamanlayıcı, EXT0 ya da `gpio_wakeup_enable` ile seçilen pin seviyesi gelene dek uyur, sonra kaldığı yerden sürer: `esp_sleep_get_wakeup_cause()` nedeni verir, `millis()` uyunan süre kadar ilerler. Uykuda kart az akım çeker (derin uykuda 10 µA, hafif uykuda 0,8 mA), pil ömrü hesabı gerçekçi olur.
+- Uyku modları iki modda da çalışır. `esp_deep_sleep_start()` kartı kapatır; zamanlayıcı, EXT0, EXT1 (birden çok bacak) ya da dokunma uyandırınca yeniden açılır, `RTC_DATA_ATTR` değişkenleri ve yonganın saati korunur. `RTC_NOINIT_ATTR` değişkenleri `ESP.restart()`'tan sonra da yerindedir. `esp_light_sleep_start()` zamanlayıcı, EXT0, EXT1, dokunma ya da `gpio_wakeup_enable` ile seçilen pin seviyesi gelene dek uyur, sonra kaldığı yerden sürer: `esp_sleep_get_wakeup_cause()` nedeni verir, `millis()` uyunan süre kadar ilerler. Uykuda kart az akım çeker (derin uykuda 10 µA, hafif uykuda 0,8 mA), pil ömrü hesabı gerçekçi olur.
 - ESP32'nin yazmaçlarına doğrudan erişen başka kütüphaneler simülasyon katmanında bulunmayabilir. O zaman hata hangi kütüphanenin derlenemediğini söyler.
 
 ![ESP32 çizimi kurulu bir kütüphaneyle derlendi](../images/code-esp32-libraries.png)
@@ -256,7 +256,9 @@ ESP32 kodu (çizim) bilgisayarınızda MSVC ile (Linux'ta g++ ile) yerel olarak 
 Desteklenenler:
 
 - `pinMode`, `digitalRead/Write`, `attachInterrupt`
-- `analogRead` (zayıflatma ve çözünürlük ayarlarıyla), `analogWrite`, `ledc*` PWM, `dacWrite`, `touchRead`, `tone`, `pulseIn`
+- `analogRead` (zayıflatma ve çözünürlük ayarlarıyla), `analogWrite`, `ledc*` PWM (`ledcFade…` ve `ledcOutputInvert` dahil), `dacWrite`, `touchRead`, `touchAttachInterrupt`, `sigmaDeltaAttach`, `tone`, `pulseIn`
+- IDF sürücüleri: `driver/ledc.h`, `driver/adc.h`, `esp_adc_cal.h`
+- `WiFiMulti`, `AsyncUDP`, `ArduinoOTA`; `WebServer`'da yol kalıpları (`UriBraces`, `UriGlob`, `UriRegex`), parola ve parçalı yanıt; `MD5Builder`, `SHA1Builder`, `SHA2Builder`, `SHA3Builder`, `HMACBuilder`, `PBKDF2_HMACBuilder`, `base64`
 - Donanım zamanlayıcıları, `millis`, `micros`, gecikmeler
 - FreeRTOS görevleri, kuyruklar, semaforlar, yazılım zamanlayıcıları (`xTimer…`), olay grupları, akış ve ileti tamponları; `esp_timer` ve `Ticker`
 - `Serial`, `Wire` (I²C), `EEPROM`, `Servo` / `ESP32Servo`
@@ -308,8 +310,8 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | GPIO, `attachInterrupt` | ✓ | ✓ (GPIO matrisi, Schmitt girişi, IDF'nin GPIO ISR hizmeti; RTC pedlerinin çekme dirençleri RTC_IO yazmaçlarından) | `Esp32EmulatedBoardTests`: GPIO4'teki on yükselen kenar tam sayılır; `Esp32SocPeripheralTests`: GPIO4'ün çekmesi | |
 | GPIO yazmaçları (`GPIO.out_w1ts` …), port yazmacı işaretçileri | ✓ | ✓ | `Esp32Tests`: OneWire'ın ve BusIO'nun yolu | hızlı modda işaretçiyle yazılan, çizimin sonraki HAL çağrısında pine geçer |
 | `analogRead` (ADC) | ✓ (ideal doğru) | ✓ (Espressif'in karakterizasyonu) | dimmer 10k/4,7k bölücüyü 5 mV içinde okur | iki mod aynı gerilimde farklı ham kod verir (hızlı mod 1,0 V → 1241); kalibre gerilim aynıdır |
-| `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC yazmaçları, donanım geçişi) | dimmer 5 kHz PWM; servo darbeleri kütüphanenin tikleriyle | |
-| `dacWrite`, `touchRead` | ✓ | ✓ | dokunmadan 75, parmakla 13 (IDF'nin yazılım süzgeciyle) | |
+| `ledc*`, `analogWrite`, `Servo` | ✓ | ✓ (LEDC yazmaçları, donanım geçişi) | dimmer 5 kHz PWM; servo darbeleri kütüphanenin tikleriyle; `SketchDriverTests`: solma süresi, ters çıkış | solmayı donanım yürütür: çizim beklemez, bitince kesme gelir |
+| `dacWrite`, `touchRead`, `touchAttachInterrupt` | ✓ | ✓ | dokunmadan 75, parmakla 13; kesme dokununca ve bırakınca gelir | değerler IDF'nin 10 ms'lik yazılım süzgecinden geçer; ilk `touchRead` ölçümü bekler |
 | `Serial` (UART0–2) | ✓ (pinlerde bit bit) | ✓ (FIFO, baud hızı; pinlerde bit bit: GPIO matrisi ya da IO_MUX'un UART işlevi) | yankı yazılımı FIFO'dan uzun satır basar; UART2 9600 baud; `UartPinTests`: IO17'den IO16'ya tel 8 karakteri 8,3 ms'de geri getirir, ESP32 ile Pico çapraz tellerle konuşur, GPS'in NMEA'sı telden okunur | hızlı modda `begin()`'in pinleri ve çerçevesi (`SERIAL_8N1` …) kullanılır; TX pini UART'ındır |
 | `Wire` (I²C) | ✓ | ✓ | tarama, yinelenen START, 32 baytlık FIFO'yu aşan 40 bayt, olmayan modülden NACK | |
 | `SPI` | ✓ | ✓ | bayt, 16 bitlik sözcük, 40 baytlık tampon; seçili değilken 0xFF | |
@@ -323,7 +325,7 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | FreeRTOS (görev, kuyruk, semafor) | ✓ | ✓ (iki çekirdek, çekirdekler arası kesme) | dimmer ve bütün donanım yazılımları | |
 | Yazılım zamanlayıcıları (`esp_timer`, `Ticker`, `xTimer`), olay grubu, akış ve ileti tamponu | ✓ (kendi mikrosaniyesinde, beklemeyen bir `loop()`'un yanında da) | ✓ (yazılımın kendi çekirdeği) | `SketchTimerTests`; gerçek yonga derlemesiyle iki modda aynı satır | `ESP_TIMER_ISR` yok (Arduino-ESP32'nin derlemesinde de yok) |
 | Bekçi köpekleri, panik | ✓ (görev bekçisi, `enableLoopWDT`; simüle zamanda, IDF'nin iletileriyle; `abort()`, tutmayan `assert` ve `configASSERT` da) | ✓ (kesme ve görev bekçisi) | kesmeler kapalı sonsuz döngü: kesme bekçisi, panik raporu, `SW_CPU_RESET`, çizim yeniden başlar | hızlı modda kesme bekçisi yok (kesmeler bilgisayarda kapatılamaz) |
-| Derin / hafif uyku | ✓ | ✓ | iki kez 200 ms derin uyku, `RTC_DATA_ATTR` korunur; hafif uykuda 0,5 s, GPIO4 ile hemen uyanış | |
+| Derin / hafif uyku | ✓ | ✓ | iki kez 200 ms derin uyku, `RTC_DATA_ATTR` korunur; hafif uykuda 0,5 s, GPIO4 ile hemen uyanış; `SketchDriverTests`: zamanlayıcı, EXT0, EXT1 (biri 1, hepsi 0) ve dokunma, uyandıran bacağın numarasıyla | EXT0 ve EXT1 yalnız RTC bacaklarında; bacağın çekme direnci uykuda da tutar |
 | RTC belleği (`RTC_DATA_ATTR`, `RTC_NOINIT_ATTR`) ve yonganın saati (`time`, `gettimeofday`, `settimeofday`, `localtime`, `setenv("TZ")`, SNTP) | ✓ (simüle zamanda; enerji gelince 1970'ten başlar) | ✓ (yazılımın kendi newlib'i) | `SketchClockTests`: derin uykular ve `ESP.restart()` boyunca sayaç ile saat; gerçek yonga derlemesiyle iki modda aynı satırlar | |
 | Besleme akımı radyolarla | ✓ | ✓ | `Esp32RadioCurrentTests`: radyosuz 80 mA, Wi-Fi açıkken +50, Bluetooth denetleyicisi (BLE ya da Classic) açıkken +50, ikisi birden +100 mA; kapanınca geri iner (donanım uyumlu modda sürücülerin kendi durumundan) | ortalama akım: TX patlamalarının anlık tepesi (≈240 mA) değil |
 | Preferences (NVS), EEPROM, kayıtlı Wi-Fi ağı | ✓ (kartın flash'ında: `ESP.restart()`, bekçi sıfırlaması ve derin uykudan sonra yerinde; NVS'nin 15 karakterlik ad ve tür kuralları) | ✓ | `Esp32SpiWdtTests`: açılış sayacı, EEPROM'a işlenen bayt ve `WiFi.begin`'in kaydettiği ağ üç yeniden başlatmada; `Esp32FlashKeepingTests`: dünya durdurulup kaydedilip yeniden açılınca sayaç ve dosya kaldığı yerden sürer, yeni yükleme veri bölümlerini silmez | flash dünyayla saklanır (kart kapatılıp açılmış gibi); denetçideki **Flash'ı sil** kartı ilk günkü haline getirir |
@@ -363,6 +365,12 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | RTC belleği, derin uyku (çekirdek) | — | ✓ | ✓ | `uyku=43 acilis=41 sifirlama=4 saat=1` | `RTC_DATA_ATTR` uykudan, `RTC_NOINIT_ATTR` yeniden başlatmadan da sağ çıkar |
 | C saati ve takvimi (çekirdek) | — | ✓ | ✓ | `2024-03-31 01:59:59 CET` | yaz saati kuralı, `strftime`, `mktime`, `rand` |
 | SNTP (çekirdek: `esp_sntp.h`) | — | ✓ | ✓ | `saat=1 bildirim=1` | ağdan önce başlatılan istemci saati arkada ayarlar |
+| Uykudan uyanma: EXT0, EXT1, dokunma (çekirdek) | — | ✓ | ✓ | `0:000000000 4:000000000 3:200000000 3:102000000 5:000000000` | neden ve uyandıran bacaklar |
+| Dokunma kesmesi (çekirdek) | — | ✓ | ✓ | `okuma=75,75 birakma=1,0 dokunma=2,1` | süzülmüş değer eşiği geçince |
+| LEDC solma (çekirdek ve IDF sürücüsü) | — | ✓ | ✓ | `cekirdek=1,1,256,462` | 500 ms istenen solma tam adımlarla 461 ms sürer |
+| Özet, HMAC, PBKDF2, base64 (çekirdek) | — | ✓ | ✓ | `90015098 a9993e36 f7bc83f430538424` | RFC 1321, 2104, 8018 ve FIPS 180 değerleri |
+| WiFiMulti ve arka planda tarama (çekirdek) | — | ✓ | ✓ | `basla=-1 bulunan=1 durum=3 ag=RoboTwin-Lab` | |
+| WebServer: yol kalıbı, parola, parçalı yanıt (çekirdek) | — | ✓ | ✓ | `200:5=ac 401 200:girdi` | iki kart arasında |
 | Adafruit SSD1306 (+ GFX, BusIO) | 2.5.18 | ✓ | ✓ | `begin=1 w=128` | ekran takılı değil: çizim çalışır, I²C yanıtsız |
 | DHT sensor library | 1.4.7 | ✓ | ✓ | NaN | duyarga takılı değil |
 | DallasTemperature (+ OneWire) | 4.0.6 | ✓ | ✓ | 0 aygıt | duyarga takılı değil |

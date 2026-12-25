@@ -102,12 +102,11 @@ namespace RobotTwin.CoreSim.Fmi
             _process = Process.Start(start) ?? throw new InvalidOperationException("FMU sunucusu başlamadı");
             _job = SandboxSecurity.Confine(_process, MemoryLimitMb);   // its memory held, and killed with this process
             _answers = new LineReader(_process.StandardOutput, "FMU sandbox " + _process.Id);   // read off the thread pool
-            _process.ErrorDataReceived += (_, e) =>
+            LineReader.Each(_process.StandardError, "FMU sandbox " + _process.Id + " errors", line =>
             {
-                if (e.Data is { Length: > 0 } line) Say("[süreç] " + line);
-                else if (e.Data == null) _saidAll.Set();
-            };
-            _process.BeginErrorReadLine();
+                if (line == null) _saidAll.Set();
+                else if (line.Length > 0) Say("[süreç] " + line);
+            });
             try
             {
                 Call(new JsonObject { ["op"] = "open", ["fmu"] = _copy, ["name"] = instanceName });

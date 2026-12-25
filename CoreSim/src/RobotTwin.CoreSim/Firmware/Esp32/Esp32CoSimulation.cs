@@ -138,6 +138,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     {
         public const double BrownOutVoltage = 2.43;
         public const double BrownOutReleaseVoltage = 2.55;
+
+        /// <summary>[sde-yazmac] The lowest supply the chip works on (its datasheet's VDD, 2.3 V): where it stops with its brown-out detector switched off.</summary>
+        public const double LeastSupplyVoltage = 2.3;
+        private bool _brownOutDetector = true;
         private const double OneShotPeriod = 1.0;
 
         private const int ModeInputBit = 0x01;
@@ -161,6 +165,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             public bool InLevel;
             public bool InKnown;
             public int Touch = 75;
+            public int SleepPull;   // [uyku-uyandirma] the pull held in deep sleep: 1 up, -1 down
             public double AppliedFrequency = double.NaN;
             public double AppliedDuty = double.NaN;
             public bool OneShot;
@@ -235,8 +240,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private int _pendingRestartReason = 3;
         private bool _pendingSleep;
         private long _pendingSleepUs = -1;
-        private int _ext0Gpio = -1;
-        private bool _ext0Level;
+        private Esp32SleepWake _sleepWake = new Esp32SleepWake();   // [uyku-uyandirma] what the sketch set for its next sleep
+        private ulong _wokenByPads;
+        private int _wokenByTouch;
         private double _wakeAt = double.NaN;
         private bool _wifiOn, _btOn;   // [radio-current]
         private bool _everRan;
@@ -504,7 +510,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (double.IsNaN(vdd)) vdd = 0.0;
             double en = _chip != null && !double.IsNaN(_chip.EnableVoltage) ? _chip.EnableVoltage : vdd;
             _vdd = vdd > 0.5 ? vdd : 3.3;
-            bool powerOk = InBrownOut ? vdd >= BrownOutReleaseVoltage : vdd >= BrownOutVoltage;
+            bool powerOk = InBrownOut ? vdd >= BrownOutReleaseVoltage : vdd >= (_brownOutDetector ? BrownOutVoltage : LeastSupplyVoltage);
             if (State == Esp32BoardState.Off && !InBrownOut && !_everRan) powerOk = vdd >= BrownOutReleaseVoltage;
             _enHigh = _enHigh ? en > 0.25 * vdd : en > 0.75 * vdd;
 
@@ -513,7 +519,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             {
                 if (State != Esp32BoardState.Off)
                 {
-                    if (!powerOk && State == Esp32BoardState.Running && vdd > 1.8)
+                    if (!powerOk && State == Esp32BoardState.Running && vdd > 1.8 && _brownOutDetector)
                     {
                         Emit(0, "\r\nBrownout detector was triggered\r\n\r\n");
                     }
@@ -530,7 +536,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             else if (State == Esp32BoardState.Off)
             {
                 // A dip that the brown-out detector caught is a brown-out reset; a real power cycle is power-on.
-                Boot(now, InBrownOut && _minVddWhileOff > 1.0 ? 9 : 1);
+                Boot(now, InBrownOut && _minVddWhileOff > 1.0 && _brownOutDetector ? 9 : 1);
                 InBrownOut = false;
             }
             else if (_resetRequested && State != Esp32BoardState.Off)
@@ -542,8 +548,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 SampleInputs(now);
                 _edges.Clear();
                 bool timer = !double.IsNaN(_wakeAt) && now >= _wakeAt;
-                bool ext0 = _ext0Gpio >= 0 && _gpio[_ext0Gpio].InLevel == _ext0Level;
-                if (timer || ext0) Boot(now, 8, timer ? 4 : 2);
+                int cause = _sleepWake.Cause(timer, g => _gpio[g].InLevel, g => _gpio[g].Touch);
+                if (cause != 0) Boot(now, 8, cause);
             }
 
             _resetRequested = false;
@@ -591,6 +597,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     long us = _pendingSleepUs;
                     Note(us >= 0 ? ($"derin uyku: {us} µs", $"deep sleep: {us} µs") : ("derin uyku (zamanlayıcıyla uyanma yok)", "deep sleep (no timer wake-up)"));
+                    foreach (var s in _gpio) s.SleepPull = 0;
+                    for (int g = 0; g < _gpio.Length && g < 40; g++)
+                        if (_sleepWake.KeepsPull(g)) _gpio[g].SleepPull = (_gpio[g].Mode & ModePullup) != 0 ? 1 : (_gpio[g].Mode & ModePulldown) != 0 ? -1 : 0;
                     Shutdown();
                     State = Esp32BoardState.DeepSleep;
                     _wakeAt = us >= 0 ? end + us * 1e-6 : double.NaN;
@@ -614,10 +623,14 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _pendingSleepUs = -1;
             LightSleeping = false;
             _wakeAt = double.NaN;
+            _wokenByPads = wakeupCause == Esp32SleepWake.CauseExt1 ? _sleepWake.Ext1Seen : 0;
+            _wokenByTouch = wakeupCause == Esp32SleepWake.CauseTouch ? _sleepWake.TouchSeen : 0;
+            _sleepWake = new Esp32SleepWake();   // each start's sketch sets its own
             _wifiOn = false;
             _btOn = false;
             _serialBegun = false;
             ResetReason = resetReason;
+            _brownOutDetector = true;
             for (int b = 0; b < _spiPins.Length; b++) _spiPins[b] = (-1, -1, -1);
             foreach (var slave in Spi.Slaves)
                 if (slave.Selected) Spi.PinChanged(slave.Cs, true);   // pins are released at reset: CS floats high
@@ -952,7 +965,16 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
                 if (!running)
                 {
-                    ReleasePin(s);
+                    if (State != Esp32BoardState.DeepSleep || s.SleepPull == 0)
+                    {
+                        ReleasePin(s);
+                    }
+                    else
+                    {
+                        s.Pin.Mode = s.SleepPull > 0 ? PinMode.InputPullup : PinMode.Input;   // [uyku-uyandirma] the wake pad's pull stays
+                        if (s.Aux != null) s.Aux.Pulldown = s.SleepPull < 0;
+                    }
+
                     s.Transitions.Clear();
                     continue;
                 }
@@ -1699,6 +1721,30 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             if (op == Esp32RadioOp.PioPins) return OnPioPins(input, inputLength);
             if (op >= Esp32RadioOp.TwaiInstall && op <= Esp32RadioOp.TwaiClear) return OnTwaiRequest(op, input, inputLength, output, outputCapacity);   // [d8-8]
             if (op == Esp32RadioOp.RtcSave) return _rtcMemory.Save(input, inputLength);   // [uyku-bellegi]
+            if (op == Esp32RadioOp.BrownOut)
+            {
+                if (inputLength < 4) return -1;
+                _brownOutDetector = Marshal.ReadInt32(input) != 0;   // [sde-yazmac]
+                return 0;
+            }
+
+            if (op == Esp32RadioOp.SleepWake)
+            {
+                if (inputLength < 52) return -1;
+                _sleepWake.Ext1Pads = unchecked((ulong)Marshal.ReadInt64(input));
+                _sleepWake.Ext1AnyHigh = Marshal.ReadInt32(input, 8) != 0;
+                for (int t = 0; t < 10; t++) _sleepWake.TouchBelow[t] = Marshal.ReadInt32(input, 12 + 4 * t);
+                return 0;
+            }
+
+            if (op == Esp32RadioOp.WokenBy)
+            {
+                if (output == IntPtr.Zero || outputCapacity < 12) return -1;
+                Marshal.WriteInt64(output, unchecked((long)_wokenByPads));
+                Marshal.WriteInt32(output, 8, _wokenByTouch);
+                return 12;
+            }
+
             if (op >= Esp32RadioOp.FlashRead && op <= Esp32RadioOp.FlashErase) return OnFlashRequest(op, input, inputLength, output, outputCapacity);
             if (!Options.HasRadio) return op == Esp32RadioOp.Reset ? Esp32RadioOp.NoHardware : Esp32RadioOp.NotSupported;   // [pico-w]
             var radio = Radio;
@@ -1740,8 +1786,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     _btOn = arg != 0;
                     break;
                 case Esp32Abi.EventExt0Wakeup:
-                    _ext0Gpio = (int)(arg & 0xFF);
-                    _ext0Level = ((arg >> 8) & 1) != 0;
+                    _sleepWake.Ext0Gpio = (int)(arg & 0xFF);
+                    _sleepWake.Ext0Level = ((arg >> 8) & 1) != 0;
                     break;
                 case Esp32Abi.EventLightSleep:
                     LightSleeping = arg != 0;
