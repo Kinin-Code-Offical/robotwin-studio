@@ -544,7 +544,9 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             body.Mass = Math.Max(1e-9, mp.Mass);
             var m = mp.PrincipalMoments;
-            double floor = Math.Max(1e-12, 1e-6 * Math.Max(m.X, Math.Max(m.Y, m.Z)));
+            // (a needle's about its own axis is not nought; a point has none [kucuk-donus]. Never less than 1e-12 kg·m², a steel ball of 1 mm turned as one of 1.2 and rolled down a slope at
+            // two thirds of its speed, one of 0.5 mm at a twentieth, and glass splinters left more spin than the pane had)
+            double most = Math.Max(m.X, Math.Max(m.Y, m.Z)), floor = most > 0 ? 1e-6 * most : 1e-12;
             body.Inertia = new Vec3(Math.Max(floor, m.X), Math.Max(floor, m.Y), Math.Max(floor, m.Z));
             body.PrincipalAxes = mp.PrincipalAxes;
         }

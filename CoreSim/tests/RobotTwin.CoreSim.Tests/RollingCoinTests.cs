@@ -152,5 +152,28 @@ namespace RobotTwin.CoreSim.Tests
                 static double Height(double lean) => R * Math.Sin(lean) + H / 2 * Math.Cos(lean);
             }
         }
+
+        /// <summary>[kucuk-donus] A ball rolls down a slope at 5/7·g·sin θ whatever its size (less what rolling takes, the same share of every size).</summary>
+        [Fact]
+        public void ABallOfAFifthOfAMillimetreRollsAsAnyOther()
+        {
+            var speeds = new List<double>();
+            foreach (double radius in new[] { 0.01, 0.0005, 0.00025, 0.0001 })
+            {
+                double mass = 7850 * 4 / 3.0 * Math.PI * radius * radius * radius, slope = 5 * Math.PI / 180;
+                var scene = new PhysicsScene { AirDensity = 0, Gravity = new Vec3(9.81 * Math.Sin(slope), 0, -9.81 * Math.Cos(slope)) };
+                var ball = SceneBody.Sphere("ball", radius, mass, new Vec3(0, 0, radius), "steel");
+                ball.LinearDrag = ball.AngularDrag = 0;
+                scene.AddBody(ball);
+                scene.Step(0.05);
+                double from = ball.Velocity.X, began = scene.Time;
+                while (scene.Time < 0.25 - 1e-9) scene.Step(1e-3);
+                speeds.Add((ball.Velocity.X - from) / (scene.Time - began) / (5 / 7.0 * 9.81 * Math.Sin(slope)));
+                _out.WriteLine($"{radius * 2000:0.0#} mm: {speeds[^1]:F4} of 5/7·g·sin θ");
+            }
+
+            Assert.All(speeds, x => Assert.InRange(x, 0.95, 1));
+            Assert.All(speeds, x => Assert.InRange(x / speeds[0], 0.999, 1.001));
+        }
     }
 }
