@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
@@ -44,7 +45,9 @@ namespace RobotTwin.CoreSim.Tests
             (water.Parameters["liquid"], water.Parameters["liquid.spacing"]) = ("water", Text(0.0045));
         }
 
-        private static WorldPhysics Build(WorldDocument w) => WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+        /// <summary>The world as it runs live or, [render-kaldirma], as a precise render solves it: to a tolerance, in short steps.</summary>
+        private static WorldPhysics Build(WorldDocument w, bool precise = false) =>
+            WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null, precise ? new AnalysisSettings { Accuracy = AccuracyPreset.Fast }.LiquidQuality : null);
 
         /// <summary>The liquid's push on each body, upwards, over the steps after it has settled.</summary>
         private static Dictionary<SceneBody, double> Pushes(WorldPhysics p, int settles, int steps)
@@ -68,21 +71,23 @@ namespace RobotTwin.CoreSim.Tests
         /// bear the water and what the body lost.
         /// </summary>
         [Theory]
-        [InlineData("box", 0.030, 0.020, "liq.on-the-floor")]
-        [InlineData("cylinder", 0.030, 0.020, null)]
-        [InlineData("box", 0.040, 0.006, null)]
-        public void WhatLiesOnTheFloorBearsItsWeightLessTheWaterItDisplaces(string shape, double side, double tall, string? row)
+        [InlineData("box", 0.030, 0.020, false, "liq.on-the-floor")]
+        [InlineData("cylinder", 0.030, 0.020, false, null)]
+        [InlineData("box", 0.040, 0.006, false, null)]
+        [InlineData("box", 0.030, 0.020, true, null)]
+        [InlineData("cylinder", 0.030, 0.020, true, null)]
+        public void WhatLiesOnTheFloorBearsItsWeightLessTheWaterItDisplaces(string shape, double side, double tall, bool precise, string? row)
         {
             const double density = 2500;
             var w = Tank();
             Pour(w, 0, Side, Side, 0.036);
             double volume = side * side * tall * (shape == "box" ? 1 : Math.PI / 4);
             w.AddBody(shape, side, side, tall, new WorldPose { Z = Floor + 0.0001 }, "steel").MassKg = density * volume;
-            var p = Build(w);
+            var p = Build(w, precise);
             var body = p.Scene.Bodies.Single(b => !b.IsStatic);
             var pushes = Pushes(p, 300, 700);
             double load = 1 - pushes[body] / (body.Mass * 9.81), theory = 1 - Water / density, all = -pushes.Values.Sum() / (p.Liquids.Single().Body.TotalMass * 9.81);
-            _out.WriteLine($"{shape} {side * 1e3:0}x{tall * 1e3:0} mm: bears on the floor with {load:0.000} of its weight, {theory:0.000} by Archimedes; all the bodies bear {all:0.000} of the water's weight");
+            _out.WriteLine($"{shape} {side * 1e3:0}x{tall * 1e3:0} mm{(precise ? ", precise" : "")}: bears on the floor with {load:0.000} of its weight, {theory:0.000} by Archimedes; all the bodies bear {all:0.000} of the water's weight");
             Assert.InRange(load, theory - 0.1, theory + 0.1);
             Assert.InRange(all, 0.98, 1.02);
             if (row != null) ValidationRecord.Row(row, theory, load, "", 3);
@@ -106,14 +111,16 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>A wooden block put on the floor of the tank comes up and floats: it stayed down for ever, held by the water over it.</summary>
-        [Fact]
-        public void AWoodenBlockComesUpFromTheFloor()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AWoodenBlockComesUpFromTheFloor(bool precise)
         {
             const double side = 0.03, tall = 0.02;
             var w = Tank();
             Pour(w, 0, Side, Side, 0.036);
             w.AddBody("box", side, side, tall, new WorldPose { Z = Floor + 0.0001 }, "AHŞAP").MassKg = 700 * side * side * tall;
-            var p = Build(w);
+            var p = Build(w, precise);
             var block = p.Scene.Bodies.Single(b => !b.IsStatic);
             double fastest = 0;
             for (int i = 0; i < 2000; i++)
