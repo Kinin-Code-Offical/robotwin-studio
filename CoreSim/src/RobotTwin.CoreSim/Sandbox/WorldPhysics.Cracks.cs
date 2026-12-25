@@ -146,6 +146,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 wedges[i] = fine > 0 && Parted(whole, a, share, fine) is { } one ? one.Ahead.SelectMany(m => Parted(m, b, share, fine)?.Behind ?? new List<MeshModel>()).ToList() : new List<MeshModel>();
             });
             if (wedges.Sum(w => w.Count) != solids.Count) return null;
+            // [cizim-boslugu] The two beside a crack are each cut on their own: where it runs steep between narrow triangles they may not come out alike, and a hole of some mm shows between them
+            if (Math.Abs(wedges.Sum(w => w.Sum(m => MassProperties.FromMesh(m, 1).Mass)) / MassProperties.FromMesh(whole, 1).Mass - 1) > 1e-4) return null;
             foreach (var mesh in wedges.SelectMany(w => w)) Give(drawn, solids, sizes, mesh, _ => true);
 
             return drawn;
