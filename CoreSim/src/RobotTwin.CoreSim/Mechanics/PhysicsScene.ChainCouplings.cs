@@ -18,6 +18,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int[] AxisBody = Array.Empty<int>();   // by axis: where each member's speed stands (−1: none that is pushed)
             public double[] AxisJac = Array.Empty<double>();   // and its lines (6)
+            public int[] HeldBy = Array.Empty<int>();   // [iki-dayama] by axis: which of its rows it was last held by (NoRow: not looked at yet)
             public bool[] AxisStuck = Array.Empty<bool>();   // by axis: whether the chain's joints hold it altogether, so that no push turns it
             public bool[] AxisFixed = Array.Empty<bool>();   // by axis: whether something nothing pushes takes its share
             public double[] AxisFree = Array.Empty<double>();   // by axis: its speed from the members nothing pushes

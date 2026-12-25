@@ -66,7 +66,8 @@ namespace RobotTwin.CoreSim.Tests
             for (int n = 0; n * dt < 10 * 2 * Math.PI / speed; n++) s.Step(dt);
             double lost = 1 - Motion() / given;
             _out.WriteLine($"{speed} rad/s: {100 * lost:F2} % lost in ten turns");
-            Assert.InRange(lost, -0.02, 0.02);
+            // what its knocks between the plates take: 2.1 % at 400 rad/s, at this step as at one of a sixteenth, over 41 places it starts from
+            Assert.InRange(lost, -0.001, 0.024);
         }
     }
 }

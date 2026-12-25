@@ -78,6 +78,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private double[] _blow = new double[8];   // by island: the fastest blow on a jointed part in it (m/s), 0 none
         private bool[] _calm = new bool[8];   // and whether what it bore before is kept
 
+        /// <summary>
+        /// [cekmez-dayama] Joints are being solved between the rounds of a bounce, with no contacts after them. What a stop, a motor or a bearing's friction may push with
+        /// is seen to with a chain's contacts where it stands alone, and here none came: a slide's stop, thrown off its end by the floor, held on to it with
+        /// 0.51 N·s, and two parts of 0.46 kg went from 2.5 J to 4.6 J in one substep.
+        /// </summary>
+        private bool _bouncing;
+
         private bool Bounces(in Contact c) => c.E > 0 && c.VnMet <= -RestitutionThreshold && c.MaxPn != 0 && !c.Ahead && !PartsGently(in c);
 
         /// <summary>What the jointed islands that may be struck in the substep bear, as its solve starts.</summary>
@@ -244,7 +251,9 @@ namespace RobotTwin.CoreSim.Mechanics
             bool moving = pass == BlowPass.Moving;
             // (the joints rigid, drawn back together at the soft step's rate: solved to the end they need no give, and a blow of 0.3 m/s opened
             // them by 0.2 mm with it)
+            _bouncing = pass == BlowPass.Bouncing;
             SolveJoints(moving, p.JBias, 1, 0, p.H, k);
+            _bouncing = false;
             SolveCouplings(moving, p.JBias, 1, 0, k);
             if (_ropeCount > 0) SolveRopes(k);   // [ip-darbe]
             if (pass != BlowPass.Bouncing) SolveContacts(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
@@ -260,6 +269,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             GatherBlowBodies(k);
             int size = Carry(k, ref _at, false);
+            if (pass == BlowPass.Bouncing) NoteSqueezed(k, size);
             if (_next.Length < size) _next = new double[2 * size];
             if (_way.Length < size) _way = new double[2 * size];
             double before = 0;
@@ -298,23 +308,100 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (!(on > 0)) continue;
-                // what it is carried on by comes from the fixed parts and the floor (between the bodies it adds up to nothing)
-                for (int i = 0; i < _blowBodies.Count; i++)
-                {
-                    ref var st = ref _state[_blowBodies[i]];
-                    int at = 6 * i;
-                    var dv = new Vec3(_at[at], _at[at + 1], _at[at + 2]) - st.V;
-                    var dw = new Vec3(_at[at + 3], _at[at + 4], _at[at + 5]) - st.W;
-                    FromGround(_blowBodies[i], dv * (1 / st.InvMass), st.InvI.Inverse() * dw);
-                }
-
-                Carry(k, ref _at, true);
+                GoTo(k, _at);
             }
 
+            if (pass == BlowPass.Bouncing) ReturnNoMore(k, size);
             var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
             var order = k < 0 ? _rowPassAll : _islRowPassIndex;
             for (int t = rf; t < rt; t++) KeepRowImpulse(order[t]);
             KeepRopes(k);
+        }
+
+        private double[] _squeezed = new double[64];   // an island's velocities and impulses as its blows have stopped it, before it is thrown back
+        private double[] _squeezedSpeed = new double[16];   // by its contacts: how fast they part then
+
+        private void NoteSqueezed(int k, int size)
+        {
+            Grow(ref _squeezed, size);
+            Array.Copy(_at, _squeezed, size);
+            var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            Grow(ref _squeezedSpeed, 2 * (ct - cf));
+            for (int t = cf; t < ct; t++)
+            {
+                ref var c = ref _contacts[ci == null ? t : ci[t]];
+                (_squeezedSpeed[2 * (t - cf)], _squeezedSpeed[2 * (t - cf) + 1]) = (RelativeVelocity(c).Dot(c.N), c.Pn);
+            }
+        }
+
+        /// <summary>
+        /// [sekme-isi] What an island's struck points give back as they part is no more than what they took as they closed. Thrown back at e times the speed it met at, a point
+        /// gives back e² of it where nothing changes meanwhile. Where something does it may be anything: a part leaving its hinge's stop at 130 rad/s struck the floor with a corner, that turned the
+        /// hinge against its stop, and thrown back against both of the parts the corner gave 0.69 J where it had taken 0.48. There the speed it met at says nothing, and it gives back e² of what it
+        /// took (W. J. Stronge, Proc. R. Soc. Lond. A 431, 169, 1990): as far on the way from where the blow had stopped it as that is. Every bound that holds at both ends holds on the way.
+        /// </summary>
+        private void ReturnNoMore(int k, int size)
+        {
+            var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
+            if (!(Over(1, false) > 0)) return;
+            double low = 0, high = 1;
+            for (int i = 0; i < 40; i++)
+            {
+                double mid = 0.5 * (low + high);
+                if (Over(mid, true) > 0) high = mid;
+                else low = mid;
+            }
+
+            Carry(k, ref _next, false);
+            for (int i = 0; i < size; i++) _next[i] = _squeezed[i] + low * (_next[i] - _squeezed[i]);
+            GoTo(k, _next);
+
+            // what it gives past what it took; by restitution: past what it is to give of that
+            double Over(double far, bool byRestitution)
+            {
+                double took = 0, gives = 0, pushed = 0, asks = 0;
+                for (int t = cf; t < ct; t++)
+                {
+                    ref var c = ref _contacts[ci == null ? t : ci[t]];
+                    if (!Bounces(in c)) continue;
+                    double from = _squeezedSpeed[2 * (t - cf)], had = _squeezedSpeed[2 * (t - cf) + 1];
+                    double to = from + far * (RelativeVelocity(c).Dot(c.N) - from), more = far * (c.Pn - had);
+                    double closing = 0.5 * Math.Min(from, 0), parting = 0.5 * Math.Max(from, 0);
+                    if (from * to >= 0) (closing, parting) = (closing + 0.5 * Math.Min(to, 0), parting + 0.5 * Math.Max(to, 0));
+                    else
+                    {
+                        double turns = from / (from - to);
+                        (closing, parting) = (closing * turns + 0.5 * (1 - turns) * Math.Min(to, 0), parting * turns + 0.5 * (1 - turns) * Math.Max(to, 0));
+                    }
+
+                    took -= 0.5 * had * Math.Min(c.VnMet + from, 0) + more * closing;
+                    double given = more * parting;
+                    gives += given;
+                    if (given <= 0) continue;
+                    // (what lies on two floors at one height is stopped by both and thrown back by the harder: what each took is not each's to give)
+                    pushed += given;
+                    asks += given / (c.E * c.E);
+                }
+
+                return (byRestitution && pushed > 0 ? gives * asks / pushed : gives) - ReturnSlack * took;
+            }
+        }
+
+        private const double ReturnSlack = 1.001;   // (the rounds end a ten-thousandth of the blow's speed off, and what is as elastic as can be gives back all)
+
+        /// <summary>An island's velocities and impulses to those of a row of numbers: what its bodies are given for it comes from the fixed parts and the floor (between the bodies it adds up to nothing).</summary>
+        private void GoTo(int k, double[] row)
+        {
+            for (int i = 0; i < _blowBodies.Count; i++)
+            {
+                ref var st = ref _state[_blowBodies[i]];
+                int at = 6 * i;
+                var dv = new Vec3(row[at], row[at + 1], row[at + 2]) - st.V;
+                var dw = new Vec3(row[at + 3], row[at + 4], row[at + 5]) - st.W;
+                FromGround(_blowBodies[i], dv * (1 / st.InvMass), st.InvI.Inverse() * dw);
+            }
+
+            Carry(k, ref row, true);
         }
 
         private void GatherBlowBodies(int k)

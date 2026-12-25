@@ -271,6 +271,8 @@ namespace RobotTwin.CoreSim.Mechanics
             Grow(ref ch.YieldL, n * n);
             Grow(ref ch.GivenAxes, n);
             Grow(ref ch.AxisStuck, n);
+            Grow(ref ch.HeldBy, n);
+            Array.Fill(ch.HeldBy, NoRow, 0, n);
             LayAxes(ch);
             for (int a = 0; a < n; a++)
             {
@@ -326,6 +328,41 @@ namespace RobotTwin.CoreSim.Mechanics
             return slope;
         }
 
+        private const int NoRow = int.MinValue;
+
+        /// <summary>Which of its rows an axis is held by: a stop's before any other's (−1, −2: the one flank of a gear's teeth and the other; −3: nothing that can change over).</summary>
+        private int HolderOf(JointChain ch, int axis)
+        {
+            ref var ax = ref _axes[ch.Axes[axis]];
+            if (ax.Coupling > 0) return _couplingRows[ax.Coupling - 1] is { Half: > 0 } r ? r.Coupling.Impulse > r.Coupling.ImpulseHi ? -1 : -2 : -3;
+            int by = -3;
+            for (int i = ax.First; i >= 0; i = _axisNext[i])
+            {
+                ref var r = ref _rows[i];
+                double slope = Slope(in r, r.Acc);
+                if (r.Type == RowType.Limit && slope > 0) return i;
+                if (by < 0 && double.IsInfinity(slope)) by = i;
+            }
+
+            return by;
+        }
+
+        /// <summary>
+        /// [iki-dayama] Whether an axis has gone over from what held it to something else, and that not for the first time in the pass. A light part whirled on its hinge from one
+        /// stop to the other within a substep: its corner on the floor was pushed as if the first held it, that push left the first and met the second, the other corner's left
+        /// that one again, and as the rounds ended the floor pushed a corner that was leaving it at 27 m/s: 3.8 J became 18.7. Taken for free from then on,
+        /// what holds it and what touches it are solved in turn, and that settles.
+        /// </summary>
+        private bool ChangedOver(JointChain ch, int axis, ref ulong begun)
+        {
+            int by = HolderOf(ch, axis), was = ch.HeldBy[axis];
+            ch.HeldBy[axis] = by;
+            if (was == NoRow || was == by) return false;
+            if ((begun >> axis & 1) != 0) return true;
+            begun |= 1ul << axis;
+            return false;
+        }
+
         /// <summary>The first <paramref name="count"/> of its <see cref="JointChain.Yielding"/> axes into a chain's answer.</summary>
         private void Yields(JointChain ch, int count, bool starts)
         {
@@ -370,7 +407,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < ch.YieldFound; i++)
             {
                 int a = ch.Yielding[i];
-                if (Gives(ch, a, false) >= ch.YieldOwn[i] * (1 - 1e-9))
+                if (Gives(ch, a, false) >= ch.YieldOwn[i] * (1 - 1e-9) && !ChangedOver(ch, a, ref begun))
                 {
                     known |= 1ul << a;
                     (ch.Yielding[count], ch.YieldOwn[count++]) = (a, ch.YieldOwn[i]);
@@ -392,6 +429,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 ch.Yielding[count++] = a;
+                ch.HeldBy[a] = HolderOf(ch, a);
                 more = true;
             }
 

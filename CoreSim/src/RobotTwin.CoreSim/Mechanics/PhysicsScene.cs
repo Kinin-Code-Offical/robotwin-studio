@@ -3906,7 +3906,7 @@ namespace RobotTwin.CoreSim.Mechanics
             void SolveChain(JointChain chain)
             {
                 SolveJointChain(chain, useBias, biasRate, impulseScale);
-                if (!chain.Alone || chain.TouchCount == 0) SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen] (alone, they come next anyway)
+                if (!chain.Alone || chain.TouchCount == 0 || _bouncing) SolveChainRows(chain, false, 1, useBias, biasRate, massScale, impulseScale, invH, false);   // [eksen] (alone, they come next anyway: but in a bounce, which solves no contacts)
             }
 
             var (pf, pt, pi) = IslandRange(island, _pointCount, _islPointStart, _islPointIndex);
