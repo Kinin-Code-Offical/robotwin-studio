@@ -44,7 +44,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.pendulum-energy-->Sarkaç enerjisinin korunması | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Çarpışan iki serbest gövde (1 ve 3 kg, yerçekimsiz): toplam momentumlarının değişimi | 0,000000 % | 0,000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Zemine düşen çelik kutu, 1,5 s: hiçbir kaynağın yazmadığı momentum, yazılanların hepsine göre | 0,000000 % | 0,000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->15 m/s ile serbest cam şeride çarpıp onu 47 kez kıran çelik bilye: temasların yazdığı ısı, hareketin kaybettiğine göre | 0,6681 J | 0,6681 J | 0 J | ≈0 % | her adımda bilyenin enerjisinin ±10⁻⁸'i |
+| <!--v:mom.blow-break-->15 m/s ile serbest cam şeride çarpıp onu 47 kez kıran çelik bilye: temasların yazdığı ısı, hareketin kaybettiğine göre | 0,6462 J | 0,6462 J | 0 J | ≈0 % | her adımda bilyenin enerjisinin ±10⁻⁸'i |
 | <!--v:mom.blow-bend-->Bir ucu tutulu PLA çubuğa 0,62 m'den düşüp onu büken ve kıran 0,5 kg: yazılan enerji, hareketin ve yüksekliğin kaybettiğine göre | 5,491 J | 5,491 J | 0 J | ≈0 % | düşüşünkinin ±%0,3'ü |
 | <!--v:mech.bounce-->Sekme yüksekliği e²·h | 0,4232 m | 0,4228 m | −0,0004 m | −0,10 % | ±5 % |
 | <!--v:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -62,7 +62,7 @@ Her özellik üç durumdan birindedir. **Doğrulandı:** sonucu bilinen probleml
 | <!--v:mech.headon-restitution-->Ayrılma / yaklaşma hızı (Newton'un çarpışma yasası, e = 0,92) | 0,9200 | 0,9200 | 0 | ≈0 % | ±0,02 |
 | <!--v:mech.restitution-->0,5 m'den bırakılan 20 mm'lik top: geri sekme hızı / çarpma hızı. Çelik bloğa çelik (sertleştirilmiş çelik 0,9–0,95; masa tenisi topu ITTF'nin çelik bloğunda 0,89–0,92), ahşaba ve betona kauçuk (dolu kauçuk top 0,70–0,85), beton zemine çelik (rulman bilyesi: 0,60 ölçülmüş), ahşaba çelik | 0,9–0,95; 0,70–0,85; 0,70–0,85; 0,60; 0,45–0,62 | 0,920; 0,775; 0,791; 0,624; 0,535 | — | — | aralıklar; çiftin e'si −0,02 / +0,01 |
 | <!--v:mech.headon-energy-->Çarpışmada kaybolan enerji, (1 − e²)·½μv² | 0,5184 J | 0,5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.strip-stands-->2 m/s ile iki ayak üstündeki 3 mm alüminyum şeride düşen 0,26 kg çelik bilye: geri fırlatıldığı hız, şeridin kendi kiplerine göre | 1,692 m/s | 1,684 m/s | −0,008 m/s | −0,5 % | ±0,1 m/s |
+| <!--v:mech.strip-stands-->2 m/s ile iki ayak üstündeki 3 mm alüminyum şeride düşen 0,26 kg çelik bilye: geri fırlatıldığı hız, şeridin kendi kiplerine göre | 1,692 m/s | 1,662 m/s | −0,030 m/s | −1,8 % | ±0,1 m/s |
 | <!--v:mech.strip-spring-->Aynısı bir ucundan tutulu şeridin ucunda, ayrı bir sonlu eleman kirişine göre | 1,803 m/s | 1,820 m/s | +0,017 m/s | +1,0 % | ±0,1 m/s |
 | <!--v:mech.strip-free-->Aynısı boşlukta serbest şeritte: bilyenin yoluna devam ettiği hız | 1,077 m/s | 1,081 m/s | +0,004 m/s | +0,4 % | ±0,1 m/s |
 | <!--v:mech.hertz-->Çelik bloğa 0,5 m'den düşen 20 mm'lik bilye, darbesi Hertz temasının verdiği gibi ((4/3)·E*·√R·δ^(3/2), 2,87·(m²/(R·E*²·v))^⅕): çelik / kauçuk | 56,2 µs'de 6738 N / 1255,2 µs'de 42 N | 56,2 µs'de 6744 N / 1255,1 µs'de 42 N | +6 N; 0 | +%0,1; %0 | ±%5 |
@@ -140,7 +140,7 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.ruler-stress-->Cetvelin kök gerilmesi (6·M/(b·h²)) | 20,79 MPa | 20,74 MPa | −0,05 MPa | −0,3 % | ±3 % |
 | <!--v:flex.yield-set-->400 × 10 × 10 mm, 20 parçalı S235 esnek konsol ucundan ilk akmasının 1,2 katına yüklenip bırakılınca: tuttuğu kalıcı şekil (kiriş teorisi, iki doğrulu çelik) | 160,1 µm | 171,8 µm | +11,7 µm | +7,3 % | ±%15 |
 | <!--v:flex.large-bend-->Ucunda 2·EI/a² ölü yük taşıyan 200 × 10 × 1 mm, 20 parçalı PLA esnek şerit: ucunun yer değiştirmesi (elastika) | 104,4 mm | 104,3 mm | −0,1 mm | −0,1 % | ±%2 |
-| <!--v:flex.over-edge-->Bir kenarından tutulan 200 × 60 × 1 mm alüminyum sac, 10 mm ötede bir ayağın kenarına yaslanır; yatay bırakılınca kenarın taşıdığı en büyük kuvvet, durağanının iki katına karşı, kendi 10 mm'lik parçalarının zincirinde elle: 2·M/a | 6,0 N | 5,7 N | −0,3 N | −5 % | ±10 % |
+| <!--v:flex.over-edge-->Bir kenarından tutulan 200 × 60 × 1 mm alüminyum sac, 10 mm ötede bir ayağın kenarına yaslanır; yatay bırakılınca kenarın taşıdığı en büyük kuvvet, durağanının iki katına karşı, kendi 10 mm'lik parçalarının zincirinde elle: 2·M/a | 6,0 N | 5,9 N | −0,1 N | −2 % | ±10 % |
 | <!--v:flex.simply-supported-->Aralarında 380 mm olan iki bıçak ağzına konan 400 × 25 × 1 mm çelik cetvel: aradaki sehimi, q·L²·(5L² − 24a²)/(384·E·I)'ya göre | 1,250 mm | 1,248 mm | −0,002 mm | −0,2 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm çelik konsol plaka, 1. kip (Leissa, λ² = 3,492, ν = 0,3) | 42,31 Hz | 42,34 Hz | +0,03 Hz | +0,08 % | ±3 % |
 | <!--v:flex.plate-f2-->Aynı plaka, 2. (burulma) kip (λ² = 8,525) | 103,29 Hz | 99,73 Hz | −3,56 Hz | −3,4 % | ±5 % |
@@ -246,10 +246,10 @@ Katı temaslarda kütle oranı (`ModelLimitTests`): 5 cm'lik, 1 kg'lık kutu ken
 | Alttaki / üstteki kütle | En derin temas | Uyarı |
 | --- | --- | --- |
 | <!--v:limit.mass-ratio-1-->1 : 1 | 0,005 mm | yok |
-| <!--v:limit.mass-ratio-10-->1 : 10 | 0,000 mm | yok |
-| <!--v:limit.mass-ratio-100-->1 : 100 | 0,000 mm | yok |
-| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0,000 mm | yok |
-| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0,001 mm | yok |
+| <!--v:limit.mass-ratio-10-->1 : 10 | 0,001 mm | yok |
+| <!--v:limit.mass-ratio-100-->1 : 100 | 0,001 mm | yok |
+| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0,001 mm | yok |
+| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0,002 mm | yok |
 
 Hafif cismin iki yanındaki temaslar tek sistem olarak çözülür ([Mekanik](../fizik/02-mekanik.md)): yük her oranda hafif cismin içinden zemine taşınır. Ardışık çözümde 1 : 1000'de 5,6 mm, 1 : 10 000'de 43 mm gömülüyordu. Eklem zincirleri de tek sistem çözüldüğü için hafif halkalardan asılı ağır yükte sınır yoktur. 44 hazır dünyadan yalnız Z ekseni uyarı verir: taşıyıcısı vida milinin üstüne 1,2 mm basar, milin yatağı 1,5 mm açılır.
 
@@ -269,7 +269,7 @@ Her L boyunda aynı dört ölçüm, uygulamanın adımında (1 ms, 0,5 ms alt ad
 
 | L | Sarkaç periyodu (2π√(L/g)·(1 + θ²/16)) | Kayma (v²/2μg'nin) | 20°'de sürünme | Sekme (e² = 0,846'nın) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −%0,002 | %98,42 | 0 | 0,840 |
+| <!--v:scale.1mm-->1 mm | −%0,002 | %98,41 | 0 | 0,840 |
 | <!--v:scale.1mm-fine-->1 mm, 0,1 ms'de | +%0,008 | %99,57 | 0 | 0,843 |
 | <!--v:scale.1cm-->1 cm | +%0,007 | %99,52 | 0 | 0,831 |
 | <!--v:scale.10cm-->10 cm | +%0,008 | %99,85 | 0 | 0,846 |
@@ -790,7 +790,7 @@ Aynı senaryo, aynı boyutlar, kütleler, sürtünme ve adım, başka programlar
 | <!--v:cmp.dp-mode2-->İki çubuklu sarkaç, 2. kip (θ2/θ1 = −2,10): periyot | 0,47890 s | +0,12 % | +0,10 % | +0,10 % |
 | <!--v:cmp.free-body-->Torksuz asimetrik cisim, 5 s: açısal momentum / enerji kayması | 0 | 3,7·10⁻¹⁵ / 7,2·10⁻¹⁵ | 5,3·10⁻⁴ / 2,1·10⁻⁴ | 6,1·10⁻⁴ / 3,7·10⁻⁴ |
 | <!--v:cmp.stack-top-->6 kutuluk yığın, 3 s: tepe yüksekliği (rijit 0,55 m) | 0,55 m | 0,54996 m | 0,54726 m | 0,54993 m |
-| <!--v:cmp.stack-speed-->Aynı yığında en büyük hız | 0 | 4,8·10⁻¹⁵ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
+| <!--v:cmp.stack-speed-->Aynı yığında en büyük hız | 0 | 1,8·10⁻¹⁴ m/s | 1,4·10⁻⁵ m/s | 5,9·10⁻⁵ m/s |
 | 64 kutunun yığılması, 1 simülasyon saniyesinin süresi (aynı bilgisayar) | — | 132 ms | 152 ms | 136 ms |
 
 İki çubuklu sarkacın kipleri M⁻¹K'nin özdeğerlerinden gelir; her kip kendi özvektörüyle 1°'de tek başına başlatılır (1 ms adımda periyotlar adım adım ölçülür). CoppeliaSim ve Gazebo fiziği bu motorlarla (Bullet, ODE, DART, MuJoCo) çözdüğünden eklemli zincir burada onlar yerine sınanır. Yuvarlanma direnci RobotWin'in malzeme çiftinden gelir (kauçuk–kauçuk 0,015); öbür iki motorda yoktur, onların yüzdesi kendi analitik yanıtlarına göredir. Süre satırında RobotWin büyük sahnelerde çekirdeklere dağılır; MuJoCo ve PyBullet tek iş parçacığında çalışır.
@@ -855,7 +855,7 @@ Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmes
 | <!--v:bench.incline-->30°'lik iki rampada blok: sürtünmesiz ve μ = 0,2 | a = g·(sin θ − μ·cos θ): 0,4 m'de 0,40386 ve 0,49954 s | 0,4036 s (−%0,05); 0,4993 s (−%0,04) |
 | <!--v:bench.rolling-sphere-->5 N'la itilen 1 kg Ø50 mm çelik bilye | a = F/(1,4·m): 0,3 m'de 0,40988 s (yuvarlanma direnci en çok +%0,2) | 0,4100 s (+%0,04) |
 | <!--v:bench.atwood-->Menteşeli 1 kg makaradan geçen dünya ipinde 1 ve 1,5 kg | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0,2 m'de 0,49462 s | 0,4944 s (−%0,05) |
-| <!--v:bench.stack-->10 g çelik pulun üstünde 10 kg blok (1000:1) | blok pulun 5 mm'deki üst yüzünde durur, pul kıpırdamaz | tabanı 5,000 mm, pulun yolu 0,000 mm |
+| <!--v:bench.stack-->10 g çelik pulun üstünde 10 kg blok (1000:1) | blok pulun 5 mm'deki üst yüzünde durur, pul kıpırdamaz | tabanı 4,998 mm, pulun yolu 0,001 mm |
 | <!--v:bench.heated-block-->Havada 10 s boyunca 20 W alan 100 g alüminyum blok | ΔT = P·t/(m·c) = 2,2297 K | 2,2273 K (−%0,11) |
 | <!--v:bench.magnet-poles-->100 mm arayla eş eksenli N42 diskler: zıt ve aynı kutuplar | iki diskin manyetik yük tabakalarından kesin kuvvet (dipolün %0,83 altı): 1 mm'de 0,07725 s çekilerek, 0,07777 s itilerek | çekilen 0,0774 s (+%0,13), itilen 0,0779 s (+%0,13) |
 | <!--v:bench.cooling-ball-->25 °C durgun havada soğuyan 80 °C'lik 25 mm alüminyum bilye | Yovanovich'in bağıntısı (√A üzerinden Nu = 3,545 + 1,023·F·Ra^¼) ve ışınım: 100 s sonra 74,55 °C | 74,58 °C |

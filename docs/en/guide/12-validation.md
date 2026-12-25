@@ -44,7 +44,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.6681 J | 0.6681 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
+| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.6462 J | 0.6462 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
 | <!--v:mom.blow-bend-->0.5 kg falling 0.62 m on a clamped PLA bar that bends and breaks: energy booked, against what the motion and the height lost | 5.491 J | 5.491 J | 0 J | ≈0 % | ±0.3 % of the fall's |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4228 m | −0.0004 m | −0.10 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -62,7 +62,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.headon-restitution-->Separation / approach speed (Newton's law of restitution, e = 0.92) | 0.9200 | 0.9200 | 0 | ≈0 % | ±0.02 |
 | <!--v:mech.restitution-->A 20 mm ball dropped from 0.5 m: its rebound speed over its impact speed. Steel on a steel block (hardened steel 0.9–0.95; a table-tennis ball on the ITTF's steel block 0.89–0.92), rubber on wood and on concrete (a solid rubber ball 0.70–0.85), steel on a concrete floor (a ball bearing: 0.60 measured), steel on wood | 0.9–0.95; 0.70–0.85; 0.70–0.85; 0.60; 0.45–0.62 | 0.920; 0.775; 0.791; 0.624; 0.535 | — | — | the ranges; the pair's e −0.02 / +0.01 |
 | <!--v:mech.headon-energy-->Energy lost in the collision, (1 − e²)·½μv² | 0.5184 J | 0.5184 J | 0 J | ≈0 % | ±2 % |
-| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.684 m/s | −0.008 m/s | −0.5 % | ±0.1 m/s |
+| <!--v:mech.strip-stands-->0.26 kg steel ball at 2 m/s on a 3 mm aluminium strip over two stands: the speed it is thrown back at, against the strip's own modes | 1.692 m/s | 1.662 m/s | −0.030 m/s | −1.8 % | ±0.1 m/s |
 | <!--v:mech.strip-spring-->The same on the tip of the strip clamped at one end, against a separate finite-element beam | 1.803 m/s | 1.820 m/s | +0.017 m/s | +1.0 % | ±0.1 m/s |
 | <!--v:mech.strip-free-->The same on a strip free in space: the speed the ball goes on at | 1.077 m/s | 1.081 m/s | +0.004 m/s | +0.4 % | ±0.1 m/s |
 | <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6744 N for 56.2 µs / 42 N for 1255.1 µs | +6 N; 0 | +0.1 %; 0 % | ±5 % |
@@ -140,7 +140,7 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.ruler-stress-->The ruler's root stress (6·M/(b·h²)) | 20.79 MPa | 20.74 MPa | −0.05 MPa | −0.3 % | ±3 % |
 | <!--v:flex.yield-set-->A 400 × 10 × 10 mm S235 flexible cantilever in 20 pieces, loaded at its tip to 1.2 × its first yield and let go: the set it keeps (beam theory, bilinear steel) | 160.1 µm | 171.8 µm | +11.7 µm | +7.3 % | ±15 % |
 | <!--v:flex.large-bend-->A 200 × 10 × 1 mm PLA flexible strip in 20 pieces under a dead tip load of 2·EI/a²: its tip's displacement (the elastica) | 104.4 mm | 104.3 mm | −0.1 mm | −0.1 % | ±2 % |
-| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.7 N | −0.3 N | −5 % | ±10 % |
+| <!--v:flex.over-edge-->A 200 × 60 × 1 mm aluminium sheet held at one end, leaning on a stand's edge 10 mm further: the most the edge bears once it is let go level, against twice its load at rest by hand, as the chain of its own 10 mm pieces: 2·M/a | 6.0 N | 5.9 N | −0.1 N | −2 % | ±10 % |
 | <!--v:flex.simply-supported-->A 400 × 25 × 1 mm steel ruler laid on two knife edges 380 mm apart: its sag between them against q·L²·(5L² − 24a²)/(384·E·I) | 1.250 mm | 1.248 mm | −0.002 mm | −0.2 % | ±5 % |
 | <!--v:flex.plate-f1-->200 × 200 × 2 mm steel cantilever plate, mode 1 (Leissa, λ² = 3.492, ν = 0.3) | 42.31 Hz | 42.34 Hz | +0.03 Hz | +0.08 % | ±3 % |
 | <!--v:flex.plate-f2-->The same plate, mode 2 (twisting, λ² = 8.525) | 103.29 Hz | 99.73 Hz | −3.56 Hz | −3.4 % | ±5 % |
@@ -246,10 +246,10 @@ Mass ratios in rigid contacts (`ModelLimitTests`): a 5 cm box of 1 kg on a light
 | Lower / upper mass | Deepest contact | Warning |
 | --- | --- | --- |
 | <!--v:limit.mass-ratio-1-->1 : 1 | 0.005 mm | no |
-| <!--v:limit.mass-ratio-10-->1 : 10 | 0.000 mm | no |
-| <!--v:limit.mass-ratio-100-->1 : 100 | 0.000 mm | no |
-| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0.000 mm | no |
-| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0.001 mm | no |
+| <!--v:limit.mass-ratio-10-->1 : 10 | 0.001 mm | no |
+| <!--v:limit.mass-ratio-100-->1 : 100 | 0.001 mm | no |
+| <!--v:limit.mass-ratio-1000-->1 : 1000 | 0.001 mm | no |
+| <!--v:limit.mass-ratio-10000-->1 : 10 000 | 0.002 mm | no |
 
 The contacts on both sides of the light body are solved as one system ([Mechanics](../physics/02-mechanics.md)): the load is carried through it to the floor at every ratio. Solved one after the other, it sank 5.6 mm at 1 : 1000 and 43 mm at 1 : 10 000. Joint chains are solved as one system too, so a heavy load hung from light links has no limit either. Of the 44 built-in worlds only the Z axis warns: its carriage presses 1.2 mm onto the lead screw, whose bearing opens 1.5 mm.
 
@@ -269,7 +269,7 @@ The same four measurements at every size L, at the app's step (1 ms, 0.5 ms subs
 
 | L | Pendulum period (2π√(L/g)·(1 + θ²/16)) | Slide (of v²/2μg) | Creep on 20° | Bounce (of e² = 0.846) |
 | --- | --- | --- | --- | --- |
-| <!--v:scale.1mm-->1 mm | −0.002 % | 98.42 % | 0 | 0.840 |
+| <!--v:scale.1mm-->1 mm | −0.002 % | 98.41 % | 0 | 0.840 |
 | <!--v:scale.1mm-fine-->1 mm at 0.1 ms | +0.008 % | 99.57 % | 0 | 0.843 |
 | <!--v:scale.1cm-->1 cm | +0.007 % | 99.52 % | 0 | 0.831 |
 | <!--v:scale.10cm-->10 cm | +0.008 % | 99.85 % | 0 | 0.846 |
@@ -790,7 +790,7 @@ The same scenario, with the same sizes, masses, friction and step, run in other 
 | <!--v:cmp.dp-mode2-->Double pendulum of two rods, mode 2 (θ2/θ1 = −2.10): period | 0.47890 s | +0.12 % | +0.10 % | +0.10 % |
 | <!--v:cmp.free-body-->Torque-free asymmetric body, 5 s: angular momentum / energy drift | 0 | 3.7·10⁻¹⁵ / 7.2·10⁻¹⁵ | 5.3·10⁻⁴ / 2.1·10⁻⁴ | 6.1·10⁻⁴ / 3.7·10⁻⁴ |
 | <!--v:cmp.stack-top-->Stack of 6 boxes, 3 s: top height (0.55 m rigid) | 0.55 m | 0.54996 m | 0.54726 m | 0.54993 m |
-| <!--v:cmp.stack-speed-->The same stack's largest speed | 0 | 4.8·10⁻¹⁵ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
+| <!--v:cmp.stack-speed-->The same stack's largest speed | 0 | 1.8·10⁻¹⁴ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
 | 64 boxes falling into a pile, time for 1 simulated second (same computer) | — | 132 ms | 152 ms | 136 ms |
 
 The double pendulum's modes come from the eigenvalues of M⁻¹K; each mode starts alone along its eigenvector at 1° (at a 1 ms step the periods are timed in whole steps). CoppeliaSim and Gazebo solve their physics with these engines (Bullet, ODE, DART, MuJoCo), so the jointed chain is checked here in their stead. The rolling resistance comes from RobotWin's material pair (rubber on rubber 0.015); the other two engines have none, and their percentages are against their own analytic answers. In the time row RobotWin spreads a large scene over the cores; MuJoCo and PyBullet run on one thread.
@@ -855,7 +855,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |
 | <!--v:bench.atwood-->1 and 1.5 kg on a world rope over a hinged 1 kg pulley | a = (m₂ − m₁)·g/(m₁ + m₂ + m_p/2): 0.2 m in 0.49462 s | 0.4944 s (−0.05 %) |
-| <!--v:bench.stack-->A 10 kg block on a 10 g steel shim (1000:1) | the block rests on the shim's top at 5 mm, the shim stays still | its base at 5.000 mm, the shim's path 0.000 mm |
+| <!--v:bench.stack-->A 10 kg block on a 10 g steel shim (1000:1) | the block rests on the shim's top at 5 mm, the shim stays still | its base at 4.998 mm, the shim's path 0.001 mm |
 | <!--v:bench.heated-block-->A 100 g aluminium block in the air taking 20 W for 10 s | ΔT = P·t/(m·c) = 2.2297 K | 2.2273 K (−0.11 %) |
 | <!--v:bench.magnet-poles-->Coaxial N42 discs 100 mm apart: unlike and alike poles | the exact force from both discs' sheets of magnetic charge (0.83 % under the dipoles'): 1 mm in 0.07725 s pulled, 0.07777 s pushed | pulled 0.0774 s (+0.13 %), pushed 0.0779 s (+0.13 %) |
 | <!--v:bench.cooling-ball-->A 25 mm aluminium ball at 80 °C cooling in still 25 °C air | Yovanovich's law (Nu = 3.545 + 1.023·F·Ra^¼ over √A) and radiation: 74.55 °C after 100 s | 74.58 °C |
