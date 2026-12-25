@@ -582,7 +582,7 @@ Sürme düzeyleri:
 ### Devre kurmak
 
 Devre bir taslak olarak parça parça kurulur, pinleri şema düzenleyicinin birleştirdiği gibi uçlarındaki ağ etiketleriyle
-birleşir; elektrik kuralı denetimiyle bir netlist olarak okunur, oturumun simülasyonu olarak çalışır ve uygulamanın açtığı
+birleşir; düzenleyicide ya da KiCad'de tellerle çizilmiş bir devre de aynı yoldan düzenlenir. Elektrik kuralı denetimiyle bir netlist olarak okunur, oturumun simülasyonu olarak çalışır ve uygulamanın açtığı
 bir proje olarak kaydedilir.
 
 | Yöntem | Parametreler | Sonuç |
@@ -607,17 +607,18 @@ bir proje olarak kaydedilir.
 | `add_part` | `part` (`parts.list`'ten bir parça ya da hazır parça: `resistor`, `led5-red`, `bat-9v`, `arduino-uno` …), `ref?` (yoksa sıradaki boş tanımlayıcı: R1, R2 …), `params?` (`{resistance: "4k7"}`), `x?`, `y?` (ızgara; yoksa ötekilerin sağına), `rotation?` (90°'lik adımlarla), `board?`: üstünde durduğu devre kartı (yeni bir ad yeni bir kart açar; verilmezse ana kart) |
 | `connect` | `a`, `b` `REF.PIN` olarak (`"R1.A"`, `"U1.D13"`; pin adıyla ya da ped numarasıyla, `U1.GND` kartın ilk toprağı), `net?` (yoksa birinin bulunduğu ağ, o da yoksa N1, N2 …) |
 | `net` | `pins` (ya da `pin`), `name` — pinler o ağa; `GND` topraktır |
-| `disconnect` | `pin` — etiketleri kaldırılır |
-| `set` | `ref`, `params?` (null birini kaldırır), `new_ref?`, `x?`, `y?`, `rotation?` (ağları onunla gider), `board?` (null: yeniden ana karta) |
-| `remove` | `ref` (etiketleri ve kodu onunla gider) |
+| `disconnect` | `pin` — ağından ayrılır: etiketleri kalkar, telleri onu bırakır, ağın geri kalanı adıyla bir arada kalır |
+| `set` | `ref`, `params?` (null birini kaldırır), `new_ref?`, `x?`, `y?`, `rotation?` (telleri, etiketleri ve işaretleri onunla gider, ağlarında kalır), `board?` (null: yeniden ana karta) |
+| `remove` | `ref` (kodu ve yalnız kendi pinlerinde duran etiketler onunla gider; bir telin de taşıdığı etiket kalır) |
 | `firmware` | `board`, `path` (.hex; ESP32, RP2040 ya da STM32 için .ino) ya da `hex` / `source`; ikisi de verilmezse kod kaldırılır |
 | `harness` | `a`, `b`: pin pin birleştirilen iki konnektör; `name?` (yoksa W1, W2 …), `reversed?`, `length_mm?`=300, `awg?`=26. İkisinin arasında ya da o adda bir demet varsa o değişir |
 | `remove_harness` | `name` |
 | `rename_board` | `name`, `new_name`: parçaları ve yerleşimi adla birlikte gider |
 | `remove_board` | `name`: yerleşimi silinir, parçaları yeniden ana kartın olur |
 
-Adı konmuş iki ağ hiç birleştirilmez (`net_conflict`: 5V ile GND'yi birleştirmek kısa devre olurdu; önce birini ayırın);
-başka bir parçanın pinine, bir etikete ya da bir tele konan parça reddedilir (onunla kendiliğinden birleşirdi). `world.load`
+Adı konmuş iki ağ hiç birleştirilmez (`net_conflict`: 5V ile GND'yi birleştirmek kısa devre olurdu; önce birini ayırın),
+adlarını bir etiket, bir tel ya da bir sembol taşısa da; başka bir parçanın pinine, bir etikete ya da bir tele konan parça
+reddedilir (onunla kendiliğinden birleşirdi), bir ağı bölecek ya da başka bir ağa katacak taşıma da öyle. `world.load`
 bir projenin .rwproj baytlarını base64 olarak da alır (`project_data`). Python'da: `sim.new_circuit()`,
 `sim.circuit_edit([...])`, `sim.run_circuit()`, `sim.save_circuit("led.rwproj")`.
 

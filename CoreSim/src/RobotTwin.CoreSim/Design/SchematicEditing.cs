@@ -522,7 +522,7 @@ namespace RobotTwin.CoreSim.Design
                 var second = new List<GridPoint> { at };
                 second.AddRange(wire.Points.Skip(i + 1));
                 wire.Points = first;
-                var tail = new SchematicWire { Points = second };
+                var tail = Rest(wire, second);
                 int index = doc.Wires.IndexOf(wire);
                 doc.Wires.Insert(index < 0 ? doc.Wires.Count : index + 1, tail);
                 return tail;
@@ -530,6 +530,9 @@ namespace RobotTwin.CoreSim.Design
 
             return null;
         }
+
+        /// <summary>[telli-sema] What is left of a parted wire: on its sheet, in its group, a bus if it was one.</summary>
+        private static SchematicWire Rest(SchematicWire of, List<GridPoint> points) => new SchematicWire { Points = points, Sheet = of.Sheet, Group = of.Group, Bus = of.Bus };
 
         /// <summary>Removes one segment of a wire; the pieces left on either side stay as separate wires.</summary>
         public static bool DeleteSegment(Schematic doc, SchematicWire wire, int segment)
@@ -540,7 +543,7 @@ namespace RobotTwin.CoreSim.Design
             int index = doc.Wires.IndexOf(wire);
             if (index < 0) return false;
             doc.Wires.RemoveAt(index);
-            if (tail.Count >= 2) doc.Wires.Insert(index, new SchematicWire { Points = tail });
+            if (tail.Count >= 2) doc.Wires.Insert(index, Rest(wire, tail));
             if (head.Count >= 2)
             {
                 wire.Points = head;

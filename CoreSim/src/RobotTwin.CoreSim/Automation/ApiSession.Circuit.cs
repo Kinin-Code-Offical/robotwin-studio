@@ -22,8 +22,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private ProjectPackage Draft => _draft ?? throw new ApiException(ApiException.NotLoaded, "No circuit draft: call circuit.new or circuit.open first", "no_draft");
 
-        /// <summary>The names the API gives a net when none is asked for: N1, N2 …</summary>
-        private static readonly Regex AutoNet = new Regex(@"^N\d+$", RegexOptions.CultureInvariant);
+        private static Regex AutoNet => WiredEditing.AutoNet;
 
         private void AddCircuitMethods()
         {
@@ -302,13 +301,15 @@ namespace RobotTwin.CoreSim.Automation
                     SetBoard(doc, part, op);
                     if (J.Has(op, "x") || J.Has(op, "y") || J.Has(op, "rotation"))
                     {
-                        // the labels at its pins go with it, so it stays on its nets
-                        var labels = def.Pins.Select(pin => LabelsAt(doc, part, Tip(part, pin)).ToList()).ToList();
-                        part.Position = PlaceAt(op, part.Position);
-                        part.Rotation = RotationOf(op, part.Rotation);
-                        for (int i = 0; i < def.Pins.Count; i++)
-                            foreach (var l in labels[i]) l.Position = Tip(part, def.Pins[i]);
-                        CheckClear(doc, part, def, labels.SelectMany(x => x));   // its own labels came with it: they are no obstacle
+                        // [telli-sema] its wires, labels and flags go with it, so it stays on its nets
+                        var to = PlaceAt(op, part.Position);
+                        int rotation = RotationOf(op, part.Rotation);
+                        if (!WiredEditing.Place(doc, lib, part, to, rotation))
+                        {
+                            (part.Position, part.Rotation) = (to, rotation);
+                            CheckClear(doc, part, def);
+                            throw ApiException.BadParam(J.Has(op, "x") || J.Has(op, "y") ? "x" : "rotation", part.RefDes + " would leave a net it is on, or join another, there; place it elsewhere");
+                        }
                     }
 
                     return part.RefDes;
@@ -317,10 +318,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "remove":
                 {
                     var part = PartOf(doc, J.ReqStr(op, "ref"));
-                    if (lib.Find(part.PartId) is { } def)
-                        foreach (var pin in def.Pins)
-                            foreach (var l in LabelsAt(doc, part, Tip(part, pin)).ToList()) doc.Labels.Remove(l);
-                    doc.Parts.Remove(part);
+                    WiredEditing.Remove(doc, lib, part);   // [telli-sema] a label a wire also holds stays
                     pkg.Firmware.RemoveAll(f => string.Equals(f.BoardRefDes, part.RefDes, StringComparison.OrdinalIgnoreCase));
                     return part.RefDes;
                 }
@@ -345,9 +343,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "disconnect":
                 {
                     var (part, pin) = PinOf(doc, J.ReqStr(op, "pin"), "pin");
-                    var at = LabelsAt(doc, part, Tip(part, pin)).ToList();
-                    foreach (var l in at) doc.Labels.Remove(l);
-                    return at.Count;
+                    return WiredEditing.Detach(doc, lib, part, pin) ?? throw ApiException.BadParam("pin", "another part's pin stands on it; move one of the two parts first");
                 }
 
                 case "firmware":
@@ -479,10 +475,9 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A part's pins land on nothing of another's: no pin tip, label or wire, or they would join by chance.</summary>
-        private void CheckClear(Schematic doc, SchematicPart part, PartDefinition def, IEnumerable<NetLabel>? own = null)
+        private void CheckClear(Schematic doc, SchematicPart part, PartDefinition def)
         {
             var lib = _host.Library;
-            var mine = new HashSet<NetLabel>(own ?? Enumerable.Empty<NetLabel>());
             var taken = new Dictionary<GridPoint, string>();
             foreach (var (other, pin, at) in doc.PinPositions(lib))
                 if (other != part && other.Sheet == part.Sheet) taken[at] = other.RefDes + "." + pin.Name;
@@ -490,7 +485,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var tip = Tip(part, pin);
                 string? what = taken.TryGetValue(tip, out var hit) ? "the pin " + hit
-                    : doc.Labels.FirstOrDefault(l => l.Sheet == part.Sheet && l.Position.Equals(tip) && !mine.Contains(l)) is { } label ? "the label " + label.Name
+                    : doc.Labels.FirstOrDefault(l => l.Sheet == part.Sheet && l.Position.Equals(tip)) is { } label ? "the label " + label.Name
                     : SchematicEditing.WiresThrough(doc, tip, part.Sheet).Count > 0 ? "a wire" : null;
                 if (what != null)
                     throw ApiException.BadParam("x", part.RefDes + "." + pin.Name + " would sit on " + what + " at (" + J.N(tip.X) + ", " + J.N(tip.Y) + "); place it elsewhere or leave x and y out");
@@ -553,11 +548,6 @@ namespace RobotTwin.CoreSim.Automation
             return (part, pin);
         }
 
-        private static IEnumerable<NetLabel> LabelsAt(Schematic doc, SchematicPart part, GridPoint tip) =>
-            doc.Labels.Where(l => l.Sheet == part.Sheet && l.Position.Equals(tip) && !l.IsDirective);
-
-        private static bool IsGround(string name) => string.Equals(name, "GND", StringComparison.OrdinalIgnoreCase) || name == "0";
-
         private static string? NetName(JsonObject op, string key, bool required)
         {
             string? name = required ? J.ReqStr(op, key) : J.Str(op, key);
@@ -567,45 +557,74 @@ namespace RobotTwin.CoreSim.Automation
             return name;
         }
 
-        /// <summary>
-        /// Puts the pins on one net: the nets they are on already join it, and a pin on no net gets the net's label at its tip.
-        /// Two named nets (5V and GND) are never joined by it: that would short them; an API-named one (N3) joins freely.
-        /// </summary>
-        private static string Join(Schematic doc, IList<(SchematicPart Part, PinDefinition Pin)> pins, string? name, string param)
+        /// <summary>The name of the net a pin is on, a ground or power symbol's own name for its pin; null when nothing named it.</summary>
+        private string? NameOn(Schematic doc, Netlist netlist, SchematicPart part, PinDefinition pin)
         {
-            var tips = pins.Select(x => (x.Part, Tip: Tip(x.Part, x.Pin), Text: x.Part.RefDes + "." + x.Pin.Name)).ToList();
-            var on = tips.SelectMany(t => LabelsAt(doc, t.Part, t.Tip).Select(l => (Net: l.Name.Trim(), t.Text)))
-                .GroupBy(x => x.Net, StringComparer.OrdinalIgnoreCase).Select(g => (Net: g.Key, Pin: g.First().Text)).ToList();
-            var named = on.Where(x => !AutoNet.IsMatch(x.Net)).ToList();
-            if (name != null && !AutoNet.IsMatch(name)) named.Insert(0, (name, "the net asked for"));
+            var def = _host.Library.Find(part.PartId);
+            if (def?.Symbol == SymbolKind.Ground) return "GND";
+            if (def?.Symbol == SymbolKind.PowerRail)
+                return doc.ResolveParameters(_host.Library, part).TryGetValue("net", out var rail) && !string.IsNullOrWhiteSpace(rail) ? rail.Trim() : "VCC";
+            return netlist.NetOf(part.RefDes, pin.Name) is { IsAutoNamed: false } net ? net.Name : null;
+        }
+
+        private static string Written(string net) => WiredEditing.Written(net);
+
+        /// <summary>
+        /// Puts the pins on one net: the nets they are on join it, whether wires, labels or symbols hold them, and a pin not on it yet
+        /// gets the net's label at its tip. Two named nets (5V and GND) are never joined by it: that would short them; an API-named
+        /// one (N3) joins freely.
+        /// </summary>
+        private string Join(Schematic doc, IList<(SchematicPart Part, PinDefinition Pin)> pins, string? name, string param)
+        {
+            var netlist = doc.BuildNetlist(_host.Library);
+            var on = pins.Select(x => (x.Part, Tip: Tip(x.Part, x.Pin), Text: x.Part.RefDes + "." + x.Pin.Name, Net: NameOn(doc, netlist, x.Part, x.Pin))).ToList();
+            var named = on.Where(x => x.Net != null && !AutoNet.IsMatch(Written(x.Net))).Select(x => (Net: x.Net!, Pin: x.Text)).ToList();
+            if (name != null && !AutoNet.IsMatch(name) && !named.Any(x => string.Equals(Written(x.Net), name, StringComparison.OrdinalIgnoreCase))) named.Insert(0, (name, "the net asked for"));
             var distinct = named.GroupBy(x => x.Net, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
             if (distinct.Count > 1)
                 throw new ApiException(ApiException.InvalidParams, "Joining them would short " + string.Join(" and ", distinct.Select(x => x.Net + " (" + x.Pin + ")"))
                     + "; disconnect one first", "net_conflict", param);
 
-            string target = name ?? distinct.Select(x => x.Net).FirstOrDefault() ?? on.Select(x => x.Net).FirstOrDefault() ?? NextNet(doc);
-            foreach (var (net, _) in on)
+            string target = distinct.Count > 0 ? Written(distinct[0].Net) : name ?? on.Where(x => x.Net != null).Select(x => Written(x.Net!)).FirstOrDefault() ?? WiredEditing.FreeName(doc);
+            var texts = new HashSet<string>(on.Select(x => x.Text), StringComparer.Ordinal);
+            var groups = netlist.Nets.Where(n => n.Connections.Count > 0).Select(n => (n.Name, Pins: n.Connections.Select(c => c.ToString()).ToList())).ToList();
+            List<string> Expected(string by)
             {
-                if (string.Equals(net, target, StringComparison.OrdinalIgnoreCase)) continue;
-                foreach (var l in doc.Labels.Where(l => string.Equals(l.Name.Trim(), net, StringComparison.OrdinalIgnoreCase))) l.Name = target;
+                bool In((string Name, List<string> Pins) g) => g.Pins.Any(texts.Contains) || name != null && string.Equals(g.Name, by, StringComparison.OrdinalIgnoreCase) || on.Any(x => x.Net == g.Name);
+                return groups.Where(g => !In(g)).Select(g => g.Pins).Append(groups.Where(In).SelectMany(g => g.Pins).ToList()).Where(g => g.Count > 0)
+                    .Select(g => string.Join(" ", g.OrderBy(p => p, StringComparer.Ordinal))).OrderBy(g => g, StringComparer.Ordinal).ToList();
             }
 
-            foreach (var (part, tip, _) in tips)
+            var back = WiredEditing.Mark(doc);
+            foreach (string by in name == null ? new[] { target, WiredEditing.FreeName(doc) } : new[] { target })
             {
-                if (LabelsAt(doc, part, tip).Any(l => string.Equals(l.Name.Trim(), target, StringComparison.OrdinalIgnoreCase))) continue;
+                Label(doc, netlist, on, by);
+                if (WiredEditing.Nets(doc, _host.Library, names: false).SequenceEqual(Expected(by), StringComparer.Ordinal)) return by;
+                back();
+            }
+
+            throw ApiException.BadParam(param, "joining them by the name '" + target + "' would join something else too, or not all of them; use another net name");
+        }
+
+        /// <summary>The label <paramref name="target"/> on each pin whose net does not carry it yet; an API-named net takes the name whole.</summary>
+        private static void Label(Schematic doc, Netlist netlist, IEnumerable<(SchematicPart Part, GridPoint Tip, string Text, string? Net)> on, string target)
+        {
+            var carries = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { target };
+            var auto = new HashSet<string>(on.Where(x => x.Net != null && AutoNet.IsMatch(x.Net)).Select(x => x.Net!), StringComparer.OrdinalIgnoreCase);
+            if (auto.Count > 0 && !AutoNet.IsMatch(target) || auto.Contains(target))
+                for (int i = 0; i < doc.Labels.Count && i < netlist.LabelNets.Count; i++)
+                    if (!doc.Labels[i].IsDirective && auto.Contains(doc.Labels[i].Name.Trim()) && netlist.LabelNets[i] is { } net && auto.Contains(net))
+                    {
+                        doc.Labels[i].Name = target;
+                        carries.Add(net);
+                    }
+
+            foreach (var (part, tip, _, net) in on)
+            {
+                if (net != null && carries.Contains(net)) continue;
                 // a pin on a sub-sheet joins the others by a global label: a local one joins only its own sheet
                 doc.Labels.Add(new NetLabel { Name = target, Position = tip, Sheet = part.Sheet, Global = part.Sheet != null });
             }
-
-            return target;
-        }
-
-        private static string NextNet(Schematic doc)
-        {
-            var used = new HashSet<string>(doc.Labels.Select(l => l.Name.Trim()), StringComparer.OrdinalIgnoreCase);
-            int k = 1;
-            while (used.Contains("N" + k.ToString(CultureInfo.InvariantCulture))) k++;
-            return "N" + k.ToString(CultureInfo.InvariantCulture);
         }
 
         // ------------------------------------------------------------------ firmware

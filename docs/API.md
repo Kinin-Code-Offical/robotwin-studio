@@ -650,7 +650,7 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 ### Building a circuit
 
 A circuit is built as a draft, part by part, its pins joined by net labels at their tips as the schematic editor joins
-them; it is read back as a netlist with the electrical-rule check, run as the session's simulation and saved as a
+them; one drawn with wires, in the editor or in KiCad, is edited just as well. It is read back as a netlist with the electrical-rule check, run as the session's simulation and saved as a
 project the app opens.
 
 | Method | Params | Result |
@@ -675,17 +675,18 @@ project the app opens.
 | `add_part` | `part` (a part or a ready part from `parts.list`: `resistor`, `led5-red`, `bat-9v`, `arduino-uno` …), `ref?` (else the next free one: R1, R2 …), `params?` (`{resistance: "4k7"}`), `x?`, `y?` (grid; else to the right of the others), `rotation?` (90° steps), `board?`: the circuit board it sits on (a new name makes a board; the main one when it is left out) |
 | `connect` | `a`, `b` as `REF.PIN` (`"R1.A"`, `"U1.D13"`; a pin by its name or pad, `U1.GND` a board's first ground), `net?` (else the net one of them is on, or N1, N2 …) |
 | `net` | `pins` (or `pin`), `name` — the pins on that net; `GND` is the ground |
-| `disconnect` | `pin` — its labels taken off |
-| `set` | `ref`, `params?` (null takes one off), `new_ref?`, `x?`, `y?`, `rotation?` (its nets go with it), `board?` (null: back to the main board) |
-| `remove` | `ref` (its labels and code go with it) |
+| `disconnect` | `pin` — set free of its net: its labels go and its wires let go of it, and the rest of the net stays together under its name |
+| `set` | `ref`, `params?` (null takes one off), `new_ref?`, `x?`, `y?`, `rotation?` (its wires, labels and flags go with it, and it stays on its nets), `board?` (null: back to the main board) |
+| `remove` | `ref` (its code and the labels on its pins alone go with it; one a wire also carries stays) |
 | `firmware` | `board`, `path` (.hex, or .ino for an ESP32, an RP2040 or an STM32) or `hex` / `source`; neither takes the code off |
 | `harness` | `a`, `b`: two connectors, joined pin for pin; `name?` (else W1, W2 …), `reversed?`, `length_mm?`=300, `awg?`=26. The harness there is between the two, or of that name, is changed |
 | `remove_harness` | `name` |
 | `rename_board` | `name`, `new_name`: its parts and its layout go with the name |
 | `remove_board` | `name`: its layout goes, its parts are the main board's again |
 
-Two named nets are never joined (`net_conflict`: joining 5V and GND would short them; disconnect one first); a part placed
-on another's pin, a label or a wire is refused (it would join it by chance). `world.load` takes a project's .rwproj bytes in
+Two named nets are never joined (`net_conflict`: joining 5V and GND would short them; disconnect one first), whether
+a label, a wire or a symbol names them; a part placed on another's pin, a label or a wire is refused (it would join it by
+chance), and so is a move that would part or join a net. `world.load` takes a project's .rwproj bytes in
 base64 too (`project_data`). In Python: `sim.new_circuit()`, `sim.circuit_edit([...])`, `sim.run_circuit()`,
 `sim.save_circuit("led.rwproj")`.
 
