@@ -294,6 +294,7 @@ namespace RobotWin.Studio.Simulation
             _message = string.Empty;
             AttachFirmware();
             AttachMechanics();
+            _carried = new RobotTwin.CoreSim.Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), _i2c.Values, 17);
             foreach (var probe in Probes) probe.Clear();
             RebindProbes();
             foreach (var w in CompileWarnings) AddLog(new SimLogEntry(0, "derleyici", w, AnalogEventKind.Warning));
@@ -590,6 +591,9 @@ namespace RobotWin.Studio.Simulation
                         SamplePose();
                         UpdateImus(dt);
                     }
+
+                    _carried?.Advance(Simulator, Mechanics?.Body.Position ?? RobotTwin.CoreSim.Mechanics.Vec3.Zero,
+                        Mechanics?.Body.Orientation ?? RobotTwin.CoreSim.Mechanics.Quat.Identity, Mechanics?.Body.Velocity ?? RobotTwin.CoreSim.Mechanics.Vec3.Zero, AmbientC);
 
                     covered += dt;
                     if (onThread)
@@ -1256,7 +1260,10 @@ namespace RobotWin.Studio.Simulation
                         break;
 
                     case RobotTwin.CoreSim.Design.SensingParts.CompassId:
-                        device = new RobotTwin.CoreSim.Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address);
+                        device = new RobotTwin.CoreSim.Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address, RobotTwin.CoreSim.Automation.J.StableHash(part.RefDes))
+                        {
+                            HardIron = p.TryGetValue(RobotTwin.CoreSim.Design.SensingParts.HardIronKey, out var iron) ? iron : null
+                        };
                         break;
                 }
 
@@ -1289,6 +1296,8 @@ namespace RobotWin.Studio.Simulation
         }
 
         private RobotTwin.CoreSim.Automation.StepAcceleration _imuAcceleration = new RobotTwin.CoreSim.Automation.StepAcceleration();   // new with each run
+
+        private RobotTwin.CoreSim.Sandbox.Sensing.CarriedSensors? _carried;   // [arac-pusula] the run's compasses and GPS receivers
 
         /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it.</summary>
         private void UpdateImus(double dt)

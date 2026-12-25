@@ -26,6 +26,7 @@ namespace RobotWin.Studio.Shell
 
             var imu = On("gy-521", 20);
             var air = On("bmp280", 30);
+            var compass = On("gy-271", 40);
             foreach (var part in car.Parts.ToArray())
                 if (part.PartId == "arduino-uno")
                 {
@@ -46,7 +47,7 @@ namespace RobotWin.Studio.Shell
             {
                 run.Pause();
                 var wrong = new List<string>();
-                if (run.I2cDeviceOf(imu.RefDes) is not Mpu6050 mpu || run.I2cDeviceOf(air.RefDes) is not Bmp280 bmp) return "the sensors are not on the board's bus";
+                if (run.I2cDeviceOf(imu.RefDes) is not Mpu6050 mpu || run.I2cDeviceOf(air.RefDes) is not Bmp280 bmp || run.I2cDeviceOf(compass.RefDes) is not RobotTwin.CoreSim.Sandbox.Sensing.Hmc5883l needle) return "the sensors are not on the board's bus";
                 for (int i = 0; i < 300; i++) run.StepOnce();
                 double up = 0;
                 for (int i = 0; i < 100; i++)
@@ -79,6 +80,15 @@ namespace RobotWin.Studio.Shell
                 }
 
                 if (moved > 50) wrong.Add("the body moved at every slice");
+
+                // turned about, the car has the same field from the other side
+                Vec3 Field() => new Vec3(needle.FieldX, needle.FieldY, needle.FieldZ);
+                var one = Field();
+                run.Mechanics.Body.Orientation = Quat.FromAxisAngle(Vec3.UnitZ, Math.PI) * run.Mechanics.Body.Orientation;
+                run.StepOnce(1e-4);
+                var other = Field();
+                if (!(one.Length is > 0.2 and < 0.7)) wrong.Add($"the compass reads a field of {one.Length:0.00} Gauss");
+                if ((one + other - 2 * Vec3.UnitZ * one.Z).Length > 0.05 * one.Length) wrong.Add($"turned about, the compass went from {one} to {other}");
 
                 run.Mechanics.Body.Position = new Vec3(0, 0, 500);
                 bmp.Start(false);
