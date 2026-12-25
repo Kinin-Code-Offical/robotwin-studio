@@ -482,8 +482,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 stands[a] /= ch.RubMatrix[a * q + a];
             }
 
+            double had = 0, asked = 0, stand = 0;
+            for (int i = 0; i < m; i++)
+            {
+                asked = Math.Max(asked, Math.Abs(x[i]));
+                stand += _contacts[ch.Touch[rows[i]]].Pn;
+            }
+
             for (int s = 0; s < q; s++)
                 if (stands[s] != 0) BandRows.Take(ref x[0], ref ch.RubTakes[s * m], stands[s], m);
+            for (int i = 0; i < m; i++) had = Math.Max(had, Math.Abs(x[i]));
+            // [kayma-sarmasi] asked for more than the trust allows and more than all it stands under: friction winding the loads up, no load
+            if (had > stand && had > asked / RubsStand) return false;
             for (int j = 0; j < turns; j++) turned[j] = stands[rubs + j];
             return true;
         }
