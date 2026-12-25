@@ -266,6 +266,34 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [fis-kayma] A plug holds with 3.5 N over the 4 mm it slides: a jerk with less in it than that leaves it in, as far out as its
+        /// energy goes into that force; one with more takes it out.
+        /// </summary>
+        [Theory]
+        [InlineData(0.02, 0.5)]
+        [InlineData(0.02, 0.9)]
+        [InlineData(0.2, 0.3)]
+        [InlineData(0.02, 1.3)]
+        [InlineData(0.5, 0.3)]
+        public void AJerkMovesThePlugAsFarAsItsEnergyGoes(double mass, double speed)
+        {
+            var (s, w, rope) = Hang(mass, 24, 0.2, slack: 0, soldered: false, gravity: false);
+            w.Velocity = new Vec3(0, 0, -speed);
+            for (int i = 0; i < 300; i++)
+            {
+                s.Step(1e-3);
+                rope.Step(s, 1e-3, true);
+            }
+
+            double energy = 0.5 * mass * speed * speed, first = 0.5 * rope.CurlForce * CableRope.CurlStrain * rope.Length;   // (what straightening the wire takes)
+            double slides = (energy - first) / rope.PullOutForce, slid = rope.A.Slid + rope.B.Slid;
+            _out.WriteLine($"{mass * 1000:F0} g at {speed} m/s, {energy * 1000:F2} mJ: the plug slid {slid * 1000:F2} mm (its energy over the plug's hold: {slides * 1000:F2} mm)");
+            bool stays = slides < CableRope.PlugTravel;
+            Assert.Equal(stays, rope.A.Attached && rope.B.Attached);
+            if (stays) Assert.InRange(slid, slides - 0.5 * speed * 1e-3, slides + 0.5 * speed * 1e-3);   // (within half a step's way)
+        }
+
+        /// <summary>
         /// A weight dropped onto a slack wire: it falls the slack, then the wire stops it, flowing (a snatch load). Its
         /// permanent stretch is where the work the wire took (the area under its curve) equals the weight's fall: 2 kg
         /// dropped 5 cm on 30 cm of 22 AWG stretches it 15 %, though it would hang on it with no set at all. Dropped

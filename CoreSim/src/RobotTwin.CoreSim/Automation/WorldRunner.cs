@@ -1977,6 +1977,8 @@ namespace RobotTwin.CoreSim.Automation
                 o["plug_b"] = rope.B.Attached;
                 o["tension_a_n"] = J.N(rope.A.Tension);
                 o["tension_b_n"] = J.N(rope.B.Tension);
+                o["slid_a_m"] = J.N(rope.A.Slid);
+                o["slid_b_m"] = J.N(rope.B.Slid);
             }
 
             o["physics"] = rope != null;   // false: the cable has no rope here (cable physics off or not placed)

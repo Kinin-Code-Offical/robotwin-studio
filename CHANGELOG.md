@@ -129,6 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Light, heat, field and obstacle sensors read whole steps.** With the bodies on their own core these sensors could read a part on its way between two places. [algi-serit]
 - **A script's or an FMU's last words are always told.** When such a process ended by an error of its own, the message sometimes left out what the error was. [son-soz]
 - **A sheet does not throw a box.** A sheet whose edge ran along a box's could throw it metres high, about one time in a thousand. Test: `ABoxIsNotThrownByTouchesThatNeverSettled` [kumas-hiz]
+- **A plug is not out at the first jerk.** A plug pulled for an instant with more than it holds was out of its socket. It slides out under the force it holds with, 4 mm, and a jerk with less energy than that leaves it in; the World's cable notes and `cable.list` (`slid_a_m`, `slid_b_m`) tell how far it has come. Test: `CableStretchTests` [fis-kayma]
+- **What hangs on a wire stays on it.** A ring on a wire was held by the wire's own soft pull alone: 100 g sank 14 cm on 12 cm of wire, and one that slid to a plug fell off it (one start in a hundred). It hangs by the wire's copper now, within 0.6 % of the statics. Test: `OpenModelWireTests` [tel-halka]
 
 ## [0.15.12] - 2026-12-24 (Early access)
 

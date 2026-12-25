@@ -2,7 +2,7 @@ using System;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
-    /// <summary>[dr-ip-makara] The circle a rope bears on round a part (world), or a point its end is at.</summary>
+    /// <summary>[dr-ip-makara] The circle a rope bears on round a part (world), or a point: where its end is, or a hole it runs through.</summary>
     internal readonly struct RopeCircle
     {
         public readonly Vec3 C, N;
@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private RopeCircle(Vec3 centre, Vec3 axis, double radius, int side) => (C, N, R, Side) = (centre, axis, radius, side);
 
         public RopeCircle(TetherWrap w) : this(w.Body != null ? w.Body.ToWorld(w.LocalCentre) : w.LocalCentre,
-            (w.Body != null ? w.Body.Orientation.Rotate(w.LocalAxis) : w.LocalAxis).Normalized(), Math.Max(0, w.Radius), w.Back ? -w.Side : w.Side)
+            (w.Body != null ? w.Body.Orientation.Rotate(w.LocalAxis) : w.LocalAxis).Normalized(), Math.Max(0, w.Radius), w.LocalAxis.LengthSquared == 0 ? 0 : w.Back ? -w.Side : w.Side)
         {
         }
 

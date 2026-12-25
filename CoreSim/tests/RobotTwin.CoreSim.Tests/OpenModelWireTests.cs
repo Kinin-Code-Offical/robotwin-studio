@@ -233,10 +233,10 @@ namespace RobotTwin.CoreSim.Tests
         public void AWasherOnAWireSwingsWithoutGainingEnergy(double gauge, double grams)
         {
             double gained = double.NegativeInfinity, off = 0;
-            for (int n = 0; n < 8; n++)   // the least things apart: where it hangs is a matter of chance, that it hangs is not
+            for (int n = 0; n < 88; n++)   // the least things apart: where it hangs is a matter of chance, that it hangs is not
             {
                 var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
-                var washer = s.AddBody(SceneBody.Box("washer", new Vec3(0.012, 0.0015, 0.02), grams * 1e-3, new Vec3(n * 1e-6, n * 3e-4, 0.05), "steel"));
+                var washer = s.AddBody(SceneBody.Box("washer", new Vec3(0.012, 0.0015, 0.02), grams * 1e-3, n < 8 ? new Vec3(n * 1e-6, n * 3e-4, 0.05) : new Vec3((n % 8) * 1e-6 + (n - 8) * 1e-9, (n - 8) * 2.7e-5, 0.05), "steel"));
                 var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.06, 0.05), Exit = Vec3.UnitY },
                     new RopeEnd { Local = new Vec3(0, 0.06, 0.05), Exit = -Vec3.UnitY }, 0.1203, gauge);
                 rope.OpenPassages(s);
@@ -255,6 +255,121 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{gauge} AWG, {grams} g: its energy would lift it {gained * 1000:F1} mm over where it began at the most; the wire at most {off * 1000:F1} mm from its middle");
             Assert.True(gained < 0.02, $"what it has would lift it {gained * 1000:F1} mm over where it began");
             Assert.True(off < 0.016, $"the wire is still in its hole ({off * 1000:F1} mm)");
+        }
+
+        /// <summary>
+        /// [tel-halka] What hangs on a wire strung between two terminals is held by the wire's copper: it sinks as far as the wire's length lets it, and the pull is the
+        /// statics' m·g/2 over the sine of the wire's slope. Held by the wire's own soft pull, a ring of 100 g sank 14 cm on 12 cm of wire; one that slid to the wire's end
+        /// was held by nothing there and fell (one start in eighty).
+        /// </summary>
+        [Theory]
+        [InlineData(26, 20)]
+        [InlineData(26, 100)]
+        [InlineData(18, 300)]
+        [InlineData(12, 1000)]
+        public void WhatHangsOnAWireIsHeldByItsCopper(double gauge, double grams)
+        {
+            double worstPull = 0, worstOff = 0, deepest = 0;
+            for (int n = 0; n < 40; n++)
+            {
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                var washer = s.AddBody(SceneBody.Box("washer", new Vec3(0.012, 0.0015, 0.02), grams * 1e-3, new Vec3((n % 8) * 1e-6, n * 5e-5, 0.05), "steel"));
+                var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.06, 0.05), Exit = Vec3.UnitY, Soldered = true },
+                    new RopeEnd { Local = new Vec3(0, 0.06, 0.05), Exit = -Vec3.UnitY, Soldered = true }, 0.1203, gauge);
+                rope.OpenPassages(s);
+                for (int i = 0; i < 1500; i++)
+                {
+                    rope.Step(s, 1e-3, true);
+                    s.Step(1e-3);
+                }
+
+                var wrap = Assert.Single(rope.Tether!.Wraps);
+                var hole = washer.ToWorld(wrap.LocalCentre);
+                Vec3 a = (hole - rope.A.World).Normalized(), b = (hole - rope.B.World).Normalized();
+                double pull = grams * 1e-3 * 9.80665 / -(a.Z + b.Z);
+                worstPull = Math.Max(worstPull, Math.Abs(rope.Pull / pull - 1));
+                deepest = Math.Max(deepest, 0.05 - hole.Z);
+                worstOff = Math.Max(worstOff, Math.Abs(((hole - rope.A.World).Length + (hole - rope.B.World).Length) / rope.Length - 1 - rope.Strain));
+                Assert.True(rope.A.Attached && rope.B.Attached && !rope.Broken);
+            }
+
+            _out.WriteLine($"{gauge} AWG, {grams} g: it hangs {deepest * 1000:F1} mm down; the pull at most {worstPull:P1} from the statics', the way {worstOff:E1} from the wire's length");
+            Assert.InRange(deepest, 0.004, 0.02);
+            Assert.InRange(worstPull, 0, 0.02);
+            Assert.InRange(worstOff, 0, 1e-3);
+        }
+
+        /// <summary>
+        /// [tel-halka] What a taut wire does to its plugs' parts and to the part it runs through adds up to nothing: two blocks fly apart, a ring beside their line on
+        /// the wire between them.
+        /// </summary>
+        [Theory]
+        [InlineData(26)]
+        [InlineData(18)]
+        [InlineData(12)]
+        public void ATautWireThroughARingGivesNothingToTheWhole(double gauge)
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false, Gravity = Vec3.Zero };
+            var left = s.AddBody(SceneBody.Box("left", new Vec3(0.03, 0.03, 0.03), 0.2, new Vec3(0, -0.075, 0), "steel"));
+            var right = s.AddBody(SceneBody.Box("right", new Vec3(0.03, 0.03, 0.03), 0.3, new Vec3(0, 0.075, 0), "steel"));
+            var ring = s.AddBody(SceneBody.Box("ring", new Vec3(0.012, 0.0015, 0.02), 0.05, Vec3.Zero, "steel"));
+            var rope = new CableRope("w", new RopeEnd { Body = left, Local = new Vec3(0, 0.015, 0), Exit = Vec3.UnitY, Soldered = true },
+                new RopeEnd { Body = right, Local = new Vec3(0, -0.015, 0), Exit = -Vec3.UnitY, Soldered = true }, 0.1203, gauge);
+            rope.OpenPassages(s);
+            left.Velocity = new Vec3(0, -0.15, 0);
+            right.Velocity = new Vec3(0, 0.1, 0);
+            ring.Velocity = new Vec3(0, 0, -0.5);
+            var whole = ring.Velocity * ring.Mass;
+            double worst = 0, most = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+                most = Math.Max(most, rope.Pull);
+                var now = left.Velocity * left.Mass + right.Velocity * right.Mass + ring.Velocity * ring.Mass + rope.Momentum;
+                worst = Math.Max(worst, (now - whole).Length);
+            }
+
+            double wire = rope.LinearDensity * rope.Length;
+            _out.WriteLine($"{gauge} AWG: the pull went to {most:F1} N; the whole's momentum {worst * 1000:F3} g·m/s off of {whole.Length * 1000:F1} (the wire weighs {wire * 1000:F2} g)");
+            Assert.True(most > 1, "it was pulled straight");
+            Assert.InRange(worst, 0, wire * 0.5);
+        }
+
+        /// <summary>[tel-halka] A part the wire runs through came apart: its opening is on the piece it is in, at the same place.</summary>
+        [Fact]
+        public void TheOpeningGoesWithThePieceItIsIn()
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var plate = s.AddBody(SceneBody.Box("plate", new Vec3(0.1, 0.0015, 0.02), 0.05, new Vec3(0.04, 0, 0.05), "steel"));
+            var rope = new CableRope("w", new RopeEnd { Local = new Vec3(0, -0.06, 0.05), Exit = Vec3.UnitY, Soldered = true },
+                new RopeEnd { Local = new Vec3(0, 0.06, 0.05), Exit = -Vec3.UnitY, Soldered = true }, 0.1203, 26);
+            rope.OpenPassages(s);
+            for (int i = 0; i < 50; i++)
+            {
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+            }
+
+            var before = Assert.Single(rope.Tether!.Wraps);
+            Assert.Same(plate, before.Body);
+            var offset = new Vec3(-0.04, 0, 0);
+            var piece = SceneBody.Box("piece", new Vec3(0.02, 0.0015, 0.02), 0.01, plate.ToWorld(offset), "steel");
+            piece.Orientation = plate.Orientation;
+            piece.Velocity = plate.Velocity;
+            s.AddBody(piece);
+            s.RemoveBody(plate);
+            rope.PartBroke(plate, at => (piece, at - offset));
+            for (int i = 0; i < 1000; i++)
+            {
+                rope.Step(s, 1e-3, true);
+                s.Step(1e-3);
+            }
+
+            var after = Assert.Single(rope.Tether!.Wraps);
+            Assert.Same(piece, after.Body);
+            Assert.True(after.LocalCentre.Equals(before.LocalCentre - offset) || (after.LocalCentre - before.LocalCentre + offset).Length < 1e-12);
+            Assert.InRange((piece.Position - new Vec3(0, 0, 0.05)).Length, 0, 0.03);   // it hangs on the wire
         }
 
         /// <summary>[gecit] A wire whose plug is out, drawn away by its other plug, comes out of the opening and hangs free of the wall.</summary>

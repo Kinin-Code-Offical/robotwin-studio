@@ -9,7 +9,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <see cref="LocalCentre"/>, in the part's frame (the world's when <see cref="Body"/> is null); the rope goes round it
     /// counter-clockwise about the axis (<see cref="Side"/> +1) or clockwise (−1). What it can hold between its two sides is
     /// the capstan's: the tighter side at most e^(μθ) times the slacker, μ its <see cref="Friction"/> with the rope and θ the
-    /// angle the rope lies on it.
+    /// angle the rope lies on it. [tel-halka] With no axis it is an eye: a hole the rope runs through, whichever way it goes on from there.
     /// </summary>
     public sealed class TetherWrap
     {
@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Friction = friction;
         }
 
-        public SceneBody? Body { get; }
+        public SceneBody? Body { get; internal set; }
 
         public Vec3 LocalCentre { get; set; }
 
@@ -216,7 +216,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     var w = t.Wraps[t.On[s - 1]];
                     Vec3 first = t.Runs[s - 1].OutTo, last = t.Runs[s].OutFrom;
                     double arc = Math.Atan2(from.Side * from.N.Dot(first.Cross(last)), first.Dot(last));
-                    if (from.R == 0) arc = Math.Abs(arc);   // (an eye, which holds it whichever way it bends)
+                    if (from.Side == 0) arc = Math.Atan2(t.Runs[s - 1].Along.Cross(t.Runs[s].Along).Length, t.Runs[s - 1].Along.Dot(t.Runs[s].Along));   // [tel-halka] a hole
+                    else if (from.R == 0) arc = Math.Abs(arc);   // (an eye, which holds it whichever way it bends)
                     else if (w.Laid) arc += 2 * Math.PI * Math.Round((w.Angle - arc) / (2 * Math.PI));
                     else arc += 2 * Math.PI * (Math.Max(0, w.Turns) + (arc < -1e-9 ? 1 : 0));   // (running straight past, it lies on nothing)
                     (w.Laid, w.Angle) = (true, arc);

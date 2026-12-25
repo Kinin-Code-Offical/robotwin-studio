@@ -591,9 +591,16 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var t in Tethers)
             {
                 if (!t.Taut) continue;
-                int a = TetherSlot(t.A), b = TetherSlot(t.B);
-                if (a < 0 || b < 0 || a >= count || b >= count || Bodies[a].IsStatic || Bodies[b].IsStatic) continue;
-                _uf[Find(a)] = Find(b);
+                int a = TetherSlot(t.A), b = TetherSlot(t.B), before = Ties(a) ? a : -1;
+                foreach (var w in t.Wraps) Tie(TetherSlot(w.Body));   // [tel-halka] and what it runs round or through
+                Tie(b);
+                bool Ties(int s) => s >= 0 && s < count && !Bodies[s].IsStatic;
+                void Tie(int s)
+                {
+                    if (!Ties(s)) return;
+                    if (before >= 0) _uf[Find(before)] = Find(s);
+                    before = s;
+                }
             }
 
             // [couple] A gear, belt or screw ties its two shafts into one island: a driven screw keeps its nut awake.
@@ -648,6 +655,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 int a = TetherSlot(t.A), b = TetherSlot(t.B);
                 if (a >= 0 && a < count) _held[a] = true;
                 if (b >= 0 && b < count) _held[b] = true;
+                foreach (var w in t.Wraps)
+                    if (TetherSlot(w.Body) is var on && on >= 0 && on < count) _held[on] = true;
             }
 
             for (int i = 0; i < count; i++)

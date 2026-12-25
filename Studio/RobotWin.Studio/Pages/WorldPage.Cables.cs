@@ -48,6 +48,7 @@ namespace RobotWin.Studio.Pages
                 if (rope.Broken) return (span, len, "koptu", true);   // [d20-8] the copper parted: the circuit is open
                 if (!rope.AttachedA || !rope.AttachedB) return (span, len, "fiş çıktı", true);
                 double pull = Math.Max(rope.TensionA, rope.TensionB);
+                if (Math.Max(rope.SlidA, rope.SlidB) > 2e-4) return (span, len, $"fişi {Math.Max(rope.SlidA, rope.SlidB) * 1000:0.0} mm kaydı", true);   // [fis-kayma]
                 if (rope.PlasticStrain > 1e-3) return (span, len, $"kalıcı uzadı (%{rope.PlasticStrain * 100:0.#})", true);   // [d20-8] past its yield it stays longer
                 if (rope.Pull > 0.8 * rope.YieldForce && rope.YieldForce > 0) return (span, len, $"akmaya yakın, {rope.Pull:0.0} N çekiyor", true);
                 if (pull > 0.5 * rope.PullOutForce) return (span, len, $"gergin, {pull:0.0} N çekiyor", true);
@@ -282,6 +283,11 @@ namespace RobotWin.Studio.Pages
             {
                 n++;
                 yield return "• Fiş yuvasından çıktı ve devre açıldı: kablo hareket eden parçayla gerildi";
+            }
+            else if (rope != null && Math.Max(rope.SlidA, rope.SlidB) > 2e-4)
+            {
+                n++;
+                yield return $"• Fiş yuvasından {Math.Max(rope.SlidA, rope.SlidB) * 1000:0.0} mm kaydı: kablo {rope.PullOutForce:0.#} N'dan fazla çekildi. 4 mm'de yuvasından çıkar.";
             }
             else if (rope != null && rope.PlasticStrain > 1e-3)
             {

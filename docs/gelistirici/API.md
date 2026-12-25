@@ -313,7 +313,7 @@ Dünyanın kabloları, uygulamanın denetçisinin gösterdiği gibi (araçta kab
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `cable.list` | – | her kablo: `id`, `name`, `a` ve `b` (`nesne:pin`), `awg`, `length_m`; devrede `current_a` (A ucundan B ucuna), `drop_v`, `power_w` (ısıya dönen), `resistance_ohm` (bakır ve iki temas), `burnt` (ve `failure`); fiziksel olarak `plug_a`, `plug_b` (fiş pininde mi), `tension_a_n`, `tension_b_n` (halatın çekişi), `physics` (false: burada halat yok) |
+| `cable.list` | – | her kablo: `id`, `name`, `a` ve `b` (`nesne:pin`), `awg`, `length_m`; devrede `current_a` (A ucundan B ucuna), `drop_v`, `power_w` (ısıya dönen), `resistance_ohm` (bakır ve iki temas), `burnt` (ve `failure`); fiziksel olarak `plug_a`, `plug_b` (fiş pininde mi), `tension_a_n`, `tension_b_n` (halatın çekişi), `slid_a_m`, `slid_b_m` (her fişin yuvasından ne kadar kaydığı: 4 mm'de çıkmıştır), `physics` (false: burada halat yok) |
 | `cable.get` | `id` (kimlik ya da ad) | bunlardan biri |
 
 Python'da: `sim.cables()`, `sim.cable("C1")`.

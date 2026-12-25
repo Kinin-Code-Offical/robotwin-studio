@@ -362,7 +362,7 @@ A world's cables as the app's inspector shows them (a vehicle has none).
 
 | Method | Params | Result |
 |---|---|---|
-| `cable.list` | – | every cable: `id`, `name`, `a` and `b` (`object:pin`), `awg`, `length_m`; in the circuit `current_a` (from end A to end B), `drop_v`, `power_w` (turned to heat), `resistance_ohm` (copper and both contacts), `burnt` (and `failure`); physically `plug_a`, `plug_b` (still in its pin), `tension_a_n`, `tension_b_n` (the rope's pull), `physics` (false: no rope here) |
+| `cable.list` | – | every cable: `id`, `name`, `a` and `b` (`object:pin`), `awg`, `length_m`; in the circuit `current_a` (from end A to end B), `drop_v`, `power_w` (turned to heat), `resistance_ohm` (copper and both contacts), `burnt` (and `failure`); physically `plug_a`, `plug_b` (still in its pin), `tension_a_n`, `tension_b_n` (the rope's pull), `slid_a_m`, `slid_b_m` (how far each plug has slid out of its socket: at 4 mm it is out), `physics` (false: no rope here) |
 | `cable.get` | `id` (id or name) | one of them |
 
 In Python: `sim.cables()`, `sim.cable("C1")`.

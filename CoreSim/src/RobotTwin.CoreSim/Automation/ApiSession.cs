@@ -631,7 +631,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             // [h12] a PLC seen whole: its inputs and outputs, every variable, whether it runs and why not
             // [h12] the world's cables: current, voltage, heat, burnt; plugs and the rope's pull
-            Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n, resistance_ohm, temperature_c, insulation, melted, arcing, physics}]", p =>
+            Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n, slid_a_m, slid_b_m, resistance_ohm, temperature_c, insulation, melted, arcing, physics}]", p =>
             {
                 var w = WorldOnly("cable.list");
                 return new JsonArray(w.World.Cables.Select(c => (JsonNode)w.CableState(c)).ToArray());

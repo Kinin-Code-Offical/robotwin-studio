@@ -22,6 +22,28 @@ namespace RobotTwin.CoreSim.Tests
 
         private const double G = 9.81, R = 0.05, Box = 0.04;
 
+        /// <summary>
+        /// [makara-kolu] A beam hinged at one end, a rope round a peg at its other: 2T = m·g/2. The rope pulled a part at its middle wherever the
+        /// peg or the pulley sat on it, and took twice that.
+        /// </summary>
+        [Theory]
+        [InlineData(0.01)]
+        [InlineData(0)]   // through a hole
+        public void ARopeRoundAPegAtABeamsTipBearsAQuarterOfIt(double radius)
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+            var beam = s.AddBody(SceneBody.Box("beam", new Vec3(0.4, 0.02, 0.02), 1, new Vec3(0.2, 0, 1), "steel"));
+            s.AddJoint(JointKind.Hinge, beam, null, new Vec3(0, 0, 1), Vec3.UnitY, "hinge");
+            var rope = new SceneTether(null, new Vec3(0.4 - radius, 0, 1.5), null, new Vec3(0.4 + radius, 0, 1.5)) { Stiffness = 1e5, Damping = 1e2 };
+            rope.Wraps.Add(new TetherWrap(beam, new Vec3(0.2, 0, 0), radius > 0 ? Vec3.UnitY : Vec3.Zero, radius, -1, 0));
+            rope.Length = 1 + Math.PI * radius;
+            s.Tethers.Add(rope);
+            for (int i = 0; i < 1000; i++) s.Step(1e-3);
+            _out.WriteLine($"the rope pulls with {rope.Tension:F4} N ({G / 4:F4}), the tip at {beam.ToWorld(new Vec3(0.2, 0, 0)).Z:F5} m");
+            Assert.InRange(rope.Tension, 0.995 * G / 4, 1.005 * G / 4);
+            Assert.InRange(beam.ToWorld(new Vec3(0.2, 0, 0)).Z, 0.9995, 1.0005);
+        }
+
         /// <summary>Two boxes hanging from a rope over a pulley of radius R at 1 m: the right one heavier.</summary>
         private static (PhysicsScene Scene, SceneBody Left, SceneBody Right, SceneBody Pulley, SceneTether Rope, TetherWrap Wrap) Atwood(
             double m1, double m2, double pulleyMass, bool bearing, double friction)

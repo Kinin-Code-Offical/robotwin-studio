@@ -16,8 +16,8 @@ namespace RobotTwin.CoreSim.Automation
     /// <summary>A control surface's rod and servo: rad, N·m, N.</summary>
     public sealed record LinkageReading(double Horn, double Command, double ServoLoad, double StallTorque, double RodForce, bool BlownBack);
 
-    /// <summary>A cable as a rope: N at its ends and in its wire, what each end holds against, the wire's own strength.</summary>
-    public sealed record CableReading(bool Broken, bool AttachedA, bool AttachedB, double TensionA, double TensionB, double Pull, double PullOutForce, double PlasticStrain, double YieldForce, double BreakingForce);
+    /// <summary>A cable as a rope: N at its ends and in its wire, what each end holds against, the wire's own strength, and how far each plug has slid out of its socket (m).</summary>
+    public sealed record CableReading(bool Broken, bool AttachedA, bool AttachedB, double TensionA, double TensionB, double Pull, double PullOutForce, double PlasticStrain, double YieldForce, double BreakingForce, double SlidA, double SlidB);
 
     /// <summary>A liquid body: its particles and their spacing (m), the most it is pressed together, whether it lies still.</summary>
     public sealed record LiquidReading(int Particles, double Spacing, double MaxCompression, bool Asleep, int Substeps);

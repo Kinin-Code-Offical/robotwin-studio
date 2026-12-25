@@ -116,6 +116,6 @@ namespace RobotTwin.CoreSim.Automation
         public (bool A, bool B) PlugState(string cableId) => _world.PlugState(cableId);
 
         public CableReading? CableOf(string cableId) => _world.RopeOf(cableId) is { } rope
-            ? new CableReading(rope.Broken, rope.A.Attached, rope.B.Attached, rope.A.Tension, rope.B.Tension, rope.Pull, rope.PullOutForce, rope.PlasticStrain, rope.YieldForce, rope.BreakingForce) : null;
+            ? new CableReading(rope.Broken, rope.A.Attached, rope.B.Attached, rope.A.Tension, rope.B.Tension, rope.Pull, rope.PullOutForce, rope.PlasticStrain, rope.YieldForce, rope.BreakingForce, rope.A.Slid, rope.B.Slid) : null;
     }
 }

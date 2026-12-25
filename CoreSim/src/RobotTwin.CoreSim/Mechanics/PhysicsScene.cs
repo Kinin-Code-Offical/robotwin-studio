@@ -881,6 +881,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             Joints.RemoveAll(j => j.A == body || j.B == body);
             Tethers.RemoveAll(t => t.A == body || t.B == body);   // [d20-8]
+            foreach (var t in Tethers) t.Wraps.RemoveAll(w => w.Body == body);   // [tel-halka]
             Holds.RemoveAll(o => o.Body == body);   // [yuk-cizelgesi]
             Couplings.RemoveAll(c => !Joints.Contains(c.A) || !Joints.Contains(c.B));   // [couple] a gear whose shaft is gone
             bool asGiven = Bodies.Count == _given, removed = Bodies.Remove(body);
@@ -1122,7 +1123,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // [d20-8] a sleeping wire keeps the pull it had
                 int ta = TetherSlot(t.A), tb = TetherSlot(t.B);
-                if (t.Enabled && ta >= -1 && tb >= -1 && (ta >= 0 || tb >= 0) && TetherAsleep(ta, tb)) continue;
+                if (t.Enabled && ta >= -1 && tb >= -1 && TetherAsleep(t, ta, tb)) continue;
                 t.Tension = t.StepImpulse / dt;
                 foreach (var w in t.Wraps) (w.TensionA, w.TensionB) = (w.GivenA / dt, w.GivenB / dt);   // [bag-yuku] over the step, as the rope's own pull (they were its last substep's)
             }

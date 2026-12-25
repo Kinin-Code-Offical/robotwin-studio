@@ -96,7 +96,18 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
                 if (j.Enabled && !j.Broken) Pair(j.ParentBody, j.ChildBody);
             foreach (var t in Tethers)
-                if (t.Enabled) Pair(t.A, t.B);
+            {
+                if (!t.Enabled) continue;
+                if (t.Wraps.Count == 0) Pair(t.A, t.B);
+                var before = t.A;
+                foreach (var w in t.Wraps)   // [tel-halka] and what it runs round or through
+                {
+                    Pair(before, w.Body);
+                    before = w.Body;
+                }
+
+                if (t.Wraps.Count > 0) Pair(before, t.B);
+            }
 
             var open = new Stack<SceneBody>();
             foreach (var b in from)

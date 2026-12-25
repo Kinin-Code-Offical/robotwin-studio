@@ -196,6 +196,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Hold(t.A);
                 Hold(t.B);
+                foreach (var w in t.Wraps) Hold(w.Body);   // [tel-halka] and what it runs round or through
             }
 
             foreach (var c in Couplings)

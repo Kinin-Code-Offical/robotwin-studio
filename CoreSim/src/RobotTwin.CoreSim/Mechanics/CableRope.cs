@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public bool Soldered { get; set; }
 
+        /// <summary>[fis-kayma] How far the plug has slid out of its socket (m); at <see cref="CableRope.PlugTravel"/> it is out.</summary>
+        public double Slid { get; internal set; }
+
         public Vec3 World => Body != null ? Body.ToWorld(Local) : Local;
 
         public Vec3 ExitWorld => Body != null ? Body.Orientation.Rotate(Exit) : Exit;
@@ -127,6 +130,15 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Plug retention force (N): beyond it a plug comes out of its pin.</summary>
         public double PullOutForce { get; set; }
+
+        /// <summary>
+        /// [fis-kayma] How far a plug slides out of its socket before it is out (m): its contact grips the pin over that length with
+        /// <see cref="PullOutForce"/>. A jerk that has less in it than that force over that way leaves it in, a little further out.
+        /// </summary>
+        public const double PlugTravel = 0.004;
+
+        /// <summary>[fis-kayma] The wire free between the sockets (m): its length and what its plugs have slid out.</summary>
+        private double Free => Length + A.Slid + B.Slid;
 
         /// <summary>Velocity damping (1/s): air and internal friction of the strands.</summary>
         public double Damping { get; set; } = 3.0;
@@ -225,11 +237,27 @@ namespace RobotTwin.CoreSim.Mechanics
         private struct Pulled
         {
             public bool Waits, Enabled;
-            public double Length, Stiffness, MaxForce, GuideLength;
+            public double Length, Stiffness, MaxForce, GuideLength, CurlFrom, CurlStiffness;
             public Vec3? GuideA, GuideB;
         }
 
         private Pulled _pulled;
+
+        /// <summary>[tel-halka] The openings a taut wire runs through, from plug A on (the part, and where on it): the copper pulls on their parts.</summary>
+        private readonly List<(SceneBody Body, Vec3 At)> _through = new List<(SceneBody Body, Vec3 At)>(2);
+
+        /// <summary>
+        /// [tel-halka] The wire's own pull, its curl's, where it runs through openings on parts that can go: it pulls on them as on the plugs. Given to the plugs
+        /// alone, a fifth of what a ring of 20 g weighs was pulled out of nothing.
+        /// </summary>
+        private SceneTether? _curl;
+
+        /// <summary>
+        /// How far the wire is pulled straight through its openings: 0 slack (what it does to its plugs and openings is what its bits push there), 1 with its curl
+        /// out (all of it is the solver's, and its weight lies on them by the lever). Between, both in that share: from one to the other at once, the wire threw a
+        /// ring lighter than itself.
+        /// </summary>
+        private double Strung => _curl != null && _through.Count > 0 && Pull > 0 ? Math.Min(1, Pull / CurlForce) : 0;
 
         private void SetTether(in Pulled set)
         {
@@ -242,6 +270,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             t.Enabled = set.Enabled;
+            if (_curl != null) _curl.Enabled = set.Enabled && _through.Count > 0;
             if (!set.Enabled) return;
             t.Length = set.Length;
             t.Stiffness = set.Stiffness;
@@ -249,6 +278,21 @@ namespace RobotTwin.CoreSim.Mechanics
             t.GuideA = set.GuideA;
             t.GuideB = set.GuideB;
             t.GuideLength = set.GuideLength;
+            bool same = t.Wraps.Count == _through.Count;
+            for (int i = 0; i < _through.Count && same; i++) same = ReferenceEquals(t.Wraps[i].Body, _through[i].Body) && t.Wraps[i].LocalCentre.Equals(_through[i].At);
+            if (_curl != null)
+            {
+                _curl.Length = set.CurlFrom;
+                _curl.Stiffness = set.CurlStiffness;
+                _curl.MaxForce = CurlForce;
+            }
+
+            if (same) return;
+            t.Wraps.Clear();
+            foreach (var (body, at) in _through) t.Wraps.Add(new TetherWrap(body, at, Vec3.Zero, 0, 1, 0));
+            if (_curl == null) return;
+            _curl.Wraps.Clear();
+            foreach (var (body, at) in _through) _curl.Wraps.Add(new TetherWrap(body, at, Vec3.Zero, 0, 1, 0));
         }
 
         /// <summary>[perf] Hands the scene what waited while <see cref="Deferred"/>: the forces, then the plugs that came out.</summary>
@@ -724,8 +768,23 @@ namespace RobotTwin.CoreSim.Mechanics
             // the wire's own pull: its weight while slack, its curl's (the law's: a few passes of the rope do not carry a
             // pull along thirty segments) once it is pulled straight
             double own = Tether != null ? Math.Min(Pull, CurlForce) : 0;
-            Couple(A, 0, _pinned, Math.Max(RopePull(_pullA), own));
-            Couple(B, Segments, Segments - _pinned, Math.Max(RopePull(_pullB), own));
+            double strung = Strung;
+            if (strung > 0)
+            {
+                if (strung < 1)
+                {
+                    Hand(A, _plugForceA, _plugTorqueA, 1 - strung);
+                    Hand(B, _plugForceB, _plugTorqueB, 1 - strung);
+                }
+
+                BearWeight(scene, strung);
+            }
+            else
+            {
+                Couple(A, 0, _pinned, Math.Max(RopePull(_pullA), own));
+                Couple(B, Segments, Segments - _pinned, Math.Max(RopePull(_pullB), own));
+            }
+
             if (InternalTo != null) return;   // [weld] its tension is internal to the frame both plugs sit on
             if (Tether == null)
             {
@@ -736,10 +795,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (gives)
             {
-                // [d20-8] the plug lets go before the copper carries more: the one pulled harder when neither is soldered
-                bool a = A.Attached && !A.Soldered, b = B.Attached && !B.Soldered;
-                var end = a && b ? (B.Tension > A.Tension ? B : A) : a ? A : B;
-                Release(end, PullOutForce);
+                Release(Weaker(), PullOutForce);   // [d20-8] the plug lets go before the copper carries more
                 return;
             }
 
@@ -849,20 +905,34 @@ namespace RobotTwin.CoreSim.Mechanics
             if (Tether != null)
             {
                 if (!scene.Tethers.Contains(Tether)) scene.Tethers.Add(Tether);
+                AttachCurl(scene);
                 return Tether;
             }
 
-            if (InternalTo != null || (A.Body == null && B.Body == null)) return null;
+            if (InternalTo != null || (A.Body == null && B.Body == null && !(_passages?.Exists(hole => !hole.Body.IsStatic) ?? false))) return null;
             Tether = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = A.Attached && B.Attached && !Broken };
             if (A.Body != null) A.Body.WirePlugs++;
             if (B.Body != null) B.Body.WirePlugs++;
             scene.Tethers.Add(Tether);
+            AttachCurl(scene);
             return Tether;
+        }
+
+        private void AttachCurl(PhysicsScene scene)
+        {
+            if (_curl == null)
+            {
+                if (!(_passages?.Exists(hole => !hole.Body.IsStatic) ?? false)) return;
+                _curl = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = false };
+            }
+
+            if (!scene.Tethers.Contains(_curl)) scene.Tethers.Add(_curl);
         }
 
         /// <summary>[d20-8] Takes the wire's tether out of the scene (the world's cables laid anew).</summary>
         public void DetachTether(PhysicsScene scene)
         {
+            if (_curl != null) scene.Tethers.Remove(_curl);
             if (Tether == null || !scene.Tethers.Remove(Tether)) return;
             if (A.Body != null) A.Body.WirePlugs--;
             if (B.Body != null) B.Body.WirePlugs--;
@@ -872,8 +942,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [d20-8] The copper's side of the step: its stretch from the wire's way pulled straight (<see cref="TautWay"/>),
         /// the pull and permanent stretch the copper gives it, and the tether set for the solver's next step (its spring
         /// from where the curl is straight, the copper's E·A over the cut length, at most the flow force and what the
-        /// plugs hold, less the curl's pull the rope itself gives). True when a plug gives before the copper carries more
-        /// (its pull is then what the plug held, and the copper takes no set from it).
+        /// plugs hold, less the curl's pull the rope itself gives). A plug that holds less than the copper would carry slides
+        /// out of its socket meanwhile (its pull is what it holds, and the copper takes no set from it); true when it is out.
         /// </summary>
         private bool Stretch(PhysicsScene scene)
         {
@@ -888,7 +958,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             var way = TautWay();
-            Strain = way.Length / Length - 1;
+            Strain = way.Length / Free - 1;
             bool plugged = !A.Soldered || !B.Soldered;
             double hold = plugged ? PullOutForce : double.PositiveInfinity;
             bool gives = false;
@@ -899,19 +969,85 @@ namespace RobotTwin.CoreSim.Mechanics
                 gives = Pull > hold;
             }
 
-            if (gives) Pull = hold;
-            _rest = SegmentLength * (1 + PlasticStrain);
+            if (gives)
+            {
+                // [fis-kayma] the plug slides as far as leaves the wire the pull the plug holds
+                Pull = hold;
+                double held = hold <= CurlForce ? hold / AxialStiffness : CurlStrain + (hold - CurlForce) / CopperStiffness;
+                var end = Weaker();
+                end.Slid += Math.Max(0, way.Length / (1 + PlasticStrain + held) - Free);
+                gives = end.Slid >= PlugTravel;
+            }
+
+            _rest = Free / Segments * (1 + PlasticStrain);
             SetTether(new Pulled
             {
                 Enabled = true,
-                Length = Length * (1 + CurlStrain + PlasticStrain),
-                Stiffness = CopperStiffness / Length,
+                Length = Free * (1 + CurlStrain + PlasticStrain),
+                Stiffness = CopperStiffness / Free,
+                CurlFrom = Free * (1 + PlasticStrain),
+                CurlStiffness = AxialStiffness / Free,
                 MaxForce = Math.Max(0, Math.Min(FlowForce(PlasticStrain), hold) - CurlForce),
                 GuideA = way.GuideA,
                 GuideB = way.GuideB,
                 GuideLength = way.Between,
             });
             return gives;
+        }
+
+        /// <summary>
+        /// The plug that comes out first: the one that is not soldered; of two the one further out, and of two as far out the one pulled
+        /// harder.
+        /// </summary>
+        private RopeEnd Weaker()
+        {
+            bool a = A.Attached && !A.Soldered, b = B.Attached && !B.Soldered;
+            if (!(a && b)) return a ? A : B;
+            return A.Slid != B.Slid ? (B.Slid > A.Slid ? B : A) : B.Tension > A.Tension ? B : A;
+        }
+
+        /// <summary>[tel-halka] Pulled straight through openings, each run's weight (and what else pushes the wire) lies on what holds its two ends, by the lever.</summary>
+        private void BearWeight(PhysicsScene scene, double part)
+        {
+            Vec3 from = A.Seen, given = Vec3.Zero;
+            double way = Threaded(from, B.Seen), along = 0;
+            int i = 0;
+            for (int run = 0; run <= _through.Count; run++)
+            {
+                var to = run < _through.Count ? _through[run].Body.SeenPoint(_through[run].At) : B.Seen;
+                double length = (to - from).Length / Math.Max(way, 1e-9) * Segments;   // (in pieces)
+                Vec3 near = given, far = Vec3.Zero;
+                for (; i <= Segments && (i <= along + length || run == _through.Count); i++)
+                {
+                    if (IsPinned(i) || _w[i] <= 0) continue;
+                    var force = (scene.Gravity * (LinearDensity * SegmentLength) + (_load?[i] ?? Vec3.Zero)) * part;
+                    double share = length > 1e-9 ? Math.Min(1, (i - along) / length) : 0;
+                    near += force * (1 - share);
+                    far += force * share;
+                }
+
+                Bear(run == 0 ? A.Attached ? A.Body : null : _through[run - 1].Body, near, from, run == 0 ? 1 : 0);
+                if (run == _through.Count) Bear(B.Attached ? B.Body : null, far, to, 2);
+                given = far;
+                along += length;
+                from = to;
+            }
+
+            void Bear(SceneBody? on, Vec3 force, Vec3 at, int plug)
+            {
+                if (on == null || on.IsStatic || force.LengthSquared == 0) return;
+                Push(on, force, at);
+                if (plug == 1) Book.PullA += force * _coupleDt;
+                else if (plug == 2) Book.PullB += force * _coupleDt;
+            }
+        }
+
+        /// <summary>[kirik] A part the wire runs through came apart: each of its openings is on the piece it is in.</summary>
+        internal void PartBroke(SceneBody part, Func<Vec3, (SceneBody On, Vec3 At)> piece)
+        {
+            if (_passages == null) return;
+            foreach (var hole in _passages)
+                if (ReferenceEquals(hole.Body, part)) (hole.Body, hole.At) = piece(hole.At);
         }
 
         /// <summary>
@@ -925,10 +1061,12 @@ namespace RobotTwin.CoreSim.Mechanics
             var a = A.Seen;
             var b = B.Seen;
             double straight = (b - a).Length;
-            if (_near.Count == 0) return (straight, null, null, 0);
+            _through.Clear();
+            if (_near.Count == 0 && _passages == null) return (straight, null, null, 0);
+            if (Threads()) return (Threaded(a, b), null, null, 0);
             double path = 0;
             for (int i = 0; i < Segments; i++) path += (_x[i + 1] - _x[i]).Length;
-            if (path / (Length * (1 + PlasticStrain)) - 1 < CurlStrain / 2) return (straight, null, null, 0);
+            if (path / (Free * (1 + PlasticStrain)) - 1 < CurlStrain / 2) return (straight, null, null, 0);
             int first = -1, last = -1;
             double between = 0;
             for (int i = _pinned; i <= Segments - _pinned; i++)
@@ -941,6 +1079,50 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (first < 0) return (straight, null, null, 0);
             return ((_x[first] - a).Length + between + (b - _x[last]).Length, _x[first], _x[last], between);
+        }
+
+        /// <summary>
+        /// [tel-halka] Notes the openings the wire is in, in their order along it. Pulled straight it runs from one to the next, and the copper
+        /// carries what hangs on it there: held by the wire's own soft pull alone, a ring of 100 g sank 14 cm on a wire strung 12 cm, as on a
+        /// rubber band.
+        /// </summary>
+        private bool Threads()
+        {
+            if (_passages == null) return false;
+            double from = -1;
+            while (_through.Count < MaxThreaded)
+            {
+                Passage? next = null;
+                double at = double.PositiveInfinity;
+                foreach (var hole in _passages)
+                {
+                    if (hole.Piece < 0) continue;
+                    double along = hole.Piece + Nearest(hole, hole.Piece, out _);
+                    if (along > from && along < at) (next, at) = (hole, along);
+                }
+
+                if (next == null) break;
+                from = at;
+                _through.Add((next.Body, next.At));
+            }
+
+            return _through.Count > 0;
+        }
+
+        private const int MaxThreaded = 6;   // what a tether's rows hold beside its two ends
+
+        private double Threaded(Vec3 a, Vec3 b)
+        {
+            double way = 0;
+            var at = a;
+            foreach (var (body, local) in _through)
+            {
+                var hole = body.SeenPoint(local);
+                way += (hole - at).Length;
+                at = hole;
+            }
+
+            return way + (b - at).Length;
         }
 
         /// <summary>[d20-8] Whether the wire bends around a part at particle <paramref name="i"/>: it touches it, the part inside the bend.</summary>
@@ -1484,19 +1666,23 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             else
             {
-                force = a ? _plugForceA : _plugForceB;
-                torque = a ? _plugTorqueA : _plugTorqueB;
-                double cap = PullOutForce * 1.2, fl = force.Length;
-                if (fl > cap)
-                {
-                    force *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
-                    torque *= cap / fl;
-                }
+                Hand(end, a ? _plugForceA : _plugForceB, a ? _plugTorqueA : _plugTorqueB, 1);
+                return;
             }
 
+            Hand(end, force, torque, 1);
+        }
+
+        private void Hand(RopeEnd end, Vec3 force, Vec3 torque, double part)
+        {
+            if (!end.Attached || end.Body == null || end.Body.IsStatic || Internal) return;
+            double cap = PullOutForce * 1.2, fl = force.Length;
+            if (fl > cap) part *= cap / fl;   // a blow on the plug past what it holds: it lets go (Ends), not the part
+            force *= part;
+            torque *= part;
             if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
             Push(end.Body, force, end.Seen, torque);
-            if (a) Book.PullA += force * _coupleDt;
+            if (ReferenceEquals(end, A)) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
 
@@ -2188,10 +2374,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 double far = off.Length;
                 if (far < 1e-9 || (far <= RimPlay && hole.Lambda <= 0)) continue;
                 // (a plug whose end is in the opening holds the wire there itself: held by the rim as well, the wire was folded
-                // between the two)
-                if (PlugIn(hole)) continue;
+                // between the two; [tel-halka] a part that can go hangs on the plug's housing then, or it fell)
+                bool onPlug = PlugIn(hole), hangs = _coupleDt > 0 && !body.IsStatic && !body.IsKinematic && !Inside(body);
+                if (onPlug && !hangs) continue;
                 int i = k, j = k + 1;
-                bool pi = IsPinned(i), pj = IsPinned(j);
+                bool pi = IsPinned(i) || onPlug, pj = IsPinned(j) || onPlug;
                 double wi = pi ? 0 : 1 - f, wj = pj ? 0 : f, sum = wi * (1 - f) + wj * f;
                 // The rim gives a little, as XPBD's constraints do: a crossing right at a plugged end leaves the free end no lever
                 // on it (moved the whole way to bring it back it was thrown a metre), and two openings a wire's piece goes
@@ -2210,6 +2397,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _x[i] += di;
                     moved += di * (1.0 / _w[i]);
                 }
+                else if (hangs) OnPlug(i, push * (1 - f));
 
                 if (wj > 0)
                 {
@@ -2217,10 +2405,20 @@ namespace RobotTwin.CoreSim.Mechanics
                     _x[j] += dj;
                     moved += dj * (1.0 / _w[j]);
                 }
+                else if (hangs) OnPlug(j, push * f);
+
+                // [tel-halka] what the plug's housing holds of it, the plug's part takes
+                void OnPlug(int held, Vec3 share)
+                {
+                    var given = share * (LinearDensity * SegmentLength);
+                    moved += given;
+                    BookPin(held, given * -1);
+                }
 
                 BookContact(body, moved);   // [enerji-momentum]
-                if (_coupleDt > 0 && !body.IsStatic && !Inside(body))
-                    Push(body, moved * (-1.0 / (h * h) * (h / _coupleDt)), at);   // where the rim is, or the part is turned by a push it never had
+                double loose = 1 - Strung;   // (pulled straight, the solver has its pull there: BearWeight)
+                if (_coupleDt > 0 && !body.IsStatic && !Inside(body) && loose > 0)
+                    Push(body, moved * (-loose / (h * h) * (h / _coupleDt)), at);   // where the rim is, or the part is turned by a push it never had
             }
         }
 

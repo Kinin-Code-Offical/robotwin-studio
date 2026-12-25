@@ -105,8 +105,24 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[d20-8] Whether neither end can move (both asleep or static): its rows wait, its pull stays as it was.</summary>
         private bool TetherAsleep(int a, int b)
         {
-            bool Still(int s) => s < 0 || Bodies[s].IsStatic || (s < _asleep.Length && _asleep[s]);
-            return Still(a) && Still(b) && ((a >= 0 && !Bodies[a].IsStatic) || (b >= 0 && !Bodies[b].IsStatic));
+            return AtRest(a) && AtRest(b) && ((a >= 0 && !Bodies[a].IsStatic) || (b >= 0 && !Bodies[b].IsStatic));
+        }
+
+        private bool AtRest(int s) => s < 0 || Bodies[s].IsStatic || (s < _asleep.Length && _asleep[s]);
+
+        /// <summary>[tel-halka] The same with the parts it runs round or through: a pulley can move between two ends that cannot.</summary>
+        private bool TetherAsleep(SceneTether t, int a, int b)
+        {
+            if (t.Wraps.Count == 0) return (a >= 0 || b >= 0) && TetherAsleep(a, b);
+            bool moves = (a >= 0 && !Bodies[a].IsStatic) || (b >= 0 && !Bodies[b].IsStatic);
+            foreach (var w in t.Wraps)
+            {
+                int on = TetherSlot(w.Body);
+                if (on == -2 || !AtRest(on)) return false;
+                moves |= on >= 0 && !Bodies[on].IsStatic;
+            }
+
+            return moves && AtRest(a) && AtRest(b);
         }
 
         /// <summary>

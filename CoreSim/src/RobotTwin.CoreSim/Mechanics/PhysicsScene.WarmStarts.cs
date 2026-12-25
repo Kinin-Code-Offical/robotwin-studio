@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (t.WarmStep == h) continue;
                 int a = TetherSlot(t.A), b = TetherSlot(t.B);
-                if (a >= -1 && b >= -1 && (a >= 0 || b >= 0) && TetherAsleep(a, b)) continue;
+                if (a >= -1 && b >= -1 && TetherAsleep(t, a, b)) continue;
                 if (t.WarmStep > 0)
                 {
                     double s = h / t.WarmStep;

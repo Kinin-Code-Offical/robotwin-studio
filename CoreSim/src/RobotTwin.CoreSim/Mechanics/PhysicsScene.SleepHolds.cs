@@ -144,6 +144,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!t.Enabled) continue;
                 Tie(t.A, 100 * t.Length);   // (a hundredth of a rope let out is much: a ten thousandth of it wakes what hangs)
                 Tie(t.B, 100 * t.Length);
+                foreach (var w in t.Wraps) Tie(w.Body, 100 * t.Length);   // [tel-halka]
             }
 
             foreach (var o in Holds)

@@ -88,7 +88,16 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
                 if (j.Enabled && !j.Broken && j.ParentBody != null) Join(j.ChildBody.Slot, j.ParentBody.Slot);
             foreach (var t in Tethers)
+            {
                 if (t.A != null && t.B != null) Join(t.A.Slot, t.B.Slot);
+                SceneBody? before = t.A ?? t.B;
+                foreach (var w in t.Wraps)   // [tel-halka] and what it runs round or through
+                {
+                    if (w.Body == null) continue;
+                    if (before != null) Join(before.Slot, w.Body.Slot);
+                    before = w.Body;
+                }
+            }
             foreach (var c in Couplings)
             {
                 Join(c.A.ChildBody.Slot, c.B.ChildBody.Slot);

@@ -726,6 +726,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (ReferenceEquals(t.B, body)) (t.B, t.LocalB) = PieceAt(t.LocalB) is var p && p == main ? (body, t.LocalB - keep.ModelOffset) : (pieces[p], t.LocalB - pieces[p].ModelOffset);
             }
 
+            (SceneBody On, Vec3 At) Piece(Vec3 at) => PieceAt(at) is var p && p == main ? (body, at - keep.ModelOffset) : (pieces[p], at - pieces[p].ModelOffset);
+            foreach (var t in Scene.Tethers)
+                foreach (var w in t.Wraps)
+                    if (ReferenceEquals(w.Body, body)) (w.Body, w.LocalCentre) = Piece(w.LocalCentre);   // [tel-halka]
+            foreach (var cable in _cables) cable.Rope.PartBroke(body, Piece);
             foreach (var cable in _cables)
                 foreach (var end in new[] { cable.Rope.A, cable.Rope.B })
                     if (ReferenceEquals(end.Body, body)) (end.Body, end.Local) = PieceAt(end.Local) is var p && p == main ? (body, end.Local - keep.ModelOffset) : (pieces[p], end.Local - pieces[p].ModelOffset);

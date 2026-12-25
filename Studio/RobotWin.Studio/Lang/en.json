@@ -13216,6 +13216,8 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "fişi {…} mm kaydı": "its plug slid {0} mm",
+  "• Fiş yuvasından {…} mm kaydı: kablo {…} N'dan fazla çekildi. 4 mm'de yuvasından çıkar.": "• The plug slid {0} mm out of its socket: the cable was pulled with more than {1} N. At 4 mm it is out.",
   "Kayıtta mesaj yok ({…} satır okunamadı).": "The recording has no messages ({0} lines could not be read).",
   "Kayıtta {…} satır okunamadı.": "{0} lines of the recording could not be read.",
   "G/Ç    DI {…} · DO {…}": "I/O    DI {0} · DO {1}",
