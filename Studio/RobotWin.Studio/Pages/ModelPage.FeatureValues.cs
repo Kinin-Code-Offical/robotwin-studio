@@ -137,8 +137,8 @@ namespace RobotWin.Studio.Pages
                 if (kind == PatternKind.Linear) p.Step = alongX ? new[] { step, 0, 0 } : new[] { 0, step, 0 };
                 else if (kind == PatternKind.Circular) p.Axis = new double[] { 0, 0, 0, 0, 0, 1 };
                 else p.Axis = new[] { middle.X, middle.Y, middle.Z, 1, 0, 0 };
-                ModelFeatures.AddPattern(o, new[] { source }, p);
-                _openFeature = (o.Id, o.Features!.Count - 1);
+                var made = ModelFeatures.AddPattern(o, new[] { source }, p);
+                _openFeature = (o.Id, o.Features!.IndexOf(made));   // [cubuk-yeri] a history rolled back takes it in where its bar stands
             }, ModelChange.All);
             ShowPropsTab("history");
         }

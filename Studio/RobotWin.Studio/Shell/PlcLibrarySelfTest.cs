@@ -21,6 +21,31 @@ namespace RobotWin.Studio.Shell
             if (text.Line != "A := Yok;") found += "a text's error led to '" + text.Line + "'; ";
             if (rung.Rung != 2) found += "a rung's error led to rung " + rung.Rung + "; ";
             if (said.Line != " B : YOK;") found += "a variable's error led to '" + said.Line + "'; ";
+            return found + Unread();
+        }
+
+        /// <summary>[cizim-okunmadi] A drawing that cannot be read is asked about, and opens nothing when the question is closed; one that can is opened.</summary>
+        private static string Unread()
+        {
+            var (answers, asked, found) = (Dialog.Unanswered, 0, "");
+            Dialog.Unanswered = _ => asked++;
+            try
+            {
+                foreach (var (kept, opens) in new[] { ("{\"Rungs\":[", false), (new LdProgram().Save(), true), ("", true) })
+                {
+                    var plc = new RobotTwin.CoreSim.Sandbox.WorldObject { Name = "PLC" };
+                    (plc.Parameters["ladder"], plc.Parameters["fbd"]) = (kept, kept.Length > 20 && opens ? new FbdProgram().Save() : kept);
+                    int before = asked;
+                    if ((DrawnProgram.Ladder(null, plc) != null) != opens) found += "a ladder kept as '" + kept + "' " + (opens ? "did not open; " : "opened empty; ");
+                    if ((DrawnProgram.Blocks(null, plc) != null) != opens) found += "a block diagram kept as '" + kept + "' " + (opens ? "did not open; " : "opened empty; ");
+                    if (asked - before != (opens ? 0 : 2)) found += (asked - before) + " questions for '" + kept + "'; ";
+                }
+            }
+            finally
+            {
+                Dialog.Unanswered = answers;
+            }
+
             return found;
         }
 

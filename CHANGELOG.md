@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A PLC drawing that cannot be read is no longer opened as an empty one.** The ladder and block diagram editors opened it empty, and saving wrote over it. They now say what is wrong first and begin an empty drawing only when asked to; a pattern added to a rolled back part opens its own line in the history, not the last one [cizim-okunmadi] [cubuk-yeri].
 - **`plc.get` tells the running program's fault only.** A program that did not build, sent to a running PLC, was told as its fault while the old one ran on. [plc-api]
 - **A PLC's variable table changes the row changed and nothing else.** One cell typed in a program that has a function block moved the program's own variables into the block, and it no longer built; `VAR CONSTANT` and `RETAIN` were lost, a block written on one line broke and lines nobody touched changed places. The table now reads the program's own blocks, `//` comments too, and an unchanged table gives back the text as it was. Tests: StTableTests [tablo-blok]
 - **A ladder or a block diagram that cannot be read says so.** A damaged file, or one with a kind of cell there is not, became an empty program: the PLC stood in RUN with its outputs off. It stays in STOP and says where the file broke; a link from an output there is not, and two blocks of one id, are told as well. Tests: DamagedDrawingTests [cizim-okunmadi]

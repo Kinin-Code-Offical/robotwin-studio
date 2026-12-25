@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Pages
             if (o.Parameters.TryGetValue("language", out var language) && language.Trim() == CellParts.PlcLadder)
             {
                 // [plc-workspace] a ladder PLC: the rungs and their VAR blocks in the same workspace
-                var ladder = LdProgram.Load(o.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
+                if (Shell.DrawnProgram.Ladder(Window.GetWindow(this), o) is not { } ladder) return null;   // [cizim-okunmadi]
                 _plcWorkspace = new World.PlcWorkspace(Window.GetWindow(this), o.Name, ladder, Read, State, () => _session.Time, saved =>
                 {
                     string text = saved.Save();
@@ -138,9 +138,9 @@ namespace RobotWin.Studio.Pages
             + "\n\n" + Shell.Lang.T("Böyle kalırsa dünya bir sonraki çalıştırmada bu PLC'yi STOP'ta başlatır; çalışan bir PLC eski programıyla devam eder. Sorunlar listesinde de görünür.");
 
         /// <summary>[plc-fbd] The FBD editor on a PLC's diagram, live while the world runs; saving loads it into a running PLC.</summary>
-        internal FbdWindow OpenFbd(WorldObject o, System.Action? saved = null)
+        internal FbdWindow? OpenFbd(WorldObject o, System.Action? saved = null)
         {
-            var fbd = FbdProgram.Load(o.Parameters.TryGetValue("fbd", out var json) ? json : string.Empty);
+            if (Shell.DrawnProgram.Blocks(Window.GetWindow(this), o) is not { } fbd) return null;   // [cizim-okunmadi]
             return new FbdWindow(fbd, diagram =>
             {
                 string text = diagram.Save();
@@ -175,7 +175,7 @@ namespace RobotWin.Studio.Pages
 
             Validate();
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
-            row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate).Show(), "FBD", true));
+            row.Children.Add(Small("FBD düzenleyiciyi aç", () => OpenFbd(o, Validate)?.Show(), "FBD", true));
             row.Children.Add(Small("Yeniden başlat", () => _session.Engine?.Plcs.Restart(o.Id), "Hatadan sonra PLC'yi STOP'tan RUN'a alır (değişkenler baştan)"));
             Inspector.Children.Add(row);
             Inspector.Children.Add(check);
@@ -199,7 +199,7 @@ namespace RobotWin.Studio.Pages
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 4) };
             row.Children.Add(Small("Merdiven düzenleyiciyi aç", () =>
             {
-                var ladder = LdProgram.Load(o.Parameters.TryGetValue("ladder", out var json) ? json : string.Empty);
+                if (Shell.DrawnProgram.Ladder(Window.GetWindow(this), o) is not { } ladder) return;   // [cizim-okunmadi]
                 var window = new LadderWindow(ladder, saved =>
                 {
                     string text = saved.Save();

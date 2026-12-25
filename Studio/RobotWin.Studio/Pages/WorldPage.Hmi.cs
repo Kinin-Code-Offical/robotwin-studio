@@ -334,7 +334,7 @@ namespace RobotWin.Studio.Pages
             if (_snapshotModes.Contains("fbd-window") && World?.Objects.FirstOrDefault(o => o.PartId == CellParts.PlcId) is { } fbdPlc)
             {
                 // [plc-fbd] "…:plc:fbd:fbd-window[:net2]": the FBD editor, live
-                var fw = OpenFbd(fbdPlc);
+                if (OpenFbd(fbdPlc) is not { } fw) return;
                 fw.Show();
                 fw.ShowForSnapshot(_snapshotModes.Contains("net2") ? 1 : 0);
                 if (_snapshotModes.Contains("menu"))

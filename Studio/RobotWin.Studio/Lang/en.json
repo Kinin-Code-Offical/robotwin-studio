@@ -3,6 +3,9 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Çizim okunamadı": "The drawing could not be read",
+  "Boş çizim kaydedilince okunamayanın yerine geçer.": "An empty drawing takes its place once it is saved.",
+  "Boş çizimle başla": "Start an empty one",
   "Donanım uyumlu mod: gerçek yonga için derlenen yazılım RobotWin'in Xtensa emülatöründe çalışıyor. GPIO, LEDC, ADC, DAC, dokunma, zamanlayıcılar, bekçiler, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), darbe sayıcı (enkoder), MCPWM, flaş (Preferences, LittleFS), derin ve hafif uyku, Wi-Fi (istasyon ve erişim noktası, UDP/TCP, mDNS), ESP-NOW, TLS ve Bluetooth çalışır.": "Hardware-compatible mode: the firmware built for the real chip runs on RobotWin's Xtensa emulator. GPIO, LEDC, ADC, DAC, touch, timers, watchdogs, Serial/Serial1/Serial2, I2C (Wire), SPI, RMT (NeoPixel), the pulse counter (encoders), MCPWM, flash (Preferences, LittleFS), deep and light sleep, Wi-Fi (station and access point, UDP/TCP, mDNS), ESP-NOW, TLS and Bluetooth work.",
   "Omurga": "Keel",
   "tam tur": "whole turns",
