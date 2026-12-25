@@ -16,7 +16,7 @@
  * the same baton, handed over without waking anybody; a watching thread takes it from a task that hangs.
  *
  * A task that never calls into the API cannot be preempted; if it keeps the
- * baton for longer than rw_config.watchdog_ms of wall-clock time,
+ * baton for longer than rw_config.watchdog_ms on a core,
  * rw_run_until() reports RW_STATUS_WATCHDOG and rw_stop() removes the thread.
  */
 #include "rw_os.h"
@@ -313,7 +313,40 @@ RW_THREAD_ENTRY task_entry(void* p) {
     RW_THREAD_RETURN;
 }
 
-inline bool overdue() { return os::tick_ms() - (uint64_t)g_last_api_tick > config.watchdog_ms; }
+/* [yuk-bekcisi] What the thread that has the baton has done since it last called the API, as the looks at it (every 50 ms) found it. */
+long long g_seen_tick = -1;
+Task* g_seen_task = nullptr;
+uint64_t g_seen_busy = 0, g_moved_busy = 0, g_moved_at = 0;
+
+uint64_t running_busy() {
+#ifdef _WIN32
+    if (g_one_thread) return os::busy_ms(g_host_thread);
+#endif
+    Task* t = g_running;
+    return t ? t->thread.busy() : 0;
+}
+
+/* Whether it has kept the baton for longer than the watchdog allows. The time that counts is the time it was on a core: on a loaded
+   computer it may wait its turn for seconds, and the board was reset for that. One that waits for something that never comes is on none:
+   it is given up once it has not moved for five times as long. */
+bool overdue() {
+    long long tick = g_last_api_tick;
+    uint64_t now = os::tick_ms(), busy = running_busy();
+    if (tick != g_seen_tick || g_running != g_seen_task) {
+        g_seen_tick = tick;
+        g_seen_task = g_running;
+        g_seen_busy = g_moved_busy = busy;
+        g_moved_at = now;
+    }
+
+    if (busy != g_moved_busy) {
+        g_moved_busy = busy;
+        g_moved_at = now;
+    }
+
+    if (now - (uint64_t)tick <= config.watchdog_ms) return false;
+    return busy - g_seen_busy + 60 >= config.watchdog_ms || now - g_moved_at > 5ull * config.watchdog_ms;   // (60 ms: a look's delay and the clock's own step)
+}
 
 /* A task kept the baton for longer than the watchdog allows. */
 void report_hung() {
@@ -323,7 +356,7 @@ void report_hung() {
     if (t && t->is_sys) {
         report(RW_STATUS_WATCHDOG,
                "Guru Meditation Error: Core  1 panic'ed (Interrupt wdt timeout on CPU1).\r\n"
-               "(simulator: an interrupt handler ran for more than %u ms of real time without returning)",
+               "(simulator: an interrupt handler ran for more than %u ms without returning)",
                config.watchdog_ms);
         return;
     }
@@ -335,7 +368,7 @@ void report_hung() {
            "E (%lu) task_wdt: Tasks currently running:\r\n"
            "E (%lu) task_wdt: CPU 0: IDLE\r\n"
            "E (%lu) task_wdt: CPU 1: %s\r\n"
-           "(simulator: %s ran for more than %u ms of real time without calling the Arduino API, so simulated time could not advance)",
+           "(simulator: %s ran for more than %u ms without calling the Arduino API, so simulated time could not advance)",
            ms, ms, name, ms, ms, ms, name, name, config.watchdog_ms);
 }
 
@@ -359,8 +392,11 @@ void left_by_hung() {
 bool hangs() { return !g_host_turn && g_running && g_running->in_api == 0 && overdue(); }
 
 RW_THREAD_ENTRY watch_main(void*) {
-    while (WaitForSingleObject(g_watch_end, 50) == WAIT_TIMEOUT)
-        if (!g_host_turn && overdue()) os::seize(g_host_thread, hangs, left_by_hung);
+    bool taken = false;   // (once: one that waits inside the system goes there when it comes back, and each time over took more of its stack)
+    while (WaitForSingleObject(g_watch_end, 50) == WAIT_TIMEOUT) {
+        if (g_host_turn) taken = false;
+        else if (!taken && overdue()) taken = os::seize(g_host_thread, hangs, left_by_hung);
+    }
     RW_THREAD_RETURN;
 }
 
@@ -1033,13 +1069,17 @@ RW_EXPORT int rw_run_until(uint64_t time_ns) {
     touch_watchdog();
     hand_to(next);
 #ifdef _WIN32
-    if (g_one_thread && !run_fibers()) return RW_STATUS_WATCHDOG;
+    if (g_one_thread && !run_fibers()) {
+        rtc_save();   // [yuk-bekcisi] RTC_NOINIT_ATTR variables outlive the watchdog's reset too
+        return RW_STATUS_WATCHDOG;
+    }
 #endif
     while (!g_host_turn) {
         g_host_cv.wait_ms(g_cs, 50);
         if (g_host_turn) break;
         if (overdue()) {
             report_hung();
+            rtc_save();
             return RW_STATUS_WATCHDOG;
         }
     }

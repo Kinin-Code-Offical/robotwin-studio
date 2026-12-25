@@ -102,6 +102,25 @@ void loop() {
 }
 ";
 
+        /// <summary>The loop's thread is off the core for 0.9 s once, as on a loaded computer, and then for 4 s.</summary>
+        public const string Held = @"
+extern ""C"" __declspec(dllimport) void __stdcall Sleep(unsigned long ms);
+RTC_NOINIT_ATTR int n;
+void setup() {
+  Serial.begin(115200);
+  if (esp_reset_reason() == ESP_RST_POWERON) n = 0;
+  Serial.printf(""up %d reason=%d\n"", ++n, (int)esp_reset_reason());
+}
+void loop() {
+  delay(20);
+  if (n > 1) return;
+  Sleep(900);
+  Serial.printf(""went on %d\n"", n);
+  delay(20);
+  Sleep(4000);
+}
+";
+
         /// <summary>A task beside the loop dies, in turn, of a store to nowhere, a load from nowhere, a division by nought and a stack without end.</summary>
         public const string Dies = @"
 #include <Preferences.h>
@@ -145,6 +164,7 @@ void loop() {
             OutputDir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-tasks", Guid.NewGuid().ToString("N").Substring(0, 8));
             if (!Esp32SketchCompiler.IsToolchainAvailable) return;
             var sources = new Dictionary<string, string> { ["tasks"] = Tasks, ["pertask"] = PerTask, ["hangs"] = Hangs, ["dies"] = Dies, ["waits"] = Waits };
+            if (OperatingSystem.IsWindows()) sources["held"] = Held;
             var compiler = new Esp32SketchCompiler();
             var results = new ConcurrentDictionary<string, Esp32BuildResult>();
             Parallel.ForEach(sources, kv => results[kv.Key] = compiler.Compile(kv.Value, Path.Combine(OutputDir, kv.Key)));
@@ -237,8 +257,25 @@ void loop() {
             var run = Run("hangs", apart, 0.4, 300);
             _out.WriteLine(run.Serial);
             Assert.True(run.Boots >= 3, "boots: " + run.Boots);
-            Assert.Contains("loopTask ran for more than 300 ms of real time", run.Serial);
+            Assert.Contains("loopTask ran for more than 300 ms without calling the Arduino API", run.Serial);
             Assert.Contains("up reason=6", run.Serial);
+        }
+
+        /// <summary>
+        /// [yuk-bekcisi] What counts is the time on a core: a task the computer let wait for 0.9 s has not hung (it was reset for its turn coming late),
+        /// and one that waits for what never comes is given up all the same.
+        /// </summary>
+        [Esp32Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ATaskTheComputerLetsWaitHasNotHung(bool apart)
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var run = Run("held", apart, 0.4, 300);
+            _out.WriteLine(run.Serial);
+            Assert.Contains("went on 1", run.Serial);
+            Assert.Contains("up 2 reason=6", run.Serial);
+            Assert.DoesNotContain("went on 2", run.Serial);
         }
 
         /// <summary>A crash ends the board's run as the chip's does, whoever's stack it happened on, and the next one is found as well.</summary>

@@ -34,6 +34,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         SketchLinkWait Wait(int timeoutMs);
 
+        /// <summary>[yuk-bekcisi] How long the process has been on a core, all its threads together (ms).</summary>
+        double Busy();
+
         /// <summary>Why the process ended, in words.</summary>
         Told ExitReason();
 
@@ -123,6 +126,20 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (Poll()) return Answered();
                 if (_process == null || _process.HasExited) return Poll() ? Answered() : SketchLinkWait.Ended;
                 if (Stopwatch.GetTimestamp() > until) return SketchLinkWait.TimedOut;
+            }
+        }
+
+        public double Busy()
+        {
+            try
+            {
+                if (_process == null) return 0;
+                _process.Refresh();
+                return _process.TotalProcessorTime.TotalMilliseconds;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is NotSupportedException || ex is System.ComponentModel.Win32Exception)
+            {
+                return 0;
             }
         }
 

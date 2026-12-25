@@ -90,6 +90,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return which == 0 ? SketchLinkWait.Answered : which == WaitHandle.WaitTimeout ? SketchLinkWait.TimedOut : SketchLinkWait.Ended;
         }
 
+        public double Busy() => _process != null && Native.GetProcessTimes(_process.Raw, out _, out _, out long kernel, out long user) ? (kernel + user) / 1e4 : 0;
+
         public bool WaitExit(int timeoutMs) => _process == null || _process.WaitOne(timeoutMs);
 
         public Told ExitReason() => ExitReason(_process != null && Native.GetExitCodeProcess(_process.Raw, out uint code) ? code : 0);
@@ -503,6 +505,10 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             [DllImport("kernel32", SetLastError = true)]
             [return: MarshalAs(UnmanagedType.Bool)]
             public static extern bool CloseHandle(IntPtr handle);
+
+            [DllImport("kernel32", SetLastError = true)]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            public static extern bool GetProcessTimes(IntPtr process, out long made, out long ended, out long kernel, out long user);
 
             [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
             public static extern IntPtr CreateJobObjectW(IntPtr attributes, string? name);

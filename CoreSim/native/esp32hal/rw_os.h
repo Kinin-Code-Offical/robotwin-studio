@@ -79,6 +79,14 @@ inline void set(Counter64* c, long long n) { InterlockedExchange64(c, (LONG64)n)
 
 inline uint64_t tick_ms() { return GetTickCount64(); }
 
+/* [yuk-bekcisi] How long a thread has been on a core (ms). */
+inline uint64_t busy_ms(HANDLE h) {
+    FILETIME made, ended, kernel, user;
+    if (!h || !GetThreadTimes(h, &made, &ended, &kernel, &user)) return 0;
+    uint64_t k = ((uint64_t)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime, u = ((uint64_t)user.dwHighDateTime << 32) | user.dwLowDateTime;
+    return (k + u) / 10000;
+}
+
 struct Mutex {
     CRITICAL_SECTION cs;
     void init() { InitializeCriticalSection(&cs); }
@@ -120,6 +128,8 @@ struct Thread {
     }
 
     bool valid() const { return h != nullptr; }
+
+    uint64_t busy() const { return busy_ms(h); }
 
     bool join(unsigned ms) { return WaitForSingleObject(h, ms) == WAIT_OBJECT_0; }
 
@@ -397,6 +407,14 @@ struct Thread {
     }
 
     bool valid() const { return started; }
+
+    /* [yuk-bekcisi] How long it has been on a core (ms). */
+    uint64_t busy() const {
+        clockid_t c;
+        struct timespec t;
+        if (!started || pthread_getcpuclockid(h, &c) != 0 || clock_gettime(c, &t) != 0) return 0;
+        return (uint64_t)t.tv_sec * 1000ull + (uint64_t)t.tv_nsec / 1000000ull;
+    }
 
     bool join(unsigned ms) {
         if (joined) return true;

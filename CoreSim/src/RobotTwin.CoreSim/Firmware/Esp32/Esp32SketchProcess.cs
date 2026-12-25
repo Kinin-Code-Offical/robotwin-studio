@@ -453,7 +453,19 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 while (System.Diagnostics.Stopwatch.GetTimestamp() < until);
             }
 
-            switch (_link.Wait(timeoutMs))
+            // [yuk-bekcisi] on a loaded computer it may have had next to no time on a core: as long as it goes on it is waited for, up to six times as long
+            var answer = _link.Wait(timeoutMs);
+            double busy = answer == SketchLinkWait.TimedOut ? _link.Busy() : 0, from = busy;
+            for (int more = 0; more < 5 && answer == SketchLinkWait.TimedOut && busy - from < timeoutMs; more++)
+            {
+                answer = _link.Wait(timeoutMs);
+                if (answer != SketchLinkWait.TimedOut) break;
+                double now = _link.Busy();
+                if (now - busy < 1) break;
+                busy = now;
+            }
+
+            switch (answer)
             {
                 case SketchLinkWait.Answered:
                     Thread.MemoryBarrier();

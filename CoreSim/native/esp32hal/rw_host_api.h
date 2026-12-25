@@ -219,7 +219,7 @@ typedef struct rw_pad_record {
 
 typedef struct rw_config {
     uint32_t struct_size;           /* sizeof(rw_config) */
-    uint32_t watchdog_ms;           /* wall-clock ms a task may run without an API call (0 = 2000) */
+    uint32_t watchdog_ms;           /* ms a task may be on a core without an API call (0 = 2000) */
     uint64_t time_origin_ns;        /* host time of the chip reset: millis() counts from here */
     uint64_t random_seed;           /* esp_random()/random() seed (deterministic runs) */
     int32_t adc_model;              /* 0 = ideal linear, 1 = typical ESP32 non-linearity */
