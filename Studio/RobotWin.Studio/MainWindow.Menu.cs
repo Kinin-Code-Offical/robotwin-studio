@@ -276,7 +276,7 @@ namespace RobotWin.Studio
                 Navigate("schematic");
                 if (W.Simulation.State == SimState.Running) W.Simulation.Pause();
                 else if (W.Simulation.State == SimState.Paused) W.Simulation.Resume();
-                else W.Simulation.Start();
+                else W.Simulation.Begin();
             }));
             m.Items.Add(Item("Devre simülasyonunu durdur", "Shift+F5", () => W.Simulation.Stop(), s != SimState.Stopped));
             var variants = Sub("Tasarım alternatifi");   // [variants]

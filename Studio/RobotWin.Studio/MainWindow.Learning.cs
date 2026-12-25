@@ -168,7 +168,7 @@ namespace RobotWin.Studio
                 new GuideStep
                 {
                     Title = "Çalıştırın ve butona basın", Text = "F5 ile simülasyonu başlatın, butona tıklayıp basılı tutun: LED yanar.",
-                    DoText = "Çalıştır", Do = () => { Navigate("schematic"); W.Simulation.Start(); }, Done = () => CircuitRunning(0.3)
+                    DoText = "Çalıştır", Do = () => { Navigate("schematic"); W.Simulation.Begin(); }, Done = () => CircuitRunning(0.3)
                 },
                 GuideManual("LED'in akımına bakın", "LED'e tıklayın: denetçinin üstündeki Canlı değerler akımı ve gerilimi gösterir. Beklenen: butona basılıyken yaklaşık 15 mA ve LED'in üstünde yaklaşık 2 V."),
                 GuideManual("Direnci silin", "Direnci seçip Delete ile silin ve yeniden başlatın: LED'in akımı sınırını aşar ve LED yanar; nedeni Olaylar sekmesinde yazar. Sonra Ctrl+Z ile geri alın."),

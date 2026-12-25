@@ -496,12 +496,22 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
 
-            Steps(1200, hotFromTheStart ? 100 : 20);
-            Assert.Equal(hotFromTheStart ? 1 : 0, p.ViewCasts);
-            Assert.Equal(0, p.ViewCastsSpread);
+            if (hotFromTheStart)
+            {
+                int steps = 0;
+                for (; p.ViewCasts == 0 && steps < 1200; steps++) Steps(1, 100);   // (heat has a step of its own, longer than the run's)
+                _out.WriteLine($"looked in step {steps}");
+                Assert.True(steps <= 250, $"the first look came after {steps} ms");
+                Assert.Equal((1, 0), (p.ViewCasts, p.ViewCastsSpread));
+                Assert.True(p.RadiationBetween(hot.Id, cold.Id) > 0.05);
+                return;   // (the cold plate looks too once it has warmed by a quarter of a kelvin: a part's own look, spread)
+            }
+
+            Steps(1200, 20);
+            Assert.Equal((0, 0), (p.ViewCasts, p.ViewCastsSpread));
             Steps(1200, 100);
             Assert.Equal(1, p.ViewCasts);
-            Assert.Equal(hotFromTheStart ? 0 : 1, p.ViewCastsSpread);
+            Assert.True(p.ViewCastsSpread >= 1);
             Assert.True(p.RadiationBetween(hot.Id, cold.Id) > 0.05);
         }
 

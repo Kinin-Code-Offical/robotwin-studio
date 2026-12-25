@@ -27,7 +27,7 @@
 | `Shell/` | `ProjectExplorer` (the left panel, the one way round a project), `ProjectActions` (new, rename, duplicate, import, delete), `NewProjectWindow` and `TemplateCovers` (projects from templates, their 3D covers), `HoverPreview` (the shared hover card), `CardWindow` (the dialogs' card), `ModeBar` (Library and Help in the title bar), `CommandPalette` (Ctrl+K), `Workspace` (open documents, save/load, autosave), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, dialogs |
 | `Pages/` | `HomePage`, `SchematicPage`, `PcbPage`, `CodePage`, `ModelPage`, `WorldPage` (+ `.SceneTree`, `.Radio`, `.Gas`, `.Collision`, `.Thermal` …), `LibraryPage`, `SettingsPage` |
 | `Editor/` | Schematic canvas (editing, input, menus, shortcuts, export), symbol rendering, code editor, display renderer |
-| `Simulation/` | `SimulationSession` (real-time circuit loop), oscilloscope, multimeter, histogram views |
+| `Simulation/` | `SimulationSession` (the app's client of the circuit and vehicle runners), oscilloscope, multimeter, histogram views |
 | `Pcb/` | Board canvas, 3D board view, footprint editor, PCB dialogs |
 | `Modeling/` | 3D modeller viewport, editor, overlays, controls |
 | `Assembly3D/` | Montaj page 3D scene and effects |

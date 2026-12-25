@@ -523,7 +523,7 @@ namespace RobotWin.Studio.Shell
         public static string Of(RobotTwin.CoreSim.Told said) => Numbers(Current == "tr" ? said.Turkish : said.English);
 
         /// <summary>[api-dil] What an exception says: one that carries both languages in the one in use, another by the pack.</summary>
-        public static string Of(Exception ex) => ex is RobotTwin.CoreSim.ToldException ? Of(RobotTwin.CoreSim.Told.Of(ex)) : T(RobotTwin.CoreSim.SystemFault.Say(ex) ?? ex.Message);
+        public static string Of(Exception ex) => ex is RobotTwin.CoreSim.Automation.ApiException { Turkish: { } turkish } ? Event(turkish, ex.Message) : ex is RobotTwin.CoreSim.ToldException ? Of(RobotTwin.CoreSim.Told.Of(ex)) : T(RobotTwin.CoreSim.SystemFault.Say(ex) ?? ex.Message);
 
         /// <summary>
         /// [b59-olay-dili] What a run tells (a circuit's fault, a board's note, a part's reason): the engine says each in both

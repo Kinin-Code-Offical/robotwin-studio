@@ -183,19 +183,11 @@ namespace RobotWin.Studio.Pages
         private async System.Threading.Tasks.Task<(bool Runs, string? Why)> StartBeside(WorldDocument world, Action began)
         {
             var unbuilt = _session.UnbuiltSketches(world, Scene.CableLength);
-            var unbuiltAvr = _session.UnbuiltAvrSketches(world, Scene.CableLength);   // [avr-basliksiz]
-            int total = unbuilt.Count + unbuiltAvr.Count, k = 0;
-            foreach (var (where, source, rp2040) in unbuilt)
+            int k = 0;
+            foreach (var (where, build) in unbuilt)
             {
-                W.Status = $"Çizim derleniyor: {where} ({++k}/{total})…";
-                await System.Threading.Tasks.Task.Run(() => RobotWin.Studio.Firmware.ArduinoCompiler.CompileEsp32(source, rp2040));
-                if (_givenUp) return (false, null);
-            }
-
-            foreach (var (where, source, fqbn) in unbuiltAvr)
-            {
-                W.Status = $"Çizim derleniyor: {where} ({++k}/{total})…";
-                await System.Threading.Tasks.Task.Run(() => Automation.StudioApiHost.BuildAvr(source, fqbn));
+                W.Status = $"Çizim derleniyor: {where} ({++k}/{unbuilt.Count})…";
+                await System.Threading.Tasks.Task.Run(build);
                 if (_givenUp) return (false, null);
             }
 

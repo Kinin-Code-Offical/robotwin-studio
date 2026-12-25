@@ -16,7 +16,7 @@ namespace RobotWin.Studio.Simulation
     /// thread: a program that comes to a breakpoint, and a part that burns while "Arıza olunca duraklat" is on. The run has
     /// to stand at that moment, say so once, and go on when told. With <see cref="RunParity"/> (<c>--parity-only duraklar</c>).
     /// </summary>
-    internal static class RunStops
+    internal static partial class RunStops
     {
         public const string Id = "duraklar";
 
@@ -39,6 +39,7 @@ namespace RobotWin.Studio.Simulation
                     Check("kesme noktası, " + how, () => Breakpoint(threaded));
                     Check("arızada dur, " + how, () => Fault(threaded, true));
                     Check("arızada durma, " + how, () => Fault(threaded, false));
+                    foreach (var (what, check) in ProjectChecks(threaded)) Check(what + ", " + how, check);   // [devre-kosucu]
                 }
             }
             finally

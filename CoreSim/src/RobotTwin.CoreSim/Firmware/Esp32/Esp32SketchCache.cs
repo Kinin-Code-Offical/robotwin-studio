@@ -88,7 +88,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _lastDiagnostics = null;
             string libs = Esp32SketchCompiler.LibraryStamp(source, libraryRoots);
             string dir = Path.Combine(root, target, "abi" + Esp32CoSimulation.AbiVersion + "-" + FirmwareSource.HashOf(target + "\n" + source)
-                + "-h" + Esp32SketchCompiler.ShimStamp + (libs.Length > 0 ? "-l" + libs : string.Empty));
+                + "-h" + Esp32SketchCompiler.ShimStamp + Esp32SketchCompiler.BoardStamp(source) + (libs.Length > 0 ? "-l" + libs : string.Empty));
             string marker = Path.Combine(dir, "build.path"), failed = Path.Combine(dir, "fast.failed");
             if (File.Exists(marker) && File.ReadAllText(marker).Trim() is { } cached && File.Exists(cached)) return cached;
             if (File.Exists(failed))
@@ -110,8 +110,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
                 Directory.CreateDirectory(sketchDir);
                 string main = Path.Combine(sketchDir, "sketch.ino");
+                var compiler = new Esp32SketchCompiler(null, Path.Combine(root, "shim")) { Target = target };
                 bool first = true;
-                foreach (var (path, content) in FirmwareSource.Unbundle(source))
+                foreach (var (path, content) in FirmwareSource.Unbundle(compiler.ForBoard(source)))
                 {
                     string full = first ? main : Path.GetFullPath(Path.Combine(sketchDir, path.Replace('/', Path.DirectorySeparatorChar)));
                     first = false;
@@ -120,7 +121,6 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     File.WriteAllText(full, content, new UTF8Encoding(false));
                 }
 
-                var compiler = new Esp32SketchCompiler(null, Path.Combine(root, "shim")) { Target = target };
                 compiler.LibraryRoots.AddRange(libraryRoots);
                 var build = compiler.Compile(main, Path.Combine(dir, "out"));
                 if (build.Success && build.DllPath != null && File.Exists(build.DllPath))

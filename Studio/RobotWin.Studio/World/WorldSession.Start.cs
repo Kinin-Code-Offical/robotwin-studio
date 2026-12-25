@@ -161,7 +161,7 @@ namespace RobotWin.Studio.World
         {
             if (start.Error is { } error)
             {
-                message = error.Turkish is { } said ? Lang.T(said) : Lang.Of(error);
+                message = Lang.Of(error);
                 return false;
             }
 

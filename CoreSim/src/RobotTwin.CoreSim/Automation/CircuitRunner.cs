@@ -46,12 +46,13 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
+                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + Told.Of(ex).English, "circuit_error") { Turkish = "Devre kurulamadı: " + Told.Of(ex).Turkish };
             }
 
             SeedCircuit(Compiled);
             TellDrawn(Effective, Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
+            ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, Ambient);
             AttachBoards(Effective.Parts, Package);
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);

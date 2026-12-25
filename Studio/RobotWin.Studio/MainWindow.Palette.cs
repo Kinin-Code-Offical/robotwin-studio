@@ -126,7 +126,7 @@ namespace RobotWin.Studio
                 Navigate("schematic");
                 if (W.Simulation.State == SimState.Running) W.Simulation.Pause();
                 else if (W.Simulation.State == SimState.Paused) W.Simulation.Resume();
-                else W.Simulation.Start();
+                else W.Simulation.Begin();
             }, "F5");
             yield return new PaletteCommand(sim, "Simülasyonu durdur", () => W.Simulation.Stop(), "Shift+F5");
             foreach (var (title, cmd, keys) in Pages.SchematicPage.PaletteEntries)

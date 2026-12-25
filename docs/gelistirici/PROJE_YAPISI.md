@@ -27,7 +27,7 @@
 | `Shell/` | `ProjectExplorer` (sol panel, projenin tek gezinmesi), `ProjectActions` (yeni, yeniden adlandır, çoğalt, içe aktar, sil), `NewProjectWindow` ve `TemplateCovers` (şablondan proje, 3B kapaklar), `HoverPreview` (ortak önizleme kartı), `CardWindow` (iletişim kutularının kartı), `ModeBar` (başlık çubuğunda Kütüphane ve Yardım), `CommandPalette` (Ctrl+K), `Workspace` (açık belgeler, kaydet/aç, otomatik kayıt), `AppSettings`, `FileAssociations`, `UserLibrary`, `WindowBehavior`, iletişim kutuları |
 | `Pages/` | `HomePage`, `SchematicPage`, `PcbPage`, `CodePage`, `ModelPage`, `WorldPage` (+ `.SceneTree`, `.Radio`, `.Gas`, `.Collision`, `.Thermal` …), `LibraryPage`, `SettingsPage` |
 | `Editor/` | Şema tuvali (düzenleme, giriş, menüler, kısayollar, dışa aktarım), sembol çizimi, kod düzenleyici, ekran çizici |
-| `Simulation/` | `SimulationSession` (gerçek zamanlı devre döngüsü), osiloskop, multimetre, histogram görünümleri |
+| `Simulation/` | `SimulationSession` (devre ve araç koşucularının uygulamadaki istemcisi), osiloskop, multimetre, histogram görünümleri |
 | `Pcb/` | Kart tuvali, 3B kart görünümü, ayak izi düzenleyicisi, PCB iletişim kutuları |
 | `Modeling/` | 3B modelleyici görünümü, düzenleyici, kaplamalar, denetimler |
 | `Assembly3D/` | Montaj sayfasının 3B sahnesi ve efektleri (parçacıklar: duman, ateş, kıvılcım, jetler) |

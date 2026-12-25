@@ -106,7 +106,8 @@ namespace RobotTwin.CoreSim.Automation
             string kind = runner is WorldRunner ? "a world" : runner is VehicleRunner ? "a vehicle project" : "a circuit";
             if (!(runner is WorldRunner)) Note("environment", "it is a world's, and this is " + kind + (runner is VehicleRunner ? " (its ground is its 'arena'; an example is loaded as a world with world: true)" : string.Empty));
             if (!(runner is VehicleRunner)) Note("arena", "it is a vehicle project's, and this is " + kind + (runner is WorldRunner ? " (its ground is set in 'environment')" : string.Empty));
-            if (!(runner is CircuitRunner)) Note("ambient", "it is a circuit's, and this is " + kind + (runner is WorldRunner ? " (its room is 'environment': {ambient_c})" : string.Empty));
+            if (runner is WorldRunner) Note("ambient", "it is a circuit's or a vehicle's, and this is a world (its room is 'environment': {ambient_c})");
+            if (runner is VehicleRunner { Schematic: { Assembly: { Arena: "custom", World: { } } } }) Note("ambient", "this vehicle stands in a world of its own, which says how warm it is");
         }
     }
 }

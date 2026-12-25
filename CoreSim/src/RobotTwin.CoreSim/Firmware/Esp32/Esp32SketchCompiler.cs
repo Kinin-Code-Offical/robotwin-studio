@@ -197,22 +197,38 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[pico-w] This build is a Pico W's (its sketch came with <see cref="Design.Rp2040Parts.PicoWMarker"/>).</summary>
         private bool _picoW;
 
+        /// <summary>
+        /// [kart-isareti] The board a sketch is marked for on its first line (an STM32's or a Pico W's marker): this build is that board's, and
+        /// the sketch comes back without the mark, its lines numbered as they were written. Whoever lays a sketch out in files for
+        /// <see cref="Compile"/> asks this first: a file's path says nothing of the board, and an STM32's sketch was built as a Pico's.
+        /// </summary>
+        public string ForBoard(string source)
+        {
+            if (Design.Stm32Parts.BoardOfSource(source) is { } stm32Board)
+            {
+                Target = "stm32";   // [stm32] a Blue Pill's or a Nucleo's sketch, whichever builder it came through
+                Stm32Board = stm32Board.Key;
+                return source.Substring(stm32Board.Marker.Length);
+            }
+
+            if (!source.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal)) return source;
+            _picoW = true;
+            return source.Substring(Design.Rp2040Parts.PicoWMarker.Length);
+        }
+
+        /// <summary>[kart-isareti] What a marked sketch's build is kept under besides its text: the ones made as another board's are not taken for it.</summary>
+        public static string BoardStamp(string source)
+        {
+            const string pico = "rp2040\n";   // (the app's key of a Pico's sketch)
+            if (source.StartsWith(pico, StringComparison.Ordinal)) source = source.Substring(pico.Length);
+            return Design.Stm32Parts.BoardOfSource(source) != null || source.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal) ? "-b1" : string.Empty;
+        }
+
         public Esp32BuildResult Compile(string sketchSourceOrPath, string outputDir)
         {
             if (sketchSourceOrPath == null) throw new ArgumentNullException(nameof(sketchSourceOrPath));
             if (string.IsNullOrWhiteSpace(outputDir)) throw new ArgumentException("Output directory required.", nameof(outputDir));
-            if (Design.Stm32Parts.BoardOfSource(sketchSourceOrPath) is { } stm32Board)
-            {
-                Target = "stm32";   // [stm32] a Blue Pill's or a Nucleo's sketch, whichever builder it came through
-                Stm32Board = stm32Board.Key;
-                sketchSourceOrPath = sketchSourceOrPath.Substring(stm32Board.Marker.Length);
-            }
-
-            if (sketchSourceOrPath.StartsWith(Design.Rp2040Parts.PicoWMarker, StringComparison.Ordinal))
-            {
-                _picoW = true;
-                sketchSourceOrPath = sketchSourceOrPath.Substring(Design.Rp2040Parts.PicoWMarker.Length);
-            }
+            sketchSourceOrPath = ForBoard(sketchSourceOrPath);
 
             // [profil-yol] The name of a sketch file that is not there: said so. Taken for the sketch's text, the name was compiled as
             // C++ and the build failed on its first line with an error about a missing type.

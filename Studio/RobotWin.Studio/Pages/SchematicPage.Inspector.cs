@@ -410,7 +410,7 @@ namespace RobotWin.Studio.Pages
             RefreshVariantBox();
             Canvas.InvalidateVisual();
             BuildInspector();
-            if (running) W.Simulation.Start();
+            if (running) W.Simulation.Begin();
         }
 
         /// <summary>[variants] The window of the alternatives: made, named, copied, removed, chosen, compared.</summary>

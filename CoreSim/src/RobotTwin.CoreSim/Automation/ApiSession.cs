@@ -464,7 +464,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a plain circuit's, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a circuit's or a vehicle's room, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -1093,8 +1093,7 @@ namespace RobotTwin.CoreSim.Automation
                 // a name both carry ("line-follower") is the vehicle; "world": true opens the app's world of that name
                 if (!J.Bool(p, "world", false) && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
-                    ApplyArena(sch, p);
-                    runner = new VehicleRunner(sch, null, options);
+                    runner = VehicleRun(sch, null, options, p);
                 }
                 else
                 {
@@ -1158,8 +1157,15 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (pkg.Schematic.Assembly == null || pkg.Schematic.Assembly.Kind == VehicleKind.None)
                 return new CircuitRunner(pkg.Schematic, pkg, options, J.Celsius(p, "ambient", 25));
-            ApplyArena(pkg.Schematic, p);
-            return new VehicleRunner(pkg.Schematic, pkg, options);
+            return VehicleRun(pkg.Schematic, pkg, options, p);
+        }
+
+        /// <summary>[devre-kosucu] A vehicle on the arena asked for; the ready arenas are as warm as 'ambient' says.</summary>
+        private static VehicleRunner VehicleRun(Schematic sch, ProjectPackage? pkg, RunnerOptions options, JsonObject p)
+        {
+            ApplyArena(sch, p);
+            options.AmbientC = J.Celsius(p, "ambient", 25);
+            return new VehicleRunner(sch, pkg, options);
         }
 
         /// <param name="kept">It was kept in a world's file, another version's perhaps: a setting it does not know is left.</param>

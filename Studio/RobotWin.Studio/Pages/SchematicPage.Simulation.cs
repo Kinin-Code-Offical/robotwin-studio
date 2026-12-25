@@ -23,7 +23,7 @@ namespace RobotWin.Studio.Pages
     {
         // ================================================================ simulation
 
-        private void OnRun(object sender, RoutedEventArgs e)
+        private async void OnRun(object sender, RoutedEventArgs e)
         {
             var sim = W.Simulation;
             switch (sim.State)
@@ -36,7 +36,7 @@ namespace RobotWin.Studio.Pages
                         return;
                     }
 
-                    if (sim.Start())
+                    if (await sim.StartBuilt())
                     {
                         AutoProbe();
                         W.Status = "Simülasyon çalışıyor";
@@ -83,7 +83,11 @@ namespace RobotWin.Studio.Pages
             if (net != null) sim.AddVoltageProbe(net.Name, show: !DockKeys.Where((_, i) => DockShowing(i)).Any());
         }
 
-        private void OnStep(object sender, RoutedEventArgs e) => W.Simulation.StepOnce(1e-3);
+        private async void OnStep(object sender, RoutedEventArgs e)
+        {
+            if (W.Simulation.IsActive || await W.Simulation.StartBuilt()) W.Simulation.StepOnce(1e-3);
+        }
+
         private void OnStop(object sender, RoutedEventArgs e) => W.Simulation.Stop();
 
         /// <summary>[palette] The multimeter's leads, red then black, onto the pins clicked.</summary>

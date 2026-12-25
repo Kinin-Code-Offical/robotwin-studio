@@ -207,6 +207,15 @@ namespace RobotTwin.CoreSim.Automation
         public Action<string>? Stage { get; set; }
 
         /// <summary>
+        /// [devre-kosucu] What the host puts into a circuit's or a vehicle's circuit before its solver starts: the app's
+        /// multimeter and the load of its scope's probes.
+        /// </summary>
+        public Action<CompiledCircuit>? Instruments { get; set; }
+
+        /// <summary>[devre-kosucu] The room's temperature (°C) for a run whose document gives none of its own: a vehicle in one of the ready arenas.</summary>
+        public double AmbientC { get; set; } = 25;
+
+        /// <summary>
         /// [per-surec] Why a board's sketch has no real-chip build, for a host that builds in the background: it is being built, or
         /// it failed (the board, the sketch, and whether the fast mode could not build it either). No answer: no toolchain.
         /// </summary>
@@ -599,6 +608,12 @@ namespace RobotTwin.CoreSim.Automation
         public event Action<double>? AfterSlice;
 
         /// <summary>
+        /// [devre-kosucu] After each step the solver accepts, with its time, for a host that samples the circuit at every one of them
+        /// (a scope's probes). Not in a world, whose circuit is solved in parts that step on their own (<see cref="AnalogSimulator.Observe"/>).
+        /// </summary>
+        public event Action<double>? Substepped;
+
+        /// <summary>
         /// [ornek-serit] After each whole step of the bodies and before the next one begins, with the simulated time it ends at and its
         /// length: forces, contacts and poses of one moment, and nothing running beside the caller. The bodies change at no other time, so
         /// whoever follows them (a virtual IMU, a recording's means, a ROS link) follows them here, whether they run beside the circuit or
@@ -685,7 +700,16 @@ namespace RobotTwin.CoreSim.Automation
             _supplies.Clear();
             StepCalls = 0;
             TotalSim = TotalWall = LastStepSim = LastStepWall = 0;
-            Build();
+            try
+            {
+                Build();
+            }
+            catch
+            {
+                Teardown();   // boards already started (an ESP32's sketch in its own process) do not go on without a run
+                throw;
+            }
+
             Sensors.Rebuild();
             Instruments?.Follow(this);   // [alet-api]
         }
@@ -737,6 +761,9 @@ namespace RobotTwin.CoreSim.Automation
         private protected Design.CompileOptions PartValues(Design.Schematic of, double ambientC) =>
             new Design.CompileOptions { AmbientC = ambientC, Tolerances = Options.Tolerances ?? of.Tolerances, ToleranceRun = Options.ToleranceRun };
 
+        /// <summary>[devre-kosucu] The host's instruments join the circuit (<see cref="RunnerOptions.Instruments"/>).</summary>
+        private protected void ConnectInstruments(Design.CompiledCircuit compiled) => Options.Instruments?.Invoke(compiled);
+
         /// <summary>[gercek-deger] Says that the parts are not at their label values, and which seed drew them.</summary>
         private protected void TellDrawn(Design.Schematic of, Design.CompiledCircuit compiled)
         {
@@ -775,6 +802,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!split)
                 sim.SubstepAccepted = t =>
                 {
+                    Substepped?.Invoke(t);
                     for (int i = 0; i < Esp.Count; i++) Esp[i].OnSubstep(t);
                 };
             return sim;
@@ -1662,7 +1690,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>Ambient temperature for sensor models (°C).</summary>
-        protected virtual double AmbientC => 25;
+        protected virtual double AmbientC => Options.AmbientC;
 
         /// <summary>Height above sea level of the part with this designator (m), for barometers.</summary>
         protected virtual double AltitudeOf(string fullRef) => 0;
@@ -1765,7 +1793,7 @@ namespace RobotTwin.CoreSim.Automation
                         continue;
                     }
 
-                    string? source = useProject ? embedded?.Source : null;
+                    string? source = useProject ? embedded?.Bundle() : null;   // every file of the sketch, as in a world
                     if (string.IsNullOrWhiteSpace(source) && !string.IsNullOrEmpty(fw))
                     {
                         var path = Options.ResolveFirmware(fw);

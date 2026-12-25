@@ -22,7 +22,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 
 | Alan | Kapanış |
 |---|---|
-| Koşunun kurulması | 23 Aralık: Dünya sayfasının koşusu artık başsız koşucunun kendisi, uygulamanın penceresinde; hiçbir şey iki kez kurulmuyor. 49 hazır dünyanın hepsi iki yoldan 5 s boyunca son bitine kadar aynı, kartların yazdıkları da. `--run-parity` karşılaştırır, tam denetim onu koşar. |
+| Koşunun kurulması | 23 Aralık: Dünya sayfasının koşusu artık başsız koşucunun kendisi, uygulamanın penceresinde; hiçbir şey iki kez kurulmuyor. 49 hazır dünyanın hepsi iki yoldan 5 s boyunca son bitine kadar aynı, kartların yazdıkları da. 25 Aralık: Devre ve Montaj sayfalarının koşusu da başsız koşucunun kendisi; 15 hazır devre ve üç araç iki yoldan 2 s boyunca son bitine kadar aynı. `--run-parity` karşılaştırır, tam denetim onu koşar. |
 | ESP32'nin kamerası | 22 Aralık: `esp_camera.h` ile kamera okuyan çizim başsız koşumda da karelerini alıyor (ham biçimler ve JPEG); her kare vakti gelince, uygulamadaki poz, gürültü, bulanıklık ve mercekle (`Esp32HeadlessCameraTests`). |
 | Yerdeki bantlar | 22 Aralık: dünyanın çizgi algılayıcılarının izlediği bantlar başsız resimlerde ve API'nin çizgi algılayıcısında da var. |
 | Parça gövdeleri | 22 Aralık: kitaplık parçası, pişirilmiş geometri olmadan da uygulamadaki modelinin boyutunda, yerinde ve ağırlığında; HC-SR04 aynı yöne bakar (`HeadlessBodyTests`). Bacakları ve küçük çıkıntıları dışarıda kalır. 23 Aralık: kanadın iki paneli, tasarımın kartı parçalarıyla (`WingBodyTests`, `BoardWeightTests`), bobinin deliği ve potansiyometrenin düğmesi (`KnobShaftTests`) de öyle. |

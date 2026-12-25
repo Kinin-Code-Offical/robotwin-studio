@@ -1089,7 +1089,7 @@ namespace RobotWin.Studio.Pages
 
                 var sim = W.Simulation;
                 sim.Stop();
-                if (sim.Start())
+                if (await sim.StartBuilt())
                 {
                     _serialShown = 0;
                     SerialView.Clear();

@@ -67,12 +67,13 @@ namespace RobotTwin.CoreSim.Automation
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
-                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + ex.Message, "circuit_error");
+                throw new ApiException(ApiException.InvalidParams, "The circuit does not compile: " + Told.Of(ex).English, "circuit_error") { Turkish = "Devre kurulamadı: " + Told.Of(ex).Turkish };
             }
 
             SeedCircuit(Compiled);
             TellDrawn(Schematic, Compiled);
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
+            ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
             AttachBoards(active.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator);
@@ -195,7 +196,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public override Vec3 Gravity => Mechanics?.World.Gravity ?? new Vec3(0, 0, -9.81);
 
-        /// <summary>[arac-hava] A custom arena's own air temperature; the ready arenas are at 25 °C.</summary>
+        /// <summary>[arac-hava] A custom arena's own air temperature; the ready arenas are as warm as the room (<see cref="RunnerOptions.AmbientC"/>).</summary>
         protected override double AmbientC => Schematic.Assembly is { Arena: "custom", World: { } world } ? world.AmbientC : base.AmbientC;
 
         /// <summary>[arac-hava] Its parts ride on it: a barometer climbs with the aircraft.</summary>

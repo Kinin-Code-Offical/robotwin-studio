@@ -139,28 +139,16 @@ namespace RobotWin.Studio.World
         /// <summary>[per-surec] The page's run: the app's settings and builds, its network open, its cameras drawn by the scene.</summary>
         private RunnerOptions OptionsOf(WorldDocument world, Action<string> stage)
         {
-            var settings = AppSettings.Current;
-            return new RunnerOptions
-            {
-                Library = _library,
-                MaxStep = settings.MaxStep,
-                RelTol = settings.RelTol,
-                EnableDamage = settings.EnableDamage,
-                Fast = _fast,
-                SideBySide = _sideBySide,
-                RopesBeside = _ropesBeside,
-                Network = true,
-                IsolateScripts = CodeTrust.IsolateScripts(Workspace.Current.FilePath),   // [e-ayri-surec]
-                DrawsBreaksAhead = true,   // [kirik-yuzey] a broken surface is put on when it is ready: neither the run nor the window waits
-                DrawsCameras = Windowless,
-                FirmwareFile = SimulationSession.ResolveFirmwarePath,   // [lang] the built-in examples in the language shown
-                Esp32Builder = source => FastBuild(source, false),
-                Rp2040Builder = source => FastBuild(source, true),
-                AvrBuilder = Automation.StudioApiHost.BuildAvr,
-                Esp32HardwareBuilder = ChipBuild,
-                Esp32HardwareMissing = ChipBuildMissing,
-                Stage = stage
-            };
+            var o = Simulation.RunBuilds.Options(_library, entry => AddLog(entry), () => Time);
+            o.Fast = _fast;
+            o.SideBySide = _sideBySide;
+            o.RopesBeside = _ropesBeside;
+            o.Network = true;
+            o.IsolateScripts = CodeTrust.IsolateScripts(Workspace.Current.FilePath);   // [e-ayri-surec]
+            o.DrawsBreaksAhead = true;   // [kirik-yuzey] a broken surface is put on when it is ready: neither the run nor the window waits
+            o.DrawsCameras = Windowless;
+            o.Stage = stage;
+            return o;
         }
 
         public void Pause()

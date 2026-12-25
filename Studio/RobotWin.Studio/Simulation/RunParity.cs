@@ -20,26 +20,25 @@ namespace RobotWin.Studio.Simulation
     /// between them: whoever is free takes the next one. Then what stops the page's run (<see cref="RunStops"/>). Exit code 1 when a world differs
     /// or a stop does not hold.
     /// </summary>
-    internal static class RunParity
+    internal static partial class RunParity
     {
         public static int Run(string reportPath, IReadOnlyCollection<string>? only, double seconds, string? share = null)
         {
             var report = new StringBuilder();
             int differ = 0, ran = 0;
-            foreach (var t in Examples.WorldTemplates.All)
+            void Compare(string id, Func<(SortedDictionary<string, long> Page, List<string> Said, SortedDictionary<string, long> Runner, List<string> Told)> both)
             {
-                if (only != null && !only.Contains(t.Id)) continue;
-                if (!Take(share, t.Id)) continue;
+                if (only != null && !only.Contains(id)) return;
+                if (!Take(share, id)) return;
                 ran++;
                 var clock = Stopwatch.StartNew();
                 string line;
                 try
                 {
-                    var page = Page(t.Build(), seconds, out var said, out double? started);
-                    var runner = Runner(t.Build(), seconds, started, out var told);
+                    var (page, said, runner, told) = both();
                     var found = Differences(page, runner);
                     if (found.Count > 0) differ++;
-                    line = $"{t.Id,-18} {(found.Count == 0 ? "AYNI" : "FARKLI")}  {page.Count} değer · {clock.Elapsed.TotalSeconds:0.0} s";
+                    line = $"{id,-20} {(found.Count == 0 ? "AYNI" : "FARKLI")}  {page.Count} değer · {clock.Elapsed.TotalSeconds:0.0} s";
                     foreach (var f in found.Take(8)) line += "\n    " + f;
                     foreach (var s in said.Except(told).Take(12)) line += "\n    yalnız sayfa: " + s;
                     foreach (var s in told.Except(said).Take(12)) line += "\n    yalnız koşucu: " + s;
@@ -47,12 +46,26 @@ namespace RobotWin.Studio.Simulation
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is IOException || ex is ApiException || ex is NotSupportedException)
                 {
                     differ++;
-                    line = $"{t.Id,-18} HATA  {ex.GetType().Name}: {ex.Message}";
+                    line = $"{id,-20} HATA  {ex.GetType().Name}: {ex.Message}";
                 }
 
                 report.AppendLine(line);
                 File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
             }
+
+            foreach (var t in Examples.WorldTemplates.All)
+                Compare(t.Id, () =>
+                {
+                    var page = Page(t.Build(), seconds, out var said, out double? started);
+                    return (page, said, Runner(t.Build(), seconds, started, out var told), told);
+                });
+            foreach (var p in Examples.ExampleProjects.All)   // [devre-kosucu]
+                Compare("proje-" + p.Id, () =>
+                {
+                    double length = Math.Min(seconds, ProjectSeconds);
+                    var page = ProjectPage(p.Build(), length, out var said);
+                    return (page, said, ProjectRunner(p.Build(), length, out var told), told);
+                });
 
             bool stops = true;
             if ((only == null || only.Contains(RunStops.Id)) && Take(share, RunStops.Id))
@@ -62,7 +75,7 @@ namespace RobotWin.Studio.Simulation
                 foreach (var l in lines) report.AppendLine(l);
             }
 
-            report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} dünya, {1} farklı ({2} s)", ran, differ, seconds));
+            report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} dünya ve proje, {1} farklı ({2} s)", ran, differ, seconds));
             File.WriteAllText(reportPath, report.ToString(), new UTF8Encoding(false));
             return differ == 0 && stops ? 0 : 1;
         }

@@ -211,7 +211,7 @@ namespace RobotWin.Studio.Firmware
             string libs = RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.LibraryStamp(source, LibraryRoots);
             // The HAL's own stamp too: the DLL links the HAL in, so a changed HAL rebuilds the sketch.
             return Path.Combine(BuildRoot, "esp32", "abi" + RobotTwin.CoreSim.Firmware.Esp32.Esp32CoSimulation.AbiVersion + "-" + FirmwareHash(source)
-                + "-h" + RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.ShimStamp + (libs.Length > 0 ? "-l" + libs : string.Empty));
+                + "-h" + RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.ShimStamp + RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.BoardStamp(source) + (libs.Length > 0 ? "-l" + libs : string.Empty));
         }
 
         private static string FirmwareHash(string source) => RobotTwin.CoreSim.Formats.FirmwareSource.HashOf(source);
@@ -265,12 +265,12 @@ namespace RobotWin.Studio.Firmware
             string sketchDir = Path.Combine(dir, "sketch");
             if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
             Directory.CreateDirectory(sketchDir);
-            string sketch = WriteSketch(source, sketchDir);   // [code] every file of the sketch, in its folders
             var compiler = new RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler(null, Path.Combine(BuildRoot, "esp32", "shim"))
             {
                 VcVarsPath = vcvars,
                 Target = rp2040 ? "rp2040" : "esp32"
             };
+            string sketch = WriteSketch(compiler.ForBoard(source), sketchDir);   // [code] every file of the sketch, in its folders
             compiler.LibraryRoots.AddRange(LibraryRoots);
             var build = compiler.Compile(sketch, Path.Combine(dir, "out"));
             result.Log = build.Log;
