@@ -87,6 +87,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Current { get; private set; }
         public double Power { get; private set; }
 
+        /// <summary>[yanan-acilir] The chip whose die it lies in (a MOSFET's body diode); null for a diode of its own.</summary>
+        internal AnalogDevice? Die { get; set; }
+
+        /// <summary>[yanan-acilir] Burnt open, by itself or with the chip it lies in: the same wires feed both.</summary>
+        private bool Cut => Failure == FailureMode.Open || Die is { Failure: FailureMode.Open };
+
         /// <summary>Chooses the saturation current so the diode drops <paramref name="forwardVoltage"/> at <paramref name="forwardCurrent"/>.</summary>
         public void SetForwardPoint(double forwardVoltage, double forwardCurrent)
         {
@@ -169,7 +175,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (SeriesResistance > 0.0) ctx.AddConductance(Anode, _junction, 1.0 / SeriesResistance);
 
-            if (Failure == FailureMode.Open)
+            if (Cut)
             {
                 ctx.AddConductance(_junction, Cathode, ctx.Gmin);
                 return;
@@ -211,7 +217,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
         {
-            if (Failure != FailureMode.None) return true;   // a resistance, the same wherever it is
+            if (Failure != FailureMode.None || Cut) return true;   // a resistance, the same wherever it is
             double vd = ctx.V(_junction, Cathode), off = vd - _vIter;
             if (off == 0) return true;
             Evaluate(vd, ctx.Gmin, out double id, out _);
@@ -237,7 +243,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vAccepted = vj;
             Voltage = ctx.V(Anode, Cathode);
 
-            if (Failure == FailureMode.Open)
+            if (Cut)
             {
                 Current = 0.0;
             }
@@ -768,7 +774,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 SaturationCurrent = 1e-11,
                 Ideality = 1.2,
-                SeriesResistance = 0.02
+                SeriesResistance = 0.02,
+                Die = this
             };
         }
 

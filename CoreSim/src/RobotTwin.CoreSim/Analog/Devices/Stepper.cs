@@ -579,7 +579,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         private void StampCommonMode(StampContext ctx, int a, int b)
         {
-            const double g = CommonMode;
+            double g = CommonMode;
             void G(int row, int col, double v)
             {
                 if (row > 0 && col > 0) ctx.AddMatrix(row - 1, col - 1, v);
@@ -602,7 +602,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        private const double CommonMode = 0.1;   // S, each output of a pair to the middle of the supply
+        private double CommonMode => Failure == FailureMode.Open ? 1e-6 : 0.1;   // S, each output of a pair to the middle of the supply; nothing to speak of once burnt
 
         /// <summary>[sifira-inis] The next instant a winding's current, let go by the bridge, reaches zero.</summary>
         public override double NextBreakpoint(double time)
@@ -736,7 +736,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // Thermal shutdown, back on 15 °C cooler.
             if (!_hot && Thermal.TemperatureC > ShutdownC) _hot = true;
             else if (_hot && Thermal.TemperatureC < ShutdownC - 15) _hot = false;
+            // [yanan-acilir] its shutdown opens the bridges, not what comes in by an output tied to a supply or by a supply turned round
+            if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= BurntC)
+                Fail(FailureMode.Open, EventCodes.DriverOverheated, $"step sürücüsü {Thermal.TemperatureC:F0} °C'de yandı",
+                    Invariant($"the stepper driver burnt out at {Thermal.TemperatureC:F0} °C"), ctx);
         }
+
+        /// <summary>[yanan-acilir] Where the chip burns out (°C), well past its shutdown.</summary>
+        public double BurntC { get; set; } = 250;
 
         protected internal override double HeatNow => _loss;
 

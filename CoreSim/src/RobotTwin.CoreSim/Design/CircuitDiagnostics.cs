@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Design
                     break;
                 case Buzzer _:
                     break;
-                case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor):
+                case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
                     yield return S("P", "Güç", "W", r.Power, r.PowerRating);
                     break;
                 case Capacitor c:
@@ -439,6 +439,8 @@ namespace RobotTwin.CoreSim.Design
             {
                 case Lamp _:
                     return reason + "Flaman anma geriliminin çok üstünde çalıştırıldı.";
+                case GroundCopper _:   // [yanan-acilir]
+                    return reason + "Modülün iki toprak bacağı kartında birbirine bağlıdır. Biri beslemenin artısına, öteki eksisine değince akım bu bakırdan geçer.";
                 case Resistor r:
                 {
                     double p = Math.Abs(r.Power);
@@ -495,6 +497,8 @@ namespace RobotTwin.CoreSim.Design
             {
                 case Lamp _:
                     return "Lambayı anma gerilimiyle besleyin.";
+                case GroundCopper _:   // [yanan-acilir]
+                    return "Modülün bütün toprak bacaklarını aynı toprağa bağlayın. Sonra parçayı onarın.";
                 case Resistor r:
                 {
                     double peak = stress?.PeaksOf(device.Id).Where(p => p.Stress.Key == "P").Select(p => p.Stress.Value).DefaultIfEmpty(Math.Abs(r.Power)).Max() ?? Math.Abs(r.Power);

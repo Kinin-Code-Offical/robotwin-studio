@@ -124,6 +124,9 @@ namespace RobotTwin.CoreSim
         public const string SupplyOvp = "supply_ovp";
         public const string ConverterThermalShutdown = "converter_thermal_shutdown";
         public const string ConverterOvervoltage = "converter_overvoltage";
+        public const string ConverterBurnt = "converter_burnt";
+        public const string ShortedPartOpened = "shorted_part_opened";
+        public const string GroundCopperMelted = "ground_copper_melted";
         public const string StepperWindingBurnt = "stepper_winding_burnt";
         public const string EmatchFired = "ematch_fired";
         public const string MeterFuseBlown = "meter_fuse_blown";
@@ -353,6 +356,9 @@ namespace RobotTwin.CoreSim
             [SupplyOvp] = "A bench supply's over-voltage protection turned its output off.",
             [ConverterThermalShutdown] = "A switching regulator shut down on its own temperature.",
             [ConverterOvervoltage] = "A switching regulator's input passed its rating and its switch failed short.",
+            [GroundCopperMelted] = "The copper between two ground pins of a module's board melted: too much current went in at one and out at the other.",
+            [ShortedPartOpened] = "A part that had failed short went on carrying until its own wires melted, and is open now.",
+            [ConverterBurnt] = "A switching regulator burnt out: too much current went on through its inductor and diode.",
             [StepperWindingBurnt] = "A stepper motor's winding burnt open.",
             [EmatchFired] = "An electric match fired and its bridge wire opened.",
             [MeterFuseBlown] = "A multimeter's current-input fuse blew.",

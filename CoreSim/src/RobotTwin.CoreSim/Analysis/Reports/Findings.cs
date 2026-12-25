@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             [EventCodes.FuseBlown] = "overcurrent", [EventCodes.MeterFuseBlown] = "overcurrent",
             [EventCodes.DriverOverheated] = "overheat", [EventCodes.DriverThermalShutdown] = "overheat", [EventCodes.DiodeOverheated] = "overheat", [EventCodes.TransistorOverheated] = "overheat",
             [EventCodes.MosfetOverheated] = "overheat", [EventCodes.BatteryOverheated] = "overheat", [EventCodes.BatteryRunaway] = "overheat",
-            [EventCodes.RegulatorThermalShutdown] = "overheat", [EventCodes.ConverterThermalShutdown] = "overheat", [EventCodes.MotorWindingBurnt] = "overheat",
+            [EventCodes.RegulatorThermalShutdown] = "overheat", [EventCodes.ConverterThermalShutdown] = "overheat", [EventCodes.ConverterBurnt] = "overheat", [EventCodes.ShortedPartOpened] = "overheat", [EventCodes.GroundCopperMelted] = "overheat", [EventCodes.MotorWindingBurnt] = "overheat",
             [EventCodes.StepperWindingBurnt] = "overheat", [EventCodes.ResistorBurnt] = "overheat", [EventCodes.MaterialSoftening] = "overheat",
             [EventCodes.MaterialMelting] = "overheat", [EventCodes.JointMelted] = "overheat", [EventCodes.InsulationSmoking] = "overheat",
             [EventCodes.InsulationBurnt] = "overheat",

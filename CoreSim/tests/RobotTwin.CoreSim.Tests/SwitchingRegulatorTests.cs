@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using RobotTwin.CoreSim;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using Xunit;
@@ -188,6 +189,60 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"3,7 → {vout:0.000} V, {b.Reg.OutputCurrent:0.000} A çıkış, {b.Reg.InputCurrent:0.000} A giriş, verim %{b.Reg.Efficiency * 100:0.0}");
             Assert.InRange(vout, 4.97, 5.03);
             Assert.InRange(b.Reg.InputCurrent, 0.5 * 5 / 3.7 / 0.95, 0.5 * 5 / 3.7 / 0.75);
+        }
+
+        private static readonly Action<SwitchingRegulator> Mt3608 = r =>
+        {
+            r.CurrentLimit = 4;
+            r.SwitchResistance = 0.08;
+            r.MaxDuty = 0.9;
+            r.Frequency = 1.2e6;
+            r.Inductance = 22e-6;
+            r.MinInput = 2.0;
+            r.QuiescentCurrent = 0.3e-3;
+        };
+
+        /// <summary>
+        /// [boost-yanar] A boost's input goes to its output through the inductor and the diode, and its chip has no switch in that way: with
+        /// the output shorted the supply's current runs on after the chip has shut down, until the module burns. A buck's switch is in it.
+        /// </summary>
+        [Fact]
+        public void ABoostWithItsOutputShortedBurnsAndABuckHoldsItsLimit()
+        {
+            var b = Build(ConverterTopology.Boost, 3.7, 5, 10, Mt3608);
+            Run(b, 0.02);
+            Assert.False(b.Reg.IsFailed);
+            b.Load.Resistance = 0.01;
+            Run(b, 0.02);
+            double i = b.Reg.OutputCurrent, heat = b.Reg.Dissipation, cold = b.Reg.Thermal.TemperatureC;
+            // what the way holds back: the supply's lead, the winding, the short itself and the diode's drop
+            Assert.InRange(i, (3.7 - 0.45) / (0.05 + 0.03 + 0.01) * 0.9, (3.7 - 0.45) / (0.05 + 0.03 + 0.01) * 1.1);
+            double start = b.Sim.Time, hot = b.Reg.BurntC;
+            while (!b.Reg.IsFailed && b.Sim.Time < start + 20) Run(b, 0.02);
+            double took = b.Sim.Time - start, alone = (hot - cold) * b.Reg.Thermal.ThermalCapacitance / heat;
+            _out.WriteLine($"{i:0.0} A, {heat:0.0} W: {b.Reg.Thermal.TemperatureC:0} °C, {took:0.00} s (heat alone {alone:0.00} s)");
+            Assert.Equal(FailureMode.Open, b.Reg.Failure);
+            Assert.Contains(b.Sim.Events, e => e.DeviceId == "U1" && e.Code == EventCodes.ConverterBurnt);
+            Assert.InRange(took, alone * 0.95, alone * 1.3);   // (some of it goes to the air meanwhile)
+            Run(b, 0.01);
+            Assert.InRange(Math.Abs(b.Reg.OutputCurrent), 0, 1e-6);
+
+            var buck = Build(ConverterTopology.Buck, 12, 5, 10, Lm2596);
+            Run(buck, 0.02);
+            buck.Load.Resistance = 0.01;
+            Run(buck, 5);
+            Assert.False(buck.Reg.IsFailed);
+            Assert.InRange(buck.Reg.OutputCurrent, 0, 3.6);
+        }
+
+        [Fact]
+        public void ABoostAtItsRatedLoadDoesNotBurn()
+        {
+            var b = Build(ConverterTopology.Boost, 3.7, 5, 5, Mt3608);
+            Run(b, 5);
+            _out.WriteLine($"{b.Reg.OutputCurrent:0.00} A, {b.Reg.Thermal.TemperatureC:0} °C");
+            Assert.False(b.Reg.IsFailed);
+            Assert.InRange(b.Sim.NodeVoltage(b.Out), 4.97, 5.03);
         }
 
         [Fact]

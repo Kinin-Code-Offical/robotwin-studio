@@ -123,6 +123,8 @@ Durum çubuğunda simülasyon zamanı görünür. Bilgisayar gerçek zamana yeti
 
 Gerçek hayatta yanacak bir devre burada da yanar: dirençsiz LED, aşırı akım çeken bir motor, ters takılmış bir elektrolitik kondansatör… Yanan parça işaretlenir ve **Olaylar** sekmesine yazılır.
 
+Çoğu yarı iletken yanınca önce kısa devre olur. Besleme akımı vermeyi sürdürürse içindeki teller 660 °C'de erir ve parça açık devre olur; patlayan kondansatör de içi kuruyunca açılır.
+
 - **Arıza tespiti** sekmesinde **Neden?** düğmesi parçanın neden yandığını açıklar.
 - Simülasyon sürerken arıza tespitindeki bir soruna tıklamak parçanın **akım yolunu** gösterir: onunla seri parçalar (akımı onunkinin onda biri ile on katı arasında olanlar) ve besleme işaretlenir, aralarındaki teller turuncu parlar; yol beslemeden geçip toprağa kapanır. Yan dallar ve boştaki parçalar yolda görünmez.
 - Devreyi düzelttikten sonra **Hasarlı parçaları onar** ile parçaları yenileyin.

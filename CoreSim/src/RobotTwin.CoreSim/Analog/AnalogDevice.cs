@@ -135,6 +135,31 @@ namespace RobotTwin.CoreSim.Analog
             ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure, code, reason, english));
         }
 
+        /// <summary>[yanan-acilir] Where the bond wires inside a chip melt (°C): aluminium's melting point.</summary>
+        internal const double BondWiresMeltC = 660;
+
+        /// <summary>
+        /// [yanan-acilir] A chip that burnt out as a short goes on carrying whatever its supply gives, until the wires from its leads to
+        /// the die melt: then it is open. (Left short, a small MOSFET across 48 V drew 2 kW for ever, millions of degrees hot.)
+        /// </summary>
+        internal void OpenIfMelted(AcceptContext ctx)
+        {
+            if (Failure != FailureMode.Short || !ctx.EnableDamage || ctx.IsDc || !(ThermalState.Of(this) is { } heat) || heat.TemperatureC < BondWiresMeltC) return;
+            if (!heat.Driven) heat.Set(BondWiresMeltC);   // it got no hotter: the rest of the step's heat melted them
+            OpenShort(ctx);
+        }
+
+        /// <summary>[yanan-acilir] What burnt out as a short has burnt through and is open; why it failed first stays its reason.</summary>
+        protected void OpenShort(AcceptContext ctx)
+        {
+            const string tr = "kısa devre olan parçanın iletkenleri eridi: artık açık devre", en = "the shorted part's wires melted: it is open now";
+            Failure = FailureMode.Open;
+            FailureReason += "; " + tr;
+            FailureReasonEnglish += "; " + en;
+            ctx.RequestDiscontinuity();
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Failure, EventCodes.ShortedPartOpened, tr, en));
+        }
+
         /// <summary>Called once before simulation; allocate internal nodes or child devices here.</summary>
         public virtual void Setup(AnalogCircuit circuit) { }
 

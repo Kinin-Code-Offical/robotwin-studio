@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Design
                 Build = c =>
                 {
                     int gnd = c.Pin("IN-");
-                    c.Add(new Resistor(c.Sub("GNDTIE"), gnd, c.Pin("OUT-"), 0.002));
+                    c.Add(new GroundCopper(c.Sub("GNDTIE"), gnd, c.Pin("OUT-"), 0.002));
                     int vin = c.Pin("IN+"), vout = c.Pin("OUT+");
                     var reg = new SwitchingRegulator(c.RefDes, topology, vin, gnd, vout)
                     {

@@ -93,6 +93,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double ShutdownC { get; set; } = 150;
         public ThermalState Thermal { get; } = new ThermalState(40, 0.5);
 
+        /// <summary>
+        /// [boost-yanar] Where it burns out (°C): the solder has melted and the diode gives in. The chip's own shutdown keeps a buck far
+        /// from it; a boost's shorted output goes on drawing through its inductor and diode, which the chip cannot open.
+        /// </summary>
+        public double BurntC { get; set; } = 250;
+
         /// <summary>The current loop's gain (V/A): it follows its reference within L/G.</summary>
         private double Gi => Inductance / 10e-6;
 
@@ -480,6 +486,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _hot = false;
                 ctx.RequestDiscontinuity();
             }
+
+            if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= BurntC)
+                Fail(FailureMode.Open, EventCodes.ConverterBurnt, $"{Thermal.TemperatureC:F0} °C'de yandı ({_i:F1} A bobininden ve diyotundan geçiyordu)",
+                    Invariant($"burnt out at {Thermal.TemperatureC:F0} °C ({_i:F1} A went through its inductor and diode)"), ctx);
 
             if (ctx.EnableDamage && !IsFailed && MaxInput > 0 && _vin > MaxInput * 1.15)
                 Fail(FailureMode.Short, EventCodes.ConverterOvervoltage, $"giriş aşırı gerilimi {_vin:F1} V (en çok {MaxInput:G3} V): anahtar kısa devre oldu",

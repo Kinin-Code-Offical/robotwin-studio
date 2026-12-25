@@ -689,6 +689,7 @@ namespace RobotTwin.CoreSim.Analog
                     _recording.Device = i;
                     accept.Moved = devices[i].Moved;
                     devices[i].Accept(accept);
+                    if (devices[i].Failure == FailureMode.Short) devices[i].OpenIfMelted(accept);
                 }
 
                 _recording.Device = -1;
@@ -699,6 +700,7 @@ namespace RobotTwin.CoreSim.Analog
             {
                 accept.Moved = device.Moved;
                 device.Accept(accept);
+                if (device.Failure == FailureMode.Short) device.OpenIfMelted(accept);
             }
         }
 

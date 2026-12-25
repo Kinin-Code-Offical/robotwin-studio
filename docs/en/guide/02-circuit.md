@@ -123,6 +123,8 @@ The status bar shows simulation time. If the PC cannot keep up with real time it
 
 A circuit that would burn in real life burns here too: an LED without a resistor, a motor drawing too much current, an electrolytic capacitor fitted backwards… A burned part is marked and written to the **Events** tab.
 
+Most semiconductors first burn out as a short. If the supply keeps giving current, the wires inside melt at 660 °C and the part is open; a burst capacitor opens too, once it has boiled dry.
+
 - In the **Fault finding** tab, **Why?** explains why the part burned.
 - While the simulation runs, a click on a problem in fault finding shows the part's **current path**: the parts in series with it (their current between a tenth and ten times its own) and the supply are marked and the wires between them glow amber; the path closes through the supply to ground. Side branches and idle parts are left out.
 - After fixing the circuit, renew the parts with **Repair damaged parts**.

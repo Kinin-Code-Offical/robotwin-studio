@@ -111,12 +111,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Power = power;
             if (Thermal == null || ctx.IsDc) return;
             Thermal.Advance(Power, ctx.Dt, ctx.AmbientTempC);
-            if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= MaxTempC)
-            {
-                Fail(FailureMode.Open, EventCodes.ResistorBurnt, $"{Thermal.TemperatureC:F0} °C'de yandı ({PowerRating:G3} W'lık parçada {Power:F2} W)",
-                    Invariant($"burnt out at {Thermal.TemperatureC:F0} °C ({Power:F2} W in a {PowerRating:G3} W part)"), ctx);
-            }
+            if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= MaxTempC) Burn(ctx);
         }
+
+        /// <summary>It has reached the temperature it burns at.</summary>
+        protected virtual void Burn(AcceptContext ctx) =>
+            Fail(FailureMode.Open, EventCodes.ResistorBurnt, $"{Thermal!.TemperatureC:F0} °C'de yandı ({PowerRating:G3} W'lık parçada {Power:F2} W)",
+                Invariant($"burnt out at {Thermal.TemperatureC:F0} °C ({Power:F2} W in a {PowerRating:G3} W part)"), ctx);
 
         protected internal override double HeatNow => Power;
 
@@ -196,6 +197,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Voltage { get; private set; }
         public double Current { get; private set; }
 
+        /// <summary>[yanan-acilir] What a burst one has turned into heat since (J).</summary>
+        private double _burnt;
+
+        /// <summary>
+        /// [yanan-acilir] What it takes to boil a burst one dry and melt its foils' tabs (J): about 1 kJ for each cm³, and a capacitor
+        /// holds about 0.1 J in each cm³ at its rating (1000 µF at 16 V in 1.3 cm³, 100 nF at 50 V in 1 mm³).
+        /// </summary>
+        private double BurnsThrough
+        {
+            get
+            {
+                double rating = VoltageRating > 0.0 ? VoltageRating : 16.0;
+                return 1e4 * Math.Max(1e-6, 0.5 * Capacitance * rating * rating);
+            }
+        }
+
         /// <summary>Energy stored in the dielectric, joules.</summary>
         public double Energy => 0.5 * EffectiveCapacitance * _vPrev * _vPrev;
 
@@ -210,8 +227,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _vPrev = InitialVoltage;
             _iPrev = 0.0;
+            _burnt = 0.0;
             Voltage = InitialVoltage;
             Current = 0.0;
+        }
+
+        public override void Repair()
+        {
+            base.Repair();
+            _burnt = 0.0;
         }
 
         public override void BeginStep(StepInfo step)
@@ -267,6 +291,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 Current = Failure == FailureMode.Short ? v / 0.05 : 0.0;
                 _vPrev = v;
                 _iPrev = 0.0;
+                if (Failure == FailureMode.Short && !ctx.IsDc && ctx.EnableDamage && (_burnt += HeatNow * ctx.Dt) >= BurnsThrough) OpenShort(ctx);
                 return;
             }
 

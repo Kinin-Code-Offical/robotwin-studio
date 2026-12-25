@@ -338,12 +338,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double soc = DeliverableCharge;
             // The last 0.2 % of the charge: the voltage falls off the knee to zero instead of dropping in one
             // step (a cliff the solver cannot follow); a lithium pack's protection board cuts on the way down.
-            _ocv = soc <= 0.0 ? 0.0 : Cells * CellVoltage(Chemistry, soc) * Math.Min(1.0, soc / EmptyKnee);
+            // [yanan-acilir] one that burnt out holds nothing and takes no charge either: a higher supply across it charged
+            // it on at hundreds of amperes, at 3000 °C
+            bool dead = soc <= 0.0 || Failure == FailureMode.Open;
+            _ocv = dead ? 0.0 : Cells * CellVoltage(Chemistry, soc) * Math.Min(1.0, soc / EmptyKnee);
 
             // Resistance climbs steeply over the last part of the discharge.
             double depletion = 1.0 - soc;
             SeriesResistance = _baseResistance * Ageing.ResistanceGrowth * ResistanceFactor(Chemistry, tempC) * (1.0 + 3.0 * depletion * depletion * depletion * depletion) +
-                               (soc <= 0.0 ? 1e6 : 0.0);   // [pil-yaslanma] grown with its age
+                               (dead ? 1e6 : 0.0);   // [pil-yaslanma] grown with its age
         }
 
         /// <summary>Charge fraction below which the open-circuit voltage falls linearly to zero.</summary>
@@ -435,7 +438,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             double deltaAh = Current * ctx.Dt / 3600.0;
-            if (deltaAh < 0.0 && !Rechargeable) deltaAh = 0.0;
+            if (deltaAh < 0.0 && (!Rechargeable || Failure == FailureMode.Open)) deltaAh = 0.0;
             bool wasAlive = StateOfCharge > 0.0, couldDeliver = DeliverableCharge > 0.0;
             // [pil-yaslanma] the charge it holds is what its age has left of its rating
             double capacity = Math.Max(1e-9, EffectiveCapacityAh);

@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Design
                 Build = c =>
                 {
                     int gnd = c.Pin("GND");
-                    c.Add(new Resistor(c.Sub("GNDTIE"), gnd, c.Pin("GND2"), 0.001));
+                    c.Add(new GroundCopper(c.Sub("GNDTIE"), gnd, c.Pin("GND2"), 0.001));
                     int Pin(string name) => Array.IndexOf(left, name) >= 0 || Array.IndexOf(right, name) >= 0 ? c.Pin(name) : -1;
                     var d = new StepperDriver(c.RefDes, chip, Pin(right[0]), gnd, Pin(right[4]), Pin(right[5]), Pin(right[3]), Pin(right[2]),
                         chip == StepperChip.Drv8825 ? -1 : Pin(right[6]), Pin("STEP"), Pin("DIR"), Pin("EN"), Pin(left[1]), Pin(left[2]),
