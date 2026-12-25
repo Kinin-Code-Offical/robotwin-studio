@@ -149,6 +149,7 @@ namespace RobotTwin.CoreSim.Analog
             for (int i = 0; i < devices.Length; i++)
             {
                 p.StepReads.Dt = false;
+                if (devices[i].ConsumeStatesChanged()) Relearn(p);
                 devices[i].BeginStep(seen);
                 if (devices[i].PendingDiscontinuity) switched = true;   // [edges] a level it was told to take at this step's start
                 if (p.StepReads.Dt && !reads[i])
@@ -172,9 +173,18 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             var mna = stamp.Mna;
+            // [ilk-tur] who looks at the solution is noted here too: the step after a break may end at its first solve like any other
+            if (p.ReadsIterate == null || p.ReadsIterate.Length != devices.Length)
+            {
+                p.ReadsIterate = new byte[devices.Length];
+                p.Askable = null;
+            }
+
             for (int i = 0; i < devices.Length; i++)
             {
                 stamp.Moved = devices[i].Moved;
+                stamp.IterateRead = false;
+                stamp.Marking = !devices[i].TellsIfHeld;
                 stamp.DtRead = false;
                 if (listing)
                 {
@@ -183,6 +193,12 @@ namespace RobotTwin.CoreSim.Analog
                 }
 
                 devices[i].Stamp(stamp);
+                if (stamp.IterateRead && p.ReadsIterate[i] == 0)
+                {
+                    p.ReadsIterate[i] = 1;
+                    p.Askable = null;
+                }
+
                 if (stamp.DtRead && !reads[i])
                 {
                     reads[i] = true;
@@ -191,6 +207,7 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             mna.Log = null;
+            stamp.Marking = false;
             if (listing) p.Listed = true;
         }
 
@@ -214,7 +231,7 @@ namespace RobotTwin.CoreSim.Analog
 
                 if (!reads[i]) continue;
                 for (int k = 0; k < d.BranchCount; k++)
-                    if ((uint)(d.BranchBase + k) < (uint)_size) mark[d.BranchBase + k] = true;
+                    if ((uint)(d.BranchBase + k) < (uint)_size && d.Integrates(k)) mark[d.BranchBase + k] = true;
             }
 
             // every node is watched, each by its kind; of the branches, the ones something integrates

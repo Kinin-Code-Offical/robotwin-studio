@@ -439,6 +439,15 @@ namespace RobotTwin.CoreSim.Analog
 
                 bool trapezoidal = Options.Method == IntegrationMethod.Trapezoidal && !p.ForceBackwardEuler;
                 bool converged = SolveStep(p, p.Time + h, h, trapezoidal, out int iterations);
+                if (p.BrokenAtStart)
+                {
+                    // [adim-basi] a device found at the step's start that it is another from here on (a bridge back from full on to its regulating): the
+                    // step begins short, as after any break. Taken whole it was turned down three and four times, and the break was made
+                    // after it, in the middle of what followed.
+                    p.BrokenAtStart = false;
+                    p.Restart(Options);
+                    continue;
+                }
                 stats.NewtonIterations += iterations;
 
                 bool forced = false;
@@ -603,7 +612,9 @@ namespace RobotTwin.CoreSim.Analog
                     }
                     else if (p.StepsSinceDiscontinuity == 2 && Options.ErrorControl)
                     {
-                        p.HNext = Math.Max(Options.MinStep, Math.Min(p.Stride(Options), Foreseen(p, out bool dying)));
+                        // [kenar-tempo] nothing that is integrated is bent by it: on at the pace before the edge, in a step that is judged
+                        double foreseen = Foreseen(p, out bool dying), longest = double.IsPositiveInfinity(foreseen) ? Math.Min(Math.Max(p.Stride(Options), p.HCruise), Options.MaxStep) : p.Stride(Options);
+                        p.HNext = Math.Max(Options.MinStep, Math.Min(longest, foreseen));
                         p.ForceBackwardEuler = dying;
                     }
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
@@ -938,6 +949,15 @@ namespace RobotTwin.CoreSim.Analog
             }
 
             p.StepAtBreak = switched;
+            if (switched && Options.ErrorControl)
+            {
+                // what changed changed at this step's start: a step that starts short has made its break with it, and needs no second one after it
+                foreach (var device in p.Devices) device.ConsumeDiscontinuity();
+                p.BrokenAtStart = p.StepsSinceDiscontinuity > 0 || h > p.RestartStep(Options) * (1 + 1e-9);
+                iterations = 0;
+                if (p.BrokenAtStart) return false;
+            }
+
             var u = p.Unknowns;
             for (int i = 0; i < u.Length; i++) _xNew[u[i]] = _x[u[i]];
             ConfigureStamp(p, time, h, false, trapezoidal, Options.Gmin, 1.0);
@@ -1053,7 +1073,7 @@ namespace RobotTwin.CoreSim.Analog
 
                 bool converged = !stamp.LimitingApplied;
                 bool nonlinear = p.HasNonlinear || stamp.IsDc;   // a converter's operating point is, its steps over time are not
-                bool first = iterations == 1 && converged && nonlinear && !stamp.IsDc && !Plain && !p.Watching && _recording == null && LooksHeld(p, stamp, scratch);
+                bool first = iterations == 1 && converged && nonlinear && !stamp.IsDc && !Plain && _recording == null && LooksHeld(p, stamp, scratch);
                 if (converged && nonlinear)
                 {
                     double relTol = Math.Min(Options.RelTol, stamp.IsDc ? _dcRelTol : double.PositiveInfinity), voltageTol = Options.VoltageTol, currentTol = Options.CurrentTol;

@@ -98,11 +98,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// [stepper] In a world the rotor is a physics body: its angle and speed come from there (<see cref="Drive"/>), the
         /// torque this model computes goes to it, and the shaft's inertia, friction and load are the physics' own.
         /// </summary>
-        public bool MechanicallyDriven { get; set; }
+        public bool MechanicallyDriven
+        {
+            get => _driven;
+            set
+            {
+                if (_driven == value) return;
+                _driven = value;
+                StatesChanged();
+            }
+        }
+
+        private bool _driven;
 
         /// <summary>The physics rotor's angle (rad) and speed (rad/s) for the next stretch of circuit time.</summary>
         public void Drive(double angle, double speed)
         {
+            double s = Math.Sin(RotorTeeth * angle), c = Math.Cos(RotorTeeth * angle);
+            // [verilen-hiz] the windings' own voltages where the back-EMF is another from here on (the driver's stands): the trapezoidal rule
+            // took the next step's half from the old one, and the driver's outputs swung about it at every hand-over
+            double da = TorqueConstant * (s * speed - _sin * _w), db = TorqueConstant * (c * speed - _cos * _w);
+            _va += da;
+            _vb -= db;
+            if (Math.Abs(da) > 0.02 || Math.Abs(db) > 0.02) PendingDiscontinuity = true;   // the currents' slopes break there
+            _sin = s;
+            _cos = c;
             Angle = angle;
             _w = speed;
             _wDot = 0;
@@ -116,9 +136,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public void Drive(double angle, double speed, double ahead)
         {
             Drive(angle + speed * ahead, speed);
-            double e = RotorTeeth * Angle;
-            _sin = Math.Sin(e);
-            _cos = Math.Cos(e);
             Torque = TorqueConstant * (-_ia * _sin + _ib * _cos);
         }
 
@@ -126,6 +143,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double DetentAt(double angle) => -DetentTorque * Math.Sin(4 * RotorTeeth * angle);
 
         public override int BranchCount => 3;
+        public override bool IntegratesInBranches => true;   // [durum-hata] its windings' currents and its rotor's speed
+        public override bool Integrates(int branch) => branch < 2 || !MechanicallyDriven;   // [verilen-hiz] a speed given every half millisecond had thousands of steps a second taken again
 
         private double TotalInertia => Inertia + LoadInertia;
 
@@ -188,7 +207,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double k = TorqueConstant, r = HotResistance, n = RotorTeeth;
             // The Newton iterate: the angle, speed and currents the step is being solved at.
             double ws = MechanicallyDriven ? (ctx.IsDc ? 0.0 : _w) : ctx.IsDc ? 0.0 : ctx.Unknown(kw);
-            double ias = ctx.Unknown(ka), ibs = ctx.Unknown(kb);
             double e = n * EndAngle(ws), de = n * (MechanicallyDriven ? 0 : _beta);
             double s = Math.Sin(e), c = Math.Cos(e);
             ctx.AddBranchCurrent(A1, A2, ka);
@@ -231,6 +249,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
+            double ias = ctx.Unknown(ka), ibs = ctx.Unknown(kb);   // (not looked at where the bodies turn the shaft: one solve is exact there)
             // f = (J·α + b)·ω − K·(−sin·i_A + cos·i_B) + T_d·sin(4Nθ) = J·history − load − friction, each term at the step's
             // end angle and speed, linearised about the iterate
             double f = (TotalInertia * _alpha + ViscousFriction) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e);
@@ -346,7 +365,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private readonly int[] _mode = new int[2];   // 0 regulating, ±1 bridge full on
         private readonly int[] _decay = new int[2];   // switched off with current flowing: ∓1 while the body diodes return it to VMOT
         // [sifira-inis] when each winding's current, carried down by the diodes, reaches zero (∞: not on its way there)
-        private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity };
+        private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity }, _heldAt = { double.PositiveInfinity, double.PositiveInfinity };
         private bool _stepHigh, _hot;
         private bool _logicMade;   // a DRV8825's own 3.3 V, there while VMOT is
         private double _vmot, _edgeTime = double.NaN, _interval, _from;
@@ -418,6 +437,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Phase2Current => _i[1];
 
         public override int BranchCount => 2;
+        public override bool IntegratesInBranches => true;   // [surucu-integral] its phases' currents (their regulator's integral goes with them)
+
+        private readonly double[] _rose = new double[2], _roseIn = new double[2];   // [doyum-cikis] how fast a phase's current rose over the last step full on, and its length
+
+        // the regulator over the step under way: its gain with the integral's share, what it stands on, and how far short of its target the last step ended
+        private readonly double[] _gain = new double[2], _base = new double[2], _short = new double[2];
 
         private double MinimumVmot => Chip switch { StepperChip.Drv8825 => 8.2, StepperChip.Tmc2209 => 4.75, _ => 8.0 };
 
@@ -447,8 +472,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Array.Clear(_ff, 0, 2);
             Array.Clear(_mode, 0, 2);
             Array.Clear(_decay, 0, 2);
-            _zeroAt[0] = _zeroAt[1] = double.PositiveInfinity;
+            _zeroAt[0] = _zeroAt[1] = _heldAt[0] = _heldAt[1] = double.PositiveInfinity;
             Array.Clear(_target, 0, 2);
+            Array.Clear(_short, 0, 2);
             Position = 0;
             Steps = 0;
             _stepHigh = _hot = false;
@@ -489,6 +515,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     : Math.Abs(want) < 0.9 * avail ? 0 : _mode[p];
                 if (mode != _mode[p]) PendingDiscontinuity = true;
                 _mode[p] = mode;
+                // [surucu-integral] the regulator's integral over this step, in its equations: added after each step, it made the outputs a stair whose
+                // treads were the steps, and the step control answered each change of its own pace
+                _gain[p] = Gain;
+                _base[p] = _ff[p];
+                if (step.IsDc || mode != 0) continue;
+                double part = Gain * step.Dt / IntegralTime * (step.Trapezoidal ? 0.5 : 1);
+                _gain[p] += part;
+                if (step.Trapezoidal) _base[p] += part * _short[p];
             }
         }
 
@@ -530,11 +564,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (Enabled && _mode[p] == 0)
                 {
                     // V(xA) − V(xB) = G·(i* − i) + u_ff − R_on·i; the supply delivers that power.
-                    ctx.AddMatrix(k, k, Gain + OnResistance);
-                    ctx.AddRhs(k, Gain * _target[p] + _ff[p]);
+                    double gain = _gain[p];
+                    ctx.AddMatrix(k, k, gain + OnResistance);
+                    ctx.AddRhs(k, gain * _target[p] + _base[p]);
                     // [cf-enerji-defteri] what it gives the winding and what its switches lose: the ledger found the 12 V
                     // supply short by the switches' R_on·i² (0.55 W holding at 0.7 A), which came from nowhere
-                    if (_vmot > 1) ctx.AddCurrent(Vmot, Gnd, (_u[p] + OnResistance * _i[p]) * _i[p] / _vmot);
+                    if (_vmot > 1 && !ctx.IsDc)
+                    {
+                        // [surucu-cekisi] (G·(i* − i) + u_ff)·i over VMOT, about the current the step begins with: taken from the step before,
+                        // each change of the outputs reached the supply a step late, and stood there as a slope of thousands of volts a second
+                        double i0 = _i[p], push = gain * (_target[p] - i0) + _base[p], slope = (push - gain * i0) / _vmot;
+                        ctx.AddCurrent(Vmot, Gnd, push * i0 / _vmot - slope * i0);
+                        int vm = ctx.Row(Vmot), gn = ctx.Row(Gnd);
+                        if (vm >= 0) ctx.AddMatrix(vm, k, slope);
+                        if (gn >= 0) ctx.AddMatrix(gn, k, -slope);
+                    }
                 }
                 else
                 {
@@ -609,7 +653,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double next = double.PositiveInfinity;
             for (int p = 0; p < 2; p++)
+            {
                 if (_zeroAt[p] > time && _zeroAt[p] < next) next = _zeroAt[p];
+                if (_heldAt[p] > time && _heldAt[p] < next) next = _heldAt[p];
+            }
+
             return next;
         }
 
@@ -660,10 +708,26 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     if (rate * _i[p] < 0) _zeroAt[p] = ctx.Time + Math.Abs(_i[p] / rate);
                 }
 
+                // [doyum-cikis] ... and full on it goes up at a steady rate to where the regulator takes it back: the bridge held on to the end of the
+                // step went 0.1 A past a 1 A limit at every step of the motor
+                _heldAt[p] = double.PositiveInfinity;
+                if (Enabled && _mode[p] != 0 && !ctx.IsDc && ctx.Dt > 0 && Failure != FailureMode.Open)
+                {
+                    double rate = (_i[p] - was) / ctx.Dt, to = _target[p] + (_ff[p] - 0.899 * _mode[p] * Math.Max(0, _vmot - OnResistance * Math.Abs(_i[p]))) / Gain - _i[p];
+                    // (its rate falls as the winding's resistance takes over: from the last two steps, where no break lies between them)
+                    double bend = ctx.AfterBreak || _roseIn[p] <= 0 ? 0 : (rate - _rose[p]) / (0.5 * (ctx.Dt + _roseIn[p]));
+                    double end = rate + 0.5 * bend * ctx.Dt, root = end * end + 2 * bend * to;
+                    if (end * to > 0 && root > 0) _heldAt[p] = ctx.Time + 2 * to / (end + Math.Sign(end) * Math.Sqrt(root));
+                    _rose[p] = rate;
+                    _roseIn[p] = ctx.Dt;
+                }
+                else _roseIn[p] = 0;
+
                 if (ctx.IsDc && _mode[p] == 0 && Enabled)
                     _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _u[p] + OnResistance * _i[p]));   // what holds it there
                 else if (!ctx.IsDc && _mode[p] == 0 && Enabled)
-                    _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _ff[p] + Gain * (_target[p] - _i[p]) * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
+                    _ff[p] = Math.Max(-_vmot, Math.Min(_vmot, _base[p] + (_gain[p] - Gain) * (_target[p] - _i[p])));
+                _short[p] = _target[p] - _i[p];
                 if (!Enabled) _ff[p] = 0;
             }
 
@@ -707,6 +771,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 var (n1, n2) = Currents(PositionAt(ctx.Time));
                 double[] next = { n1, n2 };
                 for (int p = 0; p < 2; p++) _ff[p] = Math.Abs(_target[p]) > 1e-6 ? _ff[p] * next[p] / _target[p] : 0;
+                if (Chip != StepperChip.Tmc2209 || _interval <= 0) ctx.RequestDiscontinuity();   // [adim-kenari] its currents' targets are others at once
             }
 
             _stepHigh = step;

@@ -29,6 +29,7 @@ namespace RobotTwin.CoreSim.Analog
 
             /// <summary>[edges] A device of the part switched at the start of the step being taken (a scheduled pin level).</summary>
             internal bool StepAtBreak;
+            internal bool BrokenAtStart;   // [adim-basi] the step tried was too long for a change made at its start
             internal int[] Unknowns = Array.Empty<int>();   // the simulator's unknowns: its nodes, ascending, then its branches
             internal int NodeCount;
             internal AnalogDevice[] Devices = Array.Empty<AnalogDevice>();

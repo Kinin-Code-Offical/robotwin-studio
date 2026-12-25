@@ -78,6 +78,28 @@ namespace RobotTwin.CoreSim.Analog
         public virtual bool IntegratesInBranches => false;
 
         /// <summary>
+        /// [verilen-hiz] Whether its own unknown number <paramref name="branch"/> comes of the circuit's own integration. One that is given from outside
+        /// (a shaft's speed where the bodies turn it) moves when it is given anew and has no error of the step in it.
+        /// </summary>
+        public virtual bool Integrates(int branch) => true;
+
+        /// <summary>[verilen-hiz] What it integrates is another set from now on: the step control learns it anew.</summary>
+        protected void StatesChanged()
+        {
+            _statesChanged = true;
+            PendingDiscontinuity = true;
+        }
+
+        private bool _statesChanged;
+
+        internal bool ConsumeStatesChanged()
+        {
+            bool changed = _statesChanged;
+            _statesChanged = false;
+            return changed;
+        }
+
+        /// <summary>
         /// [durum-hata] It looks at the waveform on its nodes between steps (an instrument's probe, a meter): the step's error
         /// is held there as on what is integrated, so what it shows is followed as closely as before.
         /// </summary>
