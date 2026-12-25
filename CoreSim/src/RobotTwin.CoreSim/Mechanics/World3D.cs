@@ -654,21 +654,23 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             foreach (var r in Regions)
-            {
-                if (!r.Contains(x, y)) continue;
-                switch (r.Material)
-                {
-                    case "carpet": return 0.25;
-                    case "ice": return 0.55;
-                    case "asphalt": return 0.12;
-                    case "concrete": return 0.35;
-                    case "sand": return 0.45;
-                    case "grass": return 0.2;
-                }
-            }
+                if (r.Contains(x, y) && PatchReflectance(r.Material) is { } own)
+                    return own;
 
             return 0.85;
         }
+
+        /// <summary>[zemin-yama] What a patch of the floor of another material gives back in the infrared; null: as the floor round it.</summary>
+        public static double? PatchReflectance(string material) => material switch
+        {
+            "carpet" => 0.25,
+            "ice" => 0.55,
+            "asphalt" => 0.12,
+            "concrete" => 0.35,
+            "sand" => 0.45,
+            "grass" => 0.2,
+            _ => null
+        };
 
         /// <summary>Distance along a horizontal ray to the first obstacle or wall.</summary>
         public double Raycast(Vec3 origin, Vec3 direction, double maxRange)

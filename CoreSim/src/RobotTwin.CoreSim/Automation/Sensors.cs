@@ -1737,6 +1737,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var o = new JsonObject { ["frame"] = Name, ["value"] = J.N(_link.Value), ["triggered"] = _link.Triggered };
             if (_link.Mount.Kind == SensorKind.Ultrasonic || _link.Mount.Kind == SensorKind.Obstacle) o["range"] = J.N(_link.Value);
+            if (_link.Line?.Last is { } line) o["channels"] = ModuleSensor.Eyes(line);   // [cizgi-arac] eye by eye
             if (_link.Mount.Kind == SensorKind.Imu && _runner.I2cDevice(_link.Mount.RefDes) is Firmware.Devices.Mpu6050 mpu)
             {
                 o["linear_acceleration"] = J.V(new Vec3(mpu.AccelX, mpu.AccelY, mpu.AccelZ));

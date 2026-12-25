@@ -510,7 +510,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double x = Math.Min(length / 2 + 0.01, s.X);
                 if (s.Kind == SensorKind.Line)
                 {
-                    double h = Math.Max(0.003, a.WheelRadius + a.DeckZ + s.Z);
+                    double h = Math.Max(0.003, a.RideHeight + a.DeckZ + s.Z);
                     so.Pose = new WorldPose { X = x, Y = s.Y, Z = h };
                     var (lo, hi) = LocalBounds(so, approx, geometry);
                     double top = h + (hi.Z - lo.Z);

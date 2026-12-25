@@ -152,10 +152,7 @@ namespace RobotTwin.CoreSim.Automation
                     o["data"] = Convert.ToBase64String(rgb);
                     break;
                 case LineSensorReading line:
-                    o["channels"] = new JsonArray(line.Channels.Select(c => (JsonNode)new JsonObject
-                    {
-                        ["reflectance"] = J.N(c.Reflectance), ["distance"] = J.N(c.Distance), ["voltage"] = J.N(c.Voltage), ["low"] = c.DigitalLow
-                    }).ToArray());
+                    o["channels"] = Eyes(line);
                     break;
                 case GpsReading { Fix: { } fix }:
                     o["valid"] = fix.Valid;
@@ -181,6 +178,12 @@ namespace RobotTwin.CoreSim.Automation
 
             return o;
         }
+
+        /// <summary>What each eye of a line module saw.</summary>
+        internal static JsonArray Eyes(LineSensorReading line) => new JsonArray(line.Channels.Select(c => (JsonNode)new JsonObject
+        {
+            ["reflectance"] = J.N(c.Reflectance), ["distance"] = J.N(c.Distance), ["voltage"] = J.N(c.Voltage), ["low"] = c.DigitalLow
+        }).ToArray());
 
         /// <summary>The last whole turn under the names of an added LiDAR's reading: counter-clockwise from behind, layer by layer from the lowest.</summary>
         private void Scan(JsonObject o, LidarScan scan)

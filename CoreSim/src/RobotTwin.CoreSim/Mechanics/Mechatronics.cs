@@ -103,12 +103,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed class SensorLink
     {
-        internal SensorLink(SensorMount mount, ControlledSource? source, UltrasonicSensor? ranger, Phototransistor? photo = null)
+        internal SensorLink(SensorMount mount, ControlledSource? source, UltrasonicSensor? ranger, LineUnit? line = null)
         {
             Mount = mount;
             Source = source;
             Ranger = ranger;
-            Photo = photo;
+            Line = line;
         }
 
         public SensorMount Mount { get; }
@@ -116,12 +116,12 @@ namespace RobotTwin.CoreSim.Mechanics
         public UltrasonicSensor? Ranger { get; }
 
         /// <summary>
-        /// A real optical line module (TCRT5000: IR LED + phototransistor + comparator) reads the floor through its own
-        /// phototransistor here too, so the same part works in this vehicle model and in a world.
+        /// A real optical line module (IR LEDs, phototransistors, comparators) reads the floor with each of its eyes, as the
+        /// same part does in a world. [cizgi-arac] Only the first eye of a module with more of them saw the floor.
         /// </summary>
-        public Phototransistor? Photo { get; }
+        public LineUnit? Line { get; }
 
-        /// <summary>Last reading: floor reflectance (line), distance in metres (obstacle, ultrasonic).</summary>
+        /// <summary>Last reading: light back from the floor (line; a module's eyes' mean), distance in metres (obstacle, ultrasonic).</summary>
         public double Value { get; internal set; }
 
         public bool Triggered { get; internal set; }
@@ -214,8 +214,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private int _contactPointCount = -1;
         private const double DefaultHoldForce = 60, MountStiffness = 5e3;
 
-        public MechatronicSystem(AssemblyDocument assembly, Schematic schematic, PartLibrary library, CompiledCircuit circuit, AnalogSimulator? simulator)
+        private readonly int _seed;
+        private FloorOptics? _floor;
+
+        /// <param name="seed">[cizgi-arac] The run's: its line modules' noise, drift and spread come from it.</param>
+        public MechatronicSystem(AssemblyDocument assembly, Schematic schematic, PartLibrary library, CompiledCircuit circuit, AnalogSimulator? simulator, int seed = 1)
         {
+            _seed = seed;
             Assembly = assembly.Placed(schematic, library);   // [arac-yerlesim] a part added to the circuit has a place too
             _circuit = circuit;
             _sim = simulator;
@@ -287,7 +292,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 body.Material = a.ChassisMaterial ?? "PLA";
                 mass += a.ChassisMass + 2 * 0.025;
-                RideHeight = a.WheelRadius + 0.012;
+                RideHeight = a.RideHeight;
                 body.Mass = Math.Max(0.05, mass);
                 double h = 0.06;
                 body.Inertia = new Vec3(body.Mass / 12 * (a.Width * a.Width + h * h), body.Mass / 12 * (a.Length * a.Length + h * h),
@@ -351,7 +356,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 body.Material = a.ChassisMesh != null ? a.ChassisMaterial ?? "plastic" : "plastic";
                 double propMass = 0.0003;
                 mass += a.FrameMass + 4 * propMass;
-                RideHeight = 0.012;
+                RideHeight = a.RideHeight;
                 body.Mass = Math.Max(0.01, mass);
                 double motorMass = 0;
                 foreach (var m in a.Motors)
@@ -436,8 +441,15 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var source = FindDevice<ControlledSource>(s.RefDes);
                 var ranger = FindDevice<UltrasonicSensor>(s.RefDes);
-                var photo = s.Kind == SensorKind.Line ? FindDevice<Phototransistor>(s.RefDes) : null;
-                _sensors.Add(new SensorLink(s, source, ranger, photo));
+                LineUnit? line = null;
+                if (s.Kind == SensorKind.Line && schematic.FindPart(s.RefDes) is { } part && SensingParts.IsLineSensor(part.PartId))
+                {
+                    line = new LineUnit(s.RefDes, s.RefDes, s.RefDes, part.PartId, schematic.ResolveParameters(library, part), _circuit.DevicesOf(s.RefDes),
+                        Automation.J.StableHash(s.RefDes) ^ (_seed * 7919));
+                    _floor ??= FloorOptics.Of(a);
+                }
+
+                _sensors.Add(new SensorLink(s, source, ranger, line));
             }
         }
 
@@ -935,7 +947,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var l in _links) FeedBackServo(l);
 
-            UpdateSensors();
+            UpdateSensors(h);
             DetectIncidents();
 
             var pos = Body.Position;
@@ -1009,7 +1021,24 @@ namespace RobotTwin.CoreSim.Mechanics
             return false;
         }
 
-        private void UpdateSensors()
+        /// <summary>[cizgi-arac] A line module looks down with every eye it has; its value is their mean, and it has triggered when one of them sees black.</summary>
+        private void Look(SensorLink s, LineUnit u, Vec3 origin, double dt)
+        {
+            if (_sim == null) return;
+            var foot = (origin, (Body.Orientation * s.Mount.Turn).Normalized());
+            var down = foot.Item2.Rotate(-Vec3.UnitZ);
+            (double, double)? lying = null;
+            if (World.Scene.RaycastOptical(u.Middle(foot), down, u.Spec.MaxRange * 2, out var hit, out double through, b => !IsOwnBody(b), false, Optics.ReturnAngle) && hit.Body != null
+                && hit.Distance > 1e-6)   // (an eye is in nothing: what the bumper pushes would meet the module first)
+                lying = (hit.Distance, Optics.LightBack(hit, through));
+            double Pin(string pin) => _circuit.PinVoltage(_sim, s.Mount.RefDes, pin);
+            double supply = Pin("VCC") - Pin("GND");
+            var seen = u.Look(Time, dt, double.IsNaN(supply) ? 0 : supply, Pin, foot, _floor!, Arena.Terrain, lying, AirTemperatureC);
+            s.Value = seen.Channels.Length == 0 ? 0 : seen.Channels.Average(c => c.Signal);
+            s.Triggered = seen.Channels.Any(c => c.DigitalLow is { } low ? !low : c.Signal < 0.4);
+        }
+
+        private void UpdateSensors(double dt)
         {
             foreach (var s in _sensors)
             {
@@ -1018,6 +1047,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 var dir = (Body.Orientation * m.Turn).Rotate(Vec3.UnitX);
                 switch (m.Kind)
                 {
+                    case SensorKind.Line when s.Line != null:
+                        Look(s, s.Line, origin, dt);
+                        break;
+
                     case SensorKind.Line:
                     {
                         // Average reflectance over the ~6 mm spot of whatever surface is below (floor,
@@ -1050,13 +1083,6 @@ namespace RobotTwin.CoreSim.Mechanics
                         {
                             double level = AnalogMath.Clamp(0.97 - seen, 0.02, 0.97);
                             if (Math.Abs(level - s.Source.Level) > 0.004) s.Source.Level = level;
-                        }
-
-                        if (s.Photo != null)
-                        {
-                            // The module's own phototransistor: photocurrent from the reflected IR (white ≈ full, black ≈ dark).
-                            var spec = ReflectiveSensorSpec.Tcrt5000;
-                            s.Photo.Photocurrent = Math.Max(0, spec.PeakCurrent * seen + spec.DarkCurrent);
                         }
 
                         break;

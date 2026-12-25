@@ -132,6 +132,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Switching distance of a proximity sensor (m).</summary>
         public double Range { get; set; } = 0.12;
+
+        /// <summary>[cizgi-arac] The same mount at another height.</summary>
+        internal SensorMount At(double z)
+        {
+            var moved = (SensorMount)MemberwiseClone();
+            moved.Z = z;
+            return moved;
+        }
     }
 
     /// <summary>A board, battery or module placed on the chassis deck (body frame, metres).</summary>
@@ -216,6 +224,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Height of the deck top above the body origin.</summary>
         public double DeckZ => Kind == VehicleKind.Quadcopter ? 0.006 : 0.004;
 
+        /// <summary>[cizgi-arac] Height of the body origin above the floor it stands on.</summary>
+        public double RideHeight => Kind == VehicleKind.Quadcopter ? 0.012 : WheelRadius + 0.012;
+
+        /// <summary>
+        /// [cizgi-arac] The height on the vehicle that puts a line module 4 mm above the floor, where its eyes see best. They were
+        /// hung 16 mm above it, farther than such an eye sees; a mount still standing at that height comes down.
+        /// </summary>
+        private double LineZ => 0.004 - RideHeight - DeckZ;
+
         public MotorMount? MotorFor(string role) =>
             Motors.FirstOrDefault(m => string.Equals(m.Role, role, StringComparison.OrdinalIgnoreCase));
 
@@ -282,6 +299,8 @@ namespace RobotTwin.CoreSim.Mechanics
             doc.Motors.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
             doc.Sensors.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
             doc.Modules.RemoveAll(m => schematic.FindPart(m.RefDes) == null);
+            for (int i = 0; i < doc.Sensors.Count; i++)
+                if (doc.Kind == VehicleKind.Rover && doc.Sensors[i] is { Kind: SensorKind.Line } hung && Math.Abs(hung.Z - doc.LineZ - 0.012) < 1e-6) doc.Sensors[i] = hung.At(doc.LineZ);
 
             if (decides && fc != null)
             {
@@ -337,7 +356,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         case SensorKind.Line:
                             mount.X = front + 0.004;
-                            mount.Z = -(doc.WheelRadius + 0.004) + 0.008 - doc.DeckZ;
+                            mount.Z = doc.LineZ;
                             if (linesStand) Stand(doc, mount, 0.016, 1);
                             else lineSensors.Add(mount);
                             break;

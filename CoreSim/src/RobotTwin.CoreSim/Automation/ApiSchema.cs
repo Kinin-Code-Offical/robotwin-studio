@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ApiSchema
     {
-        public const string Version = "1.5.0";
+        public const string Version = "1.6.0";
 
         public const string Id = "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json";
 
@@ -144,10 +144,14 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     R("frame", Str()), R("valid", Bool()), O("angle", Num()), O("velocity", Num()), O("ticks", Int()), O("time", Num()),
                 }),
-                ["reading_vehicle"] = Obj("A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered.", new[]
+                ["reading_vehicle"] = Obj("A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one.", new[]
                 {
                     R("frame", Str()), R("value", Num()), R("triggered", Bool()), O("range", Num()), O("linear_acceleration", Ref("vec3")),
                     O("angular_velocity", Ref("vec3")), O("time", Num()),
+                    O("channels", Arr(Obj("One of a line module's eyes: what the floor sends back (0 … 1), how far it is (m), its output (V) and whether its digital pin is low", new[]
+                    {
+                        R("reflectance", Num()), R("distance", Num()), R("voltage", Num()), R("low", Bool()),
+                    }))),
                 }),
                 ["reading_module"] = Obj("What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates, a camera's frame as reading_camera has it, with what the board gets of it (format, bytes), its number, the frames a second it makes, its exposure and gain. valid is false before its first measurement, without a supply and without a fix.", new[]
                 {

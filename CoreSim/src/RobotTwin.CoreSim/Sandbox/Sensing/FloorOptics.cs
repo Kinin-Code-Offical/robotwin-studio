@@ -43,10 +43,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private readonly List<Strip> _strips = new List<Strip>();
         private readonly double _halfW, _halfD;   // (an endless floor's: infinite)
 
-        public FloorOptics(WorldSpec env)
+        private readonly List<(SurfaceRegion Region, double Diffuse)> _patches = new List<(SurfaceRegion, double)>();   // [zemin-yama]
+
+        // A world without sensing settings has the editor's dark workshop floor.
+        public FloorOptics(WorldSpec env) : this(env, env.Sensing ?? new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 })
         {
-            // A world without sensing settings has the editor's dark workshop floor.
-            Environment = env.Sensing ?? new SensingEnvironment { FloorReflectance = 0.3, FloorGloss = 0.02 };
+        }
+
+        /// <summary>[cizgi-arac] A vehicle's arena as its line modules see it: a white floor where the arena says nothing else.</summary>
+        public static FloorOptics Of(AssemblyDocument vehicle)
+        {
+            var env = vehicle.Arena == "custom" && vehicle.World != null ? vehicle.World : WorldSpec.FromPreset(vehicle.Arena);
+            return new FloorOptics(env, env.Sensing ?? new SensingEnvironment { FloorReflectance = 0.85, FloorGloss = 0.02 });
+        }
+
+        private FloorOptics(WorldSpec env, SensingEnvironment sensing)
+        {
+            Environment = sensing;
+            foreach (var r in env.Regions)
+            {
+                var patch = new SurfaceRegion(r.X, r.Y, Math.Max(0.01, r.SizeX), Math.Max(0.01, r.SizeY), r.Material);
+                if (Arena.PatchReflectance(patch.Material) is { } diffuse) _patches.Add((patch, diffuse));
+            }
+
             _halfW = env.Endless ? double.PositiveInfinity : Math.Max(0.25, env.Width) / 2;
             _halfD = env.Endless ? double.PositiveInfinity : Math.Max(0.25, env.Depth) / 2;
             Tapes = AllTapes(env);
@@ -67,7 +86,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
         }
 
+        /// <summary>What ice mirrors straight back: ((n − 1) / (n + 1))² with n = 1.31.</summary>
+        private const double IceMirror = 0.018;
+
         public SensingEnvironment Environment { get; }
+
+        /// <summary>[arazi-isin] A world's shaped ground, painted with its layers (grass, sand, asphalt …); null: the floor is level.</summary>
+        internal Terrain? Ground { get; set; }
 
         /// <summary>Every tape of the world: the sensing environment's tapes plus the legacy track as matte tape.</summary>
         public IReadOnlyList<FloorTape> Tapes { get; }
@@ -97,13 +122,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Optical floor properties at a world point (metres).</summary>
         public FloorSample At(double x, double y)
         {
-            if (Math.Abs(x) > _halfW || Math.Abs(y) > _halfD) return new FloorSample(0.02, 0, -2);
+            if (Ground == null && (Math.Abs(x) > _halfW || Math.Abs(y) > _halfD)) return new FloorSample(0.02, 0, -2);
             for (int i = _strips.Count - 1; i >= 0; i--)
             {
                 var s = _strips[i];
                 if (x < s.MinX || x > s.MaxX || y < s.MinY || y > s.MaxY) continue;
                 for (int k = 0; k + 1 < s.Xs.Length; k++)
                 {
+                    if (Math.Min(s.Xs[k], s.Xs[k + 1]) - s.Half > x || Math.Max(s.Xs[k], s.Xs[k + 1]) + s.Half < x) continue;
                     if (Pcb.Geometry.PointSegmentDistance(x, y, s.Xs[k], s.Ys[k], s.Xs[k + 1], s.Ys[k + 1]) > s.Half) continue;
                     double d = s.Diffuse, spec = s.Specular;
                     if (s.Tape.Finish == TapeFinish.Faded)
@@ -122,6 +148,16 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
                     return new FloorSample(Math.Max(0.01, Math.Min(0.98, d)), spec, IndexOf(s.Tape));
                 }
+            }
+
+            // [zemin-yama] a patch of another material gives back its own light, as in the pictures
+            foreach (var (patch, diffuse) in _patches)
+                if (patch.Contains(x, y))
+                    return new FloorSample(diffuse, patch.Material == "ice" ? IceMirror : 0, -1);
+            if (Ground is TerrainSurface painted)
+            {
+                string layer = painted.MaterialAt(x, y);
+                return new FloorSample(Arena.PatchReflectance(layer) ?? MechatronicSystem.Reflectance(layer), 0, -1);
             }
 
             return new FloorSample(Environment.FloorReflectance, Environment.FloorGloss, -1);

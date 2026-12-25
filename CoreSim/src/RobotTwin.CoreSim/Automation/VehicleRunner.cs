@@ -99,10 +99,11 @@ namespace RobotTwin.CoreSim.Automation
             ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
             AttachBoards(active.Parts, Package);
-            Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator);
+            Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator, Seed);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAccelerations.Clear();
-            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
+            Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed,
+                Schematic.Assembly is { Arena: "custom", World: { } own } ? own.Sensing : null);   // [cizgi-arac] a custom arena's own place on Earth and light
             Pictures.Attach();   // [arac-kamera]
             foreach (var l in Carried.Lidars)
             {

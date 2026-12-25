@@ -27,7 +27,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private readonly WorldPhysics? _physics;
         private readonly Dictionary<string, int> _assembly = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, SceneBody?> _bodies = new Dictionary<string, SceneBody?>(StringComparer.OrdinalIgnoreCase);
-        private readonly List<LineUnit> _lines = new List<LineUnit>();
+        private readonly List<(WorldObject Object, LineUnit Unit)> _lines = new List<(WorldObject, LineUnit)>();
         private readonly List<(WorldObject Object, LidarUnit Unit)> _lidars = new List<(WorldObject, LidarUnit)>();
         private readonly List<GpsUnit> _gps = new List<GpsUnit>();
         private readonly List<EncoderUnit> _encoders = new List<EncoderUnit>();
@@ -45,12 +45,16 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _world = world;
             _circuit = circuit;
             _physics = physics;
-            Floor = new FloorOptics(world.Environment);
+            Ground = physics != null ? physics.Scene.Terrain : world.Terrain is { } map ? new TerrainSurface(map) : null;
+            Floor = new FloorOptics(world.Environment) { Ground = Ground };
             physics?.AddInteractions(LightInteractions);   // [hf-cizge] the lights on the light sensors, in the world's interaction graph
         }
 
         public WorldSensors Sensors { get; } = new WorldSensors();
         public FloorOptics Floor { get; }
+
+        /// <summary>[arazi-isin] The world's hilly ground, as it lies now; null: the floor is level at 0.</summary>
+        private Terrain? Ground { get; }
         public SensingEnvironment Environment => Floor.Environment;
         public IReadOnlyList<CameraUnit> Cameras => _cameras;
 
@@ -77,7 +81,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     case SensingParts.Line5Id:
                     case SensingParts.Qtr8aId:
                     case SensingParts.Qtr8rcId:
-                        s._lines.Add(new LineUnit(o, r, p, devices, seed++));
+                        s._lines.Add((o, new LineUnit(o.Id, o.Name, r, o.PartId, p, devices, seed++ * 7919)));
                         break;
                     case SensingParts.LidarId:
                         s._lidars.Add((o, new LidarUnit(o.Id, r, p, seed++ * 104729, circuit.Compiled)));
@@ -215,7 +219,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 {
                     double step = _lineClock;
                     _lineClock = 0;
-                    foreach (var u in _lines) SampleLine(u, time, step);
+                    foreach (var (o, u) in _lines) SampleLine(o, u, time, step);
                 }
             }
 
@@ -385,9 +389,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 }
             }
 
-            if (dir.Z < -1e-6)
+            if (dir.Z < -1e-6 || Ground != null)
             {
-                double t = -origin.Z / dir.Z;
+                double t = Ground is { } hills ? hills.Raycast(origin, dir, Math.Min(best, max)) : -origin.Z / dir.Z;   // [arazi-isin] a hill is where it stands
                 if (t >= 0 && t < best && t <= max)
                 {
                     var p = origin + dir * t;
@@ -425,96 +429,22 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         // ================================================================ line sensors
 
-        private sealed class LineUnit
+        private void SampleLine(WorldObject o, LineUnit u, double time, double dt)
         {
-            public LineUnit(WorldObject o, string refDes, Dictionary<string, string> p, IReadOnlyList<AnalogDevice> devices, int seed)
-            {
-                Object = o;
-                RefDes = refDes;
-                Spec = SensingParts.LineSpec(o.PartId);
-                Channels = SensingParts.LineChannels(o.PartId);
-                Photo = devices.OfType<Phototransistor>().ToList();
-                Comparators = devices.OfType<OpenCollectorComparator>().ToList();
-                Rled = SiValue.TryParse(p.TryGetValue("rled", out var rl) ? rl : "150", out double r) ? r : 150;
-                IsQtr = o.PartId == SensingParts.Qtr8aId || o.PartId == SensingParts.Qtr8rcId;
-                Outputs = Enumerable.Range(1, Channels.Count).Select(i => o.PartId == SensingParts.Tcrt5000Id ? "AO" : "OUT" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
-                Rng = new Random(seed * 7919);
-                Drift = new double[Channels.Count];
-                Gain = Enumerable.Range(0, Channels.Count).Select(_ => 1 + (Rng.NextDouble() - 0.5) * 0.1).ToArray();   // ±5 % part spread
-            }
-
-            public WorldObject Object;
-            public string RefDes;
-            public ReflectiveSensorSpec Spec;
-            public IReadOnlyList<SensingParts.LineChannel> Channels;
-            public List<Phototransistor> Photo;
-            public List<OpenCollectorComparator> Comparators;
-            public double Rled;
-            public bool IsQtr;
-            public string[] Outputs;
-            public Random Rng;
-            public double[] Drift;
-            public double[] Gain;
-        }
-
-        private void SampleLine(LineUnit u, double time, double dt)
-        {
-            var (pos, q) = PoseOf(u.Object);
-            var axis = q.Rotate(-Vec3.UnitZ);
-            double vcc = Supply(u.RefDes, "VCC", "GND");
-            double drive;
-            if (u.IsQtr)
-            {
-                double ledon = Pin(u.RefDes, "LEDON") - Pin(u.RefDes, "GND");
-                drive = double.IsNaN(ledon) || ledon > 1.5 ? Math.Max(0, Math.Min(1.2, (vcc - 1.4) / 3.6)) : 0;
-            }
-            else
-            {
-                drive = Math.Max(0, vcc - 1.2) / Math.Max(10, u.Rled) / u.Spec.NominalIf;
-            }
+            var foot = PoseOf(o);
 
             // Something other than the floor right under the module (a sheet, a box)?
             (double, double)? obstacle = null;
             if (_physics != null)
             {
-                var c0 = pos + q.Rotate(u.Channels.Count > 0 ? u.Channels[u.Channels.Count / 2].Centre : Vec3.Zero);
-                var (d, refl) = CastObjects(u.Object.Id, c0, axis, u.Spec.MaxRange * 2);
+                var (d, refl) = CastObjects(o.Id, u.Middle(foot), foot.Orientation.Rotate(-Vec3.UnitZ), u.Spec.MaxRange * 2);
                 if (!double.IsInfinity(d)) obstacle = (d, refl);
             }
 
-            double temp = TemperatureOf(u.Object);   // [temp] the module's own, heated by what is near it
-            var fault = FaultOf(u.Object, time);
-            if (fault?.Id == "line_led_dead") drive = 0;
-            double clean = fault?.Id == "line_dirty" ? Math.Max(0, Math.Min(100, fault.Value.Value)) / 100 : 1;
-            var readings = new LineChannelReading[u.Channels.Count];
-            double sq = Math.Sqrt(dt);
-            for (int i = 0; i < u.Channels.Count; i++)
-            {
-                var ch = u.Channels[i];
-                var centre = pos + q.Rotate(ch.Centre);
-                var baseline = q.Rotate(ch.Baseline);
-                var r = ReflectiveOptics.Evaluate(u.Spec, Floor, centre, axis, baseline, obstacle);
-
-                // Slow drift (mean-reverting random walk, ≈1 % over tens of seconds) and white noise.
-                u.Drift[i] += -u.Drift[i] * dt / 30.0 + 0.002 * sq * Gauss(u.Rng);
-                double noise = u.Spec.Noise * Gauss(u.Rng);
-                double tempFactor = 1 + u.Spec.TempCoefficient * (temp - 25);
-                double iph = vcc < 2.0 ? 0 : u.Spec.PeakCurrent * drive * r.Signal * clean * u.Gain[i] * tempFactor * (1 + u.Drift[i] + noise) + u.Spec.DarkCurrent;
-                if (i < u.Photo.Count) u.Photo[i].Photocurrent = Math.Max(0, iph);
-
-                readings[i] = new LineChannelReading
-                {
-                    Reflectance = r.Reflectance, Signal = r.Signal, Diffuse = r.Diffuse, Specular = r.Specular, Ambient = r.Ambient,
-                    Photocurrent = Math.Max(0, iph), Voltage = Pin(u.RefDes, u.Outputs[i]) - Pin(u.RefDes, "GND"),
-                    DigitalLow = i < u.Comparators.Count ? u.Comparators[i].OutputLow : null,
-                    Distance = r.Distance, Spot = r.Spot, SpotRadius = r.SpotRadius, Tape = r.Tape
-                };
-            }
-
-            Sensors.Publish(new LineSensorReading
-            {
-                ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Powered = vcc >= 2.0, Model = u.Spec.Name, Channels = readings
-            });
+            var fault = FaultOf(o, time);
+            Sensors.Publish(u.Look(time, dt, Supply(u.RefDes, "VCC", "GND"), p => Pin(u.RefDes, p), foot, Floor, Ground, obstacle,
+                TemperatureOf(o),   // [temp] the module's own, heated by what is near it
+                fault?.Id != "line_led_dead", fault?.Id == "line_dirty" ? Math.Max(0, Math.Min(100, fault.Value.Value)) / 100 : 1));
         }
 
         private (double Distance, double Reflectance) CastObjects(string ownerId, Vec3 origin, Vec3 dir, double max)

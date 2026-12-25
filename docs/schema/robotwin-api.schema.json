@@ -3,7 +3,7 @@
   "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
   "title": "RobotWin Studio API: observations, actions and events",
   "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "$defs": {
     "vec3": {
       "type": "array",
@@ -719,7 +719,7 @@
       ]
     },
     "reading_vehicle": {
-      "description": "A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered.",
+      "description": "A vehicle's sensor (line, obstacle, ultrasonic, imu): its value and whether it triggered; a line module's eyes one by one.",
       "type": "object",
       "properties": {
         "frame": {
@@ -751,6 +751,42 @@
             "number",
             "null"
           ]
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "description": "One of a line module's eyes: what the floor sends back (0 … 1), how far it is (m), its output (V) and whether its digital pin is low",
+            "type": "object",
+            "properties": {
+              "reflectance": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "distance": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "voltage": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "low": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "reflectance",
+              "distance",
+              "voltage",
+              "low"
+            ]
+          }
         }
       },
       "required": [

@@ -498,13 +498,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 }
             }
 
-            if (dir.Z < -1e-6 && origin.Z >= 0)
+            if (Ground != null || (dir.Z < -1e-6 && origin.Z >= 0))
             {
-                double t = -origin.Z / dir.Z;
-                if (t < s.Distance && t <= max)
+                double t = Ground is { } hills ? hills.Raycast(origin, dir, Math.Min(s.Distance, max)) : -origin.Z / dir.Z;   // [arazi-isin]
+                if (t >= 0 && t < s.Distance && t <= max)
                 {
                     var p = origin + dir * t;
-                    s = new Surface { Hit = true, Floor = true, Distance = t, Point = p, Normal = Vec3.UnitZ, Reflectance = Floor.At(p.X, p.Y).Diffuse };
+                    s = new Surface { Hit = true, Floor = true, Distance = t, Point = p, Normal = Ground?.Normal(p.X, p.Y) ?? Vec3.UnitZ, Reflectance = Floor.At(p.X, p.Y).Diffuse };
                 }
             }
 
