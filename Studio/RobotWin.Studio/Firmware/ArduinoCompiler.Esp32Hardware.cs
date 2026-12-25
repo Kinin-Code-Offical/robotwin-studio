@@ -346,6 +346,7 @@ namespace RobotWin.Studio.Firmware
             }
 
             string safeKey = new string(workKey.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
+            using var alone = await RobotTwin.CoreSim.Firmware.BuildLock.TakeAsync(Path.Combine(BuildRoot, "esp32hw", safeKey), cancel).ConfigureAwait(false);   // [ayni-derleme]
             string sketchDir = Path.Combine(BuildRoot, "esp32hw", safeKey, "sketch");
             string outDir = Path.Combine(BuildRoot, "esp32hw", safeKey, "out");
             foreach (var dir in new[] { sketchDir, outDir })

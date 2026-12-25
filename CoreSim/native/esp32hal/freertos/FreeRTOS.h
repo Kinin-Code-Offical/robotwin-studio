@@ -13,9 +13,17 @@
 typedef int BaseType_t;
 typedef unsigned int UBaseType_t;
 typedef uint32_t TickType_t;
-typedef uint32_t StackType_t;
+typedef uint8_t StackType_t;    /* the Xtensa port's: stacks are counted in bytes */
 typedef void* TaskHandle_t;
 typedef void (*TaskFunction_t)(void*);
+
+/* Room for what the ...Static functions make. */
+typedef struct { void* rw_room[16]; } StaticTask_t;
+typedef struct { void* rw_room[12]; } StaticQueue_t;
+typedef StaticQueue_t StaticSemaphore_t;
+typedef struct { void* rw_room[12]; } StaticTimer_t;
+typedef struct { void* rw_room[6]; } StaticEventGroup_t;
+typedef struct { void* rw_room[10]; } StaticStreamBuffer_t;
 
 #define pdFALSE ((BaseType_t)0)
 #define pdTRUE ((BaseType_t)1)
@@ -28,6 +36,10 @@ typedef void (*TaskFunction_t)(void*);
 #define configTICK_RATE_HZ 1000
 #define configMAX_PRIORITIES 25
 #define configMINIMAL_STACK_SIZE 768
+#define configSUPPORT_STATIC_ALLOCATION 1
+#define configSUPPORT_DYNAMIC_ALLOCATION 1
+#define configUSE_TIMERS 1
+#define configTIMER_TASK_PRIORITY 1
 #define configASSERT(x) assert(x)
 #define portMAX_DELAY ((TickType_t)0xffffffffUL)
 #define portTICK_PERIOD_MS ((TickType_t)1000 / configTICK_RATE_HZ)

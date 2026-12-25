@@ -1,4 +1,5 @@
 /* Minimal FreeRTOS on top of the simulation scheduler (tasks, delays, notifications, semaphores, queues). */
+#include <new>
 #include "Arduino.h"
 #include "rw_internal.h"
 
@@ -7,14 +8,6 @@ using namespace rw;
 namespace {
 
 const double kCostRtos = 300.0;
-
-/* FreeRTOS counts its 1 ms tick interrupts: a wait of n ticks ends at the n-th tick boundary from now (n-1 to n ms). */
-uint64_t ticks_to_deadline(TickType_t ticks) {
-    if (ticks == portMAX_DELAY) return kForever;
-    return tick_deadline(ticks);
-}
-
-bool can_block(TickType_t ticks) { return ticks != 0 && on_task() && !in_isr(); }
 
 }  // namespace
 
@@ -39,6 +32,19 @@ extern "C" BaseType_t xTaskCreate(TaskFunction_t code, const char* name, uint32_
     return xTaskCreatePinnedToCore(code, name, stack, params, priority, created, tskNO_AFFINITY);
 }
 
+extern "C" TaskHandle_t xTaskCreateStaticPinnedToCore(TaskFunction_t code, const char* name, uint32_t, void* params, UBaseType_t priority,
+                                                      StackType_t* stack, StaticTask_t* buffer, BaseType_t core) {
+    if (!stack || !buffer) return nullptr;
+    TaskHandle_t created = nullptr;
+    xTaskCreatePinnedToCore(code, name, 0, params, priority, &created, core);   // (its stack is not taken from the heap)
+    return created;
+}
+
+extern "C" TaskHandle_t xTaskCreateStatic(TaskFunction_t code, const char* name, uint32_t depth, void* params, UBaseType_t priority,
+                                          StackType_t* stack, StaticTask_t* buffer) {
+    return xTaskCreateStaticPinnedToCore(code, name, depth, params, priority, stack, buffer, tskNO_AFFINITY);
+}
+
 extern "C" void vTaskDelete(TaskHandle_t task) {
     charge(cost(kCostRtos));
     delete_task(task);
@@ -51,7 +57,7 @@ extern "C" void vTaskDelay(TickType_t ticks) {
         return;
     }
 
-    sleep_until(tick_deadline(ticks));
+    rw::sleep_until(tick_deadline(ticks));
 }
 
 extern "C" BaseType_t xTaskDelayUntil(TickType_t* previous, TickType_t increment) {
@@ -65,7 +71,7 @@ extern "C" BaseType_t xTaskDelayUntil(TickType_t* previous, TickType_t increment
         return pdFALSE;
     }
 
-    sleep_until(at);
+    rw::sleep_until(at);
     return pdTRUE;
 }
 
@@ -109,9 +115,10 @@ extern "C" UBaseType_t uxTaskGetNumberOfTasks(void) { return (UBaseType_t)task_c
 extern "C" BaseType_t xTaskGetAffinity(TaskHandle_t) { return tskNO_AFFINITY; }
 
 extern "C" eTaskState eTaskGetState(TaskHandle_t task) {
-    if (!task || task == current_task()) return eRunning;
-    return eReady;
+    return (eTaskState)task_state(task);
 }
+
+extern "C" BaseType_t xTaskGetSchedulerState(void) { return taskSCHEDULER_RUNNING; }
 
 /* ======================================================================= task notifications */
 extern "C" BaseType_t xTaskNotify(TaskHandle_t task, uint32_t value, eNotifyAction action) {
@@ -150,7 +157,7 @@ extern "C" uint32_t ulTaskNotifyTake(BaseType_t clear, TickType_t ticks) {
     charge(cost(kCostRtos));
     uint32_t* n = task_notify_value(nullptr);
     if (!n) return 0;
-    uint64_t deadline = ticks_to_deadline(ticks);
+    uint64_t deadline = wait_deadline(ticks);
     for (;;) {
         if (n[0] > 0) {
             uint32_t v = n[0];
@@ -170,7 +177,7 @@ extern "C" BaseType_t xTaskNotifyWait(uint32_t clearOnEntry, uint32_t clearOnExi
     uint32_t* n = task_notify_value(nullptr);
     if (!n) return pdFALSE;
     if (!n[1]) n[0] &= ~clearOnEntry;
-    uint64_t deadline = ticks_to_deadline(ticks);
+    uint64_t deadline = wait_deadline(ticks);
     for (;;) {
         if (n[1]) {
             if (value) *value = n[0];
@@ -184,6 +191,21 @@ extern "C" BaseType_t xTaskNotifyWait(uint32_t clearOnEntry, uint32_t clearOnExi
     }
 }
 
+extern "C" BaseType_t xTaskNotifyStateClear(TaskHandle_t task) {
+    uint32_t* n = task_notify_value(task);
+    if (!n || !n[1]) return pdFALSE;
+    n[1] = 0;
+    return pdTRUE;
+}
+
+extern "C" uint32_t ulTaskNotifyValueClear(TaskHandle_t task, uint32_t bits) {
+    uint32_t* n = task_notify_value(task);
+    if (!n) return 0;
+    uint32_t before = n[0];
+    n[0] &= ~bits;
+    return before;
+}
+
 /* ======================================================================= semaphores */
 struct rw_semaphore {
     int kind;  // 0 binary, 1 counting, 2 mutex, 3 recursive mutex
@@ -191,10 +213,13 @@ struct rw_semaphore {
     UBaseType_t max;
     void* owner;
     UBaseType_t depth;
+    bool fixed;   // in the sketch's own StaticSemaphore_t
 };
 
-static SemaphoreHandle_t make_semaphore(int kind, UBaseType_t max, UBaseType_t initial) {
-    rw_semaphore* s = new rw_semaphore();
+static SemaphoreHandle_t make_semaphore(int kind, UBaseType_t max, UBaseType_t initial, StaticSemaphore_t* at = nullptr) {
+    static_assert(sizeof(rw_semaphore) <= sizeof(StaticSemaphore_t), "StaticSemaphore_t holds a semaphore");
+    rw_semaphore* s = at ? new (at) rw_semaphore() : new rw_semaphore();
+    s->fixed = at != nullptr;
     s->kind = kind;
     s->max = max;
     s->count = initial > max ? max : initial;
@@ -208,12 +233,23 @@ extern "C" SemaphoreHandle_t xSemaphoreCreateMutex(void) { return make_semaphore
 extern "C" SemaphoreHandle_t xSemaphoreCreateRecursiveMutex(void) { return make_semaphore(3, 1, 1); }
 extern "C" SemaphoreHandle_t xSemaphoreCreateCounting(UBaseType_t max, UBaseType_t initial) { return make_semaphore(1, max, initial); }
 
-extern "C" void vSemaphoreDelete(SemaphoreHandle_t s) { delete s; }
+extern "C" SemaphoreHandle_t xSemaphoreCreateBinaryStatic(StaticSemaphore_t* at) { return at ? make_semaphore(0, 1, 0, at) : nullptr; }
+extern "C" SemaphoreHandle_t xSemaphoreCreateMutexStatic(StaticSemaphore_t* at) { return at ? make_semaphore(2, 1, 1, at) : nullptr; }
+extern "C" SemaphoreHandle_t xSemaphoreCreateRecursiveMutexStatic(StaticSemaphore_t* at) { return at ? make_semaphore(3, 1, 1, at) : nullptr; }
+extern "C" SemaphoreHandle_t xSemaphoreCreateCountingStatic(UBaseType_t max, UBaseType_t initial, StaticSemaphore_t* at) {
+    return at ? make_semaphore(1, max, initial, at) : nullptr;
+}
+
+extern "C" void vSemaphoreDelete(SemaphoreHandle_t s) {
+    if (s && !s->fixed) delete s;
+}
+
+extern "C" TaskHandle_t xSemaphoreGetMutexHolder(SemaphoreHandle_t s) { return s ? s->owner : nullptr; }
 
 extern "C" BaseType_t xSemaphoreTake(SemaphoreHandle_t s, TickType_t ticks) {
     charge(cost(kCostRtos));
     if (!s) return pdFALSE;
-    uint64_t deadline = ticks_to_deadline(ticks);
+    uint64_t deadline = wait_deadline(ticks);
     for (;;) {
         if (s->count > 0) {
             s->count--;
@@ -272,6 +308,7 @@ struct rw_queue {
     uint8_t* data;
     UBaseType_t head;
     UBaseType_t count;
+    bool fixed;   // in the sketch's own StaticQueue_t and storage
 };
 
 extern "C" QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size) {
@@ -280,13 +317,22 @@ extern "C" QueueHandle_t xQueueCreate(UBaseType_t length, UBaseType_t item_size)
     q->length = length;
     q->item_size = item_size;
     q->data = item_size ? new uint8_t[(size_t)length * item_size] : nullptr;
-    q->head = 0;
-    q->count = 0;
+    return q;
+}
+
+extern "C" QueueHandle_t xQueueCreateStatic(UBaseType_t length, UBaseType_t item_size, uint8_t* storage, StaticQueue_t* at) {
+    static_assert(sizeof(rw_queue) <= sizeof(StaticQueue_t), "StaticQueue_t holds a queue");
+    if (length == 0 || !at || (item_size != 0) != (storage != nullptr)) return nullptr;
+    rw_queue* q = new (at) rw_queue();
+    q->length = length;
+    q->item_size = item_size;
+    q->data = storage;
+    q->fixed = true;
     return q;
 }
 
 extern "C" void vQueueDelete(QueueHandle_t q) {
-    if (!q) return;
+    if (!q || q->fixed) return;
     delete[] q->data;
     delete q;
 }
@@ -294,7 +340,7 @@ extern "C" void vQueueDelete(QueueHandle_t q) {
 static BaseType_t queue_send(QueueHandle_t q, const void* item, TickType_t ticks, bool front, bool overwrite) {
     charge(cost(kCostRtos));
     if (!q) return pdFALSE;
-    uint64_t deadline = ticks_to_deadline(ticks);
+    uint64_t deadline = wait_deadline(ticks);
     for (;;) {
         if (q->count < q->length || overwrite) {
             if (overwrite && q->count >= q->length) {
@@ -324,7 +370,7 @@ static BaseType_t queue_send(QueueHandle_t q, const void* item, TickType_t ticks
 static BaseType_t queue_receive(QueueHandle_t q, void* buffer, TickType_t ticks, bool peek) {
     charge(cost(kCostRtos));
     if (!q) return pdFALSE;
-    uint64_t deadline = ticks_to_deadline(ticks);
+    uint64_t deadline = wait_deadline(ticks);
     for (;;) {
         if (q->count > 0) {
             if (q->item_size && buffer) memcpy(buffer, q->data + (size_t)q->head * q->item_size, q->item_size);

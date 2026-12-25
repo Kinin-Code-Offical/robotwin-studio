@@ -50,25 +50,27 @@ namespace RobotTwin.CoreSim.Firmware
             string hexPath = Path.Combine(dir, "sketch.hex"), failed = Path.Combine(dir, "build.failed");
             try
             {
-                if (File.Exists(hexPath)) return File.ReadAllText(hexPath);
-                if (File.Exists(failed))
+                bool Known(out string? hex)
                 {
-                    _lastError = File.ReadAllText(failed);
-                    return null;
+                    hex = BuildLock.ReadMark(hexPath);
+                    if (hex == null) _lastError = BuildLock.ReadMark(failed);
+                    return hex != null || _lastError != null;
                 }
 
+                if (Known(out var cached)) return cached;
+                using var alone = BuildLock.Take(dir);
+                if (Known(out cached)) return cached;   // [ayni-derleme] another window or run built it meanwhile
                 var build = ArduinoCli.Compile(cli, source, fqbn, Timeout, libraries: libs);
-                Directory.CreateDirectory(dir);
                 if (build.Success && build.Hex != null)
                 {
-                    File.WriteAllText(hexPath, build.Hex);
+                    BuildLock.WriteWhole(hexPath, build.Hex);
                     return build.Hex;
                 }
 
                 var error = build.Diagnostics.FirstOrDefault(d => d.Severity == "error") ?? build.Diagnostics.FirstOrDefault();
                 _lastError = error == null ? "the build failed"
                     : error.Line > 0 ? error.File + ":" + error.Line + ": " + error.Message : error.Message;
-                if (!build.Log.Contains("timed out")) File.WriteAllText(failed, _lastError);   // a slow first build is tried again
+                if (!build.Log.Contains("timed out")) BuildLock.WriteWhole(failed, _lastError);   // a slow first build is tried again
                 return null;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)

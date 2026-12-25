@@ -1063,7 +1063,7 @@ void pio_sm_exec_wait_blocking(PIO pio, uint sm, uint instr) {
     pio_sm_exec(pio, sm, instr);
     uint64_t wait = 1000;
     while (pio_sm_is_exec_stalled(pio, sm)) {
-        sleep_until(now_ns() + wait);
+        rw::sleep_until(now_ns() + wait);
         if (wait < 8000) wait *= 2;
     }
 }
@@ -1200,7 +1200,7 @@ void pio_sm_put_blocking(PIO pio, uint sm, uint32_t data) {
         if (s.tx.count < fifo_cap(s, true)) break;
         if (s.lag || !s.enabled) wait_slice(kForever);   /* one behind pops at the next slice */
         else {
-            sleep_until(now_ns() + wait);
+            rw::sleep_until(now_ns() + wait);
             if (wait < 8000) wait *= 2;
         }
     }
@@ -1216,7 +1216,7 @@ uint32_t pio_sm_get_blocking(PIO pio, uint sm) {
         if (s.rx.count > 0) break;
         if (s.lag || !s.enabled) wait_slice(kForever);   /* one behind pushes at the start of the next slice */
         else {
-            sleep_until(now_ns() + wait);
+            rw::sleep_until(now_ns() + wait);
             if (wait < 8000) wait *= 2;
         }
     }

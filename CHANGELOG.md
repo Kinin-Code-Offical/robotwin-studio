@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A joint's every setting through the API.** `world.edit`'s `joint` changes a joint and `join` makes one with its limits, break force and torque, motor, spring, bearing and fit, the joint it follows, and character and six-axis joints, which only the app's window could set; `world.describe` tells them in the same names and units. `world.joints` reads how far each has turned and what it carries as the world runs, and `joint.target` sends its motor. Test: `ApiJointsTests` [eklem-api]
 - **An object and a cable changed where they stand, through the API.** `world.edit`'s `set` takes a body's `size`, `infill`, `color` and collision `layer`, `cable` changes a plugged cable's gauge, length, colour, ties and soldered ends, and `layers` says which layers pass through each other. `world.describe` tells all of them, so what is read can be written back: every ready world is tried so. Test: `ApiObjectsTests`.
 - **A vehicle's room through the API.** `world.load`'s `ambient` sets the temperature of a vehicle on a ready arena, as it does a circuit's. Test: `WindowedRunnerTests` [devre-kosucu]
+- **Software timers in the ESP32's fast mode and on the Pico.** `esp_timer`, `Ticker`, FreeRTOS's `xTimer…`, event groups, stream and message buffers, and static tasks, queues and semaphores; on the Pico the SDK's alarms, alarm pools and repeating timers. A timer calls on its own microsecond beside a `loop()` that never waits. Two sketches print the same line in the fast mode and as the real chip's build. Test: `SketchTimerTests` [cizim-zamanlayici]
 
 ### Changed
 
@@ -167,6 +168,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What hangs on a wire stays on it.** A ring on a wire was held by the wire's own soft pull alone: 100 g sank 14 cm on 12 cm of wire, and one that slid to a plug fell off it (one start in a hundred). It hangs by the wire's copper now, within 0.6 % of the statics. Test: `OpenModelWireTests` [tel-halka]
 - **An STM32's and a Pico W's sketch is built for its own board.** It was built as a Pico's: a Blue Pill's or a Nucleo's sketch with a hardware timer did not compile, `LED_BUILTIN` was another pin, the other files of a sketch with tabs were left out, and an error was told a line too low. The ready Blue Pill project runs its program again. Test: `BoardMarkTests`, `--run-parity` (a ready project whose board idles fails) [kart-isareti]
 - **A sketch of several files is built whole for a circuit run through the API.** An ESP32's, a Pico's or an STM32's other files were left out of the build, so it failed at the first `#include` of its own. Test: `WindowedRunnerTests` [devre-kosucu]
+- **Two windows that built the same sketch at the same moment got in each other's way.** They share one build folder, and one of them ended with "the process cannot access the file" and a board without a program; the second one waits for the first's build now, on every board and in headless runs. Test: `SketchCacheRaceTests` [ayni-derleme]
 
 ## [0.15.12] - 2026-12-24 (Early access)
 

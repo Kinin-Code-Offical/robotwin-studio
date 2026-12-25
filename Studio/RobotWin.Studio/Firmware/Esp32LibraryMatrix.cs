@@ -67,6 +67,159 @@ void loop() { delay(100); }
             new Case("Arduino-ESP32 2.x çağrıları", "",
                 "#include <esp_task_wdt.h>\nvolatile int ticks=0;void IRAM_ATTR onTick(){ticks++;}\nvoid setup(){Serial.begin(115200);ledcSetup(3,5000,10);ledcAttachPin(18,3);ledcWrite(3,512);hw_timer_t*t=timerBegin(0,80,true);timerAttachInterrupt(t,&onTick,true);timerAlarmWrite(t,10000,true);timerAlarmEnable(t);int w=esp_task_wdt_init(5,false);delay(105);timerAlarmDisable(t);int n=ticks;delay(50);Serial.printf(\"SONUC duty=%u freq=%u ticks=%d after=%d wdt=%d\\n\",(unsigned)ledcRead(3),(unsigned)ledcReadFreq(3),n,ticks-n,w);}\nvoid loop(){delay(100);}\n",
                 @"^SONUC duty=512 freq=5000 ticks=1[01] after=0 wdt=0$", "çekirdek 2.x için yazılmış çizim; gerçek kart derlemesinde rw_esp32_v2.h ile"),
+            // not a library of the installed ones: ESP-IDF's software timers and the core's own Ticker, beside a loop that never waits
+            new Case("esp_timer ve Ticker", "", @"
+#include <esp_timer.h>
+#include <Ticker.h>
+volatile int ticks = 0, singles = 0, inside = -1, added = 0, onces = 0, turns = 0, calls[2];
+esp_timer_handle_t every, single, slow[2];
+Ticker a, b, c;
+void tick(void*) { ticks++; }
+void once(void* arg) { singles += (int)(intptr_t)arg; inside = esp_timer_is_active(single); }
+void spin(uint32_t us) { uint32_t t0 = micros(); while (micros() - t0 < us) {} }
+void slowly(void* arg) { int i = (int)(intptr_t)arg; if (calls[i]++ == 0) spin(4500); }
+void add(int n) { added += n; }
+void turn() { turns++; if (turns == 4) c.detach(); }
+void onceDone() { onces++; }
+esp_timer_handle_t made(esp_timer_cb_t fn, void* arg, bool skip) {
+  esp_timer_create_args_t args = {};
+  args.callback = fn; args.arg = arg; args.name = ""t""; args.skip_unhandled_events = skip;
+  esp_timer_handle_t h = NULL;
+  esp_timer_create(&args, &h);
+  return h;
+}
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+  String r = ""SONUC"";
+  r += "" yok="" + String((int)esp_timer_create(NULL, &every));
+  every = made(tick, NULL, false);
+  single = made(once, (void*)7, false);
+  int r1 = esp_timer_start_periodic(every, 1000), r2 = esp_timer_start_periodic(every, 1000);
+  uint64_t expiry = 0;
+  int r3 = esp_timer_delete(every), r4 = esp_timer_get_expiry_time(every, &expiry);
+  r += "" kod="" + String(r1) + "","" + String(r2) + "","" + String(r3) + "","" + String(r4);
+  esp_timer_start_once(single, 2500);
+  spin(5000);
+  int r5 = esp_timer_stop(single), r6 = esp_timer_restart(single, 100);
+  r += "" tek="" + String(singles) + "","" + String(inside) + "","" + String(r5) + "","" + String(r6);
+  esp_timer_start_once(single, 50000);
+  int r7 = esp_timer_restart(single, 1000);
+  spin(1700);
+  r += "" yeniden="" + String(r7) + "","" + String(singles);
+  for (int i = 0; i < 2; i++) {
+    slow[i] = made(slowly, (void*)(intptr_t)i, i == 1);
+    esp_timer_start_periodic(slow[i], 1000);
+    spin(10300);
+    esp_timer_stop(slow[i]);
+  }
+  r += "" geciken="" + String(calls[0]) + "","" + String(calls[1]);
+  int t0 = ticks;
+  a.attach_ms(10, add, 5);
+  b.once(0.02f, onceDone);
+  c.attach_ms(3, turn);
+  spin(95000);
+  int passed = ticks - t0;
+  r += "" ticker="" + String(added) + "","" + String(onces) + "","" + String(turns) + "","" + String(a.active()) + String(b.active()) + String(c.active());
+  a.detach();
+  spin(30000);
+  r += "" sonra="" + String(added) + "" tik="" + String(passed >= 94 && passed <= 96 ? 95 : passed);
+  Serial.println(r);
+}
+void loop() { delay(100); }
+",
+                @"^SONUC yok=258 kod=0,259,259,262 tek=7,1,259,259 yeniden=0,14 geciken=10,6 ticker=45,1,4,100 sonra=45 tik=95$", "1 ms'lik zamanlayıcı beklemeyen bir döngünün yanında; 4,5 ms süren çağrıdan sonra kaçanlar ardı ardına ya da atlanarak"),
+            // not a library: FreeRTOS's software timers, event groups, stream and message buffers
+            new Case("FreeRTOS zamanlayıcı, olay grubu, akış tamponu", "", @"
+#include <freertos/timers.h>
+#include <freertos/event_groups.h>
+#include <freertos/stream_buffer.h>
+#include <freertos/message_buffer.h>
+int counted = 0;
+volatile int firedAt = -1, pended = 0, deleted = 0, active = -1;
+TickType_t t0;
+String who;
+EventGroupHandle_t group;
+StreamBufferHandle_t bytes;
+MessageBufferHandle_t messages;
+volatile int metAt[4], metWith[4];
+void onEvery(TimerHandle_t t) { int* n = (int*)pvTimerGetTimerID(t); if (++*n == 5) xTimerStop(t, 0); }
+void onSingle(TimerHandle_t t) { firedAt = xTaskGetTickCount() - t0; who = pcTaskGetName(NULL); active = xTimerIsTimerActive(t); }
+void onGone(TimerHandle_t t) { xTimerDelete(t, 0); deleted++; }
+void later(void* p, uint32_t n) { pended += (int)(intptr_t)p * 10 + n; }
+void meets(void* arg) {
+  int me = (int)(intptr_t)arg;
+  vTaskDelay(5 * me);
+  metWith[me] = xEventGroupSync(group, 1 << me, 0x0E, portMAX_DELAY);
+  metAt[me] = xTaskGetTickCount() - t0;
+  vTaskDelete(NULL);
+}
+void sender(void*) {
+  for (int i = 0; i < 10; i++) { char c = 'a' + i; xStreamBufferSend(bytes, &c, 1, portMAX_DELAY); vTaskDelay(1); }
+  const char* words[] = { ""one"", ""a longer message"", ""x"" };
+  for (const char* w : words) xMessageBufferSend(messages, w, strlen(w), portMAX_DELAY);
+  vTaskDelay(portMAX_DELAY);
+}
+void setup() {
+  Serial.begin(115200);
+  delay(200);
+  String r = ""SONUC"";
+  TimerHandle_t every = xTimerCreate(""every"", pdMS_TO_TICKS(10), pdTRUE, &counted, onEvery);
+  static StaticTimer_t room;
+  TimerHandle_t single = xTimerCreateStatic(""single"", pdMS_TO_TICKS(20), pdFALSE, NULL, onSingle, &room);
+  xTimerStart(every, 0);
+  delay(95);
+  r += "" sayi="" + String(counted) + "","" + String((int)xTimerIsTimerActive(every));
+  xTimerReset(every, 0);
+  delay(25);
+  int mid = counted;
+  xTimerChangePeriod(every, 5, 0);
+  delay(23);
+  xTimerStop(every, 0);
+  r += "","" + String(mid) + "","" + String(counted - mid);
+  t0 = xTaskGetTickCount();
+  xTimerStart(single, 0);
+  delay(15);
+  xTimerReset(single, 0);
+  delay(40);
+  r += "" tek="" + String(firedAt) + "","" + String(active) + "","" + who;
+  xTimerStart(xTimerCreate(""gone"", 2, pdTRUE, NULL, onGone), 0);
+  xTimerPendFunctionCall(later, (void*)4, 2, 0);
+  delay(20);
+  r += "" silinen="" + String(deleted) + "" sonraya="" + String(pended);
+  group = xEventGroupCreate();
+  t0 = xTaskGetTickCount();
+  for (int i = 1; i <= 3; i++) xTaskCreate(meets, ""meets"", 3072, (void*)(intptr_t)i, 1 + i, NULL);
+  delay(30);
+  r += "" bulusma="";
+  for (int i = 1; i <= 3; i++) r += String(metAt[i]) + "":"" + String(metWith[i]) + "" "";
+  r += ""kalan="" + String((int)xEventGroupGetBits(group));
+  t0 = xTaskGetTickCount();
+  int none = xEventGroupWaitBits(group, BIT4 | BIT5, pdTRUE, pdTRUE, 7);
+  int waited = xTaskGetTickCount() - t0;
+  xEventGroupSetBits(group, BIT4 | BIT0);
+  int any = xEventGroupWaitBits(group, BIT4 | BIT5, pdTRUE, pdFALSE, 0);
+  r += "" bit="" + String(none) + "","" + String(waited) + "","" + String(any) + "","" + String((int)xEventGroupGetBits(group));
+  bytes = xStreamBufferCreate(16, 8);
+  messages = xMessageBufferCreate(64);
+  xTaskCreate(sender, ""sender"", 3072, NULL, 1, NULL);
+  char got[32] = { 0 };
+  int n = xStreamBufferReceive(bytes, got, sizeof got, portMAX_DELAY);
+  r += "" akis="" + String(n) + ""/"" + String(got);
+  delay(10);
+  n = xStreamBufferReceive(bytes, got, sizeof got, 0);
+  r += ""+"" + String(n) + "" ileti="" + String((int)xMessageBufferSpacesAvailable(messages));
+  for (int i = 0; i < 3; i++) {
+    n = xMessageBufferReceive(messages, got, i == 1 ? 10 : (int)sizeof got, 0);
+    if (n == 0) { r += "",0""; n = xMessageBufferReceive(messages, got, sizeof got, 0); }
+    got[n] = 0;
+    r += "","" + String(got);
+  }
+  Serial.println(r);
+}
+void loop() { delay(100); }
+",
+                @"^SONUC sayi=5,0,7,4 tek=35,0,Tmr Svc silinen=1 sonraya=42 bulusma=15:14 15:14 15:14 kalan=0 bit=0,7,17,1 akis=8/abcdefgh\+2 ileti=32,one,0,a longer message,x$", "`xTimer`, `xEventGroupSync`, akış ve ileti tamponları; değerler çekirdeğin kendisinin"),
             // not a library: mbedTLS on the chip's SHA and AES accelerators (the byte buffers unaligned, as the chip allows)
             new Case("mbedTLS (SHA, AES)", "", @"// SHA-1/256/384/512 and AES-128 through mbedTLS, on the chip's accelerators (FIPS test vectors)
 #include <mbedtls/sha1.h>

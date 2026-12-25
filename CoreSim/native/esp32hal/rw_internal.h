@@ -54,6 +54,9 @@ uint64_t ms_to_ns(uint64_t ms);
 uint64_t cost(double nanoseconds);    /* scaled by rw_config.cost_scale */
 /* The n-th FreeRTOS tick boundary (1 ms) from now, absolute: where vTaskDelay(n) and tick timeouts end. */
 uint64_t tick_deadline(uint32_t ticks);
+/* The end of a FreeRTOS call's wait of so many ticks (portMAX_DELAY: none), and whether the caller may wait at all. */
+inline uint64_t wait_deadline(uint32_t ticks) { return ticks == 0xffffffffu ? kForever : tick_deadline(ticks); }
+bool can_block(uint32_t ticks);
 /* [rp2040] An absolute time ns from now on the task's own clock (what sleep_ms() waits for: no tick rounding). */
 uint64_t deadline_ns(uint64_t ns);
 
@@ -101,6 +104,7 @@ void suspend_task(void* task);
 void resume_task(void* task);
 const char* task_name(void* task);
 int task_priority(void* task);
+int task_state(void* task);            /* as eTaskState: 0 running, 1 ready, 2 blocked, 3 suspended, 4 deleted */
 void set_task_priority(void* task, int priority);
 int task_count();
 void* find_task(const char* name);
@@ -133,6 +137,7 @@ void hal_rmt_reset();
 void hal_pcnt_reset();
 void hal_gpio_driver_reset();
 void hal_mcpwm_reset();
+void hal_timers_reset();                                   /* chip reset: esp_timer, FreeRTOS's timers, the RP2040's alarms (rw_timers.cpp) */
 void hal_mcpwm_cap_reset();                                /* every capture timer and channel released (rw_mcpwm_cap.cpp) */
 void hal_mcpwm_cap_edge(int gpio, int level, uint64_t time_ns);   /* an input pin's edge, for the capture channels on it */
 void hal_mcpwm_fault_edge(int gpio, int level);            /* and for the MCPWM's GPIO faults on it (rw_mcpwm.cpp) */

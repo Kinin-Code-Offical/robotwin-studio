@@ -69,6 +69,9 @@ const char* esp_err_to_name(esp_err_t code);
 #ifndef ESP_ERR_TIMEOUT
 #define ESP_ERR_TIMEOUT 0x107
 #endif
+#ifndef ESP_ERR_NOT_FINISHED
+#define ESP_ERR_NOT_FINISHED 0x10C
+#endif
 
 #ifdef __cplusplus
 extern "C" {

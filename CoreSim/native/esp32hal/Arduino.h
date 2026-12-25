@@ -333,6 +333,7 @@ int rw_printf(const char* format, ...);
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
+#include "freertos/event_groups.h"   /* and with it freertos/timers.h, as the core's esp32-hal.h brings them */
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_sleep.h"
@@ -380,6 +381,7 @@ public:
     size_t getTotalHeap() { return 256 * 1024; }
 };
 extern RP2040 rp2040;
+#include "pico/time.h"   /* [cizim-zamanlayici] as the core's Arduino.h brings it */
 #endif
 #ifdef ROBOTWIN_STM32
 /* [stm32] STM32duino's helpers next to Arduino's */

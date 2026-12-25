@@ -754,6 +754,16 @@ void set_task_priority(void* task, int priority) {
     g_preempt_hint = true;
 }
 
+bool can_block(uint32_t ticks) { return ticks != 0 && on_task() && !in_isr(); }
+
+int task_state(void* task) {
+    const Task* t = static_cast<Task*>(task);
+    if (!t || t == t_self) return 0;
+    if (t->finished || t->kill) return 4;
+    if (t->suspended) return 3;
+    return t->wake > g_now ? 2 : 1;
+}
+
 int task_count() {
     int n = 0;
     for (const Task* t : g_tasks) if (!t->finished) n++;

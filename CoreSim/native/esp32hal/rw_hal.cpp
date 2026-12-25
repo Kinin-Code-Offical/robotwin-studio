@@ -504,6 +504,7 @@ void hal_reset() {
     hal_pcnt_reset();
     hal_gpio_driver_reset();
     hal_mcpwm_reset();
+    hal_timers_reset();
     hal_mcpwm_cap_reset();
     hal_mcpwm_legacy_reset();
 #ifdef ROBOTWIN_RP2040
@@ -933,11 +934,11 @@ extern "C" void delay(uint32_t ms) {
     }
 #ifdef ROBOTWIN_RP2040
     // [rp2040] Arduino-Pico's delay() is the SDK's sleep_ms(): exactly ms (no FreeRTOS ticks)
-    sleep_until(deadline_ns((uint64_t)ms * 1000000ull));
+    rw::sleep_until(deadline_ns((uint64_t)ms * 1000000ull));
     return;
 #endif
 
-    sleep_until(tick_deadline(ms));
+    rw::sleep_until(tick_deadline(ms));
 }
 
 extern "C" void delayMicroseconds(uint32_t us) {

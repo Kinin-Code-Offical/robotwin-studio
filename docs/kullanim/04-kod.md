@@ -258,7 +258,7 @@ Desteklenenler:
 - `pinMode`, `digitalRead/Write`, `attachInterrupt`
 - `analogRead` (zayıflatma ve çözünürlük ayarlarıyla), `analogWrite`, `ledc*` PWM, `dacWrite`, `touchRead`, `tone`, `pulseIn`
 - Donanım zamanlayıcıları, `millis`, `micros`, gecikmeler
-- FreeRTOS görevleri, kuyruklar, semaforlar
+- FreeRTOS görevleri, kuyruklar, semaforlar, yazılım zamanlayıcıları (`xTimer…`), olay grupları, akış ve ileti tamponları; `esp_timer` ve `Ticker`
 - `Serial`, `Wire` (I²C), `EEPROM`, `Servo` / `ESP32Servo`
 - `WiFi` (dünya içinde sanal ağ; İnternet yok), BLE (temel özellikler), Bluetooth seri (`BluetoothSerial`), **Bluepad32** (PS5, PS4, Xbox kumandaları)
 - **ESP-NOW** (`esp_now.h`): kartlar arasında yönlendiricisiz kısa mesajlar (en çok 250 bayt). Gerçek sürücüdeki gibi önce `WiFi.mode(WIFI_STA)`, sonra `esp_now_init()`; tek adrese gönderim yalnız `esp_now_add_peer` ile eklenen eşe yapılır (yayın adresi FF:FF:FF:FF:FF:FF de eş olarak eklenir). Çerçeveler dünyanın radyo ortamında mesafe, duvar ve sönümlenmeyle iletilir. Tek adrese gönderim alındı onayı beklenip 7 kez yeniden denenir, gönderme geri çağrısı başarıyı ya da başarısızlığı bildirir. Yayın her zaman başarılı sayılır. ESP-IDF 4 ve 5 geri çağrı biçimlerinin ikisi de olur.
@@ -321,6 +321,7 @@ Arduino'daki tablo gibi: her özelliğin iki modda çalışıp çalışmadığı
 | MCPWM yakalama (`driver/mcpwm_cap.h`) | ✓ (devrenin kenarları kendi zamanlarında) | ✓ (yakalama zamanlayıcısı, kanallar, kesme) | `Esp32Tests`: 2 kHz %30 dış sinyal ve çipin kendi 1 kHz %25 LEDC'si; gerçek yonga derlemesiyle iki modda aynı: 80 MHz, periyot 80000, yüksek 20000 tik | donanım uyumlu modda dış kenarlar kartın devre örneklemesi kadar kesin |
 | MCPWM eşitleme ve taşıyıcı (`driver/mcpwm_sync.h`, `mcpwm_operator_apply_carrier`) | ✓ | ✓ (TIMERn_SYNC, TIMER_SYNCI_CFG, CARRIERn_CFG) | `Esp32PcntTests`, `Esp32SocPeripheralTests`: B zamanlayıcısı A'nın sıfırıyla 250 fazına yüklenir, B'nin sıfırı A'nınkinden 750 µs sonra; yazılımla ve GPIO'dan eşitleme, yakalama zamanlayıcısı da; 1 MHz taşıyıcı %50'lik PWM'i %25,1'e kıyar. Gerçek yonga derlemesiyle iki mod aynı sayıları verir; IDF 5.5 grup saatini 80 MHz seçtiği için 625 kHz'in altındaki taşıyıcıyı gerçek sürücü gibi reddeder. Devre çıkışı frekans ve görev oranı olarak gördüğünden eşitleme olayların ve yakalamanın zamanını, aynı periyottaki zamanlayıcıların fazını belirler; taşıyıcılı çıkış taşıyıcının frekansında, PWM periyodu boyunca ortalama görev oranıyla gelir. |
 | FreeRTOS (görev, kuyruk, semafor) | ✓ | ✓ (iki çekirdek, çekirdekler arası kesme) | dimmer ve bütün donanım yazılımları | |
+| Yazılım zamanlayıcıları (`esp_timer`, `Ticker`, `xTimer`), olay grubu, akış ve ileti tamponu | ✓ (kendi mikrosaniyesinde, beklemeyen bir `loop()`'un yanında da) | ✓ (yazılımın kendi çekirdeği) | `SketchTimerTests`; gerçek yonga derlemesiyle iki modda aynı satır | `ESP_TIMER_ISR` yok (Arduino-ESP32'nin derlemesinde de yok) |
 | Bekçi köpekleri, panik | ✓ (görev bekçisi, `enableLoopWDT`; simüle zamanda, IDF'nin iletileriyle; `abort()`, tutmayan `assert` ve `configASSERT` da) | ✓ (kesme ve görev bekçisi) | kesmeler kapalı sonsuz döngü: kesme bekçisi, panik raporu, `SW_CPU_RESET`, çizim yeniden başlar | hızlı modda kesme bekçisi yok (kesmeler bilgisayarda kapatılamaz) |
 | Derin / hafif uyku | ✓ | ✓ | iki kez 200 ms derin uyku, `RTC_DATA_ATTR` korunur; hafif uykuda 0,5 s, GPIO4 ile hemen uyanış | |
 | Besleme akımı radyolarla | ✓ | ✓ | `Esp32RadioCurrentTests`: radyosuz 80 mA, Wi-Fi açıkken +50, Bluetooth denetleyicisi (BLE ya da Classic) açıkken +50, ikisi birden +100 mA; kapanınca geri iner (donanım uyumlu modda sürücülerin kendi durumundan) | ortalama akım: TX patlamalarının anlık tepesi (≈240 mA) değil |
@@ -349,6 +350,8 @@ Popüler Arduino kütüphanelerinin her biri kendi küçük çizimiyle iki modda
 | Kütüphane | Sürüm | Hızlı mod | Donanım uyumlu | Bastığı | Not |
 | --- | --- | --- | --- | --- | --- |
 | Arduino-ESP32 2.x çağrıları | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | çekirdek 2.x için yazılmış çizim (bkz. Çekirdek sürümleri) |
+| `esp_timer` ve `Ticker` (çekirdek) | — | ✓ | ✓ | `geciken=10,6 ticker=45,1,4 tik=95` | 1 ms'lik zamanlayıcı beklemeyen bir döngünün yanında; 4,5 ms süren bir çağrıdan sonra kaçanlar ardı ardına gelir ya da atlanır |
+| FreeRTOS zamanlayıcı, olay grubu, tampon (çekirdek) | — | ✓ | ✓ | `sayi=5,0,7,4 bulusma=15:14 akis=8/abcdefgh+2` | `xTimer`, `xEventGroupSync`, akış ve ileti tamponları |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | dünyanın internet sunucusundaki MQTT aracısı: ad DNS ile çözülür, ileti aracıdan geri gelir |
 | HTTPClient (çekirdek) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | dünyanın internet sunucusu; hızlı modda http:// (https:// donanım uyumlu modda) |
@@ -400,6 +403,7 @@ Gerçek kart derlemesi Arduino-ESP32 3.3.13 ile yapılır; Bluepad32 kullanan ç
 
 - `analogRead()` varsayılan 10 bittir (`analogReadResolution(12)` ile 12), ADC doğrusaldır ve ADC_VREF'e (3,3 V) göre ölçer; ESP32'nin zayıflatma eğrisi yoktur.
 - `delay(ms)` tam o kadar sürer (Pico'da FreeRTOS tiki yoktur), işlemci 133 MHz'dir, `setup()` açılıştan yaklaşık 20 ms sonra başlar.
+- Zamanlayıcılar SDK'nındır: `add_alarm_in_us()`, `add_repeating_timer_ms()` ve alarm havuzları (16 alarm) kendi mikrosaniyelerinde kesme olarak çağırır; `Ticker` da vardır.
 - İkinci çekirdek: çizimde `setup1()` ve `loop1()` varsa ikinci Cortex-M0+ çekirdeğinde ayrı çalışırlar.
 - `analogWriteRange()` ve `analogWriteFreq()`: aralık PWM sayacının tepe değeridir (varsayılan 255, 1 kHz).
 - Kartın kendisi: VBUS (USB) Schottky ile VSYS'e, RT6150 buck-boost VSYS'ten 3V3'e; 3V3_EN regülatörü kapatır, RUN sıfırlamadır; yerleşik yeşil LED GP25'te 470 Ω ile.

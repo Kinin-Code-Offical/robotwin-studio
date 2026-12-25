@@ -90,14 +90,18 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             string dir = Path.Combine(root, target, "abi" + Esp32CoSimulation.AbiVersion + "-" + FirmwareSource.HashOf(target + "\n" + source)
                 + "-h" + Esp32SketchCompiler.ShimStamp + Esp32SketchCompiler.BoardStamp(source) + (libs.Length > 0 ? "-l" + libs : string.Empty));
             string marker = Path.Combine(dir, "build.path"), failed = Path.Combine(dir, "fast.failed");
-            if (File.Exists(marker) && File.ReadAllText(marker).Trim() is { } cached && File.Exists(cached)) return cached;
-            if (File.Exists(failed))
+            bool Known(out string? dll)
             {
-                _lastError = File.ReadAllText(failed);
+                dll = BuildLock.ReadMark(marker)?.Trim();
+                if (dll != null && File.Exists(dll)) return true;
+                dll = null;
+                if (BuildLock.ReadMark(failed) is not { } why) return false;
+                _lastError = why;
                 _lastDiagnostics = ReadDiagnostics(failed + ".tsv");
-                return null;
+                return true;
             }
 
+            if (Known(out var cached)) return cached;
             if (!Esp32SketchCompiler.IsToolchainAvailable)
             {
                 _lastError = Esp32SketchCompiler.MissingToolchain.English;
@@ -106,6 +110,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
             try
             {
+                using var alone = BuildLock.Take(dir);
+                if (Known(out cached)) return cached;   // [ayni-derleme] another window or run built it meanwhile
                 string sketchDir = Path.Combine(dir, "sketch");
                 if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
                 Directory.CreateDirectory(sketchDir);
@@ -125,7 +131,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 var build = compiler.Compile(main, Path.Combine(dir, "out"));
                 if (build.Success && build.DllPath != null && File.Exists(build.DllPath))
                 {
-                    File.WriteAllText(marker, build.DllPath);
+                    BuildLock.WriteWhole(marker, build.DllPath);
                     return build.DllPath;
                 }
 
@@ -133,7 +139,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 _lastError = error != null ? Path.GetFileName(error.File) + ":" + error.Line + ": " + error.Message : "the build failed";
                 _lastDiagnostics = build.Diagnostics.ToList();
                 WriteDiagnostics(failed + ".tsv", _lastDiagnostics);
-                File.WriteAllText(failed, _lastError);
+                BuildLock.WriteWhole(failed, _lastError);
                 return null;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)

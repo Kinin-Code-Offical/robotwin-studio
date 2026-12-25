@@ -258,7 +258,7 @@ Supported:
 - `pinMode`, `digitalRead/Write`, `attachInterrupt`
 - `analogRead` (with attenuation and resolution settings), `analogWrite`, `ledc*` PWM, `dacWrite`, `touchRead`, `tone`, `pulseIn`
 - Hardware timers, `millis`, `micros`, delays
-- FreeRTOS tasks, queues, semaphores
+- FreeRTOS tasks, queues, semaphores, software timers (`xTimer…`), event groups, stream and message buffers; `esp_timer` and `Ticker`
 - `Serial`, `Wire` (I²C), `EEPROM`, `Servo` / `ESP32Servo`
 - `WiFi` (a virtual network inside the world; no Internet), BLE (basic features), Bluetooth serial (`BluetoothSerial`), **Bluepad32** (PS5, PS4, Xbox controllers)
 - **ESP-NOW** (`esp_now.h`): short messages between boards without a router (250 bytes at most). As with the real driver, first `WiFi.mode(WIFI_STA)`, then `esp_now_init()`. A unicast send goes only to a peer added with `esp_now_add_peer` (the broadcast address FF:FF:FF:FF:FF:FF is added as a peer too). Frames cross the world's radio medium with its distance, walls and fading. A unicast send waits for its acknowledgement and is retried up to 7 times, and the send callback reports success or failure. A broadcast always reports success. Both the ESP-IDF 4 and 5 callback forms are accepted.
@@ -321,6 +321,7 @@ Like the Arduino table: whether each feature works in the two modes, how it was 
 | MCPWM capture (`driver/mcpwm_cap.h`) | ✓ (the circuit's edges at their own times) | ✓ (capture timer, channels, interrupt) | `Esp32Tests`: an external 2 kHz 30 % signal and the chip's own 1 kHz 25 % LEDC; in a real-chip build both modes alike: 80 MHz, period 80000, high 20000 ticks | in the hardware-compatible mode external edges are as exact as the board's circuit samples |
 | MCPWM sync and carrier (`driver/mcpwm_sync.h`, `mcpwm_operator_apply_carrier`) | ✓ | ✓ (TIMERn_SYNC, TIMER_SYNCI_CFG, CARRIERn_CFG) | `Esp32PcntTests`, `Esp32SocPeripheralTests`: timer B is loaded with phase 250 on timer A's zero, so B's zero comes 750 µs after A's; software and GPIO sync, the capture timer too; a 1 MHz carrier chops a 50 % PWM to 25.1 %. In a real-chip build both modes give the same numbers; as IDF 5.5 sets the group clock to 80 MHz, a carrier under 625 kHz is refused as the real driver does. The circuit sees an output by its frequency and duty, so a sync sets when events and captures come and the phase between timers of one period; a carried output comes at the carrier's frequency with its duty averaged over the PWM period. |
 | FreeRTOS (tasks, queues, semaphores) | ✓ | ✓ (two cores, inter-core interrupts) | the dimmer and every hardware firmware | |
+| Software timers (`esp_timer`, `Ticker`, `xTimer`), event groups, stream and message buffers | ✓ (on their own microsecond, beside a `loop()` that never waits too) | ✓ (the firmware's own kernel) | `SketchTimerTests`; the same line in both modes with the real chip build | no `ESP_TIMER_ISR` (Arduino-ESP32's build has none either) |
 | Watchdogs, panic | ✓ (task watchdog, `enableLoopWDT`; on simulated time, with IDF's messages; `abort()`, a failed `assert` and `configASSERT` too) | ✓ (interrupt and task watchdogs) | an endless loop with interrupts off: interrupt watchdog, panic report, `SW_CPU_RESET`, the sketch starts again | no interrupt watchdog in the fast mode (interrupts cannot be switched off on the PC) |
 | Deep / light sleep | ✓ | ✓ | deep sleep twice for 200 ms with `RTC_DATA_ATTR` kept; light sleep 0.5 s, woken at once by GPIO4 | |
 | Supply current with the radios | ✓ | ✓ | `Esp32RadioCurrentTests`: 80 mA with no radio, +50 with Wi-Fi on, +50 with the Bluetooth controller (BLE or Classic) on, +100 with both; back down when they go off (in the hardware-compatible mode from the drivers' own state) | an average: not the TX bursts' peaks (≈240 mA) |
@@ -349,6 +350,8 @@ Each popular Arduino library was built with a small sketch of its own in both mo
 | Library | Version | Fast mode | Hardware-compatible | Printed | Note |
 | --- | --- | --- | --- | --- | --- |
 | Arduino-ESP32 2.x calls | — | ✓ | ✓ | `duty=512 freq=5000 ticks=10` | a sketch written for the 2.x core (see Core versions) |
+| `esp_timer` and `Ticker` (core) | — | ✓ | ✓ | `geciken=10,6 ticker=45,1,4 tik=95` | a 1 ms timer beside a loop that never waits; after a callback of 4.5 ms the missed calls come one after another, or are skipped |
+| FreeRTOS timers, event groups, buffers (core) | — | ✓ | ✓ | `sayi=5,0,7,4 bulusma=15:14 akis=8/abcdefgh+2` | `xTimer`, `xEventGroupSync`, stream and message buffers |
 | ArduinoJson | 7.4.3 | ✓ | ✓ | `{"a":1,"b":[2,3],"c":4.5}` |  |
 | PubSubClient | 2.8 | ✓ | ✓ | `wifi=1 connect=1 state=0 got=rw/test=merhaba` | the MQTT broker of the world's internet server: the name resolved by DNS, the message back from the broker |
 | HTTPClient (core) | — | ✓ | ✓ | `get=200 unix=1 post=200 read=200 back=sicak=1` | the world's internet server; http:// in the fast mode (https:// in the hardware-compatible mode) |
@@ -400,6 +403,7 @@ The **Raspberry Pi Pico** is under **Boards**. Its sketch is built with the Ardu
 
 - `analogRead()` gives 10 bits by default (12 with `analogReadResolution(12)`); the ADC is linear against ADC_VREF (3.3 V), without the ESP32's attenuation curve.
 - `delay(ms)` lasts exactly that (the Pico has no FreeRTOS tick), the CPU runs at 133 MHz, and `setup()` starts about 20 ms after power-up.
+- Timers are the SDK's: `add_alarm_in_us()`, `add_repeating_timer_ms()` and alarm pools (16 alarms) call as interrupts on their own microsecond; `Ticker` is there too.
 - The second core: a sketch's `setup1()` and `loop1()` run on the second Cortex-M0+ of their own.
 - `analogWriteRange()` and `analogWriteFreq()`: the range is the PWM counter's top (255 and 1 kHz by default).
 - The board itself: VBUS (USB) reaches VSYS through a Schottky, the RT6150 buck-boost makes 3V3 from VSYS; 3V3_EN turns the regulator off, RUN is the reset; the green built-in LED is on GP25 behind 470 Ω.

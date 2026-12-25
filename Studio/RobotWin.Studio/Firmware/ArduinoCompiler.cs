@@ -219,9 +219,7 @@ namespace RobotWin.Studio.Firmware
         /// <summary>The cached native build of an ESP32 sketch, or null when it has not been built yet.</summary>
         public static string? CachedEsp32Dll(string source)
         {
-            string marker = Path.Combine(Esp32Dir(source), "build.path");
-            if (!File.Exists(marker)) return null;
-            string dll = File.ReadAllText(marker).Trim();
+            string? dll = RobotTwin.CoreSim.Firmware.BuildLock.ReadMark(Path.Combine(Esp32Dir(source), "build.path"))?.Trim();
             return File.Exists(dll) ? dll : null;
         }
 
@@ -231,8 +229,7 @@ namespace RobotWin.Studio.Firmware
         /// </summary>
         public static string? FailedEsp32FastBuild(string source)
         {
-            string marker = Path.Combine(Esp32Dir(source), "fast.failed");
-            return File.Exists(marker) ? File.ReadAllText(marker) : null;
+            return RobotTwin.CoreSim.Firmware.BuildLock.ReadMark(Path.Combine(Esp32Dir(source), "fast.failed"));
         }
 
         /// <summary>Builds an ESP32 sketch with MSVC (Visual Studio C++ tools) into a DLL; reuses an earlier build of the same source.</summary>
@@ -241,16 +238,18 @@ namespace RobotWin.Studio.Firmware
             var result = new BuildResult();
             var watch = Stopwatch.StartNew();
             string key = rp2040 ? PicoKey(source) : source;   // [rp2040] built apart from the same text for an ESP32
-            string? cached = CachedEsp32Dll(key);
-            if (cached != null)
+            bool Cached()
             {
+                if (CachedEsp32Dll(key) is not { } cached) return false;
                 result.Success = true;
                 result.Hex = "esp32:" + cached;
                 result.Log = "Önbellekteki derleme kullanıldı: " + cached;
                 result.Duration = watch.Elapsed;
                 RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCache.ReportError(null);
-                return result;
+                return true;
             }
+
+            if (Cached()) return result;
 
             string? vcvars = string.IsNullOrWhiteSpace(Shell.AppSettings.Current.VcVarsPath) ? null : Shell.AppSettings.Current.VcVarsPath;
             if (!RobotTwin.CoreSim.Firmware.Esp32.Esp32SketchCompiler.ToolchainAvailable(vcvars))
@@ -262,6 +261,8 @@ namespace RobotWin.Studio.Firmware
             }
 
             string dir = Esp32Dir(key);
+            using var alone = RobotTwin.CoreSim.Firmware.BuildLock.Take(dir);
+            if (Cached()) return result;   // [ayni-derleme] another window built it meanwhile
             string sketchDir = Path.Combine(dir, "sketch");
             if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
             Directory.CreateDirectory(sketchDir);
@@ -286,7 +287,7 @@ namespace RobotWin.Studio.Firmware
 
             if (build.Success && build.DllPath != null && File.Exists(build.DllPath))
             {
-                File.WriteAllText(Path.Combine(dir, "build.path"), build.DllPath);
+                RobotTwin.CoreSim.Firmware.BuildLock.WriteWhole(Path.Combine(dir, "build.path"), build.DllPath);
                 File.Delete(Path.Combine(dir, "fast.failed"));
                 result.Success = true;
                 result.Hex = "esp32:" + build.DllPath;
@@ -301,7 +302,7 @@ namespace RobotWin.Studio.Firmware
                     ? (string.IsNullOrEmpty(first.File) ? string.Empty : Path.GetFileName(first.File) + ":" + first.Line + ": ") + first.Message
                     : "the build failed");
                 if (result.Diagnostics.Count == 0) result.Diagnostics.Add(new CodeDiagnostic(1, 0, true, "Derleme başarısız (günlüğe bakın)."));
-                File.WriteAllText(Path.Combine(dir, "fast.failed"), (result.Diagnostics.FirstOrDefault(d => d.IsError) ?? result.Diagnostics[0]).Message);   // remembered: not built again for nothing
+                RobotTwin.CoreSim.Firmware.BuildLock.WriteWhole(Path.Combine(dir, "fast.failed"), (result.Diagnostics.FirstOrDefault(d => d.IsError) ?? result.Diagnostics[0]).Message);   // remembered: not built again for nothing
             }
 
             result.Duration = watch.Elapsed;
@@ -365,6 +366,7 @@ namespace RobotWin.Studio.Firmware
             }
 
             string safeKey = new string(workKey.Select(c => char.IsLetterOrDigit(c) || c == '-' ? c : '_').ToArray());
+            using var alone = await RobotTwin.CoreSim.Firmware.BuildLock.TakeAsync(Path.Combine(BuildRoot, safeKey), cancel).ConfigureAwait(false);   // [ayni-derleme]
             string sketchDir = Path.Combine(BuildRoot, safeKey, "sketch");
             string outDir = Path.Combine(BuildRoot, safeKey, "out");
             if (Directory.Exists(sketchDir)) Directory.Delete(sketchDir, true);
