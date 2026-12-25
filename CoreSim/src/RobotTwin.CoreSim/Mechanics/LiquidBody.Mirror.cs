@@ -169,6 +169,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         if ((set >> s & 1) == 0) continue;
                         if (set == 1 << s) (at, slots) = (s0 + s, j * Slots + on[s]);
+                        if (j != i) there *= Alike(s0 + s, j * Slots + on[s]);
                         int t = 3 * (s0 + s);
                         double two = 2 * _wdWas[j * Slots + on[s]];
                         was2 += 2 * _wdWas[s0 + s] * two;
@@ -203,6 +204,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     int its = MirrorsBy(j * Slots);
                     if ((its & its - 1) != 0) there = Math.Min(there, There(j * Slots, its, 1 << on - j * Slots));
+                    there *= Alike(ws, on);
                     if (there <= 0) continue;
                 }
 
@@ -274,7 +276,38 @@ namespace RobotTwin.CoreSim.Mechanics
                     && Math.Abs(off + _wdAt[s0 + s]) < 0.02 * Spacing) return s;
             }
 
-            return -1;
+            if (body == -2) return -1;
+            // [kenar-gorus] the face it turns away from, past an edge: the likest, and only where this one is that one's likest too
+            int on = Likest(j, ws);
+            return on >= 0 && Likest(i, on) == ws ? on - s0 : -1;
+        }
+
+        /// <summary>Particle j's slot on the body of slot <paramref name="ws"/> (another particle's) that faces most as that does, −1 where none is within 60°.</summary>
+        private int Likest(int j, int ws)
+        {
+            int n = 3 * ws, best = -1;
+            double most = Unlike;
+            for (int w = j * Slots + 1; w < j * Slots + Slots && _wb[w] != -1; w++)
+            {
+                int t = 3 * w;
+                double c = _wn[t] * _wn[n] + _wn[t + 1] * _wn[n + 1] + _wn[t + 2] * _wn[n + 2];
+                if (_wb[w] == _wb[ws] && !_wfield[w] && _wdAt[w] < _h && c > most) (best, most) = (w, c);
+            }
+
+            return best;
+        }
+
+        private const double Same = 0.9, Unlike = 0.5;
+
+        /// <summary>
+        /// [kenar-gorus] How much of an image is there by how alike the two slots it is seen in face: past an edge, or round a curve, each particle by it has a plane of its own. An image went out
+        /// at 26° between one step and the next, with all it pressed with.
+        /// </summary>
+        private double Alike(int wa, int wb)
+        {
+            int a = 3 * wa, b = 3 * wb;
+            double c = _wn[a] * _wn[b] + _wn[a + 1] * _wn[b + 1] + _wn[a + 2] * _wn[b + 2];
+            return c >= Same ? 1 : Math.Max(0, (c - Unlike) / (Same - Unlike));
         }
 
         /// <summary>A vector as the mirrors an image is seen in show it, by their normals at the substep's start (<see cref="_wnWas"/>) or now (<see cref="_wn"/>).</summary>

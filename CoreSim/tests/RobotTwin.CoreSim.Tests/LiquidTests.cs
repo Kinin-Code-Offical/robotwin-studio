@@ -110,6 +110,44 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [kenar-gorus] Still water pushes what is held in it by the weight of what it displaces, and evenly. A neighbour round an edge was seen whole or not at all, and a particle's image in
+        /// a face went out at an angle: each that came or went threw a particle off the body, and the push went up and down by a third, by over a half in a precise render's steps.
+        /// </summary>
+        [Theory]
+        [InlineData("box", false)]
+        [InlineData("cylinder", false)]
+        [InlineData("box", true)]
+        public void StillWaterPushesWhatIsHeldInItEvenly(string shape, bool precise)
+        {
+            const double s = 0.0045, L = 0.072, H = 0.045, wide = 0.027, tall = 0.018;
+            var scene = new PhysicsScene { GroundEnabled = false };
+            Wall(scene, new Vec3(0, 0, -0.005), new Vec3(L + 0.02, L + 0.02, 0.01));
+            foreach (int at in new[] { -1, 1 })
+            {
+                Wall(scene, new Vec3(at * (L / 2 + 0.005), 0, 0.05), new Vec3(0.01, L + 0.02, 0.1));
+                Wall(scene, new Vec3(0, at * (L / 2 + 0.005), 0.05), new Vec3(L, 0.01, 0.1));
+            }
+
+            var middle = new Vec3(0.001, 0.0007, 0.022);
+            var held = new SceneBody { Shape = shape == "box" ? CollisionShape.Box(new Vec3(wide, wide, tall)) : CollisionShape.Cylinder(wide / 2, tall), Position = middle, IsStatic = true };
+            scene.AddBody(held);
+            var water = new LiquidBody("w", LiquidKind.Water, s) { SleepEnabled = false };
+            if (precise) (water.CompressionTolerance, water.MaxStep, water.Iterations) = (0.01, 5e-4, 6);
+            water.Add(LiquidBody.Lattice(new Vec3(-L / 2, -L / 2, 0), new Vec3(L / 2, L / 2, H), s, x => Math.Max(Math.Abs(x.X), Math.Abs(x.Y)) > wide / 2 + 0.002 || Math.Abs(x.Z - middle.Z) > tall / 2 + 0.002));
+            var pushes = new List<double>();
+            for (int i = 0; i < 900; i++)
+            {
+                water.Step(scene, 1e-3);
+                if (i >= 500) pushes.Add(water.LastForces.TryGetValue(held, out var f) ? f.Z : 0);
+            }
+
+            double due = 998.2 * 9.81 * wide * wide * tall * (shape == "box" ? 1 : Math.PI / 4), mean = pushes.Average(), swing = Math.Sqrt(pushes.Average(f => (f - mean) * (f - mean)));
+            _out.WriteLine($"{shape}{(precise ? ", precise" : "")}: pushed by {mean / due:0.000} of the displaced water's weight, ± {swing / due:0.000} from step to step");
+            Assert.InRange(mean / due, 0.93, 1.09);
+            Assert.InRange(swing / due, 0, precise ? 0.12 : 0.03);
+        }
+
+        /// <summary>
         /// [render] How water at rest presses on its tank's wall cell by cell (what the render colours a wetted surface with):
         /// the cells together carry the wall's whole force (1.09 N, hydrostatic 1.058), and the pressure grows with depth as
         /// ρ·g·d does: from 4 % under it to 13 % over in the lower two thirds (and its middle presses harder than its corners, where two walls'

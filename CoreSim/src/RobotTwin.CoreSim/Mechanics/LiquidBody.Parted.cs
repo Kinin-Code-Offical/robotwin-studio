@@ -17,13 +17,16 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>
-        /// Whether a body stands between two particles. Each must lie past the plane of the face the other is near: on the two sides of a flat wall that settles it, at
-        /// an edge (over a glass's rim, through a hole) the way from one to the other is looked along.
+        /// How much of particle j is seen from i past the bodies between them, 0 to 1. Each must lie past the plane of the face the other is near for a body to stand there at all:
+        /// on the two sides of a flat wall that settles it, at an edge (over a glass's rim, through a hole, round a block's corner) the way from one to the other is looked along.
+        /// [kenar-gorus] What goes round an edge comes into sight little by little, by how deep in the body the way to it goes. Seen whole or not at all, a neighbour at the edge of a block
+        /// under water was there from one step to the next with a twentieth of the density, and threw the particle that lay on the face off it at a third of a metre a second: the still
+        /// water round the block never came to rest, and pushed it by a third of its buoyancy more or less from step to step.
         /// </summary>
-        private bool Parted(int i, int j)
+        private double Shows(int i, int j)
         {
             if (j < i) (i, j) = (j, i);   // the same answer from either
-            double x = _p[3 * j] - _p[3 * i], y = _p[3 * j + 1] - _p[3 * i + 1], z = _p[3 * j + 2] - _p[3 * i + 2];
+            double x = _p[3 * j] - _p[3 * i], y = _p[3 * j + 1] - _p[3 * i + 1], z = _p[3 * j + 2] - _p[3 * i + 2], shows = 1;
             for (int s = i * Slots + 1; s < i * Slots + Slots; s++)
             {
                 int b = _wb[s];
@@ -36,20 +39,48 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (c < 0 || _wd[o] >= _h) continue;
                     double mx = _wn[3 * o], my = _wn[3 * o + 1], mz = _wn[3 * o + 2];
                     if (x * mx + y * my + z * mz <= _wd[o]) continue;
-                    if (b == c && nx * mx + ny * my + nz * mz < -0.98) return true;
-                    if (StandsBetween(b, i, x, y, z) || c != b && StandsBetween(c, i, x, y, z)) return true;
+                    double facing = nx * mx + ny * my + nz * mz, turned = 1;
+                    if (b == c)
+                    {
+                        if (facing < Opposite) return 0;
+                        turned = Math.Min(1, (facing - Opposite) / 0.28);   // (as one of the two rises over a wall's rim)
+                    }
+
+                    shows = Math.Min(shows, turned * Past(b, i, x, y, z));
+                    if (c != b && shows > 0) shows = Math.Min(shows, Past(c, i, x, y, z));
+                    if (shows <= 0) return 0;
                 }
             }
 
-            return false;
+            return shows < 1 ? shows * shows * (3 - 2 * shows) : 1;
         }
 
-        private bool StandsBetween(int b, int i, double x, double y, double z)
+        private const double Opposite = -0.98;   // two faces of a wall, by their normals
+
+        /// <summary>
+        /// How much of what lies at the end of a way from particle i is seen past one body: all of it where the way is clear, none from half a spacing deep in it, or from
+        /// nearly the middle of a wall thinner than that.
+        /// </summary>
+        private double Past(int b, int i, double x, double y, double z)
         {
             var (at, turn) = _now[b];
+            var body = _near[b];
+            var shape = _nearShape[b];
             var way = new Vec3(x, y, z);
-            double len = way.Length;
-            return len > 1e-9 && _near[b].RaycastSolid(_nearShape[b], turn.InverseRotate(new Vec3(_p[3 * i], _p[3 * i + 1], _p[3 * i + 2]) - at), turn.InverseRotate(way / len), len, out _, out _);
+            double len = way.Length, most = 0.5 * Spacing;
+            if (len < 1e-9) return 1;
+            Vec3 from = turn.InverseRotate(new Vec3(_p[3 * i], _p[3 * i + 1], _p[3 * i + 2]) - at), u = turn.InverseRotate(way / len);
+            if (!body.RaycastSolid(shape, from, u, len, out double enters, out var n) || !body.RaycastSolid(shape, from + u * len, u * -1, len, out double leaves, out var m)) return 1;
+            double inside = len - enters - leaves, a = Math.Abs(u.Dot(n)), c = Math.Abs(u.Dot(m));
+            if (inside <= 0 || a + c < 1e-9) return 1;
+            // the deepest point of the way between the two faces it goes through, or less where a third is nearer
+            double deep = inside * a * c / (a + c);
+            if (!_mirrored || deep >= most) return 0;
+            deep = Math.Min(deep, Depth(from + u * (enters + inside * c / (a + c))));
+            double thick = most + Math.Min(Depth(from + u * enters - n * most), Depth(from + u * (len - leaves) - m * most));
+            return Math.Max(0, 1 - deep / Math.Min(most, 0.45 * Math.Max(1e-9, thick)));
+
+            double Depth(Vec3 p) => body.SignedDistanceSolid(shape, p, double.MaxValue, out double d, out _) ? -d : -most;
         }
     }
 }

@@ -59,6 +59,7 @@ namespace RobotTwin.CoreSim.Mechanics
                             : _of[i] == _of[j] ? own * (mine + 0.5 * (_nut[i] + _nut[j])) * (1 / rhoi + 1 / Math.Max(_rho[j], 1e-9))
                             : own * Between(i, j) / Math.Max(_rho[j], 1e-9) + MassOf(j) / m * Between(j, i) / rhoi;
                         double c = -h * drags * m * (Wd(r) * r) / (r2 + eta2);
+                        if (a >= _nbWhole[i]) c *= _nbShows[b0 + a];   // [kenar-gorus]
                         _nbw[b0 + a] = c;
                         diag += c;
                         rx += c * (v[kj] - v[k]);

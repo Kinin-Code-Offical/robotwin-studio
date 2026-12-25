@@ -1488,12 +1488,12 @@ namespace RobotTwin.CoreSim.Mechanics
                         double px = _p[k], py = _p[k + 1], pz = _p[k + 2];
                         double sum = w0, gx = 0, gy = 0, gz = 0, g2 = 0;
                         double sxx = 0, syy = 0, szz = 0, sxy = 0, syz = 0, szx = 0;   // [sivi-yonsuz-basinc]
-                        int cnt = _nbCount[i], b0 = i * MaxNeighbours, done = 0;
+                        int cnt = _nbCount[i], whole = _nbWhole[i], b0 = i * MaxNeighbours, done = 0;
 #if NET7_0_OR_GREATER
                         if (four)   // [sivi-hiz] four neighbours at once, bit for bit as below (LiquidBody.Simd.cs)
                         {
                             var all = new Around { Sum = w0 };
-                            done = Around4(i, cnt, m, rho0, ref all);
+                            done = Around4(i, whole, m, rho0, ref all);
                             (sum, gx, gy, gz, g2) = (all.Sum, all.Gx, all.Gy, all.Gz, all.G2);
                             (sxx, syy, szz, sxy, syz, szx) = (all.Sxx, all.Syy, all.Szz, all.Sxy, all.Syz, all.Szx);
                         }
@@ -1506,9 +1506,10 @@ namespace RobotTwin.CoreSim.Mechanics
                             _nbw[b0 + a] = 0;
                             if (r >= _h) continue;
                             WAndWd(r, out double wr, out double wdr);
-                            sum += wr;
+                            double shows = a < whole ? 1 : _nbShows[b0 + a];
+                            sum += shows * wr;
                             if (r < 1e-12) continue;
-                            double f = wdr / r * m / rho0;
+                            double f = shows * (wdr / r * m / rho0);
                             _nbw[b0 + a] = f;   // the correction below is at the same positions
                             double ex = f * dx, ey = f * dy, ez = f * dz;
                             if (leans)
@@ -1517,7 +1518,7 @@ namespace RobotTwin.CoreSim.Mechanics
                                 if (at > 0)
                                 {
                                     WAndWd(at, out _, out wdr);
-                                    _nbw[b0 + a] = f = wdr / at * m / rho0;
+                                    _nbw[b0 + a] = f = shows * (wdr / at * m / rho0);
                                 }
                             }
                             else Line(k, kj, ref dx, ref dy, ref dz);
@@ -2511,6 +2512,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             double h2 = _h * _h;
+            if (_nbWhole.Length < _nbCount.Length) (_nbWhole, _nbShows) = (new int[_nbCount.Length], new float[_nb.Length]);
             if (_members != null) Array.Clear(_meets, 0, _meets.Length);
             // [perf] The particles are kept in cell order (Reorder), so the next one is mostly in the same cell as the
             // last: the candidates of the 27 cells around it (each cell once, in the same order as before) are gathered
@@ -2572,22 +2574,39 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     bool walled = _near.Count > 0 && ByAWall(i);
+                    int parts = 0;
+                    (int, float)[]? part = null;
                     for (int a = 0; a < nc; a++)
                     {
                         double ex = px - cp[3 * a], ey = py - cp[3 * a + 1], ez = pz - cp[3 * a + 2];
                         if (ex * ex + ey * ey + ez * ez >= h2) continue;
                         int j = cand[a];
-                        if (j == i || walled && Parted(i, j)) continue;
+                        if (j == i) continue;
+                        double shows = walled ? Shows(i, j) : 1;
+                        if (shows <= 0) continue;
                         if (_members != null && _of[j] != _of[i]) _meets[_of[i] * _members.Length + _of[j]] = true;
+                        if (shows < 1)
+                        {
+                            part ??= t_part ??= new (int, float)[MaxNeighbours];
+                            if (parts < part.Length) part[parts++] = (j, (float)shows);
+                            continue;
+                        }
+
                         _nb[b0 + cnt++] = j;
                         if (cnt == MaxNeighbours) break;
                     }
 
+                    _nbWhole[i] = cnt;
+                    for (int a = 0; a < parts && cnt < MaxNeighbours; a++) (_nb[b0 + cnt], _nbShows[b0 + cnt++]) = part![a];
                     _nbCount[i] = cnt;
                 }
             });
         }
 
+        // [kenar-gorus] how many of a particle's neighbours, the first in its list, are seen whole, and how much of each of the others is
+        private int[] _nbWhole = Array.Empty<int>();
+        private float[] _nbShows = Array.Empty<float>();
+        [ThreadStatic] private static (int, float)[]? t_part;
         [ThreadStatic] private static int[]? t_cand;
         [ThreadStatic] private static double[]? t_candP;
 
