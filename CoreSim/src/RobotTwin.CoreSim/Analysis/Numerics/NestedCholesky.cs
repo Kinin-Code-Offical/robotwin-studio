@@ -19,15 +19,35 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
     /// </summary>
     public sealed partial class NestedCholesky : DirectFactor
     {
-        /// <summary>The factor's most entries (150 million doubles, 1.2 GB), and the widest dense matrix.</summary>
-        public const long MaxEntries = 150_000_000;
+        /// <summary>
+        /// The factor's most entries: 150 million doubles (1.2 GB), and up to 400 million where they are an eighth of the computer's memory or less.
+        /// [carpan-siniri] A car's shell panels, 50 000 to 90 000 elements each, take 170 to 380 million: one is factored in 4 s and solved in half a
+        /// second, and past the limit its 12 instants had taken the conjugate gradients one to two minutes.
+        /// </summary>
+        public static readonly long MaxEntries = Math.Max(150_000_000, Math.Min(400_000_000, Memory() / 8 / sizeof(double)));
 
+        private static long Memory()
+        {
+#if NET5_0_OR_GREATER
+            return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+#else
+            return 0;
+#endif
+        }
+
+        /// <summary>The widest dense matrix.</summary>
         private const int MostWide = 12_000;
 
-        /// <summary>The nodes a piece is no longer cut under, and how uneven its halves may be (0.4: three tenths to seven).</summary>
-        private const int Leaf = 90;
+        /// <summary>
+        /// The nodes a piece is no longer cut under (at 90 its dense matrix held a third more, at 8 hardly less than at 25), and how uneven its halves
+        /// may be (0.4: three tenths to seven).
+        /// </summary>
+        private const int Leaf = 25;
 
         private const double MostUneven = 0.4;
+
+        /// <summary>The nodes of a layer taken out together: a wide one goes in turns, so that less is kept over its diagonal.</summary>
+        private const int TakenTogether = 120;
 
         /// <summary>A piece and the layers round it: its own unknowns stand together from <see cref="From"/> on, what it ties to comes after them all.</summary>
         internal sealed class Front
@@ -209,9 +229,14 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
             private int Take(int[] nodes, int[] halves)
             {
-                int from = Order.Count;
+                int parts = Math.Max(1, (int)Math.Round(nodes.Length / (double)TakenTogether)), from = Order.Count;
                 Order.AddRange(nodes);
-                Cuts.Add((from, Order.Count, halves));
+                for (int p = 0; p < parts; p++)
+                {
+                    Cuts.Add((from + (int)((long)nodes.Length * p / parts), from + (int)((long)nodes.Length * (p + 1) / parts), halves));
+                    halves = new[] { Cuts.Count - 1 };
+                }
+
                 return Cuts.Count - 1;
             }
 

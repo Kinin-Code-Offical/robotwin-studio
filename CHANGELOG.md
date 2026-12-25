@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A part too large for the direct solution of its stress is factored after all where the computer has the memory.** Its factor was held to 1.2 GB on every computer, and a part over that was solved by repeated trials, frame by frame, for minutes; it may take an eighth of the memory now, 1.2 to 3.2 GB, and needs a fifth to two fifths less of it than it did. A car printed in PLA, rendered on a loaded computer with every part's stress: its body took more than nine minutes and takes three quarters of a minute, a side panel's frames 7 s instead of 105. Test: `NestedCholeskyTests` [carpan-siniri]
 - **Stress studies and stress renders find their answer sooner.** A part that is wide in two directions is taken apart by its places instead of row by row even where the latter would fit the memory, whichever costs less for that part, and a study's repeated solutions (a large deflection, yielding, friction, the modes) share one ordering. On the same loaded computer: a 100 × 50 × 2 mm plate of 46 000 unknowns is factored in 0.12 s instead of 1.6, a large deflection of a 30 mm cube takes 0.9 s instead of 2.5, and a plate's stress over 60 instants 1.1 s instead of 3.3; a slender bar takes what it took. A part's stiffness is put together in half the time and its stresses are read out a third sooner, to the last bit the same. Test: `NestedCholeskyTests` [carpan-secimi]
 
 ### Fixed
