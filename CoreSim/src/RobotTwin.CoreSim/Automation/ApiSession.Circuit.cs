@@ -521,7 +521,7 @@ namespace RobotTwin.CoreSim.Automation
             ["net_class"] = new[] { "op", "net", "class" },
             ["note"] = new[] { "op", "index", "text", "x", "y", "size", "boxed", "bold", "sheet" },
             ["draw"] = new[] { "op", "index", "shape", "points", "width", "filled", "dashed", "net_class", "cells", "column_widths", "row_heights", "text_size", "sheet" },
-            ["vehicle"] = new[] { "op", "kind", "arena", "length", "width", "wheel_radius", "wheel_width", "axle_x", "tyre", "arm_length", "prop_diameter", "material", "infill", "mass_g", "breakable", "start" },
+            ["vehicle"] = new[] { "op", "kind", "arena", "length", "width", "wheel_radius", "wheel_width", "axle_x", "axle2_x", "tyre", "arm_length", "prop_diameter", "material", "infill", "mass_g", "breakable", "start" },
             ["mount"] = new[] { "op", "ref", "x", "y", "z", "yaw_deg", "pitch_deg", "range", "mass_g", "break_force", "role", "reverse", "efficiency", "backlash", "reset" },
             // [sayfa-api] ApiSession.Sheets.cs
             ["sheet"] = new[] { "op", "name", "new_name", "sheet", "x", "y", "width", "height" },

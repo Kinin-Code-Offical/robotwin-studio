@@ -79,6 +79,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public bool Detached => Wheel.Detached;
         internal double BaseLoadInertia, LastGearSpeed;
+
+        /// <summary>[dort-teker] A second axle's wheel that no motor turns rolls freely.</summary>
+        internal bool Free => Motor == null && Mount.Role.EndsWith("2", StringComparison.Ordinal);
     }
 
     public sealed class PropLink
@@ -294,7 +297,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (a.Kind == VehicleKind.Rover)
             {
                 body.Material = a.ChassisMaterial ?? "PLA";
-                mass += a.ChassisMass + 2 * 0.025;
+                var roles = a.WheelRoles;
+                mass += a.ChassisMass + roles.Count * 0.025;
                 RideHeight = a.RideHeight;
                 body.Mass = Math.Max(0.05, mass);
                 double h = 0.06;
@@ -306,18 +310,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 body.DragArea = new Vec3(a.Width * h, a.Length * h, a.Length * a.Width) * 1.05;
 
                 double halfTrack = a.Width / 2 + a.WheelWidth / 2 + 0.003;
-                double perWheel = body.Mass * 9.81 / 3;
-                foreach (var role in new[] { "L", "R" })
+                int stands = Math.Max(3, roles.Count);   // on two wheels and a caster, or on four
+                double perWheel = body.Mass * 9.81 / stands;
+                foreach (var role in roles)
                 {
                     var mount = a.MotorFor(role) ?? new MotorMount { Role = role };
                     var wheel = new Wheel
                     {
-                        Mount = new Vec3(a.AxleX, role == "L" ? halfTrack : -halfTrack, a.WheelRadius - RideHeight),
+                        Mount = new Vec3(a.WheelX(role), role[0] == 'L' ? halfTrack : -halfTrack, a.WheelRadius - RideHeight),
                         Radius = a.WheelRadius,
                         Width = a.WheelWidth,
                         Material = a.WheelMaterial,
                         SuspensionStiffness = perWheel / 0.0015,
-                        SuspensionDamping = 2 * 0.8 * Math.Sqrt(perWheel / 0.0015 * body.Mass / 3),
+                        SuspensionDamping = 2 * 0.8 * Math.Sqrt(perWheel / 0.0015 * body.Mass / stands),
                         LongitudinalStiffness = 12 * body.Mass * 9.81,
                         LateralStiffness = 18 * body.Mass * 9.81
                     };
@@ -344,7 +349,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _wheels.Add(link);
                 }
 
-                body.CasterPoints.Add(new Vec3(a.Length / 2 - 0.025, 0, -RideHeight));
+                if (roles.Count < 4) body.CasterPoints.Add(new Vec3(a.Length / 2 - 0.025, 0, -RideHeight));
                 foreach (double sx in new[] { -1.0, 1.0 })
                 {
                     foreach (double sy in new[] { -1.0, 1.0 })
@@ -536,7 +541,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var part = schematic.FindPart(w.Mount.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
                 if (def != null) Add(w.Mount.RefDes, MassProperties.Box(AssemblyDocument.PartMass(part!, library), new Vec3(0.065, 0.022, 0.019)),
-                    new Vec3(w.Wheel.Mount.X + 0.015, w.Wheel.Mount.Y * 0.75, w.Wheel.Mount.Z + 0.004));
+                    new Vec3(w.Wheel.Mount.X + 0.015 * a.BodySide(w.Mount.Role), w.Wheel.Mount.Y * 0.75, w.Wheel.Mount.Z + 0.004));
                 placed.Add(w.Mount.RefDes);
             }
 
@@ -599,11 +604,12 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < body.CasterPoints.Count; i++) body.CasterPoints[i] = body.CasterPoints[i] - com;
 
             // Suspension and tyre stiffness follow the real weight.
-            double perWheel = body.Mass * 9.81 / 3;
+            int stands = Math.Max(3, _wheels.Count);
+            double perWheel = body.Mass * 9.81 / stands;
             foreach (var w in _wheels)
             {
                 w.Wheel.SuspensionStiffness = perWheel / 0.0015;
-                w.Wheel.SuspensionDamping = 2 * 0.8 * Math.Sqrt(perWheel / 0.0015 * body.Mass / 3);
+                w.Wheel.SuspensionDamping = 2 * 0.8 * Math.Sqrt(perWheel / 0.0015 * body.Mass / stands);
                 w.Wheel.LongitudinalStiffness = 12 * body.Mass * 9.81;
                 w.Wheel.LateralStiffness = 18 * body.Mass * 9.81;
             }
@@ -884,7 +890,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var w in _wheels)
             {
                 double gear = w.Motor == null ? 0 : (w.Mount.Reverse ? -1 : 1) * w.Motor.AngularVelocity / w.Motor.GearRatio;
-                if (w.Motor == null || w.Gearbox.Coupled)
+                if (!w.Free && (w.Motor == null || w.Gearbox.Coupled))
                 {
                     w.Wheel.Drive = WheelDrive.Kinematic;
                     w.Wheel.AngularVelocity = gear;

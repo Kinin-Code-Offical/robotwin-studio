@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         public string RefDes { get; set; } = string.Empty;
 
-        /// <summary>"L" / "R" for a rover, "M1".."M4" for a quadcopter.</summary>
+        /// <summary>"L" / "R" for a rover (and "L2" / "R2" on its second axle), "M1".."M4" for a quadcopter.</summary>
         public string Role { get; set; } = string.Empty;
 
         /// <summary>Mounted the other way round: positive motor rotation drives backwards.</summary>
@@ -197,6 +197,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Axle position along the chassis (negative = rear).</summary>
         public double AxleX { get; set; } = -0.035;
 
+        /// <summary>
+        /// [dort-teker] Where a second axle is along the chassis (docs/gelistirici/tasarim/arac-dort-teker.md); null: motors that turn its
+        /// wheels put one opposite the first, and without them the rover has two wheels and a ball caster.
+        /// </summary>
+        public double? Axle2X { get; set; }
+
         // Quadcopter frame
         public double ArmLength { get; set; } = 0.045;
         public double FrameMass { get; set; } = 0.006;
@@ -223,6 +229,38 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Height of the deck top above the body origin.</summary>
         public double DeckZ => Kind == VehicleKind.Quadcopter ? 0.006 : 0.004;
+
+        /// <summary>[dort-teker] Where the second axle is, its wheels clear of the first's; null for a rover without one.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public double? SecondAxle
+        {
+            get
+            {
+                if (Kind != VehicleKind.Rover || Axle2X == null && MotorFor("L2") == null && MotorFor("R2") == null) return null;
+                double apart = 2 * WheelRadius + 0.004, at = Axle2X ?? -AxleX;
+                return at < AxleX || at == AxleX && AxleX > 0 ? Math.Min(at, AxleX - apart) : Math.Max(at, AxleX + apart);
+            }
+        }
+
+        /// <summary>[dort-teker] The rover's wheels by their task: the first axle's, then the second's where it has one.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<string> WheelRoles => SecondAxle == null ? TwoWheels : FourWheels;
+
+        /// <summary>[dort-teker] Where the wheel of a task stands along the chassis.</summary>
+        public double WheelX(string role) => role.EndsWith("2", StringComparison.Ordinal) ? SecondAxle ?? AxleX : AxleX;
+
+        /// <summary>
+        /// [dort-teker] Which way a gear motor's body lies from its axle, +1 forward and -1 back: forward on two wheels, between the axles
+        /// where they are far enough apart for two (a TT motor reaches 59 mm), else outwards.
+        /// </summary>
+        public int BodySide(string role)
+        {
+            if (SecondAxle is not { } second) return 1;
+            bool rear = WheelX(role) <= Math.Min(AxleX, second), between = Math.Abs(second - AxleX) >= 0.12;
+            return rear == between ? 1 : -1;
+        }
+
+        internal static readonly string[] TwoWheels = { "L", "R" }, FourWheels = { "L", "R", "L2", "R2" };
 
         /// <summary>[cizgi-arac] Height of the body origin above the floor it stands on.</summary>
         public double RideHeight => Kind == VehicleKind.Quadcopter ? 0.012 : WheelRadius + 0.012;
@@ -328,11 +366,34 @@ namespace RobotTwin.CoreSim.Mechanics
             else if (doc.Kind == VehicleKind.Rover)
             {
                 var ordered = motors.OrderBy(m => m.Position.X).ThenBy(m => m.Position.Y).ToList();
+                List<SchematicPart> Free() => ordered.Where(m => doc.Motors.All(x => x.RefDes != m.RefDes) && doc.Modules.All(x => x.RefDes != m.RefDes)).ToList();
+                if (doc.Motors.Count == 0 && Free() is { Count: >= 4 } all)
+                {
+                    // [dort-teker] two motors on the same two nets turn the wheels of one side
+                    string Fed(SchematicPart m)
+                    {
+                        var (a, b) = library.Find(m.PartId)!.MotorLeads!.Value;
+                        return string.Join("|", new[] { a, b }.Select(pin => netlist.NetOf(m.RefDes, pin)?.Name ?? m.RefDes + "." + pin).OrderBy(n => n, StringComparer.Ordinal));
+                    }
+
+                    var left = all[0];
+                    var right = all.Skip(1).FirstOrDefault(m => Fed(m) != Fed(left)) ?? all[1];
+                    var left2 = all.FirstOrDefault(m => m != left && m != right && Fed(m) == Fed(left)) ?? all.First(m => m != left && m != right);
+                    var right2 = all.FirstOrDefault(m => m != left && m != right && m != left2 && Fed(m) == Fed(right)) ?? all.First(m => m != left && m != right && m != left2);
+                    foreach (var (role, motor) in new[] { ("L", left), ("R", right), ("L2", left2), ("R2", right2) }) doc.Motors.Add(new MotorMount { RefDes = motor.RefDes, Role = role });
+                }
+
                 foreach (var role in new[] { "L", "R" })
                 {
                     var free = ordered.FirstOrDefault(m => doc.Motors.All(x => x.RefDes != m.RefDes));
                     if (doc.MotorFor(role) == null && free != null) doc.Motors.Add(new MotorMount { RefDes = free.RefDes, Role = role });
                 }
+
+                // two more that have no place take the second axle; a single one turns something else, a pump, a brush
+                var more = Free();
+                var open = new[] { "L2", "R2" }.Where(role => doc.MotorFor(role) == null).ToList();
+                if (more.Count >= open.Count)
+                    foreach (var (role, motor) in open.Zip(more, (role, motor) => (role, motor))) doc.Motors.Add(new MotorMount { RefDes = motor.RefDes, Role = role });
             }
             else if (doc.Kind == VehicleKind.None)
             {

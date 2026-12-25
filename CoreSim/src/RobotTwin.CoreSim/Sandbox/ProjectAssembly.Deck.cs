@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>What lies on the deck is kept this far apart (m) when a place is looked for.</summary>
         private const double DeckGap = 0.003;
 
-        private const string Leg = "sensör-ayağı-";
+        private const string Leg = "sensör-ayağı-", Caster = "sarhoş-teker", CasterPost = "teker-ayağı";
 
         /// <summary>An IMU nobody gave a place: it measures as well wherever the deck has room for it.</summary>
         private static bool LiesAnywhere(Schematic sch, SensorMount s) => s.Kind == SensorKind.Imu && sch.Assembly!.Sensors.All(m => m.RefDes != s.RefDes);
@@ -74,6 +74,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!BuildRover(model, sch, library, pid, boards.Select(b => b.Object).ToList(), loose, geometry, new AssemblyReport(), plate.SizeX)) return;
             var built = ChassisOf(model, pid)!;
 
+            // [dort-teker] two motors more: the caster makes way for the second axle
+            if (model.Objects.All(o => o.ProjectRef != pid + Own + Caster)) w.Remove(w.Objects.Where(o => o.ProjectRef == pid + Own + Caster || o.ProjectRef == pid + Own + CasterPost).ToList());
+
             var here = new ApproximateGeometry(w, library);
             var there = new ApproximateGeometry(model, library);
             var fresh = new HashSet<WorldObject>(added.Select(a => a.Object));
@@ -82,7 +85,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var wheels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var vehicle = sch.Assembly!.Placed(sch, library);
-            foreach (var role in new[] { "L", "R" })
+            foreach (var role in vehicle.WheelRoles)
                 if (vehicle.MotorFor(role) is { } m) wheels.Add(m.RefDes);
             foreach (var s in vehicle.Sensors)
                 if (!LiesAnywhere(sch, s)) seen.Add(s.RefDes);
@@ -153,6 +156,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 var turned = model.Joints.First(j => j.ObjectB == twin.Id && j.PortB == "shaft");
                 var its = model.Objects.First(x => x.Id == turned.ObjectA);
                 var wheel = w.Objects.FirstOrDefault(x => x.ProjectRef == its.ProjectRef);
+                if (wheel == null && its.ProjectRef!.EndsWith("2", StringComparison.Ordinal))   // [dort-teker] a second axle's comes with its motor
+                {
+                    wheel = w.AddBody(its.Shape, its.SizeX, its.SizeY, its.SizeZ, new WorldPose(), its.Material);
+                    wheel.Name = w.UniqueName(its.Name);
+                    wheel.ProjectRef = its.ProjectRef;
+                }
+
                 if (wheel == null || w.Joints.Any(j => j.ObjectA == wheel.Id || j.ObjectB == wheel.Id)) continue;
                 Put(wheel, asBuilt.First(x => x.Object == its).Seat, plate);
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wheel.Id, ObjectB = o.Id, PortB = "shaft" });

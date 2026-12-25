@@ -461,9 +461,22 @@ namespace RobotTwin.CoreSim.Sandbox
             double r = a.WheelRadius > 0.005 ? a.WheelRadius : 0.0325;
             double wheelW = a.WheelWidth > 0.004 ? a.WheelWidth : 0.026;
             double motorZ = r - shaftZ, plateZ = motorZ + height, deck = plateZ + 0.003;
+            var (mlo, mhi) = LocalBounds(ml, approx, geometry);
+            var turnedOut = Quat.FromAxisAngle(Vec3.UnitZ, yaw0 * Math.PI / 180);
+            var corners = new[] { new Vec3(mlo.X, mlo.Y, 0), new Vec3(mlo.X, mhi.Y, 0), new Vec3(mhi.X, mlo.Y, 0), new Vec3(mhi.X, mhi.Y, 0) }.Select(c => turnedOut.Rotate(c)).ToList();
+
+            // [dort-teker] a second axle: its motors' bodies between the two where there is room, else outwards; the plate reaches over them
+            bool four = a.SecondAxle != null;
+            var secondMounts = new[] { a.MotorFor("L2"), a.MotorFor("R2") };
+            var second = secondMounts.Select(x => x != null && loose.TryGetValue(x.RefDes, out var o) ? o : null).ToArray();
+            double ahead = corners.Max(c => c.X) - shaftX, behind = shaftX - corners.Min(c => c.X), apart = Math.Abs((a.SecondAxle ?? 0) - a.AxleX);
+            bool between = apart >= 2 * ahead + 0.002;
             double length = plateLength ?? Math.Max(0.12, a.Length);
+            if (four && plateLength == null)
+                length = Math.Max(length, 2 * (Math.Max(Math.Abs(a.AxleX), Math.Abs(a.SecondAxle!.Value)) + Math.Max(between ? behind : ahead, 0.6 * r)));
             const double plateWidth = 0.09;   // two gear motors back to back; the wheels run clear of its edges
-            double axleX = Math.Max(-length / 2 + r * 0.6, Math.Min(length / 2 - 0.05, a.AxleX));
+            double axleX = Math.Max(-length / 2 + r * 0.6, Math.Min(length / 2 - (four ? r * 0.6 : 0.05), a.AxleX));
+            double axle2X = Math.Max(-length / 2 + r * 0.6, Math.Min(length / 2 - r * 0.6, a.SecondAxle ?? 0));
 
             var plate = w.AddBody("plate", length, plateWidth, 0.003, new WorldPose { Z = plateZ }, string.IsNullOrEmpty(a.ChassisMaterial) ? "PLA" : a.ChassisMaterial);
             plate.Name = w.UniqueName(Words("Şase"));
@@ -473,16 +486,21 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [kodlayicili-motor] as far apart as it takes for the two not to stand in each other and for the wheels to clear the plate
             // (both were fitted to a TT motor: a longer one stood in its twin, a wheel on a short shaft jammed at the plate's edge)
-            var turnedOut = Quat.FromAxisAngle(Vec3.UnitZ, yaw0 * Math.PI / 180);
-            var (mlo, mhi) = LocalBounds(ml, approx, geometry);
-            double inner = new[] { mlo, mhi }.Min(c => Math.Min(turnedOut.Rotate(new Vec3(mlo.X, c.Y, 0)).Y, turnedOut.Rotate(new Vec3(mhi.X, c.Y, 0)).Y));
+            double inner = corners.Min(c => c.Y);
             double side = Math.Max(yaw0 == 0 ? 0.03 : 0, Math.Max(0.001 - inner, plateWidth / 2 + 0.001 - shaftTip));
-            ml.Pose = new WorldPose { X = axleX - shaftX, Y = side, Z = motorZ, Yaw = yaw0 };
+            bool rearward = four && yaw0 == 0 && (axleX < axle2X) != between;   // the first axle's bodies lie towards the back
+
+            // [dort-teker] where the motor of an axle stands on the left or the right, its body ahead of its shaft or behind it
+            WorldPose At(double x, bool left, bool turned) => left
+                ? turned ? new WorldPose { X = x + shaftX, Y = side, Z = motorZ + 2 * shaftZ, Pitch = 180 } : new WorldPose { X = x - shaftX, Y = side, Z = motorZ, Yaw = yaw0 }
+                : turned ? new WorldPose { X = x + shaftX, Y = -side, Z = motorZ, Yaw = 180 }
+                : yaw0 == 0 ? new WorldPose { X = x - shaftX, Y = -side, Z = motorZ + 2 * shaftZ, Roll = 180 }
+                : new WorldPose { X = x + shaftX, Y = -side, Z = motorZ, Yaw = yaw0 > 0 ? yaw0 - 180 : yaw0 + 180 };
+            ml.Pose = At(axleX, true, rearward);
             // Rolled over (as on a real kit) so both shafts share one axle; raised so its shaft is at the same height
             // as the left one's (the gearbox shaft is not at mid-height): both wheels touch the floor, the robot sits level.
             // One whose shaft leaves at its end is turned about instead, the two end to end.
-            mr.Pose = yaw0 == 0 ? new WorldPose { X = axleX - shaftX, Y = -side, Z = motorZ + 2 * shaftZ, Roll = 180 }
-                : new WorldPose { X = axleX + shaftX, Y = -side, Z = motorZ, Yaw = yaw0 > 0 ? yaw0 - 180 : yaw0 + 180 };
+            mr.Pose = At(axleX, false, rearward);
             ml.MirroredLeads = leftMount.Reverse;
             mr.MirroredLeads = !rightMount.Reverse;   // mirrored on the axle: swapped leads make "forward" forward
             fixedTo.Add(ml);
@@ -498,19 +516,47 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // Ball caster on a post under the front of the plate.
             const double ball = 0.016;
-            double casterX = length / 2 - 0.025;
-            var caster = w.AddBody("sphere", ball, ball, ball, new WorldPose { X = casterX, Z = 0 }, "ÇELİK");
-            caster.Name = w.UniqueName(Words("Sarhoş teker"));
-            caster.ProjectRef = pid + Own + "sarhoş-teker";
-            var post = w.AddBody("box", 0.012, 0.012, plateZ - ball * 0.8, new WorldPose { X = casterX, Z = ball * 0.8 }, "PLA");
-            post.Name = w.UniqueName(Words("Teker ayağı"));
-            post.ProjectRef = pid + Own + "teker-ayağı";
-            fixedTo.Add(caster);
-            fixedTo.Add(post);
+            if (!four)
+            {
+                double casterX = length / 2 - 0.025;
+                var caster = w.AddBody("sphere", ball, ball, ball, new WorldPose { X = casterX, Z = 0 }, "ÇELİK");
+                caster.Name = w.UniqueName(Words("Sarhoş teker"));
+                caster.ProjectRef = pid + Own + Caster;
+                var post = w.AddBody("box", 0.012, 0.012, plateZ - ball * 0.8, new WorldPose { X = casterX, Z = ball * 0.8 }, "PLA");
+                post.Name = w.UniqueName(Words("Teker ayağı"));
+                post.ProjectRef = pid + Own + CasterPost;
+                fixedTo.Add(caster);
+                fixedTo.Add(post);
+            }
+
+            // [dort-teker] the second axle's wheels, on their motors or free on the plate
+            for (int k = 0; four && k < 2; k++)
+            {
+                bool left = k == 0;
+                var wheel = w.AddBody("wheel", 2 * r, wheelW, wheelW, new WorldPose { X = axle2X, Y = (left ? 1 : -1) * (side + shaftTip + wheelW / 2 + 0.002), Z = 0 });
+                wheel.Name = w.UniqueName(Words(left ? "Sol tekerlek" : "Sağ tekerlek"));
+                wheel.ProjectRef = pid + Own + (left ? "tekerlek-sol2" : "tekerlek-sağ2");
+                if (second[k] is { } motor)
+                {
+                    motor.Pose = At(axle2X, left, yaw0 == 0 && (axle2X < axleX) != between);
+                    motor.MirroredLeads = left ? secondMounts[k]!.Reverse : !secondMounts[k]!.Reverse;
+                    fixedTo.Add(motor);
+                    w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wheel.Id, ObjectB = motor.Id, PortB = "shaft" });
+                }
+                else
+                {
+                    w.Joints.Add(new WorldJoint
+                    {
+                        Id = w.NextId("J"), Kind = WorldJointKind.Hinge, ObjectA = wheel.Id, ObjectB = plate.Id, AnchorX = axle2X, AnchorY = wheel.Pose.Y, AnchorZ = r, AxisX = 0, AxisY = 1, AxisZ = 0
+                    });
+                }
+            }
 
             // Sensors where the mechanics put them. Their heights are measured from the mechanics' own deck (wheel radius
             // + deck), so a line sensor rides the few millimetres above the floor it was meant to, on a post under the plate.
             var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { leftMount.RefDes, rightMount.RefDes };
+            for (int k = 0; four && k < 2; k++)
+                if (second[k] != null) placed.Add(secondMounts[k]!.RefDes);
             foreach (var s in a.Sensors)
             {
                 if (!loose.TryGetValue(s.RefDes, out var so)) continue;

@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly string[] VehicleKinds = { "none", "rover", "quadcopter" };
 
-        private static readonly string[] RoverFields = { "length", "width", "wheel_radius", "wheel_width", "axle_x", "tyre" };
+        private static readonly string[] RoverFields = { "length", "width", "wheel_radius", "wheel_width", "axle_x", "axle2_x", "tyre" };
         private static readonly string[] CopterFields = { "arm_length", "prop_diameter" };
         private static readonly string[] SensorFields = { "x", "y", "z", "yaw_deg", "pitch_deg", "range" };
         private static readonly string[] ModuleFields = { "x", "y", "yaw_deg", "mass_g", "break_force" };
@@ -26,14 +26,14 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddVehicleMethods()
         {
-            Add("circuit.vehicle", "→ {kind: none|rover|quadcopter, arena, length, width, wheel_radius, wheel_width, axle_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, " +
+            Add("circuit.vehicle", "→ {kind: none|rover|quadcopter, arena, length, width, wheel_radius, wheel_width, axle_x, axle2_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, " +
                 "motors[{ref, role, reverse, efficiency, backlash, automatic}], sensors[{ref, kind, x, y, z, yaw_deg, pitch_deg, range, automatic}], modules[{ref, x, y, yaw_deg, mass_g, break_force, automatic}], missing[]} — the vehicle the draft is: " +
                 "x forward, y left, z over the deck (m); automatic: nobody gave it its place, a run finds it one; missing: wheels or propellers no motor turns. circuit.edit's vehicle and mount change it", p => VehicleJson(Draft.Schematic, _host.Library));
         }
 
         private static string[] RolesOf(VehicleKind kind) => kind switch
         {
-            VehicleKind.Rover => new[] { "L", "R" },
+            VehicleKind.Rover => AssemblyDocument.FourWheels,
             VehicleKind.Quadcopter => new[] { "M1", "M2", "M3", "M4" },
             _ => Array.Empty<string>()
         };
@@ -52,6 +52,7 @@ namespace RobotTwin.CoreSim.Automation
                 o["wheel_radius"] = J.N(a.WheelRadius);
                 o["wheel_width"] = J.N(a.WheelWidth);
                 o["axle_x"] = J.N(a.AxleX);
+                o["axle2_x"] = J.N(a.SecondAxle ?? double.NaN);   // null: two wheels and a caster
                 o["tyre"] = a.WheelMaterial;
             }
             else
@@ -73,7 +74,9 @@ namespace RobotTwin.CoreSim.Automation
             o["motors"] = new JsonArray(a.Motors.Select(m => (JsonNode)MountJson(m, !own.Motors.Contains(m))).ToArray());
             o["sensors"] = new JsonArray(a.Sensors.Select(m => (JsonNode)MountJson(m, !own.Sensors.Contains(m))).ToArray());
             o["modules"] = new JsonArray(a.Modules.Select(m => (JsonNode)MountJson(m, !own.Modules.Contains(m))).ToArray());
-            o["missing"] = J.Strs(RolesOf(a.Kind).Where(r => a.MotorFor(r) == null));
+            // a second axle without a motor rolls freely, and with one of its two it misses the other
+            bool free = a.MotorFor("L2") == null && a.MotorFor("R2") == null;
+            o["missing"] = J.Strs((rover ? free ? AssemblyDocument.TwoWheels : AssemblyDocument.FourWheels : RolesOf(a.Kind)).Where(r => a.MotorFor(r) == null));
             return o;
         }
 
@@ -153,6 +156,13 @@ namespace RobotTwin.CoreSim.Automation
             a.WheelRadius = J.Num(op, "wheel_radius", 0.005, 1) ?? a.WheelRadius;
             a.WheelWidth = J.Num(op, "wheel_width", 0.003, 1) ?? a.WheelWidth;
             a.AxleX = J.Num(op, "axle_x", -a.Length / 2, a.Length / 2) ?? Math.Max(-a.Length / 2, Math.Min(a.Length / 2, a.AxleX));
+            if (op.ContainsKey("axle2_x"))
+            {
+                a.Axle2X = J.Num(op, "axle2_x", -a.Length / 2, a.Length / 2);
+                if (a.Axle2X != null && Math.Abs(a.Axle2X.Value - a.AxleX) < 2 * a.WheelRadius)
+                    throw ApiException.BadParam("axle2_x", "at least a wheel's width (" + J.N(2 * a.WheelRadius)!.ToJsonString() + " m) from axle_x: the wheels would stand in each other");
+            }
+
             a.WheelMaterial = MaterialOf(op, "tyre") ?? a.WheelMaterial;
             a.ArmLength = J.Num(op, "arm_length", 0.02, 3) ?? a.ArmLength;
             a.PropDiameter = J.Num(op, "prop_diameter", 0.01, 2) ?? a.PropDiameter;
