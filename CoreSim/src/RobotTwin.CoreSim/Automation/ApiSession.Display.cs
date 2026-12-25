@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string? asked = J.Str(p, "display");
                 bool rows = J.Bool(p, "rows", false);
-                string? only = asked == null ? null : R is WorldRunner w ? w.PartRef(asked) : asked;
+                string? only = asked == null ? null : R.PartRef(asked);
                 var displays = new JsonArray();
                 foreach (var (r, device) in R.I2cDeviceMap.OrderBy(d => d.Key, StringComparer.Ordinal))
                 {

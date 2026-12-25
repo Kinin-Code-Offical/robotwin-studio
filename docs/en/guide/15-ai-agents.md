@@ -109,6 +109,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Number the parts, put notes, tables and drawings on the sheet, give nets their class | `circuit.edit`, `circuit.drawings` | `circuit_build`, `circuit_drawings` |
 | Lay out a board and set its layers, rules, net classes and drawings; read back what lies on it | `pcb.layout`, `pcb.edit`, `pcb.items`, `pcb.settings` | `pcb_layout`, `pcb_edit`, `pcb_items`, `pcb_settings` |
 | Check and measure a board: rules, readiness for the fab, lengths and delays, impedance | `pcb.drc`, `pcb.readiness`, `pcb.report`, `pcb.impedance` | `pcb_drc`, `pcb_readiness`, `pcb_report`, `pcb_impedance` |
+| Put an oscilloscope or a multimeter on a running circuit: waveform, frequency, duty, spectrum, decoded UART, I²C or SPI | `scope.set`, `scope.read`, `meter.set`, `meter.read` | `circuit_scope`, `circuit_scope_read`, `circuit_meter`, `circuit_meter_read` |
 | A circuit's frequency response and noise: density at the output and at the input, RMS, which part makes it | `circuit.ac`, `circuit.noise` | `circuit_ac`, `circuit_noise` |
 
 ## Good habits for an agent

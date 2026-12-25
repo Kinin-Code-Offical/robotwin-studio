@@ -71,6 +71,14 @@ namespace RobotTwin.CoreSim.Analog
             return device;
         }
 
+        /// <summary>[alet-api] Takes a device off again (<see cref="AnalogSimulator.Detach"/>); its nodes stay.</summary>
+        internal bool Remove(AnalogDevice device)
+        {
+            if (!_devices.Remove(device)) return false;
+            _deviceById.Remove(device.Id);
+            return true;
+        }
+
         public AnalogDevice? Find(string id) => _deviceById.TryGetValue(id, out var device) ? device : null;
 
         public T? Find<T>(string id) where T : AnalogDevice => Find(id) as T;

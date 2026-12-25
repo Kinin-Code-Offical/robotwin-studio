@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **An oscilloscope and a multimeter through the API.** `scope.set` puts up to four probes on a running circuit, a voltage to ground or between two nets or a part's current, with triggers, maths, a spectrum and a UART, I²C or SPI decoder; `scope.read` gives the screen's measurements, traces and frames. `meter.set` and `meter.read` do the same with a multimeter's leads. They load the circuit as the real ones do. Test: `ApiInstrumentTests` [alet-api]
 - **A rope may lie round a drum with whole turns.** Each part a rope goes round has its turns in the rope's card and in `world.edit`'s `add_rope` (`turns`): a turn more round a fixed drum holds six times the load. Test: `RopePulleyTests` [ip-tur]
 - **Uneven ground through the API.** `world.edit`'s `terrain` `create` takes `uneven`: the ground the World page lays by "Uneven ground". Test: `ApiTerrainTests` [engebeli-api]
 - **A design's alternatives, rules, parts list, numbering and sheet through the API.** `circuit.edit` makes alternatives and chooses one, sets an electrical rule's severity and accepts a marker with its reason, flags a pin left open, says where a part is bought, numbers the parts, gives a net its class, and puts notes, tables and drawings on the sheet. `circuit.erc`, `circuit.bom` (also as a CSV or an order file for JLCPCB, Digi-Key or Mouser), `circuit.variants`, `circuit.compare_variants` and `circuit.drawings` read them back, and AI agents have them as tools [sema-api]
@@ -45,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **A warm part keeps its corners.** A part of more than 64 corners (a turned wheel, a printed gear) lost some of them at its first 0.3 K of warming and shrank instead of growing: a PLA wheel with 192 corners at 50 °C had 0.9991 times its volume, not 1.0061. Test: `ThermalExpansionTests` [isi-genlesme]
+- **A fast edge's rise time is its own.** On the oscilloscope an edge that fell between two samples was timed from the edge before it, a period too long. Autoset chose a wrong time base when the memory began on the high level, and set an inverted channel off the screen. [alet-api]
 - **A spectrum's line stands at its own height between two bins.** The oscilloscope's FFT read up to 0.9 dB wrong, a measure graph's peak and the render's vibration table up to 15 % low. [tepe-okuma]
 - **The multimeter does not hum.** It integrates over whole periods of the mains: a 50 Hz ripple moved a DC reading by up to four times its accuracy. Ohms, diode and continuity warn of an alternating voltage in the circuit too. [skop-olcum]
 - **The oscilloscope reads a pulse of any duty.** One shorter than 2 % of its period had no height and no period, or in noise a made-up frequency. The mean and the RMS are those of the whole periods on the screen, a noisy slow edge is crossed once, and the I²C and SPI decoders give each wire its own level (a 1.8 V part's data under a 5 V clock). Test: `InstrumentTruthTests` [skop-olcum]

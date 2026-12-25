@@ -643,9 +643,29 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `debug.continue` | `board?`, `run_s`=0 | the stopped sketch goes on; with `run_s` the run steps until it stops again or that much time passed |
 | `debug.step` | `board?`, `max_s`=1 | goes on to the next line any task of the sketch reaches, stepping the run until then |
 | `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (0x100 for data, else 0), `length`=256 (≤ 4096) | the memory now: `hex` (sixteen bytes a line), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; an ESP32 in the hardware-compatible mode: `from` is an address (its data RAM 0x3FFAE000 by default) and `bytes` are null outside its RAM (the flash and the peripherals are not read) |
-| `circuit.voltage` | `node`: net name, or `object:pin` in a world | volts; an unknown net (or a pin left unconnected) is `unknown_node` with the nearest name and the nets there are |
+| `circuit.voltage` | `node`: net name, a part's pin (`R1:2`), or `object:pin` in a world | volts; an unknown net (or a pin left unconnected) is `unknown_node` with the nearest name and the nets there are |
 | `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
 | `circuit.signals` | `prefix?`, `max?` | raw solver signals, all of them or the first `max` |
+
+### Measuring a running circuit
+
+An oscilloscope and a multimeter go on a loaded circuit as they do on a bench: they load it, stay on through a reset, a
+restore and an edit, and come off with `off`. A net is given by its name, by a part's pin (`R1:2`) or, in a world, by
+`object:pin`.
+
+| Method | Params | Result |
+|---|---|---|
+| `scope.set` | `channels?` up to four of `{channel?, net \| part, reference?, scale?, position?, coupling?, probe?, bandwidth_limit?, invert?, label?, off?}`: `net` its voltage (from `reference` when given, else from ground), `part` the current through it; `coupling` `dc`, `ac` or `gnd`; `probe` 10 (10 MΩ, 12 pF) or 1 (1 MΩ, 110 pF). `seconds_per_div?`, `delay?` s, `trigger?` `{channel?, level?, slope?: rising \| falling, mode?: auto \| normal, holdoff?}`, `math?` `{function: add \| subtract \| multiply \| integrate \| differentiate \| fft, a?, b?, zoom?}`, `decode?` `{protocol: uart \| i2c \| spi, …}` with `channel`, `baud`, `parity`, or `scl` and `sda`, or `sck`, `data`, `cs` and `spi_mode`; `acquire?` `run`, `stop` or `single`, `record?` samples a screen, `probe_load?` and `noise?` (false: an ideal probe), `keep?` (true: this screen is the reference), `mask?` divisions about it, `off?` | what is left out stays as it was (at first `dc`, 10×, a rising edge, `auto`, 10,000 samples, with load and noise); a scale, a time or a level never given, or given as null, fits the signal. `{settings, status}` |
+| `scope.read` | `points?` (the traces in at most that many columns, ≤ 20,000), `path?` (.csv: every sample) | `{status, time, start, seconds_per_div, sample_interval, trigger, channels[…], math?, decoded?, note?}`: `status` `triggered`, `auto`, `roll`, `waiting` or `stopped`; a channel's `max`, `min`, `peak_to_peak`, `top`, `base`, `amplitude`, `mean`, `rms`, `period`, `frequency`, `duty` 0 … 1, `rise_time`, `fall_time`, whether it is `clipped`, and its `trace` (`values`, or each column's `low` and `high`); an FFT's `peak_hz` and `peak_db` (dBV of the RMS); the decoded frames `{start, end, kind, text, value, error}` |
+| `meter.set` | `red?`, `black?` (ground at first), `mode?` `dcv` (at first), `acv`, `dca`, `aca`, `ohm`, `cont`, `diode`, `cap` or `freq`, `jack?` `v`, `ma` or `a` (by the mode), `range?` (the least full scale; null: chosen by itself), `hold?`, `new_fuse?`, `off?`; `part?`: a multimeter that stands on the schematic, wired there | the reading, as `meter.read` |
+| `meter.read` | `part?` | `{text, value, unit, valid, overload, range, auto_range, mode, jack, duty?, beep, hold, warning, fuse_ma, fuse_a, updates}`: `value` in V, A, ohm, F or Hz as the display shows it, three times a second; `valid` false until it has settled. A current is measured with the meter in series: its `ma` and `a` inputs are a shunt between the leads |
+
+```python
+sim.call("scope.set", channels=[{"net": "OUT"}, {"part": "R1"}], trigger={"slope": "rising"})
+sim.step(0.05)
+out = sim.call("scope.read")["channels"][0]
+print(out["frequency"], out["duty"], out["rise_time"])
+```
 
 ### Building a circuit
 

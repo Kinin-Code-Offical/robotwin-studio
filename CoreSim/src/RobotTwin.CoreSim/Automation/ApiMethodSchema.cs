@@ -337,6 +337,7 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private static bool IsChoice(ApiParam prev, string name, string rest)
         {
+            if (name == "null" && rest.Length == 0) return true;   // [alet-api] "{a, b}|null": an object that null takes away
             if (rest.StartsWith("?", StringComparison.Ordinal) || rest.StartsWith("[", StringComparison.Ordinal) || rest.StartsWith("{", StringComparison.Ordinal)) return false;
             bool worded = prev.Worded || prev.OneOf.Count > 0;
             if (rest.StartsWith("=", StringComparison.Ordinal)) return worded && DefaultOf(rest) is { } d && (d == name || prev.OneOf.Contains(d));

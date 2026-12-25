@@ -540,6 +540,9 @@ namespace RobotTwin.CoreSim.Instruments
             Reading = new MultimeterReading { Mode = _mode, AutoRange = _auto };
         }
 
+        /// <summary>[alet-api] Switched on at <paramref name="now"/>, in a circuit that runs already: its display's updates count from here.</summary>
+        public void StartAt(double now) => _nextUpdate = now + 1.0 / UpdateRate;
+
         /// <summary>Fuses replaced.</summary>
         public override void Repair()
         {

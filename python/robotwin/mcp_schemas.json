@@ -2163,6 +2163,86 @@
    "type": "object"
   }
  },
+ "meter.read": {
+  "help": "{part?: string} → {mode, jack, text, value, unit, overload, valid, range, auto_range, duty? (with freq), beep, hold, warning, fuse_ma, fuse_a, updates} — what the multimeter shows; its display changes three times a second",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "part": {
+     "description": "part?: string",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "meter.set": {
+  "help": "{red?: string, black?: string|null, jack?: v|ma|a, mode?: dcv|acv|dca|aca|ohm|cont|diode|cap|freq, range?: number|null, hold?: bool, new_fuse?: bool, part?: string, off?: bool} → the reading as meter.read gives it — a multimeter's leads on two nets (black: ground), its function (at first dcv) and range (null: chosen by itself); part: one that stands on the schematic instead. In the ma and a jacks it is a shunt between its leads: break the circuit there, as with a real one",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "black": {
+     "description": "black?: string",
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "hold": {
+     "description": "hold?: bool",
+     "type": "boolean"
+    },
+    "jack": {
+     "description": "jack?: v",
+     "enum": [
+      "v",
+      "ma",
+      "a"
+     ],
+     "type": "string"
+    },
+    "mode": {
+     "description": "mode?: dcv",
+     "enum": [
+      "dcv",
+      "acv",
+      "dca",
+      "aca",
+      "ohm",
+      "cont",
+      "diode",
+      "cap",
+      "freq"
+     ],
+     "type": "string"
+    },
+    "new_fuse": {
+     "description": "new_fuse?: bool",
+     "type": "boolean"
+    },
+    "off": {
+     "description": "off?: bool",
+     "type": "boolean"
+    },
+    "part": {
+     "description": "part?: string",
+     "type": "string"
+    },
+    "range": {
+     "description": "range?: number",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "red": {
+     "description": "red?: string",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "modbus.client": {
   "help": "{plc, host, port=502, unit=1, outputs=coil:0 (coil|di|hr|ir:offset), inputs=coil:16 (coil|hr:offset), period_ms=20, timeout_ms=1000} → modbus.client_status — a real PLC stands in for a world PLC over Modbus TCP: the world PLC's input levels I0–I7 are written to it and its outputs Q0–Q7 read back every period; the world PLC's program stops (errors: connect_failed, invalid_param)",
   "params": {
@@ -2756,6 +2836,299 @@
    "required": [
     "path"
    ],
+   "type": "object"
+  }
+ },
+ "scope.read": {
+  "help": "{points?: integer, path?: string (.csv)} → {status, time, start, seconds_per_div, sample_interval, trigger{channel, level, slope, mode, time}, channels[{channel, label, unit, scale, position, clipped, max, min, peak_to_peak, top, base, amplitude, mean, rms, period, frequency, duty, rise_time, fall_time, trace?, difference_rms?, outside_mask?}], math?, decoded?[{start, end, kind, text, value, error}], note?} — the oscilloscope's screen now, its readings; points: the traces too, thinned to that many columns; path: every sample",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "path": {
+     "description": "path?: string (.csv)",
+     "type": "string"
+    },
+    "points": {
+     "description": "points?: integer",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "scope.set": {
+  "help": "{channels?: [{channel?: integer (1 … 4), net?: string, reference?: string|null, part?: string, scale?: number|null, position?: number|null, coupling?: dc|ac|gnd, probe?: 1|10, bandwidth_limit?: bool, invert?: bool, label?: string|null, off?: bool}], seconds_per_div?: number|null, delay?: number, trigger?: {channel?: integer, level?: number|null, slope?: rising|falling, mode?: auto|normal, holdoff?: number}|null, math?: {function: add|subtract|multiply|integrate|differentiate|fft, a?: integer = 1, b?: integer = 2, zoom?: integer|null}|null, decode?: {protocol: uart|i2c|spi, channel?: integer, baud?: number, parity?: none|even|odd = none, scl?: integer, sda?: integer, sck?: integer, data?: integer, cs?: integer, spi_mode?: integer}|null, acquire?: run|stop|single, record?: integer, probe_load?: bool, noise?: bool, keep?: bool, mask?: number|null, off?: bool} → {settings, status} — an oscilloscope on the running circuit: a probe on a net (or between two: reference) or round a part's lead (its current); what is left out stays as it was (at first dc, 10x, a rising edge, auto, 10000 samples, with the probe's load and noise), a scale, time or trigger level never given (or null) fits the signal",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "acquire": {
+     "description": "acquire?: run",
+     "enum": [
+      "run",
+      "stop",
+      "single"
+     ],
+     "type": "string"
+    },
+    "channels": {
+     "description": "channels?: [{channel?: integer (1 … 4), net?: string, reference?: string|null, part?: string, scale?: number|null, position?: number|null, coupling?: dc|ac|gnd, probe?: 1|10, bandwidth_limit?: bool, invert?: bool, label?: string|null, off?: bool}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "bandwidth_limit": {
+        "description": "bandwidth_limit?: bool",
+        "type": "boolean"
+       },
+       "channel": {
+        "description": "channel?: integer (1 … 4)",
+        "type": "integer"
+       },
+       "coupling": {
+        "description": "coupling?: dc",
+        "enum": [
+         "dc",
+         "ac",
+         "gnd"
+        ],
+        "type": "string"
+       },
+       "invert": {
+        "description": "invert?: bool",
+        "type": "boolean"
+       },
+       "label": {
+        "description": "label?: string",
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "net": {
+        "description": "net?: string",
+        "type": "string"
+       },
+       "off": {
+        "description": "off?: bool",
+        "type": "boolean"
+       },
+       "part": {
+        "description": "part?: string",
+        "type": "string"
+       },
+       "position": {
+        "description": "position?: number",
+        "type": [
+         "number",
+         "null"
+        ]
+       },
+       "probe": {
+        "description": "probe?: 1",
+        "enum": [
+         1,
+         10
+        ],
+        "type": "number"
+       },
+       "reference": {
+        "description": "reference?: string",
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "scale": {
+        "description": "scale?: number",
+        "type": [
+         "number",
+         "null"
+        ]
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "decode": {
+     "additionalProperties": false,
+     "description": "decode?: {protocol: uart|i2c|spi, channel?: integer, baud?: number, parity?: none|even|odd = none, scl?: integer, sda?: integer, sck?: integer, data?: integer, cs?: integer, spi_mode?: integer}",
+     "properties": {
+      "baud": {
+       "description": "baud?: number",
+       "type": "number"
+      },
+      "channel": {
+       "description": "channel?: integer",
+       "type": "integer"
+      },
+      "cs": {
+       "description": "cs?: integer",
+       "type": "integer"
+      },
+      "data": {
+       "description": "data?: integer",
+       "type": "integer"
+      },
+      "parity": {
+       "default": "none",
+       "description": "parity?: none",
+       "enum": [
+        "none",
+        "even",
+        "odd"
+       ],
+       "type": "string"
+      },
+      "protocol": {
+       "description": "protocol: uart",
+       "enum": [
+        "uart",
+        "i2c",
+        "spi"
+       ],
+       "type": "string"
+      },
+      "sck": {
+       "description": "sck?: integer",
+       "type": "integer"
+      },
+      "scl": {
+       "description": "scl?: integer",
+       "type": "integer"
+      },
+      "sda": {
+       "description": "sda?: integer",
+       "type": "integer"
+      },
+      "spi_mode": {
+       "description": "spi_mode?: integer",
+       "type": "integer"
+      }
+     },
+     "type": [
+      "object",
+      "null"
+     ]
+    },
+    "delay": {
+     "description": "delay?: number",
+     "type": "number"
+    },
+    "keep": {
+     "description": "keep?: bool",
+     "type": "boolean"
+    },
+    "mask": {
+     "description": "mask?: number",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "math": {
+     "additionalProperties": false,
+     "description": "math?: {function: add|subtract|multiply|integrate|differentiate|fft, a?: integer = 1, b?: integer = 2, zoom?: integer|null}",
+     "properties": {
+      "a": {
+       "default": 1,
+       "description": "a?: integer = 1",
+       "type": "integer"
+      },
+      "b": {
+       "default": 2,
+       "description": "b?: integer = 2",
+       "type": "integer"
+      },
+      "function": {
+       "description": "function: add",
+       "enum": [
+        "add",
+        "subtract",
+        "multiply",
+        "integrate",
+        "differentiate",
+        "fft"
+       ],
+       "type": "string"
+      },
+      "zoom": {
+       "description": "zoom?: integer",
+       "type": [
+        "integer",
+        "null"
+       ]
+      }
+     },
+     "type": [
+      "object",
+      "null"
+     ]
+    },
+    "noise": {
+     "description": "noise?: bool",
+     "type": "boolean"
+    },
+    "off": {
+     "description": "off?: bool",
+     "type": "boolean"
+    },
+    "probe_load": {
+     "description": "probe_load?: bool",
+     "type": "boolean"
+    },
+    "record": {
+     "description": "record?: integer",
+     "type": "integer"
+    },
+    "seconds_per_div": {
+     "description": "seconds_per_div?: number",
+     "type": [
+      "number",
+      "null"
+     ]
+    },
+    "trigger": {
+     "additionalProperties": false,
+     "description": "trigger?: {channel?: integer, level?: number|null, slope?: rising|falling, mode?: auto|normal, holdoff?: number}",
+     "properties": {
+      "channel": {
+       "description": "channel?: integer",
+       "type": "integer"
+      },
+      "holdoff": {
+       "description": "holdoff?: number",
+       "type": "number"
+      },
+      "level": {
+       "description": "level?: number",
+       "type": [
+        "number",
+        "null"
+       ]
+      },
+      "mode": {
+       "description": "mode?: auto",
+       "enum": [
+        "auto",
+        "normal"
+       ],
+       "type": "string"
+      },
+      "slope": {
+       "description": "slope?: rising",
+       "enum": [
+        "rising",
+        "falling"
+       ],
+       "type": "string"
+      }
+     },
+     "type": [
+      "object",
+      "null"
+     ]
+    }
+   },
    "type": "object"
   }
  },

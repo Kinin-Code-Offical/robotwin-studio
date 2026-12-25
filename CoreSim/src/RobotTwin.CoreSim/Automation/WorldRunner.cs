@@ -1988,9 +1988,8 @@ namespace RobotTwin.CoreSim.Automation
             return o;
         }
 
-        public override double NodeVoltage(string node)
+        public override int NodeIndex(string node)
         {
-            var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             // "object:pin" by the object's id or its name, as everywhere else in the API: by its id alone, an outside tester's
             // "Secondary:1" was "not found" and the second winding's induced voltage could not be read at all
             int colon = node.LastIndexOf(':');
@@ -1998,15 +1997,15 @@ namespace RobotTwin.CoreSim.Automation
             if (colon > 0 && Circuit != null
                 && (World.Find(key) ?? World.Objects.FirstOrDefault(x => string.Equals(x.Name, key, StringComparison.OrdinalIgnoreCase))) is { } o)
             {
-                double v = Circuit.Voltage(sim, new CableEnd { ObjectId = o.Id, Pin = node.Substring(colon + 1) });
-                if (!double.IsNaN(v)) return v;
+                int index = Circuit.NodeOf(new CableEnd { ObjectId = o.Id, Pin = node.Substring(colon + 1) });
+                if (index >= 0) return index;
             }
 
-            return KnownNodeVoltage(sim, node);
+            return base.NodeIndex(node);
         }
 
         /// <summary>Full refdes of a part: "object" (component), "object/R1" or "object R1" (part on a board).</summary>
-        public string PartRef(string key)
+        public override string PartRef(string key)
         {
             if (Circuit == null) throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
             if (Compiled!.DevicesOf(key).Count > 0) return key;

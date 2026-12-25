@@ -113,8 +113,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case "world":
                     if (!(R is WorldRunner w)) throw new ApiException(ApiException.Unsupported, "the world's edit can be undone in its world only", "unsupported", null);
+                    _warnings = null;
                     Reload(w, WorldDocument.FromBytes(target.World!));
                     r["world"] = R.Describe();
+                    if (_warnings is { Count: > 0 } said) r["warnings"] = J.Strs(said);
                     break;
                 case "model":
                     _model = RobotTwin.CoreSim.Modeling.ModelDocument.FromJson(target.Model!);
@@ -217,6 +219,7 @@ namespace RobotTwin.CoreSim.Automation
             // cables became four) and made again the steps taken before it.
             _journal.Clear();
             Fresh();
+            CarryInstruments(w.Instruments);   // [alet-api]
         }
 
         /// <summary>

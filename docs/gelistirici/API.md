@@ -575,9 +575,28 @@ Sürme düzeyleri:
 | `debug.continue` | `board?`, `run_s`=0 | duran çizim devam eder; `run_s` ile koşu yeniden durana ya da o kadar süre geçene dek ilerler |
 | `debug.step` | `board?`, `max_s`=1 | çizimin herhangi bir görevinin vardığı sonraki satıra gider, koşuyu o ana dek ilerletir |
 | `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (data için 0x100, yoksa 0), `length`=256 (≤ 4096) | belleğin şimdiki hâli: `hex` (satırda on altı bayt), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; donanım uyumlu kipte bir ESP32: `from` bir adrestir (öntanımlı veri RAM'i 0x3FFAE000), RAM'i dışında `bytes` null'dır (flash ve çevre birimleri okunmaz) |
-| `circuit.voltage` | `node`: hat adı, ya da dünyada `nesne:pin` | volt; bilinmeyen hat (ya da hiçbir yere bağlanmamış pin) `unknown_node` hatası: en yakın ad ve var olan hatlarla |
+| `circuit.voltage` | `node`: hat adı, bir parçanın pini (`R1:2`) ya da dünyada `nesne:pin` | volt; bilinmeyen hat (ya da hiçbir yere bağlanmamış pin) `unknown_node` hatası: en yakın ad ve var olan hatlarla |
 | `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
 | `circuit.signals` | `prefix?`, `max?` | çözücünün ham sinyalleri: hepsi ya da ilk `max` tanesi |
+
+### Çalışan devrede ölçmek
+
+Osiloskop ve multimetre yüklü devreye masadaki gibi takılır: devreyi yükler, sıfırlamada, geri yüklemede ve düzenlemede
+takılı kalır, `off` ile çıkar. Hat adıyla, bir parçanın piniyle (`R1:2`) ya da dünyada `nesne:pin` ile verilir.
+
+| Yöntem | Parametreler | Sonuç |
+|---|---|---|
+| `scope.set` | `channels?` en çok dört `{channel?, net \| part, reference?, scale?, position?, coupling?, probe?, bandwidth_limit?, invert?, label?, off?}`: `net` hattın gerilimi (`reference` verilirse ondan, yoksa toprağa göre), `part` parçanın içinden geçen akım; `coupling` `dc`, `ac` ya da `gnd`; `probe` 10 (10 MΩ, 12 pF) ya da 1 (1 MΩ, 110 pF). `seconds_per_div?`, `delay?` s, `trigger?` `{channel?, level?, slope?: rising \| falling, mode?: auto \| normal, holdoff?}`, `math?` `{function: add \| subtract \| multiply \| integrate \| differentiate \| fft, a?, b?, zoom?}`, `decode?` `{protocol: uart \| i2c \| spi, …}`; yanında `channel`, `baud`, `parity` ya da `scl` ile `sda` ya da `sck`, `data`, `cs` ile `spi_mode`; `acquire?` `run`, `stop` ya da `single`, `record?` ekran başına örnek, `probe_load?` ile `noise?` (false: ideal prob), `keep?` (true: bu ekran referans olur), `mask?` onun çevresinde bölme, `off?` | verilmeyen olduğu gibi kalır (başta `dc`, 10×, yükselen kenar, `auto`, 10.000 örnek, yük ve gürültüyle); hiç verilmemiş ya da null verilmiş ölçek, zaman ve seviye sinyale göre seçilir. `{settings, status}` |
+| `scope.read` | `points?` (izler en çok bu kadar sütunda, ≤ 20.000), `path?` (.csv: bütün örnekler) | `{status, time, start, seconds_per_div, sample_interval, trigger, channels[…], math?, decoded?, note?}`: `status` `triggered`, `auto`, `roll`, `waiting` ya da `stopped`; kanalın `max`, `min`, `peak_to_peak`, `top`, `base`, `amplitude`, `mean`, `rms`, `period`, `frequency`, `duty` 0 … 1, `rise_time`, `fall_time` ölçümleri, ekrandan taştığı (`clipped`) ve izi: `trace` (`values` ya da her sütunun `low` ile `high`'ı); FFT'nin `peak_hz` ile `peak_db`'si (RMS'in dBV'si); çözülen çerçeveler `{start, end, kind, text, value, error}` |
+| `meter.set` | `red?`, `black?` (başta toprak), `mode?` `dcv` (başta), `acv`, `dca`, `aca`, `ohm`, `cont`, `diode`, `cap` ya da `freq`, `jack?` `v`, `ma` ya da `a` (kipe göre), `range?` (en küçük tam ölçek; null: kendi seçer), `hold?`, `new_fuse?`, `off?`; `part?`: şemada duran, orada kablolanmış multimetre | ölçüm, `meter.read` gibi |
+| `meter.read` | `part?` | `{text, value, unit, valid, overload, range, auto_range, mode, jack, duty?, beep, hold, warning, fuse_ma, fuse_a, updates}`: `value` ekrandaki değer, V, A, ohm, F ya da Hz; saniyede üç kez yenilenir; oturana dek `valid` false. Akım, multimetre seri bağlanarak ölçülür: `ma` ve `a` girişleri uçların arasında bir şönttür |
+
+```python
+sim.call("scope.set", channels=[{"net": "OUT"}, {"part": "R1"}], trigger={"slope": "rising"})
+sim.step(0.05)
+out = sim.call("scope.read")["channels"][0]
+print(out["frequency"], out["duty"], out["rise_time"])
+```
 
 ### Devre kurmak
 

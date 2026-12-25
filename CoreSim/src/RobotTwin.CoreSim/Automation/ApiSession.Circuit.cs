@@ -174,10 +174,15 @@ namespace RobotTwin.CoreSim.Automation
                 var load = p == null ? new JsonObject() : (JsonObject)p.DeepClone();
                 foreach (var key in new[] { "path", "example", "world_json" }) load.Remove(key);
                 load["project_data"] = Convert.ToBase64String(Draft.ToBytes());
+                var bench = J.Has(_loadParams, "project_data") ? Runner?.Instruments : null;   // [alet-api] the draft run before: its probes stay on
                 Load(load);
                 _journal.Clear();
                 _profileMark = null;
-                return R.Describe();
+                _warnings = null;
+                CarryInstruments(bench);
+                var described = R.Describe();
+                if (_warnings is { Count: > 0 } said) described["warnings"] = J.Strs(said);
+                return described;
             });
             // [spice-api] the draft's circuit for another simulator, from the very devices solved here
             Add("circuit.export_spice", "{path?} → {netlist, left_out[]}, or {path, left_out[]} with a path — writes the circuit as a SPICE netlist (.cir); left_out: the parts it could not write", p =>

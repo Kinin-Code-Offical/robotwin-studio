@@ -589,8 +589,13 @@ namespace RobotTwin.CoreSim.Instruments
             double level = TriggerLevel;
             double hyst = 0.12 * ch.Scale;
             bool rising = TriggerSlope == TriggerSlope.Rising;
-            double spacing = screen + Math.Max(0.0, Holdoff);
+            double spacing = screen + Math.Max(0.0, Holdoff), pre = screen - post;
             double best = double.NaN;
+
+            // [alet-api] a trigger whose screen begins before the memory does not hold off one whose screen is whole: a bench scope fills
+            // the part before the trigger first. A memory read again with a longer time showed its first half empty.
+            bool Follows(double tc) => tc >= _lastTrigger + spacing
+                                       || (_lastTrigger - pre < src[0].T && tc - pre >= src[0].T && tc >= _lastTrigger + Math.Max(0.0, Holdoff));
 
             int i0 = Math.Max(1, src.LowerBound(scanFrom));
             int i1 = src.LowerBound(scanTo);
@@ -610,7 +615,7 @@ namespace RobotTwin.CoreSim.Instruments
                 if (_armed && va < lv && vb >= lv)
                 {
                     double tc = vb == va ? tb : ta + (lv - va) / (vb - va) * (tb - ta);
-                    if (tc >= _lastTrigger + spacing && tc <= scanTo)
+                    if (Follows(tc) && tc <= scanTo)
                     {
                         _lastTrigger = tc;
                         best = tc;
@@ -781,18 +786,16 @@ namespace RobotTwin.CoreSim.Instruments
                 if (ch.Source == null || ch.Source.Count < 2) continue;
                 var src = ch.Source;
                 double from = Math.Max(src[0].T, now - 0.2);
-                int i0 = src.LowerBound(from);
-                double min = double.PositiveInfinity, max = double.NegativeInfinity;
-                for (int i = i0; i < src.Count; i++)
+                var coupling = ch.Coupling;
+                ch.Coupling = ScopeCoupling.DC;
+                if (!(Swing(ch, now, 0.2) is { } swing))
                 {
-                    double v = src[i].V;
-                    if (v < min) min = v;
-                    if (v > max) max = v;
+                    ch.Coupling = coupling;
+                    continue;
                 }
 
-                if (double.IsInfinity(min)) continue;
+                var (min, max) = swing;
                 ch.Enabled = true;
-                ch.Coupling = ScopeCoupling.DC;
                 double span = Math.Max(max - min, Math.Max(Math.Abs(max), Math.Abs(min)) * 0.25);
                 double mid = 0.5 * (min + max);
                 double scale = Steps125.AtLeast(Math.Max(Math.Max(span / 6.0, Math.Abs(mid) / 3.5), ch.MinScale));
@@ -804,7 +807,7 @@ namespace RobotTwin.CoreSim.Instruments
                     TriggerSource = ch.Index;
                     TriggerLevel = mid;
                     TriggerSlope = TriggerSlope.Rising;
-                    double freq = EstimateFrequency(src, from, now, mid, 0.1 * (max - min));
+                    double freq = EstimateFrequency(src, from, now, ch.Invert ? -mid : mid, 0.1 * (max - min));
                     SecondsPerDiv = freq > 0
                         ? Math.Max(MinSecondsPerDiv, Steps125.AtLeast(2.5 / freq / HorizontalDivisions))
                         : 1e-3;
@@ -818,6 +821,72 @@ namespace RobotTwin.CoreSim.Instruments
         }
 
         /// <summary>
+        /// [alet-api] The least and the most of a channel's signal over the last <paramref name="window"/> seconds, as the screen shows
+        /// it: turned over when the channel is inverted, about its mean with AC coupling. Null when nothing has been recorded.
+        /// </summary>
+        public static (double Min, double Max)? Swing(ScopeChannel ch, double now, double window)
+        {
+            var src = ch.Source;
+            if (src == null || src.Count == 0) return null;
+            double from = Math.Max(src[0].T, now - window), min = double.PositiveInfinity, max = double.NegativeInfinity;
+            for (int i = src.LowerBound(from); i < src.Count; i++)
+            {
+                double v = src[i].V;
+                if (v < min) min = v;
+                if (v > max) max = v;
+            }
+
+            if (double.IsInfinity(min)) return null;
+            if (ch.Coupling == ScopeCoupling.GND) return (0, 0);
+            if (ch.Coupling == ScopeCoupling.AC)
+            {
+                double mean = SampleMath.Mean(src, from, now);
+                if (!double.IsNaN(mean)) (min, max) = (min - mean, max - mean);
+            }
+
+            return ch.Invert ? (-max, -min) : (min, max);
+        }
+
+        /// <summary>
+        /// [alet-api] The time/div that shows a channel's signal: two and a half periods or more of one that repeats, else the whole of
+        /// what was recorded while it changed (at most the last 20 s), 1 ms for one that stands still.
+        /// </summary>
+        public static double SuggestSecondsPerDiv(ScopeChannel ch, double now)
+        {
+            const double still = 1e-3;
+            var src = ch.Source;
+            if (src == null || src.Count < 2) return still;
+            foreach (double window in new[] { 0.2, 2.0, 20.0 })
+            {
+                double from = Math.Max(src[0].T, now - window), min = double.PositiveInfinity, max = double.NegativeInfinity;
+                for (int i = src.LowerBound(from); i < src.Count; i++)
+                {
+                    min = Math.Min(min, src[i].V);
+                    max = Math.Max(max, src[i].V);
+                }
+
+                if (max - min > Math.Max(ch.MinScale, 0.02 * Math.Max(Math.Abs(min), Math.Abs(max))))
+                {
+                    double freq = EstimateFrequency(src, from, now, 0.5 * (min + max), 0.1 * (max - min));
+                    if (freq > 0) return Math.Max(MinSecondsPerDiv, Steps125.AtLeast(2.5 / freq / HorizontalDivisions));
+                    if (from <= src[0].T || window >= 20.0) return Math.Max(MinSecondsPerDiv, Math.Min(MaxSecondsPerDiv, Steps125.AtLeast((now - from) / HorizontalDivisions)));
+                }
+
+                if (from <= src[0].T) break;
+            }
+
+            return still;
+        }
+
+        /// <summary>[alet-api] SINGLE from <paramref name="now"/> on: an edge before it is not the one waited for, and the last screen is gone.</summary>
+        public void Arm(double now)
+        {
+            ResetAcquisition();
+            Single();
+            _scanCursor = now;
+        }
+
+        /// <summary>
         /// Vertical auto-scale of one channel from its recent signal (what happens when a probe is
         /// first clipped on): 1-2-5 V/div so the swing fills ~6 divisions, centred; optionally the
         /// trigger level goes to the middle of the swing. Returns false when there is no data yet.
@@ -826,16 +895,8 @@ namespace RobotTwin.CoreSim.Instruments
         {
             var src = ch.Source;
             if (src == null || src.Count < 8) return false;
-            double from = Math.Max(src[0].T, now - Math.Max(0.05, 10 * SecondsPerDiv));
-            double min = double.PositiveInfinity, max = double.NegativeInfinity;
-            for (int i = src.LowerBound(from); i < src.Count; i++)
-            {
-                double v = src[i].V;
-                if (v < min) min = v;
-                if (v > max) max = v;
-            }
-
-            if (double.IsInfinity(min)) return false;
+            if (!(Swing(ch, now, Math.Max(0.05, 10 * SecondsPerDiv)) is { } swing)) return false;
+            var (min, max) = swing;
             double span = Math.Max(max - min, Math.Max(Math.Abs(max), Math.Abs(min)) * 0.25);
             if (span <= 0) span = ch.IsCurrent ? 1e-3 : 0.1;
             double mid = 0.5 * (min + max);
@@ -862,22 +923,26 @@ namespace RobotTwin.CoreSim.Instruments
         private static double EstimateFrequency(ISampleSource src, double from, double to, double level, double hyst)
         {
             if (hyst <= 0) return 0.0;
-            bool high = false;
-            double firstRise = double.NaN, lastRise = double.NaN;
+            bool? high = null;   // [alet-api] not known yet: a memory that began on the high level counted that as a rise, long before it
+            double firstRise = double.NaN, lastRise = double.NaN, cross = double.NaN;
             int rises = 0;
             for (int i = Math.Max(1, src.LowerBound(from)); i < src.Count && src[i].T <= to; i++)
             {
                 var (ta, va) = src[i - 1];
                 var (tb, vb) = src[i];
-                if (!high && vb > level + hyst)
+                if (va < level && vb >= level) cross = ta + (level - va) / (vb - va) * (tb - ta);
+                if (high != true && vb > level + hyst)
                 {
+                    if (high == false)
+                    {
+                        if (rises == 0) firstRise = cross;
+                        lastRise = cross;
+                        rises++;
+                    }
+
                     high = true;
-                    double tc = vb == va ? tb : ta + (level - va) / (vb - va) * (tb - ta);
-                    if (rises == 0) firstRise = tc;
-                    lastRise = tc;
-                    rises++;
                 }
-                else if (high && vb < level - hyst)
+                else if (high != false && vb < level - hyst)
                 {
                     high = false;
                 }
@@ -1084,7 +1149,7 @@ namespace RobotTwin.CoreSim.Instruments
             {
                 int c = (int)(tc / dt);
                 double t10 = double.NaN, t90 = double.NaN;
-                for (int i = c; i > 0; i--)
+                for (int i = Math.Min(c + 1, v.Length - 1); i > 0; i--)   // from the step it is crossed in: an edge within one was timed from the one before it
                 {
                     double a = v[i - 1], b = v[i];
                     if (double.IsNaN(a) || double.IsNaN(b)) break;
@@ -1124,7 +1189,7 @@ namespace RobotTwin.CoreSim.Instruments
     {
         public override bool WatchesItsNodes => true;   // [durum-hata] the trace is drawn from every step
 
-        private int _node = -1;
+        private int _node = -1, _reference;
         private bool _fresh = true;
         private double _vPrev, _iPrev, _geq, _ieq;
 
@@ -1144,6 +1209,21 @@ namespace RobotTwin.CoreSim.Instruments
             }
         }
 
+        /// <summary>[alet-api] The node the probe's clip is on: ground, unless it is a differential probe between two nets.</summary>
+        public int Reference
+        {
+            get => _reference;
+            set
+            {
+                if (_reference == value) return;
+                _reference = value;
+                _fresh = true;
+                PendingDiscontinuity = true;
+            }
+        }
+
+        private bool Off => _node < 0 || _node == _reference;
+
         public double Resistance { get; set; } = 10e6;
         public double Capacitance { get; set; } = 12e-12;
 
@@ -1162,7 +1242,7 @@ namespace RobotTwin.CoreSim.Instruments
 
         public override void BeginStep(StepInfo step)
         {
-            if (step.IsDc || _fresh || _node <= 0)
+            if (step.IsDc || _fresh || Off)
             {
                 _geq = _ieq = 0.0;
                 return;
@@ -1182,19 +1262,19 @@ namespace RobotTwin.CoreSim.Instruments
 
         public override void Stamp(StampContext ctx)
         {
-            if (_node <= 0) return;
-            ctx.AddConductance(_node, 0, 1.0 / Resistance);
+            if (Off) return;
+            ctx.AddConductance(_node, _reference, 1.0 / Resistance);
             if (_geq > 0.0)
             {
-                ctx.AddConductance(_node, 0, _geq);
-                ctx.AddCurrent(_node, 0, _ieq);
+                ctx.AddConductance(_node, _reference, _geq);
+                ctx.AddCurrent(_node, _reference, _ieq);
             }
         }
 
         public override void Accept(AcceptContext ctx)
         {
-            if (_node <= 0) return;
-            double v = ctx.V(_node);
+            if (Off) return;
+            double v = _reference == 0 ? ctx.V(_node) : ctx.V(_node, _reference);
             if (_fresh || ctx.IsDc)
             {
                 _vPrev = v;

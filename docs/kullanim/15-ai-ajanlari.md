@@ -109,6 +109,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Parçaları numaralamak, sayfaya not, tablo ve çizim koymak, ağlara sınıf vermek | `circuit.edit`, `circuit.drawings` | `circuit_build`, `circuit_drawings` |
 | Kartı yerleştirmek; katmanlarını, kurallarını, hat sınıflarını, çizimlerini ayarlamak; üstündekileri okumak | `pcb.layout`, `pcb.edit`, `pcb.items`, `pcb.settings` | `pcb_layout`, `pcb_edit`, `pcb_items`, `pcb_settings` |
 | Kartı denetlemek ve ölçmek: kurallar, üretime hazırlık, uzunluk ve gecikme, empedans | `pcb.drc`, `pcb.readiness`, `pcb.report`, `pcb.impedance` | `pcb_drc`, `pcb_readiness`, `pcb_report`, `pcb_impedance` |
+| Çalışan devreye osiloskop ya da multimetre takmak: dalga biçimi, frekans, doluluk, spektrum, çözülen UART, I²C ya da SPI | `scope.set`, `scope.read`, `meter.set`, `meter.read` | `circuit_scope`, `circuit_scope_read`, `circuit_meter`, `circuit_meter_read` |
 | Devrenin frekans yanıtı ve gürültüsü: çıkışta ve girişte yoğunluk, RMS, hangi parçadan geldiği | `circuit.ac`, `circuit.noise` | `circuit_ac`, `circuit_noise` |
 
 ## Bir ajan için iyi alışkanlıklar

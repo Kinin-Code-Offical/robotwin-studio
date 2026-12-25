@@ -466,6 +466,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             "SimRunner.LastStepWall", "SimRunner.TotalWall", "SimRunner.FirmwareSeconds", "SimRunner.CircuitSeconds", "SimRunner.MechanicsSeconds",
             "RunnerOptions.Workspace", "RunnerOptions.FirmwareSearchPath", "WorldDocument.Workspace",   // where this computer keeps the files
+            "SimRunner.Instruments",   // [alet-api] an oscilloscope's screen; its probes' loads and samples are the circuit's own
             "SimRunner.AvrSeconds", "SimRunner.RadioSeconds", "SimRunner.SensorSeconds",
             "SimRunner.FirmwareBytes", "SimRunner.CircuitBytes", "SimRunner.MechanicsBytes",
             "PhysicsScene.PhaseTimes", "PhysicsScene._phaseMark",

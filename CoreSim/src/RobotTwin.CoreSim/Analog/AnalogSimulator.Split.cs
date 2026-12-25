@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Analog
         private Part[]? _parts;                            // null: solved whole
         private int[] _owner = Array.Empty<int>();         // the part of each unknown
         private int[] _devicePart = Array.Empty<int>();    // the part of each device
-        private readonly List<(int[] Nodes, Action<double> Call)> _observers = new List<(int[] Nodes, Action<double> Call)>();
+        private readonly List<(int[] Nodes, AnalogDevice? Device, Action<double> Call)> _observers = new List<(int[] Nodes, AnalogDevice? Device, Action<double> Call)>();
 
         /// <summary>
         /// [split] The parts in lanes: a lane's parts are solved one after the other on one thread, the lanes side by side.
@@ -172,8 +172,34 @@ namespace RobotTwin.CoreSim.Analog
         public void Observe(IEnumerable<int> nodes, Action<double> onSubstep)
         {
             if (onSubstep == null) throw new ArgumentNullException(nameof(onSubstep));
-            _observers.Add(((nodes ?? Array.Empty<int>()).Distinct().ToArray(), onSubstep));
+            _observers.Add(((nodes ?? Array.Empty<int>()).Distinct().ToArray(), null, onSubstep));
             AssignObservers();
+        }
+
+        /// <summary>[alet-api] The same after every accepted step of the part <paramref name="device"/> is solved in: an instrument that reads its current.</summary>
+        public void Observe(AnalogDevice device, Action<double> onSubstep)
+        {
+            if (device == null) throw new ArgumentNullException(nameof(device));
+            if (onSubstep == null) throw new ArgumentNullException(nameof(onSubstep));
+            _observers.Add((Array.Empty<int>(), device, onSubstep));
+            AssignObservers();
+        }
+
+        /// <summary>[alet-api] Forgets one <see cref="Observe(IEnumerable{int}, Action{double})"/>.</summary>
+        public void StopObserving(Action<double> onSubstep)
+        {
+            if (_observers.RemoveAll(o => o.Call == onSubstep) > 0) AssignObservers();
+        }
+
+        /// <summary>[alet-api] The parts an observer hears, none for every part.</summary>
+        private HashSet<int> PartsHeard(int[] nodes, AnalogDevice? device)
+        {
+            var at = new HashSet<int>();
+            foreach (int n in nodes)
+                if (n > 0 && n <= _nodeCount) at.Add(_owner[n - 1]);
+            int i = device == null ? -1 : Array.IndexOf(_devices, device);
+            if (i >= 0) at.Add(_devicePart[i]);
+            return at;
         }
 
         /// <summary>[split] Forgets every <see cref="Observe"/>.</summary>
@@ -189,11 +215,9 @@ namespace RobotTwin.CoreSim.Analog
             ForgetStates();   // [durum-hata] the circuit's parts or its listeners have changed (AnalogSimulator.States.cs)
             if (_parts == null) return;
             var lists = new List<Action<double>>?[_parts.Length];
-            foreach (var (nodes, call) in _observers)
+            foreach (var (nodes, device, call) in _observers)
             {
-                var at = new HashSet<int>();
-                foreach (int n in nodes)
-                    if (n > 0 && n <= _nodeCount) at.Add(_owner[n - 1]);
+                var at = PartsHeard(nodes, device);
                 if (at.Count == 0)
                     for (int p = 0; p < _parts.Length; p++) at.Add(p);   // no node of the circuit: hears everything
                 foreach (int p in at.OrderBy(p => p)) (lists[p] ??= new List<Action<double>>()).Add(call);
@@ -226,13 +250,11 @@ namespace RobotTwin.CoreSim.Analog
                 if (a != b) join[Math.Max(a, b)] = Math.Min(a, b);
             }
 
-            foreach (var (nodes, _) in _observers)
+            foreach (var (nodes, device, _) in _observers)
             {
                 int first = -1;
-                foreach (int n in nodes)
+                foreach (int p in PartsHeard(nodes, device))
                 {
-                    if (n <= 0 || n > _nodeCount) continue;
-                    int p = _owner[n - 1];
                     if (first < 0) first = p;
                     else Join(first, p);
                 }
@@ -667,7 +689,7 @@ namespace RobotTwin.CoreSim.Analog
     internal sealed class UnknownWatch
     {
         private readonly int[]? _parent;   // recording: union-find over the unknowns
-        internal readonly int[]? First;    // recording: each device's first unknown (-1: none yet)
+        internal int[]? First { get; private set; }   // recording: each device's first unknown (-1: none yet)
         internal int Device = -1;          // recording: the device stamping or reading
         private readonly int[] _owner;
         private readonly int[] _local;
@@ -689,6 +711,15 @@ namespace RobotTwin.CoreSim.Analog
             var parent = new int[size];
             for (int i = 0; i < size; i++) parent[i] = i;
             return new UnknownWatch(parent, Enumerable.Repeat(-1, devices).ToArray(), Array.Empty<int>(), Array.Empty<int>(), -1);
+        }
+
+        /// <summary>[alet-api] Recording: a device came onto the end of the list, or the one at <paramref name="gone"/> was taken off.</summary>
+        internal void DevicesChanged(int gone)
+        {
+            var first = new List<int>(First!);
+            if (gone < 0) first.Add(-1);
+            else first.RemoveAt(gone);
+            First = first.ToArray();
         }
 
         internal static UnknownWatch ForPart(int[] owner, int[] local, int part) => new UnknownWatch(null, null, owner, local, part);

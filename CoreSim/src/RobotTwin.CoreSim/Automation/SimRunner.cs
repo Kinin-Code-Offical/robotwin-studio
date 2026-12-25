@@ -687,7 +687,11 @@ namespace RobotTwin.CoreSim.Automation
             TotalSim = TotalWall = LastStepSim = LastStepWall = 0;
             Build();
             Sensors.Rebuild();
+            Instruments?.Follow(this);   // [alet-api]
         }
+
+        /// <summary>[alet-api] The bench instruments put on the circuit through the API; null until the first one.</summary>
+        public RunnerInstruments? Instruments { get; internal set; }
 
         /// <summary>[tohum] The noise drawn inside the circuit (an HC-SR04's echo) follows the run's seed as the other sensors' does.</summary>
         protected void SeedCircuit(CompiledCircuit compiled)
@@ -877,6 +881,7 @@ namespace RobotTwin.CoreSim.Automation
                     ApplyOverrides(sim);
                     RadioSeconds += (Stopwatch.GetTimestamp() - t1) / (double)Stopwatch.Frequency;
                     sim.Step(dt);
+                    Instruments?.Look(sim.Time);   // [alet-api]
                     _supplies.Look();
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
@@ -2121,22 +2126,35 @@ namespace RobotTwin.CoreSim.Automation
         // ================================================================ circuit readouts
 
         /// <summary>Voltage of a net/node by name (or "object:pin" in a world).</summary>
-        public virtual double NodeVoltage(string node)
+        public double NodeVoltage(string node)
+        {
+            int index = NodeIndex(node);
+            return Simulator!.NodeVoltage(index);
+        }
+
+        /// <summary>[alet-api] The solver's node a net's or a pin's name stands for ("OUT", "R1:2"; "object:pin" in a world); an unknown one is refused.</summary>
+        public virtual int NodeIndex(string node)
         {
             var sim = Simulator ?? throw new ApiException(ApiException.NotLoaded, "Nothing is loaded");
-            return KnownNodeVoltage(sim, node);
+            if (sim.Circuit.TryGetNode(node, out int index)) return index;
+            int cut = node.LastIndexOf(':');
+            if (cut < 0) cut = node.LastIndexOf('.');
+            if (cut > 0 && Compiled!.PinNode(node.Substring(0, cut), node.Substring(cut + 1)) is var pin && pin >= 0) return pin;
+            throw UnknownNode(sim, node);
         }
+
+        /// <summary>[alet-api] A part's full designator, as <see cref="PartState"/> and the instruments know it.</summary>
+        public virtual string PartRef(string key) => key;
 
         /// <summary>
         /// [api-node] A node's voltage, a name the circuit has not refused as a client's slip: "Node 'VCC' not found — did you
         /// mean 'VCC5'?" with the nets there are, not an internal error. A pin left unconnected has no net either.
         /// </summary>
-        protected static double KnownNodeVoltage(AnalogSimulator sim, string node)
+        private static ApiException UnknownNode(AnalogSimulator sim, string node)
         {
-            if (sim.Circuit.TryGetNode(node, out int index)) return sim.NodeVoltage(index);
             var names = sim.Circuit.NodeNames.Where(n => n != "0" && n.IndexOf('#') < 0)
                 .OrderBy(n => n.IndexOf(':') >= 0 || n.IndexOf('/') >= 0 ? 1 : 0).ToList();
-            throw ApiException.Missing("node", node, names);
+            return ApiException.Missing("node", node, names);
         }
 
         /// <summary>Devices of a part (full refdes) with their live signals (current, voltage, temperature …).</summary>
