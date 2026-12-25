@@ -114,12 +114,30 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
         private static string KeyOf(string id, List<WorldPhysics.BrokenPiece> lot) => id + "#" + string.Join("+", lot.Select(x => x.Number));
 
-        /// <summary>Whether something strikes the pieces in this step: what a blow does to them is not worked out (a whole part's is, WorldProbe.Blows.cs), and its push held still would be a thousand times their strength.</summary>
+        /// <summary>[darbe-kuyrugu] Until when the last blow on a piece lasts (the scene's time).</summary>
+        private readonly Dictionary<SceneBody, double> _struckTill = new Dictionary<SceneBody, double>();
+
+        /// <summary>
+        /// Whether something strikes the pieces in this step, or a blow that began before it still goes on [darbe-kuyrugu]: what a blow does to them is not worked out (a whole
+        /// part's is, WorldProbe.Blows.cs), and its push held still would be a thousand times their strength. A 4 kg cylinder that came down on 6 g of glass at 16 mm/s pressed it
+        /// for 1.2 ms, twelve of the render's steps, and all but the first of them were read as 170 N the glass carries.
+        /// </summary>
         private bool IsStruck(PhysicsScene scene, List<WorldPhysics.BrokenPiece> lot)
         {
+            double began = scene.Time - scene.StepTime, till = double.NegativeInfinity;
             foreach (var c in _loadContacts)
-                if (lot.Exists(x => ReferenceEquals(x.Body, c.A) || ReferenceEquals(x.Body, c.B)) && MetAt(scene, c).Force > 0) return true;
-            return lot.Exists(x => IsPassedOn(scene, x.Body));
+                if (lot.Exists(x => ReferenceEquals(x.Body, c.A) || ReferenceEquals(x.Body, c.B)) && MetAt(scene, c) is { Force: > 0 } met)
+                    till = Math.Max(till, began + (double.IsNaN(c.When) ? 0 : c.When) + met.Time);
+            foreach (var x in lot)
+                if (IsPassedOn(scene, x.Body) && BlowOn(x.Body) is { } blow) till = Math.Max(till, began + blow.From + blow.Time);
+            bool struck = !double.IsNegativeInfinity(till);
+            foreach (var x in lot)
+            {
+                if (_struckTill.TryGetValue(x.Body, out double last)) struck |= began < last - 1e-12;
+                if (till > last) _struckTill[x.Body] = till;
+            }
+
+            return struck;
         }
 
         private static double Sum(LoadSample[] all) => all.Sum(x => x.Magnitude);

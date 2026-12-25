@@ -105,7 +105,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(material == "CAM", r.Breaks!.BrokeAt(strip.Id) != null);
             // under what rests on them, not under the blow that made them: a glass piece under what glass bears; a strip as it bends past it, for the solve knows no flow
             var m = StructuralMaterial.For(material);
-            Assert.All(r.PieceStress, x => Assert.All(x.Stress.Frames, f => Assert.InRange(f.MaxVonMises / m.Ultimate, 0, material == "CAM" ? 1 : 3)));
+            Assert.All(r.PieceStress, x => Assert.All(x.Stress.Frames, f => Assert.InRange(AwayFromLoads(r, x, f, 0.004) / m.Ultimate, 0, material == "CAM" ? 1 : 3)));
+        }
+
+        /// <summary>
+        /// The most a piece is stressed further than <paramref name="away"/> from where it is pressed. The cylinder may come to lie on the very corner of a piece, and what one point
+        /// under 30 N shows there is the mesh's size (180 MPa in the corner's node, 6 in the hundredth from it).
+        /// </summary>
+        private static double AwayFromLoads(AnalysisResult r, PieceStress piece, StressFrame frame, double away)
+        {
+            var at = r.PieceLoads.Values.Where(p => p.Pieces.Select(q => q.Number).OrderBy(n => n).SequenceEqual(piece.Numbers.OrderBy(n => n)))
+                .SelectMany(p => p.Loads.OrderBy(l => Math.Abs(l[0].Time - frame.Time)).First()).SelectMany(l => l.Loads.Select(x => x.Point)).ToArray();
+            double most = 0;
+            for (int i = 0; i < frame.VonMises.Length; i++)
+            {
+                var p = new Vec3(piece.Stress.Nodes[3 * i], piece.Stress.Nodes[3 * i + 1], piece.Stress.Nodes[3 * i + 2]);
+                if (at.All(q => (q - p).Length > away)) most = Math.Max(most, frame.VonMises[i]);
+            }
+
+            return most;
         }
 
         /// <summary>
