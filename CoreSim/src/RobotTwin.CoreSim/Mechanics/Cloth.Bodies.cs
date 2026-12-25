@@ -159,6 +159,27 @@ namespace RobotTwin.CoreSim.Mechanics
             return e;
         }
 
+        /// <summary>What a body's inertia and what it stands on push it with on the way it goes; the cloth pushes it as hard the other way, or it would not go so.</summary>
+        private static (Vec3 F, Vec3 T) Without(Loose l, double invH2)
+        {
+            Vec3 f = (l.FreeWay - l.Way) * (l.Heavy * invH2), turn = l.Turns * (l.FreeTurn - l.Turn) * invH2;
+            for (int i = 0; i < l.Rests.Count; i++)
+            {
+                var c = l.Rests[i];
+                var goes = l.At(c.Arm);
+                double into = -c.Out.Dot(goes), slides = c.Across(goes).Length;
+                c.K = Stiff * l.Heavy * invH2;
+                c.Kt = into > 0 ? slides > 0 ? Math.Min(c.K, c.Slip * c.K * into / slides) : c.K : 0;
+                l.Rests[i] = c;
+                if (!(into > 0)) continue;
+                var push = c.Push(goes);
+                f += push;
+                turn += c.Arm.Cross(push);
+            }
+
+            return (f, turn);
+        }
+
         /// <summary>
         /// The bodies' equations at the touches as they are, taken out of the cloth's: what is left of each once the cloth stands still (<see cref="Loose.First"/>). The slope
         /// of the energy along it, below nothing.
@@ -168,22 +189,14 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var l in _loose)
             {
                 l.Count = 0;
-                (l.F, l.T) = ((l.FreeWay - l.Way) * (l.Heavy * invH2), l.Turns * (l.FreeTurn - l.Turn) * invH2);
+                (l.F, l.T) = Without(l, invH2);
                 Array.Clear(l.Inverse, 0, 36);
                 for (int a = 0; a < 3; a++) l.Inverse[7 * a] = l.Heavy * invH2;
                 Spread(l.Inverse, l.Turns * invH2);
                 for (int i = 0; i < l.Rests.Count; i++)
                 {
                     var c = l.Rests[i];
-                    var goes = l.At(c.Arm);
-                    double into = -c.Out.Dot(goes), slides = c.Across(goes).Length;
-                    c.K = Stiff * l.Heavy * invH2;
-                    c.Kt = into > 0 ? slides > 0 ? Math.Min(c.K, c.Slip * c.K * into / slides) : c.K : 0;
-                    l.Rests[i] = c;
-                    if (!(into > 0)) continue;
-                    var push = c.Push(goes);
-                    l.F += push;
-                    l.T += c.Arm.Cross(push);
+                    if (!(c.Out.Dot(l.At(c.Arm)) < 0)) continue;
                     for (int k = 0; k < 6; k++) Put(l.Inverse, k, c.Arm, c.Against(Along(k, c.Arm)));
                 }
             }
@@ -277,7 +290,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void GoAlong()
         {
             foreach (var l in _loose) (l.F, l.T) = (Vec3.Zero, Vec3.Zero);
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (t.On < 0 || t.Off) continue;
                 var f = t.Against(Went(t));
@@ -300,7 +313,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // a particle between a body and something else bears its share of the body: held by a table as a cloth's own gram is, it sank by a hair each substep under a
             // box, which never stood still
             Array.Clear(_between, 0, _between.Length);
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (!(t.Press > 0)) continue;
                 if (t.On >= 0) _loose[t.On].Count++;
@@ -313,7 +326,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // and one that carries more than its own mass can be held by (a stiff sheet standing on its corner) no less than sinks by what it is put out again
             double sinks = Math.Max(1e-3 * CollisionRadius, scene.MaxPushout * Math.Min(h, Settles)), bears = h * h / (Stiff * sinks);
             Array.Copy(_m, _bears, _m.Length);
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (!(t.Press > 0) || t.Self) continue;
                 double carries = t.Press * bears * t.Weight;
@@ -323,7 +336,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 _bears[t.C] = Math.Max(_bears[t.C], carries);
             }
 
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
                 if (t.Press > 0 && t.On >= 0)
                 {
                     var l = _loose[t.On];

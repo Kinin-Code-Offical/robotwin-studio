@@ -39,8 +39,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private const double Stiff = 100;   // the contact spring against the particle's own m/h²
         private const int Usual = 5, Passes = 10;   // the solves a substep takes at most; those past the usual ones only while it is far from its balance
         private const int Shaped = 4;   // the passes that look at the surfaces and the slip again; then each touch keeps its plane
-        private const double Unbalanced = 1e-2;   // what a substep may leave out of balance, of the energy its own weight puts into it
-        private const double Spare = 1e-3;   // the work what is left out of balance may do over a substep, of what its weight does over it
+        private const double Unbalanced = 1e-3;   // what a substep may leave out of balance, of the energy its own weight puts into it
+        private const double Spare = 1e-4;   // the work what is left out of balance may do over a substep, of what its weight does over it
+        private const double Moves = 0.025;   // or of twice its inertia's energy
         private const double Fine = 0.02;   // and what of that a solve may leave
 
         private double _slipped;   // what the touches that let go of their place in the last pass held back and no longer do, as an energy (J): the balance is yet to see it
@@ -71,6 +72,12 @@ namespace RobotTwin.CoreSim.Mechanics
             Gather(h);   // Mechanics/Cloth.Near.cs
             Bear(scene, h);
             double sheet = Linearise(invH2);
+            for (int k = 0, n = _p.Length; k < n; k++)
+            {
+                var goes = _pinned[k] ? Vec3.Zero : _v[k] * h - (_p[k] - _x[k]);
+                (_goes[k], _goes[n + k], _goes[2 * n + k]) = (goes.X, goes.Y, goes.Z);
+            }
+
             for (int pass = 1; ; pass++)
             {
                 LastPasses = pass;
@@ -81,14 +88,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 double slope = TakeOut(invH2), by = 1;
                 LineariseTouches();
                 double off = RightSide();
-                if (pass > 1 && _slipped <= Unbalanced * weight && (!_restless || pass > Usual) && Math.Abs(_work) < _spare + 0.25 * _inert && off < (pass > Usual ? 10 : 1) * Unbalanced * (weight + _inert)) break;
-                Solve(pass == 1 ? 0 : Fine * Unbalanced * (weight + _inert));   // Mechanics/Cloth.Solve.cs
+                if (pass > 1 && _slipped <= Unbalanced * weight && (!_restless || pass > Usual) && Math.Abs(_work) < _spare + Moves * _inert && off < (pass > Usual ? 10 : 1) * Unbalanced * (weight + _inert)) break;
+                Solve(pass == 1 ? 0 : Fine * Unbalanced * (weight + _inert), pass == 1);   // Mechanics/Cloth.Solve.cs
                 GoAlong();
-                for (int k = 0; k < _p.Length; k++)
-                {
-                    _from[k] = _p[k];
-                    slope += _grad[k].Dot(Went(k));
-                }
+                Array.Copy(_p, _from, _p.Length);
+                for (int a = 0; a < 3; a++) slope += Dot(_force, a * _run + _pad, _cx, a * _p.Length, _p.Length);
 
                 for (int cut = 0; ; cut++)
                 {
@@ -106,20 +110,34 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             foreach (var l in _loose) (l.Speed, l.Spin) = (l.Way / h, l.Turn / h);
-            foreach (var t in Touches)
-                if (t.Press > 0 && t.Body is { IsStatic: false } b)
+            foreach (var l in _loose) l.Count = 0;
+            foreach (ref readonly var t in Touches)
+                if (t.Press > 0 && t.On >= 0) _loose[t.On].Count++;
+                else if (t.Press > 0 && t.Body is { IsStatic: false } b)
                 {
-                    var push = t.Push * share;
-                    b.AddForceAtPoint(push, t.On < 0 ? t.At : b.Position + t.Arm);
-                    _pushed[b] = (b.Velocity, _pushed.TryGetValue(b, out var so) ? so.Force + push : push);
+                    b.AddForceAtPoint(t.Push * share, t.At);
+                    Pushed(b, t.Push * share);
                 }
+
+            // [kumas-hiz] a body that can go gets what the way it went in the solve comes of, not the touches' springs: where they never settled (a rubber sheet on its edge
+            // along a box's) the last ones pushed with thousands of newtons nothing had answered to, and threw a box of a kilogram metres high
+            foreach (var l in _loose)
+            {
+                if (l.Count == 0) continue;
+                var (f, turn) = Without(l, invH2);
+                l.Body.AddForce(f * -share);
+                l.Body.AddTorque(turn * -share);
+                Pushed(l.Body, f * -share);
+            }
+
+            void Pushed(SceneBody b, Vec3 push) => _pushed[b] = (b.Velocity, _pushed.TryGetValue(b, out var so) ? so.Force + push : push);
         }
 
         /// <summary>What pressed on it in the last substep, where it would be now.</summary>
         private void Keep(PhysicsScene scene, double h)
         {
             _kept.Clear();
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
                 if ((t.Press > 0 || t.Deep > 0) && (t.Body == null ? scene.GroundEnabled : _near.Contains(t.Body)) && !(t.B < 0 && _pinned[t.A]))
                 {
                     var k = t;
@@ -211,9 +229,12 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The least move out of a body for one of its triangles; null when they do not touch.</summary>
-        private Vec3? Into(SceneBody body, int a, int b, int c, double r)
+        private Vec3? Into(SceneBody body, int a, int b, int c, double r) =>
+            Into(body, body.Orientation.InverseRotate(_p[a] - body.Position), body.Orientation.InverseRotate(_p[b] - body.Position), body.Orientation.InverseRotate(_p[c] - body.Position), r);
+
+        /// <summary>The same with the triangle in the body's own frame.</summary>
+        private static Vec3? Into(SceneBody body, Vec3 la, Vec3 lb, Vec3 lc, double r)
         {
-            Vec3 la = body.Orientation.InverseRotate(_p[a] - body.Position), lb = body.Orientation.InverseRotate(_p[b] - body.Position), lc = body.Orientation.InverseRotate(_p[c] - body.Position);
             Vec3? local = null;
             if (body.Pieces is { Length: > 0 } pieces)
             {
@@ -232,7 +253,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double Held(double by)
         {
             double e = 0;
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (t.Later) continue;
                 var way = by > 0 ? Slips(t) * by : Vec3.Zero;
@@ -305,15 +326,19 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (Strayed()) GatherPlates();
-            for (int k = 0; k < _p.Length; k++)
+            int n = _p.Length;
+            if (_local.Length < n * _near.Count) _local = new Vec3[n * _near.Count];
+            for (int k = 0; k < n; k++)
             {
                 _on[k] = default;
+                for (int i = 0; i < _near.Count; i++) _local[i * n + k] = _near[i].Orientation.InverseRotate(_p[k] - _near[i].Position);
                 if (_pinned[k]) continue;
                 if (scene.GroundEnabled && scene.GroundHeight(_p[k].X, _p[k].Y) + r > _p[k].Z) again |= Add(scene, k, -1, -1, null, h, slight);
-                foreach (var b in _near)
+                for (int i = 0; i < _near.Count; i++)
                 {
+                    var b = _near[i];
                     var shape = b.WireShape!;
-                    var local = b.Orientation.InverseRotate(_p[k] - b.Position);
+                    var local = _local[i * n + k];
                     if (local.LengthSquared > (shape.BoundingRadius + r) * (shape.BoundingRadius + r)) continue;
                     if (!b.SignedDistanceSolid(shape, local, r, out double d, out var nl) || !(d < r)) continue;
                     if (!Hollow(b, shape)) _on[k] = (b, nl);
@@ -323,14 +348,29 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (again) return;   // the triangles and its own folds once its particles are held
             FindSelf(scene, h, slight);
-            foreach (var (a, b, c, body) in _plates)
+            for (int i = 0; i < _plateCount; i++)
             {
+                var (a, b, c, by) = _plates[i];
+                var body = _near[by];
+                Vec3 la = _local[by * n + a], lb = _local[by * n + b], lc = _local[by * n + c];
+                if (Beside(body, la, lb, lc, r)) continue;
                 // on one flat face of a body that is nowhere hollow a triangle is in no further than its deepest particle, which has its own touch
                 var (one, face) = _on[a];
                 if (one == body && _on[b].Body == body && _on[c].Body == body && face.Dot(_on[b].Face) > 1 - 1e-12 && face.Dot(_on[c].Face) > 1 - 1e-12) continue;
-                if (_touchAt.ContainsKey((a, c, body)) || Into(body, a, b, c, r) is not { } push || push.LengthSquared < slight * slight) continue;
+                if (_touchAt.ContainsKey((a, c, body)) || Into(body, la, lb, lc, r) is not { } push || push.LengthSquared < slight * slight) continue;
                 Add(scene, a, b, c, body, h, slight);
             }
+        }
+
+        /// <summary>The whole of a triangle on the far side of one of a box's faces: most of those near it are, and nothing else needs to be asked of them.</summary>
+        private static bool Beside(SceneBody body, Vec3 a, Vec3 b, Vec3 c, double r)
+        {
+            var shape = body.WireShape!;
+            if (shape.Kind != ShapeKind.Box || body.Pieces is { Length: > 0 }) return false;
+            var e = shape.HalfExtents;
+            return Off(a.X, b.X, c.X, e.X) || Off(a.Y, b.Y, c.Y, e.Y) || Off(a.Z, b.Z, c.Z, e.Z);
+
+            bool Off(double a, double b, double c, double e) => Math.Min(a, Math.Min(b, c)) - r >= e || Math.Max(a, Math.Max(b, c)) + r <= -e;
         }
 
         /// <summary>Its own particles keep apart: two further than two grid steps apart along it stay a cell's width apart.</summary>
@@ -361,9 +401,12 @@ namespace RobotTwin.CoreSim.Mechanics
             _work = 0;
             foreach (var l in _loose)
                 if (l.Count > 0) _work -= l.F.Dot(l.Way) + l.T.Dot(l.Turn);
-            foreach (var t in Touches)
+            _pressCount = 0;
+            if (_presses.Length < _touchCount) _presses = new Press[_touches.Length];
+            foreach (ref readonly var t in Touches)
             {
                 if (t.Off) continue;
+                _presses[_pressCount++] = new Press { A = t.A, B = t.B, C = t.C, On = t.On, Weight = t.Weight, Kt = t.Kt, Kn = t.K - t.Kt, Out = t.Out, Arm = t.Arm };
                 double w = t.Weight;
                 var push = t.Push;
                 if (t.On >= 0)
@@ -386,23 +429,45 @@ namespace RobotTwin.CoreSim.Mechanics
 
             void Of(int k, in Touch t, Vec3 push, double ww)
             {
-                _grad[k] += push;
-                _diag[k].Add(Vec3.Zero, t.Kt * ww);
-                _diag[k].AddOuter(t.Out, (t.K - t.Kt) * ww);
+                int at = _pad + k, m = _run;
+                double along = t.Kt * ww, into = (t.K - t.Kt) * ww;
+                var o = t.Out;
+                _force[at] += push.X;
+                _force[at + m] += push.Y;
+                _force[at + 2 * m] += push.Z;
+                _stiff[at] += along + into * o.X * o.X;
+                _stiff[at + m] += along + into * o.Y * o.Y;
+                _stiff[at + 2 * m] += along + into * o.Z * o.Z;
+                _stiff[at + 3 * m] += into * o.X * o.Y;
+                _stiff[at + 4 * m] += into * o.X * o.Z;
+                _stiff[at + 5 * m] += into * o.Y * o.Z;
             }
         }
+
+        /// <summary>What a multiplication needs of a touch that presses: gone through at every iteration, the touches themselves took longer to read than to work out.</summary>
+        private struct Press
+        {
+            public int A, B, C, On;
+            public double Weight, Kt, Kn;
+            public Vec3 Out, Arm;
+
+            public readonly Vec3 Against(Vec3 way) => way * Kt + Out * (Kn * Out.Dot(way));
+        }
+
+        private Press[] _presses = new Press[16];
+        private int _pressCount;
 
         /// <summary>q += the touches' stiffness on d.</summary>
         private void MultiplyTouches(double[] d, double[] q)
         {
             int x = _pad, y = _run + _pad, z = 2 * _run + _pad;
             foreach (var l in _loose) (l.F, l.T) = (Vec3.Zero, Vec3.Zero);
-            foreach (var t in Touches)
+            var all = _presses.AsSpan(0, _pressCount);
+            foreach (ref readonly var t in all)
             {
-                if (t.Off) continue;
                 double w = t.Weight;
                 var s = new Vec3(d[x + t.A], d[y + t.A], d[z + t.A]);
-                if (t.Self) s -= new Vec3(d[x + t.B], d[y + t.B], d[z + t.B]);
+                if (t.C < -1) s -= new Vec3(d[x + t.B], d[y + t.B], d[z + t.B]);
                 else if (t.B >= 0) s = (s + new Vec3(d[x + t.B] + d[x + t.C], d[y + t.B] + d[y + t.C], d[z + t.B] + d[z + t.C])) * w;
                 var f = t.Against(s);
                 if (t.On >= 0)
@@ -414,17 +479,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 All(t, f * w);
             }
 
+            if (_loose.Count == 0) return;
             foreach (var l in _loose)
                 if (l.Count > 0) (l.F, l.T) = Give(l);
-            foreach (var t in Touches)
-                if (t.On >= 0 && !t.Off) All(t, t.Against(_loose[t.On].F + _loose[t.On].T.Cross(t.Arm)) * -t.Weight);
+            foreach (ref readonly var t in all)
+                if (t.On >= 0) All(t, t.Against(_loose[t.On].F + _loose[t.On].T.Cross(t.Arm)) * -t.Weight);
 
-            void All(in Touch t, Vec3 f)
+            void All(in Press t, Vec3 f)
             {
                 Put(t.A, f);
                 if (t.B < 0) return;
-                Put(t.B, t.Self ? -f : f);
-                if (!t.Self) Put(t.C, f);
+                Put(t.B, t.C < -1 ? -f : f);
+                if (t.C >= 0) Put(t.C, f);
 
                 void Put(int k, Vec3 f)
                 {
@@ -448,7 +514,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_low.Length != _x.Length) (_low, _high) = (new Vec3[_x.Length], new Vec3[_x.Length]);
             Array.Clear(_low, 0, _low.Length);
             Array.Clear(_high, 0, _high.Length);
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (!(t.Inside > slop)) continue;
                 var out1 = t.Out * Math.Min(t.Inside - slop, most);
@@ -469,7 +535,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _x.Length; k++) _x[k] += _low[k] + _high[k];
             Vec3 lo = Vec3.Zero, hi = Vec3.Zero;
             _lifted.Clear();
-            foreach (var t in Touches)
+            foreach (ref readonly var t in Touches)
             {
                 if (!(t.Inside > slop) || t.Self) continue;
                 var gone = t.B < 0 ? Gone(t.A) : (Gone(t.A) + Gone(t.B) + Gone(t.C)) / 3;

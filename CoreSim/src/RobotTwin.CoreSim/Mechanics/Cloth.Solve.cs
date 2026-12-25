@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A kind of constraint over the grid: each one's numbers at its place, in runs of the sheet's particles.</summary>
         private sealed class Run
         {
-            public Run(int numbers, int n) => C = new double[numbers * n];
+            public Run(int numbers, int long1) => C = new double[numbers * long1];
 
             public readonly double[] C;
         }
@@ -30,6 +30,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly Run[] _bend = new Run[2];
         private Run _twist = new Run(0, 0);
 
+        private Vec3 Of(double[] run, int first, int k) => new Vec3(run[first * _run + _pad + k], run[(first + 1) * _run + _pad + k], run[(first + 2) * _run + _pad + k]);
+
         /// <summary>Where each constraint stands: a spring's kind · n + its place, a bend's, a twist's place.</summary>
         private int[] _springAt = Array.Empty<int>(), _bendAt = Array.Empty<int>(), _twistAt = Array.Empty<int>();
 
@@ -38,25 +40,25 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double[] _heavy = Array.Empty<double>();   // M/h²
         private double[] _inverse = Array.Empty<double>();   // each particle's inverse 3 × 3 block (xx yy zz xy xz yz), the preconditioner
-        private Sym[] _diag = Array.Empty<Sym>();
-        private Vec3[] _grad = Array.Empty<Vec3>(), _from = Array.Empty<Vec3>();
+        private Vec3[] _from = Array.Empty<Vec3>();
 
         // the vectors x y z as three runs; d and q with room for two grid lines before and after each
         private double[] _cr = Array.Empty<double>(), _cz = Array.Empty<double>(), _cx = Array.Empty<double>(), _cd = Array.Empty<double>(), _cq = Array.Empty<double>();
-        private const double Rough = 1e-2;
+        private const double Rough = 1e-3;
         private double _work, _spare;   // the work over the substep of what is left out of balance, and how much of it is let be (J)
         private double _solveFrom, _inert;   // the first solve's residual; twice the inertia's energy
-        private double[] _push1 = Array.Empty<double>(), _push2 = Array.Empty<double>();
+        private double[] _pushes = Array.Empty<double>();   // each kind of constraint's pushes along x, y and z, in runs with the same room about them
+        private double[] _ones = Array.Empty<double>();
         private int _pad, _run;
 
         private void LayOut()
         {
             int n = _x.Length;
-            _pad = 2 * Ny + 2;
+            _pad = 2 * Ny + 2 + Vector<double>.Count;
             _run = n + 2 * _pad;
-            for (int i = 0; i < 4; i++) _spring[i] = new Run(4, n);
-            for (int i = 0; i < 2; i++) _bend[i] = new Run(6, n);
-            _twist = new Run(3, n);
+            for (int i = 0; i < 4; i++) _spring[i] = new Run(4, _run);
+            for (int i = 0; i < 2; i++) _bend[i] = new Run(6, _run);
+            _twist = new Run(3, _run);
             _springEnds = new[] { (0, Ny), (0, 1), (0, Ny + 1), (Ny, 1) };
             _springAt = new int[_links.Length];
             for (int c = 0; c < _links.Length; c++)
@@ -69,195 +71,53 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int c = 0; c < _hinges.Length; c++) _bendAt[c] = (_hinges[c].B - _hinges[c].M == 1 ? n : 0) + _hinges[c].M;
             _twistAt = new int[_twists.Length];
             for (int c = 0; c < _twists.Length; c++) _twistAt[c] = _twists[c].A;
-            _heavy = new double[n];
+            _heavy = new double[_run];
+            _made = new double[Made * _run];
+            _asMade = false;
+            _place = new double[3 * _run];
+            _frame = new double[9 * _run];
+            _force = new double[3 * _run];
+            _stiff = new double[6 * _run];
+            _holds = new double[_run];
+            _ones = new double[n];
+            for (int k = 0; k < n; k++) _ones[k] = 1;
+            _went = new double[3 * n];
+            _goes = new double[3 * n];
             _inverse = new double[6 * n];
-            _diag = new Sym[n];
-            _grad = new Vec3[n];
             _from = new Vec3[n];
             _cr = new double[3 * n];
             _cz = new double[3 * n];
             _cx = new double[3 * n];
             _cd = new double[3 * _run];
             _cq = new double[3 * _run];
-            _push1 = new double[3 * n];
-            _push2 = new double[3 * n];
-        }
-
-        /// <summary>Each constraint's direction, force and stiffness at the particles' places now. The energy of their inertia and their constraints (J).</summary>
-        private double Linearise(double invH2)
-        {
-            int n = _x.Length;
-            if (_cx.Length != 3 * n) LayOut();
-            double energy = 0;
-            for (int k = 0; k < n; k++)
-            {
-                double mh = _heavy[k] = _pinned[k] ? 0 : _m[k] * invH2;
-                var off = _p[k] - _y[k];
-                energy += mh * off.LengthSquared;
-                _grad[k] = off * mh;
-                _diag[k] = new Sym { Xx = mh, Yy = mh, Zz = mh };
-            }
-
-            _inert = energy;
-            for (int c = 0; c < _links.Length; c++)
-            {
-                ref var l = ref _links[c];
-                var d = _p[l.A] - _p[l.B];
-                double len = d.Length, kk = 1 / l.Compliance, side = 0;
-                var along = Vec3.Zero;
-                if (len >= 1e-12 && kk > 0)
-                {
-                    var dir = d / len;
-                    side = kk * Math.Max(0, 1 - l.Rest / len);   // (its compression's sideways part left out, which keeps it positive)
-                    along = dir * Math.Sqrt(kk - side);
-                    var f = dir * (kk * (len - l.Rest));
-                    energy += kk * (len - l.Rest) * (len - l.Rest);
-                    _grad[l.A] += f;
-                    _grad[l.B] -= f;
-                    _diag[l.A].Add(along, side);
-                    _diag[l.B].Add(along, side);
-                }
-
-                int at = _springAt[c] % n;
-                var run = _spring[_springAt[c] / n].C;
-                (run[at], run[n + at], run[2 * n + at], run[3 * n + at]) = (along.X, along.Y, along.Z, side);
-            }
-
-            for (int c = 0; c < _hinges.Length; c++)
-            {
-                ref var hg = ref _hinges[c];
-                Vec3 ga = Vec3.Zero, gb = Vec3.Zero;
-                if (hg.K > 0)
-                {
-                    double phi = Turn(ref hg, _p, out var t, out var a, out var b), la = a.LengthSquared, lb = b.LengthSquared;
-                    if (la >= 1e-20 && lb >= 1e-20)
-                    {
-                        double root = Math.Sqrt(hg.K), err = phi - hg.Rest;
-                        if (err > Math.PI) err -= 2 * Math.PI;
-                        else if (err < -Math.PI) err += 2 * Math.PI;
-                        energy += hg.K * err * err;
-                        ga = t.Cross(a) * (root / la);
-                        gb = t.Cross(b) * (root / lb);
-                        var gm = -(ga + gb);
-                        _grad[hg.A] += ga * (root * err);
-                        _grad[hg.M] += gm * (root * err);
-                        _grad[hg.B] += gb * (root * err);
-                        _diag[hg.A].Add(ga, 0);
-                        _diag[hg.M].Add(gm, 0);
-                        _diag[hg.B].Add(gb, 0);
-                    }
-                }
-
-                int at = _bendAt[c] % n;
-                var run = _bend[_bendAt[c] / n].C;
-                (run[at], run[n + at], run[2 * n + at]) = (ga.X, ga.Y, ga.Z);
-                (run[3 * n + at], run[4 * n + at], run[5 * n + at]) = (gb.X, gb.Y, gb.Z);
-            }
-
-            for (int c = 0; c < _twists.Length; c++)
-            {
-                ref var tw = ref _twists[c];
-                var nrm = (_p[tw.D] - _p[tw.A]).Cross(_p[tw.C] - _p[tw.B]);
-                double nl = nrm.Length, kt = 1 / tw.Compliance;
-                if (nl >= 1e-20 && kt > 0)
-                {
-                    nrm *= Math.Sqrt(kt) / nl;
-                    double twist = (_p[tw.A] - _p[tw.B] - _p[tw.C] + _p[tw.D]).Dot(nrm);
-                    var f = nrm * twist;
-                    energy += twist * twist;
-                    _grad[tw.A] += f;
-                    _grad[tw.B] -= f;
-                    _grad[tw.C] -= f;
-                    _grad[tw.D] += f;
-                    _diag[tw.A].Add(nrm, 0);
-                    _diag[tw.B].Add(nrm, 0);
-                    _diag[tw.C].Add(nrm, 0);
-                    _diag[tw.D].Add(nrm, 0);
-                }
-                else nrm = Vec3.Zero;
-
-                int at = _twistAt[c];
-                var run = _twist.C;
-                (run[at], run[n + at], run[2 * n + at]) = (nrm.X, nrm.Y, nrm.Z);
-            }
-
-            return 0.5 * energy;
-        }
-
-        /// <summary>The system's right side and its preconditioner. What is out of balance, an energy (J): each particle's force against its own stiffness.</summary>
-        private double RightSide()
-        {
-            int n = _x.Length;
-            double off = 0;
-            for (int k = 0; k < n; k++)
-            {
-                var g = _pinned[k] ? Vec3.Zero : _grad[k];
-                _work += g.Dot(_p[k] - _x[k]);
-                (_cr[k], _cr[n + k], _cr[2 * n + k]) = (-g.X, -g.Y, -g.Z);
-                Invert(k);
-                var m = _inverse;
-                off += g.X * g.X * m[k] + g.Y * g.Y * m[n + k] + g.Z * g.Z * m[2 * n + k] + 2 * (g.X * g.Y * m[3 * n + k] + g.X * g.Z * m[4 * n + k] + g.Y * g.Z * m[5 * n + k]);
-            }
-
-            return off;
-        }
-
-        /// <summary>The work of what the solve leaves out of balance over the substep (J): what it would give the sheet from nowhere.</summary>
-        private double Worked(int n)
-        {
-            double work = 0;
-            for (int k = 0; k < n; k++)
-                if (!_pinned[k])
-                {
-                    var way = _p[k] - _x[k];
-                    work -= _cr[k] * (way.X + _cx[k]) + _cr[n + k] * (way.Y + _cx[n + k]) + _cr[2 * n + k] * (way.Z + _cx[2 * n + k]);
-                }
-
-            return work;
-        }
-
-        private void Invert(int k)
-        {
-            int n = _x.Length;
-            var m = _inverse;
-            ref var h = ref _diag[k];
-            double c00 = h.Yy * h.Zz - h.Yz * h.Yz, c01 = h.Xz * h.Yz - h.Xy * h.Zz, c02 = h.Xy * h.Yz - h.Xz * h.Yy;
-            double det = h.Xx * c00 + h.Xy * c01 + h.Xz * c02;
-            double w = _pinned[k] || !(Math.Abs(det) > 1e-300) ? 0 : 1 / det;
-            m[k] = c00 * w;
-            m[n + k] = (h.Xx * h.Zz - h.Xz * h.Xz) * w;
-            m[2 * n + k] = (h.Xx * h.Yy - h.Xy * h.Xy) * w;
-            m[3 * n + k] = c01 * w;
-            m[4 * n + k] = c02 * w;
-            m[5 * n + k] = (h.Xy * h.Xz - h.Xx * h.Yz) * w;
+            _pushes = new double[27 * _run];
         }
 
         /// <summary>The Newton step, as near as what is left out of balance is worth <paramref name="enough"/> (J), or a <see cref="Rough"/> part of what there was: the next pass looks at the touches again anyway.</summary>
-        private void Solve(double enough)
+        private void Solve(double enough, bool goesOn)
         {
             int n = _x.Length;
             Array.Clear(_cx, 0, _cx.Length);
             double r0 = Dot(_cr, 0, _cr, 0, 3 * n);
             if (!(r0 > 0)) return;
             if (_solveFrom == 0) _solveFrom = r0;   // [kumas-temas] a solve gone on with is as near as the first
-            _outright = _factored > 0;
-            if (_outright)
-            {
-                Factor(n);   // Mechanics/Cloth.Factor.cs
-                _factored--;
-            }
-
-            Precondition(n);
+            int patience = Patience(n);
+            bool with = _outright && --_again > 0;   // Mechanics/Cloth.Factor.cs: tried without it now and then
+            if (with) Frames(n);
+            if (with && _stale) Factor(n);
+            Precondition(n, with);
             double rz = Dot(_cr, 0, _cz, 0, 3 * n), most = Math.Max(enough, Rough * rz);
+            if (goesOn && GoOn(n, with)) rz = Dot(_cr, 0, _cz, 0, 3 * n);
             for (int a = 0; a < 3; a++) Array.Copy(_cz, a * n, _cd, a * _run + _pad, n);
             LastIterations = 0;
             LastResidual = 1;
+            int since = 0;
             for (int it = 0; it < Iterations; it++)
             {
                 Multiply(n);
                 double dq = 0;
                 for (int a = 0; a < 3; a++) dq += Dot(_cd, a * _run + _pad, _cq, a * _run + _pad, n);
-                LastIterations = it + 1;
+                (LastIterations, since) = (it + 1, since + 1);
                 if (!(dq > 0)) break;
                 double alpha = rz / dq;
                 for (int a = 0; a < 3; a++)
@@ -269,26 +129,36 @@ namespace RobotTwin.CoreSim.Mechanics
                 double rr = Dot(_cr, 0, _cr, 0, 3 * n);
                 LastResidual = Math.Sqrt(rr / r0);
                 if (rr < Math.Max(1e-8 * _solveFrom, 1e-22 * r0)) break;   // a ten-thousandth of where the substep started
-                Precondition(n);
+                Precondition(n, with);
                 double next = Dot(_cr, 0, _cz, 0, 3 * n), beta = next / rz;
-                if (!_outright && it == Dear)
+                if (next < most && Math.Abs(Worked(n)) < _spare + Moves * _inert) break;
+                if (!with && since >= patience)
                 {
-                    (_outright, _factored) = (true, 20);
-                    Factor(n);
-                    Precondition(n);
+                    // longer than it would have taken with the factor
+                    Frames(n);
+                    if (!_outright || _stale) Factor(n);
+                    _apart = _outright ? Math.Min(2 * _apart, 1000) : 20;
+                    (with, _outright, _again, since) = (true, true, _apart, 0);
+                    Precondition(n, true);
                     (next, beta) = (Dot(_cr, 0, _cz, 0, 3 * n), 0);
                 }
 
-                if (!_outright && next < most && Math.Abs(Worked(n)) < _spare + 0.25 * _inert) break;
                 rz = next;
                 for (int a = 0; a < 3; a++) Follow(_cd, a * _run + _pad, _cz, a * n, beta, n);
             }
+
+            Took(since, goesOn, with);
+            (Solves, SolveIterations) = (Solves + 1, SolveIterations + LastIterations);
         }
 
 #if NETSTANDARD2_1
         private static Vector<double> At(double[] a, int i) => new Vector<double>(a, i);
 
         private static void Store(Vector<double> v, double[] to, int i) => v.CopyTo(to, i);
+
+        private static Vector<float> At(float[] a, int i) => new Vector<float>(a, i);
+
+        private static void Store(Vector<float> v, float[] to, int i) => v.CopyTo(to, i);
 #else
         // (every index is a run's own, laid out with the runs: asked again at each of some hundred loads a particle, the bounds took as long as the sums)
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
@@ -296,110 +166,51 @@ namespace RobotTwin.CoreSim.Mechanics
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private static void Store(Vector<double> v, double[] to, int i) => v.StoreUnsafe(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(to), (nuint)i);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static Vector<float> At(float[] a, int i) => Vector.LoadUnsafe(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(a), (nuint)i);
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private static void Store(Vector<float> v, float[] to, int i) => v.StoreUnsafe(ref System.Runtime.InteropServices.MemoryMarshal.GetArrayDataReference(to), (nuint)i);
 #endif
 
-        /// <summary>q = (M/h² + H)·d over the free particles; a pinned one's d is nought, and so is its q.</summary>
-        private void Multiply(int n)
+        /// <summary>
+        /// [kumas-hiz] A sheet goes on much as it went: as far along its last substep's way as leaves the least out of balance, and the solve from there. True when it went.
+        /// </summary>
+        private bool GoOn(int n, bool with)
         {
-            double[] d = _cd, q = _cq, f = _push1, g = _push2;
-            int w = Vector<double>.Count, x = _pad, y = _run + _pad, z = 2 * _run + _pad;
-            Array.Clear(q, 0, q.Length);
+            for (int a = 0; a < 3; a++) Array.Copy(_goes, a * n, _cd, a * _run + _pad, n);
+            double dr = 0, dq = 0;
+            for (int a = 0; a < 3; a++) dr += Dot(_cd, a * _run + _pad, _cr, a * n, n);
+            if (!(dr > 0)) return false;
+            Multiply(n);
+            for (int a = 0; a < 3; a++) dq += Dot(_cd, a * _run + _pad, _cq, a * _run + _pad, n);
+            if (!(dq > 0)) return false;
+            double by = dr / dq;
             for (int a = 0; a < 3; a++)
             {
-                int at = a * _run + _pad, k = 0;
-                for (; k + w <= n; k += w) Store(At(d, at + k) * At(_heavy, k), q, at + k);
-                for (; k < n; k++) q[at + k] = d[at + k] * _heavy[k];
+                Add(_cx, a * n, _cd, a * _run + _pad, by, n);
+                Add(_cr, a * n, _cq, a * _run + _pad, -by, n);
             }
 
-            for (int i = 0; i < 4; i++)
+            Precondition(n, with);
+            return true;
+        }
+
+        /// <summary>
+        /// q = (M/h² + H)·d over the free particles; a pinned one's d is nought, and so is its q. Every constraint's pushes first, then what comes together at each particle:
+        /// each particle's sum is read and written once, not once for each end of each kind.
+        /// </summary>
+        private void Multiply(int n)
+        {
+            double[] d = _cd, q = _cq;
+            int w = Vector<double>.Count, x = _pad, y = _run + _pad, z = 2 * _run + _pad;
+            bool twists = _twists.Length > 0;
+            for (int k = 0; k < n; k += w) Pushes(k);
+            for (int a = 0; a < 3; a++)
             {
-                var c = _spring[i].C;
-                var (ea, eb) = _springEnds[i];
-                int k = 0;
-                for (; k + w <= n; k += w)
-                {
-                    var rx = At(d, x + ea + k) - At(d, x + eb + k);
-                    var ry = At(d, y + ea + k) - At(d, y + eb + k);
-                    var rz = At(d, z + ea + k) - At(d, z + eb + k);
-                    Vector<double> ux = At(c, k), uy = At(c, n + k), uz = At(c, 2 * n + k), s = At(c, 3 * n + k);
-                    var along = ux * rx + uy * ry + uz * rz;
-                    Store(rx * s + ux * along, f, k);
-                    Store(ry * s + uy * along, f, n + k);
-                    Store(rz * s + uz * along, f, 2 * n + k);
-                }
-
-                for (; k < n; k++)
-                {
-                    double rx = d[x + ea + k] - d[x + eb + k], ry = d[y + ea + k] - d[y + eb + k], rz = d[z + ea + k] - d[z + eb + k];
-                    double s = c[3 * n + k], along = c[k] * rx + c[n + k] * ry + c[2 * n + k] * rz;
-                    f[k] = rx * s + c[k] * along;
-                    f[n + k] = ry * s + c[n + k] * along;
-                    f[2 * n + k] = rz * s + c[2 * n + k] * along;
-                }
-
-                Put(q, ea, f, 1, n);
-                Put(q, eb, f, -1, n);
-            }
-
-            for (int i = 0; i < 2; i++)
-            {
-                var c = _bend[i].C;
-                int e = i == 0 ? Ny : 1, k = 0;
-                for (; k + w <= n; k += w)
-                {
-                    Vector<double> mx = At(d, x + k), my = At(d, y + k), mz = At(d, z + k);
-                    Vector<double> ax = At(c, k), ay = At(c, n + k), az = At(c, 2 * n + k);
-                    Vector<double> bx = At(c, 3 * n + k), by = At(c, 4 * n + k), bz = At(c, 5 * n + k);
-                    var sum = ax * (At(d, x - e + k) - mx) + ay * (At(d, y - e + k) - my) + az * (At(d, z - e + k) - mz)
-                        + bx * (At(d, x + e + k) - mx) + by * (At(d, y + e + k) - my) + bz * (At(d, z + e + k) - mz);
-                    Store(ax * sum, f, k);
-                    Store(ay * sum, f, n + k);
-                    Store(az * sum, f, 2 * n + k);
-                    Store(bx * sum, g, k);
-                    Store(by * sum, g, n + k);
-                    Store(bz * sum, g, 2 * n + k);
-                }
-
-                for (; k < n; k++)
-                {
-                    double mx = d[x + k], my = d[y + k], mz = d[z + k];
-                    double sum = c[k] * (d[x - e + k] - mx) + c[n + k] * (d[y - e + k] - my) + c[2 * n + k] * (d[z - e + k] - mz)
-                        + c[3 * n + k] * (d[x + e + k] - mx) + c[4 * n + k] * (d[y + e + k] - my) + c[5 * n + k] * (d[z + e + k] - mz);
-                    for (int a = 0; a < 3; a++) (f[a * n + k], g[a * n + k]) = (c[a * n + k] * sum, c[(3 + a) * n + k] * sum);
-                }
-
-                Put(q, -e, f, 1, n);
-                Put(q, 0, f, -1, n);
-                Put(q, 0, g, -1, n);
-                Put(q, e, g, 1, n);
-            }
-
-            if (_twists.Length > 0)
-            {
-                var c = _twist.C;
-                int b = Ny, e = Ny + 1, k = 0;
-                for (; k + w <= n; k += w)
-                {
-                    Vector<double> ux = At(c, k), uy = At(c, n + k), uz = At(c, 2 * n + k);
-                    var sum = ux * (At(d, x + k) - At(d, x + b + k) - At(d, x + 1 + k) + At(d, x + e + k))
-                        + uy * (At(d, y + k) - At(d, y + b + k) - At(d, y + 1 + k) + At(d, y + e + k))
-                        + uz * (At(d, z + k) - At(d, z + b + k) - At(d, z + 1 + k) + At(d, z + e + k));
-                    Store(ux * sum, f, k);
-                    Store(uy * sum, f, n + k);
-                    Store(uz * sum, f, 2 * n + k);
-                }
-
-                for (; k < n; k++)
-                {
-                    double sum = c[k] * (d[x + k] - d[x + b + k] - d[x + 1 + k] + d[x + e + k]) + c[n + k] * (d[y + k] - d[y + b + k] - d[y + 1 + k] + d[y + e + k])
-                        + c[2 * n + k] * (d[z + k] - d[z + b + k] - d[z + 1 + k] + d[z + e + k]);
-                    for (int a = 0; a < 3; a++) f[a * n + k] = c[a * n + k] * sum;
-                }
-
-                Put(q, 0, f, 1, n);
-                Put(q, b, f, -1, n);
-                Put(q, 1, f, -1, n);
-                Put(q, e, f, 1, n);
+                int at = a * _run + _pad;
+                for (int k = 0; k < n; k += w) Store(Gathered(At(d, at + k) * At(_heavy, k), a, k, twists), q, at + k);
             }
 
             MultiplyTouches(d, q);
@@ -407,22 +218,69 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_pinned[k]) q[x + k] = q[y + k] = q[z + k] = 0;
         }
 
-        /// <summary>A run's pushes on one of its ends.</summary>
-        private void Put(double[] q, int end, double[] f, double sign, int n)
+        /// <summary>What the constraints push a vector's width of particles with along x, y or z, added to <paramref name="sum"/>.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private Vector<double> Gathered(Vector<double> sum, int a, int k, bool twists)
         {
-            var by = new Vector<double>(sign);
-            for (int a = 0; a < 3; a++)
+            var f = _pushes;
+            // where each kind's run along this axis begins, its first particle's place
+            int m = 3 * _run, u = Ny, s0 = a * _run + _pad + k, s1 = s0 + m, s2 = s1 + m, s3 = s2 + m, a0 = s3 + m, b0 = a0 + m, a1 = b0 + m, b1 = a1 + m, t = b1 + m;
+            sum = sum + At(f, s0) - At(f, s0 - u) + At(f, s1) - At(f, s1 - 1) + At(f, s2) - At(f, s2 - u - 1) + At(f, s3 - u) - At(f, s3 - 1)
+                + At(f, a0 + u) - At(f, a0) - At(f, b0) + At(f, b0 - u) + At(f, a1 + 1) - At(f, a1) - At(f, b1) + At(f, b1 - 1);
+            return twists ? sum + At(f, t) - At(f, t - u) - At(f, t - 1) + At(f, t - u - 1) : sum;
+        }
+
+        /// <summary>What the constraints at a vector's width of places push with, each kind's in its own run.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        private void Pushes(int k)
+        {
+            double[] d = _cd, f = _pushes;
+            int m = _run, u = Ny, x = _pad + k, y = x + m, z = y + m, to = _pad + k;
+            Vector<double> x0 = At(d, x), y0 = At(d, y), z0 = At(d, z), xu = At(d, x + u), yu = At(d, y + u), zu = At(d, z + u);
+            Vector<double> x1 = At(d, x + 1), y1 = At(d, y + 1), z1 = At(d, z + 1), xd = At(d, x + u + 1), yd = At(d, y + u + 1), zd = At(d, z + u + 1);
+            Spring(_spring[0].C, x0 - xu, y0 - yu, z0 - zu, to);
+            Spring(_spring[1].C, x0 - x1, y0 - y1, z0 - z1, to + 3 * m);
+            Spring(_spring[2].C, x0 - xd, y0 - yd, z0 - zd, to + 6 * m);
+            Spring(_spring[3].C, xu - x1, yu - y1, zu - z1, to + 9 * m);
+            Bend(_bend[0].C, At(d, x - u) - x0, At(d, y - u) - y0, At(d, z - u) - z0, xu - x0, yu - y0, zu - z0, to + 12 * m);
+            Bend(_bend[1].C, At(d, x - 1) - x0, At(d, y - 1) - y0, At(d, z - 1) - z0, x1 - x0, y1 - y0, z1 - z0, to + 18 * m);
+            if (_twists.Length == 0) return;
+            var c = _twist.C;
+            Vector<double> ux = At(c, x), uy = At(c, y), uz = At(c, z);
+            var sum = ux * (x0 - xu - x1 + xd) + uy * (y0 - yu - y1 + yd) + uz * (z0 - zu - z1 + zd);
+            to += 24 * m;
+            Store(ux * sum, f, to);
+            Store(uy * sum, f, to + m);
+            Store(uz * sum, f, to + 2 * m);
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            void Spring(double[] c, Vector<double> rx, Vector<double> ry, Vector<double> rz, int to)
             {
-                int at = a * _run + _pad + end, from = a * n, k = 0, w = Vector<double>.Count;
-                for (; k + w <= n; k += w) Store(At(q, at + k) + At(f, from + k) * by, q, at + k);
-                for (; k < n; k++) q[at + k] += f[from + k] * sign;
+                Vector<double> ux = At(c, x), uy = At(c, y), uz = At(c, z), s = At(c, z + m);
+                var along = ux * rx + uy * ry + uz * rz;
+                Store(rx * s + ux * along, f, to);
+                Store(ry * s + uy * along, f, to + m);
+                Store(rz * s + uz * along, f, to + 2 * m);
+            }
+
+            [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+            void Bend(double[] c, Vector<double> ox, Vector<double> oy, Vector<double> oz, Vector<double> ex, Vector<double> ey, Vector<double> ez, int to)
+            {
+                Vector<double> ax = At(c, x), ay = At(c, y), az = At(c, z), bx = At(c, z + m), by = At(c, z + 2 * m), bz = At(c, z + 3 * m);
+                var sum = ax * ox + ay * oy + az * oz + bx * ex + by * ey + bz * ez;
+                Store(ax * sum, f, to);
+                Store(ay * sum, f, to + m);
+                Store(az * sum, f, to + 2 * m);
+                Store(bx * sum, f, to + 3 * m);
+                Store(by * sum, f, to + 4 * m);
+                Store(bz * sum, f, to + 5 * m);
             }
         }
 
         /// <summary>z = each particle's own block's inverse on r; or the whole system's, but for the sheet's touches on itself.</summary>
-        private void Precondition(int n)
+        private void Precondition(int n, bool with)
         {
-            if (_outright)
+            if (with)
             {
                 Outright(n);
                 return;

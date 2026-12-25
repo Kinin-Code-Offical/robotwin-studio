@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
@@ -40,7 +41,68 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(1030, 1060)]
         public void ManySheetsLetFallGainNoEnergy(int from, int to) => Fall(from, to);
 
-        private void Fall(int from, int to)
+        /// <summary>
+        /// [kumas-hiz] Two of them where a sheet's edge runs along a box's and the substep's touches do not settle, set down a millionth of a millimetre apart: in one of five the
+        /// last touches' springs, thousands of newtons nothing answered to, threw the box of a kilogram metres high.
+        /// </summary>
+        [Theory]
+        [InlineData(1041, 10)]
+        [InlineData(2353, 4)]
+        public void ABoxIsNotThrownByTouchesThatNeverSettled(int seed, int times)
+        {
+            for (int i = 0; i < times; i++) Fall(seed, seed + 1, i * 1e-9);
+        }
+
+        /// <summary>[kumas-hiz] The angle the sheet's bends are worked out with, a vector at a time, is the system's own to the last bit or two, whichever way it looks.</summary>
+        [Fact]
+        public void TheVectorsAngleIsTheSystemsOwn()
+        {
+            var r = new Random(5);
+            int w = Vector<double>.Count;
+            double[] y = new double[w], x = new double[w];
+            for (int i = 0; i < 100000; i++)
+            {
+                for (int k = 0; k < w; k++)
+                {
+                    double a = (2 * r.NextDouble() - 1) * Math.PI, size = Math.Pow(10, 12 * r.NextDouble() - 6);
+                    if (i % 3 == 0) a = Math.Sign(a) * Math.Pow(10, -14 * r.NextDouble());
+                    if (i % 7 == 0) a = Math.Sign(a) * Math.PI * (1 - Math.Pow(10, -14 * r.NextDouble()));
+                    (y[k], x[k]) = (Math.Sin(a) * size, Math.Cos(a) * size);
+                }
+
+                var v = ClothSheet.Angle(new Vector<double>(y), new Vector<double>(x));
+                for (int k = 0; k < w; k++)
+                {
+                    double own = Math.Atan2(y[k], x[k]);
+                    Assert.True(Math.Abs(v[k] - own) <= 5e-16 * Math.Abs(own), $"{y[k]:r}, {x[k]:r}: {v[k]:r}, the system's {own:r}");
+                }
+            }
+
+            foreach (var (a, b) in new[] { (0.0, 0.0), (0, 1), (1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1) })
+                Assert.Equal(Math.Atan2(a, b), ClothSheet.Angle(new Vector<double>(a), new Vector<double>(b))[0], 15);
+        }
+
+        /// <summary>
+        /// [kumas-hiz] What a stiff sheet costs: a sheet of paper that tumbles down keeps its factor from one substep to the next, turned with it, and conjugate gradients take a
+        /// few iterations with it; by themselves they took a hundred, or a new factor at each solve.
+        /// </summary>
+        [Fact]
+        public void ATumblingSheetOfPaperKeepsItsFactor()
+        {
+            var w = new WorldDocument();
+            w.Environment.WindX = 3;
+            var sheet = w.AddBody("box", .3, .2, .0002, new WorldPose { Z = .4, Pitch = 20 }, "KAĞIT");
+            sheet.Parameters[WorldPhysics.ClothKey] = "true";
+            w.AddBody("box", .15, .15, .15, new WorldPose { X = .1 }, "AHŞAP").IsStatic = true;
+            var p = Built(w);
+            var c = p.Cloths.Single();
+            for (int i = 0; i < 450; i++) p.Advance(1e-3, null);
+            _out.WriteLine($"{c.Solves} solves, {c.SolveIterations} iterations, {c.Factors} factors");
+            Assert.InRange(c.SolveIterations, 1, 12 * c.Solves);
+            Assert.InRange(c.Factors, 1, c.Solves / 4);
+        }
+
+        private void Fall(int from, int to, double higher = 0)
         {
             var bad = new List<string>();
             for (int seed = from; seed < to; seed++)
@@ -53,7 +115,7 @@ namespace RobotTwin.CoreSim.Tests
                 double wide = U(.1, .6), deep = U(.1, .6), t = One(.0002, .0005, .001, .002);
                 U(0, 1);
                 double pitch = One(0, 90, U(0, 90)), roll = One(0, U(-90, 90)), z = U(.31, .4) + Math.Max(wide, deep) * .5;
-                var sheet = w.AddBody("box", wide, deep, t, new WorldPose { Z = z, Pitch = pitch, Roll = roll }, material);
+                var sheet = w.AddBody("box", wide, deep, t, new WorldPose { Z = z + higher, Pitch = pitch, Roll = roll }, material);
                 sheet.Parameters[WorldPhysics.ClothKey] = "true";
                 if (One("", "", "edge") != "") sheet.IsStatic = true;   // its edge is held
                 var loose = new List<string>();

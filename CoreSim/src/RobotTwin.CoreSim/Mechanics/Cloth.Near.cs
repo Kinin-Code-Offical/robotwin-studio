@@ -5,27 +5,39 @@ namespace RobotTwin.CoreSim.Mechanics
 {
     /// <summary>
     /// [kumas-temas] What a cloth may touch soon, gathered once and gone through at each pass of its solve: a sheet goes a hair's breadth in a substep, and looking
-    /// everywhere again took as long as solving it. What is touched is worked out from the particles' places each time, in the particles' own order: when a list was
+    /// everywhere again took as long as solving it. The triangles near a body are kept from one substep to the next too, until something has gone further than they were gathered
+    /// for. What is touched is worked out from the particles' places each time, in the particles' own order: when a list was
     /// made changes nothing.
     /// </summary>
     public sealed partial class ClothSheet
     {
         private readonly List<(int A, int B)> _pairs = new List<(int, int)>();   // its own particles, two that may meet
-        private readonly List<(int A, int B, int C, SceneBody Body)> _plates = new List<(int, int, int, SceneBody)>();   // its triangles, each by a body
+        private (int A, int B, int C, int By)[] _plates = new (int, int, int, int)[64];   // its triangles, each by a body (its place in _near)
+        private int _plateCount;
+        private readonly List<(SceneBody Body, CollisionShape? Shape, CollisionShape[]? Pieces, Vec3 X, Quat Q)> _gatheredBy = new List<(SceneBody, CollisionShape?, CollisionShape[]?, Vec3, Quat)>();   // the bodies, and where they were then
+        private Vec3[] _local = Array.Empty<Vec3>();   // the particles in each near body's own frame
         private (SceneBody? Body, Vec3 Face)[] _on = Array.Empty<(SceneBody?, Vec3)>();   // the body, nowhere hollow, that each particle is on, and which way its face looks
         private Vec3[] _pairedAt = Array.Empty<Vec3>(), _gatheredAt = Array.Empty<Vec3>();
-        private double _astray;   // how far a particle may go before its triangles are gathered again
+        private double _astray;   // how far a particle and a body may go between them before the triangles are gathered again
+        private const double Ahead = 6;   // the substeps' ways they are gathered for
 
         /// <summary>The triangles near a body, from where the substep starts.</summary>
         private void Gather(double h)
         {
             if (_on.Length != _p.Length) (_on, _gatheredAt, _bears, _between) = (new (SceneBody?, Vec3)[_p.Length], new Vec3[_p.Length], new double[_p.Length], new byte[_p.Length]);
-            _plates.Clear();
-            if (_near.Count == 0) return;
+            if (_near.Count == 0)
+            {
+                _plateCount = 0;
+                _gatheredBy.Clear();
+                return;
+            }
+
             double far = 0;
             for (int k = 0; k < _p.Length; k++)
                 if (!_pinned[k]) far = Math.Max(far, (_y[k] - _p[k]).LengthSquared);
-            _astray = CollisionRadius + Math.Sqrt(far);
+            double way = CollisionRadius + Math.Sqrt(far);
+            if (way <= _astray && !Strayed()) return;
+            _astray = Math.Max(way, Math.Min(Ahead * way, 0.1 * Math.Min(Dx, Dy)));
             GatherPlates();
         }
 
@@ -35,9 +47,20 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool Strayed()
         {
             if (_near.Count == 0) return false;
-            double far = 0;
+            if (_near.Count != _gatheredBy.Count) return true;
+            double far = 0, gone = 0;
+            for (int i = 0; i < _near.Count; i++)
+            {
+                var b = _near[i];
+                var (body, shape, pieces, x, q) = _gatheredBy[i];
+                if (b != body || b.WireShape != shape || b.Pieces != pieces) return true;
+                if (b.Position.Equals(x) && b.Orientation.Equals(q)) continue;
+                var turn = q.Conjugate * b.Orientation;
+                gone = Math.Max(gone, (b.Position - x).Length + 2 * Math.Sqrt(turn.X * turn.X + turn.Y * turn.Y + turn.Z * turn.Z) * shape!.BoundingRadius);
+            }
+
             for (int k = 0; k < _p.Length; k++) far = Math.Max(far, (_p[k] - _gatheredAt[k]).LengthSquared);
-            return !(far <= _astray * _astray);
+            return !(gone + Math.Sqrt(far) <= _astray);
         }
 
         /// <summary>
@@ -47,7 +70,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private void GatherPlates()
         {
             Array.Copy(_p, _gatheredAt, _p.Length);
-            _plates.Clear();
+            _plateCount = 0;
+            _gatheredBy.Clear();
+            foreach (var b in _near) _gatheredBy.Add((b, b.WireShape, b.Pieces, b.Position, b.Orientation));
             for (int i = 0; i + 1 < Nx; i++)
                 for (int j = 0; j + 1 < Ny; j++)
                 {
@@ -61,14 +86,16 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_pinned[a] && _pinned[b] && _pinned[c]) return;
             var mid = (_p[a] + _p[b] + _p[c]) / 3;
             double reach = Math.Sqrt(Math.Max((_p[a] - mid).LengthSquared, Math.Max((_p[b] - mid).LengthSquared, (_p[c] - mid).LengthSquared))) + CollisionRadius + 3 * _astray;
-            foreach (var body in _near)
+            for (int by = 0; by < _near.Count; by++)
             {
+                var body = _near[by];
                 if ((_pinned[a] && _pinBody[a] == body) || (_pinned[b] && _pinBody[b] == body) || (_pinned[c] && _pinBody[c] == body)) continue;
                 var shape = body.WireShape!;
                 var lm = body.Orientation.InverseRotate(mid - body.Position);
                 double far = shape.LocalRadius + reach;
                 if ((lm - shape.LocalCentre).LengthSquared > far * far || !body.SignedDistanceSolid(shape, lm, reach, out _, out _)) continue;
-                _plates.Add((a, b, c, body));
+                if (_plateCount == _plates.Length) Array.Resize(ref _plates, 2 * _plateCount);
+                _plates[_plateCount++] = (a, b, c, by);
             }
         }
 

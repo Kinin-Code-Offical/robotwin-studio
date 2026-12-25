@@ -316,6 +316,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Pin(int k, SceneBody? body)
         {
             _pinned[k] = true;
+            _gatheredBy.Clear();   // (a triangle pinned to a body does not touch it)
             _pinBody[k] = body;
             _pinLocal[k] = body != null ? body.Orientation.InverseRotate(_x[k] - body.Position) : _x[k];
             _w[k] = 0;
@@ -336,6 +337,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (!_pinned[k]) return;
             _pinned[k] = false;
+            _gatheredBy.Clear();
             _pinBody[k] = null;
             _w[k] = 1 / _m[k];
         }
@@ -677,6 +679,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Torn == 0) FirstTearAt = (_x[l.A] + _x[l.B]) * 0.5;
                 if (l.Seam) SeamTorn = true;
                 _links[c].Compliance = double.PositiveInfinity;   // it carries nothing more
+                _asMade = false;
                 Torn++;
                 CutCellsBeside(l.A, l.B);
             }
@@ -960,6 +963,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (hg.Rest > Math.PI) hg.Rest -= 2 * Math.PI;
                 else if (hg.Rest < -Math.PI) hg.Rest += 2 * Math.PI;
                 hg.Turned += d;
+                _asMade = false;
                 Creased = true;
             }
         }
@@ -994,11 +998,19 @@ namespace RobotTwin.CoreSim.Mechanics
             double rho = scene.AirDensity;
             if (!(rho > 0)) return;
             var wind = scene.Wind;
-            foreach (var (a, b, c) in Triangles())
+            for (int i = 0; i + 1 < Nx; i++)
+                for (int j = 0; j + 1 < Ny; j++)
+                {
+                    int k = Index(i, j);
+                    On(k, k + Ny, k + Ny + 1);
+                    On(k, k + Ny + 1, k + 1);
+                }
+
+            void On(int a, int b, int c)
             {
                 var cross = (_x[b] - _x[a]).Cross(_x[c] - _x[a]);
                 double twice = cross.Length;
-                if (twice < 1e-14) continue;
+                if (twice < 1e-14) return;
                 var nrm = cross / twice;
                 double area = twice / 2;
                 var rel = (_v[a] + _v[b] + _v[c]) / 3 - wind;

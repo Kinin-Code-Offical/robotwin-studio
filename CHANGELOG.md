@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A machine's bodies, its cables and its circuit run at once.** In the World each goes on a core of its own (the run button's arrow, **Bodies on their own core**; on from the start), a frame of the picture finds a whole step between two instead of waiting for one, and a step that takes only a moment is not handed over. A driven car with 25 cables keeps 0.99 of real time instead of 0.86–0.92 and could go up to 1.3 instead of 0.9; without the window it runs at 1.8–2.3 of real time instead of 1.2–1.6. A run gives the same result each time, whoever does its steps. Through the API with `sim.mode`'s `side_by_side`. Tests: `SideBySideTests`.
 - **Worlds with sensors gain from three cores too.** A line module, a lidar, a GPS, an IMU, a compass or an encoder had the run wait for the bodies at every slice; they read each step of the bodies as it ends now, and a line follower costs a third less. Test: `SampledStepTests` [algi-serit]
 - **Recording and ROS do not slow a run down.** While a recording was made, a virtual IMU followed a body or ROS was connected, the bodies, the cables and the circuit were stepped one after another, and the run was another one than without them. They are told now as each step of the bodies ends, and all three stay on; a recorded run is to the bit the run nobody recorded. Where a slice holds several steps of the bodies, a recording's contact and joint forces are the means of all of them, not of the last one. Test: `SampledStepTests` [ornek-serit]
+- **Cloth and thin sheets run up to two and a half times as fast, and nearer to the exact solution.** The ready world with a tablecloth takes 0.5 to 0.7 s for a second where it took 1.5 to 1.9 on the same busy computer; steel, aluminium, PLA and paper sheets run 1.3 to 2.7 times as fast. A falling sheet is 0.4 mm from the exactly solved one after 0.6 s, in the middle of 80 random ones, where it was 2.2 mm. Test: `ATumblingSheetOfPaperKeepsItsFactor` [kumas-hiz]
 
 ### Fixed
 
@@ -123,6 +124,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Worlds run at the same time no longer float on one another's corners.** Runs of a world with a ready part in open water, made side by side (parameter sweeps, robustness and design studies), could each come out a little different, because the part's corners were kept once for all of them. They now come out exactly as they do alone.
 - **Light, heat, field and obstacle sensors read whole steps.** With the bodies on their own core these sensors could read a part on its way between two places. [algi-serit]
 - **A script's or an FMU's last words are always told.** When such a process ended by an error of its own, the message sometimes left out what the error was. [son-soz]
+- **A sheet does not throw a box.** A sheet whose edge ran along a box's could throw it metres high, about one time in a thousand. Test: `ABoxIsNotThrownByTouchesThatNeverSettled` [kumas-hiz]
 
 ## [0.15.12] - 2026-12-24 (Early access)
 
