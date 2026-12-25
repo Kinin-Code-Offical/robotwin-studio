@@ -30,6 +30,7 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>Added to contact feature ids while a pair of convex pieces of concave bodies is tested (keeps warm starts apart).</summary>
             internal int FeatureBase;
             internal Vec3[] RimCorners = new Vec3[16];   // [tepe-kenar]
+            internal double Between;   // [kacan-temas] how far two boxes are apart at the least, by their faces' and edges' axes
 
             internal SoilState? GroundSoil;   // [terrain] the soil of the body tested against the ground
             internal Vec3 GroundCentre;       // [toprak-izgara] and its centre

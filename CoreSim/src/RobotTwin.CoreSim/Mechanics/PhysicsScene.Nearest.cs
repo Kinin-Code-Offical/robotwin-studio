@@ -18,23 +18,52 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A contact within this of the nearest points' own direction (the cosine between them) holds the two solids there already.</summary>
         private const double NearestFacing = 0.95;
 
+        /// <summary>[kacan-temas] And as deep as they are, but for this.</summary>
+        private const double SameGap = 2e-6;
+
         private static bool Convex(CollisionShape s) => s.Kind == ShapeKind.Sphere || s.Kind == ShapeKind.Cylinder || s.Kind == ShapeKind.Box || s.Kind == ShapeKind.ConvexHull;
 
         private void NearestContact(int a, int b, CollisionShape sa, CollisionShape sb, int first, double h)
         {
-            if (!Convex(sa) || !Convex(sb) || sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box || sa.Kind == ShapeKind.Sphere && sb.Kind == ShapeKind.Sphere) return;
+            if (!Convex(sa) || !Convex(sb) || sa.Kind == ShapeKind.Sphere && sb.Kind == ShapeKind.Sphere) return;
             var nw = Narrow;
+            if (sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box)
+            {
+                // Two boxes' own axes find every overlap, and faces that lie on one another as near as they are. Past that, a corner beside a face [kacan-temas] is measured from
+                // the face's plane drawn on: one 0.02 mm off was told to be 0.025 mm in.
+                if (nw.Between <= SameGap || nw.Between >= Margin(a, b, h)) return;
+                double told = double.PositiveInfinity;
+                for (int c = first; c < nw.Count; c++) told = Math.Min(told, nw.Contacts[c].Sep);
+                if (Math.Abs(told - nw.Between) < SameGap) return;
+            }
+
             double margin = Margin(a, b, h);
             var A = Bodies[a];
             var B = Bodies[b];
-            if (!Gap(sa, A, sb, B, out double gap, out var n, out var pa, out var onA, out var onB)) return;
+            if (!Gap(sa, A, sb, B, out double gap, out var n, out var pa, out var onA, out var onB, out double least)) return;
+            if (least > SameGap)
+            {
+                // [kacan-temas] No point of the one is nearer the other than the two are: what claims to be was measured from a face's plane past that face's edge. Two hulls 0.8 mm
+                // apart were told to be 0.02 apart, and turned back there.
+                int kept = first;
+                for (int c = first; c < nw.Count; c++)
+                {
+                    if (nw.Contacts[c].TreadCount == 0 && nw.Contacts[c].Sep < least - SameGap) continue;
+                    if (kept != c) nw.Contacts[kept] = nw.Contacts[c];
+                    kept++;
+                }
+
+                if (first < nw.Count && nw.Contacts[first].TreadCount == 0) nw.Count = kept;
+            }
+
             if (gap >= margin) return;
-            // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is)
+            // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is; one that claims more
+            // [kacan-temas] is of another point: a rim's told of 0.05 mm of gap where the two were 0.03 mm in each other, and nothing held them)
             for (int c = first; c < nw.Count; c++)
-                if (nw.Contacts[c].Sep < gap + 1e-4 && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
+                if (nw.Contacts[c].Sep < gap + SameGap && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
             if (gap < 0) OwnPlace(sa, A, sb, B, ref gap, ref n, ref pa, ref onA, ref onB);
             if (PastCut(sa, A, onA, -n) || PastCut(sb, B, onB, n)) return;   // [ince-dilim]
-            if (AlongEdge(a, b, sa, A, sb, B, n, pa, margin, h)) return;
+            if (AlongEdge(a, b, sa, A, sb, B, n, pa, gap, margin, h)) return;
             AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
         }
 
@@ -47,7 +76,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// it all along, and the nearest pair is any one point of that line: it went from one end to the other as the roller turned
         /// under it, and a 3 g roller pressed on a tube by 10 N tumbled through its wall. They meet at both ends of what they share.
         /// </summary>
-        private bool AlongEdge(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, Vec3 n, Vec3 pa, double margin, double h)
+        private bool AlongEdge(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, Vec3 n, Vec3 pa, double gap, double margin, double h)
         {
             bool round = sa.Kind == ShapeKind.Cylinder;
             if (round == (sb.Kind == ShapeKind.Cylinder)) return false;
@@ -80,15 +109,24 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!(high - low > 1e-4)) return false;
             double from = Math.Max(low, -cyl.HalfHeight), to = Math.Min(high, cyl.HalfHeight);
             if (!(to - from > 1e-4)) return false;
+            // the edge's points there, straight out from the cylinder's axis
+            Vec3 Out(double t)
+            {
+                var rel = lowEnd + (highEnd - lowEnd) * ((t - low) / (high - low)) - body.Position;
+                return rel - axis * axis.Dot(rel);
+            }
+
+            Vec3 one = Out(from), two = Out(to);
+            if (!(one.Length > 1e-9) || !(two.Length > 1e-9)) return false;
+            // [kacan-temas] It is along this edge that they are as near as they are (where the two cross at a slight angle, a little nearer between its ends): a rim over the middle of a
+            // face, whose corners are all as high as one another, was held by an edge of that face 0.2 mm further off
+            if (Math.Min(one.Length, two.Length) - cyl.Radius > gap + 1e-5 + 0.25 * (one - two).LengthSquared / cyl.Radius) return false;
             var props = PairOf(A.MaterialIndex, B.MaterialIndex);
             for (int end = 0; end < 2; end++)
             {
-                // the edge's point there, and the cylinder's surface straight towards it from its axis
                 double t = end == 0 ? from : to;
-                var rel = lowEnd + (highEnd - lowEnd) * ((t - low) / (high - low)) - body.Position;
-                rel -= axis * axis.Dot(rel);
+                var rel = end == 0 ? one : two;
                 double away = rel.Length;
-                if (!(away > 1e-9)) return false;
                 var outward = rel / away;   // from the cylinder's axis to the edge
                 double sep = away - cyl.Radius;
                 if (sep >= margin) continue;
@@ -107,16 +145,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// resting on a face).
         /// </summary>
         private static bool OnEdges(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double best) =>
-            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _, out _, out _) && gap > best + Math.Max(1e-5, 0.05 * -best);
+            Convex(sa) && Convex(sb) && Gap(sa, A, sb, B, out double gap, out _, out _, out _, out _, out _) && gap > best + Math.Max(1e-5, 0.05 * -best);
 
         /// <summary>
         /// How far two convex solids are apart (negative: how deep one is in the other), the direction from
         /// b to a, and a's nearest point; <paramref name="onA"/>, <paramref name="onB"/>: the pair that told it, the solids' own or their cores'
-        /// (a core goes right up to a cut). False when they overlap by more than their skins.
+        /// (a core goes right up to a cut); <paramref name="least"/>: what they are apart at the least, by their furthest points along that way.
         /// </summary>
-        private static bool Gap(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out double gap, out Vec3 n, out Vec3 pa, out Vec3 onA, out Vec3 onB)
+        private static bool Gap(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out double gap, out Vec3 n, out Vec3 pa, out Vec3 onA, out Vec3 onB, out double least)
         {
-            (gap, n) = (0, Vec3.UnitZ);
+            (gap, n, least) = (0, Vec3.UnitZ, double.NegativeInfinity);
             if (sa.Kind == ShapeKind.Sphere || sb.Kind == ShapeKind.Sphere)
             {
                 // [yakin-bilye] a ball by its middle: walked round its surface the search was still 10 degrees off when it gave up, beside a
@@ -141,6 +179,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var way = (pa - pb) / found;
                 double along = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))) - B.Position - B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
                 apart = along > 0.98 * found - 1e-5;
+                least = along;
             }
 
             if (apart)
@@ -151,11 +190,11 @@ namespace RobotTwin.CoreSim.Mechanics
             else
             {
                 double skin = sa.Skin + sb.Skin;
-                if (!(skin > 0) || !NearestPoints(sa.Core, A.Position, A.Orientation, sb.Core, B.Position, B.Orientation, out pa, out pb)) return false;
+                bool cores = skin > 0 && NearestPoints(sa.Core, A.Position, A.Orientation, sb.Core, B.Position, B.Orientation, out pa, out pb) && (pa - pb).Length > 1e-7;
+                if (cores) n = (pa - pb).Normalized();
+                else if (!ShallowestFace(sa, A, sb, B, out n)) return false;
+                if (!cores) pa = pb = A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-n)));
                 (onA, onB) = (pa, pb);
-                double between = (pa - pb).Length;
-                if (!(between > 1e-7)) return false;
-                n = (pa - pb) / between;
                 // the cores say which way; how deep, the solids' own furthest points along it (a sharp edge's core lies further in
                 // than its skin: two wedges pressed 0.5 mm into each other were taken for apart)
                 double front = n.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-n))));
@@ -196,6 +235,45 @@ namespace RobotTwin.CoreSim.Mechanics
                 pa = onA + n * n.Dot(pa - onA);
                 if (same) return;
             }
+        }
+
+        /// <summary>
+        /// [kacan-temas] The way out (from b to a) by the face of either that they are the least way into: where to look from when two solids are in each other by more than their
+        /// skins, and their cores overlap as well. Nothing was found there and the one went on through the other: a 4 kg part spinning at 160 rad/s came 7.7 mm into a cylinder by
+        /// its edge, with no contact between them.
+        /// </summary>
+        private static bool ShallowestFace(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, out Vec3 n)
+        {
+            double best = double.NegativeInfinity;
+            var way = Vec3.UnitZ;
+            void Try(Vec3 d)
+            {
+                double gap = d.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-d)))) - d.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(d))));
+                if (gap > best) (best, way) = (gap, d);
+            }
+
+            void Faces(CollisionShape s, SceneBody body, Vec3 other, double sign)
+            {
+                if (s.Kind == ShapeKind.Cylinder)
+                {
+                    var axis = body.Orientation.Rotate(Vec3.UnitZ);
+                    Try(axis);
+                    Try(-axis);
+                    var aside = other - body.Position;
+                    aside -= axis * axis.Dot(aside);
+                    if (aside.LengthSquared > 1e-18) Try(aside.Normalized() * sign);
+                }
+                else
+                {
+                    for (int f = 0; f < s.Planes.Length; f++)
+                        if (s.Shared.Length == 0 || !s.Shared[f]) Try(body.Orientation.Rotate(s.Planes[f].Normal) * sign);
+                }
+            }
+
+            Faces(sa, A, B.Position + B.Orientation.Rotate(sb.LocalCentre), -1);
+            Faces(sb, B, A.Position + A.Orientation.Rotate(sa.LocalCentre), 1);
+            n = way;
+            return !double.IsNegativeInfinity(best);
         }
 
         /// <summary>

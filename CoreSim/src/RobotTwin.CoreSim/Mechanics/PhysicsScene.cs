@@ -2118,6 +2118,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void PolyPoly(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double margin, in ContactProperties props, double h)
         {
             var nw = Narrow;
+            nw.Between = double.PositiveInfinity;   // (what returns below has proved them further apart than matters)
             int nva = Transform(sa, A, ref nw.Va, ref nw.Na, ref nw.Oa, out int npa);
             int nvb = Transform(sb, B, ref nw.Vb, ref nw.Nb, ref nw.Ob, out int npb);
             double best = double.NegativeInfinity;
@@ -2177,7 +2178,9 @@ namespace RobotTwin.CoreSim.Mechanics
             if (double.IsNegativeInfinity(best)) return;
             if (sa.Kind == ShapeKind.Box && sb.Kind == ShapeKind.Box)
             {
-                bool edges = BoxEdges(a, b, sa, A, sb, B, margin, best, in props, h, out bool apart);
+                bool edges = BoxEdges(a, b, sa, A, sb, B, margin, best, n, in props, h, out double edgesApart);
+                bool apart = edgesApart > margin;
+                nw.Between = Math.Max(best, edgesApart);
                 if (edges || apart) return;
                 // [simetri] a corner edge square on a corner edge, one box the other's mirror image: each one's face is as good a
                 // normal as the other's, and either alone sent them off askew; between the two they part as they met
@@ -2381,10 +2384,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// than every face's makes one contact between the two edges' nearest points. Faces resting on faces keep theirs:
         /// there an edge axis is a face normal again, and a face wins a tie. True when the edges made the contact.
         /// </summary>
-        private bool BoxEdges(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double margin, double bestFace,
-            in ContactProperties props, double h, out bool apart)
+        private bool BoxEdges(int a, int b, CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, double margin, double bestFace, Vec3 face,
+            in ContactProperties props, double h, out double apart)
         {
-            apart = false;
+            apart = double.NegativeInfinity;
             var qa = A.Orientation;
             var qb = B.Orientation;
             var ha = sa.HalfExtents;
@@ -2415,12 +2418,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 double sep = axis.Dot(between) - ra - rb;
-                if (sep > margin)
-                {
-                    apart = true;
-                    return false;
-                }
-
+                apart = Math.Max(apart, sep);
+                if (sep > margin) return false;
                 if (sep > best)
                 {
                     best = sep;
@@ -2431,7 +2430,10 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             // only an edge clearly shallower than every face: a tie is a face resting on a face
-            if (ia < 0 || best <= bestFace + Math.Max(1e-4, 0.05 * Math.Abs(bestFace))) return false;
+            // (one that looks nearly the way the face does is the face's own side, met at both its ends; one that looks another way is not [kacan-temas]: boxes of 3 mm 0.04 mm in
+            // each other by their edges were told to be 0.13 mm in by a face, 64 degrees off, and parted that way)
+            double small = Math.Min(sa.LocalRadius, sb.LocalRadius), clear = n.Dot(face) > 0.98 ? Math.Min(1e-4, 5e-3 * small) : Math.Min(2e-5, 1e-3 * small);
+            if (ia < 0 || best <= bestFace + Math.Max(clear, 0.05 * Math.Abs(bestFace))) return false;
             // A's edge deepest towards B (least along n), B's deepest towards A (most along n)
             var ca = A.Position;
             var cb = B.Position;
