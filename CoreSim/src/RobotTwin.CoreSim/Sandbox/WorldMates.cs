@@ -481,12 +481,19 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public static (WorldJoint? Joint, string? Why) JointFor(WorldDocument w, string objectId)
         {
+            var (joint, why) = JointOf(w, objectId);
+            return (joint, why?.Turkish);
+        }
+
+        /// <summary>[montaj-api] <see cref="JointFor"/>, why there is none in both languages.</summary>
+        public static (WorldJoint? Joint, Told? Why) JointOf(WorldDocument w, string objectId)
+        {
             var mates = w.Mates?.Where(m => m.Features.All(f => w.Find(f.Object) != null)).ToList() ?? new List<WorldMate>();
             var mine = mates.FirstOrDefault(m => m.Kind != MateKind.Gear && m.Features.Any(f => f.Object == objectId));   // a gear places nothing
-            if (mine == null) return (null, "ilişkisi yok");
+            if (mine == null) return (null, new Told("ilişkisi yok", "it has no mates"));
             var groups = Groups(w, mates);
             var g = groups[objectId];
-            if (g.Grounded) return (null, "bu parça yerinde duruyor; eklemi ona bağlanan parçada kurun");
+            if (g.Grounded) return (null, new Told("bu parça yerinde duruyor; eklemi ona bağlanan parçada kurun", "it stays where it is: make the joint of the part mated to it"));
             var movable = groups.Values.Distinct().Where(x => !x.Grounded).ToList();
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
@@ -520,7 +527,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 return (joint, null);
             }
 
-            if (freedom > 1) return (null, $"{freedom} serbestlik kaldı; eklem için bir ya da hiç kalmamalı");
+            if (freedom > 1) return (null, new Told($"{freedom} serbestlik kaldı; eklem için bir ya da hiç kalmamalı", $"its mates leave it {freedom} ways to move; a joint needs one or none"));
             // The one way it can move: the unit vector the rows leave out.
             double[] best = new double[6];
             double bestNorm = 0;
@@ -554,7 +561,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var axis = omega.Normalized();
             // A point moves by w x (x - pivot) + t: about an axis through q when t = w x (pivot - q); any pitch is a screw.
-            if (Math.Abs(tau.Dot(axis)) > 1e-6 * Math.Max(1e-3, omega.Length)) return (null, "kalan hareket vida gibi; menteşe ya da kızak değil");
+            if (Math.Abs(tau.Dot(axis)) > 1e-6 * Math.Max(1e-3, omega.Length)) return (null, new Told("kalan hareket vida gibi; menteşe ya da kızak değil", "the way left to move is a screw's, neither a hinge's nor a slider's"));
             var q = g.Pivot + omega.Cross(tau) / omega.Dot(omega);
             joint.Kind = WorldJointKind.Hinge;
             (joint.AxisX, joint.AxisY, joint.AxisZ) = (axis.X, axis.Y, axis.Z);

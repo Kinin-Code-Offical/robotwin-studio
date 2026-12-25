@@ -251,7 +251,7 @@ namespace RobotTwin.CoreSim.Automation
                         if (objects.Count == 0) throw new ApiException(ApiException.Unsupported, "the world has no parts to draw", "no_solid", "objects");
                         double amount = J.Num(p, "exploded", 0, 1) ?? 1;
                         var offsets = amount > 0
-                            ? ExplodedView.Offsets(wr.World, ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Mechanics.Vec3(0, 0, 1), only: objects.Select(o => o.Id).ToList()), amount, wr.Geometry)
+                            ? ExplodedView.Offsets(wr.World, wr.World.Explode is { Count: > 0 } own ? own : ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Mechanics.Vec3(0, 0, 1), only: objects.Select(o => o.Id).ToList()), amount, wr.Geometry)
                             : new Dictionary<string, Mechanics.Vec3>();
                         var a = WorldDrawing.Assembly(J.Str(p, "title") ?? "Assembly", objects, wr.Geometry, offsets, J.Bool(p, "hidden", false));
                         plot = a.Plot;

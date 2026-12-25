@@ -2945,6 +2945,14 @@
    "type": "object"
   }
  },
+ "world.mates": {
+  "help": "→ {solved, freedom, mates[{id, kind, a{object, kind, at, direction}, b{…}, c?, d?, value, value2?, press_fit?, state: satisfied|over_defined|unsolved, residual, reason?}], objects[{id, name, freedom, fixed, slides[[x,y,z]], turns[{axis, point}]}]} — the assembly's mates, whether they hold together, and how each part they place can still move; nothing is moved",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
  "world.phase": {
   "help": "{} → {species:[{species, boiled, evaporated, mist_formed, mist_evaporated, condensed_on_parts, dew, frost, dried, sublimated, frozen, melted: {kg, heat_j}, heat_taken_j, heat_given_j, vapour_in_kg, vapour_out_kg}]} — each species' phase changes since the world started, each with the mass that went and the latent heat it took or gave",
   "params": {

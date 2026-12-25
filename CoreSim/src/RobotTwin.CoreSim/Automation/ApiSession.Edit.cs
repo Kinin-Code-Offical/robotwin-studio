@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -162,6 +162,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            SettleMates(doc, ops);   // [montaj-api]
             SayPanelProblems(doc, ops);   // [panel-api]
             var before = Design(w);
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
@@ -227,7 +228,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode? EditOne(WorldDocument doc, JsonObject op)
         {
             string kind = J.ReqStr(op, "op");
-            if (EditFields.TryGetValue(kind, out var fields)) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
+            if (kind != "environment" && EditFields.TryGetValue(kind, out var fields)) ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
             switch (kind)
             {
                 case "add_part":
@@ -450,7 +451,17 @@ namespace RobotTwin.CoreSim.Automation
                         Reverse = J.Bool(op, "reverse", false),
                         Efficiency = J.Num(op, "efficiency", 0, 1) ?? 0,
                         Backlash = J.Num(op, "backlash", 0, 1e3) ?? 0,
+                        BeltStiffness = J.Num(op, "belt_stiffness", 0, 1e6) ?? 0,
                     };
+                    if (coupling.BeltStiffness > 0 && how != WorldCoupling.Belt) throw ApiException.BadParam("belt_stiffness", "a belt's; a " + how + " does not stretch");
+                    // the two parts in it: a belt's pulleys (the scene draws it round them), a pinion and its rack or two gears, clear of each other
+                    if (J.Has(op, "part_a") != J.Has(op, "part_b")) throw ApiException.BadParam(J.Has(op, "part_a") ? "part_b" : "part_a", "both parts of the coupling, or neither");
+                    if (J.Str(op, "part_a") is { } partA && J.Str(op, "part_b") is { } partB)
+                    {
+                        (coupling.PulleyA, coupling.PulleyB) = (ObjectNamed(doc, partA, "part_a").Id, ObjectNamed(doc, partB, "part_b").Id);
+                        if (coupling.PulleyA == coupling.PulleyB) throw ApiException.BadParam("part_b", "another part than part_a");
+                    }
+
                     doc.Couplings.Add(coupling);
                     return coupling.Id;
                 }
@@ -625,6 +636,24 @@ namespace RobotTwin.CoreSim.Automation
                 case "alarm":
                     return EditAlarm(doc, op);
 
+                // [montaj-api] Automation/ApiSession.Assembly.cs
+                case "mate":
+                    return EditMate(doc, op);
+                case "mate_joint":
+                    return EditMateJoint(doc, op);
+                case "explode":
+                    return EditExplode(doc, op);
+
+                case "environment":
+                {
+                    // [cevre-api] the settings world.load's "environment" takes, on the world as it is
+                    var given = (JsonObject)op.DeepClone();
+                    given.Remove("op");
+                    if (given.Count == 0) throw ApiException.BadParam("environment", "at least one setting (as world.load's environment takes them)");
+                    SetEnvironment(doc, given, Warn);
+                    return "environment";
+                }
+
                 default:
                     throw ApiException.BadParam("op", "one of " + string.Join(" | ", EditFields.Keys));
             }
@@ -787,8 +816,12 @@ namespace RobotTwin.CoreSim.Automation
             ["join"] = new[] { "op", "a", "b", "name", "kind", "axis", "anchor" }.Concat(JointSettings.Fields).ToArray(),
             ["joint"] = new[] { "op", "joint", "name", "axis", "anchor" }.Concat(JointSettings.Fields).ToArray(),   // [eklem-api]
             ["unjoin"] = new[] { "op", "joint" },
-            ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash" },   // [api-bag]
+            ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash", "belt_stiffness", "part_a", "part_b" },   // [api-bag]
             ["uncouple"] = new[] { "op", "coupling" },
+            ["mate"] = new[] { "op", "mate", "kind", "a", "b", "c", "d", "value", "value2", "press_fit", "remove" },   // [montaj-api]
+            ["mate_joint"] = new[] { "op", "id", "name" },
+            ["explode"] = new[] { "op", "steps", "layout", "axis", "gap", "objects", "remove" },
+            ["environment"] = Array.Empty<string>(),   // [cevre-api] its fields are the world's own settings (SetEnvironment)
             ["add_robot"] = new[] { "op", "path", "position", "rpy_deg", "yaw_deg", "name" },
             ["add_urdf"] = new[] { "op", "path", "position", "rpy_deg", "fixed_base", "self_collide", "args", "packages" },   // [api-urdf]
             ["refresh_robot"] = new[] { "op", "robot" },

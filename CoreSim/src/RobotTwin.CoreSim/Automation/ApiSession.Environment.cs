@@ -18,11 +18,16 @@ namespace RobotTwin.CoreSim.Automation
         {
             LocalServersOnly(world);
             TakeScripts(world);   // [davranis-api]
-            if (!(J.Get(p, "environment") is JsonObject e)) return;
+            if (J.Get(p, "environment") is JsonObject e) SetEnvironment(world, e, note => (_loadNotes ??= new List<string>()).Add(note));
+        }
+
+        /// <summary>[cevre-api] A world's settings as world.load's "environment" and world.edit's edit of that name give them; what is left out stays.</summary>
+        private static void SetEnvironment(WorldDocument world, JsonObject e, Action<string> note)
+        {
             // [api-fields] a mistyped field ("ambient") was left out and the world ran at its own; any other of the world's
             // settings an experiment can vary (air_density, wind_x … or their names as written, AirDensity) is taken too,
             // where it was left out silently before
-            var named = new[] { "humidity", "clear_obstacles", "obstacles" };
+            var named = WorldSurroundings.Groups.Concat(new[] { "humidity", "clear_obstacles", "obstacles" }).ToArray();
             var settable = typeof(WorldSpec).GetProperties()
                 .Where(pr => pr.CanWrite && (pr.PropertyType == typeof(double) || pr.PropertyType == typeof(double?) || pr.PropertyType == typeof(bool) || pr.PropertyType == typeof(string)))
                 .ToDictionary(pr => SnakeCase(pr.Name), pr => pr, StringComparer.Ordinal);
@@ -49,7 +54,8 @@ namespace RobotTwin.CoreSim.Automation
             else if (J.Bool(asWritten, "walls", false) || J.Has(asWritten, "width") || J.Has(asWritten, "depth")) env.Endless = false;
 
             if (J.Has(asWritten, "gravity") && env.Gravity < 0)
-                (_loadNotes ??= new List<string>()).Add("'gravity' is how hard things are drawn down (9.81 on the Earth): below 0 they are drawn up");
+                note("'gravity' is how hard things are drawn down (9.81 on the Earth): below 0 they are drawn up");
+            WorldSurroundings.Set(world, asWritten);
             // [vapour] the room's relative humidity (0 … 1): evaporation, dew and mist follow it; a world built here had none (0)
             if (J.Num(asWritten, "humidity", 0, 1) is { } rh) world.Sdk.Atmosphere.Humidity = rh;
             if (J.Bool(asWritten, "clear_obstacles", false)) env.Obstacles.Clear();

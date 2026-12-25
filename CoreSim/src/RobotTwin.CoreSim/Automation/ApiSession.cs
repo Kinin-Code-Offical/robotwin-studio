@@ -483,6 +483,7 @@ namespace RobotTwin.CoreSim.Automation
             AddPartsMethods();   // [parca-al-api] parts.import (Automation/ApiSession.Parts.cs)
             AddEditMethods();   // [d12-6] parts.list, world.edit (Automation/ApiSession.Edit.cs)
             AddRenderMethods();   // [api-render] render.frame (Automation/ApiSession.Render.cs)
+            AddMateMethods();   // [montaj-api] world.mates (Automation/ApiSession.Assembly.cs)
             AddAnalysisMethods();   // [d12-7] analysis.run, analysis.channels, analysis.channel, analysis.stress (Automation/ApiSession.Analysis.cs)
             AddSnapshotMethods();   // [api-anlik] sim.snapshot, sim.restore, events.subscribe (Automation/ApiSession.Snapshot.cs)
             AddCheckpointMethods();   // [gercek-checkpoint] sim.checkpoint, sim.checkpoint_restore, sim.checkpoint_diff (Automation/ApiSession.Checkpoint.cs)

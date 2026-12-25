@@ -52,6 +52,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
 | Take the parts of a KiCad, SPICE or Fritzing library, or a maker's own SPICE model | `parts.import` | `api_call` |
 | See what is in it | `world.describe`, `object.list`, `machine.list` | `world_describe` |
+| Put parts together by their faces and axes, and see what can still move | `world.edit` (`mate`, `mate_joint`), `world.mates` | `world_edit`, `world_mates` |
 | How much of their life the wearing parts used: rolling bearings' L10 | `world.life` | `world_life` |
 | A fit's limits, a dimension chain's gap (worst case, RSS, Monte Carlo, thermal growth), a screw's preload, a contact's heat conductance | `assembly.fit`, `assembly.tolerance`, `assembly.bolt`, `assembly.contact` | `assembly_fit`, `assembly_tolerance`, `assembly_bolt`, `assembly_contact` |
 | Act and observe in one call | `sim.step` with `actions` and `observe` | `sim_step` |

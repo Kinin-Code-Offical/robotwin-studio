@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Assemblies and surroundings through the API.** `world.edit` puts parts together by mates between their faces, axes and points (`mate`), makes the joint the mates leave a part (`mate_joint`), keeps the exploded view that `exploded` pictures draw (`explode`) and changes the world's settings (`environment`), and `world.mates` says which mates hold and how each part can still move. `environment`, there and in `world.load`, now takes the light, the place on the Earth, the floor's look and the tapes on it, which `world.describe` gives back; a belt takes its stiffness and its pulleys.
 - **`circuit.tolerances` and `circuit.monte_carlo`:** the project's part tolerances and the Monte Carlo analysis of a net, from the API and MCP.
 - **Every size of address in a PLC program.** Bits of the memory (`%MX4.7`), bytes (`%MB3`), double and long words (`%MD1`, `%ML0`), and the inputs and outputs by the byte (`%QB0`). A REAL or a DINT bound to `%MW0` takes two words, so a Modbus client reads it whole; it had been cut to 16 bits without a word.
 - **More blocks in a function block diagram.** MOD, ABS, SQRT, EXPT, LN, LOG, EXP, the trigonometric functions, TRUNC, MUX, the shifts SHL, SHR, ROL and ROR, and the up and down counter CTUD.
@@ -35,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An exploded picture made through the API draws the exploded view saved with the world, not always the automatic one, and a part moved by `world.edit` takes the parts mated to it along, as a drag in the app does.
 - **A compass and a GPS on a vehicle or a bare circuit work.** An HMC5883L gave noise about zero there and its heading stood still, and a GPS module sent nothing; only a world fed them. They read the Earth's field and the carrier's place now. In a world a board read it with 2.8 mG of noise instead of the sheet's 2, and two modules erred alike.
 - **A linkage does the same whichever way its plane lies.** A closed linkage in a plane a few thousandths off one of the world's axes had 200 kN across pins that carry 60 N, or flew apart. Test: `TurnedLinkageTests` [fazla-yon]
 - **Gears hold in the air and in long machines.** A gear, a belt or a screw in a mechanism that touches nothing was solved apart from its joints and could swing it up until it flew apart, and so could one in a machine of more than 16 parts: 108 of 300 put together at random were gone within a second, now none. Test: `GearInTheAirTests` [havada-disli] [uzun-disli]

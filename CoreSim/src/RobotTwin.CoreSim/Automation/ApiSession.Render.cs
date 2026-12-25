@@ -17,20 +17,20 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the automatic explode), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the world's exploded view, or the automatic one), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
         /// <summary>
         /// [render-kamera-kalan] The scene as it is now in a copy, each part moved out from the assembly's middle by the share of
-        /// the automatic explode (0 none, 1 all of it); null for 0.
+        /// the world's own exploded view, or where it has none of the automatic one (0 none, 1 all of it); null for 0.
         /// </summary>
         private static WorldRunner? ExplodedScene(SimRunner r, double amount)
         {
             if (amount <= 0) return null;
             if (!(r is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "an exploded picture needs a world", "unsupported", "exploded");
             var copy = new WorldRunner(wr.World.Clone(), new RunnerOptions { Firmware = false, Seed = wr.Seed }, wr.Geometry);
-            var steps = ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Vec3(0, 0, 1));
+            var steps = wr.World.Explode is { Count: > 0 } own ? own : ExplodedView.Auto(wr.World, wr.Geometry, ExplodeLayout.Radial, new Vec3(0, 0, 1));   // [montaj-api]
             var offsets = ExplodedView.Offsets(wr.World, steps, amount, wr.Geometry);
             if (wr.Physics == null || copy.Physics == null) return copy;
             foreach (var o in wr.World.Objects)

@@ -2120,21 +2120,6 @@ namespace RobotTwin.CoreSim.Automation
             status["mechanics_time"] = J.N(Physics?.Scene.Time ?? double.NaN);
         }
 
-        /// <summary>[isik] The world's sun (where it stands, its lux), the room's light and the exposure the view draws with.</summary>
-        private JsonObject DescribeLight()
-        {
-            var sky = World.Environment.Sensing ?? new Sandbox.Sensing.SensingEnvironment();
-            return new JsonObject
-            {
-                ["sun_elevation_deg"] = J.N(sky.LightElevationDeg),
-                ["sun_azimuth_deg"] = J.N(sky.LightAzimuthDeg),
-                ["sun_lux"] = J.N(sky.SunLux),
-                ["ambient_lux"] = J.N(sky.AmbientLux),
-                ["room_light"] = J.N(World.RoomLight),
-                ["exposure_ev100"] = World.Exposure is { } ev ? J.N(ev) : null
-            };
-        }
-
         /// <summary>[nesne-api] A layer's name, or its number where it has none.</summary>
         private JsonNode LayerName(int layer) =>
             World.LayerNames is { } names && layer < names.Count && !string.IsNullOrWhiteSpace(names[layer]) ? JsonValue.Create(names[layer])! : JsonValue.Create(layer)!;
@@ -2227,14 +2212,17 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var ja = World.Joints.FirstOrDefault(j => j.Id == c.JointA);
                 var jb = World.Joints.FirstOrDefault(j => j.Id == c.JointB);
-                couplings.Add(new JsonObject
+                var coupled = new JsonObject
                 {
                     ["id"] = c.Id, ["kind"] = c.Kind, ["joint_a"] = c.JointA, ["joint_b"] = c.JointB, ["size_a"] = J.N(c.SizeA), ["size_b"] = J.N(c.SizeB),
                     ["reverse"] = c.Reverse,
                     ["ratio"] = ja != null && jb != null && c.Ratio(ja.Kind, jb.Kind) is double ratio ? J.N(ratio) : null,
                     ["efficiency"] = ja != null && jb != null ? J.N(c.EfficiencyFor(ja.Kind, jb.Kind)) : null,
                     ["backlash"] = J.N(c.Backlash)
-                });
+                };
+                if (c.BeltStiffness > 0) coupled["belt_stiffness"] = J.N(c.BeltStiffness);
+                if (c.PulleyA != null && c.PulleyB != null) (coupled["part_a"], coupled["part_b"]) = (c.PulleyA, c.PulleyB);
+                couplings.Add(coupled);
             }
 
             var cables = new JsonArray();
@@ -2250,7 +2238,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             var env = World.Environment;
-            return new JsonObject
+            var described = new JsonObject
             {
                 ["kind"] = Kind,
                 ["title"] = Title,
@@ -2272,7 +2260,6 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         ["x"] = J.N(ob.X), ["y"] = J.N(ob.Y), ["size_x"] = J.N(ob.SizeX), ["size_y"] = J.N(ob.SizeY), ["height"] = J.N(ob.Height)
                     }).ToArray()),
-                    ["light"] = DescribeLight()   // [isik] the sun, the room's light, the view's exposure
                 },
                 ["objects"] = objects,
                 ["joints"] = joints,
@@ -2284,6 +2271,10 @@ namespace RobotTwin.CoreSim.Automation
                 ["actuators"] = ListActuators(),
                 ["sensors"] = Sensors.List()
             };
+            WorldSurroundings.Describe(World, (JsonObject)described["environment"]!);   // [cevre-api] the light, the place, the floor's look, the tapes
+            if (World.Mates is { Count: > 0 } mates) described["mates"] = new JsonArray(mates.Select(m => (JsonNode)ApiSession.DescribeMate(m)).ToArray());   // [montaj-api]
+            if (World.Explode is { Count: > 0 } apart) described["explode"] = new JsonArray(apart.Select(s => (JsonNode)ApiSession.DescribeStep(s)).ToArray());
+            return described;
         }
     }
 }

@@ -14,6 +14,9 @@ namespace RobotTwin.CoreSim.Automation
         {
             "A", "dims", "fem", "fixtures", "heat", "hz", "lines", "loads", "orientation", "p", "record", "series", "stress", "supports", "temporary", "thermal",   // [api-imza] read past a helper
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
+            "belt_stiffness", "gap", "layout", "mate", "part_a", "part_b", "press_fit", "radial", "value2",   // [montaj-api] world.edit couple, mate, explode
+            "altitude_m", "ambient_ir", "ambient_lux", "exposure_ev100", "finish", "gloss", "latitude", "longitude", "magnetic_declination_deg", "magnetic_dip_deg", "magnetic_ut",   // [cevre-api] a world's environment
+            "reflectance", "room_light", "sky", "sun_azimuth_deg", "sun_elevation_deg", "sun_lux", "tapes", "wear",
             "elevation_max", "elevation_min",   // [robot-algilayici] a lidar's planes
             "args", "fixed_base", "packages", "self_collide",   // [api-urdf] world.edit add_urdf
             "altitude", "angular_damping", "bounded", "buoyancy", "drag", "expression", "grip", "gust_amplitude", "gust_duration", "gust_interval", "gusts", "inflow", "intensity",   // [davranis-api] world.edit air, object_air, field, behavior
