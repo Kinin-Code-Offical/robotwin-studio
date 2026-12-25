@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- An ESP32, Pico or STM32 sketch in the fast mode whose task ran out of its stack could end the sketch's process, or the app itself, on some computers instead of the board saying so and starting again
 - **A loaded computer no longer resets a sketch's board.** The task watchdog and the wait for the sketch's process counted by the clock on the wall: with other programs at work a sketch that got no turn for two seconds had "hung", its board started again, and a quadcopter took off a second late. They count the time it was on a core now; one that waits for what never comes is still given up. What a sketch keeps in `RTC_NOINIT_ATTR` outlives the watchdog's reset, as on the chip. Test: `SketchTaskTests` [yuk-bekcisi]
 - **The work of what holds a part at its speed is counted once.** Each break in a step lived it again, and the holder's work and push were written down every time: 229 J for 151, 15.0 N·s for 11.9. A launcher's push is in the momentum book now too. Test: `BlowComesAgainTests` [kirik-firlatma]
 - **What is thrown at 100 m/s and more meets what is before it.** It began its first step from rest, and that step was taken in strides as for a body at rest: a steel strip went through a 50 mm steel block. Test: `BlowComesAgainTests` [kirik-firlatma]

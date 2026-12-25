@@ -289,6 +289,10 @@ template <class T> bool guarded(void (*fn)(T*), T* arg, const Counter*, void (*o
     FaultInfo f;
     signal(SIGABRT, on_abort);
     in_task() = true;
+    /* [yigin-payi] What looks at a fault runs on the stack it happened on. After an overflow the system leaves it a few KB, and what it
+       needs is the computer's (the processor's registers alone are kilobytes): too little, and the whole process ended there. */
+    ULONG room = 64 * 1024;
+    SetThreadStackGuarantee(&room);
     __try {
         fn(arg);
     } __except (fault_filter(GetExceptionInformation(), &f)) {

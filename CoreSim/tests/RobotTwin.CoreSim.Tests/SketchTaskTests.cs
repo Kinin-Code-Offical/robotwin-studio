@@ -121,6 +121,34 @@ void loop() {
 }
 ";
 
+        /// <summary>[yigin-payi] A task runs out of its stack while something else looks at the fault first, on what is left of that stack: 12 KB of it.</summary>
+        private const string Deep = @"
+extern ""C"" __declspec(dllimport) void* __stdcall AddVectoredExceptionHandler(unsigned long, long(__stdcall*)(void*));
+extern ""C"" __declspec(dllimport) unsigned long __stdcall RemoveVectoredExceptionHandler(void*);
+void* looks;
+struct Faults { unsigned long* record; void* context; };
+__declspec(noinline) void takes() { volatile char room[12000]; for (int i = 11999; i >= 0; i -= 256) room[i] = 1; }
+long __stdcall first(void* p) {
+  if (*((Faults*)p)->record != 0xC00000FDul) return 0;
+  RemoveVectoredExceptionHandler(looks);
+  takes();
+  return 0;
+}
+volatile int stop = 0;
+int down(int n) { volatile char a[200]; a[n % 200] = 1; if (stop) return 1; int r = down(n + 1); return r + a[n % 200]; }
+void dive(void*) {
+  looks = AddVectoredExceptionHandler(1, first);
+  Serial.println(down(1));
+  vTaskDelete(NULL);
+}
+void setup() {
+  Serial.begin(115200);
+  Serial.println(""up"");
+  xTaskCreatePinnedToCore(dive, ""diving"", 4096, NULL, 1, NULL, 1);
+}
+void loop() { delay(10); }
+";
+
         /// <summary>A task beside the loop dies, in turn, of a store to nowhere, a load from nowhere, a division by nought and a stack without end.</summary>
         public const string Dies = @"
 #include <Preferences.h>
@@ -164,7 +192,7 @@ void loop() {
             OutputDir = Path.Combine(Path.GetTempPath(), "robotwin-esp32-tasks", Guid.NewGuid().ToString("N").Substring(0, 8));
             if (!Esp32SketchCompiler.IsToolchainAvailable) return;
             var sources = new Dictionary<string, string> { ["tasks"] = Tasks, ["pertask"] = PerTask, ["hangs"] = Hangs, ["dies"] = Dies, ["waits"] = Waits };
-            if (OperatingSystem.IsWindows()) sources["held"] = Held;
+            if (OperatingSystem.IsWindows()) (sources["held"], sources["deep"]) = (Held, Deep);
             var compiler = new Esp32SketchCompiler();
             var results = new ConcurrentDictionary<string, Esp32BuildResult>();
             Parallel.ForEach(sources, kv => results[kv.Key] = compiler.Compile(kv.Value, Path.Combine(OutputDir, kv.Key)));
@@ -293,6 +321,23 @@ void loop() {
             for (int n = 1; n < 5; n++) Assert.Contains($"up {n} reason=4", run.Serial);
             Assert.DoesNotContain("simulator: the sketch", run.Serial);
             Assert.Equal(5, run.Boots);
+        }
+
+        /// <summary>
+        /// [yigin-payi] What handles a stack that ran out runs on that stack: room for it is kept, or the sketch's process (or the app, where the
+        /// sketch runs in it) ends there. How much it takes is the computer's: its processor's registers alone are kilobytes.
+        /// </summary>
+        [Esp32Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStackThatRanOutLeavesRoomToSaySo(bool apart)
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            var run = Run("deep", apart, 0.4);
+            _out.WriteLine(run.Serial);
+            Assert.Contains("A stack overflow in task diving has been detected", run.Serial);
+            Assert.DoesNotContain("simulator: the sketch", run.Serial);
+            Assert.True(run.Boots >= 2, "boots: " + run.Boots);
         }
 
         [Esp32Fact]
