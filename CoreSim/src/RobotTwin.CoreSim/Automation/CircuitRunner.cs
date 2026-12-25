@@ -13,7 +13,7 @@ namespace RobotTwin.CoreSim.Automation
     /// the solver started, each Uno / Nano / ESP32 given its code (the project's own, a file, or an override) with its I²C,
     /// SPI and LED-strip devices, then stepped in lockstep. No mechanics: there is nothing to move.
     /// </summary>
-    public sealed class CircuitRunner : SimRunner
+    public sealed class CircuitRunner : SimRunner, ICameraCarrier
     {
         public CircuitRunner(Schematic schematic, ProjectPackage? package = null, RunnerOptions? options = null, double ambientC = 25.0, bool asGiven = false)
             : base(options ?? new RunnerOptions())
@@ -56,10 +56,26 @@ namespace RobotTwin.CoreSim.Automation
             Simulator = StartSolver(Compiled.Circuit, Ambient);
             AttachBoards(Effective.Parts, Package);
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
+            Pictures.Attach();   // [arac-kamera]
         }
 
-        /// <summary>[arac-pusula] Its compasses, GPS receivers and LiDARs: the modules lie on the bench, their X to the east.</summary>
+        /// <summary>[arac-pusula] Its compasses, GPS receivers, LiDARs and cameras: the modules lie on the bench, their X to the east.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
+
+        private RunnerCameras? _pictures;
+
+        /// <summary>[arac-kamera] Its cameras' pictures: nothing stands about a circuit, they show an empty sky.</summary>
+        internal RunnerCameras Pictures => _pictures ??= new RunnerCameras(this, this);
+
+        IReadOnlyList<Sandbox.Sensing.CameraUnit> ICameraCarrier.Cameras => Carried?.Cameras ?? Array.Empty<Sandbox.Sensing.CameraUnit>();
+
+        Sandbox.Sensing.CameraUnit? ICameraCarrier.CameraFor(string board) => Sandbox.Sensing.CameraUnit.For(((ICameraCarrier)this).Cameras, board);
+
+        (Vec3 Eye, Quat Turned) ICameraCarrier.LensOf(Sandbox.Sensing.CameraUnit camera) => (camera.Lens, Quat.Identity);
+
+        void ICameraCarrier.Take(Sandbox.Sensing.CameraUnit camera, byte[] bgra, double time) => Carried!.Take(camera, bgra, time, camera.Lens, Quat.Identity, Vec3.Zero, null);
+
+        string? ICameraCarrier.CarrierOf(Sandbox.Sensing.CameraUnit camera) => null;
 
         protected override IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
         {
@@ -76,6 +92,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Simulator == null || Carried == null) return;
             Carried.Advance(Simulator, Vec3.Zero, Quat.Identity, Vec3.Zero, Ambient);
             Carried.Scan(Simulator, dt);   // [arac-lidar] nothing is around it: its points come with no return
+            Pictures.Draw();
         }
 
         public override IEnumerable<string> ObjectIds() => Enumerable.Empty<string>();

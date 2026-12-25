@@ -31,7 +31,10 @@ namespace RobotTwin.CoreSim.Mechanics
         Imu,
 
         /// <summary>[arac-lidar] A scanning LiDAR: the mount is the middle of its foot.</summary>
-        Lidar
+        Lidar,
+
+        /// <summary>[arac-kamera] Camera module.</summary>
+        Camera
     }
 
     /// <summary>A motor of the schematic attached to a wheel or propeller slot.</summary>
@@ -260,14 +263,14 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             // Sensors
-            int line = 0, prox = 0;
+            int line = 0, prox = 0, cameras = 0;
             var lineSensors = new List<SensorMount>();
             foreach (var (part, def) in parts)
             {
                 if (doc.Sensors.Any(s => s.RefDes == part.RefDes)) continue;
                 var kind = SensorKindOf(def!, schematic.ResolveParameters(library, part));
                 if (kind == null) continue;
-                if (kind == SensorKind.Lidar && doc.Modules.Any(m => m.RefDes == part.RefDes)) continue;   // [arac-lidar] it stands on the deck already
+                if (kind is SensorKind.Lidar or SensorKind.Camera && doc.Modules.Any(m => m.RefDes == part.RefDes)) continue;   // [arac-lidar] it stands on the deck already
                 var mount = new SensorMount { RefDes = part.RefDes, Kind = kind.Value };
                 if (doc.Kind == VehicleKind.Rover)
                 {
@@ -291,6 +294,13 @@ namespace RobotTwin.CoreSim.Mechanics
                             mount.X = front - 0.01;
                             mount.Z = 0.025;
                             break;
+                        case SensorKind.Camera:
+                            // [arac-kamera] at the front, over the ranger where there is one; more of them side by side
+                            mount.X = front - 0.01;
+                            mount.Y = (cameras % 2 == 0 ? -1 : 1) * 0.03 * ((cameras + 1) / 2);
+                            mount.Z = parts.Any(p => p.Def!.Id == "hc-sr04") ? 0.05 : 0.02;
+                            cameras++;
+                            break;
                         case SensorKind.Lidar:
                             mount.Z = 0.03;   // on stand-offs, over the boards
                             break;
@@ -303,6 +313,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     mount.Z = kind.Value == SensorKind.Ultrasonic ? -0.01 : kind.Value == SensorKind.Lidar ? 0.02 : 0.01;
                     mount.Yaw = 0;
+                    if (kind.Value == SensorKind.Camera) mount.X = 0.03;   // ahead of the flight controller
                 }
 
                 doc.Sensors.Add(mount);
@@ -351,6 +362,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (def.Id.IndexOf("mpu", StringComparison.OrdinalIgnoreCase) >= 0) return SensorKind.Imu;
             if (SensingParts.IsLineSensor(def.Id)) return SensorKind.Line;   // the real optical line modules
             if (def.Id == SensingParts.LidarId) return SensorKind.Lidar;
+            if (def.Id == SensingParts.CameraId) return SensorKind.Camera;
             if (def.Id != "sensor-module") return null;
             parameters.TryGetValue("quantity", out var q);
             switch (q)

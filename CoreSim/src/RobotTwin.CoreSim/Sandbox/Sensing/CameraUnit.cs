@@ -16,12 +16,16 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     public sealed class CameraUnit
     {
         private readonly Queue<double> _frameTimes = new Queue<double>();
+        private readonly string _id, _name;
         private double _next;
         private double _last;   // the last frame's time; the sensor runs from the start, so its exposure settles from there
 
-        internal CameraUnit(WorldObject o, string refDes, Dictionary<string, string> p)
+        internal CameraUnit(WorldObject o, string refDes, IReadOnlyDictionary<string, string> p) : this(o.Id, o.Name, refDes, p) => Object = o;
+
+        /// <param name="id">Whose it is: an object's id in a world, the part's designator on a vehicle or a bare circuit.</param>
+        internal CameraUnit(string id, string name, string refDes, IReadOnlyDictionary<string, string> p)
         {
-            Object = o;
+            (_id, _name) = (id, name);
             RefDes = refDes;
             string model = p.TryGetValue("model", out var m) ? m : "OV2640";
             Spec = CameraModels.Find(model);
@@ -48,7 +52,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             Pipeline.Aperture = aperture >= 0.7 && aperture <= 64 ? aperture : 0;
         }
 
-        public WorldObject Object { get; }
+        /// <summary>The world object it is; null on a vehicle and on a bare circuit.</summary>
+        public WorldObject? Object { get; }
+
+        public string Id => Object?.Id ?? _id;
+        public string Name => Object?.Name ?? _name;
         public string RefDes { get; }
         public CameraSpec Spec { get; }
 
@@ -135,13 +143,49 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             int bytes = CameraModels.FrameBytes(width, height, Format, JpegQuality, Pipeline.Detail);
             var r = new CameraReading
             {
-                ObjectId = Object.Id, Name = Object.Name, Time = time, Model = Spec.Name, Width = width, Height = height, Format = Format,
+                ObjectId = Id, Name = Name, Time = time, Model = Spec.Name, Width = width, Height = height, Format = Format,
                 HorizontalFovDeg = HorizontalFovDeg, TargetFps = TargetFps, AchievedFps = AchievedFps, ExposureMs = Pipeline.ExposureTime * 1000,
                 Gain = Pipeline.Gain, MeanLevel = Pipeline.MeanLevel, FrameIndex = FrameIndex, Bgra = bgra, FrameBytes = bytes, Powered = Powered
             };
             Latest = r;
             sensors?.Publish(r);
             return r;
+        }
+
+        /// <summary>
+        /// [esp-kamera] The camera an ESP32's sketch reads: the one whose "host" is that board, else the first free one with a
+        /// parallel port, else the first free one (it is that board's from then on); null when there is none.
+        /// </summary>
+        internal static CameraUnit? For(IReadOnlyList<CameraUnit> cameras, string board)
+        {
+            var mine = cameras.FirstOrDefault(c => string.Equals(c.Host, board, StringComparison.OrdinalIgnoreCase));
+            if (mine != null) return mine;
+            var free = cameras.FirstOrDefault(c => c.Host == null && c.Spec.Interface == "DVP") ?? cameras.FirstOrDefault(c => c.Host == null);
+            if (free != null) free.Host = board;
+            return free;
+        }
+
+        /// <summary>
+        /// [d15-9] What a frame taken from <paramref name="eye"/> sees and how far along its optical axis (m), at a coarse grid of
+        /// rays through the pinhole: its lens's depth of field is drawn from it.
+        /// </summary>
+        /// <param name="cast">How far a ray gets (origin, direction, farthest); infinity: it meets nothing.</param>
+        internal DepthGrid Depth(Vec3 eye, Quat turned, int width, int height, Func<Vec3, Vec3, double, double> cast, int gridWidth = 32, int gridHeight = 24)
+        {
+            Vec3 fwd = turned.Rotate(Vec3.UnitX), up = turned.Rotate(Vec3.UnitZ);
+            var right = fwd.Cross(up);
+            double f = CameraModels.FocalPixels(width, HorizontalFovDeg);
+            var metres = new float[gridWidth * gridHeight];
+            for (int j = 0; j < gridHeight; j++)
+                for (int i = 0; i < gridWidth; i++)
+                {
+                    double x = (i + 0.5) / gridWidth * width - width / 2.0, y = height / 2.0 - (j + 0.5) / gridHeight * height;
+                    var dir = (fwd * f + right * x + up * y).Normalized();
+                    double t = cast(eye, dir, 50);
+                    metres[j * gridWidth + i] = double.IsFinite(t) ? (float)(t * dir.Dot(fwd)) : float.PositiveInfinity;
+                }
+
+            return new DepthGrid(gridWidth, gridHeight, metres);
         }
 
         /// <summary>The latest frame in the driver's pixel format (<see cref="Formats.JpegImage"/>).</summary>

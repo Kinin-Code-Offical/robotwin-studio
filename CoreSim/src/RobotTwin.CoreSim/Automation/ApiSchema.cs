@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public static class ApiSchema
     {
-        public const string Version = "1.4.0";
+        public const string Version = "1.5.0";
 
         public const string Id = "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json";
 
@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Automation
                     R("frame", Str()), R("value", Num()), R("triggered", Bool()), O("range", Num()), O("linear_acceleration", Ref("vec3")),
                     O("angular_velocity", Ref("vec3")), O("time", Num()),
                 }),
-                ["reading_module"] = Obj("What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates. valid is false before its first measurement, without a supply and without a fix.", new[]
+                ["reading_module"] = Obj("What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates, a camera's frame as reading_camera has it, with what the board gets of it (format, bytes), its number, the frames a second it makes, its exposure and gain. valid is false before its first measurement, without a supply and without a fix.", new[]
                 {
                     R("frame", Str()), R("valid", Bool()), O("powered", Bool()), O("measured_at", Num()), O("time", Num()),
                     O("scan_rate", Num()), O("angle_min", Num()), O("angle_max", Num()), O("angle_increment", Num()), O("range_min", Num()), O("range_max", Num()),
@@ -161,6 +161,8 @@ namespace RobotTwin.CoreSim.Automation
                     O("satellites", Int()), O("latitude", Num()), O("longitude", Num()), O("altitude", Num()), O("speed", Num()), O("course_deg", Num()), O("hdop", Num()),
                     O("field_gauss", Ref("vec3")), O("heading_deg", Num()),
                     O("linear_acceleration", Ref("vec3")), O("angular_velocity", Ref("vec3")), O("temperature_c", Num()),
+                    O("width", Int()), O("height", Int()), O("encoding", Str()), O("step", Int()), O("fx", Num()), O("fy", Num()), O("cx", Num()), O("cy", Num()), O("data", Str()),
+                    O("format", Str()), O("bytes", Int()), O("frame_number", Int()), O("fps", Num()), O("exposure_ms", Num()), O("gain", Num()),
                 }),
                 ["sensor_reading"] = new JsonObject
                 {

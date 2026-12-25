@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
         private CameraView ViewOf(CameraUnit cam)
         {
             var (eye, forward, up, _) = _sensing.CameraFrame(cam);
-            return new CameraView(cam.Object.Id, eye, forward, up, cam.Width, cam.Height, cam.HorizontalFovDeg, cam.VerticalFovDeg);
+            return new CameraView(cam.Id, eye, forward, up, cam.Width, cam.Height, cam.HorizontalFovDeg, cam.VerticalFovDeg);
         }
 
         public bool PictureDue
@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Automation
         public void Submit(CameraShot shot, byte[] bgra)
         {
             var view = shot.View;
-            if (_sensing.Cameras.FirstOrDefault(c => c.Object.Id == view.Id) is { } cam) _sensing.Submit(cam, bgra, view.Width, view.Height, shot.Time, shot.Motion);
+            if (_sensing.Cameras.FirstOrDefault(c => c.Id == view.Id) is { } cam) _sensing.Submit(cam, bgra, view.Width, view.Height, shot.Time, shot.Motion);
         }
 
         public IReadOnlyList<SoundReading> Sounds =>

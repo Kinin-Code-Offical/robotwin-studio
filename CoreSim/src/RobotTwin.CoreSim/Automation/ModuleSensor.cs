@@ -11,20 +11,22 @@ namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [arac-lidar] What a sensor module measured last, as its own chip has it (its noise, its rate, silent without a supply):
-    /// a world's LiDAR, line, GPS, compass and IMU modules, and the LiDARs of a vehicle or of a bare circuit.
+    /// a world's LiDAR, camera, line, GPS, compass and IMU modules, and the LiDARs and cameras of a vehicle or of a bare circuit.
     /// </summary>
     public sealed class ModuleSensor : ISimSensor
     {
         private readonly Func<SensorReading?> _latest;
         private readonly LidarSpec? _lidar;
+        private readonly CameraUnit? _camera;
         private readonly string? _label;
         private readonly Func<(Vec3 Position, Quat Orientation)?>? _place;
         private readonly Func<double>? _sigma;
         private readonly string _part;
 
         private ModuleSensor(string name, string type, string part, string? on, Func<SensorReading?> latest, LidarSpec? lidar = null, string? label = null,
-            Func<(Vec3 Position, Quat Orientation)?>? place = null, Func<double>? sigma = null)
+            Func<(Vec3 Position, Quat Orientation)?>? place = null, Func<double>? sigma = null, CameraUnit? camera = null)
         {
+            _camera = camera;
             _place = place;
             _sigma = sigma;
             _part = part;
@@ -52,7 +54,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[fuzyon-modul] As far as a LiDAR sees (m).</summary>
         internal double Farthest => _lidar?.MaxRange ?? 0;
 
-        /// <summary>The sensor modules among a world's parts: `object.lidar`, `.line`, `.gps`, `.compass` and `.imu`.</summary>
+        /// <summary>The sensor modules among a world's parts: `object.lidar`, `.camera`, `.line`, `.gps`, `.compass` and `.imu`.</summary>
         internal static IEnumerable<ISimSensor> Of(WorldRunner w)
         {
             foreach (var o in w.World.Objects)
@@ -61,6 +63,7 @@ namespace RobotTwin.CoreSim.Automation
                 string? type = o.PartId switch
                 {
                     SensingParts.LidarId => "lidar",
+                    SensingParts.CameraId => "camera",
                     SensingParts.GpsId => "gps",
                     SensingParts.CompassId => "compass",
                     "mpu6050" => "imu",
@@ -68,16 +71,25 @@ namespace RobotTwin.CoreSim.Automation
                 };
                 if (type == null) continue;
                 string id = o.Id;
+                if (type == "camera")
+                {
+                    if (w.Sensing?.Cameras.FirstOrDefault(c => c.Id == id) is { } cam)
+                        yield return new ModuleSensor(id + ".camera", type, o.PartId!, id, () => w.Pictures.Picture(cam), label: o.Name, camera: cam);
+                    continue;
+                }
+
                 yield return new ModuleSensor(id + "." + type, type, o.PartId!, id, () => w.Sensing?.Sensors[id], type == "lidar" ? w.Sensing?.Lidar(id)?.Scanner.Spec : null, o.Name,
                     () => w.Sensing?.PoseOf(o) is { } foot ? At(foot, type == "lidar" ? w.Sensing.Lidar(id)?.Centre : null) : ((Vec3, Quat)?)null, type == "gps" ? () => (w.Sensing?.Gps(id)?.EffectiveCep ?? 0) / 1.1774 : null);
             }
         }
 
-        /// <summary>The LiDARs a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
+        /// <summary>The LiDARs and cameras a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>
+        /// <param name="pictures">What draws the cameras' pictures.</param>
         /// <param name="foot">Where a module stands on the vehicle; null: a bare circuit has no places.</param>
-        internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, string? on, Func<string, (Vec3 Position, Quat Orientation)>? foot = null)
+        internal static IEnumerable<ISimSensor> Of(CarriedSensors? carried, RunnerCameras pictures, string? on, Func<string, (Vec3 Position, Quat Orientation)>? foot = null)
         {
             if (carried == null) yield break;
+            foreach (var c in carried.Cameras) yield return new ModuleSensor(c.RefDes, "camera", SensingParts.CameraId, on, () => pictures.Picture(c), camera: c);   // [arac-kamera]
             foreach (var l in carried.Lidars)
                 yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec, place: foot == null ? null : () => At(foot(l.RefDes), l.Centre));
         }
@@ -89,6 +101,17 @@ namespace RobotTwin.CoreSim.Automation
         {
             var d = new JsonObject { ["module"] = _part };
             if (_label != null) d["label"] = _label;
+            if (_camera != null)
+            {
+                d["model"] = _camera.Spec.Name;
+                d["width"] = _camera.Width;
+                d["height"] = _camera.Height;
+                d["fov_deg"] = J.N(_camera.HorizontalFovDeg);
+                d["fps"] = J.N(_camera.TargetFps);
+                d["format"] = _camera.Format.ToString().ToLowerInvariant();
+                d["encoding"] = RayCamera.Encoding(CameraOutput.Rgb);
+            }
+
             if (_lidar == null) return d;
             d["model"] = _lidar.Id;
             d["layers"] = _lidar.ChannelElevationsDeg.Length;
@@ -108,6 +131,26 @@ namespace RobotTwin.CoreSim.Automation
             switch (r)
             {
                 case LidarReading l: Scan(o, l.Scan); break;
+                case CameraReading c:
+                    double focal = CameraModels.FocalPixels(c.Width, c.HorizontalFovDeg);
+                    o["width"] = c.Width;
+                    o["height"] = c.Height;
+                    o["encoding"] = RayCamera.Encoding(CameraOutput.Rgb);
+                    o["step"] = c.Width * 3;
+                    o["fx"] = J.N(focal);
+                    o["fy"] = J.N(focal);
+                    o["cx"] = J.N(c.Width / 2.0 - 0.5);
+                    o["cy"] = J.N(c.Height / 2.0 - 0.5);
+                    o["format"] = c.Format.ToString().ToLowerInvariant();   // as the board gets it
+                    o["bytes"] = c.FrameBytes;
+                    o["frame_number"] = c.FrameIndex;
+                    o["fps"] = J.N(c.AchievedFps > 0 ? c.AchievedFps : double.NaN);   // null: one frame is no rate yet
+                    o["exposure_ms"] = J.N(c.ExposureMs);
+                    o["gain"] = J.N(c.Gain);
+                    var rgb = new byte[c.Width * c.Height * 3];
+                    for (int i = 0, k = 0; i < rgb.Length; i += 3, k += 4) (rgb[i], rgb[i + 1], rgb[i + 2]) = (c.Bgra[k + 2], c.Bgra[k + 1], c.Bgra[k]);
+                    o["data"] = Convert.ToBase64String(rgb);
+                    break;
                 case LineSensorReading line:
                     o["channels"] = new JsonArray(line.Channels.Select(c => (JsonNode)new JsonObject
                     {

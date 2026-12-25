@@ -57,18 +57,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>NMEA text a GPS module sends out of its TX pin (object id, text).</summary>
         public event Action<string, string>? GpsSerial;
 
-        /// <summary>
-        /// [esp-kamera] The camera an ESP32's sketch reads: the one whose "host" is that board, else the first free one with a
-        /// parallel port, else the first free one (it is that board's from then on); null when there is none.
-        /// </summary>
-        public CameraUnit? CameraFor(string board)
-        {
-            var mine = _cameras.FirstOrDefault(c => string.Equals(c.Host, board, StringComparison.OrdinalIgnoreCase));
-            if (mine != null) return mine;
-            var free = _cameras.FirstOrDefault(c => c.Host == null && c.Spec.Interface == "DVP") ?? _cameras.FirstOrDefault(c => c.Host == null);
-            if (free != null) free.Host = board;
-            return free;
-        }
+        /// <summary>[esp-kamera] The camera an ESP32's sketch reads (<see cref="CameraUnit.For"/>).</summary>
+        public CameraUnit? CameraFor(string board) => CameraUnit.For(_cameras, board);
 
         public static WorldSensing Build(WorldDocument world, WorldCircuit circuit, WorldPhysics? physics)
         {
@@ -725,14 +715,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>World frame of a camera's lens: position, forward (+X of the lens), up.</summary>
         public (Vec3 Position, Vec3 Forward, Vec3 Up, Quat Orientation) CameraFrame(CameraUnit cam)
         {
-            var (pos, q) = PoseOf(cam.Object);
+            var (pos, q) = PoseOf(cam.Object!);
             return (pos + q.Rotate(cam.Lens), q.Rotate(Vec3.UnitX), q.Rotate(Vec3.UnitZ), q);
         }
 
         /// <summary>How a camera turns now, about its own axes (rad/s).</summary>
         public CameraMotion TurnOf(CameraUnit cam)
         {
-            var turn = PoseOf(cam.Object).Orientation.InverseRotate(MotionOf(cam.Object).AngularVelocity);
+            var turn = PoseOf(cam.Object!).Orientation.InverseRotate(MotionOf(cam.Object!).AngularVelocity);
             return new CameraMotion { Yaw = turn.Z, Pitch = turn.Y, Roll = turn.X };
         }
 
@@ -746,20 +736,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// </summary>
         public DepthGrid CameraDepth(CameraUnit cam, int width, int height, int gridWidth = 32, int gridHeight = 24)
         {
-            var (pos, fwd, up, _) = CameraFrame(cam);
-            var right = fwd.Cross(up);
-            double f = CameraModels.FocalPixels(width, cam.HorizontalFovDeg);
-            var metres = new float[gridWidth * gridHeight];
-            for (int j = 0; j < gridHeight; j++)
-                for (int i = 0; i < gridWidth; i++)
-                {
-                    double x = (i + 0.5) / gridWidth * width - width / 2.0, y = height / 2.0 - (j + 0.5) / gridHeight * height;
-                    var dir = (fwd * f + right * x + up * y).Normalized();
-                    double t = Cast(cam.Object.Id, pos, dir, 50).Distance;
-                    metres[j * gridWidth + i] = double.IsFinite(t) ? (float)(t * dir.Dot(fwd)) : float.PositiveInfinity;
-                }
-
-            return new DepthGrid(gridWidth, gridHeight, metres);
+            var (pos, _, _, q) = CameraFrame(cam);
+            return cam.Depth(pos, q, width, height, (from, dir, far) => Cast(cam.Id, from, dir, far).Distance, gridWidth, gridHeight);
         }
     }
 }

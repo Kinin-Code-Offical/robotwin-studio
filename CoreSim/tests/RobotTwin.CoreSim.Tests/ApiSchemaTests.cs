@@ -124,12 +124,13 @@ namespace RobotTwin.CoreSim.Tests
                     if (type == "gps") Assert.False((bool)read["valid"]!);   // it looks for satellites half a minute
                     else Assert.True((bool)read["valid"]!, name + " " + read.ToJsonString());
                     if (type == "lidar") Valid(schema, "reading_lidar", read, name);
+                    if (type == "camera") Valid(schema, "reading_camera", read, name);
                     seen.Add(type);
-                    if (type != "lidar") _out.WriteLine(world + " " + read.ToJsonString());
+                    if (type != "lidar" && type != "camera") _out.WriteLine(world + " " + read.ToJsonString());
                 }
             }
 
-            Assert.Equal(new[] { "compass", "gps", "imu", "lidar", "line" }, seen);
+            Assert.Equal(new[] { "camera", "compass", "gps", "imu", "lidar", "line" }, seen);
         }
 
         private static List<JsonObject> Example(ApiSession s, string name)

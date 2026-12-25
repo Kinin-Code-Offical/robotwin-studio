@@ -10,8 +10,8 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox.Sensing
 {
     /// <summary>
-    /// [arac-pusula] The compasses, GPS receivers and LiDARs on a vehicle or on a bare circuit: the Earth's field in the axes of
-    /// what carries them, its place and what stands around it, at each module's own rate. In a world <see cref="WorldSensing"/>
+    /// [arac-pusula] The compasses, GPS receivers, LiDARs and cameras on a vehicle or on a bare circuit: the Earth's field in the
+    /// axes of what carries them, its place and what stands around it, at each module's own rate. In a world <see cref="WorldSensing"/>
     /// does this for each part.
     /// </summary>
     public sealed class CarriedSensors
@@ -29,6 +29,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private readonly Gps[] _gps;
         private readonly LidarUnit[] _lidars;
         private readonly LidarReading?[] _scans;
+        private readonly CameraUnit[] _cameras;
+        private readonly double _lux;
         private readonly Vec3 _earth;
 
         /// <param name="circuit">The run's circuit.</param>
@@ -49,6 +51,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _lidars = all.Where(p => p.Def.Id == SensingParts.LidarId)
                 .Select(p => new LidarUnit(p.RefDes, p.RefDes, p.Parameters, Automation.J.StableHash(p.RefDes) ^ (seed * 104729), circuit)).ToArray();
             _scans = new LidarReading?[_lidars.Length];
+            _cameras = all.Where(p => p.Def.Id == SensingParts.CameraId).Select(p => new CameraUnit(p.RefDes, p.RefDes, p.RefDes, p.Parameters)).ToArray();
+            _lux = place.AmbientLux;
             _gps = all.Where(p => p.Def.Id == SensingParts.GpsId).Select(p => new Gps
             {
                 RefDes = p.RefDes,
@@ -59,6 +63,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>The receiver of the GPS module with this designator; null when there is none.</summary>
         public GpsReceiver? Receiver(string refDes) => _gps.FirstOrDefault(g => string.Equals(g.RefDes, refDes, StringComparison.OrdinalIgnoreCase))?.Receiver;
+
+        /// <summary>[arac-kamera] Its cameras.</summary>
+        public IReadOnlyList<CameraUnit> Cameras => _cameras;
+
+        /// <summary>[arac-kamera] Gives a camera its picture, drawn from <paramref name="eye"/>, in the room's light.</summary>
+        /// <param name="turning">How what carries it turns (rad/s, world).</param>
+        /// <param name="cast">How far a ray gets (origin, direction, farthest); null: nothing is around.</param>
+        internal void Take(CameraUnit camera, byte[] bgra, double time, Vec3 eye, Quat turned, Vec3 turning, Func<Vec3, Vec3, double, double>? cast)
+        {
+            var own = turned.InverseRotate(turning);
+            camera.Submit(bgra, camera.Width, camera.Height, time, new CameraMotion { Yaw = own.Z, Pitch = own.Y, Roll = own.X }, _lux, null,
+                cast == null ? null : camera.Depth(eye, turned, camera.Width, camera.Height, cast));
+        }
 
         /// <summary>[arac-lidar] Its LiDARs.</summary>
         public IReadOnlyList<LidarUnit> Lidars => _lidars;
@@ -102,6 +119,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 if (time < _next[i] - 1e-12) continue;
                 _next[i] = time + 1.0 / chip.OutputRate;
                 if (chip.Continuous) chip.Measure();
+            }
+
+            foreach (var c in _cameras)
+            {
+                double volts = _circuit.PinVoltage(sim, c.RefDes, "VCC") - _circuit.PinVoltage(sim, c.RefDes, "GND");
+                c.UpdatePower(double.IsNaN(volts) ? 0 : volts);
             }
 
             foreach (var g in _gps)

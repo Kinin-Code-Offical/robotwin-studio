@@ -14,13 +14,36 @@ namespace RobotTwin.CoreSim.Automation
     /// circuit + firmware + <see cref="MechatronicSystem"/> (wheels, tyres, propellers, flight
     /// controller, arena), stepped like the app's schematic simulation.
     /// </summary>
-    public sealed class VehicleRunner : SimRunner
+    public sealed class VehicleRunner : SimRunner, ICameraCarrier
     {
         public const string VehicleId = "vehicle";
         private readonly StepAcceleration _imuAcceleration = new StepAcceleration();
 
-        /// <summary>[arac-pusula] Its compasses, GPS receivers and LiDARs.</summary>
+        /// <summary>[arac-pusula] Its compasses, GPS receivers, LiDARs and cameras.</summary>
         public Sandbox.Sensing.CarriedSensors? Carried { get; private set; }
+
+        private RunnerCameras? _pictures;
+
+        /// <summary>[arac-kamera] Its cameras' pictures, for the sketches and for who reads them from outside.</summary>
+        internal RunnerCameras Pictures => _pictures ??= new RunnerCameras(this, this);
+
+        IReadOnlyList<Sandbox.Sensing.CameraUnit> ICameraCarrier.Cameras => Carried?.Cameras ?? Array.Empty<Sandbox.Sensing.CameraUnit>();
+
+        Sandbox.Sensing.CameraUnit? ICameraCarrier.CameraFor(string board) => Sandbox.Sensing.CameraUnit.For(((ICameraCarrier)this).Cameras, board);
+
+        public (Vec3 Eye, Quat Turned) LensOf(Sandbox.Sensing.CameraUnit camera)
+        {
+            var (foot, q) = Mechanics!.FootOf(camera.RefDes);
+            return (foot + q.Rotate(camera.Lens), q);
+        }
+
+        void ICameraCarrier.Take(Sandbox.Sensing.CameraUnit camera, byte[] bgra, double time)
+        {
+            var (eye, q) = LensOf(camera);
+            Carried!.Take(camera, bgra, time, eye, q, Mechanics!.Body.AngularVelocity, (from, dir, far) => Mechanics.CastLight(from, dir, far).Distance);
+        }
+
+        string? ICameraCarrier.CarrierOf(Sandbox.Sensing.CameraUnit camera) => VehicleId;
 
 
         public VehicleRunner(Schematic schematic, ProjectPackage? package = null, RunnerOptions? options = null)
@@ -80,6 +103,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             _imuAcceleration.Reset();
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices.Values, Seed);
+            Pictures.Attach();   // [arac-kamera]
             foreach (var l in Carried.Lidars)
             {
                 // [arac-lidar] a level beam over the walls comes back from nothing
@@ -123,6 +147,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Simulator == null || Carried == null) return;
             Carried.Advance(Simulator, Mechanics.Body.Position, Mechanics.Body.Orientation, Mechanics.Body.Velocity, AmbientC);
             Carried.Scan(Simulator, dt, l => Mechanics.FootOf(l.RefDes), Mechanics.CastLight);   // [arac-lidar]
+            Pictures.Draw();   // [arac-kamera]
         }
 
         /// <summary>Feeds the vehicle's motion into MPU-6050 modules mounted on it (as the app does).</summary>

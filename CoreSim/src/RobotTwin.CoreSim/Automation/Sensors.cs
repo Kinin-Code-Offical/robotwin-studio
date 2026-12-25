@@ -364,15 +364,15 @@ namespace RobotTwin.CoreSim.Automation
             else if (_runner is VehicleRunner v && v.Mechanics != null)
             {
                 foreach (var link in v.Mechanics.Sensors)
-                    if (link.Mount.Kind != SensorKind.Lidar) yield return new VehicleMountSensor(v, link);
-                foreach (var s in ModuleSensor.Of(v.Carried, VehicleRunner.VehicleId, v.Mechanics.FootOf)) yield return s;   // [arac-lidar]
+                    if (link.Mount.Kind != SensorKind.Lidar && link.Mount.Kind != SensorKind.Camera) yield return new VehicleMountSensor(v, link);
+                foreach (var s in ModuleSensor.Of(v.Carried, v.Pictures, VehicleRunner.VehicleId, v.Mechanics.FootOf)) yield return s;   // [arac-lidar]
                 yield return new ImuSensor(v, new SensorSpec { Name = "imu", Type = "imu", Object = VehicleRunner.VehicleId });
                 yield return new GpsSensor(v, new SensorSpec { Name = "gps", Type = "gps", Object = VehicleRunner.VehicleId });
                 yield return new OdometrySensor(v, new SensorSpec { Name = "odom", Type = "odometry", Object = VehicleRunner.VehicleId });
             }
             else if (_runner is CircuitRunner c)
             {
-                foreach (var s in ModuleSensor.Of(c.Carried, null)) yield return s;   // [arac-lidar]
+                foreach (var s in ModuleSensor.Of(c.Carried, c.Pictures, null)) yield return s;   // [arac-lidar]
             }
         }
     }

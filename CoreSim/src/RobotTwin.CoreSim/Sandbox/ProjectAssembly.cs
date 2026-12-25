@@ -514,7 +514,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         fixedTo.Add(leg);
                     }
                 }
-                else if (s.Kind == SensorKind.Lidar)
+                else if (s.Kind is SensorKind.Lidar or SensorKind.Camera)
                 {
                     // [arac-lidar] as high as its mount says, on a post
                     double up = Math.Max(0, s.Z);

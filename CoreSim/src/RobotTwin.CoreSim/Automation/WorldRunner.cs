@@ -199,7 +199,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             StartRadio();
-            AttachCameras();   // [esp-kamera] in front of the radio's link: esp_camera.h's requests go to the world's cameras
+            Pictures.Attach();   // [esp-kamera] in front of the radio's link: esp_camera.h's requests go to the world's cameras
             StartSupply();
             StartNetwork();
             Options.Stage?.Invoke("sensörler");
@@ -648,7 +648,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 if (Physics is { } bodies && (bodies.BodiesRunning || bodies.StepOwed)) SenseWhenWhole(Simulator.Time, dt);   // [algi-serit]
                 else Sense(Simulator.Time, dt);
-                DrawCameras();   // [esp-kamera]
+                Pictures.Draw();   // [esp-kamera]
             }
         }
 

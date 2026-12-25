@@ -3,7 +3,7 @@
   "$id": "https://kinin-code-offical.github.io/robotwin-studio/schema/robotwin-api.schema.json",
   "title": "RobotWin Studio API: observations, actions and events",
   "description": "What an agent reads and sends every step. A client ignores fields it does not know: a field added raises the minor version, one taken away or renamed the major.",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "$defs": {
     "vec3": {
       "type": "array",
@@ -760,7 +760,7 @@
       ]
     },
     "reading_module": {
-      "description": "What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates. valid is false before its first measurement, without a supply and without a fix.",
+      "description": "What a sensor module's own chip measured last (sensor.list's module), its noise in it: a LiDAR's whole turn as reading_lidar has it, a line module's channels, a GPS's fix, a compass's field, an IMU's acceleration and rates, a camera's frame as reading_camera has it, with what the board gets of it (format, bytes), its number, the frames a second it makes, its exposure and gain. valid is false before its first measurement, without a supply and without a fix.",
       "type": "object",
       "properties": {
         "frame": {
@@ -938,6 +938,72 @@
           "$ref": "#/$defs/vec3"
         },
         "temperature_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "step": {
+          "type": "integer"
+        },
+        "fx": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cx": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "cy": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "data": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "frame_number": {
+          "type": "integer"
+        },
+        "fps": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exposure_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gain": {
           "type": [
             "number",
             "null"
