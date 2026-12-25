@@ -36,8 +36,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The rope's friction on it (μ); infinite: the rope never slips on it, 0: it slides freely.</summary>
         public double Friction { get; set; }
 
-        /// <summary>The angle the rope lay on it at the last substep (rad).</summary>
+        /// <summary>[ip-sarim] The whole turns it is laid round it with, besides the arc from where it comes to where it goes.</summary>
+        public int Turns { get; set; }
+
+        /// <summary>The angle the rope lay on it at the last substep (rad), more than a turn where it winds on; 0 where it has come off it.</summary>
         public double Angle { get; internal set; }
+
+        /// <summary>[ip-sarim] Whether it has been laid, its angle going on from there; whether the rope has come off it, and whether it lies on it the other way round.</summary>
+        internal bool Laid, Off, Back;
 
         /// <summary>The pull on the side towards end A and on the side towards end B, averaged over the last step (N).</summary>
         public double TensionA { get; internal set; }
@@ -49,28 +55,26 @@ namespace RobotTwin.CoreSim.Mechanics
     }
 
     /// <summary>
-    /// [dr-ip-makara] A tether wrapped round parts (<see cref="SceneTether.Wraps"/>) as the rigid solver sees it. Its way lies
-    /// in the plane of its first wrap: straight from end A to the first wrap's tangent point, round each wrap on its arc,
-    /// straight between wraps (their common tangent), to end B; the tangent points are worked out each substep where the
-    /// parts are, so the arcs move with them. Two kinds of rows: one for its length (one-sided, the tether's spring past its
-    /// length), whose impulse is the pull all along it and acts on the ends and on each wrapped part's centre (a pulley
-    /// carries its load), and one at each wrap for no slip, the rope's flow onto it against its rim's speed there, whose
-    /// impulse is the difference of the pulls on its two sides, turning the wrapped part, held to the capstan's limit. Rows of
-    /// several bodies, solved one after the other each pass, as a coupling's are; a scene with a wrapped tether is solved as
-    /// one island.
+    /// [dr-ip-makara] A tether wrapped round parts (<see cref="SceneTether.Wraps"/>) as the rigid solver sees it. Its way goes
+    /// straight from end A to the first wrap, round each wrap on its arc, straight between wraps, to end B, each wrap's circle
+    /// in its own plane (Mechanics/RopeRun.cs); it is laid anew each substep where the parts are, so the arcs move with them.
+    /// Two kinds of rows: one for its length (one-sided, the tether's spring past its length), whose impulse is the pull all
+    /// along it and acts on the ends and on each wrapped part (a pulley carries its load), and one at each wrap for no slip,
+    /// the rope's flow onto it against its rim's speed there, whose impulse is the difference of the pulls on its two sides,
+    /// turning the wrapped part, held to the capstan's limit. Rows of several bodies, solved one after the other each pass, as
+    /// a coupling's are, with the island its parts are in, and in a blow with the joints and the contacts.
     /// </summary>
     public sealed partial class PhysicsScene
     {
-        private const int MaxRopeBodies = 8;
-
         private sealed class RopeRow
         {
             public SceneTether Tether = null!;
             public int First;   // the tether's length row in _ropeRows
-            public int Wrap;    // 0: the length row; j ≥ 1: no slip on wrap j
-            public int Count;
-            public readonly int[] B = new int[MaxRopeBodies];
-            public readonly Vec3[] L = new Vec3[MaxRopeBodies], A = new Vec3[MaxRopeBodies];
+            public int Wrap;    // 0: the length row; j ≥ 1: no slip on the tether's wrap j
+            public int Count, Island;
+            public int[] B = new int[4];
+            public Vec3[] L = new Vec3[4], A = new Vec3[4];
+            public Vec3 GroundL, GroundA;   // the world's own part in it (about the origin)
             public double Mass, Err, Gamma, BiasCoef, MaxImp, Capstan, Acc;
         }
 
@@ -81,14 +85,21 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (_ropeCount == _ropePool.Count) _ropePool.Add(new RopeRow());
             var r = _ropePool[_ropeCount++];
-            r.Count = 0;
+            r.Count = r.Island = 0;
             r.Acc = 0;
+            r.GroundL = r.GroundA = Vec3.Zero;
             return r;
         }
 
         private static void AddTerm(RopeRow r, int body, Vec3 l, Vec3 a)
         {
-            if (body < 0) return;   // the world: nothing to move
+            if (body < 0)
+            {
+                r.GroundL += l;
+                r.GroundA += a;
+                return;
+            }
+
             for (int i = 0; i < r.Count; i++)
                 if (r.B[i] == body)
                 {
@@ -97,191 +108,220 @@ namespace RobotTwin.CoreSim.Mechanics
                     return;
                 }
 
-            if (r.Count == MaxRopeBodies) return;
+            if (r.Count == r.B.Length)
+            {
+                Array.Resize(ref r.B, 2 * r.Count);
+                Array.Resize(ref r.L, 2 * r.Count);
+                Array.Resize(ref r.A, 2 * r.Count);
+            }
+
             r.B[r.Count] = body;
             r.L[r.Count] = l;
             r.A[r.Count] = a;
             r.Count++;
         }
 
-        /// <summary>The 2-D way round the wraps: each segment's direction (in the plane) and its two tangent points.</summary>
-        private static (double X, double Y) Plane(Vec3 p, Vec3 origin, Vec3 e1, Vec3 e2) => ((p - origin).Dot(e1), (p - origin).Dot(e2));
+        /// <summary>
+        /// [dr-ip-makara] The way of tether <paramref name="t"/> where its ends and parts are now: its straight runs, the arcs
+        /// between them, its length, and its points for drawing it and for the API (the ends, and each arc in eight or more); false
+        /// when it cannot be laid (an end inside a wrap, or two wraps overlapping). [ip-sarim] An arc goes on from what it was,
+        /// turn after turn; a part it comes off is passed by until the straight run beside it bears on it again.
+        /// </summary>
+        private static bool LayRope(SceneTether t)
+        {
+            int n = t.Wraps.Count;
+            for (int round = 0; ; round++)
+            {
+                t.On.Clear();
+                for (int i = 0; i < n; i++)
+                    if (!t.Wraps[i].Off) t.On.Add(i);
+                if (!LayRuns(t, out int off)) return false;
+                if (round > 2 * n) break;   // (on and off by turns: a hair's breadth)
+                if (off >= 0)
+                {
+                    (t.Wraps[off].Off, t.Wraps[off].Angle) = (true, 0);
+                    continue;
+                }
+
+                int on = -1;
+                for (int s = 0; s <= t.On.Count && on < 0; s++)
+                    for (int i = s == 0 ? 0 : t.On[s - 1] + 1; i < (s == t.On.Count ? n : t.On[s]) && on < 0; i++)
+                        if (t.Runs[s].BearsOn(new RopeCircle(t.Wraps[i])) is var way1 && way1 != 0)
+                        {
+                            on = i;
+                            t.Wraps[i].Back ^= way1 < 0;
+                        }
+
+                if (on < 0) break;
+                t.Wraps[on].Off = false;
+            }
+
+            // its points
+            var way = t.WayPoints;
+            way.Clear();
+            way.Add(t.Runs[0].From);
+            for (int s = 0; s < t.On.Count; s++)
+            {
+                var w = t.Wraps[t.On[s]];
+                var round = new RopeCircle(w);
+                Vec3 first = t.Runs[s].OutTo, across = round.N.Cross(first) * round.Side;
+                int pieces = PiecesOf(w);   // (of many turns, the first and what is over)
+                double arc = w.Angle - 2 * Math.PI * Math.Max(0, Math.Floor(w.Angle / (2 * Math.PI)) - 1);
+                for (int q = 0; q <= pieces; q++) way.Add(round.C + (first * Math.Cos(arc * q / pieces) + across * Math.Sin(arc * q / pieces)) * round.R);
+            }
+
+            way.Add(t.Runs[t.On.Count].To);
+            return true;
+        }
+
+        /// <summary>The pieces the arc on a wrap is drawn in.</summary>
+        internal static int PiecesOf(TetherWrap w) => w.Angle < 2 * Math.PI ? 8 : 16;
 
         /// <summary>
-        /// [dr-ip-makara] The rows of tether <paramref name="t"/> (number <paramref name="k"/>) wrapped round parts; false when it
-        /// cannot be laid (a wrap's part gone, ends inside a wrap), and the caller leaves it slack.
+        /// [ip-sarim] Where an end of the rope is: tied to a drum it winds on, within its circle, at the rim there, the way out to it a length of its own.
+        /// </summary>
+        private static Vec3 EndOf(SceneBody? body, Vec3 at, TetherWrap w, ref double path, out bool tied)
+        {
+            tied = false;
+            if (body == null || !ReferenceEquals(body, w.Body)) return at;
+            var on = new RopeCircle(w);
+            var way = at - on.C;
+            way -= on.N * way.Dot(on.N);
+            double out1 = way.Length;
+            if (!(out1 <= on.R * 1.001 + 1e-6) || out1 < 1e-9) return at;
+            tied = true;
+            path += Math.Max(0, on.R - out1);
+            return at + way * (on.R / out1 - 1);
+        }
+
+        /// <summary>[ip-sarim] The runs round the wraps the rope lies on, and its length; <paramref name="off"/>: the wrap it has come off the most, −1 none.</summary>
+        private static bool LayRuns(SceneTether t, out int off)
+        {
+            int n = t.On.Count;
+            if (t.Runs.Length != n + 1) t.Runs = new RopeRun[n + 1];
+            off = -1;
+            double path = 0, least = 0;
+            Vec3 a = EndOf(t.A, t.WorldA, t.Wraps[0], ref path, out bool tiedA), b = EndOf(t.B, t.WorldB, t.Wraps[t.Wraps.Count - 1], ref path, out bool tiedB);
+            var from = RopeCircle.At(a);
+            for (int s = 0; s <= n; s++)
+            {
+                var to = s < n ? new RopeCircle(t.Wraps[t.On[s]]) : RopeCircle.At(b);
+                if (tiedA && s == 0 && n > 0 && t.On[0] == 0) t.Runs[s] = RopeRun.None(a, to);
+                else if (tiedB && s == n && n > 0 && t.On[n - 1] == t.Wraps.Count - 1) t.Runs[s] = RopeRun.None(b, from);
+                else if (!RopeRun.Lay(from, to, out t.Runs[s])) return false;
+                path += (t.Runs[s].To - t.Runs[s].From).Length;
+                if (s > 0)
+                {
+                    // the arc from where the run before meets the wrap round to where this one leaves it, the rope's own way round
+                    var w = t.Wraps[t.On[s - 1]];
+                    Vec3 first = t.Runs[s - 1].OutTo, last = t.Runs[s].OutFrom;
+                    double arc = Math.Atan2(from.Side * from.N.Dot(first.Cross(last)), first.Dot(last));
+                    if (from.R == 0) arc = Math.Abs(arc);   // (an eye, which holds it whichever way it bends)
+                    else if (w.Laid) arc += 2 * Math.PI * Math.Round((w.Angle - arc) / (2 * Math.PI));
+                    else arc += 2 * Math.PI * (Math.Max(0, w.Turns) + (arc < -1e-9 ? 1 : 0));   // (running straight past, it lies on nothing)
+                    (w.Laid, w.Angle) = (true, arc);
+                    path += from.R * arc;
+                    if (arc < least) (off, least) = (t.On[s - 1], arc);
+                }
+
+                from = to;
+            }
+
+            t.Path = path;
+            return true;
+        }
+
+        /// <summary>
+        /// [dr-ip-makara] The rows of tether <paramref name="t"/> wrapped round parts, its ends on bodies <paramref name="a"/> and
+        /// <paramref name="b"/>; false when it pulls nothing (slack, cannot be laid, a wrap's part gone, nothing on it can move).
         /// </summary>
         private bool PrepareRope(SceneTether t, int a, int b, double h)
         {
-            int n = t.Wraps.Count;
-            if (n + 2 > MaxRopeBodies) return false;
-            var pA = t.WorldA;
-            var pB = t.WorldB;
-            var centre = new Vec3[n];
-            var slot = new int[n];
-            for (int i = 0; i < n; i++)
-            {
-                var w = t.Wraps[i];
-                centre[i] = w.Body != null ? w.Body.ToWorld(w.LocalCentre) : w.LocalCentre;
-            }
-
-            var first = t.Wraps[0];
-            var normal = (first.Body != null ? first.Body.Orientation.Rotate(first.LocalAxis) : first.LocalAxis).Normalized();
-            if (normal.LengthSquared < 0.5) return false;
-            var e1 = (Math.Abs(normal.X) < 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).Cross(normal).Normalized();
-            var e2 = normal.Cross(e1);   // e1 × e2 = the axis: counter-clockwise about it is the positive turn
-            var origin = centre[0];
-
-            // the circles in order: end A (a point), the wraps, end B
-            int m = n + 2;
-            var cx = new double[m];
-            var cy = new double[m];
-            var rho = new double[m];
-            (cx[0], cy[0]) = Plane(pA, origin, e1, e2);
-            (cx[m - 1], cy[m - 1]) = Plane(pB, origin, e1, e2);
-            for (int i = 0; i < n; i++)
-            {
-                (cx[i + 1], cy[i + 1]) = Plane(centre[i], origin, e1, e2);
-                rho[i + 1] = t.Wraps[i].Side * Math.Max(0, t.Wraps[i].Radius);
-            }
-
-            // each segment: its direction, where it leaves circle s and where it meets circle s + 1 (common tangent)
-            var dir = new Vec3[m - 1];
-            var leave = new (double X, double Y)[m - 1];
-            var meet = new (double X, double Y)[m - 1];
-            double path = 0;
-            for (int s = 0; s < m - 1; s++)
-            {
-                double dx = cx[s + 1] - cx[s], dy = cy[s + 1] - cy[s], d = Math.Sqrt(dx * dx + dy * dy), delta = rho[s + 1] - rho[s];
-                if (!(d > Math.Abs(delta) + 1e-9)) return false;   // inside a wrap, or two wraps overlapping
-                double th = Math.Atan2(dy, dx) - Math.Asin(delta / d);
-                double ux = Math.Cos(th), uy = Math.Sin(th), px = -uy, py = ux;
-                leave[s] = (cx[s] - rho[s] * px, cy[s] - rho[s] * py);
-                meet[s] = (cx[s + 1] - rho[s + 1] * px, cy[s + 1] - rho[s + 1] * py);
-                dir[s] = e1 * ux + e2 * uy;
-                path += dx * ux + dy * uy;
-            }
-
-            // the arcs: from where the rope meets a wrap round to where it leaves, its own way round; the way's points kept
-            // for drawing it and for the API (the straight runs and each arc in eight)
-            var way = t.WayPoints;
-            way.Clear();
-            way.Add(pA);
-            for (int i = 0; i < n; i++)
-            {
-                var w = t.Wraps[i];
-                double ain = Math.Atan2(meet[i].Y - cy[i + 1], meet[i].X - cx[i + 1]);
-                double aout = Math.Atan2(leave[i + 1].Y - cy[i + 1], leave[i + 1].X - cx[i + 1]);
-                double arc = w.Side * (aout - ain);
-                arc -= 2 * Math.PI * Math.Floor(arc / (2 * Math.PI));
-                w.Angle = arc;
-                path += Math.Abs(rho[i + 1]) * arc;
-                var lift = normal * (centre[i] - origin).Dot(normal);
-                double rr = Math.Abs(rho[i + 1]);
-                for (int q = 0; q <= 8; q++)
-                {
-                    double ang = ain + w.Side * arc * q / 8;
-                    way.Add(origin + lift + e1 * (cx[i + 1] + rr * Math.Cos(ang)) + e2 * (cy[i + 1] + rr * Math.Sin(ang)));
-                }
-            }
-
-            way.Add(pB);
-
-            t.Path = path;
-            for (int i = 0; i < n; i++)
-            {
-                slot[i] = TetherSlot(t.Wraps[i].Body);
-                if (slot[i] == -2) return false;   // a part it wraps is no longer in the scene
-            }
+            if (!LayRope(t)) return false;
+            foreach (var w in t.Wraps)
+                if (TetherSlot(w.Body) == -2) return false;   // a part it wraps is no longer in the scene
+            int n = t.On.Count;
+            var slot = Scratch(ref _ropeSlots, n + 2);
+            (slot[0], slot[n + 1]) = (a, b);
+            for (int i = 0; i < n; i++) slot[i + 1] = TetherSlot(t.Wraps[t.On[i]].Body);
 
             // nothing on it can move (all fixed, or all asleep): its rows wait
-            bool Still(int sl) => sl < 0 || Bodies[sl].IsStatic || (sl < _asleep.Length && _asleep[sl]);
-            bool moves = !Still(a) || !Still(b);
-            for (int i = 0; i < n && !moves; i++) moves = !Still(slot[i]);
+            bool moves = false;
+            for (int i = 0; i < n + 2 && !moves; i++) moves = slot[i] >= 0 && !Bodies[slot[i]].IsStatic && !(slot[i] < _asleep.Length && _asleep[slot[i]]);
             if (!moves) return false;
-            double over = path - t.Length;
+            double over = t.Path - t.Length;
             double ks = Math.Max(0, t.Stiffness), kd = Math.Max(0, t.Damping), den = kd + h * ks;
             if (!(over > 0) || den <= 0) return false;
 
-            // the ends on their solver bodies, with arms from their centres (a welded group's representative)
-            int sa = a, sb = b;
-            Vec3 rA = Vec3.Zero, rB = Vec3.Zero;
-            if (a >= 0)
+            // how fast run s and the arcs at its ends grow, on the solver bodies (a welded group's representative) with arms from their centres
+            void Grows(RopeRow row, int s, double sign)
             {
-                sa = InWeldGroup(a) ? SolverIndex(a) : a;
-                rA = pA - (InWeldGroup(a) ? _state[sa].X : Bodies[a].Position);
+                ref var run = ref t.Runs[s];
+                One(slot[s], run.From, -run.Along * sign, run.TurnFrom * sign);
+                One(slot[s + 1], run.To, run.Along * sign, run.TurnTo * sign);
+                void One(int body, Vec3 at, Vec3 along, Vec3 turn)
+                {
+                    int on = body >= 0 && InWeldGroup(body) ? SolverIndex(body) : body;
+                    var centre = body < 0 ? Vec3.Zero : on != body || InWeldGroup(body) ? _state[on].X : Bodies[body].Position;
+                    AddTerm(row, on, along, (at - centre).Cross(along) + turn);
+                }
             }
 
-            if (b >= 0)
+            double Weighs(RopeRow row)
             {
-                sb = InWeldGroup(b) ? SolverIndex(b) : b;
-                rB = pB - (InWeldGroup(b) ? _state[sb].X : Bodies[b].Position);
+                double k = 0;
+                for (int q = 0; q < row.Count; q++) k += Term(row.B[q], row.L[q], row.A[q]);
+                return k;
             }
 
-            var ws = new int[n];
-            for (int i = 0; i < n; i++) ws[i] = slot[i] >= 0 && InWeldGroup(slot[i]) ? SolverIndex(slot[i]) : slot[i];
-
-            // its length: d|segment|/dt summed; a wrap's centre moving along the bisector of its two sides lengthens it
             var len = NextRopeRow();
             int firstRow = _ropeCount - 1;
             len.Tether = t;
             len.First = firstRow;
             len.Wrap = 0;
-            if (a >= 0) AddTerm(len, sa, -dir[0], rA.Cross(-dir[0]));
-            if (b >= 0) AddTerm(len, sb, dir[m - 2], rB.Cross(dir[m - 2]));
-            for (int i = 0; i < n; i++) AddTerm(len, ws[i], dir[i] - dir[i + 1], Vec3.Zero);
-            double k = 0;
-            for (int q = 0; q < len.Count; q++) k += Term(len.B[q], len.L[q], len.A[q]);
-            if (!(k > 1e-15))
+            for (int s = 0; s <= n; s++) Grows(len, s, 1);
+            double all = Weighs(len);
+            if (!(all > 1e-15))
             {
                 _ropeCount = firstRow;
                 return false;
             }
 
-            len.Mass = 1 / k;
+            len.Mass = 1 / all;
             len.Err = over;
             len.Gamma = 1 / (h * den);
             len.BiasCoef = ks / den;
             len.MaxImp = double.IsPositiveInfinity(t.MaxForce) ? double.PositiveInfinity : Math.Max(0, t.MaxForce) * h;
 
-            // no slip at each wrap: the rope's flow onto it (end A's speed towards it, less each earlier segment's
-            // lengthening) against its rim's speed where the rope meets it, along the rope
+            // no slip at each wrap: as much rope as leaves the runs and arcs before it goes on to its rim
             for (int j = 1; j <= n; j++)
             {
-                var w = t.Wraps[j - 1];
-                if (ws[j - 1] < 0 && w.Friction <= 0) continue;   // a fixed, frictionless guide: nothing to hold
+                var w = t.Wraps[t.On[j - 1]];
+                if (slot[j] < 0 && w.Friction <= 0) continue;   // a fixed, frictionless guide: nothing to hold
                 var row = NextRopeRow();
                 row.Tether = t;
                 row.First = firstRow;
-                row.Wrap = j;
-                if (a >= 0) AddTerm(row, sa, dir[0], rA.Cross(dir[0]));
-                for (int q = 1; q < j; q++) AddTerm(row, ws[q - 1], dir[q] - dir[q - 1], Vec3.Zero);
-                var at = origin + e1 * meet[j - 1].X + e2 * meet[j - 1].Y + normal * (centre[j - 1] - origin).Dot(normal);
-                AddTerm(row, ws[j - 1], -dir[j - 1], -((at - centre[j - 1]).Cross(dir[j - 1])));
-                double kk = 0;
-                for (int q = 0; q < row.Count; q++) kk += Term(row.B[q], row.L[q], row.A[q]);
-                if (!(kk > 1e-15))
+                row.Wrap = t.On[j - 1] + 1;
+                for (int s = 0; s < j; s++) Grows(row, s, -1);
+                double k = Weighs(row);
+                if (!(k > 1e-15))
                 {
                     _ropeCount--;
                     continue;
                 }
 
-                row.Mass = 1 / kk;
+                row.Mass = 1 / k;
                 double mt = w.Friction * w.Angle;
                 row.Capstan = double.IsNaN(mt) ? 1 : Math.Exp(Math.Min(50, Math.Max(0, mt)));   // e^(μθ)
             }
 
-            // warm start: the impulses it ended its last substep with, where the rows are the same
-            int rows = _ropeCount - firstRow;
-            if (t.RopeImpulse.Length == rows)
-                for (int q = 0; q < rows; q++)
-                {
-                    var r = _ropePool[firstRow + q];
-                    r.Acc = t.RopeImpulse[q];
-                }
-
+            // warm start: the impulses it ended its last substep with
+            if (t.RopeImpulse.Length == t.Wraps.Count + 1)
+                for (int q = firstRow; q < _ropeCount; q++) _ropePool[q].Acc = t.RopeImpulse[_ropePool[q].Wrap];
             return true;
         }
+
+        private int[] _ropeSlots = Array.Empty<int>();
 
         /// <summary>
         /// [dr-ip-makara] The length of a wrapped tether's way where its ends and parts are now (m): what a rope laid just taut
@@ -290,25 +330,62 @@ namespace RobotTwin.CoreSim.Mechanics
         public double MeasureWrapped(SceneTether t)
         {
             if (t.Wraps.Count == 0) return (t.WorldB - t.WorldA).Length;
-            double keep = t.Length, path = t.Path;
-            t.Length = double.MaxValue;   // slack: its geometry, no rows
-            int rows = _ropeCount;
-            PrepareRope(t, TetherSlot(t.A), TetherSlot(t.B), 1e-3);
-            _ropeCount = rows;
-            double measured = t.Path;
-            t.Length = keep;
-            t.Path = path;
-            return measured;
+            double path = t.Path;
+            bool laid = LayRope(t);
+            (path, t.Path) = (t.Path, path);
+            return laid ? path : 0;
         }
 
-        /// <summary>[dr-ip-makara] The wrapped tethers' warm start: last substep's impulses applied again.</summary>
-        private void WarmRopes()
+        /// <summary>[ip-darbe] The wrapped tethers' parts joined into one island each, and their rows numbered with it.</summary>
+        private void JoinRopes()
         {
             for (int i = 0; i < _ropeCount; i++)
             {
                 var r = _ropePool[i];
-                if (r.Acc == 0) continue;
-                for (int q = 0; q < r.Count; q++) Push(r.B[q], r.L[q], r.A[q], r.Acc);
+                int one = AnyMoving(_ropePool[r.First]);
+                for (int q = 0; q < r.Count; q++) JoinIslands(one, r.B[q]);
+            }
+        }
+
+        private void NumberRopes()
+        {
+            for (int i = 0; i < _ropeCount; i++)
+            {
+                var r = _ropePool[i];
+                r.Island = r.First < i ? _ropePool[r.First].Island : Math.Max(0, IslandOf(AnyMoving(r), -1));
+            }
+        }
+
+        private int AnyMoving(RopeRow r)
+        {
+            for (int q = 0; q < r.Count; q++)
+                if (Moves(r.B[q])) return r.B[q];
+            return -1;
+        }
+
+        /// <summary>[ip-darbe] Whether a wrapped tether pulls in island <paramref name="k"/> (all: −1).</summary>
+        private bool Roped(int k)
+        {
+            for (int i = 0; i < _ropeCount; i++)
+                if (k < 0 || _ropePool[i].Island == k) return true;
+            return false;
+        }
+
+        private void PushRope(RopeRow r, double impulse)
+        {
+            for (int q = 0; q < r.Count; q++) Push(r.B[q], r.L[q], r.A[q], impulse, r.Island);
+            if (r.GroundL.LengthSquared + r.GroundA.LengthSquared == 0) return;
+            _groundLinear[r.Island + 1] -= r.GroundL * impulse;   // [defter-ada]
+            _groundAngular[r.Island + 1] -= r.GroundA * impulse;
+        }
+
+        /// <summary>[dr-ip-makara] The warm start of island <paramref name="k"/>'s wrapped tethers: last substep's impulses applied again.</summary>
+        private void WarmRopes(int k)
+        {
+            for (int i = 0; i < _ropeCount; i++)
+            {
+                var r = _ropePool[i];
+                if (r.Acc != 0 && (k < 0 || r.Island == k)) PushRope(r, r.Acc);
             }
         }
 
@@ -321,12 +398,13 @@ namespace RobotTwin.CoreSim.Mechanics
             return pull;
         }
 
-        /// <summary>[dr-ip-makara] One pass over the wrapped tethers' rows.</summary>
-        private void SolveRopes()
+        /// <summary>[dr-ip-makara] One pass over the rows of island <paramref name="k"/>'s wrapped tethers (all: −1).</summary>
+        private void SolveRopes(int k)
         {
             for (int i = 0; i < _ropeCount; i++)
             {
                 var r = _ropePool[i];
+                if (k >= 0 && r.Island != k) continue;
                 double cdot = 0;
                 for (int q = 0; q < r.Count; q++) cdot += Velocity(r.B[q], r.L[q], r.A[q]);
                 double acc = r.Acc, next;
@@ -347,32 +425,39 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double lambda = next - acc;
                 r.Acc = next;
-                if (lambda != 0)
-                    for (int q = 0; q < r.Count; q++) Push(r.B[q], r.L[q], r.A[q], lambda);
+                if (lambda != 0) PushRope(r, lambda);
             }
         }
 
-        /// <summary>[dr-ip-makara] The rows' impulses back to their tethers (warm start, pull, the wraps' two sides).</summary>
-        private void KeepRopes()
+        /// <summary>[dr-ip-makara] The impulses of island <paramref name="k"/>'s rows (all: −1) back to their tethers: the warm start.</summary>
+        private void KeepRopes(int k)
         {
-            for (int i = 0; i < _ropeCount;)
+            for (int i = 0; i < _ropeCount; i++)
             {
-                var len = _ropePool[i];
-                var t = len.Tether;
-                int rows = 0;
-                while (i + rows < _ropeCount && _ropePool[i + rows].First == len.First) rows++;
-                if (t.RopeImpulse.Length != rows) t.RopeImpulse = new double[rows];
-                for (int q = 0; q < rows; q++) t.RopeImpulse[q] = _ropePool[i + q].Acc;
-                t.StepImpulse -= len.Acc;
-                for (int q = 1; q < rows; q++)
+                var r = _ropePool[i];
+                if (k >= 0 && r.Island != k) continue;
+                var t = r.Tether;
+                if (t.RopeImpulse.Length != t.Wraps.Count + 1) t.RopeImpulse = new double[t.Wraps.Count + 1];
+                if (r.Wrap == 0) Array.Clear(t.RopeImpulse, 0, t.RopeImpulse.Length);
+                t.RopeImpulse[r.Wrap] = r.Acc;
+            }
+        }
+
+        /// <summary>[dr-ip-makara] What the substep gave, a blow and its bounce with it, to the tethers' books: the pull, and the wraps' two sides.</summary>
+        private void BookRopes()
+        {
+            for (int i = 0; i < _ropeCount; i++)
+            {
+                var r = _ropePool[i];
+                if (r.Wrap == 0)
                 {
-                    var r = _ropePool[i + q];
-                    var w = t.Wraps[r.Wrap - 1];
-                    w.GivenB += RopePull(r, r.Wrap);
-                    w.GivenA += RopePull(r, r.Wrap - 1);
+                    r.Tether.StepImpulse -= r.Acc;
+                    continue;
                 }
 
-                i += rows;
+                var w = r.Tether.Wraps[r.Wrap - 1];
+                w.GivenB += RopePull(r, r.Wrap);
+                w.GivenA += RopePull(r, r.Wrap - 1);
             }
         }
     }

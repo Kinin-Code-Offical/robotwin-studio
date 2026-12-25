@@ -70,11 +70,17 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public List<TetherWrap> Wraps { get; } = new List<TetherWrap>();
 
-        /// <summary>[dr-ip-makara] Its rows' impulses at the end of the last substep (length, then each wrap's no slip).</summary>
+        /// <summary>[dr-ip-makara] Its rows' impulses at the end of the last substep (length, then each wrap's no slip, 0 where it has none).</summary>
         internal double[] RopeImpulse = Array.Empty<double>();
 
-        /// <summary>[dr-ip-makara] Wrapped, its way at the last substep (world points: the ends, and each arc in eight).</summary>
+        /// <summary>[dr-ip-makara] Wrapped, its way at the last substep (world points: the ends, and each arc it lies on in eight, or sixteen past a turn).</summary>
         public List<Vec3> WayPoints { get; } = new List<Vec3>();
+
+        /// <summary>[ip-darbe] Wrapped, its straight runs at the last substep, from end A on.</summary>
+        internal RopeRun[] Runs = Array.Empty<RopeRun>();
+
+        /// <summary>[ip-sarim] The wraps it lies on, between those runs.</summary>
+        internal readonly List<int> On = new List<int>();
 
         public Vec3 WorldA => A != null ? A.ToWorld(LocalA) : LocalA;
 

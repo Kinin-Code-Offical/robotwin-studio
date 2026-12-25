@@ -68,7 +68,6 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _groundOf = Array.Empty<int>();
 
         private int _groundCount = 1;
-        private bool _groundByIsland;
 
         /// <summary>The linear impulse a source has given the bodies since the start (N·s).</summary>
         public Vec3 MomentumFrom(MomentumSource s)
@@ -100,16 +99,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>[defter-ada] Each body's island for the ground's book, once the substep's islands are known (none: all in one).</summary>
-        private void BookByIsland(bool islands)
+        /// <summary>[defter-ada] Each body's island for the ground's book, once the substep's islands are known.</summary>
+        private void BookByIsland()
         {
-            _groundByIsland = islands;
-            if (!islands)
-            {
-                _groundCount = 1;
-                return;
-            }
-
             int slots = Bodies.Count;
             if (_groundOf.Length < slots) _groundOf = new int[2 * slots];
             if (_groundLinear.Length < _islandCount + 1)
@@ -123,7 +115,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The place in the ground's book of the body at a slot.</summary>
-        private int GroundPlace(int slot) => _groundByIsland && slot >= 0 && slot < _groundOf.Length ? _groundOf[slot] : 0;
+        private int GroundPlace(int slot) => slot >= 0 && slot < _groundOf.Length ? _groundOf[slot] : 0;
 
         public void ResetMomentum()
         {

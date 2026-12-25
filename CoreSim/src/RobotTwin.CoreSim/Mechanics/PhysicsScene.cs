@@ -1504,10 +1504,11 @@ namespace RobotTwin.CoreSim.Mechanics
             else ForIslands(_relax ??= RelaxIsland);
             SettleBlows(BlowPass.Relaxing);
             for (int i = 0; i < _rowCount; i++) KeepRowImpulse(i);   // [solver] the rows' impulses back to their joints (and tethers)
-            if (_ropeCount > 0) KeepRopes();   // [dr-ip-makara] and the wrapped tethers'
+            KeepRopes(-1);   // [dr-ip-makara] and the wrapped tethers'
 
             ApplyRestitution();   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
             SettleFarContacts();   // [firil-kiymik]
+            BookRopes();   // [ip-darbe] the blow and its bounce with them
 
             for (int i = 0; i < count; i++)
             {

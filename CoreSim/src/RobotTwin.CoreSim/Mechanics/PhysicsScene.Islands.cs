@@ -82,20 +82,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>After the contacts, joints and couplings of the substep are prepared: the islands and their constraints.</summary>
         private void BuildIslands()
         {
-            // [dr-ip-makara] a wrapped tether's rows span its ends and every part it wraps: one island
             FoldGround();   // [defter-ada] what was booked since the last islands, by their numbers (Mechanics/PhysicsScene.Momentum.cs)
             // [cekirdek-sayisi] (whether there are cores to share them or not, and however few they are: a blow is settled with the
             // island it falls on, and an island's passes end when it has settled, so what the islands are is part of the result)
-            if (_ropeCount > 0)
-            {
-                _islandCount = 1;   // all at once (island −1)
-                BookByIsland(false);
-                OrderRowsByPass(false);
-                GatherMoving();
-                Grow(ref _passed, Bodies.Count);
-                return;
-            }
-
             int slots = Bodies.Count;
             if (_islandParent.Length < slots)
             {
@@ -120,6 +109,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (r.Count > 3) JoinIslands(r.B0, r.B3);
             }
 
+            JoinRopes();   // [ip-darbe] a wrapped tether's ends and every part it wraps
             _islandCount = 0;
             // islands numbered as their constraints first come; a constraint on nothing that moves goes to island 0
             var contactIsland = Scratch(ref _scratchContactIsland, _contactCount);
@@ -135,12 +125,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 couplingIsland[i] = IslandOf(r.B0, r.Count > 1 ? r.B1 : -1, r.Count > 2 ? r.B2 : -1, r.Count > 3 ? r.B3 : -1);
             }
 
+            NumberRopes();
             if (_islandCount == 0) _islandCount = 1;
             Grow(ref _passed, slots);
-            BookByIsland(true);   // [defter-ada]
+            BookByIsland();   // [defter-ada]
             Group(contactIsland, _contactCount, ref _islContactStart, ref _islContactIndex);
             Group(rowIsland, _rowCount, ref _islRowStart, ref _islRowIndex);
-            OrderRowsByPass(true);
+            OrderRowsByPass();
             Group(pointIsland, _pointCount, ref _islPointStart, ref _islPointIndex);
             Group(couplingIsland, _couplingCount, ref _islCouplingStart, ref _islCouplingIndex);
             var bodyIsland = Scratch(ref _scratchBodyIsland, 2 * slots);
@@ -162,8 +153,8 @@ namespace RobotTwin.CoreSim.Mechanics
             Array.Sort(_islandOrder, 0, _islandCount, _islandComparer ??= new Heavier(this));
         }
 
-        /// <summary>[solver] Lines the rows up in SolveJoints' order (see <see cref="_rowPassAll"/>), each island's too when there are islands.</summary>
-        private void OrderRowsByPass(bool islands)
+        /// <summary>[solver] Lines the rows up in SolveJoints' order (see <see cref="_rowPassAll"/>), and each island's.</summary>
+        private void OrderRowsByPass()
         {
             var pass = Scratch(ref _scratchRowPass, _rowCount);
             for (int i = 0; i < _rowCount; i++)
@@ -181,7 +172,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < _rowCount; i++)
                     if (pass[i] == p) all[n++] = i;
 
-            if (!islands) return;
             var isl = Scratch(ref _islRowPassIndex, _rowCount);
             for (int k = 0; k < _islandCount; k++)
             {
@@ -190,17 +180,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     for (int t = _islRowStart[k]; t < _islRowStart[k + 1]; t++)
                         if (pass[_islRowIndex[t]] == p) isl[at++] = _islRowIndex[t];
             }
-        }
-
-        /// <summary>The bodies the passes move, when all is solved at once.</summary>
-        private void GatherMoving()
-        {
-            if (_islBodyStart.Length < 2) _islBodyStart = new int[4];
-            var index = Scratch(ref _islBodyIndex, Bodies.Count);
-            int n = 0;
-            for (int i = 0; i < Bodies.Count; i++)
-                if (Moves(i)) index[n++] = i;
-            (_islBodyStart[0], _islBodyStart[1]) = (0, n);
         }
 
         private int[] _scratchBodyIsland = Array.Empty<int>(), _scratchContactIsland = Array.Empty<int>(), _scratchRowIsland = Array.Empty<int>(), _scratchPointIsland = Array.Empty<int>(), _scratchCouplingIsland = Array.Empty<int>();
@@ -307,7 +286,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 only = ch;
             }
 
-            if (only == null || !_answers || _ropeCount > 0 || _flexBlockCount > 0 || _answerChain[only.Bodies[0]] is var at && at < 0) return null;
+            if (only == null || !_answers || Roped(k) || _flexBlockCount > 0 || _answerChain[only.Bodies[0]] is var at && at < 0) return null;
             var (cf, ct, _) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
             if (ct - cf != only.TouchCount) return null;
             var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
@@ -332,7 +311,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var p = _pass;
             WarmStart(k);
-            if (k < 0 && _ropeCount > 0) WarmRopes();   // [dr-ip-makara]
+            if (_ropeCount > 0) WarmRopes(k);   // [dr-ip-makara]
             StartPasses(k);
             var only = OneChain(k);
             double last = 0;
@@ -340,7 +319,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
-                if (k < 0 && _ropeCount > 0) SolveRopes();
+                if (_ropeCount > 0) SolveRopes(k);
                 SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
                 // (a chain takes its aim anew in the second pass; where the first one's are what it would aim at now, there is nothing for it to do)
                 if (HasSettled(k, ref last) && it > 0 || only is { Stands: true, Loose: false } && AimsStand(only, _pass.H)) break;
@@ -360,7 +339,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 SolveJoints(false, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(false, p.JBias, p.JMass, p.JImp, k);
-                if (k < 0 && _ropeCount > 0) SolveRopes();   // [dr-ip-makara]
+                if (_ropeCount > 0) SolveRopes(k);   // [dr-ip-makara]
                 SolveContacts(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
                 if (HasSettled(k, ref last) || only is { Stands: true }) break;
             }

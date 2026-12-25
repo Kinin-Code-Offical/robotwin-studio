@@ -200,16 +200,17 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double Velocity(int body, Vec3 l, Vec3 a) => l.Dot(_state[body].V) + a.Dot(_state[body].W);
 
-        /// <summary>A push on a body of a row that is no coupling's (a wrapped tether's: its scene is solved all at once).</summary>
-        private void Push(int body, Vec3 l, Vec3 a, double impulse)
+        /// <summary>A push on a body of a row that is no coupling's (a wrapped tether's), in island <paramref name="island"/>.</summary>
+        private void Push(int body, Vec3 l, Vec3 a, double impulse, int island)
         {
             ref var s = ref _state[body];
             s.V += l * (impulse * s.InvMass);
             s.W += s.InvI * (a * impulse);
             if (s.InvMass == 0)
             {
-                _groundLinear[0] -= l * impulse;
-                _groundAngular[0] -= s.X.Cross(l * impulse) + a * impulse;
+                int k = island + 1;   // [defter-ada]
+                _groundLinear[k] -= l * impulse;
+                _groundAngular[k] -= s.X.Cross(l * impulse) + a * impulse;
             }
         }
 

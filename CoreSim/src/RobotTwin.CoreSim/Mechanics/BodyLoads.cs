@@ -157,42 +157,52 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The pull at a rope's end towards where its way goes from there, and its press on each part it runs round.</summary>
         internal static void OfRope(SceneTether r, SceneBody body, List<BodyLoad> into)
         {
-            const int arc = 9;   // the way's points on each arc (PhysicsScene.Ropes.cs)
-            int n = r.Wraps.Count;
-            bool wrapped = n > 0 && r.WayPoints.Count == 2 + arc * n;
+            int n = r.On.Count;   // (the parts it lies on)
+            bool wrapped = r.Wraps.Count > 0;
+            int points = 2;
+            foreach (int i in r.On) points += PhysicsScene.PiecesOf(r.Wraps[i]) + 1;   // the way's points on each arc (PhysicsScene.Ropes.cs)
+            if (wrapped && (r.WayPoints.Count != points || r.Runs.Length != n + 1)) return;
             var way = r.WayPoints;
 
-            // [bag-yuku] a wrapped rope is solved in the plane of its first pulley, wherever its ends stand beside that plane
-            var flat = !wrapped ? Vec3.Zero : (r.Wraps[0].Body is SceneBody on ? on.Orientation.Rotate(r.Wraps[0].LocalAxis) : r.Wraps[0].LocalAxis).Normalized();
-
             // the pull differs from one side of a pulley to the other as much as the rope holds on it
-            double Before(int i) => r.Wraps[i].TensionA > 0 ? r.Wraps[i].TensionA : r.Tension;
-            double After(int i) => r.Wraps[i].TensionB > 0 ? r.Wraps[i].TensionB : r.Tension;
-            void Pull(Vec3 from, Vec3 to, double tension, SceneBody? by)
+            double Before(int i) => i < n && r.Wraps[r.On[i]].TensionA is var pull && pull > 0 ? pull : r.Tension;
+            double After(int i) => i >= 0 && r.Wraps[r.On[i]].TensionB is var pull && pull > 0 ? pull : r.Tension;
+            void Give(Vec3 at, Vec3 force, SceneBody? by) => into.Add(new BodyLoad(LoadSource.Rope, at, force, Vec3.Zero, by, null, r));
+            void Pull(Vec3 from, Vec3 to, SceneBody? by)
             {
                 var along = to - from;
-                along -= flat * along.Dot(flat);
-                if (along.Length > 1e-9) into.Add(new BodyLoad(LoadSource.Rope, from, along.Normalized() * tension, Vec3.Zero, by, null, r));
+                if (along.Length > 1e-9) Give(from, along.Normalized() * r.Tension, by);
             }
 
-            if (ReferenceEquals(r.A, body)) Pull(r.WorldA, wrapped ? way[1] : r.GuideA ?? r.WorldB, wrapped ? Before(0) : r.Tension, r.B);
-            if (ReferenceEquals(r.B, body)) Pull(r.WorldB, wrapped ? way[way.Count - 2] : r.GuideB ?? r.WorldA, wrapped ? After(n - 1) : r.Tension, r.A);
-            if (!wrapped) return;
-            for (int i = 0; i < n; i++)
+            // [ip-darbe] a wrapped rope's runs as the solver has them, out of the pulleys' planes too
+            if (ReferenceEquals(r.A, body))
             {
-                if (!ReferenceEquals(r.Wraps[i].Body, body)) continue;
+                if (wrapped) Give(r.Runs[0].From, r.Runs[0].Along * Before(0), r.B);
+                else Pull(r.WorldA, r.GuideA ?? r.WorldB, r.B);
+            }
+
+            if (ReferenceEquals(r.B, body))
+            {
+                if (wrapped) Give(r.Runs[n].To, r.Runs[n].Along * -After(n - 1), r.A);
+                else Pull(r.WorldB, r.GuideB ?? r.WorldA, r.A);
+            }
+
+            if (!wrapped) return;
+            for (int i = 0, start = 1, arc = 0; i < n; i++, start += arc)
+            {
+                arc = PhysicsScene.PiecesOf(r.Wraps[r.On[i]]) + 1;
+                if (!ReferenceEquals(r.Wraps[r.On[i]].Body, body)) continue;
 
                 // at each point of the arc the pull of the piece ahead less that of the piece behind: together, the pulls of
                 // the rope's two straight runs at the places they leave the part
                 double ta = Before(i), tb = After(i);
-                int start = 1 + arc * i;
-                var behind = (way[start] - way[start - 1]).Normalized() * ta;
+                var behind = r.Runs[i].Along * ta;
+                var turn = r.Runs[i].TurnTo * -ta - r.Runs[i + 1].TurnFrom * tb;
                 for (int q = 0; q < arc; q++)
                 {
                     var along = way[start + q + 1] - way[start + q];
-                    var ahead = (along.Length > 1e-12 ? along.Normalized() : Vec3.Zero) * (q == arc - 1 ? tb : ta + (tb - ta) * (q + 0.5) / (arc - 1));
-                    if (along.Length <= 1e-12) ahead = behind;
-                    into.Add(new BodyLoad(LoadSource.Rope, way[start + q], ahead - behind, Vec3.Zero, null, null, r));
+                    var ahead = q == arc - 1 ? r.Runs[i + 1].Along * tb : along.Length > 1e-12 ? along.Normalized() * (ta + (tb - ta) * (q + 0.5) / (arc - 1)) : behind;
+                    into.Add(new BodyLoad(LoadSource.Rope, way[start + q], ahead - behind, q == 0 ? turn : Vec3.Zero, null, null, r));
                     behind = ahead;
                 }
             }

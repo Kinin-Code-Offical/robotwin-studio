@@ -51,6 +51,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         // what the joints and contacts bore before the blow: the next substep starts from that, not from the blow
         private readonly List<(int Island, int Row, double Impulse)> _calmRows = new List<(int, int, double)>();
+        private readonly List<(int Island, SceneTether Rope, double[] Impulse)> _calmRopes = new List<(int, SceneTether, double[])>();
         private readonly List<(int Island, SceneJoint Joint, Vec3 Point)> _calmPoints = new List<(int, SceneJoint, Vec3)>();
         private readonly List<(int Island, SceneCoupling Coupling, double Low, double High)> _calmCouplings = new List<(int, SceneCoupling, double, double)>();
         private readonly List<(int Island, long Key, double Pn, Vec3 Pt, Vec3 Pr, double Ps)> _calmContacts = new List<(int, long, double, Vec3, Vec3, double)>();
@@ -65,6 +66,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             _calmRows.Clear();
             _calmPoints.Clear();
+            _calmRopes.Clear();
             _calmCouplings.Clear();
             _calmContacts.Clear();
             int islands = Math.Max(1, _islandCount);
@@ -85,14 +87,13 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>Whether an island's bodies are held by joints that are solved row by row (a flexible body's springs, and ropes, go by their own passes).</summary>
+        /// <summary>Whether an island's bodies are held by joints or ropes that are solved row by row (a flexible body's springs go by their own passes).</summary>
         private bool Jointed(int k)
         {
-            if (k < 0 && _ropeCount > 0) return false;
             var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
             var (pf, pt, _) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
             var (gf, gt, _) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
-            if (rf == rt && pf == pt && gf == gt) return false;
+            if (rf == rt && pf == pt && gf == gt && !Roped(k)) return false;
             if (_flexBlockCount == 0) return true;
             var order = k < 0 ? _rowPassAll : _islRowPassIndex;
             for (int t = rf; t < rt; t++)
@@ -157,7 +158,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else
                 {
-                    // [sekme-payi] Beside a rope over a pulley or a flexible body the joints are not solved again, but what a struck part passes
+                    // [sekme-payi] Beside a flexible body the joints are not solved again, but what a struck part passes
                     // on to them is theirs: unbooked, a pulley's axle read a quarter of the blow it held.
                     bool held = _answers && JointsHold(k);
                     if (held)
@@ -225,6 +226,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // them by 0.2 mm with it)
             SolveJoints(moving, p.JBias, 1, 0, p.H, k);
             SolveCouplings(moving, p.JBias, 1, 0, k);
+            if (_ropeCount > 0) SolveRopes(k);   // [ip-darbe]
             if (pass != BlowPass.Bouncing) SolveContacts(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
             TakeAllGiven(k);   // [zincir-yanit]
         }
@@ -292,6 +294,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
             var order = k < 0 ? _rowPassAll : _islRowPassIndex;
             for (int t = rf; t < rt; t++) KeepRowImpulse(order[t]);
+            KeepRopes(k);
         }
 
         private void GatherBlowBodies(int k)
@@ -339,6 +342,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (g.Count > 2) Add(g.B2);
                 if (g.Count > 3) Add(g.B3);
             }
+
+            for (int i = 0; i < _ropeCount; i++)
+            {
+                var r = _ropePool[i];
+                for (int q = 0; q < r.Count && (k < 0 || r.Island == k); q++) Add(r.B[q]);
+            }
         }
 
         /// <summary>An island's velocities and impulses into a row of numbers, or back from it; how many there are.</summary>
@@ -348,7 +357,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
             var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);
             var (gf, gt, gi) = IslandRange(k, _couplingCount, _islCouplingStart, _islCouplingIndex);
-            int size = 6 * (_blowBodies.Count + ct - cf + pt - pf) + rt - rf + 2 * (gt - gf), n = 0;
+            int size = 6 * (_blowBodies.Count + ct - cf + pt - pf) + rt - rf + 2 * (gt - gf) + _ropeCount, n = 0;
             if (x.Length < size) x = new double[2 * size];
             var row = x;
             void One(ref double v)
@@ -398,7 +407,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 One(ref g.ImpulseHi);
             }
 
-            return size;
+            for (int i = 0; i < _ropeCount; i++)
+                if (k < 0 || _ropePool[i].Island == k) One(ref _ropePool[i].Acc);
+            return n;
         }
 
         /// <summary>
@@ -471,6 +482,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 var c = _couplingRows[gi == null ? t : gi[t]].Coupling;
                 _calmCouplings.Add((n, c, c.Impulse, c.ImpulseHi));
             }
+
+            for (int i = 0; i < _ropeCount; i++)
+            {
+                var r = _ropePool[i];
+                if (r.Wrap == 0 && (k < 0 || r.Island == k)) _calmRopes.Add((n, r.Tether, (double[])r.Tether.RopeImpulse.Clone()));
+            }
         }
 
         /// <summary>The substep's loads read, the struck islands start the next one from what they bore without the blow.</summary>
@@ -485,6 +502,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var (n, joint, point) in _calmPoints)
                 if (_blow[n] > 0) joint.PointImpulse = point;
+            foreach (var (n, rope, impulse) in _calmRopes)
+                if (_blow[n] > 0) rope.RopeImpulse = impulse;
             foreach (var (n, coupling, low, high) in _calmCouplings)
                 if (_blow[n] > 0) (coupling.Impulse, coupling.ImpulseHi) = (low, high);
             foreach (var (n, key, pn, pt, pr, ps) in _calmContacts)

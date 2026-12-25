@@ -94,7 +94,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     ch.Bodies[ch.BodyCount++] = body;
                 }
 
-                ch.Island = _islandCount > 1 && _ropeCount == 0 ? _islandOfRoot[IslandRoot(ch.Bodies[0])] : 0;
+                ch.Island = _islandCount > 1 ? _islandOfRoot[IslandRoot(ch.Bodies[0])] : 0;
             }
 
             for (int k = 0; k < _jointChainCount; k++)
