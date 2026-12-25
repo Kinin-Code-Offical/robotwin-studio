@@ -128,9 +128,57 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [disli-donus] A body tumbling in empty space at 20 rad/s, on it a rack on its slide and the pinion it drives (or two gears whose shafts stand square to each other). Nothing
+        /// outside turns it: what it has of angular momentum it keeps, and of energy as nearly as without the gear. The rack was pushed where it had been before the substep turned it,
+        /// and took 0.4 % of both in a second at 1 ms; and it ran 2.7 mrad ahead of its pinion.
+        /// </summary>
+        [Theory]
+        [InlineData(JointKind.Slider, 0, 1e-3)]
+        [InlineData(JointKind.Slider, 0, 2.5e-4)]
+        [InlineData(JointKind.Slider, 0.05, 1e-3)]
+        [InlineData(JointKind.Hinge, 0, 1e-3)]
+        public void AGearOnATumblingBodyTakesNothingOfItsTurning(JointKind first, double play, double substep)
+        {
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false, Gravity = Vec3.Zero, MaxSubstep = substep };
+            var body = s.AddBody(SceneBody.Box("body", new Vec3(0.2, 0.1, 0.05), 0.5, Vec3.Zero, "steel"));
+            var a = s.AddBody(SceneBody.Box("rack", new Vec3(0.04, 0.02, 0.02), 0.1, new Vec3(0.02, 0.08, 0), "steel"));
+            var b = s.AddBody(SceneBody.Cylinder("pinion", 0.03, 0.02, 0.15, new Vec3(-0.05, 0, 0.05), "steel"));
+            var ja = s.AddJoint(first, a, body, a.Position, Vec3.UnitX, "a");
+            var jb = s.AddJoint(JointKind.Hinge, b, body, b.Position, Vec3.UnitZ, "b");
+            var gear = s.AddCoupling(ja, jb, first == JointKind.Slider ? 50 : 1.7);
+            gear.Backlash = play;
+            foreach (var q in s.Bodies)
+                foreach (var o in s.Bodies)
+                    if (q != o) s.NoCollide.Add((q, o));
+            var spin = new Vec3(3, 2, 20);
+            foreach (var q in s.Bodies)
+            {
+                (q.AngularVelocity, q.Velocity) = (spin, spin.Cross(q.Position));
+                (q.LinearDrag, q.AngularDrag, q.DragArea) = (0, 0, Vec3.Zero);
+            }
+
+            Vec3 Turning() => s.Bodies.Aggregate(Vec3.Zero, (sum, q) =>
+                sum + q.Position.Cross(q.Velocity * q.Mass) + Mat3.RotatedDiagonal(q.Orientation * q.PrincipalAxes, q.Inertia) * q.AngularVelocity);
+            var had = Turning();
+            double start = Energy(s), slips = 0;
+            for (int i = 0; i < 1000; i++)
+            {
+                s.Step(1e-3);
+                slips = Math.Max(slips, Math.Abs(gear.Ratio * ja.Angle - jb.Angle) - play / 2);
+            }
+
+            double lost = (Turning() - had).Length / had.Length, gained = Energy(s) / start - 1;
+            _out.WriteLine($"{first}, {play} rad of play, {substep * 1e3} ms: {lost:E1} of its angular momentum, {gained:E1} of its energy, {slips * 1e6:F2} µrad out of mesh, the first {ja.Angle:F2} on");
+            Assert.InRange(lost, 0, 1e-8);
+            if (play == 0) Assert.InRange(gained, -3e-5, 3e-5);
+            Assert.InRange(slips, 0, 1e-4);
+        }
+
+        /// <summary>
         /// [uzun-disli] Machines of 17 to 40 parts, 20 g to 1 kg, put together at random on hinges, slides, balls and joints that hold, one to four gears between any two of their
         /// hinges and slides. Of 300 of them 108 flew apart within a second. Some for one gear alone (158, 282: what the joints leave of its own share was worked out with
-        /// inertias of before the turn), the others for gears on gears (what one gives the next but one through the joints was left out).
+        /// inertias of before the turn), the others for gears on gears (what one gives the next but one through the joints was left out). [disli-donus] 369's racks lost it a quarter
+        /// of its energy, at any step.
         /// </summary>
         [Theory]
         [InlineData(4)]
@@ -143,7 +191,8 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(235)]
         [InlineData(282)]
         [InlineData(298)]
-        public void MachinesOfManyPartsKeepTheirEnergyWithGearsBetweenThem(int seed)
+        [InlineData(369, 0.02)]
+        public void MachinesOfManyPartsKeepTheirEnergyWithGearsBetweenThem(int seed, double bound = 0.01)
         {
             var s = Machine(seed);
             double start = Energy(s), off = 0, most = 0;
@@ -156,7 +205,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"{seed}: {s.Bodies.Count} parts, {s.Couplings.Count} gears: off by {off * 1e3:0} mJ, moving with {most:0.0} J at most");
-            Assert.InRange(off / most, 0, 0.01);
+            Assert.InRange(off / most, 0, bound);
         }
 
         private static PhysicsScene Machine(int seed)

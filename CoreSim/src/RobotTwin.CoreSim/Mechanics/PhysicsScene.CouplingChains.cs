@@ -311,7 +311,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (r.Count > 1) cdot += Velocity(r.B1, r.L1, r.A1);
                 if (r.Count > 2) cdot += Velocity(r.B2, r.L2, r.A2);
                 if (r.Count > 3) cdot += Velocity(r.B3, r.L3, r.A3);
-                y[p] = ch.Held[p] ? 0 : useBias ? cdot + biasRate * r.Err : cdot;
+                if (useBias) AimAgain(ref r);   // [disli-donus]
+                y[p] = ch.Held[p] ? 0 : useBias ? cdot + r.Aim + biasRate * r.Err : cdot;
             }
 
             // L y = rhs, then Lᵀ x = y

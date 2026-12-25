@@ -137,6 +137,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Half;   // half the play; 0 = none
             public double Gamma, BiasCoef;   // a soft (stretching) coupling; Gamma 0 = rigid
             public bool InChain;   // [zincir-disli] solved with the joint chain its parts are in (Mechanics/PhysicsScene.ChainCouplings.cs)
+            public double Aim;   // [disli-donus] how much faster its sides part over the substep than their speeds say (Mechanics/PhysicsScene.ChainAims.cs)
+            public bool Carried;   // a part that goes itself carries it
+            public bool Aimed;
             public double Warm;   // [mafsal-surucu] the impulse it starts the substep with
         }
 
@@ -166,8 +169,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (j.Kind == JointKind.Slider)
             {
                 var anchor = j.ChildBody.Position + j.ChildBody.Orientation.Rotate(j.AnchorC);
-                Add(ref row, c, axis * scale, (anchor - _state[c].X).Cross(axis) * scale, false);
-                if (p >= 0) Add(ref row, p, axis * -scale, (anchor - _state[p].X).Cross(axis) * -scale, true);
+                Add(ref row, c, axis * scale, (anchor - CentreOf(c)).Cross(axis) * scale, false);
+                if (p >= 0) Add(ref row, p, axis * -scale, (anchor - CentreOf(p)).Cross(axis) * -scale, true);
             }
             else
             {
@@ -288,6 +291,32 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildCouplingChains();   // [couple] rigid couplings joined through a body: one system each (CouplingChains.cs)
         }
 
+        /// <summary>
+        /// [disli-donus] A coupling's lines turned with its parts over the substep, before the relaxation, as the joints' arms are. A rack was pushed on where it had been, and
+        /// back where its pinion's housing had been: on a body tumbling in empty space at 20 rad/s it took 0.4 % of the angular momentum and of the energy with it in a second.
+        /// </summary>
+        private void TurnCouplings()
+        {
+            bool turned = false;
+            for (int i = 0; i < _couplingCount; i++)
+            {
+                ref var r = ref _couplingRows[i];
+                var c = r.Coupling;
+                if (!r.Carried) continue;   // (its lines are the world's)
+                (r.Count, r.Carriers) = (0, 0);
+                (r.L0, r.L1, r.L2, r.L3) = (r.A0, r.A1, r.A2, r.A3) = (Vec3.Zero, Vec3.Zero, Vec3.Zero, Vec3.Zero);
+                AddJointSpeed(ref r, c.A, c.Ratio);
+                AddJointSpeed(ref r, c.B, -1);
+                r.Own = OwnOf(ref r);
+                r.Mass = 1 / r.Own;
+                turned = true;
+            }
+
+            if (!turned) return;
+            _throughRows = 0;   // (what they lean on is found anew, Mechanics/PhysicsScene.CoupledChains.cs)
+            for (int k = 0; k < _chainCount; k++) Factor(_chains[k], true);
+        }
+
         private void Apply(ref CouplingRow r, double impulse)
         {
             if (r.Count > 0) Push(r.B0, r.L0, r.A0, impulse, ref r);
@@ -312,6 +341,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 ref var r = ref _couplingRows[row];
                 if (!(r.Mass > 0)) continue;   // [tasiyici] the joints hold all it would turn
+                if (useBias) AimAgain(ref r);   // [disli-donus]
+                double aim = useBias ? r.Aim : 0;
                 double cdot = 0;
                 if (r.Count > 0) cdot += Velocity(r.B0, r.L0, r.A0);
                 if (r.Count > 1) cdot += Velocity(r.B1, r.L1, r.A1);
@@ -323,7 +354,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // Rigid, no play: an equality.
                     double acc = c.Impulse;
-                    lambda = useBias ? -r.Mass * massScale * (cdot + biasRate * r.Err) - impulseScale * acc : -r.Mass * cdot;
+                    lambda = useBias ? -r.Mass * massScale * (cdot + aim + biasRate * r.Err) - impulseScale * acc : -r.Mass * cdot;
                     c.Impulse = acc + lambda;
                 }
                 else if (r.Gamma > 0)
@@ -342,11 +373,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     double gapLo = r.Err + r.Half, gapHi = r.Half - r.Err;
                     double biasLo = gapLo > 0 ? gapLo / _couplingStep : useBias ? biasRate * gapLo : 0;
                     double biasHi = gapHi > 0 ? gapHi / _couplingStep : useBias ? biasRate * gapHi : 0;
-                    double lo = Math.Max(0, c.Impulse - r.Mass * (cdot + biasLo));
+                    double lo = Math.Max(0, c.Impulse - r.Mass * (cdot + aim + biasLo));
                     double dLo = lo - c.Impulse;
                     c.Impulse = lo;
                     cdot += dLo / r.Mass;
-                    double hi = Math.Max(0, c.ImpulseHi - r.Mass * (-cdot + biasHi));
+                    double hi = Math.Max(0, c.ImpulseHi - r.Mass * (-cdot - aim + biasHi));
                     double dHi = hi - c.ImpulseHi;
                     c.ImpulseHi = hi;
                     lambda = dLo - dHi;

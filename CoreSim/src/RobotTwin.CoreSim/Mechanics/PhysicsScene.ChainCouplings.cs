@@ -137,13 +137,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (r.Half <= 0)
             {
-                laws[0] = new AxisLaw { At = useBias ? -biasRate * r.Err : 0, Lo = -all, Hi = all, Push = c.Impulse };
+                laws[0] = new AxisLaw { At = useBias ? -biasRate * r.Err - r.Aim : 0, Lo = -all, Hi = all, Push = c.Impulse };
                 return c.Impulse;
             }
 
-            double low = r.Err + r.Half, high = r.Half - r.Err;
-            laws[0] = new AxisLaw { At = -(low > 0 ? low / _couplingStep : useBias ? biasRate * low : 0), Lo = 0, Hi = all, Push = c.Impulse };
-            laws[1] = new AxisLaw { At = high > 0 ? high / _couplingStep : useBias ? biasRate * high : 0, Lo = -all, Hi = 0, Push = -c.ImpulseHi };
+            double low = r.Err + r.Half, high = r.Half - r.Err, aim = useBias ? r.Aim : 0;
+            laws[0] = new AxisLaw { At = -(low > 0 ? low / _couplingStep : useBias ? biasRate * low : 0) - aim, Lo = 0, Hi = all, Push = c.Impulse };
+            laws[1] = new AxisLaw { At = (high > 0 ? high / _couplingStep : useBias ? biasRate * high : 0) - aim, Lo = -all, Hi = 0, Push = -c.ImpulseHi };
             return c.Impulse - c.ImpulseHi;
         }
 

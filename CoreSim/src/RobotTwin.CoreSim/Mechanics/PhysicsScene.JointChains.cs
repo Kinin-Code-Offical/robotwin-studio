@@ -206,13 +206,7 @@ namespace RobotTwin.CoreSim.Mechanics
             NoteChainDrives();
             NoteStackChains();
             _aimSubstep++;
-            if (_turnsAt.Length < Bodies.Count)
-            {
-                int most = 2 * Bodies.Count;
-                (_turnsAt, _aimInertiaAt, _turnsBy, _turnsAside, _aimInertia) = (new long[most], new long[most], new Vec3[most], new Vec3[most], new Mat3[most]);
-                (_turnedAt, _turned, _turnedOn) = (new long[most], new Quat[most], new Quat[most]);
-            }
-
+            MakeRoomForAims();
             for (int k = 0; k < _jointChainCount; k++)
             {
                 AimFromStart(_jointChains[k], h);

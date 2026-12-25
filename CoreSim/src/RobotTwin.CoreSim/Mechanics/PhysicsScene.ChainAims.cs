@@ -26,6 +26,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private long[] _turnedAt = Array.Empty<long>();   // [bir-donus] by body: when its turn was last worked out; and that turn, with the one about its shaft before it
         private Quat[] _turned = Array.Empty<Quat>(), _turnedOn = Array.Empty<Quat>();
 
+        private void MakeRoomForAims()
+        {
+            if (_turnsAt.Length >= Bodies.Count) return;
+            int most = 2 * Bodies.Count;
+            (_turnsAt, _aimInertiaAt, _turnsBy, _turnsAside, _aimInertia) = (new long[most], new long[most], new Vec3[most], new Vec3[most], new Mat3[most]);
+            (_turnedAt, _turned, _turnedOn) = (new long[most], new Quat[most], new Quat[most]);
+        }
+
         /// <summary>
         /// A chain's units aim at where they will be at the substep's end. The first pass aims at the velocities the substep starts
         /// with, before the warm start; the later ones at the velocities the passes leave, so the aim settles with them. Aimed
@@ -57,7 +65,68 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (before) ch.Turned = Math.Max(ch.Turned, Math.Abs(ch.Aim[i]));
             }
 
+            for (int a = before ? ch.AxisCount : 0; a < ch.AxisCount; a++)   // (at first the couplings are not yet of any chain)
+                if (_axes[ch.Axes[a]].Coupling is var g && g > 0 && _couplingRows[g - 1].Carried) _couplingRows[g - 1].Aim = CouplingAim(ch, _couplingRows[g - 1].Coupling, h);
             ch.AimMoved = moved;
+        }
+
+        /// <summary>
+        /// [disli-donus] What a gear's, a rack's or a screw's two sides part by over the substep beyond what their speeds say, as they are when it begins. A slide's way is along a line its
+        /// parent turns: on a body tumbling at 20 rad/s the rack was 2.7 mrad of its pinion behind at 1 ms, and what brought it back each substep was paid for in energy.
+        /// </summary>
+        private void AimCouplings()
+        {
+            if (_couplingCount > 0) MakeRoomForAims();
+            for (int i = 0; i < _couplingCount; i++)
+            {
+                ref var r = ref _couplingRows[i];
+                r.Carried = r.Gamma <= 0 && (Carries(r.Coupling.A) || Carries(r.Coupling.B));   // (a stretching one is a spring at both ends of the substep)
+                if (!r.Carried) continue;
+                for (int m = 0; m < r.Count; m++) Swap(Body(ref r, m));
+                r.Aim = CouplingAim(NewAim(), r.Coupling, _couplingStep);
+                for (int m = 0; m < r.Count; m++) Swap(Body(ref r, m));
+            }
+
+            bool Carries(SceneJoint j) => j.ParentSlot >= 0 && SolverIndex(j.ParentSlot) is var p && (Moves(p) || _state[p].V.LengthSquared + _state[p].W.LengthSquared > 0);
+
+            void Swap(int i)
+            {
+                ref var st = ref _state[i];
+                (st.V, st.V0, st.W, st.W0) = (st.V0, st.V, st.W0, st.W);
+            }
+        }
+
+        /// <summary>One that is solved on its own, from its second pass on: at the velocities the passes leave.</summary>
+        private void AimAgain(ref CouplingRow r)
+        {
+            if (r.Carried && r.Aimed) r.Aim = CouplingAim(NewAim(), r.Coupling, _couplingStep);
+            r.Aimed = true;
+        }
+
+        [ThreadStatic] private static JointChain? _looseAim;
+
+        private long _looseAims;
+
+        private JointChain NewAim()
+        {
+            var ch = _looseAim ??= new JointChain();
+            ch.AimTick = System.Threading.Interlocked.Decrement(ref _looseAims);   // (no chain's own: those count up)
+            return ch;
+        }
+
+        private double CouplingAim(JointChain ch, SceneCoupling c, double h) => c.Ratio * JointAim(ch, c.A, h) - JointAim(ch, c.B, h);
+
+        /// <summary>The same of a joint's own way along or about its axis, which its parent carries.</summary>
+        private double JointAim(JointChain ch, SceneJoint j, double h)
+        {
+            int c = SolverIndex(j.ChildSlot), p = j.ParentSlot >= 0 ? SolverIndex(j.ParentSlot) : -1;
+            Vec3 wc = _state[c].W, wp = p >= 0 ? _state[p].W : Vec3.Zero;
+            if (wc.LengthSquared + wp.LengthSquared == 0) return 0;
+            Vec3 axis = p >= 0 ? Bodies[j.ParentSlot].Orientation.Rotate(j.AxisP) : j.AxisP;
+            if (j.Kind != JointKind.Slider) return TurnAim(ch, c, p, axis, h);
+            Vec3 at = j.ChildBody.Position + j.ChildBody.Orientation.Rotate(j.AnchorC), v = _state[c].V + wc.Cross(at - CentreOf(c));
+            if (p >= 0) v -= _state[p].V + wp.Cross(at - CentreOf(p));
+            return GoesAlong(ch, j, c, p, axis, h) - axis.Dot(v);
         }
 
         /// <summary>
@@ -150,22 +219,34 @@ namespace RobotTwin.CoreSim.Mechanics
             var j = Joints[r.Joint];
             Vec3 wc = _state[r.C].W, wp = r.P >= 0 ? _state[r.P].W : Vec3.Zero;
             if (wc.LengthSquared + wp.LengthSquared == 0) return 0;
-            Vec3 mc = TurnsBy(ch, r.C, h), mp = r.P >= 0 ? TurnsBy(ch, r.P, h) : Vec3.Zero;
             if (r.Angular)
             {
                 var d = r.AC;
-                if (j.Kind != JointKind.Hinge || r.Slot != RolePerp0 && r.Slot != RolePerp1) return (mc - mp).Dot(d + mp.Cross(d) * (0.5 * h)) - (wc - wp).Dot(d);
+                if (j.Kind != JointKind.Hinge || r.Slot != RolePerp0 && r.Slot != RolePerp1) return TurnAim(ch, r.C, r.P, d, h);
                 Vec3 ap = j.ParentSlot >= 0 ? Bodies[j.ParentSlot].Orientation.Rotate(j.AxisP) : j.AxisP, ac = Bodies[j.ChildSlot].Orientation.Rotate(j.AxisC);
                 return ((r.P >= 0 ? Turned(ch, r.P, ap, h) : ap).Cross(Turned(ch, r.C, ac, h)) - ap.Cross(ac)).Dot(d) / h - (wc - wp).Dot(d);
             }
 
-            // how far the child's anchor is along the row's line, both seen from the parent
-            var child = Bodies[j.ChildSlot];
-            Vec3 at = child.Position + child.Orientation.Rotate(j.AnchorC), rc = at - CentreOf(r.C), far = r.P >= 0 ? at - CentreOf(r.P) : at;
             Vec3 v = _state[r.C].V - (r.P >= 0 ? _state[r.P].V : Vec3.Zero);
-            var goes = far + (v + Aside(r.C) - Aside(r.P)) * h + Turned(ch, r.C, rc, h) - rc;
-            double along = goes.Dot(r.P >= 0 ? Turned(ch, r.P, r.LC, h) : r.LC) - far.Dot(r.LC);
-            return along / h - (r.LC.Dot(v) + r.AC.Dot(wc) + r.AP.Dot(wp));
+            return GoesAlong(ch, j, r.C, r.P, r.LC, h) - (r.LC.Dot(v) + r.AC.Dot(wc) + r.AP.Dot(wp));
+        }
+
+        /// <summary>About a line the parent carries.</summary>
+        private double TurnAim(JointChain ch, int c, int p, Vec3 line, double h)
+        {
+            Vec3 mc = TurnsBy(ch, c, h), mp = p >= 0 ? TurnsBy(ch, p, h) : Vec3.Zero;
+            return (mc - mp).Dot(line + mp.Cross(line) * (0.5 * h)) - (_state[c].W - (p >= 0 ? _state[p].W : Vec3.Zero)).Dot(line);
+        }
+
+        /// <summary>How fast the child's anchor goes along a line the parent carries, both seen from the parent, over the whole substep.</summary>
+        private double GoesAlong(JointChain ch, SceneJoint j, int c, int p, Vec3 line, double h)
+        {
+            var child = Bodies[j.ChildSlot];
+            Vec3 at = child.Position + child.Orientation.Rotate(j.AnchorC), rc = at - CentreOf(c), far = p >= 0 ? at - CentreOf(p) : at;
+            Vec3 v = _state[c].V - (p >= 0 ? _state[p].V : Vec3.Zero);
+            var goes = far + (v + Aside(c) - Aside(p)) * h + Turned(ch, c, rc, h) - rc;
+            double along = goes.Dot(p >= 0 ? Turned(ch, p, line, h) : line) - far.Dot(line);
+            return along / h;
         }
 
         /// <summary>

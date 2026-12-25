@@ -1431,6 +1431,7 @@ namespace RobotTwin.CoreSim.Mechanics
             BuildAxes();   // [eksen] all that acts along a joint's axis is one question (Mechanics/PhysicsScene.Axes.cs)
             PrepareAnswers(jMass);   // [zincir-yanit] what pushes a part that joints hold pushes all that is joined to it (Mechanics/PhysicsScene.ChainAnswers.cs)
             CoupleThroughChains();   // [tasiyici] what a gear or a belt leans on, held by its joints (Mechanics/PhysicsScene.CoupledChains.cs)
+            AimCouplings();   // [disli-donus] Mechanics/PhysicsScene.ChainAims.cs
             HoldPushes();   // [eklem-birlikte] what one joint holds of the substep's forces, its point and its rows together (Mechanics/PhysicsScene.JointHolds.cs)
             _pass = (h, cBias, cMass, cImp, jBias, jMass, jImp);
             FindBlows(h);   // [birlikte-sekme] Mechanics/PhysicsScene.Restitution.cs
@@ -1496,6 +1497,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool far = FindFar(count, h);   // [firil-kiymik]
             NoteGaps();   // [kalan-aralik]
             TurnJointArms();   // [solver] the relaxation solves where the anchors are now
+            TurnCouplings();   // [disli-donus] Mechanics/PhysicsScene.Couplings.cs
             TurnTreads();   // [iz-donus] a rolling cylinder's line of contact, with its axis
             MeetContactArms();   // [acisal-momentum] and each contact between moving bodies at one point
             if (far) MeetFarContacts(h);
