@@ -809,11 +809,18 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         public bool Fast { get; set; }
 
+        /// <summary>
+        /// [sakin-adim] While nothing about what the bodies touch, what holds them and what pushes them changes, they take one substep of a millisecond where they take
+        /// two (<see cref="PhysicsScene.LongerWhileQuiet"/>): a driven car's bodies two thirds of the work, for up to twice the usual ones' error along the way. The fast mode has it on.
+        /// </summary>
+        public bool LongerSteps { get; set; }
+
         private bool _fastApplied, _accurateKept;
         private int _accurateIterations, _accurateRelax;
 
         private void ApplyFast()
         {
+            Scene.LongerWhileQuiet = Fast || LongerSteps;
             if (Fast == _fastApplied) return;
             // [hf-operator] its own settings only: the substep is the flexible bodies' (FlexSubstep); kept and put back here, an
             // old finer one became their ceiling for the rest of the run

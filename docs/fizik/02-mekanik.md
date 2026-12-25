@@ -29,6 +29,8 @@ q_{n+1} = \operatorname{normalize}\!\left(q_n + \tfrac{h}{2}\,\boldsymbol{\omega
 
 Dokunan, yere ya da sabit bir cisme yakın, ya da eklem, kaynak, tel veya kuplajla bağlı bir cisim en çok sabit 0,5 ms'yi alır. Temaslar ve eklemler o adıma göre ayarlı yaylardır, daha uzun adım onları yumuşatır (1 ms'de 20°'lik çelik rampadaki kutu beşte biri kadar kayıyordu). Yalnız serbest uçan cisimler daha uzun alt adım alır. Cisimlerin alt adımları çok oranlı adımın adalarıdır. Varsayılan tolerans 3 mm/s'dir: 1 g altında serbest düşen bir cisim 0,5 ms'de 2,45 mm/s toplar ve sabit adımda kalır. Aynı dünya her çalıştırmada aynı sonucu verir. Varsayılan adım "Sabit"tir.
 
+**Hiçbir şey değişmiyorken uzun adım.** Hızlı kipte ya da `sim.mode` `longer_steps` ile, temasları, tutanları ve sürücüleri dört adımdır değişmeyen bir ada 0,5 ms'lik iki alt adım yerine 1 ms'lik tek alt adım atar; ilk değişiklikte hemen olağan adımlara döner. Temasları ve eklemleri olağan adımın sertliğini korur, bu yüzden duran parça adım değişince yerinden oynamaz. Sürülen bir arabanın gövdeleri yaklaşık üçte iki maliyetle çözülür. Sürüş sonundaki yeri olağan adımınkinin en çok iki katı kadar sapar: 0,0625 ms'lik adıma göre metrede 0,6–1,8 mm yerine 1–3,4 mm. 35°'lik çelik rampada PTFE blok 0,6 s'de 955,8 yerine 956,6 mm gider, yuvarlanan bilye ikisinde de 701,8 mm. Hassas kipte kapalıdır.
+
 Ölçülenler:
 
 - Serbest düşen cisim 0,5 s'de 3 mm/s toleransta 1,23 mm, 0,3 mm/s'de (53 µs) 0,13 mm hata yapar (izin verilen 1,5 ve 0,15 mm).

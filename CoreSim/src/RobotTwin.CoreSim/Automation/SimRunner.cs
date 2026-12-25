@@ -163,6 +163,12 @@ namespace RobotTwin.CoreSim.Automation
         public bool Fast { get; set; }
 
         /// <summary>
+        /// [sakin-adim] A world's bodies take substeps twice as long while nothing in it changes (<see cref="Sandbox.WorldPhysics.LongerSteps"/>), also in the
+        /// accurate mode; the fast mode has it on by itself. <see cref="SimRunner.LongerSteps"/> changes it while the run goes on.
+        /// </summary>
+        public bool LongerSteps { get; set; }
+
+        /// <summary>
         /// [yan-yana] A world's rigid bodies step beside the circuit's and the firmware's next millisecond, on another core
         /// (docs/gelistirici/tasarim/yan-yana-adim.md): what the mechanics give the circuit reaches it a millisecond later, and
         /// the run is as repeatable as before. Off: everything in a row.
@@ -394,6 +400,17 @@ namespace RobotTwin.CoreSim.Automation
             {
                 Options.Fast = value;
                 if (Simulator != null) Simulator.Options.AveragePwm = value;
+                ApplyFast();
+            }
+        }
+
+        /// <summary>[sakin-adim] Whether a world's bodies take longer substeps while nothing changes (<see cref="RunnerOptions.LongerSteps"/>): always in the fast mode.</summary>
+        public bool LongerSteps
+        {
+            get => Options.LongerSteps || Options.Fast;
+            set
+            {
+                Options.LongerSteps = value;
                 ApplyFast();
             }
         }

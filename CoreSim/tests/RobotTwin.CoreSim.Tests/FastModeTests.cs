@@ -103,6 +103,65 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [sakin-adim] The fast mode's bodies take longer substeps while nothing changes, and go down a steel ramp of 35° as in the accurate mode: a block of PTFE sliding
+        /// (½·g·(sin − μ·cos)·t²) and a ball of 100 mm rolling (5/7 of g·sin, less its rolling resistance).
+        /// </summary>
+        [Fact]
+        public void TheFastModesLongerStepsKeepToTheClosedForms()
+        {
+            var host = new ApiHostOptions();
+            using var session = new ApiSession(host);
+            System.Text.Json.Nodes.JsonObject P(params (string Key, System.Text.Json.Nodes.JsonNode? Value)[] all)
+            {
+                var o = new System.Text.Json.Nodes.JsonObject();
+                foreach (var (k, v) in all) o[k] = v;
+                return o;
+            }
+
+            session.Call("world.load", P(("example", "obstacle-avoider")));
+            Assert.False((bool)session.Call("sim.mode", null)!["longer_steps"]!);
+            Assert.True((bool)session.Call("sim.mode", P(("longer_steps", true)))!["longer_steps"]!);
+            Assert.Equal("accurate", (string?)session.Call("sim.mode", P(("longer_steps", false)))!["mode"]);
+            Assert.True((bool)session.Call("sim.mode", P(("mode", "fast")))!["longer_steps"]!);
+            Assert.False((bool)session.Call("sim.mode", P(("mode", "accurate")))!["longer_steps"]!);
+
+            double muThen = 0, rollThen = 0;
+            foreach (bool fast in new[] { false, true })
+            {
+                double tilt = 35 * Math.PI / 180;
+                var w = new RobotTwin.CoreSim.Sandbox.WorldDocument();
+                var ramp = w.AddBody("box", 3, 0.6, 0.1, new RobotTwin.CoreSim.Sandbox.WorldPose { Z = 1, Pitch = 35 }, "steel");
+                ramp.IsStatic = true;
+                Vec3 down = new Vec3(Math.Cos(tilt), 0, -Math.Sin(tilt)), up = new Vec3(Math.Sin(tilt), 0, Math.Cos(tilt));
+                var blockAt = new Vec3(0, 0, 1) - down * 1.2 + up * (0.05 + 0.025);
+                var ballAt = blockAt - up * 0.025 + up * 0.05;
+                var block = w.AddBody("box", 0.05, 0.05, 0.05, new RobotTwin.CoreSim.Sandbox.WorldPose { X = blockAt.X, Y = -0.15, Z = blockAt.Z, Pitch = 35 }, "ptfe");
+                var ball = w.AddBody("sphere", 0.1, 0.1, 0.1, new RobotTwin.CoreSim.Sandbox.WorldPose { X = ballAt.X, Y = 0.15, Z = ballAt.Z }, "steel");
+                var p = RobotTwin.CoreSim.Sandbox.WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, null);
+                p.Scene.AirDensity = 0;
+                p.Fast = fast;
+                double g = 9.80665, seconds = 0.6;
+                for (int i = 0; i < 100; i++) p.Advance(p.Step, null);
+                Vec3 b0 = p.PoseOf(block.Id)!.Value.Position, s0 = p.PoseOf(ball.Id)!.Value.Position;
+                Vec3 vb = p.VelocityOf(block.Id), vs = p.VelocityOf(ball.Id);
+                for (int i = 0; i < (int)Math.Round(seconds / p.Step); i++) p.Advance(p.Step, null);
+                double slid = (p.PoseOf(block.Id)!.Value.Position - b0 - vb * seconds).Dot(down), rolled = (p.PoseOf(ball.Id)!.Value.Position - s0 - vs * seconds).Dot(down);
+                double mu = (Math.Sin(tilt) - 2 * slid / (g * seconds * seconds)) / Math.Cos(tilt), roll = rolled / (0.5 * g * Math.Sin(tilt) * 5 / 7 * seconds * seconds);
+                _out.WriteLine($"{(fast ? "fast" : "accurate")}: the block slid {slid * 1000:F2} mm (μ {mu:F4}), the ball rolled {rolled * 1000:F2} mm ({roll:F5} of 5/7·g·sin); {p.Scene.QuietStepsTaken} longer steps");
+                Assert.Equal(fast, p.Scene.QuietStepsTaken > 100);
+                Assert.InRange(roll, 0.97, 1.001);
+                Assert.InRange(slid, 0.2, 1);
+                if (fast)
+                {
+                    Assert.InRange(mu, muThen - 0.002, muThen + 0.002);
+                    Assert.InRange(roll, rollThen - 0.002, rollThen + 0.002);
+                }
+
+                (muThen, rollThen) = (mu, roll);
+            }
+        }
+
+        /// <summary>
         /// [hf-operator] The fast mode halves the solver's iterations and gives them back; it does not set the substep, the
         /// flexible bodies' choice. It kept the substep of the moment it was turned on and put it back when turned off, so a
         /// flexible body whose substep had grown since took that old, finer one as its ceiling for the rest of the run.

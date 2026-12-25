@@ -29,6 +29,8 @@ Thin, fast bodies (a propeller blade, a falling bullet-like part) get more sub-s
 
 A body that touches something, is near the ground or a fixed body, or is joined by a joint, a weld, a wire or a coupling takes at most the fixed 0.5 ms. Contacts and joints are springs tuned to that step, and a longer one makes them softer (at 1 ms a box on a 20° steel ramp slid a fifth as far). Only bodies in free flight take longer substeps. The bodies' substeps are the multi-rate islands'. The default tolerance is 3 mm/s: a body falling freely under 1 g gathers 2.45 mm/s at 0.5 ms, so it keeps the fixed step. The same world gives the same result on every run. The default step is "Fixed".
 
+**Longer steps while nothing changes.** In the fast mode, or with `sim.mode`'s `longer_steps`, an island whose contacts, holds and drives have stayed as they are for four steps takes one sub-step of 1 ms instead of two of 0.5 ms; the first change brings the usual ones back at once. Its contacts and joints keep the stiffness of the usual step, so what rests does not move when the step changes. A driven car's bodies cost about two thirds. Its place after a drive is off by up to twice what the usual step's is: 1 to 3.4 mm a metre against 0.6 to 1.8, measured against a step of 0.0625 ms. A block of PTFE down a steel ramp of 35° goes 956.6 mm in 0.6 s against 955.8, a rolling ball the same 701.8 mm. In the accurate mode it is off.
+
 Measured:
 
 - A body falling freely for 0.5 s is off by 1.23 mm at 3 mm/s and by 0.13 mm at 0.3 mm/s (53 µs), where 1.5 and 0.15 mm are allowed.

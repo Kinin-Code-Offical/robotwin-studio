@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Automation
             "heading", "heat_hz", "heat_size", "height", "hex", "hidden", "hide", "history", "hole_c", "hole_material", "holes", "host", "hours",
             "humidity", "id", "ignore", "imu", "index", "inputs", "instants", "isolate_scripts", "jobs", "joint", "joint_mm", "joints", "keep", "joints_topic",
             "k_ic", "keep_tools", "keep_velocity", "kind", "kinds", "kinetic", "labels", "language", "latency_s", "layer", "layer_objects", "layers", "left",
-            "length", "length_m", "length_mm", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "lmp", "lmp_c", "load", "load_history", "lock", "locked", "log",
+            "length", "length_m", "length_mm", "level", "lidar", "light", "limit_mm", "line", "liquid_hz", "lmp", "lmp_c", "load", "load_history", "lock", "locked", "log", "longer_steps",
             "lower_mm", "m", "map", "mass", "mass_g", "mass_kg", "material", "material_a", "material_b", "max",
             "max_frames", "max_iterations", "max_lag_ms", "max_lag_s", "max_m", "max_notes", "max_peaks", "max_points",
             "max_s", "max_speed", "max_step", "max_steps", "max_torque", "mean_c", "measured", "memory_mb", "mesh_check", "message",

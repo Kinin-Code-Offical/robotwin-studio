@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The fast mode takes longer steps while nothing changes.** Bodies whose contacts, holds and drives have stayed the same for four steps are stepped once a millisecond instead of twice, and as before at the first change. A driven car runs in 233 ms a second instead of 344. The accurate mode is as it was; `sim.mode` with `longer_steps` turns it on there too. Test: `FastModeTests` [sakin-adim]
 - **The PLC page lists every function.** Shifts, logarithms, trigonometry, conversions, the text functions, MUX and the OPC UA blocks are on its library; a ladder's library has what a rung can hold. Pressing an error of a ladder goes to its rung, or to its line among the variables. [plc-kitaplik]
 - **Driving at part throttle costs less.** The circuit of a machine whose motors are driven by PWM takes a third to a half fewer steps, and who touches whom and what the sources give is booked in under half the time between two steps, with the same results. A driven car with 25 cables runs at 2.15 times real time without a window, where it ran at 1.9.
 - **REAL in a PLC program is single precision, as in a PLC.** It was kept in double precision, so a small step added to a large sum never vanished. A program that needs the digits declares LREAL.

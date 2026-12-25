@@ -574,7 +574,7 @@ namespace RobotTwin.CoreSim.Automation
             // ---------------------------------------------------------------- stepping
             Add("sim.step", "{dt=0.01, steps=1, duration?, actions?[], observe?[], pace? (1: the wall clock), stop_on_failure?, events?} → {time, state_time, rtf, observation, ...}", Step);
             Add("sim.status", "→ the time, the real-time factor, the faults", p => R.Status());
-            Add("sim.mode", "{mode?: fast|accurate, side_by_side?: bool, ropes_beside?: bool} → {mode, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often; side_by_side: the bodies, the cables' ropes and the circuit at once (recorded or not, the run is the same); ropes_beside: the cables' ropes alone beside the circuit", SimMode);
+            Add("sim.mode", "{mode?: fast|accurate, longer_steps?: bool, side_by_side?: bool, ropes_beside?: bool} → {mode, longer_steps, side_by_side, ropes_beside, firmware_slice_s} — [h13] fast: the firmware's slices ten times as long, the circuit and the mechanics stepped less often, longer_steps on; longer_steps: the bodies take substeps twice as long while nothing they touch or are pushed by changes, for up to twice the error along the way; side_by_side: the bodies, the cables' ropes and the circuit at once (recorded or not, the run is the same); ropes_beside: the cables' ropes alone beside the circuit", SimMode);
             Add("sim.cancel", "→ bool — stops the running step after its current slice (from another connection)", p => Cancel());
             Add("events.codes", "→ [{code, description}] — the events' lasting codes", p =>
                 new JsonArray(EventCodes.Descriptions.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => (JsonNode)new JsonObject { ["code"] = kv.Key, ["description"] = kv.Value }).ToArray()));
@@ -1470,11 +1470,13 @@ namespace RobotTwin.CoreSim.Automation
         {
             var r = R;
             if (FastMode(p) is bool fast) r.Fast = fast;
+            if (J.Get(p, "longer_steps") is { }) r.LongerSteps = J.Bool(p, "longer_steps", false);   // [sakin-adim]
             if (J.Get(p, "side_by_side") is { }) r.SideBySide = J.Bool(p, "side_by_side", false);   // [yan-yana]
             if (J.Get(p, "ropes_beside") is { }) r.RopesBeside = J.Bool(p, "ropes_beside", false);   // [halat-yaninda]
             return new JsonObject
             {
                 ["mode"] = r.Fast ? "fast" : "accurate",
+                ["longer_steps"] = r.LongerSteps,
                 ["side_by_side"] = r.SideBySide,
                 ["ropes_beside"] = r.RopesBeside,
                 ["firmware_slice_s"] = r.FirmwareSliceNow > 0 ? J.N(r.FirmwareSliceNow) : null,

@@ -178,7 +178,7 @@ namespace RobotTwin.CoreSim.Automation
                     Physics = WorldPhysics.Build(World, Geometry.GeometryOf, Circuit, Options.Liquid);
                     Physics.FollowCircuit(Simulator);   // [devre-defteri]
                 Physics.HoldGround();   // [zemin-kosunun]
-                Physics.Fast = Options.Fast;   // [h13]
+                ApplyFast();   // [h13]
                 Physics.DrawsBreaksAhead = Options.DrawsBreaksAhead;   // [kirik-yuzey]
                 ApplySideBySide();   // [yan-yana]
                 Options.Stage?.Invoke("fizik");
@@ -749,7 +749,10 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[h13] The world's physics in the run's mode.</summary>
         protected override void ApplyFast()
         {
-            if (Physics != null) Physics.Fast = Options.Fast;
+            if (Physics == null) return;
+            SettleMechanics();   // what runs beside the circuit now ends first
+            Physics.Fast = Options.Fast;
+            Physics.LongerSteps = Options.LongerSteps;   // [sakin-adim]
         }
 
         public override bool TryGetBody(string objectId, out BodyState state)

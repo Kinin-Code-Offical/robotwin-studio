@@ -1,6 +1,6 @@
 # Sakin adım: hiçbir şey değişmiyorken 1 ms alt adım (`sakin-adim`)
 
-Durum: ölçüldü ve tasarlandı (24 Aralık 2026), yazımı başlıyor. Yargının altısı geçerse varsayılan açık olur; geçmezse seçenek olarak kalır.
+Durum: yazıldı (25 Aralık 2026). Hassas kipte kapalıdır, çünkü yer hatasını iki katına yaklaştırır; hızlı kip onu kendiliğinden açar, hassas kipte `sim.mode` `longer_steps` ile açılır.
 
 ## Ölçüm
 
@@ -73,3 +73,18 @@ yerinden oynamaz. Yaylar örtük çözüldüğü için bu kararlı. (Viraj hatas
 2. Sakinlik imzası ve sayacı, yalnız okunur (kaç adım sakin: tanı sayacı).
 3. Seçenek: sakin ada 1 ms. Yargının hepsi.
 4. Yargının hepsi geçince varsayılan açık; altın izler ve doğrulama tabloları aynı değişiklikte yenilenir.
+
+## Bütün arabada ölçüm
+
+Devresi, yazılımı ve kabloları olan araba (25 Aralık 2026, başlıksız, dört çekirdek, duvar ms / benzetim s; dört sürüş evresinin
+ortalaması, kipler sırayla koşularak):
+
+| Kip | Üç şerit | Hepsi sırayla |
+|---|---|---|
+| Hassas | 360 | 524 |
+| Hassas, uzun adımla | 291 | 460 |
+| Hızlı, uzun adımsız | 344 | 370 |
+| Hızlı (uzun adımla) | 233 | 304 |
+
+Uzun adım bütün dünyalarda zorla açıkken kıyas dünyaları, `ApiAccuracy`, model sınırları, enerji ve momentum defterleri, denetim
+noktaları ve yan yana adım sınıfları (284 sınama) aynı sınırlarda geçti.

@@ -6954,7 +6954,9 @@ asamalar:
     alan: Performans
     oncelik: P1
     kim: Fizik oturumu
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-25
+    kanit: 'Hızlı kip açar, hassas kipte sim.mode longer_steps açar. Bütün araba hızlı kipte 344 yerine 233 ms/s (üç şerit), 370 yerine 304 (sırayla). Zorla açıkken 284 kıyas, doğruluk, defter ve denetim noktası sınaması aynı sınırlarda geçti; FastModeTests.TheFastModesLongerStepsKeepToTheClosedForms'
     not: 'Tasarım: docs/gelistirici/tasarim/sakin-adim.md. Ölçülen üst sınır: araba düz yolda ×0,49, virajda ×0,70, duruşta ×0,73.'
   - id: tel-kenar-surtunme
     baslik: 'Kablonun ortası da dayandığı kenara sürtünür'
