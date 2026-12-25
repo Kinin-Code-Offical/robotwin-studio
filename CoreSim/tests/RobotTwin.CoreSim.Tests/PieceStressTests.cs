@@ -105,10 +105,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(material == "CAM", r.Breaks!.BrokeAt(strip.Id) != null);
             // under what rests on them, not under the blow that made them: a glass piece under what glass bears; a strip as it bends past it, for the solve knows no flow
             var m = StructuralMaterial.For(material);
-            // [cam-kiymik-yuku] open: in one of some twenty-five nudged runs (and on Linux) the cylinder lying on a splinter's bevelled edge reads as a load
-            // on a single point there, 352 MPa in one frame where the glass bears 45. One frame of one piece may be so until the stress solve spreads it.
-            var past = r.PieceStress.SelectMany(x => x.Stress.Frames).Select(f => f.MaxVonMises / m.Ultimate).Where(o => o > (material == "CAM" ? 1 : 3)).ToList();
-            Assert.True(past.Count == 0 || (material == "CAM" && past.Count == 1 && past[0] < 10), "past what it bears: " + string.Join(", ", past.Select(o => $"{o:F1}x")));
+            Assert.All(r.PieceStress, x => Assert.All(x.Stress.Frames, f => Assert.InRange(f.MaxVonMises / m.Ultimate, 0, material == "CAM" ? 1 : 3)));
         }
 
         /// <summary>
@@ -135,7 +132,9 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"broke at {r.Breaks!.BrokeAt(strip.Id):F3} s");
-            Assert.InRange(most, 0.2, 3);   // (pressed from above and from below)
+            // pressed from above and from below, and a little harder where the block comes to rest on it: 0.8 to 4.9 in sixteen runs nudged by a nanometre. 11 while the end of
+            // a blow that went over into the next step was read as a load
+            Assert.InRange(most, 0.2, 6);
         }
 
         [Fact]

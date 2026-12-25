@@ -6,7 +6,7 @@ namespace RobotTwin.CoreSim.Mechanics
     public readonly struct ContactSample
     {
         public ContactSample(SceneBody a, SceneBody? b, Vec3 point, Vec3 normal, Vec3 forceOnA, double normalForce = double.NaN, double frictionForce = double.NaN,
-            double slipSpeed = double.NaN, double penetration = double.NaN, Vec3 coupleOnA = default, Vec3? onA = null, Vec3? onB = null, double when = double.NaN, double met = 0)
+            double slipSpeed = double.NaN, double penetration = double.NaN, Vec3 coupleOnA = default, Vec3? onA = null, Vec3? onB = null, double when = double.NaN, double met = 0, bool passedOn = false)
         {
             A = a;
             B = b;
@@ -22,6 +22,7 @@ namespace RobotTwin.CoreSim.Mechanics
             OnB = onB;
             When = when;
             Met = met;
+            PassedOn = passedOn;
         }
 
         /// <summary>[h-temas-kuvvet] The force along the normal (N), the friction across it (N), how fast the surfaces slide past (m/s) and how far they overlap (m).</summary>
@@ -58,8 +59,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public double When { get; }
 
-        /// <summary>[darbe-yuku] How fast the two came together where they met in this step (m/s); 0 where they touched already.</summary>
+        /// <summary>[darbe-yuku] How fast the two came together where they met in this step, or where a blow one of them had just had went on to the other (m/s); 0 where they touched already.</summary>
         public double Met { get; }
+
+        /// <summary>[darbe-devami] Whether <see cref="Met"/> is of a blow passed on: the energy it brings came in where the one of them was struck.</summary>
+        internal bool PassedOn { get; }
 
         public Vec3 Normal { get; }
 

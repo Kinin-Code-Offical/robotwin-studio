@@ -79,7 +79,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     var (_, energy, hardest) = _struckGroups[g];
                     var m = _meetings[i];
-                    _struckGroups[g] = (0, energy + 0.5 * m.Mass * m.Speed * m.Speed, Math.Max(hardest, m.Force));
+                    double brings = _breakContacts[i].PassedOn ? 0 : 0.5 * m.Mass * m.Speed * m.Speed;   // (a struck pane passes the blow on to its rails: counted there again it broke into one more)
+                    _struckGroups[g] = (0, energy + brings, Math.Max(hardest, m.Force));
                 }
             }
 

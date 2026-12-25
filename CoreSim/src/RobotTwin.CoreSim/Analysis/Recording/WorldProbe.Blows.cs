@@ -178,9 +178,6 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 
         private readonly List<Meeting> _met = new List<Meeting>();
 
-        /// <summary>Two that come together slower than this (m/s) only come to rest on each other.</summary>
-        private const double Meets = 0.01;
-
         /// <summary>
         /// A contact's blow: as the engine has it where it is a body's hardest (Hertz's for a round one), else by the same spring. One too
         /// slow to bounce stops what comes as a fast one does: a propeller's tip that touched a wall at 0.1 m/s with its robot behind it
@@ -198,7 +195,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                     hit.PeakImpactForce * hit.PeakImpactForce / (carried * hit.PeakImpactSpeed), hit.PeakImpactImpulse / carried - 1);
             }
 
-            if (!(c.Met > Meets)) return default;
+            if (!(c.Met > PhysicsScene.Meets)) return default;
             var pair = scene.PairOf(Materials.IndexOf(c.A.Material), Materials.IndexOf(c.B?.Material ?? scene.GroundMaterialAt(c.Point.X, c.Point.Y)));
             double back = c.Met > scene.RestitutionThreshold ? pair.Restitution : 0, passed = c.NormalForce * scene.StepTime, mass = passed / ((1 + back) * c.Met);
             double peak = c.Met * Math.Sqrt(pair.Stiffness * mass);

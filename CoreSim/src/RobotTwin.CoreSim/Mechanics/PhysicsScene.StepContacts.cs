@@ -14,9 +14,21 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int A, B;
             public Vec3 Point, Normal, Impulse, Couple, OnA, OnB;
-            public double Weight, Along, Across, Slip, Depth, When, Closing;
+            public double Weight, Along, Across, Slip, Depth, When, Closing, Passing;   // (Closing: how fast the two came together where they met; Passing: where a blow one of them had had went on to the other)
             public bool Fresh;
         }
+
+        /// <summary>Two that come together slower than this (m/s) only come to rest on each other.</summary>
+        internal const double Meets = 0.01;
+
+        /// <summary>
+        /// [darbe-devami] What met something in the substep before (ended at <see cref="_struckUntil"/>), and in this one. A blow lasts a substep or two: the first stops the glass splinter a steel
+        /// block comes down with, the next the block on it, though the two had touched all along. Written down as no blow, that was five times the block's weight for the splinter to carry at rest.
+        /// </summary>
+        private HashSet<SceneBody> _struckBefore = new HashSet<SceneBody>(), _struckNow = new HashSet<SceneBody>();
+        private double _struckUntil = double.NaN;
+
+        private bool WasStruck(int body) => body >= 0 && _struckBefore.Contains(Bodies[body]);
 
         private Dictionary<long, StepContact>? _stepContacts;
         private double _stepFrom;
@@ -55,6 +67,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             HasStepContacts = true;
             double when = Math.Max(0, Math.Min(_pairStep, Time - _stepFrom));
+            if (!(Math.Abs(Time - _struckUntil) < 1e-3 * _h)) _struckBefore.Clear();
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -85,7 +98,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 double w = p.Length;
                 if (w == 0 || c.A < 0 || c.A >= Bodies.Count) continue;
                 // (the substep before's impulses: StoreAndReport has just put this one's in their place)
-                if (!_stepContacts!.TryGetValue(c.Key, out var s)) _stepContacts[c.Key] = s = new StepContact { A = c.A, B = c.B, Fresh = !(_warmNext.TryGetValue(c.Key, out var was) && was.Pn > 0) };
+                bool fresh = !(_warmNext.TryGetValue(c.Key, out var was) && was.Pn > 0);
+                if (!_stepContacts!.TryGetValue(c.Key, out var s)) _stepContacts[c.Key] = s = new StepContact { A = c.A, B = c.B, Fresh = fresh };
                 var at = _state[c.SA].X + c.RA;
                 if (c.SB >= 0 && _state[c.SA].InvMass > 0 && _state[c.SB].InvMass > 0) at += _state[c.SA].DX;
                 s.Point += at * w;
@@ -100,8 +114,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.Across += Math.Sqrt(c.Pt1 * c.Pt1 + c.Pt2 * c.Pt2);
                 s.Slip += (c.Dv0 - c.N * c.Dv0.Dot(c.N)).Length * w;
                 s.Depth = Math.Max(s.Depth, -c.Sep);
-                s.Closing = Math.Max(s.Closing, -c.Vn0);
+                if (fresh && -c.Vn0 > Meets)
+                {
+                    if (!Bodies[c.A].IsStatic) _struckNow.Add(Bodies[c.A]);
+                    if (c.B >= 0 && !Bodies[c.B].IsStatic) _struckNow.Add(Bodies[c.B]);
+                }
+
+                if (s.Fresh || fresh) s.Closing = Math.Max(s.Closing, -c.Vn0);
+                else if (WasStruck(c.A) || WasStruck(c.B)) s.Passing = Math.Max(s.Passing, -c.Vn0);
             }
+
+            (_struckBefore, _struckNow) = (_struckNow, _struckBefore);
+            _struckNow.Clear();
+            _struckUntil = Time + _h;
         }
 
         /// <summary>[cam-kosesi] Where a body touches another as the step ends, whether anything presses there or not: its contacts no further apart than <paramref name="within"/> (m).</summary>
@@ -129,7 +154,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (s.A >= Bodies.Count || s.B >= Bodies.Count) continue;
                 into.Add(new ContactSample(Bodies[s.A], s.B >= 0 ? Bodies[s.B] : null, s.Point / s.Weight, s.Normal.Normalized(), s.Impulse / _pairStep,
                     s.Along / _pairStep, s.Across / _pairStep, s.Slip / s.Weight, Math.Max(0, s.Depth), s.Couple / _pairStep,
-                    s.OnA / s.Weight, s.B >= 0 ? s.OnB / s.Weight : (Vec3?)null, s.When / s.Weight, s.Fresh ? s.Closing : 0));
+                    s.OnA / s.Weight, s.B >= 0 ? s.OnB / s.Weight : (Vec3?)null, s.When / s.Weight, Math.Max(s.Closing, s.Passing), s.Passing > s.Closing));
             }
         }
     }
