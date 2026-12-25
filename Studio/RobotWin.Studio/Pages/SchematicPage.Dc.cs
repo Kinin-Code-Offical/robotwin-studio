@@ -105,7 +105,7 @@ namespace RobotWin.Studio.Pages
             CompiledCircuit compiled;
             try
             {
-                compiled = CircuitCompiler.Compile(W.Schematic, W.Library);
+                compiled = CircuitCompiler.Compile(Fitted, W.Library);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -116,7 +116,7 @@ namespace RobotWin.Studio.Pages
             string? keepSource = _dcSource.SelectedItem as string;
             var keepNets = _dcNets.SelectedItems.Cast<string>().ToList();
             _dcSource.ItemsSource = DcByPart
-                ? W.Schematic.Parts.Where(p => ParameterSweep.Sweepable(p, W.Library).Any()).Select(p => p.RefDes).OrderBy(x => x, NaturalOrder.Comparer).ToList()
+                ? Fitted.Parts.Where(p => ParameterSweep.Sweepable(p, W.Library).Any()).Select(p => p.RefDes).OrderBy(x => x, NaturalOrder.Comparer).ToList()
                 : DcSweep.Sweepable(compiled).Select(d => d.Id).OrderBy(x => x, NaturalOrder.Comparer).ToList();
             var nets = compiled.Netlist.Nets.Where(n => !n.IsGround).Select(n => n.Name).Where(compiled.NodeByNet.ContainsKey)
                 .OrderBy(x => x, NaturalOrder.Comparer).ToList();
@@ -153,13 +153,16 @@ namespace RobotWin.Studio.Pages
             RefreshDcChoices();
         }
 
+        /// <summary>[varyant-her-yerde] The circuit as the chosen alternative has it: what the analyses solve and what is written out.</summary>
+        private static Schematic Fitted => Variants.Active(W.Schematic);
+
         /// <summary>The chosen part's numbers, each as its label and unit.</summary>
         private void FillDcParams()
         {
             if (_dcParam == null) return;
             string? keep = (_dcParam.SelectedItem as ComboBoxItem)?.Tag as string;
             _dcParam.Items.Clear();
-            var part = _dcSource?.SelectedItem is string refDes ? W.Schematic.Parts.FirstOrDefault(p => p.RefDes == refDes) : null;
+            var part = _dcSource?.SelectedItem is string refDes ? Fitted.Parts.FirstOrDefault(p => p.RefDes == refDes) : null;
             if (part == null) return;
             foreach (var p in ParameterSweep.Sweepable(part, W.Library))
                 _dcParam.Items.Add(new ComboBoxItem { Content = Shell.Lang.T(p.Label) + (DcUnitOf(p).Length > 0 ? " (" + DcUnitOf(p) + ")" : string.Empty), Tag = p.Key });
@@ -170,7 +173,7 @@ namespace RobotWin.Studio.Pages
 
         private ParameterDefinition? DcParamDef(out SchematicPart? part)
         {
-            part = _dcSource?.SelectedItem is string refDes ? W.Schematic.Parts.FirstOrDefault(p => p.RefDes == refDes) : null;
+            part = _dcSource?.SelectedItem is string refDes ? Fitted.Parts.FirstOrDefault(p => p.RefDes == refDes) : null;
             string? key = (_dcParam?.SelectedItem as ComboBoxItem)?.Tag as string;
             return part == null || key == null ? null : ParameterSweep.Sweepable(part, W.Library).FirstOrDefault(p => p.Key == key);
         }
@@ -227,7 +230,7 @@ namespace RobotWin.Studio.Pages
             var nets = _dcNets.SelectedItems.Cast<string>().ToList();
             try
             {
-                var compiled = CircuitCompiler.Compile(W.Schematic, W.Library);
+                var compiled = CircuitCompiler.Compile(Fitted, W.Library);
                 var sweep = DcSweep.Run(compiled, source, from, to, (int)Math.Round(count), nets);
                 _dcPlot.XLabel = Shell.Lang.T("kaynak (V)");
                 _dcPlot.XTickLabel = null;
@@ -276,7 +279,7 @@ namespace RobotWin.Studio.Pages
             var nets = _dcNets.SelectedItems.Cast<string>().ToList();
             try
             {
-                var sweep = ParameterSweep.Run(W.Schematic, W.Library, part.RefDes, def.Key, from, to, (int)count, decades, nets);
+                var sweep = ParameterSweep.Run(Fitted, W.Library, part.RefDes, def.Key, from, to, (int)count, decades, nets);
                 var x = decades ? sweep.Values.Select(Math.Log10).ToArray() : sweep.Values;
                 _dcPlot.Series.Clear();
                 int k = 0;

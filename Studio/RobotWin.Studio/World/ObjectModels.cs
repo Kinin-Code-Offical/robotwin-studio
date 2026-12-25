@@ -564,7 +564,7 @@ namespace RobotWin.Studio.World
                 var b = scene.Root.Bounds;
                 double w = board.Width, h = board.Height;
                 m.Bounds = b.IsEmpty ? new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, 13 * Mm) : Scale(b);
-                double top = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardHeight(board);   // [kart-kutle] as headless has it
+                double top = RobotTwin.CoreSim.Sandbox.PinPlaces.BoardHeight(board, Variants.LeftOff(sch));   // [kart-kutle] as headless has it
                 m.CollisionBounds = new Rect3D(-w / 2 * Mm, -h / 2 * Mm, 0, w * Mm, h * Mm, top * Mm);
                 return m;
             }
@@ -609,13 +609,15 @@ namespace RobotWin.Studio.World
             {
             }
 
+            var off = Variants.LeftOff(sch);   // [varyant-her-yerde] the board as the chosen alternative has it
+            sch = Variants.Active(sch);
             var parameters = sch.Parts.ToDictionary(p => p.RefDes, p => sch.ResolveParameters(library, p), StringComparer.OrdinalIgnoreCase);
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
                 var part = sch.FindPart(comp.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
-                if (fp == null || def == null) continue;
+                if (fp == null || def == null || off.Contains(comp.RefDes)) continue;
                 parameters.TryGetValue(comp.RefDes, out var p);
                 // Component body: footprint courtyard footprint, coloured by kind.
                 var c0 = comp.ToBoard(fp.CourtyardMinX, fp.CourtyardMinY);

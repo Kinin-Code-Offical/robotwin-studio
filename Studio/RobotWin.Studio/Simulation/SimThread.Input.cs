@@ -52,8 +52,8 @@ namespace RobotWin.Studio.Simulation
             var what = input.RoutedEvent;
             if (what == Mouse.PreviewMouseWheelEvent || what == Mouse.MouseWheelEvent) return CameraAct.Wheel;
             if (input is MouseButtonEventArgs { ChangedButton: MouseButton.Middle or MouseButton.Right })
-                return what == Mouse.PreviewMouseDownEvent || what == Mouse.MouseDownEvent ? CameraAct.Press
-                    : what == Mouse.PreviewMouseUpEvent || what == Mouse.MouseUpEvent ? CameraAct.Release : null;
+                return what == Mouse.PreviewMouseDownEvent || what == Mouse.MouseDownEvent || what == Mouse.PreviewMouseDownOutsideCapturedElementEvent ? CameraAct.Press
+                    : what == Mouse.PreviewMouseUpEvent || what == Mouse.MouseUpEvent || what == Mouse.PreviewMouseUpOutsideCapturedElementEvent ? CameraAct.Release : null;
             int says = Says(input);
             return says == 0 || (says & ~(_moves | _wheel | _press | _release)) != 0 ? null
                 : (says & ~_moves) == _wheel ? CameraAct.Wheel

@@ -87,12 +87,13 @@ namespace RobotWin.Studio.Models3D
 
         /// <summary>
         /// Builds the board scene. <paramref name="skip"/> leaves out part models (their pads stay),
-        /// e.g. parts the robot assembly draws itself.
+        /// e.g. parts the robot assembly draws itself. The design's chosen alternative is what stands on it: what that leaves off has
+        /// bare pads (<paramref name="off"/>, when <paramref name="design"/> is that alternative already).
         /// </summary>
-        public static BoardScene BuildScene(BoardDocument board, Schematic design, PartLibrary library, Func<string, bool>? skip = null) =>
-            BuildScene(board, design, library, skip, string.Empty, 0, Matrix3D.Identity);
+        public static BoardScene BuildScene(BoardDocument board, Schematic design, PartLibrary library, Func<string, bool>? skip = null, ICollection<string>? off = null) =>
+            BuildScene(board, Variants.Active(design), library, skip, off ?? Variants.LeftOff(design), string.Empty, 0, Matrix3D.Identity);
 
-        private static BoardScene BuildScene(BoardDocument board, Schematic design, PartLibrary library, Func<string, bool>? skip, string prefix, int depth, Matrix3D toRoot)
+        private static BoardScene BuildScene(BoardDocument board, Schematic design, PartLibrary library, Func<string, bool>? skip, ICollection<string> off, string prefix, int depth, Matrix3D toRoot)
         {
             var root = new Model3DGroup();
             var parts = new List<PlacedComponent>();
@@ -103,7 +104,7 @@ namespace RobotWin.Studio.Models3D
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);
-                if (fp == null) continue;
+                if (fp == null || off.Contains(comp.RefDes)) continue;
                 var part = design.FindPart(comp.RefDes);
                 var def = part != null ? library.Find(part.PartId) : null;
                 IReadOnlyDictionary<string, string>? p = part != null && def != null ? design.ResolveParameters(library, part) : null;
@@ -137,7 +138,7 @@ namespace RobotWin.Studio.Models3D
                     var pinModel = ComponentModels.Instance(pins.Build());
                     group.Children.Add(pinModel.Root);
                     var lift = WpfMx.T(0, 0, 11);
-                    var daughter = BuildScene(inner.Board, inner, library, null, prefix + comp.RefDes + "/", depth + 1, lift * placement * toRoot);
+                    var daughter = BuildScene(inner.Board, inner, library, null, Array.Empty<string>(), prefix + comp.RefDes + "/", depth + 1, lift * placement * toRoot);
                     daughter.Root.Transform = new MatrixTransform3D(lift);
                     group.Children.Add(daughter.Root);
                     parts.AddRange(daughter.Parts);
@@ -192,6 +193,7 @@ namespace RobotWin.Studio.Models3D
         public static IReadOnlyList<(string RefDes, string Pin, Point3D Position, Vector3D Direction)> ConnectorAnchors(BoardDocument board, Schematic design, PartLibrary library)
         {
             var result = new List<(string, string, Point3D, Vector3D)>();
+            design = Variants.Active(design);
             foreach (var comp in board.Components)
             {
                 var fp = FootprintLibrary.Get(comp.FootprintId);

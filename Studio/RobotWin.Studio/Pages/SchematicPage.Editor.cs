@@ -120,7 +120,7 @@ namespace RobotWin.Studio.Pages
                 case SchematicCommand.FieldsTable: ShowFieldsTable(); break;   // [fields] Pages/SchematicPage.FieldsTable.cs
                 case SchematicCommand.ExportBom: ExportBom(); break;
                 case SchematicCommand.ExportNetlist: ExportText("KiCad netlist (*.net)|*.net", ".net", () => KiCadExporter.ExportNetlist(W.Schematic, W.Library, W.Schematic.Title), "KiCad netlist"); break;
-                case SchematicCommand.ExportSpice: ExportText("SPICE netlist (*.cir)|*.cir", ".cir", () => SpiceExporter.ExportSpice(W.Schematic, W.Library), "SPICE netlist"); break;
+                case SchematicCommand.ExportSpice: ExportText("SPICE netlist (*.cir)|*.cir", ".cir", () => SpiceExporter.ExportSpice(Fitted, W.Library), "SPICE netlist"); break;
                 case SchematicCommand.ExportFmu: ExportFmu(); break;   // [fmu-export]
                 case SchematicCommand.ExportImage: ExportImage(); break;
                 case SchematicCommand.Print: PrintSheet(); break;
@@ -984,6 +984,11 @@ namespace RobotWin.Studio.Pages
             });
         }
 
+        /// <summary>Old name to new name; a name several parts had ("U?") tells no board from another and is left out.</summary>
+        internal static Dictionary<string, string> Renamed(IEnumerable<RefDesChange> changes) =>
+            changes.GroupBy(c => c.OldRefDes, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1)
+                .ToDictionary(g => g.Key, g => g.First().NewRefDes, StringComparer.OrdinalIgnoreCase);
+
         public void AnnotateNow(AnnotationOptions options)
         {
             W.BeginChange();
@@ -996,7 +1001,7 @@ namespace RobotWin.Studio.Pages
             }
 
             Annotator.ApplyToLinkedData(W.Schematic, changes);
-            var map = changes.ToDictionary(c => c.OldRefDes, c => c.NewRefDes, StringComparer.OrdinalIgnoreCase);
+            var map = Renamed(changes);
             foreach (var f in W.Project.Firmware) if (map.TryGetValue(f.BoardRefDes, out var n)) f.BoardRefDes = n;
             W.CommitChange($"Numaralandırıldı: {changes.Count} parça ({string.Join(", ", changes.Take(5))}{(changes.Count > 5 ? "…" : string.Empty)})");
         }

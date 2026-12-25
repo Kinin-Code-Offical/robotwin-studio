@@ -98,7 +98,7 @@ namespace RobotWin.Studio.Pages
             CompiledCircuit compiled;
             try
             {
-                compiled = CircuitCompiler.Compile(W.Schematic, W.Library);
+                compiled = CircuitCompiler.Compile(Fitted, W.Library);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
             {
@@ -130,7 +130,7 @@ namespace RobotWin.Studio.Pages
             }
             try
             {
-                var compiled = CircuitCompiler.Compile(W.Schematic, W.Library);
+                var compiled = CircuitCompiler.Compile(Fitted, W.Library);
                 var sim = new AnalogSimulator(compiled.Circuit);
                 sim.Initialize(InitialState.OperatingPoint);
                 int outNode = compiled.NodeByNet.TryGetValue(output, out var o) ? o : 0;

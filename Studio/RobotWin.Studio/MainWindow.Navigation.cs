@@ -201,8 +201,8 @@ namespace RobotWin.Studio
                         _ercAt = DateTime.UtcNow;
                         try
                         {
-                            var v = RobotTwin.CoreSim.Design.ElectricalRulesChecker.Check(sch, lib);
-                            _erc = (v.Count(x => x.Severity == RobotTwin.CoreSim.Design.ErcSeverity.Error), v.Count(x => x.Severity == RobotTwin.CoreSim.Design.ErcSeverity.Warning));
+                            var v = RobotTwin.CoreSim.Design.ErcPolicy.Apply(sch, RobotTwin.CoreSim.Design.ElectricalRulesChecker.Check(sch, lib));   // [erc-policy] as the check's own window counts
+                            _erc = (v.Errors, v.Warnings);
                         }
                         catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is NullReferenceException || ex is KeyNotFoundException)
                         {

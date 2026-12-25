@@ -1004,7 +1004,7 @@ namespace RobotWin.Studio.World
                 g.Shape = known.Shape;   // a coin cell, a coil and a round motor roll on their round, not on a hull's facets
             }
             else if (o.Kind == WorldObjectKind.Board && World?.FindDesign(o.DesignId)?.Package.Schematic is { } design
-                     && RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(design, Library) is { } board && RobotTwin.CoreSim.Sandbox.BoardBody.Hull(board) is { } outline)
+                     && RobotTwin.CoreSim.Sandbox.PinPlaces.BoardOf(design, Library) is { } board && RobotTwin.CoreSim.Sandbox.BoardBody.Hull(board, RobotTwin.CoreSim.Design.Variants.LeftOff(design)) is { } outline)
             {
                 g.Hull = outline;   // [govde-zarf] its outline and what stands on it, as a run without a window has it
                 g.Shape = "hull";

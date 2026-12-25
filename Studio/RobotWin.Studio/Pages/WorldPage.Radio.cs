@@ -137,7 +137,7 @@ namespace RobotWin.Studio.Pages
             if (o.Kind == WorldObjectKind.Component) return o.PartId != null && o.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase);
             if (o.Kind != WorldObjectKind.Board) return false;
             var sch = world.FindDesign(o.DesignId)?.Package.Schematic;
-            return sch != null && sch.Parts.Any(p => p.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase));
+            return sch != null && RobotTwin.CoreSim.Design.Variants.Active(sch).Parts.Any(p => p.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase));
         }
 
         private TextBlock LiveText()
@@ -292,7 +292,7 @@ namespace RobotWin.Studio.Pages
 
             if (b.Kind != WorldObjectKind.Board) return false;
             var sch = world.FindDesign(b.DesignId)?.Package.Schematic;
-            return sch != null && sch.Parts.Any(p => Lib.Find(p.PartId) is { Symbol: SymbolKind.Board } d && d.Parameters.Any(x => x.Key == "usb"));
+            return sch != null && RobotTwin.CoreSim.Design.Variants.Active(sch).Parts.Any(p => Lib.Find(p.PartId) is { Symbol: SymbolKind.Board } d && d.Parameters.Any(x => x.Key == "usb"));
         }
 
         private void IrRemoteSection(WorldObject o)

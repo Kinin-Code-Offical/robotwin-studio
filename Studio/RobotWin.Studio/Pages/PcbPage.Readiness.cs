@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Pcb;
 using RobotWin.Studio.Shell;
 
@@ -86,10 +87,11 @@ namespace RobotWin.Studio.Pages
                 again.IsEnabled = false;
                 var copy = Board.Clone();   // the checks read a copy: the board stays editable meanwhile
                 string name = ProjectFileName().Replace(' ', '_');
+                var fitting = Variants.FittingOf(W.Schematic, W.Library);   // [varyant-her-yerde] as the files are written
                 List<ReadinessItem> items;
                 try
                 {
-                    items = await Task.Run(() => FabReadiness.Check(copy, name));
+                    items = await Task.Run(() => FabReadiness.Check(copy, name, fitting));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
                 {

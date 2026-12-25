@@ -231,6 +231,9 @@ namespace RobotWin.Studio.Simulation
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        /// <summary>[varyant-her-yerde] The circuit as the run was built from it: its chosen alternative (null: never run).</summary>
+        private Schematic? _fitted;
+
         public bool Start()
         {
             // [trust] an FMU from a file that came from elsewhere runs only once the user trusts it (asked before the gate)
@@ -251,7 +254,8 @@ namespace RobotWin.Studio.Simulation
                 var settings = AppSettings.Current;
                 double ambient = _workspace.Schematic.Assembly is { Arena: "custom", World: { } world } ? world.AmbientC : settings.AmbientTempC;
                 AmbientC = ambient;
-                Compiled = CircuitCompiler.Compile(Variants.Active(_workspace.Schematic), _workspace.Library, new CompileOptions   // [variants] the active alternative
+                _fitted = Variants.Active(_workspace.Schematic);
+                Compiled = CircuitCompiler.Compile(_fitted, _workspace.Library, new CompileOptions   // [variants] the active alternative
                 {
                     Tolerances = _workspace.Schematic.Tolerances,
                     ToleranceRun = 0,
@@ -701,7 +705,7 @@ namespace RobotWin.Studio.Simulation
             if (assembly == null || assembly.Kind == VehicleKind.None || Compiled == null || Simulator == null) return;
             try
             {
-                Mechanics = new MechatronicSystem(assembly, _workspace.Schematic, _workspace.Library, Compiled, Simulator);
+                Mechanics = new MechatronicSystem(assembly, _fitted!, _workspace.Library, Compiled, Simulator);
                 AddLog(new SimLogEntry(0, "montaj",
                     $"{(assembly.Kind == VehicleKind.Quadcopter ? "Quadcopter" : "Robot araba")} · {Mechanics.TotalMass * 1000:F0} g · {Mechanics.Arena.Name}",
                     AnalogEventKind.StateChange));
@@ -1057,7 +1061,7 @@ namespace RobotWin.Studio.Simulation
             _i2c.Clear();
             _supplies.Clear();
             if (Compiled == null || Simulator == null) return;
-            foreach (var part in _workspace.Schematic.Parts)
+            foreach (var part in _fitted!.Parts)
             {
                 var def = _workspace.Library.Find(part.PartId);
                 if (def?.Symbol != SymbolKind.Board) continue;
@@ -1144,9 +1148,10 @@ namespace RobotWin.Studio.Simulation
 
         private IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
         {
-            foreach (var p in _workspace.Schematic.Parts)
+            var fitted = _fitted!;
+            foreach (var p in fitted.Parts)
                 if (_workspace.Library.Find(p.PartId) is { } def)
-                    yield return (p.RefDes, def, _workspace.Schematic.ResolveParameters(_workspace.Library, p));
+                    yield return (p.RefDes, def, fitted.ResolveParameters(_workspace.Library, p));
         }
 
         /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn, [stm32] PA0 …</summary>
@@ -1183,7 +1188,7 @@ namespace RobotWin.Studio.Simulation
         private void AttachLedStrips(RobotTwin.CoreSim.Firmware.Esp32.IEsp32Board esp, SchematicPart board)
         {
             if (Compiled == null) return;
-            var parts = _workspace.Schematic.Parts
+            var parts = _fitted!.Parts
                 .Select(p => (FullRef: p.RefDes, Def: _workspace.Library.Find(p.PartId)))
                 .Where(p => p.Def != null)
                 .Select(p => (p.FullRef, p.Def!));
@@ -1202,7 +1207,7 @@ namespace RobotWin.Studio.Simulation
         private void AttachLedStrips(FirmwareCoSimulation cosim, SchematicPart board)
         {
             if (Compiled == null) return;
-            var parts = _workspace.Schematic.Parts
+            var parts = _fitted!.Parts
                 .Select(p => (FullRef: p.RefDes, Def: _workspace.Library.Find(p.PartId)))
                 .Where(p => p.Def != null)
                 .Select(p => (p.FullRef, p.Def!));
@@ -1230,12 +1235,12 @@ namespace RobotWin.Studio.Simulation
             string? sda = NetOfAny(board.RefDes, "SDA", "A4", "IO21", "GP4", stmPins?.Sda ?? "PB7");   // [rp2040] GP4/GP5, [stm32] PB7/PB6
             string? scl = NetOfAny(board.RefDes, "SCL", "A5", "IO22", "GP5", stmPins?.Scl ?? "PB6");
             if (sda == null || scl == null) return;
-            foreach (var part in _workspace.Schematic.Parts)
+            foreach (var part in _fitted!.Parts)
             {
                 var def = _workspace.Library.Find(part.PartId);
                 if (def == null || def.FindPin("SDA") == null || def.FindPin("SCL") == null || def.Symbol == SymbolKind.Board) continue;
                 if (netlist.NetOf(part.RefDes, "SDA")?.Name != sda || netlist.NetOf(part.RefDes, "SCL")?.Name != scl) continue;
-                var p = _workspace.Schematic.ResolveParameters(_workspace.Library, part);
+                var p = _fitted!.ResolveParameters(_workspace.Library, part);
                 byte address = ParseAddress(p.TryGetValue("address", out var a) ? a : null);
                 II2cDevice? device = null;
                 switch (def.Id)
@@ -1756,7 +1761,7 @@ namespace RobotWin.Studio.Simulation
         {
             if (Compiled != null && Simulator != null)
             {
-                var list = CircuitDiagnostics.Analyze(_workspace.Schematic, _workspace.Library, Compiled, Simulator, Stress, AmbientC);
+                var list = CircuitDiagnostics.Analyze(_fitted!, _workspace.Library, Compiled, Simulator, Stress, AmbientC);
                 if (ProbeMeter != null && (ProbeMeter.MilliAmpFuseBlown || ProbeMeter.AmpFuseBlown))
                 {
                     list.Insert(0, new Diagnosis(DiagnosisSeverity.Error, "METER_FUSE", "Multimetre sigortası atık",
@@ -1776,7 +1781,7 @@ namespace RobotWin.Studio.Simulation
                 return list;
             }
 
-            return CircuitDiagnostics.Analyze(_workspace.Schematic, _workspace.Library);
+            return CircuitDiagnostics.Analyze(Variants.Active(_workspace.Schematic), _workspace.Library);
         }
 
 

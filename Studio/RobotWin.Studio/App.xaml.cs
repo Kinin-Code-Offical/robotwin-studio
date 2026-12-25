@@ -1441,7 +1441,7 @@ namespace RobotWin.Studio
             }
 
             // [b56-arayuz-kucukler] a closed render window leaves memory; two versions of a circuit compared as drawings
-            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("english-examples", Shell.EnglishExamplesSelfTest.Check()), ("command-ends", Shell.CommandEndsSelfTest.Check()), ("screens", Shell.ScreensSelfTest.Check()), ("panel-alarms", Shell.PanelAlarmsSelfTest.Check()), ("plc-library", Shell.PlcLibrarySelfTest.Check()), ("vehicle-sensors", Shell.VehicleSensorsSelfTest.Check()) })
+            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("variant-reach", Shell.VariantReachSelfTest.Check()), ("english-examples", Shell.EnglishExamplesSelfTest.Check()), ("command-ends", Shell.CommandEndsSelfTest.Check()), ("screens", Shell.ScreensSelfTest.Check()), ("panel-alarms", Shell.PanelAlarmsSelfTest.Check()), ("plc-library", Shell.PlcLibrarySelfTest.Check()), ("vehicle-sensors", Shell.VehicleSensorsSelfTest.Check()) })
             {
                 log.AppendLine($"{name,-15} {(found.Length == 0 ? "OK" : "FAIL " + found)}");
                 if (found.Length > 0) failures++;
@@ -1773,13 +1773,13 @@ namespace RobotWin.Studio
 
                     // (a busy computer may put this thread off for tens of ms; a step is 400)
                     // the window's raw reports, made as WPF makes them: a move is known by them, a button's press is no move
-                    System.Windows.Input.InputEventArgs Report(PresentationSource source, string actions)
+                    System.Windows.Input.InputEventArgs Report(PresentationSource source, string actions, int at = 5)
                     {
                         var made = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
                         var wpf = typeof(System.Windows.Input.InputManager).Assembly;
                         var kinds = wpf.GetType("System.Windows.Input.RawMouseActions", true)!;
                         var report = Activator.CreateInstance(wpf.GetType("System.Windows.Input.RawMouseInputReport", true)!, made, null,
-                            new object[] { System.Windows.Input.InputMode.Foreground, 0, source, Enum.Parse(kinds, actions), 5, 5, 0, IntPtr.Zero }, null);
+                            new object[] { System.Windows.Input.InputMode.Foreground, 0, source, Enum.Parse(kinds, actions), at, at, 0, IntPtr.Zero }, null);
                         var raised = (System.Windows.Input.InputEventArgs)Activator.CreateInstance(wpf.GetType("System.Windows.Input.InputReportEventArgs", true)!, made, null,
                             new[] { null, report }, null)!;   // (WPF's own say no device either: the mouse takes them for its own)
                         raised.RoutedEvent = (RoutedEvent)typeof(System.Windows.Input.InputManager).GetField("PreviewInputReportEvent", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!;
@@ -1804,7 +1804,11 @@ namespace RobotWin.Studio
                     pad.UpdateLayout();
                     Simulation.SimThread.TurnsCamera = () => pad.IsMouseCaptured;
                     foreach (string what in new[] { "Activate, AbsoluteMove", "Button3Press", "AbsoluteMove", "Button3Release" })
+                    {
+                        if (what == "Button3Press" && !pad.IsMouseOver) pad.CaptureMouse();   // (another window may lie over this one)
                         System.Windows.Input.InputManager.Current.ProcessInput(Report(source, what));
+                    }
+
                     Simulation.SimThread.TurnsCamera = camera;
                     kept |= System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
                     bool button = pressed && dragged && let;
@@ -1816,6 +1820,7 @@ namespace RobotWin.Studio
                     pad.MouseDown += (_, _) => gated += System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate) ? 1 : 0;
                     var only = Simulation.SimThread.OnlyCamera;
                     double wheel;
+                    bool outside = false;
                     try
                     {
                         Simulation.SimThread.OnlyCamera = _ => true;
@@ -1828,6 +1833,20 @@ namespace RobotWin.Studio
                         foreach (string what in new[] { "VerticalWheelRotate", "Button2Press", "Button2Release" })
                             System.Windows.Input.InputManager.Current.ProcessInput(Report(source, what));
                         wheel = clock.Elapsed.TotalMilliseconds - from;
+
+                        // let go outside the view it turns: WPF tells of that first, by an event of its own
+                        pad.CaptureMouse();
+                        System.Windows.Input.InputManager.Current.ProcessInput(Report(source, "AbsoluteMove", 500));
+                        Until(() => !slow.InStep);
+                        Until(() => slow.InStep);
+                        from = clock.Elapsed.TotalMilliseconds;
+                        System.Windows.Input.NotifyInputEventHandler tell = (_, n) =>
+                            outside |= n.StagingItem.Input.RoutedEvent == System.Windows.Input.Mouse.PreviewMouseUpOutsideCapturedElementEvent;
+                        System.Windows.Input.InputManager.Current.PostNotifyInput += tell;
+                        foreach (string what in new[] { "Button2Press", "Button2Release" })
+                            System.Windows.Input.InputManager.Current.ProcessInput(Report(source, what, 500));
+                        System.Windows.Input.InputManager.Current.PostNotifyInput -= tell;
+                        wheel = Math.Max(wheel, clock.Elapsed.TotalMilliseconds - from);
                         Simulation.SimThread.OnlyCamera = _ => false;
                         pad.CaptureMouse();
                         System.Windows.Input.InputManager.Current.ProcessInput(Report(source, "VerticalWheelRotate"));   // one that is a panel's: with the gate
@@ -1839,7 +1858,7 @@ namespace RobotWin.Studio
                     }
 
                     kept |= System.Threading.Monitor.IsEntered(Simulation.SimThread.Gate);
-                    bool wheeled = pressed && turned == 2 && gated == 1 && wheel < 200;   // (a step is 400)
+                    bool wheeled = pressed && outside && turned == 2 && gated == 1 && wheel < 200;   // (a step is 400)
                     bool stepOk = wheeled && raw && button && pointer && !kept && !had && frame < 200 && drag < 200 && once == 1 && ticks == 1 && inStep == 0 && without == 0 && longest < 200;
                     log.AppendLine($"gate-long-step  frame={(had ? "had it" : "went on")} drag={(drag < 200 ? "went on" : "waited")} gate={(kept ? "KEPT" : "given back")} pointer={(pointer ? "went on" : $"FAIL {moves:0} ms: {order}")} reports={(raw ? "read" : "FAIL")} button={(button ? "heard" : $"FAIL {pressed} {dragged} {let}")} wheel={(wheeled ? "went on" : $"FAIL {wheel:0} ms: {pressed} {turned} {gated}")} read={once} tick={ticks} in-step={inStep} without={without} {(stepOk ? "OK" : $"FAIL frame {frame:0} drag {drag:0} longest {longest:0} ms")}");
                     if (!stepOk) failures++;
