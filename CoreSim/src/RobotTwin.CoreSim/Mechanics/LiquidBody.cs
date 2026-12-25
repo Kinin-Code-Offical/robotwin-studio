@@ -888,6 +888,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             KeepMovers(dt);
+            if (!DivergenceFree) PushBeneath(scene);   // [dipte-kaldirma] (the other solver keeps no pressure to press with) (what the liquid was solved with is kept without it)
             _poses.Clear();   // (one that has gone and comes back from elsewhere has not swept the way between)
             for (int b = 0; b < _near.Count; b++) _poses[_near[b]] = (_now[b].X, _now[b].Q, _far[b]);
             double cfl = 0.3 * Spacing / Math.Max(speed, 1e-9);
@@ -2463,13 +2464,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var surface = at - n * d;
             var local = bq.InverseRotate(surface - bx);
             var nl = bq.InverseRotate(n);
-            double inv = 1 / (2 * Spacing);
-            long ix = (long)Math.Floor(local.X * inv), iy = (long)Math.Floor(local.Y * inv), iz = (long)Math.Floor(local.Z * inv);
-            // a floor and the wall that rises from it are two faces, each with its own push over its own area: as one cell their pushes went up and out
-            // at once over both areas, and the rim of a glass's floor read 0.7 of ρ·g·H
-            double ax = Math.Abs(nl.X), ay = Math.Abs(nl.Y), az = Math.Abs(nl.Z);
-            int faces = az >= ax && az >= ay ? nl.Z > 0 ? 0 : 1 : ax >= ay ? nl.X > 0 ? 2 : 3 : nl.Y > 0 ? 4 : 5;
-            long key = CellKey(ix, iy, iz, faces);
+            long key = FaceKey(local, nl);
             cells.TryGetValue(key, out var c);
             c.Local += local;
             c.Normal += nl;
@@ -2612,6 +2607,18 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[render] A cell's own key for each of the six ways a face in it may look (20 bits an index).</summary>
         private static long CellKey(long x, long y, long z, int faces) => ((x & 0xFFFFF) << 43) | ((y & 0xFFFFF) << 23) | ((z & 0xFFFFF) << 3) | (long)faces;
+
+        /// <summary>[render] The cell of a body's surface a point of it is in, by the way it faces there (both in the body's frame).</summary>
+        private long FaceKey(Vec3 local, Vec3 nl)
+        {
+            double inv = 1 / (2 * Spacing);
+            long ix = (long)Math.Floor(local.X * inv), iy = (long)Math.Floor(local.Y * inv), iz = (long)Math.Floor(local.Z * inv);
+            // a floor and the wall that rises from it are two faces, each with its own push over its own area: as one cell their pushes went up and out
+            // at once over both areas, and the rim of a glass's floor read 0.7 of ρ·g·H
+            double ax = Math.Abs(nl.X), ay = Math.Abs(nl.Y), az = Math.Abs(nl.Z);
+            int faces = az >= ax && az >= ay ? nl.Z > 0 ? 0 : 1 : ax >= ay ? nl.X > 0 ? 2 : 3 : nl.Y > 0 ? 4 : 5;
+            return CellKey(ix, iy, iz, faces);
+        }
 
         /// <summary>
         /// Puts particles that are close in space close in memory (every 16 substeps), for the caches. [per-takim] Into spare

@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public int Step = -1, Count;
             public Vec3 A, B;
             public readonly List<Vec3> At = new List<Vec3>();
+            public readonly List<int> Of = new List<int>();   // and which they are
         }
 
         private readonly List<SceneBody> _between = new List<SceneBody>();
@@ -48,6 +49,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (gap.Step == _wetStep && gap.Count == Count && (gap.A - a.Position).LengthSquared < still * still && (gap.B - stands).LengthSquared < still * still) return gap;
             (gap.Step, gap.Count, gap.A, gap.B) = (_wetStep, Count, a.Position, stands);
             gap.At.Clear();
+            gap.Of.Clear();
             // the cheap look first: outside the ball round either body it touches neither, and a box is asked before a mesh
             double farA = FarOf(a, near), farB = b != null ? FarOf(b, near) : 0;
             bool meshFirst = b != null && a.WireShape?.Kind == ShapeKind.Mesh, looked = false;
@@ -70,6 +72,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 looked = true;
                 if (Hidden(b, p, nb, db) || Hidden(a, p, na, da)) continue;
                 gap.At.Add(p);
+                gap.Of.Add(i);
             }
 
             return gap;

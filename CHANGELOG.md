@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **What lies at the bottom is lifted by the water.** Nothing pushed a body from below that lay flat on the floor of a vessel: a stone block bore on the floor with 1.5 times its weight where Archimedes leaves 0.6 of it, a thin plate with four times, and wood stayed down for good. The water in the gap under it presses now, and blocks, cylinders and plates are within a tenth of their weight of what they should bear. Wood comes up, a dam that is dry behind is lifted by half, and a plug on an open hole is held down. Test: `LiquidBeneathTests` [dipte-kaldirma]
 - **A sheet's edge on the floor does not lift the box beside it.** Pressed into the box's side it could be taken for lying under the box, and raised 5 kg by a quarter of a millimetre: in one of twenty falls of a cotton sheet beside a crate. Test: `ClothTouchTests` [kumas-yuz]
 - **A sketch with `catch` or a `do`'s `while` on a line of its own compiles.** The breakpoints' line marks came between it and its block, so the fast mode's build failed. Test: `SketchLineHookTests` [satir-kancasi].
 - **A warm part keeps its corners.** A part of more than 64 corners (a turned wheel, a printed gear) lost some of them at its first 0.3 K of warming and shrank instead of growing: a PLA wheel with 192 corners at 50 °C had 0.9991 times its volume, not 1.0061. Test: `ThermalExpansionTests` [isi-genlesme]
