@@ -169,11 +169,23 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void RowsOfPlatesStayStraightAndOutOfEachOther()
         {
-            const double wide = 0.05;
             var rng = new Random(5);
+            FlyAtAWall(Enumerable.Repeat(rng, 400));
+        }
+
+        /// <summary>[koseden-sekme] Of 20 000 more such rows, those that spun at 3 to 12 rad/s: a face whose blow two of its corners bore was thrown back one corner after another.</summary>
+        [Fact]
+        public void AFaceWhoseBlowTwoCornersBoreIsThrownBackAsOne() =>
+            FlyAtAWall(new[] { 1739, 1875, 3749, 4536, 6513, 6752, 12154, 12290, 13054, 14539, 15752, 17303, 19655 }.Select(k => new Random(100000 + k)));
+
+        private void FlyAtAWall(IEnumerable<Random> rows)
+        {
+            const double wide = 0.05;
             double worst = 0, turns = 0;
-            for (int k = 0; k < 400; k++)
+            int k = -1;
+            foreach (var rng in rows)
             {
+                k++;
                 double thick = rng.Next(2) == 0 ? 0.002 + 0.004 * rng.NextDouble() : 0.01 + 0.02 * rng.NextDouble(), speed = 5 + 40 * rng.NextDouble(), between = 0.002 + 0.015 * rng.NextDouble();
                 var s = new PhysicsScene { AirDensity = 0, Gravity = Vec3.Zero, GroundEnabled = false };
                 s.Bodies.Add(new SceneBody { IsStatic = true, Shape = CollisionShape.Box(new Vec3(0.2, 1, 1)), Material = "steel", Position = new Vec3(0.1, 0, 0) });
@@ -197,7 +209,7 @@ namespace RobotTwin.CoreSim.Tests
                 }
             }
 
-            _out.WriteLine($"400 rows: at the most {worst:P2} of a plate into another, {turns:E1} rad/s");
+            _out.WriteLine($"{k + 1} rows: at the most {worst:P2} of a plate into another, {turns:E1} rad/s");
         }
     }
 }

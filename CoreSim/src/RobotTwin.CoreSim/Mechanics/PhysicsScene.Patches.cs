@@ -464,6 +464,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The restitution of a patch's points together: each point's normal speed brought to e times its approach speed, a
         /// point that would have to pull letting go (the active set); false when the patch is left to the point-by-point
         /// pass (a point not bouncing).
+        /// <para>
+        /// [koseden-sekme] What some of its points bore of the blow, the face bore: a stack's points let go one at a time, and two corners on a diagonal hold a plate as well
+        /// as four. The other two, which had borne nothing, left the face to be thrown back one point after another, and one flying row of plates in 3000 spun at 10 rad/s.
+        /// </para>
         /// </summary>
         private bool PatchRestitution(int t, int n)
         {
@@ -478,16 +482,19 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (hi - lo > PatchFlatness) return false;
+            bool struck = false;
             for (int q = 0; q < n; q++)
             {
                 ref var c = ref _contacts[t + q];
-                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.MaxPn == 0 || c.Ahead) return false;
+                if (c.E <= 0 || c.VnMet > -RestitutionThreshold || c.Ahead || PartsGently(in c)) return false;
+                struck |= c.MaxPn != 0;
                 w.Rhs[q] = -(RelativeVelocity(c).Dot(c.N) + c.E * c.VnMet);
                 w.Ms[q] = 1;
                 w.Isc[q] = 0;
                 w.Acc[q] = c.Pn;
             }
 
+            if (!struck) return false;
             if (cache != null)
             {
                 Ready(cache, w);
