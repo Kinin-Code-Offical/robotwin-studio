@@ -239,32 +239,6 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0, a.Ros.Unreadable);
         }
 
-        /// <summary>A camera over a slow network: what could not be sent makes room for what is new.</summary>
-        [Fact]
-        public async Task ASlowNetworkCostsPicturesNotMemory()
-        {
-            using var server = new FakeRosbridge(reads: false);
-            using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
-            await ros.ConnectAsync(TimeSpan.FromSeconds(60));
-            ros.Advertise("/camera", "sensor_msgs/msg/Image");
-            ros.Advertise("/clock", "rosgraph_msgs/msg/Clock");
-            long before = GC.GetTotalMemory(true);
-            var data = new byte[640 * 480 * 3];
-            for (int i = 0; i < 300; i++)   // ten seconds of 640 x 480 at 30 Hz
-            {
-                ros.Publish("/camera", new JsonObject { ["width"] = 640, ["n"] = i, ["data"] = Convert.ToBase64String(data) });
-                ros.Publish("/clock", new JsonObject { ["n"] = i });
-            }
-
-            long held = GC.GetTotalMemory(true) - before;
-            _out.WriteLine($"held {held / 1e6:0} MB, dropped {ros.Dropped}");
-            Assert.True(held < 30_000_000, $"{held / 1e6:0} MB wait to be sent");
-            Assert.InRange(ros.Dropped, 285, 299);   // of the pictures; the clock's small messages all wait
-            var clock = Stopwatch.StartNew();
-            ros.Dispose();
-            Assert.True(clock.Elapsed.TotalSeconds < 3);
-        }
-
         /// <summary>What does arrive arrives in its order, the newest always, and an announcement or an action's answer is never the one left out.</summary>
         [Fact]
         public async Task WhatIsLeftOutIsTheOldestOfItsTopic()
@@ -345,6 +319,41 @@ namespace RobotTwin.CoreSim.Tests
             await a.Until(() => a.Link.Commands == 1);
             Assert.Equal(1, a.Link.Commands);
             Assert.True(held < 150_000_000, $"{held / 1e6:0} MB gathered");
+        }
+    }
+
+    /// <summary>What a slow ROS network costs in memory, counted with no other test beside it.</summary>
+    [Collection("Alone")]
+    public class RosMemoryTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public RosMemoryTests(ITestOutputHelper output) => _out = output;
+
+        /// <summary>A camera over a slow network: what could not be sent makes room for what is new.</summary>
+        [Fact]
+        public async Task ASlowNetworkCostsPicturesNotMemory()
+        {
+            using var server = new FakeRosbridge(reads: false);
+            using var ros = new RosBridgeClient(new Uri($"ws://localhost:{server.Port}/"));
+            await ros.ConnectAsync(TimeSpan.FromSeconds(60));
+            ros.Advertise("/camera", "sensor_msgs/msg/Image");
+            ros.Advertise("/clock", "rosgraph_msgs/msg/Clock");
+            long before = GC.GetTotalMemory(true);
+            var data = new byte[640 * 480 * 3];
+            for (int i = 0; i < 300; i++)   // ten seconds of 640 x 480 at 30 Hz
+            {
+                ros.Publish("/camera", new JsonObject { ["width"] = 640, ["n"] = i, ["data"] = Convert.ToBase64String(data) });
+                ros.Publish("/clock", new JsonObject { ["n"] = i });
+            }
+
+            long held = GC.GetTotalMemory(true) - before;
+            _out.WriteLine($"held {held / 1e6:0} MB, dropped {ros.Dropped}");
+            Assert.True(held < 30_000_000, $"{held / 1e6:0} MB wait to be sent");
+            Assert.InRange(ros.Dropped, 285, 299);   // of the pictures; the clock's small messages all wait
+            var clock = Stopwatch.StartNew();
+            ros.Dispose();
+            Assert.True(clock.Elapsed.TotalSeconds < 3);
         }
     }
 }

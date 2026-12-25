@@ -99,50 +99,57 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// [d20-16] The "su-alti-robotu" template: its ROV, 5 % heavier than its water, is pulled along the tank by its bow
-        /// thruster under water, its motor loaded down by the water as the propeller's own test says, and it stays under.
-        /// [mentese-surtunme-adim] Its hull, with no ballast below, rolls over under its motor's reaction (a few hundred
-        /// millinewtons of thrust, 15–22 rad/s of roll), and how high it rises in 1.5 s is chaotic: in sixteen runs nudged by
-        /// 10⁻⁷ m its top reached 85–98 mm, once past the 95 mm water. Four nudged runs are judged: each drives along with its
-        /// motor loaded, and the median stays under.
+        /// [d20-16] The "su-alti-robotu" template: its bow thruster takes it round and round in the tank's middle under water, upright
+        /// on its keel, its motor loaded down by the water as the propeller's own test says. It touches nothing, so runs nudged by
+        /// 10⁻⁷ m stay together (without a keel it rolled over in half a second, and where it went from there was chance).
         /// </summary>
         [Fact]
-        public void TheUnderwaterRobotDrivesItselfAlongTheTank()
+        public void TheUnderwaterRobotCirclesInItsTank()
         {
-            var tops = new double[4];
-            for (int k = 0; k < tops.Length; k++)
+            var ends = new List<Vec3>();
+            for (int k = 0; k < 2; k++)
             {
                 var w = WorldExamples.UnderwaterRov(Lib);
                 var hull = w.Objects.Single(o => o.Name == "Gövde");
                 hull.Pose.X += k * 1e-7;
                 var prop = w.Objects.Single(o => ReadyParts.Of(o)?.Kind == ReadyPartKind.Propeller);
+                var tank = w.Objects.Single(o => o.Name == "Tank");
                 var wc = WorldCompiler.Compile(w, Lib, c => 0.25);
                 var sim = new AnalogSimulator(wc.Compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
                 sim.Initialize(InitialState.OperatingPoint);
                 var p = WorldPhysics.Build(w, new ApproximateGeometry(w, Lib).GeometryOf, wc);
                 var body = p.Scene.FindBody(hull.Id)!;
-                var start = body.Position;
-                double highest = double.MinValue;
-                for (int i = 0; i < 1500; i++)
+                double highest = double.MinValue, turned = 0, upright = 1, wide = -9;
+                double x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+                for (int i = 0; i < 8000; i++)
                 {
                     sim.Step(1e-3);
                     p.Advance(1e-3, sim);
-                    highest = Math.Max(highest, body.Position.Z + hull.SizeZ / 2);   // its top (the scene body's position is its centre)
+                    highest = Math.Max(highest, body.Position.Z + hull.SizeZ / 2);
+                    upright = Math.Min(upright, body.Orientation.Rotate(new Vec3(0, 0, 1)).Z);
+                    wide = Math.Max(wide, Math.Max(Math.Abs(body.Position.X) - tank.SizeX / 2, Math.Abs(body.Position.Y) - tank.SizeY / 2));
+                    if (i < 4000) continue;
+                    turned += body.AngularVelocity.Z * 1e-3;
+                    (x0, x1) = (Math.Min(x0, body.Position.X), Math.Max(x1, body.Position.X));
+                    (y0, y1) = (Math.Min(y0, body.Position.Y), Math.Max(y1, body.Position.Y));
                 }
 
                 var disc = p.Scene.Propellers.Single();
                 var pr = p.PropReadout(prop.Id)!.Value;
-                double moved = body.Position.X - start.X;
-                _out.WriteLine($"nudged {k}: 1.5 s: moved {moved * 1000:F0} mm along, {(body.Position.Z - start.Z) * 1000:+0;-0} mm up; hull top at most {highest * 1000:F0} mm (water {WorldExamples.RovWaterLevel * 1000:F0} mm); " +
-                               $"{pr.Rpm:F0} rpm, thrust {pr.Thrust * 1000:F0} mN, in water {disc.InLiquid}; speed {body.Velocity.Length * 1000:F0} mm/s");
+                _out.WriteLine($"nudged {k}: circle {(x1 - x0) * 1000:F0} × {(y1 - y0) * 1000:F0} mm about {(x0 + x1) * 500:F0}, {(y0 + y1) * 500:F0}; {turned / 4:F2} rad/s; leans to {Math.Acos(upright) * 180 / Math.PI:F0}°; " +
+                               $"hull top at most {highest * 1000:F0} mm (water {WorldExamples.RovWaterLevel * 1000:F0} mm); {pr.Rpm:F0} rpm, thrust {pr.Thrust * 1000:F0} mN, in water {disc.InLiquid}; speed {body.Velocity.Length * 1000:F0} mm/s");
                 Assert.True(disc.InLiquid, "its thruster works in the water");
-                Assert.True(moved > 0.03, "its thruster pulls it along the tank");
                 Assert.True(pr.Rpm < 5000, "the water loads its motor down (26 000 rpm in air)");
-                tops[k] = highest;
+                Assert.True(highest < WorldExamples.RovWaterLevel, "it stays under the water");
+                Assert.True(upright > 0.8, "its keel keeps it upright");
+                Assert.True(wide < -0.1, "it keeps clear of the walls");
+                Assert.True(turned > 2 * Math.PI, "it goes round");
+                Assert.InRange(x1 - x0, 0.15, 0.30);
+                Assert.InRange(y1 - y0, 0.15, 0.30);
+                ends.Add(body.Position);
             }
 
-            Array.Sort(tops);
-            Assert.True((tops[1] + tops[2]) / 2 < WorldExamples.RovWaterLevel, "it stays under the water (median)");
+            Assert.True((ends[1] - ends[0]).Length < 1e-3, $"{(ends[1] - ends[0]).Length * 1e6:G3} µm apart");
         }
 
         [Fact]

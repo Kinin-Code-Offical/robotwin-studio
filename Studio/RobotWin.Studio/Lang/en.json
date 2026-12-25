@@ -3,6 +3,7 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Omurga": "Keel",
   "tam tur": "whole turns",
   "Sarım değişti": "Turns changed",
   "Trigonometri": "Trigonometry",
@@ -12720,7 +12721,7 @@
   "Seri bağlı iki 12 V akü (24 V) 2,2 Ω'luk yükü bir kalın (AWG 14) ve bir ince (AWG 36) kabloyla besler. Aynı akım kalın kabloyu ısıtmaz; ince kablonun yalıtımı yumuşar, dumanlanır ve yanar, bakırı kızıldan sarıya parlar ve erir, kopan uçlar arasında kısa bir ark çakar.": "Two 12 V batteries in series (24 V) feed a 2.2 Ω load through a thick (AWG 14) and a thin (AWG 36) cable. The same current leaves the thick one cool; the thin one's insulation softens, smokes and burns off, its copper glows from red to yellow and melts, and a short arc flashes across the parted ends.",
   "Pil": "Battery",
   "Tank": "Tank",
-  "Su tankında kendi pervanesiyle ilerleyen küçük su altı robotu: kapalı gövde suyundan %5 ağır, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar.": "A small underwater robot driving itself along a water tank on its own propeller: a sealed hull 5 % heavier than its water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air.",
+  "Havuzda kendi pervanesiyle daire çizen küçük su altı aracı: kapalı gövde, onu dik tutan çelik omurga ve ucu sudan çıkan köpük şamandıra, burnunda 8520 motor ve 55 mm pervane, sırtında 1S LiPo. Pervane suyun yoğunluğunda çalışır: motoru havadakinin onda birinin altına yavaşlar.": "A small underwater vehicle circling in a tank on its own propeller: a sealed hull, a steel keel that holds it upright and a foam float whose tip stands out of the water, an 8520 motor and a 55 mm propeller at its bow, a 1S LiPo on its back. The propeller works at the water's density: its motor slows below a tenth of its speed in air.",
   "Kumaş kaldırıldı": "Cloth removed",
   "Tutturma": "Held by",
   "Bütün kenar": "Whole edge",

@@ -577,6 +577,11 @@ namespace RobotWin.Studio.World
             double typical = Median(standing.Select(r => (Mid(r) - centre).Length));
             var kept = standing.Where(r => standing.Count < 3 || (Mid(r) - centre).Length <= 3 * typical + 1e-6).ToList();
             if (kept.Count == 0) kept.Add(standing[0]);
+            // a pool or a tank whose open water a part stands in is of the subject (the camera stood in the water, and the picture was its reflections)
+            var held = kept.Aggregate(Rect3D.Empty, Rect3D.Union);
+            foreach (var it in _items.Values)
+                if (WorldPhysics.IsOpenWater(it.Object) && it.Visual.Content.Bounds is { IsEmpty: false } wb && it.Visual.Transform.TransformBounds(wb) is var pool
+                    && pool.IntersectsWith(held) && Math.Max(pool.SizeX, pool.SizeY) < 8 * Math.Max(held.SizeX, Math.Max(held.SizeY, held.SizeZ))) kept.Add(pool);
             // a ground painted in its own layers (sand, clay, mats) is what a terrain template is about: the "Kum ve toprak"
             // cover showed the car on grass, its strips outside the frame
             if (World?.Terrain is { } ground && PaintedGround(ground) is { } painted) kept.Add(painted);
