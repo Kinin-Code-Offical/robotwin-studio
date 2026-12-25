@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-13",
+      "date": "2026-12-25",
+      "title": "0.15.13: gerçek zamana yetişen sürüş, içindekilerle çözülen sıvılar",
+      "body": "- **Sürüş:** gövdeler, kablolar ve devre aynı anda, ayrı çekirdeklerde; kablolu araç gerçek zamanın 0,99 katında, en uzun duraklama üçte bire indi.\n- **Sıvı:** konan bardak suyunu tutuyor, hafif parçalar sakin duruyor, bal ve yağ koyuluğunda akıyor.\n- **Parçalar:** sıkıştırılan parça ve yığın duruluyor, ince levha kenarda kalıyor, dişliler havada da tutuyor; kumaş 1,3–2,7 kat hızlı.\n- **ESP32:** çekirdeğin 229 örneğinden 143'ü hızlı kipte derleniyor (51'di); uyku, saat, dokunma ve HTTPS yonganınki gibi.\n- **PLC:** dilin bütün işlevleri, her boyda adres, hatanın yerine giden bağlantı.\n- **API:** devre, kart, arazi, montaj, hava, davranışlar, betikler, eklemler ve operatör paneli düzenlenir; pervane, fan, pompa ve mıknatıs okunur.\n- **Güvenlik:** başkasından gelen koşu dosyası ve betik uygulamanın içinde kod çalıştıramaz.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.13: a drive that keeps up with real time, liquids solved with what is in them",
+        "body": "- **Driving:** bodies, cables and circuit at once, each on a core of its own; a vehicle with cables runs at 0.99 of real time, and its longest stop is a third of what it was.\n- **Liquids:** a cup set down keeps its water, light things lie still, honey and oil flow as slowly as they are thick.\n- **Parts:** squeezed parts and stacks come to rest, thin sheets stay on an edge, gears hold in the air too; cloth is 1.3 to 2.7 times as fast.\n- **ESP32:** 143 of the core's 229 examples build in the fast mode (51 before); sleep, clock, touch and HTTPS as on the chip.\n- **PLC:** every function of the language, addresses of every size, errors that lead to their place.\n- **API:** circuits, boards, terrain, assemblies, air, behaviours, scripts, joints and the operator panel are edited; propellers, fans, pumps and magnets are read.\n- **Safety:** a run file or a script from somebody else cannot run code inside the app.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-12",
       "date": "2026-12-24",
       "title": "0.15.12: beklemeyen pencere, yeni parça modelleri, çok kartlı projeler",

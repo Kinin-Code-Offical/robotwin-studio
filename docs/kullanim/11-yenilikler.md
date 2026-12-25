@@ -2,6 +2,92 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.13 — 25 Aralık 2026 (Erken erişim)
+
+**Sürüş gerçek zamana yetişiyor: aracın gövdeleri, kabloları ve devresi aynı anda, ayrı çekirdeklerde hesaplanıyor. Sıvılar içlerindeki parçalarla birlikte çözülüyor: konan bardak suyunu tutuyor, hafif parçalar sakin duruyor. Gergin kablolar, yığınlar ve sıkıştırılan parçalar durulur, dişliler havada da tutar, kumaş 1,3–2,7 kat hızlı. ESP32 çizimleri hızlı kipte çekirdeğin daha çoğunu kullanıyor. PLC sayfası dilin bütün işlevlerini tanıyor; devre, kart, arazi, montaj ve dünya baştan sona API'den de kuruluyor.**
+
+### Yenilikler
+
+- **API'den dünya düzenleme:** rüzgâr ve hava, kuvvet alanları, davranışlar, C# betikleri; eklemlerin bütün ayarları, nesnelerin ölçüsü, doluluğu, rengi ve çarpışma katmanı, kabloların kesiti ve boyu.
+- **API'den tasarım:** devrenin seçenekleri, elektrik kuralları, parça listesi ve numaralaması; kartın dış hattı, 32 katmana kadar dizilişi, kuralları ve çizimleri; toleranslar ve Monte Carlo; montajda parçaların birbirine eşlenmesi, patlatılmış görünüm; arazi ve engebeli zemin.
+- **İp tambura tam turlarla sarılır:** ipin kartında ve API'de. Duran tamburda bir tur fazlası altı kat yük tutar.
+- **Pervane, fan, pompa ve mıknatıs** API'de, gözlemde, deneyde ve kayıtta okunur: hız, itme, debi, güç, çekme kuvveti.
+- **Operatör paneli** API'den kurulur ve okunur; alarmları koşunun kendisi her PLC taramasından sonra izler, bir tarama süren alarm bile listeye girer.
+- **PLC:** kaydırma, logaritma, trigonometri, dönüştürme ve metin işlevleri, her boyda adres (`%MD1`, `%QB0`), blok şemasında yeni bloklar. Kitaplık hepsini listeler; hataya basınca satırına, basamağına ya da bloğuna gidilir.
+- **Davranış ve betik hataları** penceresiz koşuda da olay olarak gelir.
+- **Osiloskop ve multimetre** çalışan devreye API'den de takılır: sondalar, tetik, kanal işlemleri, spektrum, protokol çözücü.
+- **Hazır devreler API'den** adıyla açılır (`led-button`, `rc-filter`, `arduino-blink` …), başsız programda ve Python'da da.
+- **Hızlı çalışma** Devre sayfasında da var: Çalıştır düğmesinin okunda. Hazır araçlar 1,3–1,5 kat hızlı koşar.
+- **ESP32 çekirdeğinin daha çoğu hızlı kipte:** çekirdeğin 229 örneğinden 143'ü derlenir (51'di). Yazılım zamanlayıcıları (`esp_timer`, `Ticker`, FreeRTOS, Pico alarmları), LED solmaları, dokunma kesmeleri, `WiFiMulti`, `AsyncUDP`, özet ve HMAC sınıfları, WebServer'ın yol kalıpları, IDF'nin LED PWM ve ADC sürücüleri.
+- **ESP32'nin uykusu ve saati:** `RTC_DATA_ATTR` değişkenleri derin uykudan sağ çıkar, `time()` yonganın saatini okur, kart birkaç bacakla ya da dokunuşla uyanır.
+- **PLC programı API'den** okunur, çalışan PLC'ye yüklenir, yeniden başlatılır; dünyanın akış kutusu ile parçanın malzemesi, rengi ve geçmişi de API'den yazılır.
+- **Çok sayfalı devre** API'den kurulur: alt sayfalar, bacakları, parçaların yeri.
+
+### Değişenler
+
+- **Sürüş:** 25 kablolu araç, uygulamada gerçek zamanın 0,86–0,92 katı yerine 0,99'unda gider, daha hızlısı istenirse 1,3 katına çıkar. Çalıştır düğmesinin okunda **Gövdeler kendi çekirdeğinde**; kendiliğinden açıktır. Kayıt, sanal IMU ve ROS açıkken de hız düşmez, sonuç değişmez.
+- **Sürüşteki en uzun duraklama** üçte bire indi: 36 saniyelik sürüşte bir adım 54–163 ms sürüyordu, şimdi en uzunu yaklaşık 30 ms.
+- **ESP32, Pico ve STM32 programları** meşgul bilgisayarda birbirini beklemez: PS5 kumandalı araçta bir saniye 0,50 yerine 0,22 saniyede, dört pervanelide 3,5 yerine 0,75 saniyede hesaplanır. Sonuç aynıdır.
+- **Hızlı kip**, hiçbir şey değişmezken daha uzun adım atar: araç 344 yerine 233 ms'de bir saniye ilerler. Hassas kip aynıdır.
+- **Kumaş ve ince levha** 1,3–2,7 kat hızlı ve kesin çözüme altı kat daha yakın.
+- **Sensörlü dünyalar** da üç çekirdekten yararlanır; çizgi izleyen araç üçte bir daha az hesap ister.
+- **Devre, Montaj ve Kod sayfaları** API ile aynı koşucuyla çalışır; aynı devre iki yerde de aynı sonucu verir. Derlenmemiş Uno ve Nano çizimi Çalıştır'a basınca derlenir, bu sırada pencere donmaz.
+- **Kısmi gazda** devre üçte bir ile yarı arası daha az adım atar; kablolar dörtte bir daha az iş yapar.
+- **Fare tekerleği ve kamera düğmesi** ağır dünyada da uzun adımı beklemez.
+- **Durgun sulu dünyalar** hızlandı: kapağın altında kaynayan su yarı sürede hesaplanır.
+- **DRV8833** gerçek kart gibi ısınır: iki motorda 1,5 A'yı yaklaşık bir dakika, 1,2–1,3 A'yı sürekli taşır.
+
+### Düzeltmeler
+
+- **HTTPS ve TLS'li MQTT**, donanım uyumlu ESP32'de yeniden çalışır. Aynı kipteki kart, ikinci bir kart ondan bir şey isteyince yeniden başlamaz; saati uykuda da ilerler.
+- **Bir karttan öbürüne giden kısa yanıt**, gönderen bağlantıyı kapatınca kaybolmaz.
+- **Yük, ayaklara doğru paylaşılır:** dört direğin üstündeki kirişte ve hafif bacaklı masada her ayağın yükü kapalı biçimle uyuşur ve yerinde durur.
+- **Cam** kırılması gereken vuruşta kırılır, üstüne sakince konan ağırlıkta kırılmaz.
+- **Takla atan gövdedeki dişli ve kremayer** ile duvara vuran pervane gövdenin momentumunu değiştirmez.
+- **Zayıf beslemedeki servo** aldığı gerilim kadar döner; besleme düşünce devre durmaz.
+- **Akış kutusu** durulur, giren kadar çıkar, hangi yöne çevrilirse çevrilsin aynı sonucu verir; yan yana iki basınç yüzü olabilir.
+- **PLC değişken tablosu** yalnız değişen satırı yazar; okunamayan merdiven ya da blok şeması boş açılıp üstüne yazılmaz, nedeni söylenir.
+- **Geri sarılmış parçaya eklenen** delik, desen ya da diş, çubuğun durduğu yere girer ve görünür.
+- **Çakışma, boşluk ve delik denetimi** parçaların gerçek yüzeyini ölçer: içi boş bir kutunun içindeki kart artık çakışma sayılmaz, değen çiftin boşluğu 0 mm yazar. Üçü de API'den istenir.
+- **Tel ucundaki hafif parça** masada yürümez: hazır ışık dünyasında dirençler bir buçuk saniyede 7 mm kayıyordu, şimdi 0,1 mm'de duruyor.
+- **Islak zemindeki parça** ince su filminin direncini duyar: kayarken yavaşlar, düz inen disk filmi sıkarak yavaşlar.
+- **Suda tutulan parçanın yükü** titremez: durgun suda ağırlığının üçte biri kadar oynuyordu.
+- **Kaydetme**, dosyayı o anda okuyan başka bir program yüzünden yarıda kalmaz.
+- **Sıkıştırılan parça** fırlamaz, girdiği kadar itilip durur; duran yığın kendiliğinden kıpırdamaz; dört ayaklı parça dört ayağına da basar.
+- **Yanından geçen parça** aradaki havadan geri atılmaz; ince levha üstündeki kutuyu fırlatmaz.
+- **Telde asılı parçayı** telin bakırı taşır: 100 g, 12 cm'lik telde 14 cm sarkıyordu, fişe kayan halka düşüyordu. Fazla çekilen fiş bir anda çıkmaz, milim milim kayar.
+- **Makaralı ipler** çarpmada tutar; eğik makaralar yoktan enerji vermez, kolun ucundaki makara kolu o uçtan yükler.
+- **Isınan çok köşeli parça** köşe kaybedip küçülmez; ısındıkça genleşir.
+- **Seçili tasarım seçeneği** her yerde geçerlidir: analizler, SPICE ve üretim dosyaları, 3B kart, dünya, araç.
+- **Pusula ve GPS** Devre ve Montaj sayfalarında da çalışır.
+- **STM32 ve Pico W çizimi** kendi kartı için derlenir: donanım zamanlayıcısı kullanan Blue Pill çizimi derlenmiyordu, `LED_BUILTIN` başka bacaktı, çizimin öbür dosyaları derlemeye girmiyordu.
+- **Telle çizilmiş devre** API'den düzenlenirken hatları kopmaz; yan çubuk elektrik hatalarını denetimin saydığı gibi sayar.
+- **Dişli, kayış ve vida** havadaki ve çok parçalı makineyi savurmaz; iç içe konmuş eklemli parçalar dağılmaz; düzlemi hafif eğik mafsallı düzenek de düzgün çalışır.
+- **İnce levha** masanın kenarında kalır; vurulan parça oturduğu yere gömülmez; kırılıp itilen parça yerde takırdamaz; takılan araç doğru yerde durur.
+- **Yere konan ya da düşen bardak** suyunu tutar; bardağa düşen parça suyun içine düşer, dibe çöken blok suyu havaya savurmaz; hafif şamandıra ve ince bardak titremez; bal, gliserin ve yağ kendi koyuluğunda akar; birikintinin derinliği kuramla uyuşur.
+- **Dipte yatan parçayı** su alttan da iter: taş blok tabana ağırlığının 1,5 katıyla basıyordu, şimdi suyun kaldırdığı kadar hafif; tahta dipten yüzeye çıkar.
+- **Devrede anahtarlama anı** ilk mikrosaniyesinden doğrudur: 1 kHz'te kıyılan bobin akımı %2,2 kaçıyordu. Çok PWM'li makinelerde devre biraz daha çok adım atar.
+- **Kendi beslemesini ters çeviren op-amp** yoktan güç vermez, durulur.
+- **Hazır su altı aracı** havuzda daire çizer; köşede takla atıyordu.
+- **Kumaşın yerdeki kenarı** yanındaki kutuyu kaldırmaz.
+- **Aynı çizimi iki pencere birden** derlerken biri hata vermez.
+- **`catch` ya da `while` satırı ayrı yazılmış** ESP32 çizimleri de derlenir.
+- **Dönen top ve silindir** suda her duruşta aynı direnci görür; pervaneye yer etkisi yalnız yere üflerken gelir; her kuvvet parçanın yük listesinde yazar.
+- **PLC sayıları** türlerinin genişliğinde hesaplanır; adresli değişken ilk değeriyle başlar; basamağın bobinleri aynı anda enerji alır; UA_READ ve UA_WRITE, BUSY'yi hep gösterir. REAL artık tek duyarlıklıdır; daha çok basamak gerekiyorsa LREAL kullanın.
+- **Montaj sayfasındaki aracın** ivmeölçeri ve basınç ölçeri dünyanın yerçekimini, sıcaklığını ve yüksekliği okur.
+- **Uygulama** kapanınca hemen kapanır; süreç arkada 15–20 saniye beklemez.
+- **Kenara yaslanan gergin kablo** durulur; kablonun direnci panelde doğru yazar.
+- **Sabit eklem** verilen torkta kopar; çıkarılan eklemin dişlisi, kayışı ve yükü dünyada kalmaz.
+- **Rüzgârdaki parça** çevresinde yeterli havayla hesaplanır; kendi sürükleme katsayısı verilen parça rüzgâr yönünde itilir.
+- **Isınan her parça** oturduğu yeri ısıtır; sensör çıkışı yük altında düşer; ters bağlanan regülatör ve kısa devre olan çevirici yoktan güç vermez.
+- **PWM ile sürülen motorun** akımında gerçekte olmayan dalgalanma kalktı.
+- **Adım motoru** gövdeler kendi çekirdeğindeyken de adım kaçırmaz; kayıt ve sanal sensörler bütün adımı görür.
+- **ESP32** kendisine verilen programı çalıştırır; başka yonganın programı ya da bozuk dosya nedeniyle birlikte reddedilir.
+- **Başkasından gelen dosyalar:** koşu dosyası ve betikler uygulamanın içinde kod çalıştıramaz; robot tanımı ağdaki başka bilgisayara bağlanmaz.
+- **Hatalı FMU ve betik** koşuyu bitirmez; yalnız kendisi durur, nedeni olay olarak gelir.
+- **Yanıt vermeyen Modbus aygıtı ve OPC UA sunucusu** için ne olduğu açıkça yazar.
+- **Vantuzun vakumu** API'de bin kat küçük okunuyordu; eski sayıya göre yazılmış betiği güncelleyin.
+
 ## 0.15.12 — 24 Aralık 2026 (Erken erişim)
 
 **Dünya hesaplanırken pencere çalışmayı sürdürüyor: Dünyayı başlatmak, uzun bir adım ve kaydetme onu bekletmiyor, sürüş meşgul bilgisayarda da hızını koruyor. Çalışan dünya artık kalıcı olarak durmuyor. Parçaların çoğunun yeni modeli var; uygulamada, tekrarda ve penceresiz çekilen resimde aynı. Birden çok kartlı proje bütün olarak düzenleniyor; sıvılar, kumaş ve eklemler dokundukları şeyle birlikte çözülüyor.**

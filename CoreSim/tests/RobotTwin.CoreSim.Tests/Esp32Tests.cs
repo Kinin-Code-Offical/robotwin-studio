@@ -1294,7 +1294,7 @@ void loop() { delay(100); }
                             serial.LastIndexOf("about to hang", StringComparison.Ordinal), "sketch should run again after the reset");
             }
 
-            Assert.True(wall.Elapsed.TotalSeconds < 10, "took " + wall.Elapsed);
+            Assert.True(wall.Elapsed.TotalSeconds < 60, "took " + wall.Elapsed);   // it does not hang; 1 s on its own, 13 beside seven other parts of the suite
         }
     }
 }

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.13] - 2026-12-25 (Early access)
+
 ### Added
 
 - **The assembly's three checks through the API.** `geometry.clashes` lists the parts that share space with how much, where and how deep, `geometry.clearance` the pairs nearer each other than a gap, `geometry.hole_alignment` the holes a bolt would not go through, each with the World page's options and where the parts are now. MCP has them too. Test: `ApiClashTests` [gercek-yuzey]

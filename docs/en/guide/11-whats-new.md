@@ -2,6 +2,92 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.13 — 25 December 2026 (Early access)
+
+**A drive keeps up with real time: a vehicle's bodies, its cables and its circuit are computed at once, each on a core of its own. Liquids are solved together with what is in them: a cup that is set down keeps its water, and light things lie still. Taut cables, stacks and squeezed parts come to rest, gears hold in the air too, and cloth is 1.3 to 2.7 times as fast. The PLC page knows every function of the language; a circuit, a board, terrain, an assembly and a world can be made through the API from beginning to end.**
+
+### Added
+
+- **Editing a world through the API:** wind and air, force fields, behaviours, C# scripts; every setting of a joint, an object's size, infill, colour and collision layer, a cable's gauge and length.
+- **Designing through the API:** a circuit's alternatives, electrical rules, parts list and numbering; a board's outline, its stack of up to 32 layers, its rules and drawings; tolerances and Monte Carlo; mating an assembly's parts and its exploded view; terrain and uneven ground.
+- **A rope lies round a drum with whole turns:** in the rope's card and through the API. A turn more round a fixed drum holds six times the load.
+- **Propellers, fans, pumps and magnets** are read through the API, in observations, experiments and recordings: speed, thrust, flow, power, pull.
+- **The operator panel** is built and read through the API; the run itself watches its alarms after every scan of the PLC, so one that lasts a single scan is on the list too.
+- **PLC:** shifts, logarithms, trigonometry, conversions and text functions, addresses of every size (`%MD1`, `%QB0`), new blocks in a block diagram. The library lists them all; pressing an error goes to its line, its rung or its block.
+- **What a behaviour or a script does wrong** comes as an event in a run without a window too.
+- **An oscilloscope and a multimeter** go on a running circuit through the API too: probes, trigger, channel maths, spectrum, protocol decoder.
+- **The ready circuits through the API,** by name (`led-button`, `rc-filter`, `arduino-blink` …), in the headless program and in Python too.
+- **Fast run** on the Circuit page too, in the run button's arrow: ready vehicles run 1.3 to 1.5 times as fast.
+- **More of the ESP32 core in the fast mode:** 143 of the core's 229 examples build (51 before). Software timers (`esp_timer`, `Ticker`, FreeRTOS's, the Pico's alarms), LED fades, touch interrupts, `WiFiMulti`, `AsyncUDP`, the hash and HMAC classes, WebServer's path patterns, the IDF's LED PWM and ADC drivers.
+- **The ESP32's sleep and clock:** `RTC_DATA_ATTR` variables outlive deep sleep, `time()` reads the chip's clock, and a board wakes by several pads or by touch.
+- **A PLC's program through the API** is read, loaded into the running PLC and started again; a world's flow box and a part's material, colour and history are written through it too.
+- **A circuit over several sheets** is built through the API: sub-sheets, their pins, the sheet each part is on.
+
+### Changed
+
+- **Driving:** a vehicle with 25 cables runs at 0.99 of real time in the app instead of 0.86–0.92, and goes up to 1.3 when asked for more. **Bodies on their own core** in the run button's arrow; on from the start. Recording, a virtual IMU and ROS neither slow it down nor change it.
+- **The longest stop of a drive** is a third of what it was: one step of a 36-second drive took 54 to 163 ms, the longest takes about 30 ms now.
+- **ESP32, Pico and STM32 programs** no longer wait for one another on a busy computer: a second of the car driven by a PS5 controller takes 0.22 seconds instead of 0.50, the quadcopter's 0.75 instead of 3.5. The result is the same.
+- **The fast mode** takes longer steps while nothing changes: a vehicle runs a second in 233 ms instead of 344. The accurate mode is as it was.
+- **Cloth and thin sheets** are 1.3 to 2.7 times as fast, and six times nearer to the exact solution.
+- **Worlds with sensors** gain from three cores too: a line follower takes a third less computing.
+- **The Circuit, Assembly and Code pages** run on the same runner as the API, so a circuit gives the same result in both. An Uno's or a Nano's sketch that has not been built is built when Run is pressed, and the window does not freeze meanwhile.
+- **At part throttle** the circuit takes a third to a half fewer steps, and cables do a quarter less work.
+- **The mouse wheel and the camera's button** do not wait for a long step in a heavy world.
+- **Worlds with quiet water** are faster: water boiling under a lid is computed in half the time.
+- **The DRV8833** heats up as a real board does: it carries 1.5 A in two motors for about a minute, 1.2–1.3 A for good.
+
+### Fixed
+
+- **HTTPS and MQTT over TLS** work again on a hardware-compatible ESP32. In that mode a board no longer restarts when a second one asks it for something, and its clock goes on through sleep.
+- **A short reply from one board to another** is not lost when the sender closes the connection.
+- **A load is shared rightly by what bears it:** each foot of a beam on four posts and of a table with light legs bears what the closed form says, and goes on bearing it.
+- **Glass** breaks at the blow that should break it, and not under a weight laid on it gently.
+- **A gear or a rack on a tumbling body,** and a propeller that hits a wall, leave the body's momentum as it is.
+- **A servo on a weak supply** turns with the voltage it gets, and the circuit does not stop when its supply sags.
+- **A flow box** settles, lets out what goes in, and gives the same result whichever way it is turned; two pressure faces may lie side by side.
+- **A PLC's variable table** writes the changed row alone; a ladder or a block diagram that cannot be read is not opened empty and written over, and the reason is told.
+- **A hole, a pattern or a thread added to a rolled back part** goes in where the bar stands, and is seen.
+- **The checks for clashes, clearances and holes** measure the parts' real surfaces: a board inside a hollow box is no longer a clash, and a pair that touches has a clearance of 0 mm. All three can be asked for through the API.
+- **A light part at the end of a wire** does not walk over the table: in the ready lights world the resistors slid 7 mm in a second and a half, and now stop within 0.1 mm.
+- **A part on a wet floor** feels the thin film of water: it is slowed as it slides, and a disc coming down flat is slowed as it squeezes the film out.
+- **The load on a part held in water** no longer trembles: in still water it swung by a third of its weight.
+- **Saving** is not cut short by another program that is reading the file.
+- **A part squeezed into a gap** no longer flies out, it is pressed as far as it is in; a standing stack does not start by itself; a part on four legs stands on all four.
+- **A part passing by another** is not thrown back by the air between them; a thin sheet does not throw a box that lies on it.
+- **What hangs on a wire** is held by its copper: 100 g sank 14 cm on a 12 cm wire, and a ring that slid to the plug fell off. A plug pulled too hard slides out by millimetres instead of coming out at once.
+- **Ropes over pulleys** hold in a blow; askew pulleys give no energy from nowhere, and a pulley at a boom's tip loads the boom there.
+- **A warm part of many corners** does not lose corners and shrink; it grows as it warms.
+- **A chosen design alternative** holds everywhere: analyses, SPICE and fabrication files, the 3D board, a world, a vehicle.
+- **A compass and a GPS** work on the Circuit and Assembly pages too.
+- **An STM32's and a Pico W's sketch** is built for its own board: a Blue Pill's sketch with a hardware timer did not compile, `LED_BUILTIN` was another pin, and the sketch's other files were left out.
+- **A circuit drawn with wires** keeps its nets when it is edited through the API; the side rail counts electrical errors as the check does.
+- **Gears, belts and screws** no longer throw about a machine in the air or one of many parts; jointed parts set into each other stay together; a linkage in a slightly turned plane works as it should.
+- **A thin sheet** stays on the edge of a table; a struck part does not go into what it rests on; a broken piece that is still pushed does not rattle; a stalled vehicle rests where it should.
+- **A cup set down or dropped** keeps its water; what falls into a glass falls into its water, and a block sinking to the floor does not throw the water up; a light float and a thin cup do not shake; honey, glycerol and oil flow as slowly as they are thick; a puddle is as deep as the theory has it.
+- **What lies at the bottom** is pushed by the water from below too: a stone block bore on the floor with 1.5 times its weight, now it is as much lighter as the water lifts it; wood comes up from the floor.
+- **A circuit right after a switch or a PWM edge** is right from the first microsecond: a coil's current chopped at 1 kHz was 2.2 % off. Machines with many PWM pins take somewhat more steps.
+- **An op-amp that turns its own supply round** gives no power from nowhere and comes to rest.
+- **The ready underwater vehicle** swims in circles in its pool; it tumbled in a corner.
+- **A sheet's edge on the floor** does not lift the box beside it.
+- **Two windows building the same sketch at once** no longer get in each other's way.
+- **ESP32 sketches with `catch` or `while` on a line of its own** build too.
+- **A turned ball or cylinder** has the same drag in water every way it lies; the ground helps a propeller only where it blows on it; every force is in a part's list of loads.
+- **A PLC's numbers** are worked out in the width of their types; a variable with an address starts at its first value; a rung's coils take one power; UA_READ and UA_WRITE always show BUSY. REAL is single precision now: use LREAL where more digits are needed.
+- **A vehicle's accelerometer and barometer** on the Assembly page read its world's gravity, temperature and height.
+- **The app** ends at once when it is closed; its process does not stay for another 15 to 20 seconds.
+- **A taut cable against an edge** comes to rest; the panel tells a cable's true resistance.
+- **A fixed joint** parts at the torque it is given; the gear, belt and load of a removed joint do not stay in the world.
+- **A part in the wind** has enough air round it; one with a drag coefficient of its own is pushed along the wind.
+- **Every part that heats up** warms what it sits on; a sensor's output falls under load; a regulator fed backwards or a shorted converter gives no power from nowhere.
+- **A motor driven by PWM** no longer has a ripple in its current that a real one does not.
+- **A stepper motor** keeps its steps with the bodies on their own core; recordings and virtual sensors see whole steps.
+- **An ESP32** runs the program it is given; another chip's program or a damaged file is refused with its reason.
+- **Files from somebody else:** a run file and scripts cannot run code inside the app, and a robot description does not connect to another computer on the network.
+- **An FMU or a script that goes wrong** does not end the run; it alone stops, and an event says why.
+- **A Modbus device or an OPC UA server that does not answer** is told as such.
+- **A vacuum cup's vacuum** read a thousand times too small through the API; change a script written to the old number.
+
 ## 0.15.12 — 24 December 2026 (Early access)
 
 **The window goes on while the world is computed: pressing Run, a long step and a save no longer hold it up, and a drive keeps its pace on a busy computer. A running world no longer stops for good. Most parts have new models, the same in the app, in a replay and in a picture made without a window. A project of several boards is worked on as one, and liquids, cloth and joints are solved together with what they touch.**
