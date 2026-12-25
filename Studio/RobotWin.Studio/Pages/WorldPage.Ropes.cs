@@ -112,7 +112,10 @@ namespace RobotWin.Studio.Pages
                 foreach (var w in rope.Wraps)
                 {
                     var wrap = w;
-                    string label = (world.Find(w.ObjectId)?.Name ?? "?") + " · μ";
+                    string on = Shell.Lang.ObjectName(world.Find(w.ObjectId)?.Name ?? "?");
+                    Add(NumberField(on + " · " + Shell.Lang.T("tam tur"), w.Turns,
+                        v => Edit("Sarım değişti", () => wrap.Turns = (int)Math.Round(v)), 0, WorldRopeWrap.MaxTurns, "0"));
+                    string label = on + " · μ";
                     Add(NumberField(label, w.Friction ?? WorldRopeWrap.DefaultFriction,
                         v => Edit("Sürtünme değişti", () => wrap.Friction = v), 0, 5, "0.###"));
                 }

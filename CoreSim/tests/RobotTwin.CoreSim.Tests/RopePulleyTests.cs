@@ -211,5 +211,40 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"API: a {a:F4} m/s² (frictionless fixed pulley: {expected:F4})");
             Assert.InRange(a / expected, 0.97, 1.03);
         }
+
+        /// <summary>
+        /// [ip-tur] A rope laid round a fixed drum with a whole turn more, from the API: 1 kg against 0.15 kg at μ = 0.25. Over half a turn the capstan's
+        /// e^(μπ) = 2.19 is too little and the load runs down at g·(1 − 0.15·2.19)/(1 + 0.15·2.19); with a turn more it is 10.6, and the load hangs.
+        /// </summary>
+        [Fact]
+        public void ATurnMoreRoundTheDrumHoldsTheLoad()
+        {
+            double Fell(int turns)
+            {
+                using var s = new ApiSession();
+                JsonNode Ok(string method, string json)
+                {
+                    var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + json.Replace('\'', '"') + "}"))!;
+                    Assert.True(r["error"] == null, method + ": " + r["error"]?.ToJsonString());
+                    return r["result"]!;
+                }
+
+                Ok("world.load", "{'example':'empty','firmware':false}");
+                Ok("world.edit", "{'ops':[{'op':'add_body','shape':'cylinder','size':[0.1,0.1,0.02],'position':[0,0,1],'rpy_deg':[90,0,0],'fixed':true,'name':'Drum'}," +
+                    "{'op':'add_body','shape':'box','size':[0.04,0.04,0.04],'position':[-0.05,0,0.4],'mass_g':150,'name':'Hand'}," +
+                    "{'op':'add_body','shape':'box','size':[0.04,0.04,0.04],'position':[0.05,0,0.6],'mass_g':1000,'name':'Load'}," +
+                    "{'op':'add_rope','a':{'object':'Hand','at':[0,0,0.04]},'b':{'object':'Load','at':[0,0,0.04]}," +
+                    "'wraps':[{'object':'Drum','at':[0,0,0.01],'turns':" + turns + "}],'modulus':2e11}]}");
+                double z0 = (double)Ok("object.get_pose", "{'id':'Load'}")["position"]![2]!;
+                Ok("sim.step", "{'dt':0.001,'steps':300}");
+                return z0 - (double)Ok("object.get_pose", "{'id':'Load'}")["position"]![2]!;
+            }
+
+            double hold = 0.15 * Math.Exp(0.25 * Math.PI), runs = 0.5 * G * (1 - hold) / (1 + hold) * 0.3 * 0.3;
+            double half = Fell(0), more = Fell(1);
+            _out.WriteLine($"half a turn: the load ran {half * 1000:F2} mm down (capstan {runs * 1000:F2}); a turn more: {more * 1000:F3} mm");
+            Assert.InRange(half / runs, 0.97, 1.03);
+            Assert.InRange(more, -1e-4, 1e-3);
+        }
     }
 }

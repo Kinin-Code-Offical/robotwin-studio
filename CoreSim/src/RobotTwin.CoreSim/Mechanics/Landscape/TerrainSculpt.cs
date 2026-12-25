@@ -751,6 +751,18 @@ namespace RobotTwin.CoreSim.Mechanics
             return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
         }
 
+        /// <summary>Uneven ground: gentle rises a third of the map long, up to about 3 % of its size high, with bumps of a centimetre on them. The same map gives the same ground.</summary>
+        public static void Uneven(TerrainMap map)
+        {
+            double s = Math.Max(map.Width, map.Depth);
+            map.Fill((x, y) =>
+            {
+                double big = 0.06 * s / 4 * Fbm(x / s * 3 + 5.3, y / s * 3 - 2.1, 3);
+                double small = 0.012 * Fbm(x * 4 + 1.7, y * 4 + 9.2, 3);
+                return Math.Max(0, big + 0.03 * s / 4) + small;
+            });
+        }
+
         /// <summary>Fractal (fBm) value noise in about −1…1.</summary>
         public static double Fbm(double x, double y, int octaves)
         {

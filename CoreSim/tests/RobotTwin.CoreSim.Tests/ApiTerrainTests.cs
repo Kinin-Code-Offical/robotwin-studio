@@ -184,6 +184,22 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[engebeli-api] Uneven ground from the API: rises over a flat bottom, bumps of a centimetre on them, the same each time.</summary>
+        [Fact]
+        public void UnevenGroundIsTheSameEachTime()
+        {
+            string uneven = Terrain("create", "'width':8,'depth':6,'uneven':true");
+            using var a = World(ops: uneven);
+            using var b = World(ops: uneven);
+            var ground = Ok(a, "terrain.describe", "{'heights':true}")!;
+            Assert.Equal(ground.ToJsonString(), Ok(b, "terrain.describe", "{'heights':true}")!.ToJsonString());
+            double low = (double)ground["min"]!, high = (double)ground["max"]!;
+            Assert.InRange(low, -0.013, 0);
+            Assert.InRange(high, 0.05, 0.2);
+            using var flat = World(ops: Terrain("create", "'width':8,'depth':6"));
+            Assert.Equal(0, (double)Ok(flat, "terrain.describe")!["max"]!);
+        }
+
         [Fact]
         public void WhatCannotBeIsRefusedByName()
         {
@@ -207,7 +223,7 @@ namespace RobotTwin.CoreSim.Tests
                 (Terrain("smudge", "'points':[[0,0]]"), "2 … 10000"), (Terrain("ramp", "'from':[0,0],'to':[0.01,0]"), "a cell (0.05 m)"), (Terrain("stamp", "'kind':'hole','points':[[0,0]]"), "pothole"),
                 (Terrain("extend"), "west"), (Terrain("extend", "'east':2000,'north':2000"), "2049"), (Terrain("create", "'heights':[[0,0],[0]],'cell':0.1"), "heights[1]"),
                 (Terrain("create", "'heights':[[0,0],[0,0]]"), "'cell'"), (Terrain("create", "'heights':[[0,0],[0,1e9]],'cell':0.1"), "heights[1][1]"),
-                (Terrain("create", "'heights':[[0,0],[0,0]],'cell':0.1,'width':3"), "width"), ("{'op':'add_prop','prop':'tre','x':0,'y':0}", "tree"), ("{'op':'add_prop','prop':'tree','x':0}", "'y'"),
+                (Terrain("create", "'heights':[[0,0],[0,0]],'cell':0.1,'width':3"), "width"), (Terrain("create", "'heights':[[0,0],[0,0]],'cell':0.1,'uneven':true"), "uneven"), ("{'op':'add_prop','prop':'tre','x':0,'y':0}", "tree"), ("{'op':'add_prop','prop':'tree','x':0}", "'y'"),
                 ("{'op':'ground','id':'Nobody'}", "Nobody"),
             })
                 Assert.Contains(what, Refused(s, op));

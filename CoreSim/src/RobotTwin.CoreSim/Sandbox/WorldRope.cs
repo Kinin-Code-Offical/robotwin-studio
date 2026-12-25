@@ -102,6 +102,13 @@ namespace RobotTwin.CoreSim.Sandbox
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public double? Friction { get; set; }
 
+        /// <summary>[ip-tur] The whole turns it is laid round it with, besides the arc from where it comes to where it goes: a rope on a winch's drum has several.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Turns { get; set; }
+
+        /// <summary>The most turns a rope is laid round a part with.</summary>
+        public const int MaxTurns = 1000;
+
         /// <summary>A rope's friction on a pulley, a drum or a peg when none is given.</summary>
         public const double DefaultFriction = 0.25;
 
@@ -153,7 +160,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (world.Find(w.ObjectId) is not { } o || poseOf(w.ObjectId) is not { } pose) return null;
                 var (centre, axis, radius) = WrapCircle(o, pose.Position, pose.Orientation, w);
-                tether.Wraps.Add(new TetherWrap(null, centre, axis, radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction));
+                tether.Wraps.Add(new TetherWrap(null, centre, axis, radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction) { Turns = w.Turns });
                 centres.Add(centre);
                 axes.Add(axis);
             }

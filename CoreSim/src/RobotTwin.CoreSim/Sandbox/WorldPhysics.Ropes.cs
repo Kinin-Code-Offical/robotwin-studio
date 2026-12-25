@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     var body = it.Body;
                     var (centre, axis, radius) = WorldRopes.WrapCircle(it.Object, pose.Position, pose.Orientation, w);   // [ip-cizim] as the view draws it
                     tether.Wraps.Add(new TetherWrap(body, body.Orientation.InverseRotate(centre - body.Position), body.Orientation.InverseRotate(axis),
-                        radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction));
+                        radius, w.Side >= 0 ? 1 : -1, w.Friction ?? WorldRopeWrap.DefaultFriction) { Turns = w.Turns });
                     centres.Add(centre);
                     axes.Add(axis);
                 }

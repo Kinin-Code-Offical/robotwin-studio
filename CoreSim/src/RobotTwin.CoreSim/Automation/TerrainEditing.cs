@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The tools, each with the fields it takes.</summary>
         private static readonly Dictionary<string, string[]> Tools = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["create"] = new[] { "op", "tool", "width", "depth", "cell", "layer", "heights" },
+            ["create"] = new[] { "op", "tool", "width", "depth", "cell", "layer", "uneven", "heights" },
             ["resample"] = new[] { "op", "tool", "width", "depth", "cell" },
             ["extend"] = new[] { "op", "tool", "west", "east", "south", "north" },
             ["remove"] = new[] { "op", "tool" },
@@ -223,6 +223,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 foreach (string side in new[] { "width", "depth" })
                     if (J.Has(op, side)) throw ApiException.BadParam(side, "the heights have it: their columns and rows, a 'cell' apart");
+                if (J.Has(op, "uneven")) throw ApiException.BadParam("uneven", "the heights say how the ground goes");
                 double cell = J.ReqNum(op, "cell", TerrainMap.MinCell, MaxCell);
                 if (!(raw is JsonArray rows) || rows.Count < 2 || !(rows[0] is JsonArray first) || first.Count < 2)
                     throw ApiException.BadParam("heights", "expected rows of heights (m), from −Y to +Y, each from −X to +X, two or more of each");
@@ -246,6 +247,7 @@ namespace RobotTwin.CoreSim.Automation
             double fine = J.Num(op, "cell", TerrainMap.MinCell, MaxCell) ?? Math.Max(0.02, Math.Round(Math.Max(width, depth) / 300, 2));   // about 300 points a side
             var map = new TerrainMap(width, depth, fine, 0, 0, layer);
             Coarser(map, fine, note);
+            if (J.Bool(op, "uneven", false)) TerrainSculpt.Uneven(map);
             return map;
         }
 

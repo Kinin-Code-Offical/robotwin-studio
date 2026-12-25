@@ -669,7 +669,7 @@ yolu görünür. Geri silme tuşu son parçayı geri alır, Enter öbür ucu iml
 
 - **Uzunluk:** ip başlangıçta gergindir; elle uzatılınca gevşek başlar, **Gergin başlasın** geri alır.
 - **Çap**, **Malzeme** (naylon, polyester, aramid, çelik tel) ve **Esneklik modülü**.
-- Sarıldığı her parçanın sürtünmesi (μ).
+- Sarıldığı her parça için ona sarılı **tam tur** sayısı (vinç tamburu gibi) ve sürtünme (μ).
 - **İpi kaldır.**
 
 Makara bir menteşeyle zemine bağlanıp iki yük ipin uçlarına asılınca Atwood makinesi, iki makarayla palanga kurulur.

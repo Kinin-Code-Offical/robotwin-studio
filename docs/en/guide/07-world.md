@@ -671,7 +671,7 @@ them past the friction limit (e^(μθ)). A click on a rope in the scene tree's *
 
 - **Length:** the rope starts taut; made longer by hand it starts slack, **Start taut** puts it back.
 - **Diameter**, **Material** (nylon, polyester, aramid, steel wire) and **Young's modulus**.
-- The friction (μ) of each part it goes round.
+- For each part it goes round, the **whole turns** it lies round it with (a winch's drum) and the friction (μ).
 - **Remove the rope.**
 
 A pulley hinged to the ground with two loads hanging from the rope's ends is Atwood's machine; two pulleys make a block

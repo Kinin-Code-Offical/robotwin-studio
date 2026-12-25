@@ -252,17 +252,7 @@ namespace RobotWin.Studio.Pages
         private void CreateTerrain(WorldDocument world, double w, double d, double cell, int layer, bool bumpy)
         {
             var map = new TerrainMap(w, d, cell, 0, 0, TerrainLayers.Get(layer).Id);
-            if (bumpy)
-            {
-                double s = Math.Max(map.Width, map.Depth);
-                map.Fill((x, y) =>
-                {
-                    double big = 0.06 * s / 4 * TerrainSculpt.Fbm(x / s * 3 + 5.3, y / s * 3 - 2.1, 3);
-                    double small = 0.012 * TerrainSculpt.Fbm(x * 4 + 1.7, y * 4 + 9.2, 3);
-                    return Math.Max(0, big + 0.03 * s / 4) + small;
-                });
-            }
-
+            if (bumpy) TerrainSculpt.Uneven(map);
             Edit(bumpy ? "Engebeli arazi oluşturuldu" : "Arazi oluşturuldu", () =>
             {
                 world.Terrain = map;

@@ -402,14 +402,17 @@ namespace RobotTwin.CoreSim.Automation
                         for (int i = 0; i < wraps.Count; i++)
                         {
                             string field = "wraps[" + i + "]";
-                            var w = wraps[i] as JsonObject ?? throw ApiException.BadParam(field, "an object: {\"object\", \"at\", \"axis\", \"radius\", \"side\", \"friction\"}");
+                            var w = wraps[i] as JsonObject ?? throw ApiException.BadParam(field, "an object: {\"object\", \"at\", \"axis\", \"radius\", \"side\", \"turns\", \"friction\"}");
                             var at = J.Vec(w, "at", 1e4) ?? Vec3.Zero;
                             var axis = J.Vec(w, "axis", 1e4) ?? Vec3.UnitZ;
                             if (axis.Length < 1e-9) throw ApiException.BadParam(field + ".axis", "a direction, not nought");
                             int side = J.Int(w, "side", 0);
                             if (side < -1 || side > 1) throw ApiException.BadParam(field + ".side", "-1 (clockwise about its axis), 1 (counter-clockwise) or 0 (the way that bends the rope round it)");
+                            int turns = J.Int(w, "turns", 0);
+                            if (turns < 0 || turns > WorldRopeWrap.MaxTurns) throw ApiException.BadParam(field + ".turns", "a whole number within 0 … " + WorldRopeWrap.MaxTurns);
                             rope.Wraps.Add(new WorldRopeWrap
                             {
+                                Turns = turns,
                                 ObjectId = ObjectKey(doc, J.ReqStr(w, "object"), field + ".object"), X = at.X, Y = at.Y, Z = at.Z,
                                 AxisX = axis.X, AxisY = axis.Y, AxisZ = axis.Z, Radius = J.Num(w, "radius", 0, 100) ?? 0, Side = side,
                                 Friction = J.Num(w, "friction", 0, 10)
