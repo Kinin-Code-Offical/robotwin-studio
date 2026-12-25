@@ -627,7 +627,7 @@ namespace RobotTwin.CoreSim.Instruments
             {
                 double x = MultimeterSpec.IsCurrent(_mode) ? iMa + iA : v;
                 if (_mode == MultimeterMode.AcVoltage || _mode == MultimeterMode.AcCurrent) x = AcFilter(x, dt);
-                Integrate(x, dt);
+                Integrate(x, t, dt);
                 _sumMa += iMa * dt;
                 _sumA += iA * dt;
                 if (_mode == MultimeterMode.Frequency) CountEdges(t, dt, x);
@@ -674,14 +674,22 @@ namespace RobotTwin.CoreSim.Instruments
             return _acState;
         }
 
-        private void Integrate(double x, double dt)
+        /// <summary>
+        /// [metre] The converter integrates over whole tenths of a second up to the display's update: five periods of a 50 Hz and six of a
+        /// 60 Hz mains, whose hum adds up to nothing. Over all of the third of a second it moved a reading by up to four times its accuracy.
+        /// </summary>
+        private void Integrate(double x, double t, double dt)
         {
             double xp = double.IsNaN(_prevX) ? x : _prevX;
-            _sum += 0.5 * (xp + x) * dt;
-            _sumSq += 0.5 * (xp * xp + x * x) * dt;
-            _span += dt;
             if (x < _winMin) _winMin = x;
             if (x > _winMax) _winMax = x;
+            double every = 1.0 / UpdateRate, aperture = every < 0.1 ? every : Math.Floor(every * 10.0 + 1e-6) * 0.1;
+            double from = Math.Max(t - dt, _nextUpdate - aperture), to = Math.Min(t, _nextUpdate);
+            if (!(to > from)) return;
+            double a = xp + (x - xp) * (from - (t - dt)) / dt, b = xp + (x - xp) * (to - (t - dt)) / dt;
+            _sum += 0.5 * (a + b) * (to - from);
+            _sumSq += 0.5 * (a * a + b * b) * (to - from);
+            _span += to - from;
         }
 
         private void CountEdges(double t, double dt, double x)
@@ -812,7 +820,7 @@ namespace RobotTwin.CoreSim.Instruments
                 case MultimeterMode.Continuity:
                 {
                     double voc = MultimeterSpec.OhmOpenVoltage, rs = Range.Aux;
-                    ExternalVoltage = mean > voc * 1.01 + 0.02 || mean < -0.02;
+                    ExternalVoltage = _winMax > voc * 1.01 + 0.02 || _winMin < -0.02;   // by its extremes: a mains voltage has no mean
                     value = ExternalVoltage || mean >= voc * 0.9995 ? double.PositiveInfinity : rs * Math.Max(0.0, mean) / (voc - mean);
                     if (ExternalVoltage) warning = "Devrede gerilim var! Ω ölçümü yalnızca enerjisiz devrede geçerlidir.";
                     beep = _mode == MultimeterMode.Continuity && !ExternalVoltage && value < MultimeterSpec.ContinuityThreshold;
@@ -820,7 +828,7 @@ namespace RobotTwin.CoreSim.Instruments
                 }
 
                 case MultimeterMode.Diode:
-                    ExternalVoltage = mean > MultimeterSpec.DiodeOpenVoltage * 1.01 + 0.02 || mean < -0.05;
+                    ExternalVoltage = _winMax > MultimeterSpec.DiodeOpenVoltage * 1.01 + 0.02 || _winMin < -0.05;
                     value = ExternalVoltage ? double.PositiveInfinity : mean;
                     if (ExternalVoltage) warning = "Devrede gerilim var! Diyot testi enerjisiz devrede yapılır.";
                     beep = !ExternalVoltage && mean < 0.05;
@@ -991,9 +999,9 @@ namespace RobotTwin.CoreSim.Instruments
                         return true;
                     case Ammeter _:
                         continue;
-                    case VoltageSource vs when !(vs is Battery) && Math.Abs(vs.Waveform.Value(0.0)) > 0.05:
+                    case VoltageSource vs when !(vs is Battery) && vs.Waveform.Peak > 0.05:
                         return true;
-                    case CurrentSource cs when Math.Abs(cs.Waveform.Value(0.0)) > 1e-9:
+                    case CurrentSource cs when cs.Waveform.Peak > 1e-9:
                         return true;
                 }
             }

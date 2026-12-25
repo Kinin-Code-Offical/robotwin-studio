@@ -6,11 +6,15 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
     /// <summary>One-sided amplitude spectrum of a real signal.</summary>
     public sealed class Spectrum
     {
-        public Spectrum(double[] frequency, double[] amplitude)
+        /// <param name="bin">What a bin is of one of the Hann-windowed record's own, which the noughts it is filled up with make finer; 0 for no window.</param>
+        public Spectrum(double[] frequency, double[] amplitude, double bin = 0)
         {
             Frequency = frequency;
             Amplitude = amplitude;
+            _bin = bin;
         }
+
+        private readonly double _bin;
 
         /// <summary>Bin frequencies (Hz).</summary>
         public double[] Frequency { get; }
@@ -18,7 +22,31 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
         /// <summary>Peak amplitude of a sinusoid at that frequency (window-corrected).</summary>
         public double[] Amplitude { get; }
 
-        /// <summary>Frequency of the largest bin above <paramref name="minHz"/> (parabolic interpolation between bins).</summary>
+        /// <summary>
+        /// [tepe-okuma] The true frequency and amplitude of the line whose highest bin is <paramref name="k"/>, from that bin and its larger
+        /// neighbour by the Hann window's own shape: a line between two bins stands up to 15 % (1.4 dB) lower in them.
+        /// </summary>
+        public (double Hz, double Amplitude) Line(int k)
+        {
+            double top = Amplitude[k];
+            if (k <= 0 || k >= Amplitude.Length - 1 || _bin <= 0 || !(top > 0)) return (Frequency[k], top);
+            int side = Amplitude[k + 1] >= Amplitude[k - 1] ? 1 : -1;
+            double ratio = Amplitude[k + side] / top, d = 0, far = 0.5;
+            for (int i = 0; i < 40; i++)
+            {
+                double at = 0.5 * (d + far);
+                if (Hann((1 - at) * _bin) < ratio * Hann(at * _bin)) d = at;
+                else far = at;
+            }
+
+            return (Frequency[k] + side * d * (Frequency[1] - Frequency[0]), top / Hann(d * _bin));
+        }
+
+        /// <summary>What a Hann window leaves of a line that is <paramref name="x"/> of the record's own bins away from where it is read.</summary>
+        private static double Hann(double x) =>
+            x < 1e-6 ? 1 : Math.Abs(x - 1) < 1e-6 ? 0.5 : Math.Sin(Math.PI * x) / (Math.PI * x * (1 - x * x));
+
+        /// <summary>Frequency of the largest line above <paramref name="minHz"/>.</summary>
         public double PeakFrequency(double minHz = 0)
         {
             int best = -1;
@@ -29,12 +57,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             }
 
             if (best <= 0) return 0;
-            if (best >= Amplitude.Length - 1) return Frequency[best];
-            double a = Amplitude[best - 1], b = Amplitude[best], c = Amplitude[best + 1];
-            double den = a - 2 * b + c;
-            double shift = Math.Abs(den) > 1e-300 ? 0.5 * (a - c) / den : 0;
-            double df = Frequency[1] - Frequency[0];
-            return Frequency[best] + shift * df;
+            return Line(best).Hz;
         }
     }
 
@@ -137,7 +160,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 a[k] = Math.Sqrt(re[k] * re[k] + im[k] * im[k]) * (k == 0 ? scale / 2 : scale);
             }
 
-            return new Spectrum(f, a);
+            return new Spectrum(f, a, window && count > 2 ? (count - 1) / (double)n : 0);
         }
 
         /// <summary>

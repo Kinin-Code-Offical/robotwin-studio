@@ -297,8 +297,8 @@ namespace RobotTwin.CoreSim.Instruments
             var none = new List<DecodedField>();
             if (DecodeProtocol.Length == 0) return none;
             double[]? Wire(int channel) => channel >= 0 && channel < Channels.Count ? frame.TraceOf(Channels[channel])?.Values : null;
-            // The logic threshold: half way between the wire's lowest and highest level in the frame.
-            double Threshold(double[] v)
+            // The logic threshold: half way between the wire's lowest and highest level in the frame; a wire that does not move has the clock's.
+            double Threshold(double[] v, double still = double.PositiveInfinity)
             {
                 double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
                 foreach (double x in v)
@@ -307,7 +307,7 @@ namespace RobotTwin.CoreSim.Instruments
                     if (x > hi) hi = x;
                 }
 
-                return hi - lo < 0.2 ? double.PositiveInfinity : (lo + hi) / 2;
+                return hi - lo < 0.2 ? still : (lo + hi) / 2;
             }
 
             var a = Wire(DecodeA);
@@ -319,13 +319,15 @@ namespace RobotTwin.CoreSim.Instruments
                 case "I2C":
                 {
                     var b = Wire(DecodeB);
-                    return b == null ? none : ProtocolDecoder.I2c(a, b, frame.StartTime, frame.SampleInterval, Threshold(a));
+                    return b == null ? none : ProtocolDecoder.I2c(a, b, frame.StartTime, frame.SampleInterval, Threshold(a), Threshold(b, Threshold(a)));
                 }
 
                 case "SPI":
                 {
                     var b = Wire(DecodeB);
-                    return b == null ? none : ProtocolDecoder.Spi(a, b, Wire(DecodeC), frame.StartTime, frame.SampleInterval, Threshold(a), DecodeSpiMode);
+                    var c = Wire(DecodeC);
+                    return b == null ? none : ProtocolDecoder.Spi(a, b, c, frame.StartTime, frame.SampleInterval, Threshold(a), DecodeSpiMode,
+                        dataThreshold: Threshold(b, Threshold(a)), selectThreshold: c == null ? double.NaN : Threshold(c, Threshold(a)));
                 }
 
                 default:
@@ -941,35 +943,55 @@ namespace RobotTwin.CoreSim.Instruments
             m.Mean = sum / count;
             m.Rms = Math.Sqrt(Math.Max(0, sumSq / count));
 
-            // Top/base from the 2nd/98th percentile so noise spikes do not move them.
+            // [skop-olcum] the levels as a scope finds them (IEEE 181): halfway between the extremes the samples fall into a high and
+            // a low half, and each half's level is where they lie densest, or its extreme when nowhere (a sine, a ramp). By the 2nd and
+            // 98th percentile a pulse shorter than 2 % of its period had no height and no period.
             var sorted = new double[count];
             int k = 0;
             foreach (double x in v) if (!double.IsNaN(x)) sorted[k++] = x;
             Array.Sort(sorted);
             m.Base = sorted[(int)(0.02 * (count - 1))];
             m.Top = sorted[(int)Math.Ceiling(0.98 * (count - 1))];
+            if (m.Top - m.Base < Math.Max(0.15 * scale, 1e-12) && max - min < Math.Max(0.5 * scale, 1e-12)) return m;   // a level and its noise
+            int half = 0;
+            while (half < count && sorted[half] <= 0.5 * (min + max)) half++;
+            m.Base = Level(sorted, 0, half, false);
+            m.Top = Level(sorted, half, count, true);
             double amp = m.Top - m.Base;
-            if (amp < Math.Max(0.15 * scale, 1e-12)) return m;
+            if (!(amp > 0)) return m;
 
             double mid = 0.5 * (m.Top + m.Base), hyst = 0.1 * amp;
             var rises = new List<double>();
             var falls = new List<double>();
             bool? high = null;
-            double lastUp = double.NaN, lastDown = double.NaN;
+            // a noisy slow edge crosses the middle several times: the crossing is halfway between its first and its last
+            double firstUp = double.NaN, lastUp = double.NaN, firstDown = double.NaN, lastDown = double.NaN;
             for (int i = 1; i < v.Length; i++)
             {
                 double a = v[i - 1], b = v[i];
                 if (double.IsNaN(a) || double.IsNaN(b)) continue;
-                if (a < mid && b >= mid) lastUp = (i - 1 + (mid - a) / (b - a)) * dt;
-                if (a > mid && b <= mid) lastDown = (i - 1 + (a - mid) / (a - b)) * dt;
+                if (a < mid - hyst) firstUp = double.NaN;
+                if (a > mid + hyst) firstDown = double.NaN;
+                if (a < mid && b >= mid)
+                {
+                    lastUp = (i - 1 + (mid - a) / (b - a)) * dt;
+                    if (double.IsNaN(firstUp)) firstUp = lastUp;
+                }
+
+                if (a > mid && b <= mid)
+                {
+                    lastDown = (i - 1 + (a - mid) / (a - b)) * dt;
+                    if (double.IsNaN(firstDown)) firstDown = lastDown;
+                }
+
                 if (high != true && b > mid + hyst)
                 {
-                    if (high == false && !double.IsNaN(lastUp)) rises.Add(lastUp);
+                    if (high == false && !double.IsNaN(lastUp)) rises.Add(0.5 * (firstUp + lastUp));
                     high = true;
                 }
                 else if (high != false && b < mid - hyst)
                 {
-                    if (high == true && !double.IsNaN(lastDown)) falls.Add(lastDown);
+                    if (high == true && !double.IsNaN(lastDown)) falls.Add(0.5 * (firstDown + lastDown));
                     high = false;
                 }
             }
@@ -1000,7 +1022,58 @@ namespace RobotTwin.CoreSim.Instruments
 
             m.RiseTime = EdgeTime(v, dt, rises, m.Base + 0.1 * amp, m.Base + 0.9 * amp, true);
             m.FallTime = EdgeTime(v, dt, falls, m.Base + 0.9 * amp, m.Base + 0.1 * amp, false);
+
+            // the mean and the RMS of a repeating signal are its whole periods': the piece of one at the screen's edge moved them
+            var beats = rises.Count >= 2 ? rises : falls;
+            if (beats.Count >= 2 && Enumerable.Range(1, beats.Count - 1).All(i => Math.Abs(beats[i] - beats[i - 1] - m.Period) < 0.1 * m.Period))
+                (m.Mean, m.Rms) = OverPeriods(v, beats[0] / dt, beats[beats.Count - 1] / dt) ?? (m.Mean, m.Rms);
             return m;
+        }
+
+        /// <summary>The level a half of the sorted samples has: the middle of its densest three tenths, or the mean of its outermost fiftieth.</summary>
+        private static double Level(double[] sorted, int from, int to, bool high)
+        {
+            int n = to - from, w = (int)(0.3 * n), at = from;
+            double Mean(int a, int b)
+            {
+                double s = 0;
+                for (int i = a; i < b; i++) s += sorted[i];
+                return s / (b - a);
+            }
+
+            double narrow = double.PositiveInfinity;
+            for (int i = from; w >= 3 && i + w <= to; i++)   // (a pulse of a few samples has its extreme alone)
+            {
+                double width = sorted[i + w - 1] - sorted[i];
+                if (width >= narrow) continue;
+                (narrow, at) = (width, i);
+            }
+
+            double span = high ? sorted[to - 1] - 0.5 * (sorted[0] + sorted[sorted.Length - 1]) : 0.5 * (sorted[0] + sorted[sorted.Length - 1]) - sorted[from];
+            if (narrow < 0.25 * 0.3 * span) return Mean(at, at + w);
+            int tail = Math.Max(1, n / 50);
+            return high ? Mean(to - tail, to) : Mean(from, from + tail);
+        }
+
+        /// <summary>The mean and the RMS between two places of the record (in samples), the trace straight between its samples; null over a hole in it.</summary>
+        private static (double Mean, double Rms)? OverPeriods(double[] v, double from, double to)
+        {
+            double At(double x)
+            {
+                int i = Math.Min((int)x, v.Length - 2);
+                return v[i] + (x - i) * (v[i + 1] - v[i]);
+            }
+
+            double sum = 0, squares = 0, x0 = from, y0 = At(from);
+            while (x0 < to)
+            {
+                double x1 = Math.Min(to, Math.Floor(x0) + 1), y1 = At(x1);
+                sum += 0.5 * (y0 + y1) * (x1 - x0);
+                squares += (y0 * y0 + y0 * y1 + y1 * y1) / 3 * (x1 - x0);
+                (x0, y0) = (x1, y1);
+            }
+
+            return double.IsNaN(squares) ? null : (sum / (to - from), Math.Sqrt(squares / (to - from)));
         }
 
         private static double EdgeTime(double[] v, double dt, List<double> crossings, double from, double to, bool rising)

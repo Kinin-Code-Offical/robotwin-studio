@@ -540,7 +540,7 @@ namespace RobotTwin.CoreSim.Automation
             int best = -1;
             for (int i = 1; i < sp.Amplitude.Length; i++)
                 if (sp.Frequency[i] >= minHz && (best < 0 || sp.Amplitude[i] > sp.Amplitude[best])) best = i;
-            return best < 0 ? double.NaN : sp.Amplitude[best];
+            return best < 0 ? double.NaN : sp.Line(best).Amplitude;
         }
 
         /// <summary>A 0/1 signal's first rise or fall (s), how many times it rose, how long it was high (s), its share of time high.</summary>

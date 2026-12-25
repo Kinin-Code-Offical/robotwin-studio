@@ -9,6 +9,9 @@ namespace RobotTwin.CoreSim.Analog
     {
         public abstract double Value(double time);
 
+        /// <summary>The largest magnitude it takes; a sine is nought at the start and no dead source.</summary>
+        public abstract double Peak { get; }
+
         /// <summary>First corner strictly after <paramref name="time"/>, or +infinity.</summary>
         public virtual double NextBreakpoint(double time) => double.PositiveInfinity;
 
@@ -25,6 +28,8 @@ namespace RobotTwin.CoreSim.Analog
         public double Level { get; set; }
 
         public override double Value(double time) => Level;
+
+        public override double Peak => Math.Abs(Level);
     }
 
     /// <summary>Trapezoidal pulse train (SPICE PULSE).</summary>
@@ -50,6 +55,8 @@ namespace RobotTwin.CoreSim.Analog
         public double Delay { get; }
         public double Rise { get; }
         public double Fall { get; }
+
+        public override double Peak => Math.Max(Math.Abs(Low), Math.Abs(High));
 
         /// <summary>Square wave from frequency and duty cycle (0..1).</summary>
         public static PulseWaveform FromDuty(double low, double high, double frequency, double duty,
@@ -109,6 +116,8 @@ namespace RobotTwin.CoreSim.Analog
         public double Delay { get; }
         public double PhaseRadians { get; }
 
+        public override double Peak => Math.Abs(Offset) + Math.Abs(Amplitude);
+
         public override double Value(double time)
         {
             if (time < Delay) return Offset + Amplitude * Math.Sin(PhaseRadians);
@@ -141,6 +150,8 @@ namespace RobotTwin.CoreSim.Analog
                 _values[i] = points[i].Value;
             }
         }
+
+        public override double Peak => _values.Max(Math.Abs);
 
         /// <summary>[spice-aygit] Its corners.</summary>
         internal IEnumerable<(double Time, double Value)> Points => Enumerable.Range(0, _times.Length).Select(i => (_times[i], _values[i]));
@@ -215,6 +226,8 @@ namespace RobotTwin.CoreSim.Analog
 
         public double PhaseDegrees { get; }
         public double Delay { get; }
+
+        public override double Peak => Math.Max(Math.Abs(Low), Math.Abs(High));
 
         private double Phase(double time)
         {

@@ -113,13 +113,13 @@ namespace RobotTwin.CoreSim.Instruments
         }
 
         /// <summary>I²C on SCL and SDA: START, the address byte (7 bits and R/W), ACK/NACK after every byte, data bytes, STOP.</summary>
-        public static List<DecodedField> I2c(double[] scl, double[] sda, double t0, double dt, double threshold)
+        public static List<DecodedField> I2c(double[] scl, double[] sda, double t0, double dt, double threshold, double sdaThreshold = double.NaN)
         {
             var result = new List<DecodedField>();
             int n = Math.Min(scl.Length, sda.Length);
             if (n < 2 || dt <= 0) return result;
             var c = Logic(scl, threshold);
-            var d = Logic(sda, threshold);
+            var d = Logic(sda, double.IsNaN(sdaThreshold) ? threshold : sdaThreshold);
             bool inFrame = false;
             int bitCount = 0, value = 0;
             bool first = false;
@@ -180,15 +180,16 @@ namespace RobotTwin.CoreSim.Instruments
         /// SPI on SCK and one data line (MOSI or MISO), with an optional active-low chip select: SPI mode 0–3 sets the clock's idle
         /// level and the edge data is sampled on; 8-bit words, MSB first unless <paramref name="msbFirst"/> is false.
         /// </summary>
-        public static List<DecodedField> Spi(double[] sck, double[] data, double[]? cs, double t0, double dt, double threshold, int mode = 0, bool msbFirst = true)
+        public static List<DecodedField> Spi(double[] sck, double[] data, double[]? cs, double t0, double dt, double threshold, int mode = 0, bool msbFirst = true,
+            double dataThreshold = double.NaN, double selectThreshold = double.NaN)
         {
             var result = new List<DecodedField>();
             int n = Math.Min(sck.Length, data.Length);
             if (cs != null) n = Math.Min(n, cs.Length);
             if (n < 2 || dt <= 0) return result;
             var k = Logic(sck, threshold);
-            var d = Logic(data, threshold);
-            var sel = cs != null ? Logic(cs, threshold) : null;
+            var d = Logic(data, double.IsNaN(dataThreshold) ? threshold : dataThreshold);   // each wire at its own level: a 1.8 V part's data under a 5 V clock
+            var sel = cs != null ? Logic(cs, double.IsNaN(selectThreshold) ? threshold : selectThreshold) : null;
             bool cpol = mode >= 2, cpha = mode % 2 == 1;
             // Mode 0 and 3 sample on the rising edge, 1 and 2 on the falling one.
             bool sampleOnRise = cpol == cpha;

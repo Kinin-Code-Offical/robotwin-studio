@@ -123,19 +123,13 @@ namespace RobotTwin.CoreSim.Instruments
                 v[i] = Db(best);
             }
 
-            // the highest line's true frequency and level from its bin and its larger neighbour (Grandke's interpolation for
-            // the Hann window: δ = (2α − 1)/(α + 1), A = |X|·πδ(1 − δ²)/sin πδ): a line between two bins reads up to
-            // 1.4 dB low on the bins alone and its frequency up to half a bin off
+            // the highest line's true frequency and level: on the bins alone it reads up to 1.4 dB low and up to half a bin off
             double peakLevel = peakA > 0 ? Db(peakA) : double.NaN;
             int kp = Array.IndexOf(amp, peakA);
-            if (peakA > 0 && kp > 0 && kp < amp.Length - 1)
+            if (peakA > 0 && kp > 0)
             {
-                int side = amp[kp + 1] >= amp[kp - 1] ? 1 : -1;
-                double ratio = amp[kp + side] / amp[kp];
-                double d = Math.Max(0, Math.Min(0.5, (2 * ratio - 1) / (ratio + 1)));
-                double gain = d < 1e-9 ? 1 : Math.PI * d * (1 - d * d) / Math.Sin(Math.PI * d);
-                peakF = (kp + side * d) * (bins[1] - bins[0]);
-                peakLevel = Db(amp[kp] * gain);
+                var line = spectrum.Line(kp);
+                (peakF, peakLevel) = (line.Hz, Db(line.Amplitude));
             }
 
             string unit = "dB" + (string.IsNullOrEmpty(a.Unit) ? string.Empty : a.Unit);

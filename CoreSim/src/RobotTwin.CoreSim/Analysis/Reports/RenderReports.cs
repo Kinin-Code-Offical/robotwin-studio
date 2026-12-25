@@ -505,7 +505,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     {
                         double a = sp.Amplitude[k];
                         if (sp.Frequency[k] < minHz || !(a > sp.Amplitude[k - 1] && a >= sp.Amplitude[k + 1]) || a < 1e-3) continue;
-                        found.Add(new SpectrumPeak { Body = row.Name, Channel = c.Name, FrequencyHz = sp.Frequency[k], Amplitude = a });
+                        var line = sp.Line(k);
+                        found.Add(new SpectrumPeak { Body = row.Name, Channel = c.Name, FrequencyHz = line.Hz, Amplitude = line.Amplitude });
                     }
                 }
 

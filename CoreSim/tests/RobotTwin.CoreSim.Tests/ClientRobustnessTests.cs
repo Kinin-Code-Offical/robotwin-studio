@@ -205,15 +205,19 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     var head = Read(s, 7);
                     Read(s, (head[4] << 8 | head[5]) - 1);
-                    Thread.Sleep(900);
-                    s.Write(new byte[] { head[0], head[1], 0, 0 });   // and the rest never comes
+                    // a byte every half of the client's time: its time anew at each of them would make 13 s of its second
+                    foreach (byte b in new byte[] { head[0], head[1], 0, 0, 0, 21, 1 }.Concat(new byte[20]))
+                    {
+                        s.WriteByte(b);
+                        Thread.Sleep(500);
+                    }
                 }
             });
             using var client = new ModbusTcpClient("127.0.0.1", device.Port, 1000);
             var w = Stopwatch.StartNew();
             var ex = Assert.Throws<IOException>(() => client.ReadCoils(1, 0, 8));
             Assert.Equal("the Modbus server did not answer in 1000 ms", ex.Message);
-            Assert.True(w.ElapsedMilliseconds < 1800, w.ElapsedMilliseconds + " ms");
+            Assert.True(w.ElapsedMilliseconds < 6000, w.ElapsedMilliseconds + " ms");
         }
 
         // ================================================================ OPC UA

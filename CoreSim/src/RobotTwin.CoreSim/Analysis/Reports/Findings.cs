@@ -188,8 +188,8 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 string id = c.Name.Split('/')[1];
                 list.Add(new Finding
                 {
-                    Code = "oscillation", Time = tt[e.Length - half], Until = tt[^1], Severity = Warning, Objects = { id }, Value = b.Frequency[k], Unit = "Hz",
-                    Message = english.Label(c.Label) + " swings at " + b.Frequency[k].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Hz with a growing amplitude ("
+                    Code = "oscillation", Time = tt[e.Length - half], Until = tt[^1], Severity = Warning, Objects = { id }, Value = b.Line(k).Hz, Unit = "Hz",
+                    Message = english.Label(c.Label) + " swings at " + b.Line(k).Hz.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " Hz with a growing amplitude ("
                               + a.Amplitude[k].ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " → " + b.Amplitude[k].ToString("G3", System.Globalization.CultureInfo.InvariantCulture) + " " + c.Unit + ")",
                 });
             }

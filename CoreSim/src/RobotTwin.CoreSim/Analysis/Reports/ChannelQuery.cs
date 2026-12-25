@@ -159,9 +159,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             {
                 double a = s.Amplitude[k];
                 if (!(a > s.Amplitude[k - 1] && a >= s.Amplitude[k + 1])) continue;
-                double l = s.Amplitude[k - 1], r = s.Amplitude[k + 1], d = l - 2 * a + r;
-                double shift = d != 0 ? 0.5 * (l - r) / d : 0;   // the parabola through the three bins
-                peaks.Add((s.Frequency[k] + shift * (s.Frequency[1] - s.Frequency[0]), a - 0.25 * (l - r) * shift));
+                peaks.Add(s.Line(k));
             }
 
             return peaks.OrderByDescending(p => p.Item2).Take(max).ToList();
