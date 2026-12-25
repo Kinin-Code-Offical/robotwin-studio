@@ -41,53 +41,37 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Pairs joined by a joint are checked too.</summary>
         public bool IncludeJoined { get; set; }
+
+        /// <summary>Where a part stands now; null, or null for a part: where the document places it.</summary>
+        public Func<WorldObject, (Vec3 Position, Quat Orientation)?>? At { get; set; }
     }
 
     /// <summary>
     /// [clearance] SolidWorks' Clearance Verification for an assembly or world: every pair of parts closer than a
     /// minimum gap (a wire's bend radius, a fan's breathing room, a tolerance stack), with the gap and its two nearest
-    /// points. Each part is its convex solid in its pose (as <see cref="Interference"/>); pairs whose boxes are farther
-    /// apart than the minimum are skipped, the rest are measured exactly by <see cref="ConvexDistance"/>.
+    /// points. [gercek-yuzey] Each part is its own surface in its pose (as <see cref="Interference"/>), so a shaft in its hole
+    /// has the gap its two radii leave; pairs whose boxes are farther apart than the minimum are skipped.
     /// </summary>
     public static class Clearance
     {
         public static List<ClearancePair> Find(WorldDocument world, IWorldGeometry geometry, ClearanceOptions? options = null)
         {
             options ??= new ClearanceOptions();
-            var solids = Interference.SolidsOf(world, geometry);
+            var solids = PartSolid.AllOf(world, geometry, options.At);
             var joined = Interference.JoinedPairs(world);
+            var meant = Interference.MeantPairs(world);
             double min = Math.Max(0, options.MinimumMm) / 1000;
-            var result = new List<ClearancePair>();
-            for (int i = 0; i < solids.Count; i++)
+            var result = PartSolid.OfPairs(solids, options.Only, min, (a, b) => joined.Contains((a, b)) || meant.Contains((a, b)), options.IncludeJoined, (a, b, tied) =>
             {
-                for (int k = i + 1; k < solids.Count; k++)
-                {
-                    var a = solids[i];
-                    var b = solids[k];
-                    if (options.Only != null && !options.Only.Contains(a.Id) && !options.Only.Contains(b.Id)) continue;
-                    bool isJoined = joined.Contains((a.Id, b.Id));
-                    if (isJoined && !options.IncludeJoined) continue;
-                    if (BoxGap(a, b) >= min) continue;
-                    var gap = ConvexDistance.Between(a.Hull.Vertices, b.Hull.Vertices);
-                    if (gap.Distance >= min) continue;
-                    if (gap.Overlapping && !options.IncludeOverlapping) continue;
-                    result.Add(new ClearancePair
-                    {
-                        A = a.Id, B = b.Id, GapMm = gap.Distance * 1000, PointA = gap.OnA, PointB = gap.OnB, Overlapping = gap.Overlapping, Joined = isJoined
-                    });
-                }
-            }
-
+                if (PartSolid.Between(a, b, 5e-4) is { } shared)
+                    return options.IncludeOverlapping
+                        ? new ClearancePair { A = a.Id, B = b.Id, PointA = shared.Centre, PointB = shared.Centre, Overlapping = true, Joined = tied }
+                        : null;
+                return PartSolid.Gap(a, b, min) is { } gap
+                    ? new ClearancePair { A = a.Id, B = b.Id, GapMm = gap.Distance * 1000, PointA = gap.OnA, PointB = gap.OnB, Joined = tied }
+                    : null;
+            });
             return result.OrderBy(r => r.GapMm).ToList();
-        }
-
-        /// <summary>The gap between two boxes (0 when they meet): no pair can be nearer than this.</summary>
-        private static double BoxGap(Interference.Solid a, Interference.Solid b)
-        {
-            double dx = Math.Max(0, Math.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X));
-            double dy = Math.Max(0, Math.Max(a.Min.Y - b.Max.Y, b.Min.Y - a.Max.Y));
-            double dz = Math.Max(0, Math.Max(a.Min.Z - b.Max.Z, b.Min.Z - a.Max.Z));
-            return Math.Sqrt(dx * dx + dy * dy + dz * dz);
         }
     }
 }

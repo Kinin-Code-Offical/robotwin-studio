@@ -24,7 +24,7 @@ namespace RobotTwin.CoreSim.Automation
                 "lux m mass mass_g mass_kg max_lag_ms max_lag_s max_m max_s max_speed max_step max_torque mean_c memory_mb min min_area_px min_depth_m min_force_n " +
                 "min_m mm modulus moisture moments n noise nominal_mm nu12 odom_noise offset_s ortho_height_m pace paris_c paris_m particles passes penalty period_ms " +
                 "pitch position_m predict_s preload pressure pressure_kpa pressure_pa q quality radius range_m range_max rate rate_hz reference_c refine rel_tol " +
-                "resistance resolution resolution_m rise roll roughness_b_um roughness_um rpm run run_a run_b run_s seconds sensor_noise shadow_alpha shaft_c size smooth_deg " +
+                "resistance resolution resolution_m rise roll roughness_b_um roughness_um rpm run run_a run_b run_s seconds sensor_noise shadow_alpha shaft_c size smooth_deg axial_gap_m step_m " +
                 "size_a size_b size_max size_min size_mm size_x size_y slow slow_ms smagorinsky specific_heat speed speed_m_s start static step step_s stiffness " +
                 "stribeck_exponent stribeck_speed supply surface_length_mm swing target_altitude temperature_c thickness_m thickness_mm thread_friction threshold " +
                 "target_ohm threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +

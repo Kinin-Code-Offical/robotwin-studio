@@ -40,6 +40,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Only holes of these objects (by id) against everything; null: every pair.</summary>
         public ICollection<string>? Only { get; set; }
+
+        /// <summary>Where a part stands now; null, or null for a part: where the document places it.</summary>
+        public Func<WorldObject, (Vec3 Position, Quat Orientation)?>? At { get; set; }
     }
 
     /// <summary>
@@ -54,17 +57,20 @@ namespace RobotTwin.CoreSim.Sandbox
         private const double LinedUpM = 1e-6;   // a micrometre: lined up
 
         /// <summary>An object's holes, in the world.</summary>
-        public static List<MeshHole> HolesOf(WorldObject o, IWorldGeometry geometry)
+        public static List<MeshHole> HolesOf(WorldObject o, IWorldGeometry geometry) => HolesOf(o, geometry, null);
+
+        private static List<MeshHole> HolesOf(WorldObject o, IWorldGeometry geometry, (Vec3 Position, Quat Orientation)? at)
         {
             if (o.Kind == WorldObjectKind.Empty || geometry.MeshOf(o) is not { } mesh) return new List<MeshHole>();
-            return HoleFinder.Find(mesh).Select(h => h.Transformed(o.Pose.ToWorld)).ToList();
+            var (place, turn) = at ?? (o.Pose.Position, o.Pose.Orientation);
+            return HoleFinder.Find(mesh).Select(h => h.Transformed(v => place + turn.Rotate(v))).ToList();
         }
 
         public static List<HoleMisalignment> Find(WorldDocument world, IWorldGeometry geometry, HoleAlignmentOptions? options = null)
         {
             options ??= new HoleAlignmentOptions();
             double max = Math.Max(0, options.MaxDeviationMm) / 1000, axialGap = Math.Max(0, options.AxialGapMm) / 1000;
-            var holes = world.Objects.Select(o => (Id: o.Id, Holes: HolesOf(o, geometry))).Where(x => x.Holes.Count > 0).ToList();
+            var holes = world.Objects.Select(o => (Id: o.Id, Holes: HolesOf(o, geometry, options.At?.Invoke(o)))).Where(x => x.Holes.Count > 0).ToList();
             var result = new List<HoleMisalignment>();
             for (int i = 0; i < holes.Count; i++)
             for (int j = i + 1; j < holes.Count; j++)

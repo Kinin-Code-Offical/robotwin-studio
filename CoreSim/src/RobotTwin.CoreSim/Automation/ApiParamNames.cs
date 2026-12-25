@@ -51,6 +51,7 @@ namespace RobotTwin.CoreSim.Automation
             "probe", "probe_load", "protocol", "range", "record", "red", "reference", "scale", "sck", "scl", "sda", "seconds_per_div", "slope", "spi_mode", "trigger",
             "alarm", "condition", "grid", "label", "roles", "screen", "variable", "widget",   // [panel-api] world.edit, alarm.acknowledge
             "blocks", "col", "declarations", "initial", "input", "link_down", "links", "location", "networks", "operand", "qualifier", "row", "rungs", "variables",   // [plc-api] plc.load
+            "axial_gap_m", "joined", "overlapping", "step_m", "touching",   // [gercek-yuzey] geometry.clashes, geometry.clearance, geometry.hole_alignment
             "own", "E_pa", "conductivity_w_mk", "elongation", "emissivity", "endurance_limit", "expansion_per_k", "fatigue_pa", "poisson", "rename", "sn", "stress_strain", "temperature", "ultimate_pa", "yield_pa",   // [malzeme-api] materials.list, world.edit material
             "arc", "c", "chamfer", "circle", "clearance", "constraints", "construction", "count2", "d", "deflection_mm", "ellipse", "entities", "external", "feature", "fillet", "heights", "major", "make", "minor", "mirror", "pattern", "plane", "polyline", "rect", "replace", "search", "set", "spline", "step2", "through", "values", "x_axis",   // [api-cad] model.sketch, model.feature, model.library, model.import
             "a", "accuracy", "action_latency_ms", "actions", "actuator", "after_s", "air", "align", "all", "alpha",

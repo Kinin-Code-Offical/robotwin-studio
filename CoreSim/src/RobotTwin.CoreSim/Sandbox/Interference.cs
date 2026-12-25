@@ -18,6 +18,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[montaj-ortami] Overlap volume (m³).</summary>
         public double VolumeM3 => VolumeMm3 * 1e-9;
 
+        /// <summary>[gercek-yuzey] How deep the parts are in each other, across the overlap's thinnest way (mm).</summary>
+        public double DepthMm { get; internal set; }
+
         /// <summary>Middle of the overlap, world metres.</summary>
         public Vec3 Center { get; internal set; }
 
@@ -42,105 +45,68 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Pairs joined by a joint are checked too (off: a horn on its servo is not news).</summary>
         public bool IncludeJoined { get; set; }
 
-        /// <summary>Sampling step (mm) of the overlap volume.</summary>
+        /// <summary>How far apart (mm) the parts are looked through for an overlap; what is found is measured closer.</summary>
         public double ResolutionMm { get; set; } = 0.5;
+
+        /// <summary>Where a part stands now; null, or null for a part: where the document places it.</summary>
+        public Func<WorldObject, (Vec3 Position, Quat Orientation)?>? At { get; set; }
     }
 
     /// <summary>
     /// [interference] SolidWorks' Interference Detection for an assembly or world: every pair of parts whose solids
-    /// overlap, with the overlap volume and where it is. Each part is its convex shape in its pose (its model's hull,
-    /// or its box); pairs whose boxes miss are skipped, the rest are sampled on a grid fine enough to resolve
-    /// <see cref="InterferenceOptions.ResolutionMm"/>.
+    /// overlap, with the overlap volume and where it is. [gercek-yuzey] Each part is its own surface in its pose (a hole is
+    /// open, a hollow box is hollow); two faces only touching share nothing.
     /// </summary>
     public static class Interference
     {
-        internal sealed class Solid
-        {
-            public string Id = string.Empty;
-            public ConvexHull Hull = null!;
-            public Vec3 Min, Max;
-
-            public bool Inside(Vec3 p, double tol) => Hull.Planes.All(h => h.Distance(p) <= tol);
-        }
-
         public static List<InterferencePair> Find(WorldDocument world, IWorldGeometry geometry, InterferenceOptions? options = null)
         {
             options ??= new InterferenceOptions();
-            var solids = SolidsOf(world, geometry);
+            var solids = PartSolid.AllOf(world, geometry, options.At);
             var joined = JoinedPairs(world);
-            double tol = options.TouchingCounts ? 1e-5 : -1e-6;
+            var meant = MeantPairs(world);
             double step = Math.Max(1e-5, options.ResolutionMm / 1000);
-            var result = new List<InterferencePair>();
-            for (int i = 0; i < solids.Count; i++)
+            var result = PartSolid.OfPairs(solids, options.Only, TouchM, (a, b) => joined.Contains((a, b)) || meant.Contains((a, b)), options.IncludeJoined, (a, b, tied) =>
             {
-                for (int k = i + 1; k < solids.Count; k++)
-                {
-                    var a = solids[i];
-                    var b = solids[k];
-                    if (options.Only != null && !options.Only.Contains(a.Id) && !options.Only.Contains(b.Id)) continue;
-                    bool isJoined = joined.Contains((a.Id, b.Id));
-                    if (isJoined && !options.IncludeJoined) continue;
-                    var lo = new Vec3(Math.Max(a.Min.X, b.Min.X), Math.Max(a.Min.Y, b.Min.Y), Math.Max(a.Min.Z, b.Min.Z));
-                    var hi = new Vec3(Math.Min(a.Max.X, b.Max.X), Math.Min(a.Max.Y, b.Max.Y), Math.Min(a.Max.Z, b.Max.Z));
-                    if (hi.X < lo.X - tol || hi.Y < lo.Y - tol || hi.Z < lo.Z - tol) continue;   // boxes apart
-
-                    // sample the common box: at most 48 cells a side, at least the asked resolution where the box allows
-                    var size = hi - lo;
-                    int nx = Cells(size.X, step), ny = Cells(size.Y, step), nz = Cells(size.Z, step);
-                    double cx = size.X / nx, cy = size.Y / ny, cz = size.Z / nz;
-                    int hits = 0;
-                    var sum = Vec3.Zero;
-                    Vec3 bmin = hi, bmax = lo;
-                    for (int x = 0; x < nx; x++)
-                    for (int y = 0; y < ny; y++)
-                    for (int z = 0; z < nz; z++)
+                if (PartSolid.Between(a, b, step) is { } shared)
+                    return new InterferencePair
                     {
-                        var p = new Vec3(lo.X + (x + 0.5) * cx, lo.Y + (y + 0.5) * cy, lo.Z + (z + 0.5) * cz);
-                        if (!a.Inside(p, tol) || !b.Inside(p, tol)) continue;
-                        hits++;
-                        sum += p;
-                        bmin = new Vec3(Math.Min(bmin.X, p.X - cx / 2), Math.Min(bmin.Y, p.Y - cy / 2), Math.Min(bmin.Z, p.Z - cz / 2));
-                        bmax = new Vec3(Math.Max(bmax.X, p.X + cx / 2), Math.Max(bmax.Y, p.Y + cy / 2), Math.Max(bmax.Z, p.Z + cz / 2));
-                    }
-
-                    double cell = Math.Max(cx, 1e-12) * Math.Max(cy, 1e-12) * Math.Max(cz, 1e-12);
-                    double volume = hits * cell * 1e9;   // m³ → mm³
-                    bool touching = hits == 0 && options.TouchingCounts && Touch(a, b, tol);
-                    if (hits == 0 && !touching) continue;
-                    result.Add(new InterferencePair
+                        A = a.Id, B = b.Id, VolumeMm3 = shared.Volume * 1e9, DepthMm = shared.Depth * 1000, Joined = tied,
+                        Center = shared.Centre, Min = shared.Min, Max = shared.Max
+                    };
+                if (options.TouchingCounts && PartSolid.Gap(a, b, TouchM) is { } touch)
+                    return new InterferencePair
                     {
-                        A = a.Id, B = b.Id, VolumeMm3 = volume, Joined = isJoined,
-                        Center = hits > 0 ? sum / hits : (lo + hi) / 2,
-                        Min = hits > 0 ? bmin : lo, Max = hits > 0 ? bmax : hi
-                    });
-                }
-            }
-
+                        A = a.Id, B = b.Id, Joined = tied, Center = (touch.OnA + touch.OnB) / 2,
+                        Min = Vec3.Min(touch.OnA, touch.OnB), Max = Vec3.Max(touch.OnA, touch.OnB)
+                    };
+                return null;
+            });
             return result.OrderByDescending(r => r.VolumeMm3).ToList();
         }
 
-        /// <summary>Every object as its convex solid in its pose (its model's hull, or its box); flat ones are left out.</summary>
-        internal static List<Solid> SolidsOf(WorldDocument world, IWorldGeometry geometry)
+        /// <summary>Surfaces nearer than this touch (m).</summary>
+        private const double TouchM = 1e-5;
+
+        /// <summary>
+        /// The pairs that run in one another on purpose, both ways round: a shaft a mate marks as pressed into its hole
+        /// (<see cref="WorldMate.PressFit"/>), two gears in mesh, a pinion and its rack, a screw in its nut.
+        /// </summary>
+        internal static HashSet<(string, string)> MeantPairs(WorldDocument world)
         {
-            var solids = new List<Solid>();
-            foreach (var o in world.Objects)
+            var meant = new HashSet<(string, string)>();
+            void Pair(string? a, string? b)
             {
-                if (o.Kind == WorldObjectKind.Empty) continue;   // [empty] nothing to collide
-                var g = geometry.GeometryOf(o);
-                var local = g.Hull is { Count: >= 4 } hull ? hull : BoxCorners(g.Min, g.Max);
-                if (local.Count < 4) continue;
-                var pts = local.Select(o.Pose.ToWorld).ToList();
-                var h = ConvexHull.Compute(pts);
-                if (h.IsDegenerate) continue;
-                solids.Add(new Solid
-                {
-                    Id = o.Id, Hull = h,
-                    Min = new Vec3(pts.Min(p => p.X), pts.Min(p => p.Y), pts.Min(p => p.Z)),
-                    Max = new Vec3(pts.Max(p => p.X), pts.Max(p => p.Y), pts.Max(p => p.Z))
-                });
+                if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return;
+                meant.Add((a!, b!));
+                meant.Add((b!, a!));
             }
 
-            return solids;
+            foreach (var m in world.Mates ?? new List<WorldMate>())
+                if (m.PressFit) Pair(m.A.Object, m.B.Object);
+            foreach (var c in world.Couplings ?? new List<WorldCoupling>())
+                if (c.Kind != WorldCoupling.Belt) Pair(c.PulleyA, c.PulleyB);
+            return meant;
         }
 
         /// <summary>
@@ -183,23 +149,6 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             return joined;
-        }
-
-        private static int Cells(double extent, double step) => Math.Max(1, Math.Min(48, (int)Math.Ceiling(Math.Max(0, extent) / step)));
-
-        /// <summary>Whether two solids touch: a vertex of one on the other's surface.</summary>
-        private static bool Touch(Solid a, Solid b, double tol) =>
-            a.Hull.Vertices.Any(v => b.Inside(v, tol)) || b.Hull.Vertices.Any(v => a.Inside(v, tol));
-
-        private static List<Vec3> BoxCorners(Vec3 min, Vec3 max)
-        {
-            if (max.X - min.X <= 0 || max.Y - min.Y <= 0 || max.Z - min.Z <= 0) return new List<Vec3>();
-            var list = new List<Vec3>();
-            foreach (double x in new[] { min.X, max.X })
-            foreach (double y in new[] { min.Y, max.Y })
-            foreach (double z in new[] { min.Z, max.Z })
-                list.Add(new Vec3(x, y, z));
-            return list;
         }
     }
 }

@@ -95,7 +95,7 @@ Birden çok robotu ya da özel bir test alanını [Dünya](07-dunya.md) sayfası
 
 ## Çakışma algılama
 
-Araç çubuğundaki denetim düğmesinin grubunda (basılı tutun ya da sağ tıklayın) **Çakışma algılama**, **Boşluk doğrulama**, **Delik hizası** ile **Kütle ve ağırlık merkezi** vardır. **Çakışma algılama** (komut paletinde "çakışma algıla") aynı yeri kaplayan parça çiftlerini ortak hacimleriyle (mm³) listeler. Parçalar kendi 3B modellerinin dış şekilleriyle, bulundukları yerde karşılaştırılır. Seçenekler:
+Araç çubuğundaki denetim düğmesinin grubunda (basılı tutun ya da sağ tıklayın) **Çakışma algılama**, **Boşluk doğrulama**, **Delik hizası** ile **Kütle ve ağırlık merkezi** vardır. **Çakışma algılama** (komut paletinde "çakışma algıla") aynı yeri kaplayan parça çiftlerini ortak hacimleriyle (mm³) listeler. Parçalar kendi yüzeyleriyle, bulundukları yerde karşılaştırılır: deliğin içi boştur (deliğindeki mil çakışmaz), içi boş kutunun da. Birlikte dönen dişliler ve sıkı geçen parçalar eklemle bağlı sayılır; sıvılar ve algılama bölgeleri katı değildir. Seçenekler:
 
 - **Değen yüzeyleri de çakışma say:** yalnızca değen parçalar da listelenir.
 - **Eklemle bağlı parçaları da denetle:** servo koluyla servo, tekerle motor gibi bilerek iç içe olanlar da sayılır (öntanımlı olarak atlanır).
@@ -105,7 +105,7 @@ Bir satır seçilince ilk parça seçilir, durum çubuğu çakışmanın hacmini
 
 ## Boşluk doğrulama
 
-**Boşluk doğrulama** (aynı grupta; komut paletinde "boşluk doğrula"), birbirine **En az boşluk**'tan (mm) yakın duran parça çiftlerini en kısa mesafeleriyle listeler: kablonun bükülme payı, fanın nefes alanı, tolerans. Mesafe parçaların dış şekilleri arasında kesin olarak ölçülür (GJK). Bir satır seçilince sahnede iki uç arasına boşluğu gösteren bir çizgi çizilir. Çakışan çiftler "çakışıyor" diye listelenir (kapatılabilir); eklemle bağlı parçalar ve yalnız seçili parça seçenekleri çakışma algılamadaki gibidir.
+**Boşluk doğrulama** (aynı grupta; komut paletinde "boşluk doğrula"), birbirine **En az boşluk**'tan (mm) yakın duran parça çiftlerini en kısa mesafeleriyle listeler: kablonun bükülme payı, fanın nefes alanı, tolerans. Mesafe parçaların kendi yüzeyleri arasında kesin olarak ölçülür: Ø3 mil Ø3,2 delikte ortalı duruyorsa boşluk 0,1 mm'dir. Bir satır seçilince sahnede iki uç arasına boşluğu gösteren bir çizgi çizilir. Çakışan çiftler "çakışıyor" diye listelenir (kapatılabilir); eklemle bağlı parçalar ve yalnız seçili parça seçenekleri çakışma algılamadaki gibidir.
 
 **Delik hizası** (aynı grupta; komut paletinde "delik hizası"), iki parçada birbirinin devamı olan ama ekseni biraz kayık delikleri listeler: cıvatanın geçmeyeceği yerler. Delikler parçaların kendi şekillerinden bulunur (içe bakan yuvarlak duvarlar; dışa bakan pim ve mil delik sayılmaz). Eksenleri **En çok kayma**'dan (mm) fazla ayrık delikler ayrı delik sayılır, tam hizalı olanlar listelenmez; aralarında pul kadar (1 mm'ye kadar) boşluk olan delikler de birbirinin devamı sayılır. Bir satır seçilince deliklerin buluştuğu yerde iki eksen arasına kaymayı gösteren bir çizgi çizilir. Satırda iki deliğin çapı da yazar.
 

@@ -14,6 +14,10 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed partial class ApiSession
     {
+        /// <summary>[gercek-yuzey] The parts a check is kept to ("objects", ids or names); null: every pair.</summary>
+        private static ICollection<string>? OnlyThese(WorldRunner w, JsonObject? p) =>
+            J.StrList(p, "objects") is { Count: > 0 } names ? new HashSet<string>(names.Select(n => w.ResolveObject(n).Id)) : null;
+
         private void AddGeometryMethods()
         {
             Add("geometry.bounds", "{object} → {min[x,y,z], max[x,y,z], size[x,y,z], centre[x,y,z]} — the box round an object's solids now (world frame, m)", p =>
@@ -109,6 +113,50 @@ namespace RobotTwin.CoreSim.Automation
                 return new JsonArray(best.OrderByDescending(kv => kv.Value.Depth).Select(kv => (JsonNode)new JsonObject
                 {
                     ["a"] = kv.Key.Item1, ["b"] = kv.Key.Item2, ["depth_m"] = J.N(kv.Value.Depth), ["point"] = J.V(kv.Value.At),
+                }).ToArray());
+            });
+            Add("geometry.clashes", "{objects?: [string], min_depth_m=0.0001, joined=false, touching=false, step_m=0.0005} → [{a, b, volume_m3, depth_m, centre[x,y,z], min[x,y,z], max[x,y,z], joined}] — the parts that share space now, by their own surfaces (a hole is open, a hollow box is hollow) and not by the solids the physics collides: how much, where, and how deep across the overlap's thinnest way; objects: only these against everything; joined: also pairs a joint, a press fit or a mesh of gears ties; touching: also faces that only touch (volume 0); step_m: how closely the parts are looked through", p =>
+            {
+                var w = WorldOnly("geometry.clashes");
+                double least = J.Num(p, "min_depth_m", 0, 1) ?? 1e-4;
+                bool touching = J.Bool(p, "touching", false);
+                var options = new InterferenceOptions
+                {
+                    Only = OnlyThese(w, p), IncludeJoined = J.Bool(p, "joined", false), TouchingCounts = touching,
+                    ResolutionMm = (J.Num(p, "step_m", 1e-5, 1) ?? 5e-4) * 1000, At = o => w.Physics?.PoseOf(o.Id),
+                };
+                return new JsonArray(Interference.Find(w.World, w.Geometry, options).Where(i => touching || i.DepthMm > least * 1000).Select(i => (JsonNode)new JsonObject
+                {
+                    ["a"] = i.A, ["b"] = i.B, ["volume_m3"] = J.N(i.VolumeM3), ["depth_m"] = J.N(i.DepthMm / 1000), ["centre"] = J.V(i.Center),
+                    ["min"] = J.V(i.Min), ["max"] = J.V(i.Max), ["joined"] = i.Joined,
+                }).ToArray());
+            });
+            Add("geometry.clearance", "{min_m=0.001, objects?: [string], overlapping=true, joined=false} → [{a, b, gap_m, point_a[x,y,z], point_b[x,y,z], overlapping, joined}] — the pairs of parts nearer each other now than min_m, nearest first, by their own surfaces (a shaft in its hole has the gap its radii leave); overlapping: also pairs that share space, their gap 0", p =>
+            {
+                var w = WorldOnly("geometry.clearance");
+                var options = new ClearanceOptions
+                {
+                    MinimumMm = (J.Num(p, "min_m", 0, 10) ?? 1e-3) * 1000, Only = OnlyThese(w, p), IncludeOverlapping = J.Bool(p, "overlapping", true),
+                    IncludeJoined = J.Bool(p, "joined", false), At = o => w.Physics?.PoseOf(o.Id),
+                };
+                return new JsonArray(Clearance.Find(w.World, w.Geometry, options).Select(c => (JsonNode)new JsonObject
+                {
+                    ["a"] = c.A, ["b"] = c.B, ["gap_m"] = J.N(c.GapMm / 1000), ["point_a"] = J.V(c.PointA), ["point_b"] = J.V(c.PointB),
+                    ["overlapping"] = c.Overlapping, ["joined"] = c.Joined,
+                }).ToArray());
+            });
+            Add("geometry.hole_alignment", "{max_m=0.001, axial_gap_m=0.001, objects?: [string]} → [{a, b, diameter_a_m, diameter_b_m, off_m, point_a[x,y,z], point_b[x,y,z]}] — holes of two parts that run on into each other now but stand off each other's axis by up to max_m: the bolt that would not go through; axial_gap_m: how far apart along the axis they may be (a washer)", p =>
+            {
+                var w = WorldOnly("geometry.hole_alignment");
+                var options = new HoleAlignmentOptions
+                {
+                    MaxDeviationMm = (J.Num(p, "max_m", 0, 1) ?? 1e-3) * 1000, AxialGapMm = (J.Num(p, "axial_gap_m", 0, 1) ?? 1e-3) * 1000, Only = OnlyThese(w, p),
+                    At = o => w.Physics?.PoseOf(o.Id),
+                };
+                return new JsonArray(HoleAlignment.Find(w.World, w.Geometry, options).Select(h => (JsonNode)new JsonObject
+                {
+                    ["a"] = h.A, ["b"] = h.B, ["diameter_a_m"] = J.N(h.DiameterAMm / 1000), ["diameter_b_m"] = J.N(h.DiameterBMm / 1000), ["off_m"] = J.N(h.DeviationMm / 1000),
+                    ["point_a"] = J.V(h.PointA), ["point_b"] = J.V(h.PointB),
                 }).ToArray());
             });
             Add("geometry.collision", "{object?} → [{object, name, shape: pieces|hull|box|cylinder|sphere|own|none, pieces, model_volume_m3?, shape_volume_m3?, ratio?, beyond_m?, beyond_at?, left_out_m?, holes?[{diameter_m, depth_m, clear_m, point, axis, blocked}]}] — what the physics collides for a part beside its model: both volumes, how far the shape stands out of the model and where, how far the model stands out of the shape, and what is left of each round hole (clear_m: the thickest pin that still goes in). own: the part's shape is its model", p =>

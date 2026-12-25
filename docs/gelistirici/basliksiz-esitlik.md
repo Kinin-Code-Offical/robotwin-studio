@@ -39,7 +39,7 @@ sınar. Bir fark kapanınca satırı "Kapananlar" bölümüne taşıyın.
 | Eğitim | 6 Aralık: `TrainingLog(videos=…)` seçilen bölümleri `render.record` ile filme alır, rapora bağlar. |
 | Menteşe ve kızak bağı | 6 Aralık: `world.edit` `join` `kind`, `axis`, `anchor` (`ApiJoinKindTests`: yeniden kurulan sarkaç menteşesi şablonun periyodunu %0,2 içinde verir). |
 | ESP32, Pico ve STM32 derleme iletileri | 6 Aralık: `firmware.build` iletileri dosya, satır ve sütunla verir (`Esp32BuildMessagesTests`). |
-| Ölçü ve çakışma | Montajın ölçü aracı ve çakışma denetimi: `geometry.distance`, `geometry.overlap`. |
+| Ölçü ve çakışma | Montajın ölçü aracı ile çakışma, boşluk ve delik hizası denetimleri: `geometry.distance`, `geometry.overlap`, `geometry.clashes`, `geometry.clearance`, `geometry.hole_alignment`. |
 | Kayıt hızı, bellek sınırı, nokta nokta sıcaklık | 6 Aralık: `analysis.run` `record` `liquid_hz`, `heat_hz`, `cable_hz`, `memory_mb`; `analysis.frame` `temperature` alanın hücrelerinden (`RecordHistoryTests`). |
 | Patlatılmış ve çok çekirdekte resim | 6 Aralık: `render.frame` `exploded`; ışın kamerası satırları bütün çekirdeklerde, tek çekirdekle bit bit aynı (`RenderCoresExplodedTests`). |
 | Resmin üstünde fizik | 14 Aralık: `render.frame` ve `render.record` `layers` (çarpışma biçimleri, temaslar, kuvvetler, kütle merkezleri, asal eksenler, eklemler), çizili ve sayı olarak (`PhysicsLayersTests`). |

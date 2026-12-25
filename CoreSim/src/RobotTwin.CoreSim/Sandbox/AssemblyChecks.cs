@@ -8,147 +8,30 @@ using RobotTwin.CoreSim.Mechanics;
 namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
-    /// [montaj-ortami] Parts inside each other, by their real geometry: each part's triangle mesh (the app's model through
-    /// <see cref="AssemblyGeometry.Body"/>, else the part's own; its box without one) in its pose. In the common box of
-    /// two parts a grid of lines along z is cast through both meshes; where a line is inside both, that length times the
-    /// line's cell is shared volume. So a shaft in a hole with clearance shares nothing (a convex hull would fill the hole),
-    /// two faces only touching share nothing, and a pressed pin shares its ring. A pair a mate marks as pressed on purpose
-    /// (<see cref="WorldMate.PressFit"/>) is left out, and so are parts joined by a joint (a horn on its servo).
+    /// [montaj-ortami] An assembly's parts inside each other: <see cref="Interference"/> with the bodies the app gives
+    /// (<see cref="AssemblyGeometry.Body"/>), the world's props left out.
     /// </summary>
     public static class AssemblyInterference
     {
-        /// <summary>Lines a side of the common box (at most).</summary>
-        public const int Grid = 64;
-
-        /// <summary>Shared length below this along a line is a touch, not an overlap (m).</summary>
-        private const double TouchM = 1e-6;
-
         public static List<InterferencePair> Find(WorldDocument w, AssemblyGeometry geometry)
         {
-            var approx = new ApproximateGeometry(w, PartLibrary.Default);
-            var solids = new List<(WorldObject O, List<(Vec3 A, Vec3 B, Vec3 C)> Tris, Vec3 Min, Vec3 Max)>();
-            foreach (var o in w.Objects)
-            {
-                if (o.Kind == WorldObjectKind.Empty || WorldBuilding.IsProp(o)) continue;
-                var g = geometry.Body?.Invoke(o) ?? approx.GeometryOf(o);
-                var mesh = g.Mesh ?? approx.GeometryOf(o).Mesh;
-                var tris = new List<(Vec3, Vec3, Vec3)>();
-                if (mesh != null && mesh.Indices.Count >= 12)
-                {
-                    for (int t = 0; t + 2 < mesh.Indices.Count; t += 3)
-                        tris.Add((o.Pose.ToWorld(mesh.Vertices[mesh.Indices[t]]), o.Pose.ToWorld(mesh.Vertices[mesh.Indices[t + 1]]), o.Pose.ToWorld(mesh.Vertices[mesh.Indices[t + 2]])));
-                }
-                else
-                {
-                    var (lo, hi) = (g.Min, g.Max);
-                    if (hi.X - lo.X <= 0 || hi.Y - lo.Y <= 0 || hi.Z - lo.Z <= 0) continue;
-                    tris.AddRange(BoxTriangles(lo, hi).Select(t => (o.Pose.ToWorld(t.A), o.Pose.ToWorld(t.B), o.Pose.ToWorld(t.C))));
-                }
-
-                if (tris.Count == 0) continue;
-                var all = tris.SelectMany(t => new[] { t.Item1, t.Item2, t.Item3 }).ToList();
-                solids.Add((o, tris, new Vec3(all.Min(p => p.X), all.Min(p => p.Y), all.Min(p => p.Z)), new Vec3(all.Max(p => p.X), all.Max(p => p.Y), all.Max(p => p.Z))));
-            }
-
-            var skip = Interference.JoinedPairs(w);
-            foreach (var m in w.Mates ?? new List<WorldMate>())
-                if (m.PressFit)
-                {
-                    skip.Add((m.A.Object, m.B.Object));
-                    skip.Add((m.B.Object, m.A.Object));
-                }
-
-            var result = new List<InterferencePair>();
-            for (int i = 0; i < solids.Count; i++)
-            for (int k = i + 1; k < solids.Count; k++)
-            {
-                var a = solids[i];
-                var b = solids[k];
-                if (skip.Contains((a.O.Id, b.O.Id))) continue;
-                var lo = new Vec3(Math.Max(a.Min.X, b.Min.X), Math.Max(a.Min.Y, b.Min.Y), Math.Max(a.Min.Z, b.Min.Z));
-                var hi = new Vec3(Math.Min(a.Max.X, b.Max.X), Math.Min(a.Max.Y, b.Max.Y), Math.Min(a.Max.Z, b.Max.Z));
-                if (hi.X <= lo.X || hi.Y <= lo.Y || hi.Z <= lo.Z) continue;
-                if (Overlap(a.Tris, b.Tris, lo, hi) is { } found)
-                    result.Add(new InterferencePair { A = a.O.Id, B = b.O.Id, VolumeMm3 = found.Volume * 1e9, Center = found.Centre, Min = found.Min, Max = found.Max });
-            }
-
-            return result.OrderByDescending(r => r.VolumeMm3).ToList();
+            var props = new HashSet<string>(w.Objects.Where(WorldBuilding.IsProp).Select(o => o.Id));
+            var all = Interference.Find(w, new Given(geometry, new ApproximateGeometry(w, PartLibrary.Default)));
+            return props.Count == 0 ? all : all.Where(p => !props.Contains(p.A) && !props.Contains(p.B)).ToList();
         }
 
-        /// <summary>The volume two closed meshes share inside a box, by lines along z; null when they share none.</summary>
-        private static (double Volume, Vec3 Centre, Vec3 Min, Vec3 Max)? Overlap(List<(Vec3 A, Vec3 B, Vec3 C)> ta, List<(Vec3 A, Vec3 B, Vec3 C)> tb, Vec3 lo, Vec3 hi)
+        private sealed class Given : IWorldGeometry
         {
-            double sx = hi.X - lo.X, sy = hi.Y - lo.Y;
-            double cell = Math.Max(sx, sy) / Grid;
-            int nx = Math.Max(1, (int)Math.Ceiling(sx / cell)), ny = Math.Max(1, (int)Math.Ceiling(sy / cell));
-            double cx = sx / nx, cy = sy / ny;
-            // only the triangles over the box
-            var ra = ta.Where(t => Over(t, lo, hi)).ToList();
-            var rb = tb.Where(t => Over(t, lo, hi)).ToList();
-            double volume = 0;
-            var sum = Vec3.Zero;
-            Vec3 bmin = hi, bmax = lo;
-            var za = new List<double>();
-            var zb = new List<double>();
-            for (int ix = 0; ix < nx; ix++)
-            for (int iy = 0; iy < ny; iy++)
-            {
-                // off the grid's rational points, so a line does not run along a mesh edge
-                double x = lo.X + (ix + 0.5 + 1.234e-4) * cx, y = lo.Y + (iy + 0.5 + 2.71e-4) * cy;
-                Crossings(ra, x, y, za);
-                Crossings(rb, x, y, zb);
-                if (za.Count < 2 || zb.Count < 2) continue;
-                for (int p = 0; p + 1 < za.Count; p += 2)
-                for (int q = 0; q + 1 < zb.Count; q += 2)
-                {
-                    double z0 = Math.Max(Math.Max(za[p], zb[q]), lo.Z), z1 = Math.Min(Math.Min(za[p + 1], zb[q + 1]), hi.Z);
-                    if (z1 - z0 <= TouchM) continue;
-                    double v = (z1 - z0) * cx * cy;
-                    volume += v;
-                    sum += new Vec3(x, y, (z0 + z1) / 2) * v;
-                    bmin = new Vec3(Math.Min(bmin.X, x - cx / 2), Math.Min(bmin.Y, y - cy / 2), Math.Min(bmin.Z, z0));
-                    bmax = new Vec3(Math.Max(bmax.X, x + cx / 2), Math.Max(bmax.Y, y + cy / 2), Math.Max(bmax.Z, z1));
-                }
-            }
+            private readonly AssemblyGeometry _given;
+            private readonly ApproximateGeometry _own;
 
-            if (!(volume > 0)) return null;
-            return (volume, sum / volume, bmin, bmax);
-        }
+            public Given(AssemblyGeometry given, ApproximateGeometry own) => (_given, _own) = (given, own);
 
-        private static bool Over((Vec3 A, Vec3 B, Vec3 C) t, Vec3 lo, Vec3 hi) =>
-            Math.Max(t.A.X, Math.Max(t.B.X, t.C.X)) >= lo.X && Math.Min(t.A.X, Math.Min(t.B.X, t.C.X)) <= hi.X &&
-            Math.Max(t.A.Y, Math.Max(t.B.Y, t.C.Y)) >= lo.Y && Math.Min(t.A.Y, Math.Min(t.B.Y, t.C.Y)) <= hi.Y;
+            public WorldBodyGeometry GeometryOf(WorldObject o) => _given.Body?.Invoke(o) ?? _own.GeometryOf(o);
 
-        /// <summary>Where the line along z through (x, y) crosses a mesh's triangles, sorted (pairs in and out).</summary>
-        private static void Crossings(List<(Vec3 A, Vec3 B, Vec3 C)> tris, double x, double y, List<double> into)
-        {
-            into.Clear();
-            foreach (var (a, b, c) in tris)
-            {
-                double d = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
-                if (Math.Abs(d) < 1e-24) continue;   // edge-on to the line
-                double u = ((b.X - x) * (c.Y - y) - (c.X - x) * (b.Y - y)) / d;
-                double v = ((c.X - x) * (a.Y - y) - (a.X - x) * (c.Y - y)) / d;
-                double s = 1 - u - v;
-                if (u < 0 || v < 0 || s < 0) continue;
-                into.Add(u * a.Z + v * b.Z + s * c.Z);
-            }
+            public MeshModel? MeshOf(WorldObject o) => GeometryOf(o).Mesh ?? _own.GeometryOf(o).Mesh;
 
-            into.Sort();
-            // a crossing found twice on a shared edge counts once
-            for (int i = into.Count - 1; i > 0; i--)
-                if (into[i] - into[i - 1] < 1e-12) into.RemoveAt(i);
-        }
-
-        private static IEnumerable<(Vec3 A, Vec3 B, Vec3 C)> BoxTriangles(Vec3 lo, Vec3 hi)
-        {
-            Vec3 P(int i) => new Vec3((i & 1) != 0 ? hi.X : lo.X, (i & 2) != 0 ? hi.Y : lo.Y, (i & 4) != 0 ? hi.Z : lo.Z);
-            int[][] faces = { new[] { 0, 2, 3, 1 }, new[] { 4, 5, 7, 6 }, new[] { 0, 1, 5, 4 }, new[] { 2, 6, 7, 3 }, new[] { 0, 4, 6, 2 }, new[] { 1, 3, 7, 5 } };
-            foreach (var f in faces)
-            {
-                yield return (P(f[0]), P(f[1]), P(f[2]));
-                yield return (P(f[0]), P(f[2]), P(f[3]));
-            }
+            public double CableLength(WorldCable cable) => _own.CableLength(cable);
         }
     }
 

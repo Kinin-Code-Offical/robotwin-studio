@@ -1885,6 +1885,67 @@
    "type": "object"
   }
  },
+ "geometry.clashes": {
+  "help": "{objects?: [string], min_depth_m=0.0001, joined=false, touching=false, step_m=0.0005} → [{a, b, volume_m3, depth_m, centre[x,y,z], min[x,y,z], max[x,y,z], joined}] — the parts that share space now, by their own surfaces (a hole is open, a hollow box is hollow) and not by the solids the physics collides: how much, where, and how deep across the overlap's thinnest way; objects: only these against everything; joined: also pairs a joint, a press fit or a mesh of gears ties; touching: also faces that only touch (volume 0); step_m: how closely the parts are looked through",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "joined": {
+     "default": false,
+     "description": "joined=false",
+     "type": "boolean"
+    },
+    "min_depth_m": {
+     "default": 0.0001,
+     "description": "min_depth_m=0.0001",
+     "type": "number"
+    },
+    "objects": {
+     "description": "objects?: [string]",
+     "type": "array"
+    },
+    "step_m": {
+     "default": 0.0005,
+     "description": "step_m=0.0005",
+     "type": "number"
+    },
+    "touching": {
+     "default": false,
+     "description": "touching=false",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "geometry.clearance": {
+  "help": "{min_m=0.001, objects?: [string], overlapping=true, joined=false} → [{a, b, gap_m, point_a[x,y,z], point_b[x,y,z], overlapping, joined}] — the pairs of parts nearer each other now than min_m, nearest first, by their own surfaces (a shaft in its hole has the gap its radii leave); overlapping: also pairs that share space, their gap 0",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "joined": {
+     "default": false,
+     "description": "joined=false",
+     "type": "boolean"
+    },
+    "min_m": {
+     "default": 0.001,
+     "description": "min_m=0.001",
+     "type": "number"
+    },
+    "objects": {
+     "description": "objects?: [string]",
+     "type": "array"
+    },
+    "overlapping": {
+     "default": true,
+     "description": "overlapping=true",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
  "geometry.distance": {
   "help": "{a, b} → {distance_m, point_a[x,y,z], point_b[x,y,z], touching} — the gap between two objects' solids and their nearest points (0 and touching when they meet)",
   "params": {
@@ -1903,6 +1964,29 @@
     "a",
     "b"
    ],
+   "type": "object"
+  }
+ },
+ "geometry.hole_alignment": {
+  "help": "{max_m=0.001, axial_gap_m=0.001, objects?: [string]} → [{a, b, diameter_a_m, diameter_b_m, off_m, point_a[x,y,z], point_b[x,y,z]}] — holes of two parts that run on into each other now but stand off each other's axis by up to max_m: the bolt that would not go through; axial_gap_m: how far apart along the axis they may be (a washer)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "axial_gap_m": {
+     "default": 0.001,
+     "description": "axial_gap_m=0.001",
+     "type": "number"
+    },
+    "max_m": {
+     "default": 0.001,
+     "description": "max_m=0.001",
+     "type": "number"
+    },
+    "objects": {
+     "description": "objects?: [string]",
+     "type": "array"
+    }
+   },
    "type": "object"
   }
  },

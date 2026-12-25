@@ -40,7 +40,7 @@ roadmap. When a gap closes, its row moves to "Closed".
 | Training | 6 December: `TrainingLog(videos=…)` films the chosen episodes with `render.record` and links them in the report. |
 | Hinge and slider joints | 6 December: `world.edit` `join` `kind`, `axis`, `anchor` (`ApiJoinKindTests`: a rebuilt pendulum hinge gives the template's period within 0.2%). |
 | ESP32, Pico and STM32 build messages | 6 December: `firmware.build` gives the messages by file, line and column (`Esp32BuildMessagesTests`). |
-| Measurement and interference | The assembly's measuring tool and interference check: `geometry.distance`, `geometry.overlap`. |
+| Measurement and interference | The assembly's measuring tool and interference, clearance and hole alignment checks: `geometry.distance`, `geometry.overlap`, `geometry.clashes`, `geometry.clearance`, `geometry.hole_alignment`. |
 | Recording rate, memory limit, point-by-point temperature | 6 December: `analysis.run` `record` `liquid_hz`, `heat_hz`, `cable_hz`, `memory_mb`; `analysis.frame` `temperature` from the field's cells (`RecordHistoryTests`). |
 | Exploded and multi-core pictures | 6 December: `render.frame` `exploded`; the ray camera's rows on every core, bit for bit the same as on one core (`RenderCoresExplodedTests`). |
 | The physics over a picture | 14 December: `render.frame` and `render.record` `layers` (collision shapes, contacts, forces, centres of mass, principal axes, joints), drawn and as numbers (`PhysicsLayersTests`). |
