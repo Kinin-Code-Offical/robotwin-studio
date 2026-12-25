@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A sheet's edge on the floor does not lift the box beside it.** Pressed into the box's side it could be taken for lying under the box, and raised 5 kg by a quarter of a millimetre: in one of twenty falls of a cotton sheet beside a crate. Test: `ClothTouchTests` [kumas-yuz]
 - **A sketch with `catch` or a `do`'s `while` on a line of its own compiles.** The breakpoints' line marks came between it and its block, so the fast mode's build failed. Test: `SketchLineHookTests` [satir-kancasi].
 - **A warm part keeps its corners.** A part of more than 64 corners (a turned wheel, a printed gear) lost some of them at its first 0.3 K of warming and shrank instead of growing: a PLA wheel with 192 corners at 50 °C had 0.9991 times its volume, not 1.0061. Test: `ThermalExpansionTests` [isi-genlesme]
 - **A fast edge's rise time is its own.** On the oscilloscope an edge that fell between two samples was timed from the edge before it, a period too long. Autoset chose a wrong time base when the memory began on the high level, and set an inverted channel off the screen. [alet-api]

@@ -43,11 +43,12 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [kumas-hiz] Two of them where a sheet's edge runs along a box's and the substep's touches do not settle, set down a millionth of a millimetre apart: in one of five the
-        /// last touches' springs, thousands of newtons nothing answered to, threw the box of a kilogram metres high.
+        /// last touches' springs, thousands of newtons nothing answered to, threw the box of a kilogram metres high. [kumas-yuz] In one of twenty of the other a particle on
+        /// the floor, pressed into the box's side, was taken for one under the box, and jacked it up.
         /// </summary>
         [Theory]
         [InlineData(1041, 10)]
-        [InlineData(2353, 4)]
+        [InlineData(2353, 13)]
         public void ABoxIsNotThrownByTouchesThatNeverSettled(int seed, int times)
         {
             for (int i = 0; i < times; i++) Fall(seed, seed + 1, i * 1e-9);

@@ -191,7 +191,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 else
                 {
                     var b = t.Body;
-                    if (!b.SignedDistanceSolid(b.WireShape!, b.Orientation.InverseRotate(p - b.Position), 4 * r + 0.01, out double d, out var nl)) return false;
+                    var local = b.Orientation.InverseRotate(p - b.Position);
+                    if (!b.SignedDistanceSolid(b.WireShape!, local, 4 * r + 0.01, out double d, out var nl)) return false;
+                    if (d < 0)
+                    {
+                        // [kumas-yuz] with its middle in the body it goes out by the face it came in at: the nearest was the underside for a sheet that a box's side stood in
+                        // by the floor, and the sheet jacked the box up
+                        var from = b.Orientation.InverseRotate(_x[t.A] - b.Position);
+                        if (b.SignedDistanceSolid(b.WireShape!, from, 4 * r + 0.01, out double off, out var face) && off > 0 && off + face.Dot(local - from) is < 0 and var deep) (d, nl) = (deep, face);
+                    }
+
                     nrm = b.Orientation.Rotate(nl);
                     inside = r - d;
                     surface = Carried(b, p, h);
