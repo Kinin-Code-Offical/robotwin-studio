@@ -77,6 +77,9 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
 | Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |
 | The computer's serial ports | `hil.ports` | `hardware_ports` |
+| A PLC's program: its text, rungs or networks, its variables and what does not build | `plc.program` | `world_plc_program` |
+| Load a program into a running PLC, or try whether it builds | `plc.load` | `world_plc_load` |
+| The blocks and cells a PLC's drawing is made of | `plc.blocks` | `world_plc_blocks` |
 | Put a real PLC in a world PLC's place over Modbus TCP | `modbus.client` | `hardware_plc` |
 | The real PLC's link: polls, errors, outputs | `modbus.client_status` | `hardware_plc_status` |
 | Take the real PLC out | `modbus.client_stop` | `hardware_plc_stop` |

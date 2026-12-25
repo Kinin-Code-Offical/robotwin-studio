@@ -957,6 +957,7 @@ namespace RobotTwin.CoreSim.Automation
             RegisterBehaviors();   // [davranis-api]
             RegisterJoints();   // [eklem-api]
             RegisterPanel();   // [panel-api]
+            RegisterPlc();   // [plc-api]
             RegisterInstruments();   // [alet-api]
 
             // ---------------------------------------------------------------- circuit
@@ -1939,7 +1940,8 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private static string? PlcFault(MachinePlc m) =>
-            m.Program?.FaultEnglish ?? (m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.InEnglish())) : m.Program == null ? "no program" : null);
+            m.Program != null ? m.Program.FaultEnglish   // [plc-api] a refused download's errors are not the running program's fault
+                : m.Errors.Count > 0 ? string.Join("; ", m.Errors.Select(e => e.InEnglish())) : "no program";
 
         /// <summary>
         /// [h12] A PLC now: running or why not, its scans and clock, the 8 inputs and 8 outputs its pins carry (%IX0.0–0.7,

@@ -2626,6 +2626,260 @@
    "type": "object"
   }
  },
+ "plc.blocks": {
+  "help": "→ {blocks: [{kind, inputs: [{name, type, needed, default?}], outputs: [{name, type}], takes?: name|value, memory}], cells: [{kind, operand?, param?, reset?}]} — what a block diagram's networks and a ladder's rungs are made of",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "plc.load": {
+  "help": "{id, language?: st|ladder|fbd, text?, declarations?: string, variables?: [{name: string, type?: string = BOOL, section?: VAR|VAR_GLOBAL|VAR_INPUT|VAR_OUTPUT|VAR_IN_OUT|VAR_TEMP = VAR, qualifier?: string, location?: string, initial?: string, comment?: string}], rungs?: [{comment?: string, cells: [{kind: empty|wire|contact|contact_not|contact_rise|contact_fall|coil|coil_not|set|reset|ton|tof|tp|ctu|compare, operand?: string, param?: string, reset?: string, row?: integer = 0, col?: integer, link_down?: bool}]}], networks?: [{comment?: string, blocks: [{id: string, kind: string, name?: string, value?: string, x?: number, y?: number}], links?: [{from: string, output?: string, to: string, input?: string}]}], dry_run? = false} → {id, language, builds, problems, loaded, running, warnings?} — a program into the running PLC: it starts cold, the world goes on, and the program is the world's from then on (world.save, world.reset; edit.undo takes it back). What is not given stays: variables alone changes the table (all of it: a row left out goes) and leaves the program's lines. A coil without col goes to the coil column and the places before it become wire; another element goes right of the one before it in its row. A block without x and y is given a place; output and input may be left out where the block has one. A program that does not build is refused and nothing changes; dry_run tells its problems",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "declarations": {
+     "description": "declarations?: string",
+     "type": "string"
+    },
+    "dry_run": {
+     "default": false,
+     "description": "dry_run? = false",
+     "type": "boolean"
+    },
+    "id": {
+     "description": "id",
+     "type": "string"
+    },
+    "language": {
+     "description": "language?: st",
+     "enum": [
+      "st",
+      "ladder",
+      "fbd"
+     ],
+     "type": "string"
+    },
+    "networks": {
+     "description": "networks?: [{comment?: string, blocks: [{id: string, kind: string, name?: string, value?: string, x?: number, y?: number}], links?: [{from: string, output?: string, to: string, input?: string}]}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "blocks": {
+        "description": "blocks: [{id: string, kind: string, name?: string, value?: string, x?: number, y?: number}]",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "id": {
+           "description": "id: string",
+           "type": "string"
+          },
+          "kind": {
+           "description": "kind: string",
+           "type": "string"
+          },
+          "name": {
+           "description": "name?: string",
+           "type": "string"
+          },
+          "value": {
+           "description": "value?: string",
+           "type": "string"
+          },
+          "x": {
+           "description": "x?: number",
+           "type": "number"
+          },
+          "y": {
+           "description": "y?: number",
+           "type": "number"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "comment": {
+        "description": "comment?: string",
+        "type": "string"
+       },
+       "links": {
+        "description": "links?: [{from: string, output?: string, to: string, input?: string}]",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "from": {
+           "description": "from: string",
+           "type": "string"
+          },
+          "input": {
+           "description": "input?: string",
+           "type": "string"
+          },
+          "output": {
+           "description": "output?: string",
+           "type": "string"
+          },
+          "to": {
+           "description": "to: string",
+           "type": "string"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "rungs": {
+     "description": "rungs?: [{comment?: string, cells: [{kind: empty|wire|contact|contact_not|contact_rise|contact_fall|coil|coil_not|set|reset|ton|tof|tp|ctu|compare, operand?: string, param?: string, reset?: string, row?: integer = 0, col?: integer, link_down?: bool}]}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "cells": {
+        "description": "cells: [{kind: empty|wire|contact|contact_not|contact_rise|contact_fall|coil|coil_not|set|reset|ton|tof|tp|ctu|compare, operand?: string, param?: string, reset?: string, row?: integer = 0, col?: integer, link_down?: bool}]",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "col": {
+           "description": "col?: integer",
+           "type": "integer"
+          },
+          "kind": {
+           "description": "kind: empty",
+           "enum": [
+            "empty",
+            "wire",
+            "contact",
+            "contact_not",
+            "contact_rise",
+            "contact_fall",
+            "coil",
+            "coil_not",
+            "set",
+            "reset",
+            "ton",
+            "tof",
+            "tp",
+            "ctu",
+            "compare"
+           ],
+           "type": "string"
+          },
+          "link_down": {
+           "description": "link_down?: bool",
+           "type": "boolean"
+          },
+          "operand": {
+           "description": "operand?: string",
+           "type": "string"
+          },
+          "param": {
+           "description": "param?: string",
+           "type": "string"
+          },
+          "reset": {
+           "description": "reset?: string",
+           "type": "string"
+          },
+          "row": {
+           "default": 0,
+           "description": "row?: integer = 0",
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "comment": {
+        "description": "comment?: string",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "text": {
+     "description": "text?",
+     "type": "string"
+    },
+    "variables": {
+     "description": "variables?: [{name: string, type?: string = BOOL, section?: VAR|VAR_GLOBAL|VAR_INPUT|VAR_OUTPUT|VAR_IN_OUT|VAR_TEMP = VAR, qualifier?: string, location?: string, initial?: string, comment?: string}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "comment": {
+        "description": "comment?: string",
+        "type": "string"
+       },
+       "initial": {
+        "description": "initial?: string",
+        "type": "string"
+       },
+       "location": {
+        "description": "location?: string",
+        "type": "string"
+       },
+       "name": {
+        "description": "name: string",
+        "type": "string"
+       },
+       "qualifier": {
+        "description": "qualifier?: string",
+        "type": "string"
+       },
+       "section": {
+        "default": "VAR",
+        "description": "section?: VAR",
+        "enum": [
+         "VAR",
+         "VAR_GLOBAL",
+         "VAR_INPUT",
+         "VAR_OUTPUT",
+         "VAR_IN_OUT",
+         "VAR_TEMP"
+        ],
+        "type": "string"
+       },
+       "type": {
+        "default": "BOOL",
+        "description": "type?: string = BOOL",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  }
+ },
+ "plc.program": {
+  "help": "{id} → {id, name, language: st|ladder|fbd, builds, problems: [{line | rung | network, message}], variables: [{name, type, section, qualifier?, location?, initial?, comment?}], text (st) | declarations and rungs: [{comment?, cells: [{row, col, kind, operand?, param?, reset?, link_down?}]}] (ladder) | declarations and networks: [{comment?, blocks: [{id, kind, name?, value?, x, y}], links: [{from, output, to, input}]}] (fbd)} — the PLC's program; plc.load takes the same fields back",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "id",
+     "type": "string"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  }
+ },
  "project.map": {
   "help": "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date",
   "params": {

@@ -77,6 +77,9 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Döngüdeki gerçek kartlar, gidiş-dönüş ve kayıplar | `hil.status` | `hardware_status` |
 | Gerçek kartı döngüden çıkarmak | `hil.disconnect` | `hardware_disconnect` |
 | Bilgisayarın seri portları | `hil.ports` | `hardware_ports` |
+| Bir PLC'nin programı: metni, basamakları ya da ağları, değişkenleri ve derlenmeyen yerleri | `plc.program` | `world_plc_program` |
+| Çalışan PLC'ye program yüklemek ya da derlenip derlenmediğini denemek | `plc.load` | `world_plc_load` |
+| PLC çiziminin blokları ve hücreleri | `plc.blocks` | `world_plc_blocks` |
 | Gerçek bir PLC'yi Modbus TCP ile dünyadaki PLC'nin yerine almak | `modbus.client` | `hardware_plc` |
 | Gerçek PLC bağlantısı: okumalar, hatalar, çıkışlar | `modbus.client_status` | `hardware_plc_status` |
 | Gerçek PLC'yi çıkarmak | `modbus.client_stop` | `hardware_plc_stop` |

@@ -187,7 +187,7 @@ namespace RobotTwin.CoreSim.Automation
             "events.subscribe", "events.unsubscribe", "project.diff", "project.validate",
             // [geri-donus-dosya] pictures, reports, files and calculations made from the run, which stays as it is
             "doc.render", "report.build", "dataset.generate", "world.export_fmu", "cloth.export", "cfd.solve", "board.solder_life", "material.calibrate", "parts.import",
-            "world.check",
+            "world.check", "plc.program", "plc.blocks",   // [plc-api] a PLC's program looked at
             "scope.read", "meter.read",   // [alet-api] looking at an instrument
             // an edit taken back: a world's is in the load that follows it, a draft's is not the run's
             "edit.undo", "edit.redo", "world.undo", "world.redo",

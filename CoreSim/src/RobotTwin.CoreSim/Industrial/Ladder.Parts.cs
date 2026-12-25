@@ -25,6 +25,17 @@ namespace RobotTwin.CoreSim.Industrial
                 if (Free(cell.Row, col)) return (cell.Row, col);
             return null;
         }
+
+        /// <summary>[plc-api] The empty places between a row's last element and its coil become wire, as the editor draws them.</summary>
+        public void WireCoils()
+        {
+            foreach (var coil in Cells.Where(c => LdProgram.IsCoil(c.Kind) && c.Col == LdProgram.CoilColumn).ToList())
+            {
+                int last = Cells.Where(c => c.Row == coil.Row && c.Col < coil.Col && c.Kind != LdKind.Empty).Select(c => c.Col).DefaultIfEmpty(-1).Max();
+                for (int col = last + 1; col < coil.Col && last >= 0; col++)
+                    if (At(coil.Row, col) == null) Cells.Add(new LdCell { Row = coil.Row, Col = col, Kind = LdKind.Wire });
+            }
+        }
     }
 
     public sealed partial class LdProgram

@@ -615,6 +615,23 @@ class RobotWinClient:
         """Writes a PLC variable as an operator panel does (it holds until the program changes it); returns plc()."""
         return self.call("plc.set", id=object_id, name=name, value=value)
 
+    def plc_program(self, object_id: str) -> dict:
+        """A PLC's program: its language, its text, rungs or networks, its variable table and what does not build."""
+        return self.call("plc.program", id=object_id)
+
+    def plc_load(self, object_id: str, **program: Any) -> dict:
+        """Loads a program into the running PLC (text=, or rungs= or networks=, variables=, dry_run=True to try it only);
+        what is not given stays. One that does not build raises, and nothing changes."""
+        return self.call("plc.load", id=object_id, **program)
+
+    def plc_restart(self, object_id: str) -> dict:
+        """Clears a PLC's fault and starts its program cold; returns plc()."""
+        return self.call("plc.restart", id=object_id)
+
+    def plc_blocks(self) -> dict:
+        """What a block diagram's networks and a ladder's rungs are made of: every kind with its pins."""
+        return self.call("plc.blocks")
+
     def panel(self) -> dict:
         """The world's operator panel: its size, screens, widgets with their variables' values now, and problems (a variable
         or PLC that does not answer). edit() changes it with the ops panel, screen, widget and alarm; plc_set() presses."""
