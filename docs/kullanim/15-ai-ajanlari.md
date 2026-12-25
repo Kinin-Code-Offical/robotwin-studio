@@ -103,6 +103,8 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Hangi çözücünün yavaş olduğunu görmek | `sim.profile` | `sim_profile` |
 | Her okumanın, eylemin ve olayın biçimini bilmek (sürümlü JSON Şeması) | `api.schema`, `hello {schema_version}` | `robotwin://api/schema` kaynağı |
 | Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
+| Kartı yerleştirmek; katmanlarını, kurallarını, hat sınıflarını, çizimlerini ayarlamak; üstündekileri okumak | `pcb.layout`, `pcb.edit`, `pcb.items`, `pcb.settings` | `pcb_layout`, `pcb_edit`, `pcb_items`, `pcb_settings` |
+| Kartı denetlemek ve ölçmek: kurallar, üretime hazırlık, uzunluk ve gecikme, empedans | `pcb.drc`, `pcb.readiness`, `pcb.report`, `pcb.impedance` | `pcb_drc`, `pcb_readiness`, `pcb_report`, `pcb_impedance` |
 | Devrenin frekans yanıtı ve gürültüsü: çıkışta ve girişte yoğunluk, RMS, hangi parçadan geldiği | `circuit.ac`, `circuit.noise` | `circuit_ac`, `circuit_noise` |
 
 ## Bir ajan için iyi alışkanlıklar

@@ -50,17 +50,22 @@ namespace RobotTwin.CoreSim.Pcb
 
             // the design rules (what is not a connection: that has its own line)
             var drc = DesignRuleChecker.Check(board);
-            var rules = drc.Where(v => DrcRuleCatalog.CategoryOf(v.Rule) != DrcRuleCatalog.Unconnected && v.Rule is not ("Dolgu güncel değil" or "Dolgu yapılmamış" or "Katman dizilimi")).ToList();
-            int errors = rules.Count(v => v.Severity == DrcSeverity.Error), warnings = rules.Count - errors;
+            static bool Asked(DrcViolation v) => DrcRuleCatalog.CategoryOf(v.Rule) != DrcRuleCatalog.Unconnected && v.Rule is not ("Dolgu güncel değil" or "Dolgu yapılmamış" or "Katman dizilimi");
+            var all = drc.Where(Asked).ToList();
+            var rules = DrcPolicy.Apply(board, all).Shown;   // [kart-api] with the board's own severities; what was accepted is no fault, but it is said
+            int errors = rules.Count(v => v.Severity == DrcSeverity.Error), warnings = rules.Count - errors, waved = all.Count - rules.Count;
+            bool gravely = waved > 0 && all.Count(v => v.Severity == DrcSeverity.Error) > errors;
             items.Add(new ReadinessItem("Tasarım kuralları (DRC)",
-                errors > 0 ? ReadinessState.Fail : warnings > 0 ? ReadinessState.Warning : ReadinessState.Pass,
-                errors + warnings == 0 ? "Kural ihlali yok" : $"{errors} hata, {warnings} uyarı" + Firsts(rules)));
+                errors > 0 ? ReadinessState.Fail : warnings > 0 || gravely ? ReadinessState.Warning : ReadinessState.Pass,
+                (errors + warnings == 0 ? "Kural ihlali yok" : $"{errors} hata, {warnings} uyarı" + Firsts(rules)) + Waved(waved)));
 
             // every net connected
             var unrouted = DesignRuleChecker.UnroutedNets(board).Select(u => u.Net).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            bool known = unrouted.Count > 0 && DrcPolicy.Apply(board, drc.Where(v => v.Rule == "Bağlanmamış")).Shown.Count == 0;   // left open on purpose: joined off the board, say
             items.Add(new ReadinessItem("Bağlantı bütünlüğü",
-                unrouted.Count == 0 ? ReadinessState.Pass : ReadinessState.Fail,
-                unrouted.Count == 0 ? $"{stats.Nets} hattın hepsi bakırla bağlı" : $"{unrouted.Count} hat bağlanmamış: " + string.Join(", ", unrouted.Take(5)) + (unrouted.Count > 5 ? " …" : string.Empty)));
+                unrouted.Count == 0 ? ReadinessState.Pass : known ? ReadinessState.Warning : ReadinessState.Fail,
+                unrouted.Count == 0 ? $"{stats.Nets} hattın hepsi bakırla bağlı"
+                    : $"{unrouted.Count} hat bağlanmamış: " + string.Join(", ", unrouted.Take(5)) + (unrouted.Count > 5 ? " …" : string.Empty) + (known ? " · kabul edilmiş" : string.Empty)));
 
             // the pours
             int stale = drc.Count(v => v.Rule is "Dolgu güncel değil" or "Dolgu yapılmamış");
@@ -70,9 +75,10 @@ namespace RobotTwin.CoreSim.Pcb
 
             // the fab's and the test's concerns
             var dfm = DfmChecker.Check(board);
+            var concerns = DrcPolicy.Apply(board, dfm.Issues);
             items.Add(new ReadinessItem("Üretim ve test (DFM/DFT)",
-                dfm.Issues.Count == 0 ? ReadinessState.Pass : ReadinessState.Warning,
-                (dfm.Issues.Count == 0 ? "Uyarı yok" : $"{dfm.Issues.Count} uyarı" + Firsts(dfm.Issues)) + string.Format(Inv, " · test erişimi %{0:0}", dfm.Coverage * 100)));
+                concerns.Errors > 0 ? ReadinessState.Fail : concerns.Warnings > 0 ? ReadinessState.Warning : ReadinessState.Pass,
+                (concerns.Shown.Count == 0 ? "Uyarı yok" : $"{concerns.Shown.Count} uyarı" + Firsts(concerns.Shown)) + Waved(dfm.Issues.Count - concerns.Shown.Count) + string.Format(Inv, " · test erişimi %{0:0}", dfm.Coverage * 100)));
 
             // the drills
             var drills = stats.Drills;
@@ -128,6 +134,9 @@ namespace RobotTwin.CoreSim.Pcb
 
         /// <summary>Whether the files may go: nothing failed.</summary>
         public static bool Ready(IEnumerable<ReadinessItem> items) => items.All(i => i.State != ReadinessState.Fail);
+
+        /// <summary>[kart-api] How many markers were accepted, or are of rules set not to be checked.</summary>
+        private static string Waved(int n) => n == 0 ? string.Empty : $" · {n} işaret kabul edilmiş ya da denetlenmiyor";
 
         private static string Firsts(IEnumerable<DrcViolation> list)
         {

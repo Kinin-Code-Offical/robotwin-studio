@@ -27,7 +27,7 @@ namespace RobotTwin.CoreSim.Automation
                 "resistance resolution resolution_m rise roll roughness_b_um roughness_um rpm run run_a run_b run_s seconds sensor_noise shadow_alpha shaft_c size " +
                 "size_a size_b size_max size_min size_mm size_x size_y slow slow_ms smagorinsky specific_heat speed speed_m_s start static step step_s stiffness " +
                 "stribeck_exponent stribeck_speed supply surface_length_mm swing target_altitude temperature_c thickness_m thickness_mm thread_friction threshold " +
-                "threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +
+                "target_ohm threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +
                 "upper_mm value velocity_m_s viscosity viscous volume w wait_s wheel_radius width_mm x x_mm y y_mm yaw yaw_deg z zoom " +
                 "E_pa conductivity_w_mk elongation emissivity expansion_per_k fatigue_pa poisson ultimate_pa yield_pa",
             ["integer"] =

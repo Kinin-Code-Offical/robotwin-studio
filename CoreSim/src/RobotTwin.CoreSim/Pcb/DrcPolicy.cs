@@ -201,8 +201,8 @@ namespace RobotTwin.CoreSim.Pcb
 
                 var shown = setting switch
                 {
-                    DrcRuleSeverity.Error when v.Severity != DrcSeverity.Error => new DrcViolation(DrcSeverity.Error, v.Rule, v.Message, v.X, v.Y, v.Layer),
-                    DrcRuleSeverity.Warning when v.Severity != DrcSeverity.Warning => new DrcViolation(DrcSeverity.Warning, v.Rule, v.Message, v.X, v.Y, v.Layer),
+                    DrcRuleSeverity.Error when v.Severity != DrcSeverity.Error => new DrcViolation(DrcSeverity.Error, v.Rule, v.Message, v.X, v.Y, v.Layer) { Net = v.Net },
+                    DrcRuleSeverity.Warning when v.Severity != DrcSeverity.Warning => new DrcViolation(DrcSeverity.Warning, v.Rule, v.Message, v.X, v.Y, v.Layer) { Net = v.Net },
                     _ => v
                 };
                 if (board.DrcExclusions.FirstOrDefault(e => Matches(e, v)) is { } ex) result.Excluded.Add((shown, ex));

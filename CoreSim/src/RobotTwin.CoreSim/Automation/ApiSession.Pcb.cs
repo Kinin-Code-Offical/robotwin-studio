@@ -21,18 +21,14 @@ namespace RobotTwin.CoreSim.Automation
         {
             Add("pcb.layout", "{board?, width? mm, height? mm, layers?, place?=true} → pcb.get — brings the board in step with the schematic and places the new parts; board: one of the draft's boards, the main one when it is left out", p =>
             {
-                var sch = Draft.Schematic;
+                var pkg = CopyOf(Draft);   // [kart-api] refused, the draft stays as it was
+                var sch = pkg.Schematic;
                 string? name = BoardParam(sch, p);
                 var had = MultiBoard.Existing(sch, name);
                 bool fresh = had == null;
                 var board = BoardDocument.Synchronize(sch, _host.Library, had ?? (name == null ? null : new BoardDocument { Name = name }));
-                if (J.Num(p, "width", 5, 2000) is { } w) board.Width = w;
-                if (J.Num(p, "height", 5, 2000) is { } h) board.Height = h;
-                if (J.Int(p, "layers") is { } layers)
-                {
-                    if (layers != 2 && layers != 4 && layers != 6) throw ApiException.BadParam("layers", "2, 4 or 6 copper layers");
-                    board.Stackup.CopperLayers = layers;
-                }
+                BoardEditing.Size(board, p);
+                if (J.Int(p, "layers") is { } layers) BoardEditing.SetLayers(board, layers);
 
                 if (J.Bool(p, "place", true))
                 {
@@ -40,35 +36,58 @@ namespace RobotTwin.CoreSim.Automation
                     var unplaced = board.Components.Where(c => c.X == 0 && c.Y == 0).ToList();
                     if (unplaced.Count > 0)
                     {
+                        var held = new HashSet<BoardComponent>(board.Components.Where(c => c.Locked));
                         foreach (var c in board.Components) c.Locked = !fresh && !unplaced.Contains(c);
                         AutoPlacer.Place(board, allowResize: fresh && J.Num(p, "width") == null && J.Num(p, "height") == null);
-                        foreach (var c in board.Components) c.Locked = false;
+                        foreach (var c in board.Components) c.Locked = held.Contains(c);
                     }
                 }
 
                 if (name == null) sch.Board = board;
                 else if (sch.ExtraBoards.FirstOrDefault(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase)) is { } extra) extra.Document = board;
                 else sch.ExtraBoards.Add(new ExtraBoard { Name = name, Document = board });
+                if (!fresh && board.Zones.Count > 0) ZoneFiller.RefillOutdated(board);
+                Remember(new EditState { Kind = "circuit", Package = Draft.ToBytes() });
+                _draft = pkg;
                 return PcbJson(sch, name, board);
             });
-            Add("pcb.edit", "{ops:[{op: place|track|via|hole|pour|board|route|clear, …}], board?, dry_run?} → pcb.get — all or nothing", PcbEdit);
-            Add("pcb.get", "{board?} → {name, width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}", p => PcbJson(Draft.Schematic, BoardParam(Draft.Schematic, p), DraftBoard(p)));
-            Add("pcb.drc", "{board?, currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too", p =>
+            Add("pcb.edit", "{ops:[{op: place|track|via|hole|pour|board|route|clear|rules|net_class|severity|accept|text|draw|dimension|keepout|pair|length_group|teardrops|enclosure|net_color|tune|route_pair|arrange|remove|group|ungroup, …}], board?, dry_run?} → pcb.get — all or nothing; the pours are filled again at its end", PcbEdit);
+            Add("pcb.get", "{board?} → {name, width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side, locked?, group?}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}", p => PcbJson(Draft.Schematic, BoardParam(Draft.Schematic, p), DraftBoard(p)));
+            Add("pcb.items", "{board?, kinds?: [tracks|vias|pours|holes|texts|drawings|dimensions|keepouts]} → {tracks[{index, net, layer, from, to, width}], vias[], pours[], holes[], texts[], drawings[], dimensions[], keepouts[]} — what lies on the board, each with the index pcb.edit takes", p =>
+            {
+                var kinds = J.StrList(p, "kinds").Select(k => k.Trim().ToLowerInvariant()).ToList();
+                foreach (var k in kinds)
+                    if (!BoardEditing.ItemKinds.Contains(k)) throw ApiException.UnknownName("kind", k, BoardEditing.ItemKinds, "kinds", "invalid_param");
+                return BoardEditing.Items(DraftBoard(p), kinds);
+            });
+            Add("pcb.settings", "{board?} → {board, stack[], thinnest_mm, rules, net_classes[], pairs[], length_groups[], teardrops, enclosure, net_colors, checks[{rule, about, default, severity}], accepted[{rule, x, y, comment}]} — what the board is made and checked by", p => BoardEditing.Settings(DraftBoard(p)));
+            Add("pcb.report", "{board?} → {area_mm2, parts, pads, vias, track_mm, track_mm_by_layer, drills[], nets[{net, length_mm, delay_ps, net_class, target_mm?}], pairs[], length_groups[]} — the board counted and measured", p => BoardEditing.Report(DraftBoard(p)));
+            Add("pcb.impedance", "{board?, layer?=top, width? mm, target_ohm?, gap? mm} → {layer, width, ohm, gap?, differential_ohm?, kind, effective_permittivity, delay_ps_per_mm} — a track's impedance on the board's stack, or the width that gives target_ohm; with gap a pair's; with width and target_ohm the pair's gap", p => BoardEditing.ImpedanceOf(DraftBoard(p), p));
+            Add("pcb.drc", "{board?, currents?: {<net>: A}, refill?=true, dfm?=false} → {errors, warnings, violations[{severity, rule, message, x, y, net, layer}], accepted[{severity, rule, message, x, y, net, layer, comment}], ignored: {<rule>: n}} — the board's design rule check with its own severities and accepted markers; refill: the pours as they would be filled now; dfm: the fab's and the test's concerns too; with the nets' currents, the tracks and vias too thin for them too", p =>
             {
                 var board = DraftBoard(p);
-                var v = DesignRuleChecker.Check(board, NetCurrents(p, board));
+                var checkedNow = DrcPolicy.Apply(board, BoardEditing.Check(board, NetCurrents(p, board), J.Bool(p, "refill", true), J.Bool(p, "dfm", false)));
+                var v = checkedNow.Shown;
                 // the board's own words inside a message (a layer, "montaj deliği"), which a message takes for names
                 var words = board.CopperLayers().Select(PcbLayers.DisplayName).Append("montaj deliği").Select(w => (Said: w, English: CatalogueEnglish.Of(w))).OrderByDescending(w => w.Said.Length).ToList();
                 string Say(string message) => words.Aggregate(CatalogueEnglish.Say(message), (m, w) => m.Replace(w.Said, w.English));
+                JsonObject Marker(DrcViolation x) => new JsonObject
+                {
+                    ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = CatalogueEnglish.Say(x.Rule), ["message"] = Say(x.Message),
+                    ["x"] = J.N(x.X), ["y"] = J.N(x.Y), ["net"] = x.Net, ["layer"] = x.Layer is { } l ? BoardEditing.LayerName(l) : null
+                };
                 return new JsonObject
                 {
-                    ["errors"] = v.Count(x => x.Severity == DrcSeverity.Error),
-                    ["warnings"] = v.Count(x => x.Severity == DrcSeverity.Warning),
-                    ["violations"] = new JsonArray(v.Select(x => (JsonNode)new JsonObject
+                    ["errors"] = checkedNow.Errors,
+                    ["warnings"] = checkedNow.Warnings,
+                    ["violations"] = new JsonArray(v.Select(x => (JsonNode)Marker(x)).ToArray()),
+                    ["accepted"] = new JsonArray(checkedNow.Excluded.Select(x =>
                     {
-                        ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = CatalogueEnglish.Say(x.Rule), ["message"] = Say(x.Message),
-                        ["x"] = J.N(x.X), ["y"] = J.N(x.Y), ["net"] = x.Net
-                    }).ToArray())
+                        var marker = Marker(x.Violation);
+                        marker["comment"] = x.Exclusion.Comment;
+                        return (JsonNode)marker;
+                    }).ToArray()),
+                    ["ignored"] = new JsonObject(checkedNow.Ignored.Select(kv => new KeyValuePair<string, JsonNode?>(CatalogueEnglish.Say(kv.Key), kv.Value)))
                 };
             });
             Add("pcb.readiness", "{board?} → {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list", p =>
@@ -144,7 +163,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[via-akim] The currents the check holds the board's tracks and vias to, by net.</summary>
-        private static Dictionary<string, double>? NetCurrents(JsonObject? p, BoardDocument board)
+        internal static Dictionary<string, double>? NetCurrents(JsonObject? p, BoardDocument board)
         {
             var given = J.Get(p, "currents");
             if (given == null) return null;
@@ -198,6 +217,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["results"] = results };   // [api-atomik] checked, not applied
+            if (board.Zones.Count > 0) ZoneFiller.RefillOutdated(board);   // [kart-api] the pours round what is there now, as the page fills them
             Remember(new EditState { Kind = "circuit", Package = Draft.ToBytes() });
             _draft = pkg;
             var json = (JsonObject)PcbJson(pkg.Schematic, name, board);
@@ -208,19 +228,19 @@ namespace RobotTwin.CoreSim.Automation
         private static readonly Dictionary<string, string[]> PcbFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             ["place"] = new[] { "op", "ref", "x", "y", "rotation", "side", "locked" },
-            ["track"] = new[] { "op", "net", "points", "layer", "width" },
-            ["via"] = new[] { "op", "net", "x", "y", "diameter", "drill" },
-            ["hole"] = new[] { "op", "x", "y", "drill", "diameter", "net" },
-            ["pour"] = new[] { "op", "net", "layer" },
-            ["board"] = new[] { "op", "width", "height", "layers", "corner_radius", "thickness" },
-            ["route"] = new[] { "op", "nets" },
+            ["track"] = new[] { "op", "index", "net", "points", "layer", "width" },
+            ["via"] = BoardEditing.ViaFields,
+            ["hole"] = new[] { "op", "index", "x", "y", "drill", "diameter", "net" },
+            ["pour"] = BoardEditing.PourFields,
+            ["board"] = BoardEditing.BoardFields,
+            ["route"] = new[] { "op", "nets", "attempts", "seconds" },
             ["clear"] = new[] { "op", "net" },
         };
 
         private JsonNode? PcbOp(BoardDocument board, JsonObject op)
         {
             string kind = J.ReqStr(op, "op");
-            if (!PcbFields.TryGetValue(kind, out var fields)) throw ApiException.Missing("op", kind, PcbFields.Keys);
+            if (!PcbFields.TryGetValue(kind, out var fields) && !BoardEditing.Fields.TryGetValue(kind, out fields)) throw ApiException.Missing("op", kind, PcbFields.Keys.Concat(BoardEditing.Fields.Keys));
             ApiException.OnlyFields(op, "'" + kind + "'", fields);   // [api-fields]
             switch (kind)
             {
@@ -249,6 +269,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 case "track":
                 {
+                    if (J.Has(op, "index")) return BoardEditing.Track(board, op);
                     string net = KnownNet(board, J.ReqStr(op, "net"));
                     var layer = LayerOf(board, J.Str(op, "layer") ?? "top");
                     double width = J.Num(op, "width", 0.05, 10) ?? board.ClassFor(net).TrackWidth;
@@ -262,24 +283,25 @@ namespace RobotTwin.CoreSim.Automation
 
                 case "via":
                 {
-                    var v = new Via { Net = KnownNet(board, J.ReqStr(op, "net")), X = J.ReqNum(op, "x"), Y = J.ReqNum(op, "y") };
-                    if (J.Num(op, "diameter", 0.2, 5) is { } d) v.Diameter = d;
-                    if (J.Num(op, "drill", 0.1, 4) is { } dr) v.Drill = dr;
-                    if (v.Drill >= v.Diameter) throw ApiException.BadParam("drill", "smaller than the via's diameter");
-                    board.Vias.Add(v);
+                    BoardEditing.Via(board, op);
                     return board.Vias.Count;
                 }
 
                 case "hole":
                 {
                     // a mounting hole; with a ring round it (diameter) it is plated and may carry a net
-                    var h = new MountingHole { X = J.ReqNum(op, "x", -1000, 3000), Y = J.ReqNum(op, "y", -1000, 3000) };
+                    var h = BoardEditing.Taken(op, board.MountingHoles, "holes", () => new MountingHole { X = J.ReqNum(op, "x", -1000, 3000), Y = J.ReqNum(op, "y", -1000, 3000) }, out _);
+                    if (J.Num(op, "x", -1000, 3000) is { } hx) h.X = hx;
+                    if (J.Num(op, "y", -1000, 3000) is { } hy) h.Y = hy;
+                    bool plated = h.Plated;
                     if (J.Num(op, "drill", 0.2, 50) is { } drill) h.Drill = drill;
-                    if (J.Num(op, "diameter", 0.2, 80) is { } ring)
+                    if (J.Num(op, "diameter", 0, 80) is { } ring)
                     {
-                        if (ring <= h.Drill) throw ApiException.BadParam("diameter", "larger than the drill");
+                        if (ring > 0 && ring <= h.Drill) throw ApiException.BadParam("diameter", "larger than the drill (0: no ring)");
                         h.PadDiameter = ring;
+                        if (ring == 0) h.Net = string.Empty;
                     }
+                    else if (plated && !h.Plated) throw ApiException.BadParam("drill", "smaller than the hole's ring");
 
                     if (J.Str(op, "net") is { } on)
                     {
@@ -287,32 +309,17 @@ namespace RobotTwin.CoreSim.Automation
                         h.Net = KnownNet(board, on);
                     }
 
-                    board.MountingHoles.Add(h);
                     return board.MountingHoles.Count;
                 }
 
                 case "pour":
                 {
                     // the net's copper over the whole layer, filled round what is there now; all pours are filled again
-                    board.Zones.Add(new Zone { Net = KnownNet(board, J.ReqStr(op, "net")), Layer = LayerOf(board, J.Str(op, "layer") ?? "bottom") });
-                    ZoneFiller.FillAll(board);
+                    BoardEditing.Pour(board, op);
                     return board.Zones.Count;
                 }
 
-                case "board":
-                {
-                    if (J.Num(op, "thickness", 0.1, 10) is { } thick) board.Stackup.Thickness = thick;
-                    if (J.Num(op, "width", 5, 2000) is { } w) board.Width = w;
-                    if (J.Num(op, "height", 5, 2000) is { } h) board.Height = h;
-                    if (J.Num(op, "corner_radius", 0, 100) is { } cr) board.CornerRadius = cr;
-                    if (J.Int(op, "layers") is { } l)
-                    {
-                        if (l != 2 && l != 4 && l != 6) throw ApiException.BadParam("layers", "2, 4 or 6 copper layers");
-                        board.Stackup.CopperLayers = l;
-                    }
-
-                    return null;
-                }
+                case "board": return BoardEditing.Board(board, op);
 
                 case "route":
                 {
@@ -342,16 +349,16 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            return null;
+            return BoardEditing.Apply(board, kind, op);   // [kart-api] rules, classes, drawings, pairs …
         }
 
-        private static string KnownNet(BoardDocument board, string net)
+        internal static string KnownNet(BoardDocument board, string net)
         {
             var names = board.NetNames().ToList();
             return names.FirstOrDefault(n => string.Equals(n, net, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("net", net, names);
         }
 
-        private static CopperLayer LayerOf(BoardDocument board, string name)
+        internal static CopperLayer LayerOf(BoardDocument board, string name)
         {
             var layers = board.CopperLayers();
             var hit = layers.Where(l => string.Equals(l.ToString(), name.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
@@ -369,10 +376,16 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["name"] = name ?? MultiBoard.MainName(sch),
                 ["width"] = J.N(board.Width), ["height"] = J.N(board.Height), ["layers"] = board.LayerCount, ["thickness"] = J.N(board.Stackup.Thickness),
-                ["components"] = new JsonArray(board.Components.Select(c => (JsonNode)new JsonObject
+                ["components"] = new JsonArray(board.Components.Select(c =>
                 {
-                    ["ref"] = c.RefDes, ["footprint"] = c.FootprintId, ["x"] = J.N(c.X), ["y"] = J.N(c.Y), ["rotation"] = c.Rotation,
-                    ["side"] = c.Side == CopperLayer.Bottom ? "bottom" : "top"
+                    var o = new JsonObject
+                    {
+                        ["ref"] = c.RefDes, ["footprint"] = c.FootprintId, ["x"] = J.N(c.X), ["y"] = J.N(c.Y), ["rotation"] = c.Rotation,
+                        ["side"] = c.Side == CopperLayer.Bottom ? "bottom" : "top"
+                    };
+                    if (c.Locked) o["locked"] = true;
+                    if (c.Group != null) o["group"] = c.Group;
+                    return (JsonNode)o;
                 }).ToArray()),
                 ["nets"] = new JsonArray(board.NetNames().OrderBy(n => n, StringComparer.Ordinal).Select(n => (JsonNode)new JsonObject
                 {

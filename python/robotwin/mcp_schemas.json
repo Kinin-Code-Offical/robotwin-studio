@@ -2199,7 +2199,7 @@
   }
  },
  "pcb.drc": {
-  "help": "{board?, currents?: {<net>: A}} → {errors, warnings, violations[{severity, rule, message, x, y, net}]} — the board's design rule check; with the nets' currents, the tracks and vias too thin for them too",
+  "help": "{board?, currents?: {<net>: A}, refill?=true, dfm?=false} → {errors, warnings, violations[{severity, rule, message, x, y, net, layer}], accepted[{severity, rule, message, x, y, net, layer, comment}], ignored: {<rule>: n}} — the board's design rule check with its own severities and accepted markers; refill: the pours as they would be filled now; dfm: the fab's and the test's concerns too; with the nets' currents, the tracks and vias too thin for them too",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -2210,8 +2210,42 @@
     "currents": {
      "description": "currents?: {<net>: A}",
      "type": "object"
+    },
+    "dfm": {
+     "default": false,
+     "description": "dfm?=false",
+     "type": "boolean"
+    },
+    "refill": {
+     "default": true,
+     "description": "refill?=true",
+     "type": "boolean"
     }
    },
+   "type": "object"
+  }
+ },
+ "pcb.edit": {
+  "help": "{ops:[{op: place|track|via|hole|pour|board|route|clear|rules|net_class|severity|accept|text|draw|dimension|keepout|pair|length_group|teardrops|enclosure|net_color|tune|route_pair|arrange|remove|group|ungroup, …}], board?, dry_run?} → pcb.get — all or nothing; the pours are filled again at its end",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
+    "dry_run": {
+     "description": "dry_run?",
+     "type": "boolean"
+    },
+    "ops": {
+     "description": "ops:[{op: place|track|via|hole|pour|board|route|clear|rules|net_class|severity|accept|text|draw|dimension|keepout|pair|length_group|teardrops|enclosure|net_color|tune|route_pair|arrange|remove|group|ungroup, …}]",
+     "type": "array"
+    }
+   },
+   "required": [
+    "ops"
+   ],
    "type": "object"
   }
  },
@@ -2255,6 +2289,49 @@
    "type": "object"
   }
  },
+ "pcb.get": {
+  "help": "{board?} → {name, width, height, layers, thickness, components[{ref, footprint, x, y, rotation, side, locked?, group?}], nets[{name, pads, routed}], tracks, vias, holes, pours, unrouted[]}",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "pcb.impedance": {
+  "help": "{board?, layer?=top, width? mm, target_ohm?, gap? mm} → {layer, width, ohm, gap?, differential_ohm?, kind, effective_permittivity, delay_ps_per_mm} — a track's impedance on the board's stack, or the width that gives target_ohm; with gap a pair's; with width and target_ohm the pair's gap",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
+    "gap": {
+     "description": "gap? mm",
+     "type": "number"
+    },
+    "layer": {
+     "default": "top",
+     "description": "layer?=top",
+     "type": "string"
+    },
+    "target_ohm": {
+     "description": "target_ohm?",
+     "type": "number"
+    },
+    "width": {
+     "description": "width? mm",
+     "type": "number"
+    }
+   },
+   "type": "object"
+  }
+ },
  "pcb.import_kicad": {
   "help": "{path, board?, dry_run?} → {applied, changes[{what, text, x, y, applies}], warnings[]} — takes a .kicad_pcb worked on in KiCad: placement, tracks, vias, pours, rule areas, holes, texts, drawings, dimensions, groups, outline, layers, stackup and origins; footprints, values and pad nets are told, not taken; dry_run: only what would change",
   "params": {
@@ -2276,6 +2353,23 @@
    "required": [
     "path"
    ],
+   "type": "object"
+  }
+ },
+ "pcb.items": {
+  "help": "{board?, kinds?: [tracks|vias|pours|holes|texts|drawings|dimensions|keepouts]} → {tracks[{index, net, layer, from, to, width}], vias[], pours[], holes[], texts[], drawings[], dimensions[], keepouts[]} — what lies on the board, each with the index pcb.edit takes",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    },
+    "kinds": {
+     "description": "kinds?: [tracks|vias|pours|holes|texts|drawings|dimensions|keepouts]",
+     "type": "array"
+    }
+   },
    "type": "object"
   }
  },
@@ -2311,6 +2405,32 @@
  },
  "pcb.readiness": {
   "help": "{board?} → {ready, checks[{name, state: pass|warning|fail|not_checked, detail}]} — whether the board can go to the fab: size, stack, rules, connections, pours, drills, the files read back, parts list",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "pcb.report": {
+  "help": "{board?} → {area_mm2, parts, pads, vias, track_mm, track_mm_by_layer, drills[], nets[{net, length_mm, delay_ps, net_class, target_mm?}], pairs[], length_groups[]} — the board counted and measured",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "board": {
+     "description": "board?",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ "pcb.settings": {
+  "help": "{board?} → {board, stack[], thinnest_mm, rules, net_classes[], pairs[], length_groups[], teardrops, enclosure, net_colors, checks[{rule, about, default, severity}], accepted[{rule, x, y, comment}]} — what the board is made and checked by",
   "params": {
    "additionalProperties": false,
    "properties": {
