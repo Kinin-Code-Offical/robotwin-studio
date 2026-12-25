@@ -143,5 +143,60 @@ namespace RobotTwin.CoreSim.Tests
             s.AddBody(part);
             return (s, part);
         }
+
+        /// <summary>
+        /// [kilit-sikisma] A pair on a slide, at its stop, wedged between a ramp and a wall on four points that all but balance each other: together they moved it as a weight of
+        /// 25 000 t would. To stop the last micrometre a second there they were asked for eighty to eight thousand times what the pair weighs, in every one of these runs (each a
+        /// micrometre from the next), and in one of three it stayed. They carry 2.6 times it, and up to 6 for a step where it settles.
+        /// </summary>
+        [Fact]
+        public void APairWedgedOnPointsThatBalanceIsPressedByNoMoreThanItIsWedgedWith()
+        {
+            var tall = new[] { new Vec3(-0.015527851, 0.023151524, 0.032886497), new Vec3(0.031055703, 0.023151524, -0.016443248), new Vec3(-0.015527851, 0.023151524, -0.016443248) };
+            var flat = new[] { new Vec3(-0.011859822, 0.010498998, -0.013683028), new Vec3(0.023719645, 0.010498998, -0.013683028), new Vec3(-0.011859822, 0.010498998, 0.027366056) };
+            var rng = new Random(7);
+            double most = 0, last = 0;
+            for (int run = 0; run < 12; run++)
+            {
+                double N() => (rng.NextDouble() - 0.5) * 2e-6;
+                var off = new Vec3(N(), N(), N());
+                var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                s.AddBody(SceneBody.StaticBox("ramp", new Vec3(0.2, 0.15, 0.02), new Vec3(0.12, -0.15, 0.03), new Quat(0.9958875588089944, 0, -0.09059784881255041, 0).Normalized(), "wood"));
+                s.AddBody(SceneBody.StaticBox("wall", new Vec3(0.1, 0.7, 3), new Vec3(0.3, 0, 1.5), Quat.Identity, "PLA"));
+                var top = Prism("top", tall, 0.06970428439309088, new Vec3(2.1877008010859145E-05, 1.782668208251754E-05, 2.0857016524502548E-05), "glass");
+                (top.Position, top.Orientation) = (new Vec3(0.21919709304470653, -0.12596495298800708, 0.08876303478233134) + off, new Quat(-0.5306106269979917, 0.6177573674670267, 0.13830625164108273, 0.5636484526848279).Normalized());
+                var wedge = Prism("wedge", flat, 0.43431326177637714, new Vec3(5.661517448360696E-05, 7.120145669153687E-05, 4.650221726941089E-05), "wood");
+                (wedge.Position, wedge.Orientation) = (new Vec3(0.23423662455325164, -0.1545793790412859, 0.028929706998855075) + off, new Quat(0.4267712577602162, 0.47702804951270766, -0.5037325425334097, 0.5801414130371073).Normalized());
+                s.AddBody(top);
+                s.AddBody(wedge);
+                var slide = s.AddJoint(JointKind.Slider, wedge, top, (top.Position + wedge.Position) * 0.5, new Vec3(-0.4826802509550091, -0.6879746903289794, 0.5419507365109438));
+                (slide.Lower, slide.Upper) = (-0.03, 0);
+                double weight = (top.Mass + wedge.Mass) * 9.81;
+                var touches = new List<ContactSample>();
+                for (int i = 0; i < 1000; i++)
+                {
+                    s.Step(1e-3);
+                    if (i < 20) continue;
+                    touches.Clear();
+                    s.CopyContacts(touches);
+                    last = touches.Sum(c => c.NormalForce) / weight;
+                    most = Math.Max(most, last);
+                }
+
+                _out.WriteLine($"run {run}: at most {most:F2} weights so far, {last:F2} at the end, {wedge.Velocity.Length:E1} m/s");
+                Assert.True(wedge.Velocity.Length < 1e-6, "it moves");
+                Assert.InRange(last, 0.5, 5);
+            }
+
+            Assert.InRange(most, 1, 8);
+
+            static SceneBody Prism(string id, Vec3[] side, double mass, Vec3 inertia, string material)
+            {
+                var body = SceneBody.Box(id, new Vec3(0.02, 0.02, 0.02), mass, Vec3.Zero, material);
+                body.Shape = CollisionShape.ConvexHull(side.Concat(side.Select(p => new Vec3(p.X, -p.Y, p.Z))).ToArray());
+                body.Inertia = inertia;
+                return body;
+            }
+        }
     }
 }

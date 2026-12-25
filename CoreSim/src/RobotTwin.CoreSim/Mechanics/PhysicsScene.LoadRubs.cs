@@ -368,9 +368,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     double gives = 0;
                     for (int d = 0, at0 = RowsOfContact * ch.RubOf[e] + 1; d < RubRows; d++)
                         if (ch.RubBy[RubRows * e + d] is var by && by != 0 && ch.LiveAt[at0 + d] is var r) gives += by * ch.LiveBy[r] * (w1 * first[r] + w2 * second[r]);
+                    double alone = gives;
                     for (int h = 0; h < m; h++)
                         if (GripAt(ch, ch.HeldRows[h]) is var r) gives += ch.HeldRubs[e * m + h] * ch.LiveBy[r] * (w1 * first[r] + w2 * second[r]);
                     ch.TurnGives[e * turns + j] = gives;
+                    if (e == count - turns + j && !(gives > AllButBalanced * alone)) ch.TurnEases[j] = alone / NothingMoves;   // [kilit-sikisma] (what holds keeps it from turning)
                 }
             }
         }

@@ -9,6 +9,13 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed partial class PhysicsScene
     {
+        /// <summary>
+        /// [kilit-sikisma] A push that others all but balance: one that moves less than this of what it moves by itself is held by how the parts give where they touch, not by
+        /// what they weigh, and that is far more (some hundredths of it, over a substep). A part on a ramp against a wall was held by four points that together moved it as a weight of
+        /// 25 000 t would: to stop the last micrometre a second they were asked for three thousand times its weight, and it kept that.
+        /// </summary>
+        private const double AllButBalanced = 1e-5;
+
         /// <summary>What pushes along some lines give the speeds along them, and which of them were solved together lately.</summary>
         private sealed class PushSets
         {
@@ -76,7 +83,8 @@ namespace RobotTwin.CoreSim.Mechanics
             /// as what these pushes can move (what rounding leaves of the rest would be taken for a speed a huge push gives): x = L·(Lᵀ·L)⁻²·Lᵀ·r,
             /// and that is Y·Yᵀ·r with Y = L·(Lᵀ·L)⁻¹: made once, two short runs a column each time.
             /// What no push of theirs can give, a gear closing its error under wheels that stand, is left, and winds up nothing.
-            /// Each gives by <paramref name="own"/> besides (none: rigid); what gives less than <paramref name="least"/> is nothing but rounding.
+            /// Each gives by <paramref name="own"/> besides (none: rigid); what gives less than <paramref name="least"/> is nothing but rounding, and what the
+            /// others all but balance (<see cref="AllButBalanced"/>) is theirs.
             /// </summary>
             public void Solve(ulong key, Span<int> rows, Span<double> own, double least, Span<double> r, Span<double> x)
             {
@@ -104,13 +112,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 Grow(ref to.Y, m * m);
                 Grow(ref _f, m * m);
                 double[] l = to.Y, f = _f;
-                Span<double> left = stackalloc double[m];
-                for (int i = 0; i < m; i++) left[i] = K[rows[i] * (Wide + 1)] + (own.Length > 0 ? own[i] : 0);
+                Span<double> left = stackalloc double[m], ends = stackalloc double[m];
+                for (int i = 0; i < m; i++)
+                {
+                    left[i] = K[rows[i] * (Wide + 1)] + (own.Length > 0 ? own[i] : 0);
+                    ends[i] = Math.Max(least, AllButBalanced * left[i]);
+                }
+
                 for (; k < m; k++)   // (L, by columns; by the stiffest left each time)
                 {
-                    int at = 0;
-                    for (int i = 1; i < m; i++) if (left[i] > left[at]) at = i;
-                    if (!(left[at] > least)) break;
+                    int at = -1;
+                    for (int i = 0; i < m; i++) if (left[i] > ends[i] && (at < 0 || left[i] > left[at])) at = i;
+                    if (at < 0) break;
                     double over = 1 / Math.Sqrt(left[at]);
                     var column = l.AsSpan(k * m, m);
                     var gives = K.AsSpan(rows[at] * Wide, Wide);
