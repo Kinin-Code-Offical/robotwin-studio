@@ -42,7 +42,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -691,6 +691,18 @@ namespace RobotTwin.CoreSim.Automation
                     return "environment";
                 }
 
+                case "flow_box":
+                    return EditFlowBox(doc, op);   // [akis-kutusu] ApiSession.CfdSolve.cs
+
+                case "about":
+                {
+                    // [akis-kutusu] what the world is called, and what it is
+                    if (J.Has(op, "title")) doc.Title = Words(op, "title", 200) is { Length: > 0 } title ? title : throw ApiException.BadParam("title", "1 … 200 characters");
+                    else if (!op.ContainsKey("description")) throw ApiException.BadParam("about", "title or description");
+                    if (op.ContainsKey("description")) doc.Description = Words(op, "description", 4000);
+                    return "about";
+                }
+
                 default:
                     throw ApiException.BadParam("op", "one of " + string.Join(" | ", EditFields.Keys));
             }
@@ -859,6 +871,8 @@ namespace RobotTwin.CoreSim.Automation
             ["mate_joint"] = new[] { "op", "id", "name" },
             ["explode"] = new[] { "op", "steps", "layout", "axis", "gap", "objects", "remove" },
             ["environment"] = Array.Empty<string>(),   // [cevre-api] its fields are the world's own settings (SetEnvironment)
+            ["flow_box"] = FlowFields,
+            ["about"] = new[] { "op", "title", "description" },
             ["terrain"] = Array.Empty<string>(),   // [arazi-api] each of its tools has its own (TerrainEditing)
             ["ground"] = new[] { "op", "id", "align" },
             ["add_prop"] = new[] { "op", "prop", "x", "y", "yaw_deg", "align", "size", "name", "fixed", "mass_g", "color", "layer" },

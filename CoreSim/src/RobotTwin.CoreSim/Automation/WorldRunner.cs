@@ -2283,6 +2283,7 @@ namespace RobotTwin.CoreSim.Automation
             WorldSurroundings.Describe(World, (JsonObject)described["environment"]!);   // [cevre-api] the light, the place, the floor's look, the tapes
             if (World.Mates is { Count: > 0 } mates) described["mates"] = new JsonArray(mates.Select(m => (JsonNode)ApiSession.DescribeMate(m)).ToArray());   // [montaj-api]
             if (World.Terrain is { } ground) described["terrain"] = TerrainEditing.Describe(ground);   // [arazi-api]
+            if (World.Cfd is { } flow) described["flow_box"] = ApiSession.DescribeFlow(flow);   // [akis-kutusu]
             if (World.Explode is { Count: > 0 } apart) described["explode"] = new JsonArray(apart.Select(s => (JsonNode)ApiSession.DescribeStep(s)).ToArray());
             return described;
         }
