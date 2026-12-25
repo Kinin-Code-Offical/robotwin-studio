@@ -32,6 +32,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is)
             for (int c = first; c < nw.Count; c++)
                 if (nw.Contacts[c].Sep < gap + 1e-4 && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
+            if (gap < 0) OwnPlace(sa, A, sb, B, ref gap, ref n, ref pa, ref onA, ref onB);
             if (PastCut(sa, A, onA, -n) || PastCut(sb, B, onB, n)) return;   // [ince-dilim]
             if (AlongEdge(a, b, sa, A, sb, B, n, pa, margin, h)) return;
             AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
@@ -164,6 +165,37 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// [kose-yeri] Where two solids pressed into each other touch: their cores tell which way and how deep, but their nearest points lie a skin inside the solids' own. A cylinder
+        /// leaning on its rim on another's end was held up 0.2 to 0.6 mm beside that corner, and tipped 7 to 9 % off. Moved apart along the way known, the solids say it
+        /// themselves, and beside a round rim a nearer way than their cores' too.
+        /// </summary>
+        private static void OwnPlace(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, ref double gap, ref Vec3 n, ref Vec3 pa, ref Vec3 onA, ref Vec3 onB)
+        {
+            if (sa.Kind == ShapeKind.Sphere || sb.Kind == ShapeKind.Sphere) return;
+            for (int round = 0; round < 2; round++)
+            {
+                var lift = n * (-gap + Math.Max(1e-4, -0.25 * gap));
+                if (!NearestPoints(sa, A.Position + lift, A.Orientation, sb, B.Position, B.Orientation, out var qa, out var qb)) return;
+                double apart = (qa - qb).Length;
+                if (!(apart > 1e-7)) return;
+                var way = (qa - qb) / apart;
+                bool same = way.Dot(n) > 1 - 1e-6;
+                if (!same)
+                {
+                    double front = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))));
+                    double depth = front - way.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
+                    if (!(depth > gap)) return;
+                    (gap, n) = (depth, way);
+                    pa = way * front;
+                }
+
+                (onA, onB) = (qa - lift, qb);
+                pa = onA + n * n.Dot(pa - onA);
+                if (same) return;
+            }
         }
 
         /// <summary>

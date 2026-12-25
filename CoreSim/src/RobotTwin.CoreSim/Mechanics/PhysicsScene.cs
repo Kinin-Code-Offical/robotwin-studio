@@ -2543,6 +2543,26 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!sk.SignedDistance(qk.InverseRotate(xi - xk), si.BoundingRadius + margin, out _, out var nm)) return;
                     dirW = -qk.Rotate(nm);
                 }
+                else if (sk.Kind == ShapeKind.Cylinder)
+                {
+                    // [kose-yeri] Another cylinder has two ends and a side: towards the one that parts them most. Towards its middle, the rim looked at was the one nearest that, not the
+                    // lowest: a cylinder leaning on a disc beside the disc's middle was held up 3 mm from its corner, and tipped 15 % too slowly.
+                    var axis = qk.Rotate(Vec3.UnitZ);
+                    var from = xi - xk;
+                    double up = axis.Dot(from);
+                    if (up < 0) (axis, up) = (-axis, -up);
+                    var aside = from - axis * up;
+                    double away = aside.Length;
+                    double end = up + axis.Dot(qi.Rotate(si.Support(qi.InverseRotate(-axis)))) - sk.HalfHeight, beside = double.NegativeInfinity;
+                    if (away > 1e-9)
+                    {
+                        aside /= away;
+                        beside = away + aside.Dot(qi.Rotate(si.Support(qi.InverseRotate(-aside)))) - sk.Radius;
+                    }
+
+                    if (Math.Max(end, beside) >= margin) return;
+                    dirW = end >= beside ? -axis : -aside;
+                }
                 else
                 {
                     dirW = (xk - xi).Normalized();
