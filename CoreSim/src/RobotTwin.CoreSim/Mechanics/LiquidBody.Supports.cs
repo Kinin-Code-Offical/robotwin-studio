@@ -257,23 +257,34 @@ namespace RobotTwin.CoreSim.Mechanics
                 var b = c.B >= 0 ? Bodies[c.B] : null;
                 int ma = movers.TryGetValue(a, out int x) ? x : -1, mb = b != null && movers.TryGetValue(b, out int y) ? y : -1;
                 if (ma == mb) continue;
-                var force = first ? Vec3.Zero : (c.N * (c.Pn + (c.Film > 0 ? _films[c.Film - 1].P : 0)) + c.T1 * c.Pt1 + c.T2 * c.Pt2) / _h;
+                Vec3 film = Vec3.Zero, twist = Vec3.Zero;
+                double mu = c.Mu;
+                if (!first && c.Film > 0)
+                {
+                    // [film-kayma] What rides on its film is held back by the film's shear and by no more: taken for dry, it was foreseen to stop where it glides on.
+                    ref var f = ref _films[c.Film - 1];
+                    film = FilmPush(in f);
+                    double bears = c.Pn + f.P;
+                    if (bears > 0) mu = Math.Min(mu, (c.Mu * c.Pn + Math.Sqrt(f.Ps1 * f.Ps1 + f.Ps2 * f.Ps2)) / bears);
+                }
+
+                var force = first ? Vec3.Zero : (c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2 + film) / _h;
                 // [emen-film] The film pulls at its face's middle and holds the face from tilting, not at the one corner that keeps its number: taken there, a steel cylinder of
                 // 1 N, its film pulling with 97 N against its corners' 98, was tipped up off its glass's floor in the liquid's eyes, 34 mm in a quarter of a second, and threw
                 // the water up that stood on it.
-                var twist = Vec3.Zero;
                 if (!first && c.Film > 0)
                 {
                     ref var f = ref _films[c.Film - 1];
-                    twist = ((f.RA - c.RA).Cross(f.N * f.P) + f.T1 * f.Pt1 + f.T2 * f.Pt2) / _h;
+                    twist = ((f.RA - c.RA).Cross(film) + FilmCouple(in f)) / _h;
                 }
 
                 double gap = force.LengthSquared == 0 ? Math.Max(0, first ? c.Sep : c.Left) : 0;
                 if (c.Far) continue;
-                var at = _state[c.SA].X + c.RA;
+                // [film-kayma] under the mover where it has gone, not where the substep found it: gliding at 0.5 m/s it was held up half a millimetre behind its middle, and tipped back.
+                var at = ma >= 0 ? _state[c.SA].X + _state[c.SA].DX + c.RA : _state[c.SB].X + _state[c.SB].DX + c.RB;
                 var other = ma < 0 ? a : mb < 0 ? b : null;
                 var speed = other == null ? Vec3.Zero : other.IsStatic && !other.IsKinematic ? other.SurfaceVelocity : other.Velocity + other.AngularVelocity.Cross(at - other.Position);
-                into.Add(new LiquidBody.Support { A = ma, B = mb, At = at, Normal = c.N, Speed = ma < 0 ? speed * -1 : speed, Force = force, Mu = c.Mu, Gap = gap, Twist = twist });
+                into.Add(new LiquidBody.Support { A = ma, B = mb, At = at, Normal = c.N, Speed = ma < 0 ? speed * -1 : speed, Force = force, Mu = mu, Gap = gap, Twist = twist });
             }
 
             if (first) _contactCount = 0;

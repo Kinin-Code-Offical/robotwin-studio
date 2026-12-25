@@ -62,15 +62,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     // [f-sikisma-filmi] a wet patch's film holds or pushes besides its contacts
                     ref var f = ref _films[c.Film - 1];
-                    double fw = Math.Abs(f.P);
+                    var gave = FilmPush(in f);
+                    double fw = gave.Length;
                     if (fw > 0)
                     {
                         long key = ~c.Key;
                         if (!_stepContacts!.TryGetValue(key, out var fs)) _stepContacts[key] = fs = new StepContact { A = c.A, B = c.B };
                         fs.Point += (_state[f.SA].X + f.RA) * fw;
                         fs.Normal += f.N * fw;
-                        fs.Impulse += f.N * f.P;
-                        fs.Couple += f.T1 * f.Pt1 + f.T2 * f.Pt2;
+                        fs.Impulse += gave;
+                        fs.Couple += FilmCouple(in f);
                         fs.Weight += fw;
                         fs.OnA += PlaceOn(c.A, f.SA, f.RA) * fw;
                         if (c.B >= 0) fs.OnB += OnBody(Bodies[c.B], _state[f.SA].X + f.RA) * fw;

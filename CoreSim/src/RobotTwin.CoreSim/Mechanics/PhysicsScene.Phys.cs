@@ -95,6 +95,39 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Count == 0) Props = props;
                 Count++;
             }
+
+            /// <summary>
+            /// [dik-disk] Leaves the points that lie on the line it touches with: not those behind the lowest, farther off by more than they are aside of it (as of a box's corners,
+            /// [ince-kenar]). A disc of 5 mm gliding on its end at 0.5 m/s, tilted by a millionth, had the middle of its side within the contact margin, 2.5 mm up: it was taken
+            /// for a wheel on its tread, and the water under its face for none. It fell the last 0.13 mm to the floor and struck it with five times its weight.
+            /// </summary>
+            public void DropBehind()
+            {
+                int low = Count > 1 && S1 < S0 ? 1 : 0;
+                if (Count > 2 && S2 < (low == 0 ? S0 : S1)) low = 2;
+                var (at, n, s) = low == 0 ? (P0, N0, S0) : low == 1 ? (P1, N1, S1) : (P2, N2, S2);
+                if (Count > 2 && Behind(P2, S2)) Count--;
+                if (Count > 1 && Behind(P1, S1))
+                {
+                    (P1, N1, S1, F1) = (P2, N2, S2, F2);
+                    Count--;
+                }
+
+                if (Count > 1 && Behind(P0, S0))
+                {
+                    (P0, N0, S0, F0) = (P1, N1, S1, F1);
+                    (P1, N1, S1, F1) = (P2, N2, S2, F2);
+                    Count--;
+                }
+
+                bool Behind(Vec3 p, double sep)
+                {
+                    double farther = sep - s;
+                    if (!(farther > 0)) return false;
+                    var aside = p - at;
+                    return (aside - n * aside.Dot(n)).LengthSquared < farther * farther;
+                }
+            }
         }
 
         /// <summary>
@@ -108,6 +141,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var nw = Narrow;
             if (t.Count == 0) return;
+            t.DropBehind();
             if (t.Count == 1)
             {
                 AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius, h);

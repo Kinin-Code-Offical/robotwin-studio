@@ -46,7 +46,9 @@ namespace RobotTwin.CoreSim.Tests
             double x0 = Along();
             for (int i = 0; i < 300; i++) s.Step(1e-3);
             double slid = Along() - x0, muWet = pair.KineticFriction * pair.WetFactor;
-            double theory = 0.5 * 9.81 * (Math.Sin(Angle) - muWet * Math.Cos(Angle)) * 0.09;
+            // [film-kayma] and the water between them, as thick as they are rough, is sheared: v' = g·(sin θ − μk·cos θ) − k·v, k = μ·A / (h·m)
+            double k = 1e-3 * (1 - PhysicsScene.FilmFloor / 1e-4) * 0.0025 / PhysicsScene.FilmFloor, t = 0.3;
+            double theory = 9.81 * (Math.Sin(Angle) - muWet * Math.Cos(Angle)) / k * (t - (1 - Math.Exp(-k * t)) / k);
 
             wet = false;
             for (int i = 0; i < 2000; i++) s.Step(1e-3);   // braking at g·(μk·cos θ − sin θ), 0.33 m/s²

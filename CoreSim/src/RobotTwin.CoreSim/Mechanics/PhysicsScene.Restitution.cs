@@ -187,6 +187,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     for (int pass = 0; pass < Math.Max(1, RestitutionPasses); pass++) BounceOnce(cf, ct, ci);
+                    if (_filmCount > 0) FilmsHoldBack(cf, ct, ci);
                     if (!held) continue;
                     TakeAllGiven(k);   // [zincir-yanit]
                     var (rf, rt, _) = IslandRange(k, _rowCount, _islRowStart, _islRowIndex);
