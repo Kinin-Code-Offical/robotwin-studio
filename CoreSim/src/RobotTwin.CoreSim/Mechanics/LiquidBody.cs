@@ -1464,8 +1464,9 @@ namespace RobotTwin.CoreSim.Mechanics
 #endif
             bool last = false, first = true, wide = false, leans = _lean < 1, over = false;
             // [cevrim-disi-sikisma] what a blow left it pressed together by is let go little by little (CatchUp), not thrown off in the next substep. (Only what is over what the
-            // rounds mostly leave: that comes back each time, and let go as slowly it grew to 0.2 % in still water, and drops drew together and slid off early.)
-            bool eases = gathered && _slack == 0;
+            // rounds mostly leave: that comes back each time, and let go as slowly it grew to 0.2 % in still water, and drops drew together and slid off early.) [render-patlama] And
+            // where it is solved to a tolerance all the same: in a render's short steps a particle caught under a block that came down was thrown out at up to 24 m/s.
+            bool eases = _slack == 0;
             double keep = eases ? Math.Exp(-_substep / CatchUp) : 0, dwell = 1 - Math.Exp(-_substep / Mostly);
             if (eases && _leftOver.Length < _lastLam.Length)
             {
@@ -1585,7 +1586,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                 };
                 For(n, look);
-                if (first && eases) EaseLeaps(n);
+                if (first && eases && EaseLeaps(n) && !gathered) For(n, look);   // (its first round goes by them already)
 
                 if (wide)
                 {
@@ -1607,7 +1608,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (tol > 0 && it >= iterations - 1)
                 {
                     double worst = 0;
-                    for (int i = 0; i < n; i++) worst = Math.Max(worst, _rho[i] / rho0 - (mixed ? _rests[_of[i]] : 1));
+                    for (int i = 0; i < n; i++) worst = Math.Max(worst, _rho[i] / rho0 - (mixed ? _rests[_of[i]] : 1) - (eases ? keep * _leftOver[_id[i]] : 0));
                     if (worst < tol)
                     {
                         LastIterations = it + 1;

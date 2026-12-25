@@ -11,8 +11,11 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed partial class LiquidBody
     {
-        /// <summary>From how far on being freed is a leap, in spacings: less than that presses nothing together worth the name.</summary>
-        private const double LeapsFrom = 0.25;
+        /// <summary>
+        /// From how far on being freed is a leap, in spacings: less than that presses nothing together worth the name. [render-patlama] Solved to a tolerance, in a render's shorter
+        /// steps, all of it goes off in one of them, and what is pressed less is thrown as fast: from 0.08 to 0.15 alike, at 0.03 and at 0.25 a block that sank threw more.
+        /// </summary>
+        private const double LeapsFrom = 0.25, LeapsFromToTolerance = 0.1;
 
         private byte[] _leapt = Array.Empty<byte>();   // by lasting number: it leapt in this substep or at the last one's end
         private int _leaps;
@@ -23,7 +26,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void MarkLeap(int i)
         {
             int k = 3 * i, id = _id[i];
-            double far = LeapsFrom * Spacing;
+            double far = (CompressionTolerance > 0 ? LeapsFromToTolerance : LeapsFrom) * Spacing;
             if (_corr[k] * _corr[k] + _corr[k + 1] * _corr[k + 1] + _corr[k + 2] * _corr[k + 2] <= far * far || id >= _leapt.Length) return;
             _leapt[id] = 1;
             System.Threading.Interlocked.Increment(ref _leaps);
@@ -31,11 +34,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// Where particles leapt, what they press together beyond the liquid's own density is left over, to be let go little by little: all of a leaper's own, and of what stands
-        /// beside it as much as the leaper adds to it. Called with the densities of the first round.
+        /// beside it as much as the leaper adds to it. Called with the densities of the first round; whether there were any.
         /// </summary>
-        private void EaseLeaps(int n)
+        private bool EaseLeaps(int n)
         {
-            if (_leaps == 0) return;
+            if (_leaps == 0) return false;
             _leaps = 0;
             if (_byLeaps.Length < n) _byLeaps = new double[_x.Length / 3];
             _leapers.Clear();
@@ -68,6 +71,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             _besideLeaps.Clear();
+            return true;
         }
     }
 }

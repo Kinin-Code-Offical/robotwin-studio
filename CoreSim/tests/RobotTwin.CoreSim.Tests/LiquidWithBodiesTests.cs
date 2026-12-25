@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
@@ -112,16 +113,22 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [altinda-ezilen] A block sinks to the floor of a glass of water, and nobody gives it or its water any energy on the way. What was caught under it crept out to its edge and
         /// was put up beside it in one step, into the water that stood there, which was thrown apart: up to 43 % of all the energy in the glass out of nothing, and water at 12 m/s.
-        /// Now it is let go little by little: at most 0.35 % in 36 glasses.
+        /// Now it is let go little by little: at most 0.35 % in 36 glasses. [render-patlama] As a precise render solves it nothing was let go so: 86 % and 16 m/s.
         /// </summary>
         [Theory]
-        [InlineData("box", 0.030, 0.024, 0.0108, 0.0086)]
-        [InlineData("cylinder", 0.036, 0.034, 0.0130, 0.0104)]
-        [InlineData("cylinder", 0.036, 0.034, 0.0270, 0.0162)]
-        [InlineData("box", 0.036, 0.034, 0.0270, 0.0162)]
-        [InlineData("box", 0.044, 0.044, 0.0242, 0.0242)]
-        [InlineData("box", 0.044, 0.044, 0.0330, 0.0198)]
-        public void WhatSinksToTheFloorThrowsNoWaterUp(string shape, double bore, double deep, double side, double tall)
+        [InlineData("box", 0.030, 0.024, 0.0108, 0.0086, false)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0130, 0.0104, false)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0270, 0.0162, false)]
+        [InlineData("box", 0.036, 0.034, 0.0270, 0.0162, false)]
+        [InlineData("box", 0.044, 0.044, 0.0242, 0.0242, false)]
+        [InlineData("box", 0.044, 0.044, 0.0330, 0.0198, false)]
+        [InlineData("box", 0.030, 0.024, 0.0108, 0.0086, true)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0130, 0.0104, true)]
+        [InlineData("cylinder", 0.036, 0.034, 0.0270, 0.0162, true)]
+        [InlineData("box", 0.036, 0.034, 0.0270, 0.0162, true)]
+        [InlineData("box", 0.044, 0.044, 0.0242, 0.0242, true)]
+        [InlineData("box", 0.044, 0.044, 0.0330, 0.0198, true)]
+        public void WhatSinksToTheFloorThrowsNoWaterUp(string shape, double bore, double deep, double side, double tall, bool precise)
         {
             static string Text(double v) => v.ToString(CultureInfo.InvariantCulture);
             var w = new WorldDocument();
@@ -132,7 +139,7 @@ namespace RobotTwin.CoreSim.Tests
             var water = w.AddBody("cylinder", 2 * bore - 0.0006, 2 * bore - 0.0006, deep, new WorldPose { Z = 0.0053 }, "PLA");
             (water.Parameters["liquid"], water.Parameters["liquid.spacing"]) = ("water", Text(Math.Round(bore / 9, 4)));
             w.AddBody(shape, side, side, tall, new WorldPose { X = 0.1 * bore, Z = deep + 0.02 }, "steel").MassKg = 1800 * side * side * tall * (shape == "box" ? 1 : Math.PI / 4);
-            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null, precise ? new AnalysisSettings { Accuracy = AccuracyPreset.Fast }.LiquidQuality : null);
             var liquid = p.Liquids.Single().Body;
             var before = new Queue<double>();
             double first = 0, given = 0, fastest = 0;
