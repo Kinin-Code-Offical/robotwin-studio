@@ -259,6 +259,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var again = LookForBreaks(springs, null);
             for (int k = 0; again != null; k++)
             {
+                HoldAgain(again);   // [kirik-firlatma] Sandbox/WorldPhysics.TimedLoads.cs
                 Scene.StepAgain(again);   // [kirik-zaman] Mechanics/PhysicsScene.Again.cs
                 again = k < MostAgain ? LookForBreaks(springs, again) : null;
             }

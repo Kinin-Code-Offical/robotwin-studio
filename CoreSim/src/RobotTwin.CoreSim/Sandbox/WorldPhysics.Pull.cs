@@ -94,11 +94,13 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void TakeHold(HandPull pull)
         {
+            if (pull.Holds.Count > 0) BookPull();   // [kirik-firlatma] (what it did on the part that has just broken)
+            var asked = pull.Holds.Aggregate(Vec3.Zero, (sum, h) => sum + h.Direction * h.SpeedTo);
             foreach (var h in pull.Holds) Scene.Holds.Remove(h);
             pull.Holds.Clear();
             foreach (var axis in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
             {
-                var h = new SceneHold(pull.Body, axis, false) { Local = pull.Local, Limit = pull.Limit };
+                var h = new SceneHold(pull.Body, axis, false) { Local = pull.Local, Limit = pull.Limit, SpeedFrom = asked.Dot(axis), SpeedTo = asked.Dot(axis) };
                 pull.Holds.Add(h);
                 Scene.Holds.Add(h);
             }
@@ -118,15 +120,16 @@ namespace RobotTwin.CoreSim.Sandbox
         private void BookPull()
         {
             if (Pull is not { } pull) return;
-            var force = Vec3.Zero;
+            Vec3 force = Vec3.Zero, twist = Vec3.Zero;
             foreach (var h in pull.Holds)
             {
                 force += h.Direction * h.Force;
+                twist += h.StepTwist;
                 Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, h.TakeWork(), PullSite);
             }
 
             _momentumSites.TryGetValue(PullSite, out var s);
-            _momentumSites[PullSite] = (s.Linear + force * Step, s.Angular + pull.Body.ToWorld(pull.Local).Cross(force * Step));
+            _momentumSites[PullSite] = (s.Linear + force * Step, s.Angular + twist);
             pull.Force = force;
             pull.Point = pull.Body.ToWorld(pull.Local);
             int bin = (int)Math.Floor((Scene.Time - Step / 2 - pull.Since) / PullSample);

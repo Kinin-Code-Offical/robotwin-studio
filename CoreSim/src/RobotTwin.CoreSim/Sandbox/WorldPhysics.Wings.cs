@@ -339,7 +339,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 var (hold, bodies, v, at) = _pendingLaunches[k];
                 if (Scene.Time < at) continue;
                 hold.Enabled = false;
-                foreach (var b in bodies) b.Velocity = v;
+                foreach (var b in bodies)
+                {
+                    var (p, l) = Scene.Throw(b, v, b.AngularVelocity);   // [kirik-firlatma] (whoever throws it gives it its momentum)
+                    _momentumSites.TryGetValue("fırlatma", out var s);
+                    _momentumSites["fırlatma"] = (s.Linear + p, s.Angular + l);
+                }
+
                 _pendingLaunches.RemoveAt(k);
             }
         }

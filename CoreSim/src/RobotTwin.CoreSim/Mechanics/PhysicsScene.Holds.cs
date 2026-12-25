@@ -61,6 +61,18 @@ namespace RobotTwin.CoreSim.Mechanics
         internal double Asked { get; set; }
 
         internal double Impulse, StepImpulse, WorkSince, Elapsed;
+        internal Vec3 StepTwist;   // what it gave over the step about the world's origin (N·m·s)
+
+        private double _workFrom, _travelFrom;
+
+        /// <summary>[kirik-firlatma] What it has booked as the step begins, for a step that is taken back.</summary>
+        internal void KeepBooks() => (_workFrom, _travelFrom) = (WorkSince, Travel);
+
+        internal void TakeBackBooks()
+        {
+            (WorkSince, Travel) = (_workFrom, _travelFrom);
+            (StepImpulse, StepTwist, Force) = (0, Vec3.Zero, 0);
+        }
 
         internal double TakeWork()
         {
@@ -112,9 +124,38 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (SitsOut(o.Body)) continue;
                 o.StepImpulse = 0;
+                o.StepTwist = Vec3.Zero;
                 o.Elapsed = 0;
                 o.Saturated = false;
+                if (_stepContacts != null) o.KeepBooks();   // [kirik-firlatma]
             }
+        }
+
+        /// <summary>[kirik-firlatma] The step's push of what holds a body that is taken back: it came from outside, and comes again.</summary>
+        private void TakeBackHolds(HashSet<SceneBody> reached)
+        {
+            foreach (var o in Holds)
+            {
+                if (!reached.Contains(o.Body)) continue;
+                var push = o.Angular ? Vec3.Zero : o.Direction * o.StepImpulse;
+                _momLinear[(int)MomentumSource.Outside] -= push;
+                _momAngular[(int)MomentumSource.Outside] -= o.StepTwist;
+                _momLinear[(int)MomentumSource.Ground] += push;
+                _momAngular[(int)MomentumSource.Ground] += o.StepTwist;
+                o.TakeBackBooks();
+            }
+        }
+
+        /// <summary>[kirik-firlatma] Between two steps: a body thrown from outside, at this speed and turning so from now on. What that gave it (N·s, N·m·s about the world's origin).</summary>
+        internal (Vec3 Linear, Vec3 Angular) Throw(SceneBody body, Vec3 velocity, Vec3 spin)
+        {
+            var (p0, l0) = Own(body, body.Mass, body.Inertia);
+            (body.Velocity, body.AngularVelocity) = (velocity, spin);
+            var (p1, l1) = Own(body, body.Mass, body.Inertia);
+            _momLinear[(int)MomentumSource.Outside] += p1 - p0;
+            _momAngular[(int)MomentumSource.Outside] += l1 - l0;
+            Wake(body);
+            return (p1 - p0, l1 - l0);
         }
 
         /// <summary>The holds' rows: one each, a motor's of the speed asked in the middle of the substep.</summary>
@@ -157,6 +198,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var o = HoldOf(r);
             double imp = o.Impulse, travel = RowTravel(ref r);
             o.StepImpulse += imp;
+            o.StepTwist += _state[r.C].X.Cross(r.LC * imp) + r.AC * imp;
             o.WorkSince += PushWork(i, ref r, imp);
             o.Travel += travel;
             if (o.Limit != null && Math.Abs(imp) >= r.Hi * (1 - 1e-9)) o.Saturated = true;

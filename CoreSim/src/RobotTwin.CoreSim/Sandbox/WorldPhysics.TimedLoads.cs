@@ -44,6 +44,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3 PieceAt;
             public Quat PieceTurn;
             public double Follows;                   // [kirik-itis] and how fast what pushes there goes by now, along its push
+            public (Vec3 Vector, Quat Pose, double From, double To, double Path, Vec3 Ways) Asked;   // [kirik-firlatma] a speed's step as it began, for the pieces of what breaks in it
         }
 
         private List<RunningLoad> _timedLoads = new List<RunningLoad>();
@@ -167,6 +168,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 r.Point = r.Piece is { } on1 ? on1.Position + on1.Orientation.Rotate(r.PieceAt)
                     : r.Load.Point is { } at ? pose.Position + pose.Orientation.Rotate(at) : MiddleOf(r.Bodies.SelectMany(g => g));
                 var vector = r.Load.Local ? pose.Orientation.Rotate(r.Load.Vector) : r.Load.Vector;
+                r.Asked = (vector, pose.Orientation, t0 - since, t1 - since, r.Path, new Vec3(r.Ways[0], r.Ways[1], r.Ways[2]));
                 if (r.Load.HasFunctions) Follow(r, pose.Orientation, t0 - since, t1 - since);   // [yuk-formul] Sandbox/WorldPhysics.LoadFunctions.cs
                 else if (r.Load.IsSpeed) GiveSpeed(r, vector, t0 - since, t1 - since);
                 else Push(r, vector, t0 - since, t1 - since);
@@ -366,6 +368,61 @@ namespace RobotTwin.CoreSim.Sandbox
 
         // ------------------------------------------------------------------ speeds
 
+        /// <summary>
+        /// [kirik-firlatma] Before a step is lived again for what broke in it (<paramref name="again"/>): a speed held on that is held on its pieces as it was asked.
+        /// The hold went with the part it was on, and the pieces began the step with nothing: a strip thrown at a block that broke as it was thrown stood still before it.
+        /// </summary>
+        private void HoldAgain(HashSet<SceneBody> again)
+        {
+            foreach (var r in _timedLoads)
+            {
+                if (!r.On || !r.Parted || !r.Load.IsSpeed || r.Item == null) continue;
+                var bodies = LoadedBodies(r.Item, r.Load.Whole);
+                if (!bodies.Any(g => g.Any(again.Contains))) continue;
+                r.Parted = false;
+                r.Bodies = bodies;
+                r.Path = r.Asked.Path;
+                (r.Ways[0], r.Ways[1], r.Ways[2]) = (r.Asked.Ways.X, r.Asked.Ways.Y, r.Asked.Ways.Z);
+                if (r.Load.HasFunctions) Follow(r, r.Asked.Pose, r.Asked.From, r.Asked.To);
+                else if (!r.Load.AtOnce || !Free(r)) GiveSpeed(r, r.Asked.Vector, r.Asked.From, r.Asked.To);
+            }
+        }
+
+        /// <summary>[kirik-firlatma] Nothing but what a load acts on is joined to it.</summary>
+        private bool Free(RunningLoad r)
+        {
+            bool On(SceneBody? b) => b != null && r.Bodies.Any(g => g.Contains(b));
+            return !Scene.Joints.Any(j => j.Enabled && !j.Broken && On(j.ChildBody) != On(j.ParentBody));
+        }
+
+        /// <summary>
+        /// [kirik-firlatma] A speed given at once to what is joined to nothing else: it has it as the step begins, and goes on as what it meets lets it. Held for the step it was
+        /// pushed on into what it struck in it, and began the step at rest: at 100 m/s it had gone through 50 mm of steel before the first look at what was in its way.
+        /// </summary>
+        private void ThrowIt(RunningLoad r, Vec3 vector)
+        {
+            var all = r.Bodies.SelectMany(g => g).ToList();
+            (Vec3 At, Vec3 V) Middle(List<SceneBody> of) => (MiddleOf(of), of.Aggregate(Vec3.Zero, (sum, b) => sum + b.Velocity * b.Mass) / of.Sum(b => b.Mass));
+            bool spins = r.Load.Kind == TimedLoadKind.Spin;
+            var whole = Middle(all);
+            Vec3 linear = Vec3.Zero, angular = Vec3.Zero;
+            foreach (var g in r.Bodies)
+            {
+                // (turned: about the middle of the whole, or of what is bolted together; moved: as fast as it goes about its own middle)
+                var (at, v) = r.Load.Whole ? whole : Middle(g);
+                var drift = spins ? Vec3.Zero : vector - Middle(g).V;
+                foreach (var b in g)
+                {
+                    var (p, l) = Scene.Throw(b, spins ? v + vector.Cross(b.Position - at) : b.Velocity + drift, spins ? vector : b.AngularVelocity);
+                    (linear, angular) = (linear + p, angular + l);
+                }
+            }
+
+            _momentumSites.TryGetValue(TimedLoadSite, out var s);
+            _momentumSites[TimedLoadSite] = (s.Linear + linear, s.Angular + angular);
+            (r.Force, r.Torque) = (linear / Step, spins ? (angular - whole.At.Cross(linear)) / Step : Vec3.Zero);
+        }
+
         private void GiveSpeed(RunningLoad r, Vec3 vector, double from, double to)
         {
             var l = r.Load;
@@ -386,6 +443,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 var along = size > 0 ? vector / size : Vec3.Zero;
                 if (l.Kind == TimedLoadKind.Spin) moved.AngularVelocity = vector * full;
                 else moved.Velocity = l.AtOnce ? vector : moved.Velocity - along * moved.Velocity.Dot(along) + vector * full;
+                return;
+            }
+
+            if (l.AtOnce && l.Limit == null && Free(r))
+            {
+                ThrowIt(r, vector);
                 return;
             }
 
@@ -521,16 +584,21 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var r in _timedLoads)
             {
                 if (r.Holds.Count == 0) continue;
-                r.Force = r.Torque = Vec3.Zero;
-                foreach (var h in r.Holds)
-                {
-                    var push = h.Direction * h.Force;
-                    if (h.Angular) r.Torque += push;
-                    else r.Force += push;
-                    _momentumSites.TryGetValue(TimedLoadSite, out var s);
-                    _momentumSites[TimedLoadSite] = h.Angular ? (s.Linear, s.Angular + push * Step) : (s.Linear + push * Step, s.Angular + h.WorldPoint.Cross(push * Step));
-                    Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, h.TakeWork(), TimedLoadSite);
-                }
+                BookHolds(r);
+            }
+        }
+
+        private void BookHolds(RunningLoad r)
+        {
+            r.Force = r.Torque = Vec3.Zero;
+            foreach (var h in r.Holds)
+            {
+                var push = h.Direction * h.Force;
+                if (h.Angular) r.Torque += push;
+                else r.Force += push;
+                _momentumSites.TryGetValue(TimedLoadSite, out var s);
+                _momentumSites[TimedLoadSite] = (h.Angular ? s.Linear : s.Linear + push * Step, s.Angular + h.StepTwist);
+                Energy.Book(EnergyAccount.Room, EnergyAccount.Mechanical, h.TakeWork(), TimedLoadSite);
             }
         }
 
@@ -575,6 +643,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 if (!r.On || !r.Bodies.Any(g => g.Contains(body))) continue;
+                if (r.Holds.Count > 0)
+                {
+                    BookHolds(r);   // [kirik-firlatma] (nothing where the step comes again for it)
+
+                    // (its pieces' holds count their way from here: only what was left of it is still owed. Owed the whole of it, a half of a bar turned until it flew apart was turned at 53 000 rad/s for 3800)
+                    double Gone(int part) => r.HoldPart.IndexOf(part) is var i && i >= 0 ? r.Holds[i].Travel : 0;
+                    r.Path -= Gone(0);
+                    var gone = new Vec3(Gone(0), Gone(1), Gone(2));
+                    (r.Ways[0], r.Ways[1], r.Ways[2]) = (r.Ways[0] - gone.X, r.Ways[1] - gone.Y, r.Ways[2] - gone.Z);
+                    (r.Asked.Path, r.Asked.Ways) = (r.Asked.Path - gone.X, r.Asked.Ways - gone);
+                }
+
                 foreach (var h in r.Holds) Scene.Holds.Remove(h);
                 r.Holds.Clear();
                 r.HoldPart.Clear();

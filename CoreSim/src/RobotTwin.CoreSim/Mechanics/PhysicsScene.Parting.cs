@@ -161,6 +161,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _momAngular[(int)MomentumSource.Outside] -= twist;
             _momLinear[(int)MomentumSource.Ground] -= linear - weight - push;
             _momAngular[(int)MomentumSource.Ground] -= angular - moment - twist;
+            TakeBackHolds(reached);   // [kirik-firlatma] Mechanics/PhysicsScene.Holds.cs
 
             // [darbe-defteri] each its own (the whole of the motion's loss was taken off the contacts' heat, a bent part's hinge's with it)
             bool Reached(SceneBody? b) => b != null && reached.Contains(b);
