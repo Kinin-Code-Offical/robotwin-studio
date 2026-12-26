@@ -172,6 +172,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
             Mass = s.Areal * lengthU * lengthV;
+            StepTicks = 3e-7 * n * System.Diagnostics.Stopwatch.Frequency;
 
             // shear: each cell's two diagonals, G·d²/(2ab) each; what they add along u and v comes off the grid lines' springs
             double d2 = Dx * Dx + Dy * Dy, kd = s.Shear * d2 / (2 * Dx * Dy);
@@ -716,10 +717,32 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Step(PhysicsScene scene, double dt)
         {
             if (!(dt > 0)) return;
+            Near(scene);
+            StepOn(scene, dt);
+        }
+
+        /// <summary>
+        /// [kumas-yan-yana] Looks at what is near it and adds to <paramref name="to"/> the bodies its step may move, push or find moved: those that go, near it or holding
+        /// a pin. Sheets with none in common can be stepped at once (<see cref="StepOn"/>), and it comes out as one after another, to the bit.
+        /// </summary>
+        internal void LookAbout(PhysicsScene scene, HashSet<SceneBody> to)
+        {
+            Near(scene);
+            foreach (var b in _near)
+                if (b.Goes) to.Add(b);
+            for (int k = 0; k < _pinBody.Length; k++)
+                if (_pinned[k] && _pinBody[k] is { Goes: true } body) to.Add(body);
+        }
+
+        /// <summary>What a step of it takes, in the stopwatch's ticks, smoothed: at first as a sheet of its size may.</summary>
+        internal double StepTicks { get; set; }
+
+        /// <summary>The step itself, with the bodies near it as <see cref="LookAbout"/> found them.</summary>
+        internal void StepOn(PhysicsScene scene, double dt)
+        {
             int n = _x.Length;
             int subs = Math.Max(1, (int)Math.Ceiling(dt / MaxSubstep));
             double h = dt / subs;
-            Near(scene);
             Air(scene);
             Weigh(scene, dt);
             var g = scene.Gravity;

@@ -473,7 +473,7 @@ namespace RobotTwin.CoreSim.Automation
             "PhysicsScene._islandCostInTurn", "PhysicsScene._islandCostSideBySide", "PhysicsScene._islandMeasured", "PhysicsScene._islandMeasuredCount",
             "PhysicsScene._islandMeasuringSideBySide", "PhysicsScene._narrowCostInTurn", "PhysicsScene._narrowCostSideBySide",
             "PhysicsScene._narrowMeasured", "PhysicsScene._narrowMeasuredCount", "PhysicsScene._narrowMeasuringSideBySide",
-            "LiquidBody._phase", "WorldPhysics.CableSeconds", "WorldPhysics._opSeconds", "WorldPhysics._opBytes", "WorldPhysics._opStamp", "WorldPhysics._opAllocated",
+            "LiquidBody._phase", "ClothSheet.StepTicks", "WorldPhysics.CableSeconds", "WorldPhysics._opSeconds", "WorldPhysics._opBytes", "WorldPhysics._opStamp", "WorldPhysics._opAllocated",
             "WorldPhysics._frameItems", "WorldPhysics._frameWires", "Item.FrameAt",   // where the frames published for drawing have what
             "RunnerBase.Ticks", "WorldPhysics._lapBytes", "WorldPhysics._lapStamp", "MachinePlc.ScanMicros",
             "PhysicsScene.NarrowSideBySide", "PhysicsScene.IslandsSideBySide",
@@ -499,7 +499,7 @@ namespace RobotTwin.CoreSim.Automation
         /// Types that measure the computer (a step's phase times) or are a step's scratch, worked out again before they are
         /// read (the narrow phase's work lists, a contact patch's eigen-decomposition for the substep, the frames published for drawing).
         /// </summary>
-        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory", "ChipMark", "ChipAhead" };
+        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory", "ChipMark", "ChipAhead", "ClothTurns" };
 
         private static Type Element(Type t) => t.IsArray ? Element(t.GetElementType()!) : t;
 

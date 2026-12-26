@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static readonly long SpinTicks = Stopwatch.Frequency / 500;   // 2 ms, as the work teams' threads
 
         /// <summary>The most out at a time: three for one world (the bodies, the ropes and those after the bodies), a quarter of the processors on a large computer.</summary>
-        private static readonly int Most = Math.Max(3, Environment.ProcessorCount / 4);
+        internal static readonly int Most = Math.Max(3, Environment.ProcessorCount / 4);
 
         private static int _lent;
 

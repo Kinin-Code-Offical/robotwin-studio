@@ -135,14 +135,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[kumas-zar] Steps every cloth against where the bodies are now; what they push and pull acts in the next step.</summary>
         private void StepCloths(double dt)
         {
-            foreach (var c in _cloths.Values)
-            {
-                int torn = c.Torn;
-                c.Step(Scene, dt);
+            if (!(dt > 0)) return;
+            var sheets = _clothTurns.Sheets;
+            sheets.Clear();
+            foreach (var c in _cloths.Values) sheets.Add((c, c.Torn));
+            if (sheets.Count > 1 && (SideBySide || RopesBeside)) StepApart(dt);   // Sandbox/WorldPhysics.ClothLanes.cs
+            else
+                foreach (var (c, _) in sheets) c.Step(Scene, dt);
+            foreach (var (c, torn) in sheets)
                 if (torn == 0 && c.Torn > 0)   // [kumas-muhendislik]
                     Scene.Report(new PhysicsEvent(Scene.Time, c.Id, PhysicsEventKind.BodyBroken, EventCodes.ClothTorn,
                         c.SeamTorn ? "kumaş dikişinden yırtıldı" : "kumaş yırtıldı", c.SeamTorn ? "the cloth tore at its seam" : "the cloth tore", c.Torn, true));
-            }
         }
 
         private static double Of(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;

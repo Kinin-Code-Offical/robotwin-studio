@@ -493,3 +493,21 @@ eskiden 64 çevrime kadar geç uyanıyordu.
 
 İki adım birlikte, dünyanın tamamı: servo kol 320 (337) → 184 (276), z ekseni 402 (435) → 256 (314) ms/s. En uzun yol artık servo kolda
 gövdeler, z ekseninde devre.
+
+## Kumaşlar yan yana (26 Aralık 2026) — yazıldı
+
+Kumaşlar gövdelerin adımından sonra sırayla çözülüyordu. O sırada gövdeler durur, kumaş onları yalnız iter (itişi sonraki adımda işler);
+öyleyse iki kumaşı birbirine bağlayan tek şey, ikisinin de itebileceği bir parçadır. `[kumas-yan-yana]` her kumaşın yakınındaki ve iğnelendiği
+hareketli parçaları toplar, ortak parçası olanları aynı iş parçacığında kendi sırasında bırakır, kalanları en az yüklü olana verir.
+İş, gövdelerin ve kabloların bitmiş şeritlerinde yapılır; kazanılacak süre bir şeridin bedelinden azsa hepsi sırayla çözülür.
+
+**Kabul.** Sırayla, yan yana ve "şerittekiler en son" düzeninde bütün tanecikler bit bit aynı (`ClothLanesTests`).
+
+| Dünya | Sırayla (ms/s) | Yan yana (ms/s) |
+|---|---|---|
+| Dört masa örtüsü, ilk saniye | 7150 | 2440 |
+| Dört masa örtüsü, dördüncü saniye | 2730 | 1170 |
+| Masa örtüsü ve bayrak, 4 saniyenin ortalaması | 1104 | 1031 |
+
+Tek kumaşın içi ayrıca ölçüldü: çözümün durma ölçüsünü gevşetmek yineleme başına kazandığını geçiş sayısıyla geri veriyor (%10), makine kodunda
+satır içine alınmamış bir şey yok. İlk saniyenin pahası, örtü kenarlardan düşerken değen yerlerin her adımda değişmesi (adım başına dört çözüm).
