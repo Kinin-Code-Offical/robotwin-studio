@@ -107,6 +107,36 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[modul-giris] An Uno's 5 V output on an HC-05's 3.3 V RXD is told; through 1 kΩ and 2 kΩ to the ground it is not. A module nobody feeds holds no line up.</summary>
+        [Theory]
+        [InlineData(false, true, true)]
+        [InlineData(true, true, false)]
+        [InlineData(true, false, true)]   // off, it takes 0.4 V
+        public void AnUnosOutputOnABluetoothModulesInput(bool divided, bool fed, bool told)
+        {
+            var lib = PartLibrary.Default;
+            var sch = new Schematic();
+            var u = sch.AddPart(lib, "arduino-uno", new GridPoint(0, 0));
+            var bt = sch.AddPart(lib, "hc-05", new GridPoint(40, 0));
+            var top = sch.AddPart(lib, "resistor", new GridPoint(80, 0));
+            var low = sch.AddPart(lib, "resistor", new GridPoint(120, 0));
+            top.Parameters["resistance"] = divided ? "1000" : "1";
+            low.Parameters["resistance"] = divided ? "2000" : "1000000";
+            foreach (var (part, pin, net) in new[] { (u, "GND1", "GND"), (u, "5V", "5V"), (u, "D11", "TX"), (bt, "GND", "GND"), (bt, "VCC", fed ? "5V" : "OFF"), (bt, "RXD", "RX"), (top, "A", "TX"), (top, "B", "RX"), (low, "A", "RX"), (low, "B", "GND") })
+                ToleranceAndSourceTests.Tie(sch, part, pin, net);
+            var compiled = CircuitCompiler.Compile(sch, lib);
+            Assert.Empty(compiled.Warnings.Where(w => w.Contains(bt.RefDes)));
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-4 });
+            sim.Initialize();
+            compiled.DevicesOf(u.RefDes).OfType<DigitalPin>().Single(p => p.Id == u.RefDes + ".D11").Mode = PinMode.OutputHigh;
+            sim.Step(0.1);
+            double logic = compiled.DevicesOf(bt.RefDes).OfType<LinearRegulator>().Single().Vout;
+            Assert.InRange(logic, fed ? 3.25 : -0.01, fed ? 3.35 : 0.05);   // under its own 35 mA
+            var found = CircuitDiagnostics.Analyze(sch, lib, compiled, sim).Where(d => d.Code == "PIN_OVERVOLTAGE").Select(d => d.InEnglish()).ToList();
+            Assert.Equal(told, found.Any(d => d.Title.Contains(bt.RefDes + " (RXD)")));
+            if (told && fed) Assert.Contains("at most 3.7 V", found.Single().Detail);
+        }
+
         /// <summary>A sine around the ground through a megohm is cut to the diodes' voltage both ways, without a step more than the steps' own.</summary>
         [Fact]
         public void ASineIsCutAtBothRails()

@@ -106,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An Arduino's USB no longer shares the load with VIN.** Above 6.6 V on VIN an Uno's USB lets go and the regulator carries the board alone, and gets as warm as it does. A Nano on USB has its diode's drop on its 5V pin: 4.6 V, not 5; its 3V3 pin gives 50 mA, not 150. The rover example's scanner has its own 5 V converter, as it needs. Tests: UsbSupplyPathTests [usb-yolu]
 - **A Pico fed five volts on its 3V3 pin no longer pumps its VSYS pin up to twenty.** Its converter runs in power-save mode, as on the board, and lets no current back. Tests: SwitchingRegulatorTests [guc-tasarrufu]
 - **A regulator lets current back from its output to its input, where the real one does.** The VIN pin of an Uno on USB read 0 V; it has 4.3, and feeds what is wired to it. Twelve volts on the 5V pin no longer reach the USB port. The 1117s and the LDOs do so, a 7805 does not; the library's regulator has a parameter for it. Tests: RegulatorBackPathTests [regulator-geri]
+- **An HC-05 has its own regulator and its chip's pin limits.** A module nobody fed held its lines at 3.3 V, out of a supply of its own. Now it is fed from VCC, and a five-volt output wired straight to its RXD is told: the pin takes 3.7 V. Tests: PinProtectionTests, Hc05Tests [modul-giris]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

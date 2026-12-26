@@ -105,15 +105,19 @@ namespace RobotTwin.CoreSim.Design
                 Build = c =>
                 {
                     int vcc = c.Pin("VCC"), gnd = c.Pin("GND"), v33 = c.Internal("V33");
-                    // the board's 3.3 V regulator (the module's logic), and its draw from VCC (about 35 mA linked, as measured)
-                    c.Add(new VoltageSource(c.Sub("LDO"), v33, gnd, new RobotTwin.CoreSim.Analog.DcWaveform(3.3)) { SeriesResistance = 1.0 });
-                    c.Add(new Resistor(c.Sub("ISUPPLY"), vcc, gnd, 5.0 / Math.Max(1e-4, c.Num("isupply", 0.035))));
+                    // the board's 3.3 V regulator, and what the module draws behind it (about 35 mA while it waits, as measured)
+                    // [modul-giris] a real one, out of VCC: it was a source of its own, and a module nobody fed held its lines at 3.3 V
+                    c.Add(new LinearRegulator(c.Sub("LDO"), vcc, gnd, v33, 3.3)
+                    {
+                        Dropout = 0.28, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3, PassesBack = true
+                    });
+                    c.Add(new Resistor(c.Sub("ISUPPLY"), v33, gnd, 3.3 / Math.Max(1e-4, c.Num("isupply", 0.035))));
                     c.Add(new DigitalPin(c.Sub("VSENSE"), vcc, vcc, gnd) { Mode = PinMode.Input });
-                    c.Add(new DigitalPin(c.Sub("RXD"), c.Pin("RXD"), v33, gnd) { Mode = PinMode.Input, AbsoluteMaxCurrent = 0.1 });
+                    c.Add(new DigitalPin(c.Sub("RXD"), c.Pin("RXD"), v33, gnd) { Mode = PinMode.Input, AbsoluteMaxCurrent = 0.1, Protection = PinProtection.Bc417 });
                     c.Add(new Resistor(c.Sub("RRXD"), c.Pin("RXD"), v33, 47e3));   // the line idles high
-                    c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TXD"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 100 });
-                    c.Add(new DigitalPin(c.Sub("STATE"), c.Pin("STATE"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 300 });
-                    c.Add(new DigitalPin(c.Sub("EN"), c.Pin("EN"), v33, gnd) { Mode = PinMode.Input });
+                    c.Add(new DigitalPin(c.Sub("TXD"), c.Pin("TXD"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 100, Protection = PinProtection.Bc417 });
+                    c.Add(new DigitalPin(c.Sub("STATE"), c.Pin("STATE"), v33, gnd) { Mode = PinMode.Input, DriveResistance = 300, Protection = PinProtection.Bc417 });
+                    c.Add(new DigitalPin(c.Sub("EN"), c.Pin("EN"), v33, gnd) { Mode = PinMode.Input, Protection = PinProtection.Bc417 });
                 }
             };
             hc05.Parameters.Add(new ParameterDefinition("name", "Bluetooth adı", "HC-05", ""));

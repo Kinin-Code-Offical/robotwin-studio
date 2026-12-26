@@ -51,6 +51,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>ESP32: VDD + 0.3 V. No diode to VDD is told of; its pads break down at about 6 V.</summary>
         public static PinProtection Esp32 { get; } = new PinProtection(false, 0.3, 0, 1e-3, 6.0);
 
+        /// <summary>[modul-giris] BC417 (an HC-05's Bluetooth chip): VDD + 0.4 V. No diode to VDD is told of; where its pads break down is taken as the ESP32's.</summary>
+        public static PinProtection Bc417 { get; } = new PinProtection(false, 0.4, 0, 1e-3, 6.0);
+
         /// <summary>STM32, an ordinary pin: diodes to both, 5 mA; VDD + 0.3 V.</summary>
         public static PinProtection Stm32 { get; } = new PinProtection(true, 0.3, 0, 5e-3, double.PositiveInfinity);
 

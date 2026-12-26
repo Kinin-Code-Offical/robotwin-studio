@@ -177,10 +177,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         private void SetDraw(double amps)
         {
             if (Load == null) return;
-            // its regulator draws the same current whatever VCC is (3.6–6 V): the load follows VCC to keep it
-            double vcc = Supply?.Invoke() ?? 5.0;
-            if (vcc < 1.0) vcc = 5.0;
-            double r = vcc / Math.Max(1e-4, amps);
+            double r = 3.3 / Math.Max(1e-4, amps);   // [modul-giris] behind its regulator: the same current whatever VCC is
             if (Math.Abs(r - Load.Resistance) > 0.02 * Load.Resistance) Load.Resistance = r;
         }
 
