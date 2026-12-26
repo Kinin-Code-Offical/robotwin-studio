@@ -482,6 +482,7 @@ namespace RobotTwin.CoreSim.Automation
             "WorldRunner._looks", "WorldRunner._modelTrees", "WorldRunner._visualMeshes", "WorldRunner._bends", "WorldRunner._wingLooks",
             "WorldRunner._cableLooks", "WorldRunner._laid", "WorldRunner._pinPlaces", "SimRunner._screens", "WorldRunner._pieces",   // [geri-donus-dosya] the pictures' shapes
             "VehicleRunner._look", "VehicleRunner._labels", "VehicleRunner._ground",   // [arac-resmi] a vehicle's
+            "CollisionShape._core", "CollisionShape._skin",   // [ortak-sekil] (a shape is shared by the runs of a process: whichever asks first makes it for all)
             "CollisionShape._planeSpans", "CollisionShape._sideBySide", "ApproximateGeometry._boardPins", "WorldSensing._bodies",   // [ayni-ozet] worked out when first asked for, by the run or by a picture
             "LightUnit.Axis", "LightUnit.Position",   // where a light stands now, set before each look
             "SceneBody.Seen", "PhysicsScene.SeenTime",   // [uc-serit] what the ropes see of the bodies, taken again before each look

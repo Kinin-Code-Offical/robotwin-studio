@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 
 namespace RobotTwin.CoreSim.Tests
@@ -371,6 +372,29 @@ namespace RobotTwin.CoreSim.Tests
                 if (looked) Ok(s, "render.frame", "{\"width\":48,\"height\":32}");
                 return ((JsonObject)Ok(s, "sim.checkpoint", "{\"name\":\"k\"}")!["parts"]!).ToJsonString();
             }
+        }
+
+        /// <summary>
+        /// [ortak-sekil] The runs of a process share the shapes of equal parts, and what is worked out on a shape when somebody first
+        /// asks for it is there for all of them: another run's asking is no change of this one's state.
+        /// </summary>
+        [Theory]
+        [InlineData("lights")]
+        [InlineData("servo-arm")]
+        [InlineData("car")]
+        public void WhatAnotherRunAsksASharedShapeIsNoPartOfThisOnesState(string example)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"" + example + "\",\"world\":true,\"seed\":3,\"clock\":1700000000}");
+            Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
+            var core = typeof(CollisionShape).GetField("_core", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var shapes = ((WorldRunner)s.Runner!).Physics!.Scene.Bodies.SelectMany(b => (b.Pieces ?? Array.Empty<CollisionShape>()).Append(b.Shape)).Where(x => x != null).ToList();
+            foreach (var shape in shapes) core.SetValue(shape, null);
+            string was = Digest();
+            foreach (var shape in shapes) Assert.NotNull(shape!.Core);
+            Assert.Equal(was, Digest());
+
+            string Digest() => ((JsonObject)Ok(s, "sim.checkpoint", "{\"name\":\"k\"}")!["parts"]!).ToJsonString();
         }
 
         /// <summary>
