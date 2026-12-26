@@ -56,6 +56,51 @@ namespace RobotTwin.CoreSim.Tests
             CircuitDiagnostics.Analyze(sch, Lib, compiled, sim).Where(d => d.Code is "SUPPLY_REVERSED" or "FAILED").ToList();
 
         /// <summary>
+        /// [ters-fan] A brushless fan's own driver works one way: backwards it stands and is an open circuit (a 40 mm fan's data sheet says so of
+        /// its protection). An active buzzer is silent. Both are told of, from the drawing and from the run, and neither of the right way round.
+        /// </summary>
+        [Theory]
+        [InlineData("fan-4010-5v", 0.0)]
+        [InlineData("fan-4010-5v", 10.0)]
+        [InlineData("buzzer-5v", 0.0)]
+        [InlineData("buzzer-5v", 10.0)]
+        public void AFanOrABuzzerWiredBackwardsIsToldOf(string part, double ohms)
+        {
+            foreach (bool reversed in new[] { false, true })
+            {
+                var (sim, compiled, sch, id) = On(part, "+", "-", 5, ohms, reversed);
+                for (int i = 0; i < 3000; i++) sim.Step(1e-3);
+                var told = CircuitDiagnostics.Analyze(sch, Lib, compiled, sim).Where(d => d.Code == "PART_REVERSED").ToList();
+                Assert.Equal(reversed ? 1 : 0, told.Count);
+                Assert.Equal(reversed && ohms == 0 ? 1 : 0, CircuitDiagnostics.Analyze(sch, Lib, compiled, null).Count(d => d.Code == "PART_REVERSED"));
+                if (reversed)
+                {
+                    var english = told[0].InEnglish();
+                    _out.WriteLine($"{english.Title} | {english.Detail} | {english.Suggestion}");
+                    Assert.Contains(id, english.Parts);
+                    Assert.Contains("connected backwards", english.Title);
+                    Assert.Contains("Connect the + lead", english.Suggestion);
+                }
+
+                switch (compiled.DevicesOf(id).Single())
+                {
+                    case Fan fan:
+                        Assert.InRange(fan.Current, reversed ? 0 : 0.08, reversed ? 0 : 0.101);
+                        Assert.InRange(fan.Speed, reversed ? 0 : 0.7 * fan.RatedSpeed, reversed ? 0 : fan.RatedSpeed);
+                        double given = Math.Abs(compiled.Circuit.Devices.OfType<VoltageSource>().Single().Current);
+                        Assert.InRange(given, reversed ? 0 : 0.08, reversed ? 1e-6 : 0.101);
+                        break;
+                    case Buzzer buzzer:
+                        Assert.InRange(buzzer.Loudness, reversed ? 0 : 0.8, reversed ? 0 : 1);
+                        break;
+                    case var other:
+                        Assert.Fail(other.GetType().Name);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>
         /// 0.7 V and an ohm on five volts: 4.3 A, 21.5 W into the ten thousandths of a joule a kelvin of its die. From 25 to 250 °C takes
         /// 0.11 s; what goes on to the air in that time is little.
         /// </summary>

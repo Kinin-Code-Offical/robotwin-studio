@@ -1187,10 +1187,41 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        /// <summary>[ters-fan] A brushless fan or an active buzzer wired backwards: a driver of its own that works one way only.</summary>
+        private static void CheckOneWay(Model m, List<Diagnosis> list, string part, bool fan)
+        {
+            string? plus = m.Net(part, "+"), minus = m.Net(part, "-");
+            var (volts, source) = SupplyFor(m, minus);
+            bool drawn = !double.IsNaN(volts) && m.IsLow(plus);
+            double now = 0, rated = 1;
+            if (m.Sim != null)
+                switch (m.Compiled?.DevicesOf(part).FirstOrDefault())
+                {
+                    case Fan f:
+                        (now, rated) = (f.Voltage, f.RatedVoltage);
+                        break;
+                    case Buzzer { IsFailed: false } b:
+                        (now, rated) = (b.Voltage, b.RatedCurrent * b.Resistance);
+                        break;
+                }
+
+            if (!drawn && now > -0.3 * rated) return;
+            list.Add(new Diagnosis(DiagnosisSeverity.Error, "PART_REVERSED", fan ? $"{part}: fan ters bağlı" : $"{part}: buzzer ters bağlı",
+                (drawn ? I($"− ucu {source.Turkish} ({volts:0.##} V) hattına, + ucu toprağa bağlı.") : I($"Üzerinde {-now:0.00} V ters gerilim var.")) +
+                (fan ? " Fanın kendi sürücüsü ters gerilimde çalışmaz: akım çekmez, pervane dönmez." : " Aktif buzzer'ın kendi devresi ters gerilimde çalışmaz: ses vermez."),
+                "+ ucunu beslemeye, − ucunu toprağa bağlayın.", part)
+            {
+                Net = minus,
+                DetailEnglish = (drawn ? I($"The − lead is connected to {source.English} ({volts:0.##} V), the + lead to ground.") : I($"It has {-now:0.00} V of reverse voltage across it.")) +
+                    (fan ? " The fan's own driver does not work backwards: it draws nothing and the blades stand still." : " An active buzzer's own circuit does not work backwards: it makes no sound.")
+            });
+        }
+
         private static void CheckPolarity(Model m, List<Diagnosis> list)
         {
             foreach (var (part, def, p) in m.Parts.Values)
             {
+                if (def.Id is "buzzer" or "fan") CheckOneWay(m, list, part.RefDes, def.Id == "fan");
                 if (def.Symbol != SymbolKind.PolarCapacitor) continue;
                 string? plus = m.Net(part.RefDes, "+"), minus = m.Net(part.RefDes, "-");
                 var (vm, src) = SupplyFor(m, minus);

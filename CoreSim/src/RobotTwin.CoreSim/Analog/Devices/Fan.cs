@@ -8,6 +8,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// speed × V/V_rated once the voltage reaches its starting voltage (below it the driver cannot start the rotor; a running
     /// one keeps turning down to 60 % of it), getting there with the rotor's spin-up time. What it draws heats its body but
     /// for what its blades give the air (<see cref="AirPower"/>, set by the world's disc on it).
+    /// [ters-fan] Wired backwards it stands and draws nothing: its driver's protection is an open circuit then, as its data sheet says.
     /// </summary>
     public sealed class Fan : AnalogDevice
     {
@@ -47,7 +48,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override int BranchCount => 0;
 
         private double _dt, _accepted = double.NaN, _time;
-        private bool _dc;
+        private bool _dc, _fed = true;   // _fed: stamped as with its + above its −
+
+        public override bool IsNonlinear => true;
+
+        internal override bool TellsIfHeld => true;
+
+        private bool FedAt(double volts) => Math.Abs(volts) < 1e-6 ? _fed : volts > 0;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => FedAt(ctx.V(Plus, Minus)) == _fed;
 
         public override void BeginStep(StepInfo step)
         {
@@ -56,12 +65,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _time = step.Time;
         }
 
-        public override void Stamp(StampContext ctx) => ctx.AddConductance(Plus, Minus, RatedCurrent / RatedVoltage);
+        public override void Stamp(StampContext ctx)
+        {
+            if (FedAt(ctx.V(Plus, Minus)) is var fed && fed != _fed)
+            {
+                _fed = fed;
+                ctx.LimitingApplied = true;
+            }
+
+            ctx.AddConductance(Plus, Minus, _fed ? RatedCurrent / RatedVoltage : ctx.Gmin);
+        }
 
         public override void Accept(AcceptContext ctx)
         {
             Voltage = ctx.V(Plus, Minus);
-            Current = Voltage * RatedCurrent / RatedVoltage;
+            Current = Math.Max(0, Voltage) * RatedCurrent / RatedVoltage;
             if (_dc || _time == _accepted) return;   // once a step
             _accepted = _time;
             bool turns = Voltage >= StartVoltage || (Speed > 0.05 * RatedSpeed && Voltage >= 0.6 * StartVoltage);
@@ -72,6 +90,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             Voltage = Current = Speed = AirPower = 0;
+            _fed = true;
             _accepted = double.NaN;
         }
 
