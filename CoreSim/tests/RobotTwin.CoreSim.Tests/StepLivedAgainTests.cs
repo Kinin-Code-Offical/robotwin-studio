@@ -93,6 +93,136 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(again.Physics!.Scene.StepsTakenBack, 600, int.MaxValue);
         }
 
+        /// <summary>
+        /// And machines put together at random: joints of every kind with friction, stops, springs, motors, drives and rotors, gears with a loss, ropes over a wheel, loose parts among them, on a
+        /// floor or hung from the world. What pushed them is all in the books, too: what they hold is what each source gave.
+        /// [kayma-kalintisi] 61, 95 and 133 took a contact for sliding because another had slid in a pass before; [disli-pay] 51 and 82 gave what touched them to an axis that no longer yielded;
+        /// [tur-payi] 8 kept its joints' share of a round that was taken back; [disli-zemin] 108 and 118 have a gear on a slide of the world's own, whose push was in no book.
+        /// </summary>
+        [Theory]
+        [InlineData(8)]
+        [InlineData(51)]
+        [InlineData(61)]
+        [InlineData(82)]
+        [InlineData(95)]
+        [InlineData(108)]
+        [InlineData(118)]
+        [InlineData(133)]
+        public void ARandomMachineLivesItsStepsTwiceTheSameAndAllThatPushesItIsBooked(int seed) => LivesTwiceAndIsBooked(seed, seed + 1);
+
+        [Theory]
+        [Trait("Speed", "Slow")]
+        [InlineData(0)]
+        [InlineData(35)]
+        [InlineData(70)]
+        [InlineData(105)]
+        public void ManyRandomMachinesLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35);
+
+        private static void LivesTwiceAndIsBooked(int from, int to)
+        {
+            for (int seed = from; seed < to; seed++)
+            {
+                PhysicsScene once = Machine(seed), twice = Machine(seed);
+                twice.LivesTwice = true;
+                var began = once.BodiesMomentum().Linear;
+                for (int i = 0; i < 250; i++)
+                {
+                    once.Step(1e-3);
+                    twice.Step(1e-3);
+                    foreach (var (a, b) in once.Bodies.Zip(twice.Bodies))
+                        Assert.True(a.Position.Equals(b.Position) && a.Velocity.Equals(b.Velocity) && a.AngularVelocity.Equals(b.AngularVelocity),
+                            $"machine {seed} in step {i}: {a.Id} {(a.Velocity - b.Velocity).Length:G3} m/s off");
+                }
+
+                var left = once.BodiesMomentum().Linear - began;
+                foreach (MomentumSource source in Enum.GetValues(typeof(MomentumSource)))
+                {
+                    left -= once.MomentumFrom(source);
+                    Assert.True((once.MomentumFrom(source) - twice.MomentumFrom(source)).Length < 1e-8, $"machine {seed}: {source}'s book is another when each step is lived twice");
+                }
+
+                Assert.True(left.Length < 1e-8, $"machine {seed}: {left.Length:G3} N·s in no book");
+                foreach (var (a, b) in once.Joints.Zip(twice.Joints))
+                {
+                    double heat = a.TakeFrictionHeat();
+                    Assert.Equal(heat, b.TakeFrictionHeat(), 1e-9 * (1 + Math.Abs(heat)));
+                }
+            }
+        }
+
+        private static PhysicsScene Machine(int seed)
+        {
+            var random = new Random(seed);
+            double Between(double a, double b) => a + (b - a) * random.NextDouble();
+            Vec3 Way() => new Vec3(Between(-1, 1), Between(-1, 1), Between(-1, 1) + 1e-6).Normalized();
+            var s = new PhysicsScene { AirDensity = random.Next(2) == 0 ? 0 : 1.2, KeepStepContacts = true, ContactHeatShare = (_, _) => 0.5 };
+            var turning = new List<SceneJoint>();
+            int parts = 3 + random.Next(12);
+            bool hung = random.Next(2) == 0;
+            for (int i = 0; i < parts; i++)
+            {
+                var on = i == 0 ? null : s.Bodies[Math.Max(0, i - 1 - random.Next(3))];
+                var from = on?.Position ?? new Vec3(0, 0, 0.25);
+                var at = from + Way() * Between(0.03, 0.06);
+                double mass = 0.01 * Math.Pow(30, random.NextDouble());
+                string material = new[] { "steel", "PLA", "rubber", "wood" }[random.Next(4)];
+                var b = s.AddBody(random.Next(4) switch
+                {
+                    0 => SceneBody.Cylinder($"p{i}", Between(0.01, 0.03), Between(0.006, 0.02), mass, at, material),
+                    1 => SceneBody.Sphere($"p{i}", Between(0.008, 0.02), mass, at, material),
+                    _ => SceneBody.Box($"p{i}", new Vec3(Between(0.01, 0.04), Between(0.01, 0.04), Between(0.01, 0.04)), mass, at, material),
+                });
+                if (i == 0 && !hung || random.Next(8) == 0) continue;   // (it lies loose among them)
+                var kind = random.Next(10) switch { < 5 => JointKind.Hinge, < 7 => JointKind.Slider, < 8 => JointKind.Fixed, _ => JointKind.Ball };
+                var j = s.AddJoint(kind, b, on, (b.Position + from) * 0.5, Way(), $"j{i}");
+                if (kind == JointKind.Fixed) j.Weld = random.Next(2) == 0;
+                if (random.Next(3) > 0 && on != null) s.NoCollide.Add((b, on));
+                if (kind is not (JointKind.Hinge or JointKind.Slider)) continue;
+                turning.Add(j);
+                double by = kind == JointKind.Slider ? 30 : 1;   // N for N·m
+                if (random.Next(3) == 0) j.Friction = by * Between(0.001, 0.02);
+                if (random.Next(3) == 0) (j.Lower, j.Upper) = kind == JointKind.Slider ? (-Between(0, 0.02), Between(0, 0.02)) : (-Between(0, 1), Between(0, 1));
+                if (random.Next(4) == 0) (j.SpringStiffness, j.SpringDamping, j.SpringRest) = (by * by * Between(0.01, 0.5), by * by * Between(0, 1e-3), Between(-0.01, 0.01));
+                switch (random.Next(6))
+                {
+                    case 0:
+                        j.MotorTorque = by * Between(-0.02, 0.02);
+                        break;
+                    case 1:
+                        (j.Drive, j.TargetSpeed, j.MaxTorque) = (JointDrive.Velocity, Between(-5, 5) / by, by * Between(0.01, 0.1));
+                        break;
+                    case 2 when kind == JointKind.Hinge:
+                        (j.DriveInertia, j.DriveSpin, j.DriveRun) = (1e-6, 2e-6, Between(-50, 50));
+                        break;
+                }
+            }
+
+            for (int i = random.Next(3); i > 0 && turning.Count > 1; i--)
+            {
+                SceneJoint a = turning[random.Next(turning.Count)], b = turning[random.Next(turning.Count)];
+                if (a == b || s.Couplings.Any(c => c.A == b && c.B == a || c.B == b)) continue;
+                double ratio = (random.Next(2) == 0 ? 1 : -1) * 0.3 * Math.Pow(10, random.NextDouble());
+                if (a.Kind != b.Kind) ratio *= a.Kind == JointKind.Hinge ? 0.02 : 50;
+                s.AddCoupling(a, b, ratio).Efficiency = Between(0.7, 1);
+            }
+
+            if (random.Next(2) == 0)   // a rope over a wheel
+            {
+                var wheel = SceneBody.Cylinder("wheel", 0.03, 0.01, 0.05, new Vec3(0.3, 0, 0.4), "steel");
+                wheel.Orientation = Quat.FromAxisAngle(Vec3.UnitX, Math.PI / 2);
+                s.AddBody(wheel);
+                s.AddJoint(JointKind.Hinge, wheel, null, wheel.Position, Vec3.UnitY, "pin");
+                var left = s.AddBody(SceneBody.Box("left", new Vec3(0.02, 0.02, 0.02), Between(0.05, 0.2), new Vec3(0.27, 0, 0.2), "steel"));
+                var right = random.Next(2) == 0 ? s.Bodies[0] : s.AddBody(SceneBody.Box("right", new Vec3(0.02, 0.02, 0.02), Between(0.05, 0.2), new Vec3(0.33, 0, 0.2), "steel"));
+                var rope = new SceneTether(left, Vec3.Zero, right, Vec3.Zero) { Length = Between(0.45, 0.55), Stiffness = Between(500, 20000), Damping = Between(0.1, 2) };
+                rope.Wraps.Add(new TetherWrap(wheel, Vec3.Zero, wheel.Orientation.InverseRotate(Vec3.UnitY), 0.03, 1, Between(0.05, 0.5)));
+                s.Tethers.Add(rope);
+            }
+
+            foreach (var b in s.Bodies) (b.Velocity, b.AngularVelocity) = (Way() * Between(0, 0.5), Way() * Between(0, 20));
+            return s;
+        }
+
         private static PhysicsScene Build(string what)
         {
             var random = new Random(4);

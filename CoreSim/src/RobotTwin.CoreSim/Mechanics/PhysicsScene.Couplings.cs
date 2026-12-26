@@ -323,6 +323,17 @@ namespace RobotTwin.CoreSim.Mechanics
             if (r.Count > 1) Push(r.B1, r.L1, r.A1, impulse, ref r);
             if (r.Count > 2) Push(r.B2, r.L2, r.A2, impulse, ref r);
             if (r.Count > 3) Push(r.B3, r.L3, r.A3, impulse, ref r);
+            if (r.Coupling.A.ParentSlot >= 0 && r.Coupling.B.ParentSlot >= 0) return;
+
+            // [disli-zemin] a joint on the world itself has no member there for its share: the ground gave what all the others got
+            int k = 0;
+            for (int m = 0; m < r.Count && k == 0; m++) k = GroundPlace(Body(ref r, m));
+            for (int m = 0; m < r.Count; m++)
+            {
+                Vec3 l = Lin(ref r, m) * impulse;
+                _groundLinear[k] += l;
+                _groundAngular[k] += _state[Body(ref r, m)].X.Cross(l) + Ang(ref r, m) * impulse;
+            }
         }
 
         private void SolveCouplings(bool useBias, double biasRate, double massScale, double impulseScale, int k = -1)

@@ -129,9 +129,22 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int a = 0; a < ch.AxisCount; a++, q += MostLaws)
             {
                 ref var ax = ref _axes[ch.Axes[a]];
-                if (ax.Coupling > 0) (_couplingRows[ax.Coupling - 1].Coupling.Impulse, _couplingRows[ax.Coupling - 1].Coupling.ImpulseHi) = (was[q], was[q + 1]);
+                double more = 0;
+                if (ax.Coupling > 0)
+                {
+                    var c = _couplingRows[ax.Coupling - 1].Coupling;
+                    more = was[q] - was[q + 1] - (c.Impulse - c.ImpulseHi);
+                    (c.Impulse, c.ImpulseHi) = (was[q], was[q + 1]);
+                    c.StepImpulse += more;
+                }
                 else
-                    for (int i = ax.First, k = q; i >= 0; i = _axisNext[i], k++) _rows[i].Acc = was[k];
+                    for (int i = ax.First, k = q; i >= 0; i = _axisNext[i], k++)
+                    {
+                        more += _axisSide[i] * (was[k] - _rows[i].Acc);
+                        _rows[i].Acc = was[k];
+                    }
+
+                if (more != 0) GiveAxis(ch, a, more);   // [tur-payi] (what the joints and the ground hold of it goes back with it)
             }
         }
 

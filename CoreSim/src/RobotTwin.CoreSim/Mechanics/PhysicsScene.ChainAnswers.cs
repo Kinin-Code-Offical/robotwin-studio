@@ -402,6 +402,10 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool Reyield(JointChain ch, ref ulong begun, bool begins)
         {
             int count = 0, m = 6 * ch.BodyCount, had = ch.YieldCount;
+            Span<int> held = stackalloc int[had];
+            Span<double> gave = stackalloc double[had];
+            ch.Yielding.AsSpan(0, had).CopyTo(held);
+            ch.YieldOwn.AsSpan(0, had).CopyTo(gave);
             bool gone = false, more = false;
             ulong known = 0;
             for (int i = 0; i < ch.YieldFound; i++)
@@ -445,7 +449,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             Array.Copy(ch.Rigid, ch.Answer, m * m);
             Yields(ch, count, false);
-            if (!gone && ch.YieldCount == had) return false;   // (what holds already holds that too)
+            // (what holds already holds that too. As many are not the same ones, a gear goes before them; nor do the same ones hold as they did)
+            if (!gone && ch.Yielding.AsSpan(0, ch.YieldCount).SequenceEqual(held) && ch.YieldOwn.AsSpan(0, ch.YieldCount).SequenceEqual(gave)) return false;
             Array.Clear(ch.TouchMass, 0, RowsOfContact * ch.TouchCount);
             ch.AllMet = false;
             ch.LoadsKnown = ch.GripsKnown = false;

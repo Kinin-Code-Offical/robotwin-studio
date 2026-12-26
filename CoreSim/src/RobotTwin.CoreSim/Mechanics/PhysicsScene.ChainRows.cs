@@ -320,6 +320,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (began) KeepRound(ch, n, w);
             bool starts = ch.Starts && (relax || useBias);   // [gecis-basi] Mechanics/PhysicsScene.PassStarts.cs
             ch.Starts = false;
+            ch.Begun = 0;   // [kayma-kalintisi] (what slid as another pass solved its loads: left alone with one contact, a chain took that for sliding from then on)
             if (relax || useBias)
             {
                 if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));
@@ -387,7 +388,12 @@ namespace RobotTwin.CoreSim.Mechanics
                         aside = left;
                     }
 
-                    if (!loaded && starts && Reyield(ch, ref begun, true)) loaded = moved = true;   // (they are: what it began with holds no more)
+                    if (!loaded && starts)
+                    {
+                        if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));   // [tur-payi] (by the axes as they stand now, before others give way)
+                        if (Reyield(ch, ref begun, true)) loaded = moved = true;   // (they are: what it began with holds no more)
+                    }
+
                     starts = false;
                     if (!loaded || ch.AxisCount == 0) break;
                     if (sweep == MostLoadSweeps)
