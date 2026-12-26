@@ -165,7 +165,12 @@ namespace RobotTwin.CoreSim.Firmware
                 _t = (value & 64) != 0;
                 bool wasI = _i;
                 _i = (value & 128) != 0;
-                if (_i && !wasI) _interruptInhibit = 1;
+                if (_i && !wasI)
+                {
+                    _interruptInhibit = 1;
+                    _enabledAt = Cycles;
+                    if (AnyInterruptPending()) _stop = 0;   // one waits: it comes after the next instruction
+                }
             }
         }
 
@@ -235,25 +240,26 @@ namespace RobotTwin.CoreSim.Firmware
         public void RunCycles(long cycles)
         {
             _runTo = (long)Cycles + cycles;
+            bool oneByOne = OneByOne;
             while ((long)Cycles < _runTo)
             {
-                if (Halted) return;
+                if (Halted) break;
                 if (HoldReset)
                 {
                     long rest = _runTo - (long)Cycles;
                     Cycles += (ulong)rest;
+                    _reached = Cycles;
                     _pc = 0;
-                    return;
+                    break;
                 }
 
                 if (_timedInputs.Count > 0 && _timedInputs[0].Cycle <= Cycles) ApplyTimedInputs();   // [edges]
                 int spent;
                 if (_sleeping)
                 {
-                    // asleep until something wakes it: a queued edge wakes it at its own cycle, not up to 64 later
-                    long target = _runTo, until = Math.Min(target, NextTimedInput > Cycles ? (long)Math.Min(NextTimedInput, (ulong)long.MaxValue) : target);
-                    spent = (int)Math.Min(64, until - (long)Cycles);
-                    if (spent < 1) spent = 1;
+                    // asleep until something can wake it: an edge or a peripheral, each at its own cycle
+                    long target = _runTo, until = Math.Min(Math.Min(target, Due()), NextTimedInput > Cycles ? (long)Math.Min(NextTimedInput, (ulong)long.MaxValue) : target);
+                    spent = (int)Math.Max(1, Math.Min(1 << 30, until - (long)Cycles));
                 }
                 else if (_interruptInhibit == 0 && _i && TryEnterInterrupt())
                 {
@@ -264,18 +270,47 @@ namespace RobotTwin.CoreSim.Firmware
                     if (DebugHook != null && DebugHook.ShouldStop(_pc))
                     {
                         Halted = true;   // before the instruction: the time it stopped at is exact
-                        return;
+                        break;
                     }
 
                     if (_interruptInhibit > 0) _interruptInhibit--;
+                    else if (DebugHook == null && !oneByOne)
+                    {
+                        // [avr-vade] no interrupt waits: the program runs on by itself until something falls due in a peripheral, an
+                        // input changes, or an instruction does what the loop has to look at (it sets _stop to 0)
+                        _stop = Math.Min(Math.Min(_runTo, Due()), (long)Math.Min(NextTimedInput, (ulong)long.MaxValue));
+                        ulong at;
+                        do
+                        {
+                            at = Cycles;
+                            Cycles = at + (ulong)Step();
+                        }
+                        while ((long)Cycles < _stop);
+                        if (at > _enabledAt) _interruptInhibit = 0;   // an instruction has run since they were enabled
+                        spent = 0;
+                        goto ran;
+                    }
+
                     spent = Step();
                 }
 
                 Cycles += (ulong)spent;
-                AdvancePeripherals(spent);
+                ran:
+                CatchUp();
                 if (_sleeping && _i && AnyInterruptPending()) _sleeping = false;
             }
+
+            _stop = 0;
+            _enabledAt = 0;
         }
+
+        /// <summary>[avr-vade] Tests: every instruction with its look at the peripherals and the interrupts, as the run between two deadlines is judged by.</summary>
+        [ThreadStatic]
+        internal static bool OneByOne;
+
+        private long _stop;       // the cycle the program runs on to by itself; 0: the loop looks after this instruction
+        private ulong _enabledAt; // the cycle of the instruction that last enabled the interrupts
+        private ulong _reached;   // the cycle the peripherals are at: behind Cycles only while the program runs on by itself
 
         public void Run(double seconds) => RunCycles((long)Math.Round(seconds * ClockHz));
 
@@ -466,8 +501,7 @@ namespace RobotTwin.CoreSim.Firmware
                 {
                     if ((op & 0xFC00) == 0xF000 || (op & 0xFC00) == 0xF400) // BRBS / BRBC
                     {
-                        int s = op & 7;
-                        bool set = (Sreg & (1 << s)) != 0;
+                        bool set = (op & 7) switch { 0 => _c, 1 => _z, 2 => _n, 3 => _v, 4 => _s, 5 => _h, 6 => _t, _ => _i };
                         bool branchIfSet = (op & 0x0400) == 0;
                         if (set == branchIfSet)
                         {
@@ -701,10 +735,10 @@ namespace RobotTwin.CoreSim.Firmware
             switch (op)
             {
                 case 0x9508: _pc = PopPc(); return 4;                         // RET
-                case 0x9518: _pc = PopPc(); _i = true; _interruptInhibit = 1; Trace?.Add(new TraceEvent(Cycles, TraceKind.Return, 0, false)); return 4; // RETI
-                case 0x9588: if ((_d[0x53] & 1) != 0) _sleeping = true; return 1;     // SLEEP
+                case 0x9518: _pc = PopPc(); _i = true; _interruptInhibit = 1; _enabledAt = Cycles; _stop = 0; Trace?.Add(new TraceEvent(Cycles, TraceKind.Return, 0, false)); return 4; // RETI
+                case 0x9588: if ((_d[0x53] & 1) != 0) { _sleeping = true; _stop = 0; } return 1;     // SLEEP
                 case 0x9598: return 1;                                         // BREAK
-                case 0x95A8: _wdtCounter = 0; return 1;                        // WDR
+                case 0x95A8: CatchUp(); _wdtCounter = 0; return 1;             // WDR
                 case 0x95C8: _d[0] = FlashByte(RegWord(30)); return 3;          // LPM r0
                 case 0x95D8: _d[0] = FlashByte(RegWord(30) | (_d[0x5B] << 16)); return 3; // ELPM r0
                 case 0x95E8: case 0x95F8: return 1;                             // SPM: self-programming not modelled

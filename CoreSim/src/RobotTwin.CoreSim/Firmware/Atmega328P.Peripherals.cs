@@ -62,6 +62,8 @@ namespace RobotTwin.CoreSim.Firmware
             _eempeWindow = 0;
             _eepromBusy = 0;
             _wdtCounter = 0;
+            _reached = Cycles;
+            _stop = 0;
             _rxQueue.Clear();
             ResetUartRx();
             _d[UCSR0A] = 0x20;
@@ -224,9 +226,10 @@ namespace RobotTwin.CoreSim.Firmware
                 case PINC: return ReadPinRegister(DDRC, PORTC, 16);
                 case PIND: return ReadPinRegister(DDRD, PORTD, 0);
                 case SREG: return Sreg;
-                case TCNT0: return (byte)_t0Count;
-                case TCNT2: return (byte)_t2Count;
+                case TCNT0: CatchUp(); return (byte)_t0Count;
+                case TCNT2: CatchUp(); return (byte)_t2Count;
                 case TCNT1L:
+                    CatchUp();
                     _t1Temp = _t1Count >> 8;
                     return (byte)_t1Count;
                 case TCNT1H:
@@ -240,6 +243,8 @@ namespace RobotTwin.CoreSim.Firmware
                     _t1Temp = _d[a + 1];
                     return _d[a];
                 case UDR0:
+                    CatchUp();
+                    _stop = 0;
                     return ReadUdr0();
 
                 case SPSR:
@@ -282,6 +287,16 @@ namespace RobotTwin.CoreSim.Firmware
         {
             switch (a)
             {
+                case SREG: Sreg = v; return;
+                case 0x3E: case 0x4A: case 0x4B: case 0x5D: case 0x5E:   // GPIOR0–2 and the stack pointer: memory, nothing hangs on them
+                    _d[a] = v;
+                    return;
+            }
+
+            CatchUp();   // [avr-vade] the peripherals as they are at this instruction, and a look at them after it
+            _stop = 0;
+            switch (a)
+            {
                 case PINB: _d[PORTB] ^= v; DetectPinChanges(); LogPorts(); return;
                 case PINC: _d[PORTC] ^= v; DetectPinChanges(); LogPorts(); return;
                 case PIND: _d[PORTD] ^= v; DetectPinChanges(); LogPorts(); return;
@@ -291,7 +306,6 @@ namespace RobotTwin.CoreSim.Firmware
                     DetectPinChanges();
                     LogPorts();
                     return;
-                case SREG: Sreg = v; return;
                 case TIFR0: case TIFR1: case TIFR2: case PCIFR: case EIFR:
                     _d[a] &= (byte)~v; // write 1 to clear
                     return;
@@ -525,6 +539,80 @@ namespace RobotTwin.CoreSim.Firmware
 
         // ================================================================ time-driven peripherals
 
+        /// <summary>Brings the peripherals to <see cref="Cycles"/>.</summary>
+        private void CatchUp()
+        {
+            int behind = (int)(Cycles - _reached);
+            if (behind == 0) return;
+            _reached = Cycles;
+            AdvancePeripherals(behind);
+        }
+
+        private const long Never = long.MaxValue / 2;
+
+        /// <summary>
+        /// [avr-vade] The cycle at which something next happens in a peripheral that the program or an interrupt could see without asking
+        /// for it, or one before that: until then only counters run, and those are brought up when they are read.
+        /// </summary>
+        private long Due()
+        {
+            long n = Math.Min(TimerDue(_t0Pre, _t0Count, _t0Up, Timer8(TCCR0A, TCCR0B, OCR0A, Div01), _d[OCR0A], _d[OCR0B], _d[TIFR0]),
+                TimerDue(_t2Pre, _t2Count, _t2Up, Timer8(TCCR2A, TCCR2B, OCR2A, Div2), _d[OCR2A], _d[OCR2B], _d[TIFR2]));
+            int div1 = Div01[_d[TCCR1B] & 7];
+            if (div1 != 0)
+            {
+                int wgm = (_d[TCCR1A] & 3) | ((_d[TCCR1B] >> 1) & 0xC);
+                bool phase = wgm == 1 || wgm == 2 || wgm == 3 || (wgm >= 8 && wgm <= 11);
+                n = Math.Min(n, TimerDue(_t1Pre, _t1Count, _t1Up, (div1, Timer1Top(wgm), 0xFFFF, phase), _d[OCR1AL] | (_d[OCR1AH] << 8), _d[OCR1BL] | (_d[OCR1BH] << 8),
+                    wgm == 12 && (_d[TIFR1] & 0x20) == 0 ? 0 : _d[TIFR1]));
+            }
+
+            if (_txShift >= 0 || _txBuffer >= 0) n = Math.Min(n, After(_txCycles));
+            if (_rxQueue.Count > 0 && UartRxEnabled && _rxFifo.Count < 2) n = Math.Min(n, After(_rxCycles));
+            if (_twiAction != TwiAction.None) n = Math.Min(n, After(_twiCycles));
+            if (_spiEdge >= 0) n = Math.Min(n, (long)(_spiStart + (ulong)((_spiEdge + 1) * _spiHalf)) - (long)Cycles);
+            if (_adcCycles >= 0) n = Math.Min(n, (long)_adcCycles + 1);
+            if (_eepromBusy > 0) n = Math.Min(n, After(_eepromBusy));
+            if ((_d[WDTCSR] & 0x48) != 0) n = Math.Min(n, After(WatchdogCycles() - _wdtCounter));
+            return (long)Cycles + Math.Max(1, n);
+        }
+
+        private static long After(double cycles) => (long)Math.Ceiling(cycles);
+
+        private double WatchdogCycles()
+        {
+            byte wdt = _d[WDTCSR];
+            int wdp = (wdt & 7) | ((wdt >> 2) & 8);
+            return 2048.0 * (1 << Math.Min(wdp, 9)) / 128000.0 * ClockHz;
+        }
+
+        private (int Div, int Top, int Most, bool Phase) Timer8(int tccrA, int tccrB, int ocrA, int[] divs)
+        {
+            int wgm = (_d[tccrA] & 3) | ((_d[tccrB] & 8) >> 1);
+            return (divs[_d[tccrB] & 7], wgm == 2 || wgm == 5 || wgm == 7 ? _d[ocrA] : 0xFF, 0xFF, wgm == 1 || wgm == 5);
+        }
+
+        /// <summary>The cycles until a timer's next flag, or fewer: to its nearest match, its top or its bottom. Never when every flag is up already.</summary>
+        private static long TimerDue(long pre, int count, bool up, (int Div, int Top, int Most, bool Phase) t, int a, int b, int flags)
+        {
+            if (t.Div == 0 || (flags & 7) == 7) return Never;
+            int ticks;
+            if (!t.Phase || up)
+            {
+                ticks = !t.Phase ? (count <= t.Top ? t.Top : t.Most) - count + 1 : Math.Max(1, t.Top - count);
+                if (a > count) ticks = Math.Min(ticks, a - count);
+                if (b > count) ticks = Math.Min(ticks, b - count);
+            }
+            else
+            {
+                ticks = Math.Max(1, count);
+                if (a < count) ticks = Math.Min(ticks, count - a);
+                if (b < count) ticks = Math.Min(ticks, count - b);
+            }
+
+            return (long)ticks * t.Div - pre;
+        }
+
         private void AdvancePeripherals(int cycles)
         {
             AdvanceTimer8(cycles, ref _t0Pre, ref _t0Count, ref _t0Up, TCCR0A, TCCR0B, OCR0A, OCR0B, TIFR0, Div01);
@@ -541,20 +629,22 @@ namespace RobotTwin.CoreSim.Firmware
                 if (_adcCycles < 0) FinishAdc();
             }
 
-            if (_eempeWindow > 0) _eempeWindow -= cycles;
+            if (_eempeWindow > 0) _eempeWindow = Math.Max(0, _eempeWindow - cycles);
             if (_eepromBusy > 0)
             {
                 _eepromBusy -= cycles;
-                if (_eepromBusy <= 0) _d[EECR] &= unchecked((byte)~0x02);
+                if (_eepromBusy <= 0)
+                {
+                    _eepromBusy = 0;
+                    _d[EECR] &= unchecked((byte)~0x02);
+                }
             }
 
             byte wdt = _d[WDTCSR];
             if ((wdt & 0x48) != 0)
             {
                 _wdtCounter += cycles;
-                int wdp = (wdt & 7) | ((wdt >> 2) & 8);
-                double timeout = 2048.0 * (1 << Math.Min(wdp, 9)) / 128000.0 * ClockHz;
-                if (_wdtCounter >= timeout)
+                if (_wdtCounter >= WatchdogCycles())
                 {
                     _wdtCounter = 0;
                     if ((wdt & 0x40) != 0) _d[WDTCSR] |= 0x80;
@@ -578,6 +668,7 @@ namespace RobotTwin.CoreSim.Firmware
             int top = wgm == 2 || wgm == 5 || wgm == 7 ? _d[ocrA] : 0xFF;
             bool phase = wgm == 1 || wgm == 5;
             int a = _d[ocrA], b = _d[ocrB];
+            if (!phase && pre >= 4 * div) RunFree(ref pre, div, ref count, top, 0xFF, a, b);
             while (pre >= div)
             {
                 pre -= div;
@@ -613,6 +704,17 @@ namespace RobotTwin.CoreSim.Firmware
             }
         }
 
+        /// <summary>The ticks before the next match or the top, counted at once.</summary>
+        private static void RunFree(ref long pre, int div, ref int count, int top, int most, int a, int b)
+        {
+            int free = (count <= top ? top : most) - count;
+            if (a > count) free = Math.Min(free, a - count - 1);
+            if (b > count) free = Math.Min(free, b - count - 1);
+            free = (int)Math.Min(free, pre / div);
+            count += free;
+            pre -= (long)free * div;
+        }
+
         private int Timer1Top(int wgm)
         {
             switch (wgm)
@@ -637,6 +739,7 @@ namespace RobotTwin.CoreSim.Firmware
             bool phase = wgm == 1 || wgm == 2 || wgm == 3 || wgm == 8 || wgm == 9 || wgm == 10 || wgm == 11;
             bool ctc = wgm == 4 || wgm == 12;
             int a = _d[OCR1AL] | (_d[OCR1AH] << 8), b = _d[OCR1BL] | (_d[OCR1BH] << 8);
+            if (!phase && _t1Pre >= 4 * div) RunFree(ref _t1Pre, div, ref _t1Count, top, 0xFFFF, a, b);
             while (_t1Pre >= div)
             {
                 _t1Pre -= div;

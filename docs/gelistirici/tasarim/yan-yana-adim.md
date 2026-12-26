@@ -413,7 +413,7 @@ yarı yolda bakıyordu.
 - Kendi algılayıcısıyla koşan dünyalarda bir saniyenin bedeli: çizgi izleyen 300 → 210 ms, algılayıcılı gezgin 472 → 433 ms; dört
   pervaneli araç, planör ve uçak ölçü payı içinde aynı.
 
-## Kartın çipi devrenin yanında (26 Aralık 2026) — tasarım
+## Kartın çipi devrenin yanında (26 Aralık 2026) — yazıldı
 
 **Ölçüm (`3338ba900`, 24 mantıksal çekirdek, makine başka işlerle dolu, üç şerit açık).** Bir simülasyon saniyesinin ms'leri:
 
@@ -460,6 +460,36 @@ kimse başlamamışsa sırası gelen kendisi yapar (`StepLane`).
 **Sınırlar.** ESP32, Pico ve STM32'nin hızlı kipi yerel kod koşar, hâli geri alınamaz; onlar sırayla koşmayı sürdürür. Dört ve üstü
 Uno'lu dünyada kartlar zaten birbirinin yanında koşuyor.
 
+**Ölçüldü (26 Aralık 2026, `[cip-onde]`).** Eski ve yeni derleme aynı anda, üç şerit açık, ortanca (en çok) ms/s: servo kol 340 (375) → 286
+(336), z ekseni 391 (430) → 297 (341); çizgi izleyen ve ışıklar aynı kaldı. Uno'lu dünyalar, LED şeridi, I²C ataletölçer, Bluetooth modülü ve
+birbirine bağlı iki kart önden koşarak ve koşmadan bit bit aynı (`ChipAheadTests`). İki kart arasındaki seri hatta dilimlerin ellide biri
+geri alınır; hazır dünyalarda binde birinden azı.
+
 **Kabul.** Geri alınan çip, dilime başlamadan önceki çiple bütün alanlarında aynı (durum özetiyle). Uno'lu hazır dünyalar ve kart
 sınamaları önden koşarak ve koşmadan bit bit aynı; rastgele programlar, giriş kenarları, ADC, I²C, SPI ve seri hatla da. Servo kol ve z
 ekseni ×1,3 ve üstü hızlanır.
+
+## Çip olaydan olaya (26 Aralık 2026) — yazıldı
+
+Servo kolda en uzun yol hâlâ çipti: AVR çekirdeği her komuttan sonra üç zamanlayıcıyı, seri hattı, ADC'yi, bekçiyi ve bütün kesme bayraklarını
+tek tek yokluyordu. Oysa çoğu komut hiçbirine dokunmaz ve hangisinin ne zaman bir bayrak kaldıracağı bellidir.
+
+Çekirdek artık programı bir sonraki olaya kadar kendi başına koşturuyor (`[avr-vade]`): zamanlayıcının en yakın eşleşmesi, tepesi ya da dibi,
+gönderilen baytın sonu, ADC'nin bitişi, sıradaki giriş kenarı. Arada yalnız sayaçlar yürür; program bir sayacı okuyunca o ana getirilir.
+Bir çevre birimi yazmacına yazan, uyuyan ya da kesmeleri açan komut döngüyü durdurur; kesmeleri açan, bekleyen bir kesme yoksa durdurmaz
+(`micros()` her çağrıda bunu yapar).
+
+Sonuç, her komuttan sonra bakan döngünün bit bit aynısı: rastgele 400 programın 16.000 dilimi (bütün zamanlayıcı kipleri, seri hat, ADC, I²C,
+bekçi, uyku, giriş kenarları) ve altı örnek program (`AvrDeadlineTests`). Tek değişen uyku: uyuyan çip artık olayın kendi çevriminde uyanıyor,
+eskiden 64 çevrime kadar geç uyanıyordu.
+
+| Program | Önce (ms/s) | Şimdi (ms/s) |
+|---|---|---|
+| Servo tarama | 172 | 63 |
+| Z ekseni | 150 | 47 |
+| Çizgi izleyen | 204 | 71 |
+| Engelden kaçan | 242 | 67 |
+| I²C ekranlar | 232 | 62 |
+
+İki adım birlikte, dünyanın tamamı: servo kol 320 (337) → 184 (276), z ekseni 402 (435) → 256 (314) ms/s. En uzun yol artık servo kolda
+gövdeler, z ekseninde devre.

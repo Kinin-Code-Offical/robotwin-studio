@@ -139,7 +139,9 @@ namespace RobotTwin.CoreSim.Firmware
             _h = m.H;
             _t = m.T;
             _i = m.I;
-            Cycles = m.Cycles;
+            Cycles = _reached = m.Cycles;
+            _stop = 0;
+            _enabledAt = 0;
             UnknownInstructions = m.UnknownInstructions;
             _runTo = m.RunTo;
             _lastPinB = m.LastPinB;
@@ -201,7 +203,11 @@ namespace RobotTwin.CoreSim.Firmware
         }
 
         /// <summary>Ends a run that is to be taken back, from another thread: a hint, the run may as well go to its end.</summary>
-        internal void CutShort() => System.Threading.Volatile.Write(ref _runTo, long.MinValue);
+        internal void CutShort()
+        {
+            System.Threading.Volatile.Write(ref _runTo, long.MinValue);
+            System.Threading.Volatile.Write(ref _stop, 0);
+        }
 
         /// <summary>
         /// Asked before anything the outside would notice or that comes from it. True: the chip is where the circuit is, or has
@@ -220,6 +226,7 @@ namespace RobotTwin.CoreSim.Firmware
 
             _wrong = true;
             _runTo = long.MinValue;
+            _stop = 0;
             return false;
         }
 
