@@ -529,6 +529,9 @@ namespace RobotTwin.CoreSim.Design
                 case ChipLoad { MaxSupply: > 0 } chip:   // [cip-besleme]
                     yield return new DeviceLoad("VDD", "Çip beslemesi", "V", chip.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((ChipLoad)d).SupplyVoltage) ? ((ChipLoad)d).SupplyVoltage : 0, closeByNature: true);
                     break;
+                case LogicGate { MaxOutputCurrent: > 0 } gate:   // [kapi-akimi]
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", gate.MaxOutputCurrent, LoadJudged.ByMean, d => ((LogicGate)d).OutputCurrent, lasting: true);
+                    break;
                 case SubstrateDiode { MaxSupply: > 0, Watched: false } die:   // [yonga-siniri]
                     yield return new DeviceLoad("VS", "Çip beslemesi", "V", die.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((SubstrateDiode)d).Voltage) ? Math.Max(0, ((SubstrateDiode)d).Voltage) : 0, closeByNature: true);
                     break;
@@ -977,7 +980,7 @@ namespace RobotTwin.CoreSim.Design
                 case LinearRegulator _:
                     return "Giriş gerilimini regülatörün sınırının altında tutun; yüksek giriş/çıkış farkında soğutucu veya anahtarlamalı regülatör kullanın.";
                 case DigitalPin _:
-                    return "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
+                    return DriveIt;
                 case DcMotor _:
                     return "Motorun kilitlenmesini önleyin, akım sınırlı sürücü kullanın ve anma geriliminde çalıştırın.";
                 case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
@@ -1947,6 +1950,8 @@ namespace RobotTwin.CoreSim.Design
         }
 
         private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
+        private const string DriveIt = "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
+
         private const string LowerIt = "Besleme gerilimini düşürün ya da araya bir regülatör koyun.";
 
         private const string FeedIt = "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.";
@@ -1994,6 +1999,8 @@ namespace RobotTwin.CoreSim.Design
                     return FeedIt;
                 case SubstrateDiode _:   // [yonga-siniri]
                     return LowerIt;
+                case LogicGate _:   // [kapi-akimi]
+                    return DriveIt;
                 case LinearRegulator _ when s.Key == "VIN":
                     return "Giriş gerilimini düşürün veya daha yüksek gerilimli regülatör seçin.";
                 case LinearRegulator _ when s.Key == "T":

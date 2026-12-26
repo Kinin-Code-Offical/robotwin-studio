@@ -2222,6 +2222,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private bool _output;
         private bool _pending;
         private double _pendingAt = double.PositiveInfinity;
+        private readonly bool[] _high;       // [schmitt] what each input reads as, how far it stood over its ground, and when it will be at its threshold
+        private readonly double[] _stood;
+        private double _crosses = double.PositiveInfinity;
 
         public LogicGate(string id, LogicFunction function, int output, int supply, int ground, params int[] inputs) : base(id)
         {
@@ -2230,9 +2233,54 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Supply = supply;
             Ground = ground;
             _inputs = inputs ?? Array.Empty<int>();
+            _high = new bool[_inputs.Length];
+            _stood = new double[_inputs.Length];
+            StandNowhere();
         }
 
         public LogicFunction Function { get; }
+
+        /// <summary>[schmitt] Its inputs turn at two thresholds (74HC14); at one, half the supply, without it.</summary>
+        public bool Schmitt { get; set; }
+
+        /// <summary>[kapi-akimi] What its output may give or take for as long as one likes (A): 74HC, 25 mA, its sheet's absolute maximum.</summary>
+        public double MaxOutputCurrent { get; set; } = 25e-3;
+
+        /// <summary>[kapi-akimi] Through its output, either way (A).</summary>
+        public double OutputCurrent { get; private set; }
+
+        /// <summary>
+        /// [schmitt] The SN74HC14's typical thresholds at 2, 4.5 and 6 V: rising 1.2, 2.5 and 3.3 V, falling 0.6, 1.6 and 2.0 V. A straight line
+        /// between them; below and above, the same part of the supply as at the end.
+        /// </summary>
+        internal static double Threshold(double vcc, bool rising)
+        {
+            double low = rising ? 1.2 : 0.6, mid = rising ? 2.5 : 1.6, high = rising ? 3.3 : 2.0;
+            return vcc <= 2 ? low / 2 * Math.Max(0, vcc) : vcc <= 4.5 ? low + (mid - low) * (vcc - 2) / 2.5 : vcc <= 6 ? mid + (high - mid) * (vcc - 4.5) / 1.5 : high / 6 * vcc;
+        }
+
+        private void StandNowhere()
+        {
+            for (int i = 0; i < _stood.Length; i++) _stood[i] = double.NaN;
+            _crosses = double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// [schmitt] When its next input reaches its threshold, going on as it did through this step: a step ends there. Without it an oscillator of
+        /// a resistor and a capacitor turned round at the ends of the solver's steps, and had their length for its period.
+        /// </summary>
+        private void LookAhead(AcceptContext ctx)
+        {
+            _crosses = double.PositiveInfinity;
+            double vcc = ctx.V(Supply, Ground);
+            for (int i = 0; i < _inputs.Length; i++)
+            {
+                double now = ctx.V(_inputs[i], Ground), slope = ctx.Dt > 0 ? (now - _stood[i]) / ctx.Dt : double.NaN;
+                _stood[i] = now;
+                double left = (Threshold(vcc, !_high[i]) - now) / slope;
+                if (left > 0) _crosses = Math.Min(_crosses, ctx.Time + Math.Max(left, PropagationDelay));
+            }
+        }
 
         /// <summary>The input nodes (the circuit view marks their logic levels).</summary>
         public System.Collections.Generic.IReadOnlyList<int> Inputs => _inputs;
@@ -2250,9 +2298,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vcc = ctx.V(Supply, Ground);
             bool acc = Function == LogicFunction.And || Function == LogicFunction.Nand;
             int ones = 0;
-            foreach (int input in _inputs)
+            for (int i = 0; i < _inputs.Length; i++)
             {
-                bool bit = ctx.V(input, Ground) > 0.5 * vcc;
+                bool bit = ctx.V(_inputs[i], Ground) > (Schmitt ? Threshold(vcc, !_high[i]) : 0.5 * vcc);
+                _high[i] = bit;
                 if (bit) ones++;
                 if (Function == LogicFunction.And || Function == LogicFunction.Nand) acc &= bit;
                 else acc |= bit;
@@ -2276,6 +2325,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _output = false;
             _pending = false;
             _pendingAt = double.PositiveInfinity;
+            Array.Clear(_high, 0, _high.Length);
+            StandNowhere();
         }
 
         public override void Stamp(StampContext ctx)
@@ -2297,13 +2348,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (IsFailed)
             {
-                _lost = 0;
+                _lost = OutputCurrent = 0;
                 _pending = false;
                 _pendingAt = double.PositiveInfinity;
+                StandNowhere();
                 return;
             }
 
             double drop = ctx.V(_output ? Supply : Ground, Output), rails = ctx.V(Supply, Ground);
+            OutputCurrent = Math.Abs(drop) / OutputResistance;
             _lost = drop * drop / OutputResistance + rails * rails * 1e-6;
             bool next = Evaluate(ctx);
             if (ctx.IsDc)
@@ -2313,6 +2366,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
+            if (Schmitt) LookAhead(ctx);
             if (_pending && ctx.Time >= _pendingAt - 1e-15)
             {
                 _pending = false;
@@ -2337,10 +2391,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        public override double NextBreakpoint(double time) => _pending && _pendingAt > time ? _pendingAt : double.PositiveInfinity;
+        public override double NextBreakpoint(double time) => Math.Min(_pending && _pendingAt > time ? _pendingAt : double.PositiveInfinity, _crosses > time ? _crosses : double.PositiveInfinity);
 
         protected internal override double HeatNow => _lost;
 
-        public override void Report(ISignalSink sink) => sink.Write(Id, "OUT", _output ? 1.0 : 0.0);
+        public override void Report(ISignalSink sink)
+        {
+            sink.Write(Id, "OUT", _output ? 1.0 : 0.0);
+            sink.Write(Id, "I", OutputCurrent);
+        }
     }
 }

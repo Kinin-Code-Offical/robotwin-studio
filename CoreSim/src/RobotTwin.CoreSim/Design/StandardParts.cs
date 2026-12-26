@@ -621,10 +621,12 @@ namespace RobotTwin.CoreSim.Design
                     var fn = (LogicFunction)Enum.Parse(typeof(LogicFunction), c.Text("function"), true);
                     c.Add(new LogicGate(c.RefDes, fn, c.Pin("Y"), c.Pin("VCC"), c.Pin("GND"), c.Pin("A"), c.Pin("B"))
                     {
+                        Schmitt = c.Text("input") == "schmitt",
                         PropagationDelay = c.Num("delay", 10e-9)
                     });
                 },
                 P("model", "Model", "74HC00"), P("function", "Fonksiyon", "Nand", "", "And", "Nand", "Or", "Nor", "Xor", "Xnor"),
+                P("input", "Giriş", "cmos", "", "cmos", "schmitt"),
                 P("delay", "Gecikme", "10n", "s"), P("pinmap", "Pin eşleme", "A:1,B:2,Y:3,GND:7,VCC:14"))
                 .Pin("A", "1", -4, -1).Pin("B", "2", -4, 1).Pin("Y", "3", 4, 0).Pin("VCC", "14", 0, -3).Pin("GND", "7", 0, 3).Size(3, 2);
 
@@ -634,10 +636,12 @@ namespace RobotTwin.CoreSim.Design
                     var fn = (LogicFunction)Enum.Parse(typeof(LogicFunction), c.Text("function"), true);
                     c.Add(new LogicGate(c.RefDes, fn, c.Pin("Y"), c.Pin("VCC"), c.Pin("GND"), c.Pin("A"))
                     {
+                        Schmitt = c.Text("input") == "schmitt",
                         PropagationDelay = c.Num("delay", 10e-9)
                     });
                 },
                 P("model", "Model", "74HC04"), P("function", "Fonksiyon", "Not", "", "Not", "Buffer"),
+                P("input", "Giriş", "cmos", "", "cmos", "schmitt"),
                 P("delay", "Gecikme", "8n", "s"), P("pinmap", "Pin eşleme", "A:1,Y:2,GND:7,VCC:14"))
                 .Pin("A", "1", -4, 0).Pin("Y", "2", 4, 0).Pin("VCC", "14", 0, -3).Pin("GND", "7", 0, 3).Size(3, 2);
 
@@ -648,7 +652,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "74hc32", "74HC32 OR", "gate2", Logic, "Dörtlü 2 girişli OR (1 kapı)", "model=74HC32;function=Or");
             Preset(lib, "74hc86", "74HC86 XOR", "gate2", Logic, "Dörtlü 2 girişli XOR (1 kapı)", "model=74HC86;function=Xor");
             Preset(lib, "74hc04", "74HC04 NOT", "gate1", Logic, "Altılı evirici (1 kapı)");
-            Preset(lib, "74hc14", "74HC14 NOT (Schmitt)", "gate1", Logic, "Schmitt tetiklemeli evirici (1 kapı)", "model=74HC14;delay=12n");
+            Preset(lib, "74hc14", "74HC14 NOT (Schmitt)", "gate1", Logic, "Schmitt tetiklemeli evirici (1 kapı)", "model=74HC14;input=schmitt;delay=12n");
         }
 
         // ------------------------------------------------------------------ power

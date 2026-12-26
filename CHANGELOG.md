@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fault finding tells a part whose ends are joined.** A resistor, a lamp or an LED with both ends on one net, and an amplifier with both inputs on one, do nothing: `PINS_JOINED` names the pins. Tests: CircuitExampleTests [giris-kisa]
 - **Fault finding tells a missing ground wire.** `GROUND_OPEN` names the part whose supply pin is wired and whose ground pin is not, in place of the voltages that follow from it. Tests: BoardGroundTests [kart-topragi]
 - **A module's chip burns out on too high a supply.** Boards, regulators and motor drivers did; a 74HC00, an op-amp, an ADC or a CAN module went on working at 80 V. Nineteen kinds of part now have the absolute maximum of their data sheets: above it fault finding tells it, 15 % above it for a millisecond the chip burns out (`chip_overvoltage`) and the part is dead until it is repaired. Tests: ChipSupplyTests [yonga-siniri]
+- **A logic gate's output current is judged.** A relay coil or a bare LED on a 74HC output was told nowhere; above the sheet's 25 mA it is now an `OVER_RATING` finding, and the current is among the gate's readings. Tests: LogicGateLimitTests [kapi-akimi]
 
 ### Changed
 
@@ -122,6 +123,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A motor driver on a supply too weak for it no longer stops a run.** What it takes for its switching pulled the supply under nought and let go by turns, its chip woke the moment its supply was back, and a board's regulator did not find its way off from its current limit, nor onto its drop-out's short slope: no step was short enough. A pulse shorter than the switch's own transition now loses no more than it carries, and a chip whose supply gave way stays off 20 µs at the least. Tests: ShiftedCircuitTests [zayif-surucu]
 - **A circuit started again runs as it did the first time.** A motor driver kept the duty, its inputs' levels and the way of the current of the run before, so its outputs began a volt or two off; a pin kept its level and heat; a breaker that had tripped stayed off. Every part of the catalogue is now run twice over and compared. Tests: ShiftedCircuitTests [yeniden-basla]
 - **A fan or a buzzer wired backwards is told of.** A brushless fan drew its rated current backwards and nothing said why it stood still. Its own driver works one way: it now draws nothing, and fault finding tells both parts as `PART_REVERSED`, from the drawing before any run and from the run. Tests: ReversedSupplyTests [ters-fan]
+- **A 74HC14 has its two thresholds.** The Schmitt-trigger inverter turned at half its supply both ways, like a 74HC04: an oscillator of one inverter, a resistor and a capacitor ran at whatever the solver's steps made of it, 0.50 ms for 0.82. Its inputs now turn at the sheet's typical thresholds (2.5 V and 1.6 V on 4.5 V), a step ends where one is reached, and the period is the closed form's to a few thousandths. Tests: LogicGateLimitTests [schmitt]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 
