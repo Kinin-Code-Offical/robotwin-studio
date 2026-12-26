@@ -392,7 +392,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// [route] Lays the wire along a path found through free space (world points from just past plug A to just past
-        /// plug B, see <see cref="CableRouter"/>): its particles spread evenly along it, the slack left to settle.
+        /// plug B, see <see cref="CableRouter"/>): a particle at each of its corners, the rest spread evenly between them, the slack
+        /// left to settle. [tel-kose] Spread evenly over the whole way, a piece of the wire cut each corner short: it ran through the
+        /// edge of the plate the way goes round and was given an opening there (<see cref="OpenPassages"/>), which held it for good.
         /// </summary>
         public void LayAlong(IReadOnlyList<Vec3> path)
         {
@@ -405,14 +407,28 @@ namespace RobotTwin.CoreSim.Mechanics
             var cum = new double[pts.Count];
             for (int k = 1; k < pts.Count; k++) cum[k] = cum[k - 1] + (pts[k] - pts[k - 1]).Length;
             double total = cum[pts.Count - 1];
-            int seg = 0;
-            for (int i = 2; i <= count - 3; i++)
+            int pieces = pts.Count - 1, from = 1;
+            if (pieces <= count - 3 && total > 1e-12)
             {
-                double target = total * (i - 1) / (count - 2);
-                while (seg < pts.Count - 2 && cum[seg + 1] < target) seg++;
-                double l = cum[seg + 1] - cum[seg];
-                double f = l > 1e-12 ? (target - cum[seg]) / l : 0;
-                _x[i] = pts[seg] + (pts[seg + 1] - pts[seg]) * f;
+                for (int k = 1; k <= pieces; k++)
+                {
+                    int to = k == pieces ? count - 2 : Math.Min(count - 2 - (pieces - k), Math.Max(from + 1, 1 + (int)Math.Round((count - 3) * cum[k] / total)));
+                    for (int i = from + 1; i <= to; i++) _x[i] = pts[k - 1] + (pts[k] - pts[k - 1]) * ((i - from) / (double)(to - from));
+                    from = to;
+                }
+            }
+            else
+            {
+                // more corners than particles between the plugs: a short wire follows them as nearly as it can
+                int seg = 0;
+                for (int i = 2; i <= count - 3; i++)
+                {
+                    double target = total * (i - 1) / (count - 2);
+                    while (seg < pts.Count - 2 && cum[seg + 1] < target) seg++;
+                    double l = cum[seg + 1] - cum[seg];
+                    double f = l > 1e-12 ? (target - cum[seg]) / l : 0;
+                    _x[i] = pts[seg] + (pts[seg + 1] - pts[seg]) * f;
+                }
             }
 
             for (int i = 0; i < count; i++) _v[i] = Vec3.Zero;
@@ -421,7 +437,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [route] Solids the wire passes through as laid: a segment that enters a body and leaves it again, or a point
         /// deeper in one than the wire's radius, with how much wire is inside (m). The plug's own part near its pin
-        /// (the plug housing) and propeller discs do not count.
+        /// (the plug housing) and propeller discs do not count, nor does a piece whose two ends lie outside and that dips under a
+        /// rounded side between them by less than the wire's radius: the wire itself bends round that side. [tel-kose]
         /// </summary>
         public List<(SceneBody Body, double Inside)> Crossings(PhysicsScene scene)
         {
@@ -442,15 +459,23 @@ namespace RobotTwin.CoreSim.Mechanics
                     var lq = b.Seen.Orientation.InverseRotate(q - b.Seen.Position);
                     if (PieceAtPassage(b, k, lp, lq)) continue;   // [gecit] at its opening in the part: no crossing
                     var dir = (lq - lp) / len;
-                    if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out _)) continue;
-                    if (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out _)) continue;
+                    if (!b.RaycastSolid(shape, lp, dir, len, out double t1, out var into)) continue;
+                    if (!b.RaycastSolid(shape, lq, -dir, len, out double t2, out var outOf)) continue;
                     double inside = len - t1 - t2;
-                    if (inside <= Radius) continue;
+                    if (inside <= Radius || (t1 > 0 && t2 > 0 && into.Dot(outOf) > 0 && !Deeper(b, lp + dir * t1, lp + dir * (len - t2)))) continue;
                     found[b] = (found.TryGetValue(b, out double sum) ? sum : 0) + inside;
                 }
             }
 
             return found.Select(kv => (kv.Key, kv.Value)).ToList();
+        }
+
+        /// <summary>Whether a line (in the body's frame) runs deeper under the body's surface than the wire's radius.</summary>
+        private bool Deeper(SceneBody body, Vec3 from, Vec3 to)
+        {
+            for (int i = 1; i < 8; i++)
+                if (body.SignedDistanceSolid(body.WireShape!, from + (to - from) * (i / 8.0), 0, out double d, out _) && d < -Radius) return true;
+            return false;
         }
 
         /// <summary>The slack as a parabolic bow towards <paramref name="bow"/> (perpendicular to the pins' line).</summary>
@@ -2328,7 +2353,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (len < 1e-9) continue;
                 foreach (var b in _near)
                 {
-                    if (AtPlug(b, k) || AtPlug(b, k + 1)) continue;
+                    if (AtPlug(b, k) || AtPlug(b, k + 1) || BesidePlug(b, p) || BesidePlug(b, q)) continue;
                     var shape = b.WireShape!;
                     var lp = b.Seen.Orientation.InverseRotate(p - b.Seen.Position);
                     var lq = b.Seen.Orientation.InverseRotate(q - b.Seen.Position);
@@ -2462,6 +2487,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private bool Ignored(SceneBody body, int i) =>
             AtPlug(body, i) || (_passages != null && InPassage(body, body.Seen.Orientation.InverseRotate(_x[i] - body.Seen.Position)));   // [gecit]
+
+        /// <summary>
+        /// [tel-kose] Whether a place is as near a plug in <paramref name="body"/> as a taut wire's bits that pass that part by: a wire laid
+        /// with slack has more of itself there, and none of it needs an opening (it settles out of the part).
+        /// </summary>
+        private bool BesidePlug(SceneBody body, Vec3 at) =>
+            (A.Attached && body == A.Body && (at - A.Seen).Length < PlugClearance) || (B.Attached && body == B.Body && (at - B.Seen).Length < PlugClearance);
 
         /// <summary>Whether bit <paramref name="i"/> is in the housing of a plug on <paramref name="body"/>.</summary>
         private bool AtPlug(SceneBody body, int i)

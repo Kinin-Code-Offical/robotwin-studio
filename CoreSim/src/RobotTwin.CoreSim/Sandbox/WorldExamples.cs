@@ -196,7 +196,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var a2 = HalfArm(-45, "Kol (ön sağ)");
             var a3 = HalfArm(135, "Kol (arka sol)");
-            var plate = w.AddBody("plate", 0.09, 0.09, 0.003, new WorldPose { Z = th }, "KARBON");
+            var plate = w.AddBody("plate", 0.087, 0.087, 0.003, new WorldPose { Z = th }, "KARBON");
             plate.Name = "Üst plaka";
             plate.MassKg = 0.010;
             foreach (var arm in new[] { a1, a2, a3 })
@@ -237,7 +237,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = m.Id, ObjectB = c.Arm.Id });
                 var prop = ReadyParts.Add(w, c.Ccw ? "prop-5045-ccw" : "prop-5045-cw", new WorldPose());
                 ReadyParts.AttachToPort(w, prop, m, "shaft", new Vec3(0, 0, 0.026), Vec3.UnitZ);
-                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.64, Y = c.Y * 0.64, Z = th, Yaw = yaw });   // clear of the top plate's corner
+                var esc = w.AddComponent(lib, "esc-20a", new WorldPose { X = c.X * 0.615, Y = c.Y * 0.615, Z = th, Yaw = yaw });   // clear of the top plate's corner, its leads of the motor's bell
                 esc.Name = "ESC " + c.Name.Substring(0, 2);
                 w.Joints.Add(new WorldJoint { Id = w.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = esc.Id, ObjectB = c.Arm.Id });
                 firstEsc ??= esc;

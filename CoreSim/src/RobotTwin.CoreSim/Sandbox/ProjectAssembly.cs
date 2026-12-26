@@ -208,7 +208,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 MoveBeside(w, library, group, geometry);
             }
 
-            CableLengths(w);
+            CableLengths(w, library, geometry);
             return report;
         }
 
@@ -311,7 +311,7 @@ namespace RobotTwin.CoreSim.Sandbox
             int after = w.Cables.Count(c => IsNetOf(c, pid));
             report.CablesAdded = made;
             report.CablesRemoved = Math.Max(0, before + made - after);
-            CableLengths(w);
+            CableLengths(w, library, geometry);
             return report;
         }
 
@@ -1255,9 +1255,13 @@ namespace RobotTwin.CoreSim.Sandbox
             return made;
         }
 
-        /// <summary>Jumper lengths (5 cm steps, with slack) for the Montaj cables that have none yet.</summary>
-        private static void CableLengths(WorldDocument w)
+        /// <summary>
+        /// Jumper lengths (5 cm steps, with slack) for the Montaj cables that have none yet. [tel-kose] Long enough for the way they
+        /// really take: measured straight from part to part, one from a motor under the plate to the board on it was 6 cm short.
+        /// </summary>
+        private static void CableLengths(WorldDocument w, PartLibrary library, AssemblyGeometry? geometry)
         {
+            var laid = new Dictionary<string, WorldCable>(StringComparer.Ordinal);
             foreach (var cable in w.Cables.Where(c => c.ProjectNet != null && c.Length <= 0))
             {
                 var a = w.Find(cable.A.ObjectId);
@@ -1265,6 +1269,20 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (a == null || b == null) continue;
                 double run = (a.Pose.Position - b.Pose.Position).Length;
                 cable.Length = Math.Round(Math.Max(0.10, 1.3 * run + 0.05) / 0.05) * 0.05;
+                laid[cable.Id] = cable;
+            }
+
+            if (laid.Count == 0) return;
+            try
+            {
+                var plugs = new ApproximateGeometry(w, library) { Pins = true };
+                var still = WorldPhysics.Build(w, o => geometry?.Body?.Invoke(o) ?? plugs.GeometryOf(o), null, new WorldPhysics.LiquidQuality { Particles = 0 });
+                still.AttachCables(w, c => laid.ContainsKey(c.Id) ? plugs.PinsOf(c) : null, 0);
+                foreach (var (id, way, _) in still.ShortCables) laid[id].Length = Math.Ceiling((1.05 * way + 0.01) / 0.05) * 0.05;
+            }
+            catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is KeyNotFoundException || ex is InvalidOperationException)
+            {
+                // (a part that has no body yet: its cables keep the length from part to part)
             }
         }
     }

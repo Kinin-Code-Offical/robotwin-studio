@@ -34,7 +34,7 @@ Vehicle examples (**Vehicle: Obstacle Avoider (Arduino)**, **Vehicle: Line Follo
 | --- | --- |
 | Parts placed on the PCB (with PCB) | On the board; the board is one object with its circuit and code inside |
 | Other parts (motors, servos, batteries, sensors, Arduino/ESP32 modules …) | Each its own real 3D part |
-| Nets | Cables; jumpers in real lengths, in 5 cm steps. The board's pins appear as `RefDes.Pin` (e.g. `J2.1`) |
+| Nets | Cables; jumpers in 5 cm steps, long enough for the way round the parts. The board's pins appear as `RefDes.Pin` (e.g. `J2.1`) |
 | The vehicle's mechanics (a rover of two or four motors) | A chassis plate, wheels on the motor shafts; with two motors a ball caster, with four a second axle. The board, battery and modules stand on the deck without touching; the sensors are where the mechanics put them, a LiDAR on a post over the middle of the deck, a camera on one at its front; the robot stands at its arena's start |
 
 ![Assembly: the line follower on its oval track](../../images/en/montaj-line.png)

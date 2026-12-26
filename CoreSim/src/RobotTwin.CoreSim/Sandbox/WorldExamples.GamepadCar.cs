@@ -99,10 +99,10 @@ namespace RobotTwin.CoreSim.Sandbox
             post.Name = "Teker ayağı";
 
             // 2×18650 pack with its own BMS and USB-C charging port: plug a USB-C cable in to charge it.
-            var bat = w.AddComponent(lib, "bat-2s-usbc", new WorldPose { X = -0.055, Z = deck });
+            var bat = w.AddComponent(lib, "bat-2s-usbc", new WorldPose { X = -0.064, Z = deck });
             bat.Name = "2S Li-ion paket (USB-C)";
             var design = w.AddDesign(GamepadCarBoard(lib));
-            // 12 mm ahead of the pack's leads: their plug lies on the deck in front of the board, not among its parts.
+            // ahead of the pack's leads: their plug lies on the deck in front of the board, not among its parts
             var board = w.AddBoard(design, new WorldPose { X = 0.057, Z = deck + 0.004 });
             board.Name = "Araba kartı";
 

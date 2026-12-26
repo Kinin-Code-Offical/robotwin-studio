@@ -1183,9 +1183,32 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private IReadOnlyList<Vec3>? Laid(WorldCable cable)
         {
+            if (!Lying().Ways.TryGetValue(cable.Id, out var lies) || PlugFrame(cable.A) is not { } from || PlugFrame(cable.B) is not { } to) return null;
+            var points = new Vec3[lies.Along.Length];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = (from.Position + from.Orientation.Rotate(lies.InA[i])) * (1 - lies.Along[i]) + (to.Position + to.Orientation.Rotate(lies.InB[i])) * lies.Along[i];
+            return points;
+        }
+
+        /// <summary>
+        /// [tel-kose] The cables that cannot lie where they are: through a part, with no way between their plugs, or shorter than
+        /// their way. Those the run has ropes for as they lie now, the rest as the world was set up (a run without ropes said of
+        /// every world that its cables were in order).
+        /// </summary>
+        internal (IReadOnlyList<ConsistencyIssue> Crossings, IReadOnlyList<(string CableId, double Span, double Length)> Short) CableFaults()
+        {
+            var ph = Physics!;
+            if (World.Cables.All(c => c.ElectricalOnly || ph.RopeOf(c.Id) != null)) return (ph.CableCrossings(), ph.ShortCables);
+            var lying = Lying();
+            return (ph.CableCrossings().Concat(lying.Crossings.Where(c => ph.RopeOf(c.A) == null)).ToList(), ph.ShortCables.Concat(lying.Short.Where(c => ph.RopeOf(c.CableId) == null)).ToList());
+        }
+
+        /// <summary>The world's cables as they lie before it runs, laid once.</summary>
+        private LyingCables Lying()
+        {
             if (_laid == null)
             {
-                _laid = new Dictionary<string, (Vec3[], Vec3[], double[])>(StringComparer.Ordinal);
+                _laid = new LyingCables();
                 try
                 {
                     var still = WorldPhysics.Build(World, Geometry.GeometryOf, null, new WorldPhysics.LiquidQuality { Particles = 0 });
@@ -1197,8 +1220,11 @@ namespace RobotTwin.CoreSim.Automation
                         double run = 0;
                         var along = new double[way.Count];
                         for (int i = 1; i < along.Length; i++) along[i] = run += (way[i] - way[i - 1]).Length;
-                        _laid[c.Id] = (way.Select(p => a.Orientation.InverseRotate(p - a.Position)).ToArray(), way.Select(p => b.Orientation.InverseRotate(p - b.Position)).ToArray(), along.Select(l => run > 0 ? l / run : 0).ToArray());
+                        _laid.Ways[c.Id] = (way.Select(p => a.Orientation.InverseRotate(p - a.Position)).ToArray(), way.Select(p => b.Orientation.InverseRotate(p - b.Position)).ToArray(), along.Select(l => run > 0 ? l / run : 0).ToArray());
                     }
+
+                    _laid.Crossings = still.CableCrossings();
+                    _laid.Short = still.ShortCables;
                 }
                 catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException)
                 {
@@ -1206,14 +1232,18 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (!_laid.TryGetValue(cable.Id, out var lies) || PlugFrame(cable.A) is not { } from || PlugFrame(cable.B) is not { } to) return null;
-            var points = new Vec3[lies.Along.Length];
-            for (int i = 0; i < points.Length; i++)
-                points[i] = (from.Position + from.Orientation.Rotate(lies.InA[i])) * (1 - lies.Along[i]) + (to.Position + to.Orientation.Rotate(lies.InB[i])) * lies.Along[i];
-            return points;
+            return _laid;
         }
 
-        private Dictionary<string, (Vec3[] InA, Vec3[] InB, double[] Along)>? _laid;
+        /// <summary>How the cables lie in the world as it was set up: each one's points in the frames of the parts at its two ends, and what is wrong with it.</summary>
+        private sealed class LyingCables
+        {
+            public readonly Dictionary<string, (Vec3[] InA, Vec3[] InB, double[] Along)> Ways = new Dictionary<string, (Vec3[], Vec3[], double[])>(StringComparer.Ordinal);
+            public IReadOnlyList<ConsistencyIssue> Crossings = Array.Empty<ConsistencyIssue>();
+            public IReadOnlyList<(string CableId, double Span, double Length)> Short = Array.Empty<(string, double, double)>();
+        }
+
+        private LyingCables? _laid;
 
         /// <summary>Where a cable's end is plugged in, in the world.</summary>
         private Vec3? PinOf(CableEnd end) =>

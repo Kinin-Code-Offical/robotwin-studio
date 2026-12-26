@@ -206,12 +206,12 @@ namespace RobotTwin.CoreSim.Automation
                             holes.Add(row);
                         }
 
-                var cables = ph.CableCrossings();
+                var (cables, shorts) = w.CableFaults();
                 var ropes = new JsonArray(cables.Select(c => (JsonNode)new JsonObject
                 {
                     ["cable"] = c.A, ["object"] = c.B.Length > 0 ? c.B : null, ["kind"] = c.Kind == "yol yok" ? "no_way" : "through", ["message"] = c.English ?? c.Message,
                 }).ToArray());
-                foreach (var (id, way, length) in ph.ShortCables)
+                foreach (var (id, way, length) in shorts)
                     ropes.Add(new JsonObject { ["cable"] = id, ["object"] = null, ["kind"] = "short", ["message"] = w.ShortCable(id, way, length).English });
                 return new JsonObject
                 {

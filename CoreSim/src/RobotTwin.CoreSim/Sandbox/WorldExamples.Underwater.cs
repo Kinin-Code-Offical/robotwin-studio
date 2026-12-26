@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var g = new ApproximateGeometry(w, lib).GeometryOf(motor);
             var prop = ReadyParts.Add(w, "prop-55-ccw", new WorldPose());
             ReadyParts.AttachToPort(w, prop, motor, "shaft", g.PortPivot, g.PortAxis);
-            var cell = w.AddComponent(lib, "bat-1s-lipo-300", new WorldPose { X = x - 0.0455, Y = y, Z = z + hh });
+            var cell = w.AddComponent(lib, "bat-1s-lipo-300", new WorldPose { X = x - 0.0455, Y = y, Z = z + hh, Yaw = 180 });   // its leads aft, clear of the float
             cell.Name = "Pil";
             Fix(cell);
             w.Connect(new CableEnd { ObjectId = cell.Id, Pin = "+" }, new CableEnd { ObjectId = motor.Id, Pin = "A" }, 26);

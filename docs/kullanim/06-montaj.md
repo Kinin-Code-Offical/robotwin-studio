@@ -34,7 +34,7 @@ Araç örneklerinde (**Araç: Engelden Kaçan**, **Araç: Çizgi İzleyen**) pen
 | --- | --- |
 | PCB'ye yerleştirilmiş parçalar (PCB'li biçimde) | Kartın üstünde; kart tek bir nesnedir, devresi ve kodu içindedir |
 | Diğer parçalar (motor, servo, pil, sensör, Arduino/ESP32 modülü…) | Her biri kendi gerçek 3B parçası |
-| Hatlar (net) | Kablolar; atlama kabloları 5 cm adımlarla gerçek uzunlukta. Kartın pinleri `RefDes.Pin` biçiminde görünür (ör. `J2.1`) |
+| Hatlar (net) | Kablolar; atlama kabloları 5 cm adımlarla, parçaların çevresinden dolaşan yola yetecek uzunlukta. Kartın pinleri `RefDes.Pin` biçiminde görünür (ör. `J2.1`) |
 | Aracın mekaniği (iki ya da dört motorlu gezgin) | Şase plakası, motor millerine takılı tekerlekler; iki motorluda sarhoş teker, dört motorluda ikinci dingil. Kart, pil ve modüller şasenin üstüne birbirine değmeden yerleşir; sensörler mekaniğin söylediği yerde durur, LiDAR güvertenin ortasında, kamera önünde bir ayağın üstünde; robot arenasının başlangıç noktasındadır |
 
 ![Montaj: çizgi izleyen robot oval pistinde](../images/montaj-line.png)

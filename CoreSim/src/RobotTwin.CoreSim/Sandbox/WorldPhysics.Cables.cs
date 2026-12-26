@@ -223,11 +223,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 rope.Unplugged += (end, force) => OnUnplugged(link, end, force);
                 rope.Broke += (end, force) => OnBroke(link, end, force);
                 if (seed?.Invoke(cable.Id) is { Count: >= 2 } previous) rope.Lay(previous);
-                else if (cable.Tied && route != null && route.Count > 2) rope.LayAlong(route.GetRange(1, route.Count - 2));   // tied along its way
+                else if (cable.Tied && route != null && route.Count > 2) rope.LayAlong(WayOf(rope, route));   // tied along its way
                 else rope.LayClear(Scene);   // its slack bowed the way with the fewest parts in it
                 // A shape through a solid (a bow through a fuselage wall, an earlier shape a part was moved onto) is not
                 // where a wire can be: it is laid along the route instead.
-                if (route != null && (rope.Crossings(Scene).Count > 0 || rope.KeepOutDepth() > 0)) rope.LayAlong(route.GetRange(1, route.Count - 2));
+                if (route != null && (rope.Crossings(Scene).Count > 0 || rope.KeepOutDepth() > 0)) rope.LayAlong(WayOf(rope, route));
                 laying += Lap();
                 rope.OpenPassages(Scene);   // [gecit] where it could only be laid across a part, it passes that part
                 // Settled in full even from the editor's settled shape: a short warm-up let a wire kick its parts at the
@@ -254,7 +254,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// [route] A wire leaves its pin straight out along the part's up axis, unless another part is right there (a
         /// motor's terminals pressed up against the plate it hangs under): then the first clear direction of the part's
-        /// frame, sideways before downwards, as a wire really bends off the terminal.
+        /// frame, sideways before downwards, as a wire really bends off the terminal. [tel-kose] Clear of its own part too: a motor's
+        /// lead whose way up a plate shuts went sideways into the motor. A pin deep in its part has no such way and leaves as before.
         /// </summary>
         private void FreeExit(RopeEnd end, Item it, HashSet<SceneBody> ignore, double radius)
         {
@@ -266,12 +267,13 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 up, frame.Rotate(Vec3.UnitX), frame.Rotate(-Vec3.UnitX), frame.Rotate(Vec3.UnitY), frame.Rotate(-Vec3.UnitY), -up
             };
-            for (int k = 0; k < candidates.Length; k++)
-            {
-                if (ExitBlocked(pin, candidates[k], it.Body, ignore, radius)) continue;
-                if (k > 0) end.Exit = q.InverseRotate(candidates[k]);
-                return;
-            }
+            foreach (bool own in new[] { true, false })
+                for (int k = 0; k < candidates.Length; k++)
+                {
+                    if (ExitBlocked(pin, candidates[k], it.Body, ignore, radius) || (own && Meets(it.Body, pin + candidates[k] * RouteLead, radius))) continue;
+                    if (k > 0) end.Exit = q.InverseRotate(candidates[k]);
+                    return;
+                }
         }
 
         /// <summary>Where no wire may go: inside a propeller's swept disc or within its margin (radius and clearance in m).</summary>
@@ -324,6 +326,16 @@ namespace RobotTwin.CoreSim.Sandbox
             return total;
         }
 
+        /// <summary>Whether a wire at a place (world) meets a body.</summary>
+        private static bool Meets(SceneBody body, Vec3 at, double radius) => body.WireShape is { HasSolid: true } shape
+            && body.SignedDistanceSolid(shape, body.Orientation.InverseRotate(at - body.Position), radius, out double d, out _) && d < radius;
+
+        /// <summary>
+        /// [tel-kose] The way found for a wire as its bits are laid along it: from its first plugged piece to its last. Where the way
+        /// begins and ends past those pieces, its ends are corners too.
+        /// </summary>
+        private static List<Vec3> WayOf(CableRope rope, List<Vec3> route) => rope.SegmentLength < RouteLead ? route : route.GetRange(1, route.Count - 2);
+
         private bool ExitBlocked(Vec3 pin, Vec3 dir, SceneBody own, HashSet<SceneBody> ignore, double radius)
         {
             var tip = pin + dir * RouteLead;
@@ -350,12 +362,17 @@ namespace RobotTwin.CoreSim.Sandbox
             var pinB = b.World;
             var from = pinA + a.ExitWorld.Normalized() * RouteLead;
             var to = pinB + b.ExitWorld.Normalized() * RouteLead;
-            const double housing = 0.025;   // the plug and its housing sit in the part around the pin
-            bool Passable(SceneBody body, Vec3 x) =>
+            // The plug and its housing sit in the part around the pin: there the wire may run through it. [tel-kose] Only where it
+            // comes out of the part inside it, and no further than the wire itself passes it by (one that stands clear of its part
+            // went back through a corner of it); a pin deeper in its part than that is reached as before.
+            const double housing = 0.025;
+            double radius = CableRope.RadiusOf(awg);
+            bool inA = Meets(bodyA, from, radius), inB = Meets(bodyB, to, radius);
+            List<Vec3>? Way(Vec3 a0, Vec3 b0, double room) => CableRouter.Route(Scene, from, to, radius, (body, x) =>
                 ignore.Contains(body)
-                || (ReferenceEquals(body, bodyA) && (x - pinA).Length < housing)
-                || (ReferenceEquals(body, bodyB) && (x - pinB).Length < housing);
-            return CableRouter.Route(Scene, from, to, CableRope.RadiusOf(awg), Passable, keepOut: _keepOut);
+                || (inA && ReferenceEquals(body, bodyA) && (x - a0).Length < room)
+                || (inB && ReferenceEquals(body, bodyB) && (x - b0).Length < room), keepOut: _keepOut);
+            return Way(from, to, housing - RouteLead) ?? (inA || inB ? Way(pinA, pinB, housing) : null);
         }
 
         /// <summary>Cables whose set length is shorter than their way between the pins (id, that way, length; m).</summary>
