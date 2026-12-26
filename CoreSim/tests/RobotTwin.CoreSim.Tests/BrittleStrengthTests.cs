@@ -259,6 +259,8 @@ namespace RobotTwin.CoreSim.Tests
             Call("world.edit", "{\"ops\":[{\"op\":\"material\",\"name\":\"cam2\",\"base\":\"glass\",\"ultimate_pa\":1e8,\"crushes_pa\":8e8}]}");
             var told = Call("materials.list", "{\"own\":true}")!.AsArray().Single()!;
             Assert.Equal(8e8, (double)told["crushes_pa"]!);
+            Call("world.edit", "{\"ops\":[{\"op\":\"material\",\"name\":\"cam2\",\"weibull\":7}]}");   // it was refused: the operation did not know the name
+            Assert.Equal(7, (double)Call("materials.list", "{\"query\":\"cam2\"}")!.AsArray().Single()!["weibull"]!);
             Assert.Equal(1e8, (double)told["ultimate_pa"]!);
             var again = WorldDocument.FromJson(((Automation.WorldRunner)s.Runner!).World.ToJson());
             Assert.Equal(8e8, again.Materials!.Single().Crushes);

@@ -887,7 +887,7 @@ namespace RobotTwin.CoreSim.Automation
             ["friction_pair"] = new[] { "op", "a", "b", "static", "kinetic", "stribeck_speed", "stribeck_exponent", "viscous", "remove" },
             ["material"] = new[]   // [malzeme-api]
             {
-                "op", "name", "base", "rename", "remove", "density", "E_pa", "poisson", "yield_pa", "ultimate_pa", "crushes_pa", "elongation", "fatigue_pa", "endurance_limit",
+                "op", "name", "base", "rename", "remove", "density", "E_pa", "poisson", "yield_pa", "ultimate_pa", "crushes_pa", "weibull", "elongation", "fatigue_pa", "endurance_limit",
                 "conductivity_w_mk", "specific_heat", "expansion_per_k", "emissivity", "stress_strain", "sn", "temperature",
             },
             // [davranis-api]

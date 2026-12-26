@@ -29,7 +29,7 @@ namespace RobotTwin.CoreSim.Automation
                 "stribeck_exponent stribeck_speed supply surface_length_mm swing target_altitude temperature_c thickness_m thickness_mm thread_friction threshold " +
                 "target_ohm threshold_m threshold_rad throttle tightening time timeout_ms timeout_s to tolerance torque_nm track track_scale turn_deg uncertainty_runs unit " +
                 "upper_mm value velocity_m_s viscosity viscous volume w wait_s wheel_radius width_mm x x_mm y y_mm yaw yaw_deg z zoom " +
-                "E_pa conductivity_w_mk crushes_pa elongation emissivity expansion_per_k fatigue_pa poisson ultimate_pa yield_pa",
+                "E_pa conductivity_w_mk crushes_pa elongation emissivity expansion_per_k fatigue_pa poisson ultimate_pa weibull yield_pa",
             ["integer"] =
                 "after_ply colour_seed command count cycle depth elements fmi_version height index layers max max_frames max_iterations max_notes max_peaks max_points " +
                 "max_steps modes most nelx nely nelz network nu nv per_decade per_source points repeat runs samples seed segments steps substeps tones width",
