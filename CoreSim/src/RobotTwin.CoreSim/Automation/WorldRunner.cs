@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Automation
             public bool Turning;
 
             /// <summary>[actuator-state] Voltage mode: the winding's current at the rotor's speed, (V − k·ω·G) / R (A).</summary>
-            public double Current => Motor == null || Joint == null ? 0
+            public double Current => Motor == null || Joint == null || Motor.Failure == FailureMode.Open ? 0
                 : (Value - Motor.MotorConstant * (Turning ? Joint.DriveRun : Joint.Speed) * Motor.GearRatio) / Math.Max(1e-9, Motor.Resistance);
         }
 
@@ -1886,7 +1886,8 @@ namespace RobotTwin.CoreSim.Automation
                     // circuit's is; its line's slope and its viscous friction over the step are as more of its inertia (implicit:
                     // stable for any step however light the rotor), and its dry friction and its gears' loss are the shaft's.
                     var m = cmd.Motor!;
-                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.MotorConstant * g;
+                    m.Bench = cmd.Value;   // [surulen-motor]
+                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.Failure == FailureMode.Open ? 0 : m.MotorConstant * g;
                     if (!cmd.Turning) joint.DriveRun = joint.SpinGiven = joint.Speed;
                     cmd.Turning = true;
                     double rotor = Math.Max(1e-12, m.Inertia * g * g), slope = k * k / Math.Max(1e-6, m.Resistance);

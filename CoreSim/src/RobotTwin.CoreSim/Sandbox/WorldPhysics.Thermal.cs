@@ -1326,7 +1326,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         {
                             double v = _circuit.Compiled.PinVoltage(sim, r, "V+") - _circuit.Compiled.PinVoltage(sim, r, "GND");
                             var horn = n.Item.RotorJoint;
-                            double shaft = horn == null ? 0 : Math.Max(0, horn.DriveTorque * horn.Speed);
+                            double shaft = horn == null || horn.DrivenOutside ? 0 : Math.Max(0, horn.DriveTorque * horn.Speed);
                             p += Math.Max(0, Math.Max(0, v) * Math.Abs(s.SupplyCurrent) - shaft);
                         }
 

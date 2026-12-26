@@ -150,12 +150,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 _sources.Clear();
                 foreach (var kv in parts)
                     foreach (var d in kv.Value)
-                        if (d is Battery || d is VoltageSource && !(d is Ammeter) || d is CurrentSource || d is BenchSupply) _sources.Add(d);
+                        if (d is Battery || d is VoltageSource && !(d is Ammeter) || d is CurrentSource || d is BenchSupply || d is DcMotor) _sources.Add(d);
             }
 
             foreach (var d in _sources)
             {
-                if (d is Battery b)
+                if (d is DcMotor m)
+                {
+                    if (m.Bench != null) Energy.Book(EnergyAccount.Room, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(m) : m.Voltage * m.Current * dt, "besleme");   // [surulen-motor]
+                }
+                else if (d is Battery b)
                 {
                     Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.OpenCircuitVoltage * b.Current * dt, "hücre");
                     // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
@@ -270,7 +274,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 double w = j.TakeDriveWork();
                 if (w == 0) continue;
-                var (from, site) = _driveSources!.TryGetValue(j, out var s) ? s : (EnergyAccount.Room, "eklem sürücüsü");
+                var (from, site) = !j.DrivenOutside && _driveSources!.TryGetValue(j, out var s) ? s : (EnergyAccount.Room, "eklem sürücüsü");
                 Energy.Book(from, EnergyAccount.Mechanical, w, site);
             }
 

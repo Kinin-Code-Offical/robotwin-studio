@@ -721,7 +721,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         internal override double Stored => 0.5 * TotalInertia * AngularVelocity * AngularVelocity + 0.5 * AirInductance * Current * Current
             + 0.5 * IronInductance * _ironPrev * _ironPrev;
 
-        internal override double TakenNow => Voltage * Current;   // [devre-enerjisi]
+        internal override double TakenNow => Voltage * Current;   // [devre-enerjisi] (on a supply of its own, of that one)
 
         /// <summary>Friction loss right now (W): brushes and bearings, and a gear train's running friction (Coulomb and viscous).</summary>
         public double FrictionLoss { get; private set; }
@@ -882,6 +882,34 @@ namespace RobotTwin.CoreSim.Analog.Devices
             return gain;
         }
 
+        /// <summary>
+        /// [surulen-motor] Its leads are off the circuit: on a supply of its own of this voltage (V), or, NaN, on none, its shaft turned
+        /// from outside. Null: it is in the circuit. Driven so from the API it had gone on taking from the circuit beside it, burnt
+        /// its winding there against a shaft that turned the other way, and emptied the battery.
+        /// </summary>
+        public double? Bench
+        {
+            get => _bench;
+            set
+            {
+                if (_bench.HasValue != value.HasValue) PendingDiscontinuity = true;
+                _bench = value;
+                if (value == null) _benchAmperes = 0;
+            }
+        }
+
+        private double? _bench;
+        private double _benchAmperes;
+
+        /// <summary>[surulen-motor] The mechanism turned its shaft at this speed (rad/s at the output): what its own supply gives it at that.</summary>
+        public void OnBench(double speed)
+        {
+            LoadTorque = 0;
+            _wPrev = Jammed ? 0 : speed * GearRatio;
+            _wDotPrev = 0;
+            _benchAmperes = _bench is double volts && !double.IsNaN(volts) && Failure != FailureMode.Open ? (volts - MotorConstant * _wPrev) / Math.Max(1e-9, Resistance) : 0;
+        }
+
         private double _shaftImpulse, _shaftSeconds;   // [rotor-satir] what the shaft took over the bodies' steps since the circuit's last
         private bool _shaftOpen;                        // those steps are still being gathered: no circuit step has begun since
 
@@ -950,7 +978,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            _iPrev = _vPrev = _wPrev = _wDotPrev = _ironPrev = _ironVoltsPrev = _eddyPrev = 0.0;
+            _iPrev = _vPrev = _wPrev = _wDotPrev = _ironPrev = _ironVoltsPrev = _eddyPrev = _benchAmperes = 0.0;
+            _bench = null;
             _teeth = 0;
             OutputAngle = 0.0;
             Thermal.Reset(25.0);
@@ -1058,7 +1087,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Stamp(StampContext ctx)
         {
             int ki = BranchBase, kw = BranchBase + 1, kf = BranchBase + 2;
-            bool open = Failure == FailureMode.Open;
+            bool open = Failure == FailureMode.Open || _bench != null;
 
             // [sargi-kayip] the iron's field changes by what the eddy currents, in parallel with it, leave to it: Re (i - f) = Lf df/dt
             ctx.AddMatrix(kf, kf, _ironOhms > 0 ? -(_ironOhms + _ironReq) : -1.0);
@@ -1069,6 +1098,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (open)
             {
                 ctx.AddMatrix(ki, ki, 1.0);
+                _share = 1;
             }
             else
             {
@@ -1087,6 +1117,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 // Shaft mechanically locked: w = 0, the winding sees stall current.
                 ctx.AddMatrix(kw, kw, 1.0);
+                return;
+            }
+
+            if (_bench != null)
+            {
+                ctx.AddMatrix(kw, kw, 1.0);   // the bodies turn it
+                ctx.AddRhs(kw, _wPrev);
                 return;
             }
 
@@ -1122,11 +1159,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _wDotPrev = ctx.IsDc || _stands ? 0.0 : wDot;   // [motor-durma] at rest: the stop's own deceleration is over
             Current = i;
             Voltage = v;
+            if (_bench is double bench)
+            {
+                _vPrev = _wDotPrev = 0.0;
+                i = Current = _benchAmperes;
+                Voltage = double.IsNaN(bench) ? K * w : bench;   // open, its leads show what it makes as it is turned
+            }
 
             if (ctx.IsDc) return;
             // Only the motor's own friction is heat here; the load torque is shaft power delivered to the load.
             FrictionLoss = Math.Abs(_dry * turned) + ViscousFriction * w * w;
             GearLoss = _loadUsed * w / GearRatio * (_shareUsed - 1);
+            if (_bench is double.NaN) FrictionLoss = GearLoss = 0;   // what turns it from outside
             _teeth = Slide(_teeth, w * ctx.Dt);
             AdvanceThermal(CopperLoss, FrictionLoss + GearLoss + IronLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)

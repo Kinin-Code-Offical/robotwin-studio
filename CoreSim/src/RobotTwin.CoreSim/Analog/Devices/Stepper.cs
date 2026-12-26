@@ -111,6 +111,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private bool _driven;
 
+        /// <summary>[surulen-motor] Its leads are off the circuit: its shaft is turned from outside, by none of its windings' currents.</summary>
+        public bool Unplugged
+        {
+            get => _unplugged;
+            set
+            {
+                if (_unplugged != value) PendingDiscontinuity = true;
+                _unplugged = value;
+            }
+        }
+
+        private bool _unplugged;
+
         /// <summary>The physics rotor's angle (rad) and speed (rad/s) for the next stretch of circuit time.</summary>
         public void Drive(double angle, double speed)
         {
@@ -151,6 +164,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _ia = _ib = _w = _wDot = _va = _vb = 0;
+            _unplugged = false;
             Angle = 0;
             Torque = 0;
             FrictionLoss = 0;
@@ -211,7 +225,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double s = Math.Sin(e), c = Math.Cos(e);
             ctx.AddBranchCurrent(A1, A2, ka);
             ctx.AddBranchCurrent(B1, B2, kb);
-            if (Failure == FailureMode.Open)
+            if (Failure == FailureMode.Open || _unplugged)
             {
                 ctx.AddMatrix(ka, ka, 1.0);
                 ctx.AddMatrix(kb, kb, 1.0);

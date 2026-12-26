@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         // what its terminals did not get: its resistance's and its polarisation's, as the step was solved with
                         return (b.OpenCircuitVoltage * b.Current, Math.Max(0, (b.OpenCircuitVoltage - b.Voltage) * b.Current), 0, 0, 0, taken);
                     case DcMotor m:
-                        return (0, 0, m.CopperLoss, m.FrictionLoss + m.IronLoss, m.GearLoss, taken);   // [sargi-kayip] friction and iron are the housing's heat
+                        return (m.Bench != null ? taken : 0, 0, m.CopperLoss, m.FrictionLoss + m.IronLoss, m.GearLoss, taken);   // [sargi-kayip] friction and iron are the housing's heat
                     case VoltageSource v:
                         return (v.Voltage * v.Current, 0, 0, 0, 0, taken);
                     case CurrentSource i:

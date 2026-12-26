@@ -231,13 +231,30 @@ namespace RobotTwin.CoreSim.Mechanics
             return w;
         }
 
-        private double _heatTaken, _workTaken;
+        private double _heatTaken, _workTaken, _heatOutside, _workOutside, _heatStood, _workStood;
+        private bool _outside;
 
-        /// <summary>[devre-enerjisi] The work its drive and its motor torque have done on the bodies since it was put in (J).</summary>
-        internal double DriveWork => _workTaken + WorkSince;
+        private double AllWork => _workTaken + WorkSince;
+        private double AllHeat => _heatTaken + FrictionSince - (SpringStiffness > 0 ? 0 : SpringSince);
 
-        /// <summary>[devre-enerjisi] The heat its friction and, without a spring beside it, its damping have made since it was put in (J).</summary>
-        internal double FrictionHeat => _heatTaken + FrictionSince - (SpringStiffness > 0 ? 0 : SpringSince);
+        /// <summary>[surulen-motor] What drives it now is none of the circuit's: its work comes from outside.</summary>
+        internal bool DrivenOutside
+        {
+            get => _outside;
+            set
+            {
+                if (value == _outside) return;
+                if (value) (_workStood, _heatStood) = (DriveWork, FrictionHeat);
+                else (_workOutside, _heatOutside) = (AllWork - _workStood, AllHeat - _heatStood);
+                _outside = value;
+            }
+        }
+
+        /// <summary>[devre-enerjisi] The work its part's drive and motor torque have done on the bodies since it was put in (J), but for what came from outside.</summary>
+        internal double DriveWork => _outside ? _workStood : AllWork - _workOutside;
+
+        /// <summary>[devre-enerjisi] The heat its friction and, without a spring beside it, its damping have made since it was put in (J), but for while it was driven from outside.</summary>
+        internal double FrictionHeat => _outside ? _heatStood : AllHeat - _heatOutside;
 
         /// <summary>[cf-enerji-defteri] The heat its friction (its own, its gears' mesh, its bearing's) has made since this was last called (J).</summary>
         public double TakeFrictionHeat()

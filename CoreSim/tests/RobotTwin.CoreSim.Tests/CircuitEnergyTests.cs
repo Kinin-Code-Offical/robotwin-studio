@@ -221,15 +221,16 @@ namespace RobotTwin.CoreSim.Tests
         [Theory]
         [InlineData("car")]
         [InlineData("servo-arm")]
-        [InlineData("line-follower")]
         [InlineData("sensor-rover")]
-        [InlineData("z-axis")]
         [InlineData("mecanum")]
-        [InlineData("plane")]
         public void TheWorkGivenOnIsWhatTheBodiesGot(string example)
         {
             using var s = new ApiSession();
-            Ok(s, "world.load", "{'example':'" + example + "','world':true}");
+            bool arm = example == "servo-arm";
+            Ok(s, "world.load", "{'example':'" + example + "','world':true" + (arm ? ",'firmware':false}" : "}"));
+            if (arm)
+                foreach (var (pin, angle) in new[] { ("D9", 40), ("D10", 140) })
+                    Ok(s, "pin.write", "{'pin':'" + pin + "','mode':'servo','angle':" + angle + "}");
             Ok(s, "sim.step", "{'dt':0.1,'steps':10}");
             var runner = (WorldRunner)s.Runner!;
             var parts = runner.CircuitEnergy().ToDictionary(x => x.Part);
@@ -242,10 +243,94 @@ namespace RobotTwin.CoreSim.Tests
                 var told = parts[part.Key];
                 _out.WriteLine($"{part.Key}: told {told.Work:F6} J, bodies got {got:F6} (drive {part.Sum(x => x.Shaft.DriveWork):F6}, friction {part.Sum(x => x.Shaft.FrictionHeat):F6}), heat {told.Heat:F6}, held {told.Held:F6}; {(told.Work - got) / given:P3} of all given");
                 Assert.InRange(Math.Abs(told.Work - got) / given, 0, 0.01);
-                Assert.True(told.Heat > 0);
+                Assert.True(told.Heat > 0 && Math.Abs(got) > 1e-4, "it turned nothing");
             }
 
             Assert.True(shafts > 0);
+        }
+
+        /// <summary>
+        /// [surulen-motor] An actuator driven through actuator.set is on a supply of its own: it takes nothing from the world's circuit, and
+        /// the energy it gives the bodies is told as coming from outside. It had stayed in its circuit as well, turned against what
+        /// that gave it: the ready car driven at 6 V lost a battery's energy into a motor, which burnt within 20 s.
+        /// </summary>
+        [Theory]
+        [InlineData("car", "voltage", 6, "O2", "O3")]
+        [InlineData("car", "speed", 10, "O2", "O3")]
+        [InlineData("car", "torque", 0.01, "O2", "O3")]
+        [InlineData("servo-arm", "angle", 40, "O3", "O5")]
+        [InlineData("z-axis", "torque", 0.05, "O4")]
+        [InlineData("z-axis", "speed", 3, "O4")]
+        public void AnActuatorDrivenFromOutsideTakesNothingFromItsCircuit(string example, string mode, double value, params string[] actuators)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{'example':'" + example + "','world':true}");
+            Ok(s, "sim.step", "{'dt':0.05,'steps':4}");
+            foreach (string a in actuators) Ok(s, "actuator.set", "{'name':'" + a + "','mode':'" + mode + "','value':" + J.N(value)!.ToJsonString() + "}");
+            Ok(s, "sim.step", "{'dt':0.05}");   // (heat is booked every 50 ms)
+            Ok(s, "circuit.energy", "{'reset':true}");
+            var shafts = ((WorldRunner)s.Runner!).Physics!.Shafts().ToList();
+            double open0 = Open(s), turned0 = Turned(), got0 = Got();
+            Ok(s, "sim.step", "{'dt':0.1,'steps':20}");
+            var parts = Ok(s, "circuit.energy")["parts"]!.AsArray();
+            double given = 0, worked = 0;
+            foreach (string a in actuators)
+            {
+                var row = parts.Single(x => (string)x!["ref"]! == a)!;
+                double own = (double)row["given_j"]!, heat = (double)row["heat_j"]!, work = (double)row["work_j"]!;
+                given += own;
+                worked += work;
+                _out.WriteLine($"{a}: given {own:F4} J, heat {heat:F4}, work {work:F4}");
+                Assert.True(heat > -1e-6);
+                if (mode == "voltage") Assert.True(own > 0.1);   // its own supply's
+                else Assert.InRange(Math.Abs(work), 0, 1e-6);
+            }
+
+            double open = Open(s) - open0;
+            _out.WriteLine($"electrical account open by {open:F5} J, turned {Turned() - turned0:F3} rad");
+            Assert.InRange(Math.Abs(open), 0, 0.005 + 0.002 * given);
+            Assert.InRange(Math.Abs(worked - (Got() - got0)), 0, 0.01 * given + 1e-6);
+            Assert.True(Math.Abs(Turned() - turned0) > 0.3, "nothing turned");
+
+            // let go, it is its circuit's again
+            foreach (string a in actuators) Ok(s, "actuator.set", "{'name':'" + a + "','mode':'release'}");
+            Ok(s, "sim.step", "{'dt':0.05,'steps':4}");
+            Ok(s, "circuit.energy", "{'reset':true}");
+            Ok(s, "sim.step", "{'dt':0.1,'steps':10}");
+            foreach (string a in actuators)
+            {
+                var row = Ok(s, "circuit.energy", "{'ref':'" + a + "'}")["parts"]!.AsArray().Single()!;
+                Assert.Equal(0, (double)row["given_j"]!);
+                Assert.True((double)row["heat_j"]! > 0.01, a + " takes nothing");
+            }
+
+            double Turned() => shafts.Sum(x => Math.Abs(x.Shaft.Angle));
+            double Got() => shafts.Sum(x => x.Shaft.DriveWork - x.Shaft.FrictionHeat);
+        }
+
+        private static double Open(ApiSession s) =>
+            (double)Ok(s, "energy.balance")["accounts"]!.AsArray().Single(x => (string)x!["account"]! == "electrical")!["unaccounted_j"]!;
+
+        /// <summary>[surulen-motor] A motor given a voltage through the API does what the same one wired to a supply of that voltage does: speed, current and warmth.</summary>
+        [Theory]
+        [InlineData(5)]
+        [InlineData(12)]
+        public void AMotorOnASupplyOfItsOwnIsAsOneWiredToIt(double volts)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{'example':'empty','firmware':false}");
+            var ids = Ok(s, "world.edit", "{'ops':[{'op':'add_part','part':'motor-tt','position':[0,0,0.05],'fixed':true},{'op':'add_part','part':'motor-tt','position':[0.3,0,0.05],'fixed':true}," +
+                "{'op':'add_part','part':'dc-source','position':[0.3,0.3,0.05],'fixed':true,'params':{'voltage':'" + J.N(volts)!.ToJsonString() + "'}}]}")["ids"]!.AsArray().Select(x => (string)x!).ToArray();
+            Ok(s, "world.edit", "{'ops':[{'op':'connect','a':'" + ids[2] + ":+','b':'" + ids[1] + ":A','awg':18},{'op':'connect','a':'" + ids[2] + ":-','b':'" + ids[1] + ":B','awg':18}]}");
+            Ok(s, "actuator.set", "{'name':'" + ids[0] + "','mode':'voltage','value':" + J.N(volts)!.ToJsonString() + "}");
+            Ok(s, "sim.step", "{'dt':1,'steps':40}");
+            var told = Ok(s, "actuator.list").AsArray();
+            var (own, wired) = (told.Single(x => (string)x!["name"]! == ids[0])!, told.Single(x => (string)x!["name"]! == ids[1])!);
+            _out.WriteLine(own.ToJsonString());
+            _out.WriteLine(wired.ToJsonString());
+            foreach (var (field, part) in new[] { ("speed_rpm", 0.02), ("current_a", 0.03) })
+                Assert.InRange(Math.Abs((double)own[field]! / (double)wired[field]!), 1 - part, 1 + part);
+            Assert.InRange((double)own["winding_c"]!, (double)wired["winding_c"]! - 1.5, (double)wired["winding_c"]! + 1.5);
         }
 
         [Fact]

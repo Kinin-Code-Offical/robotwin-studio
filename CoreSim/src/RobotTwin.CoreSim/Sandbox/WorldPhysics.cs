@@ -919,11 +919,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     bool rotor = it.RotorJoint.DriveInertia > 0;   // the motor's own, on a supply of its own
                     if (!rotor) it.RotorJoint.DriveRun = it.RotorJoint.SpinGiven = it.RotorJoint.Speed;   // where the rotor is when it is let go
+                    it.RotorJoint.DrivenOutside = !rotor;
+                    if (it.Stepper != null) it.Stepper.Unplugged = true;   // [surulen-motor]
                     if (it.Motor == null) continue;
                     it.Motor.GearsInShaft = it.RotorJoint.FrictionInParent = rotor;
-                    it.MotorStood = it.Motor.AngularVelocity / Math.Max(1e-9, it.Motor.GearRatio);
+                    if (!rotor) it.Motor.Bench = double.NaN;   // [surulen-motor] (with its rotor in the shaft, its supply is the command's)
+                    if (begin) Turned(it.Motor, it.RotorJoint.Speed);
                     continue;
                 }
+
+                it.RotorJoint.DrivenOutside = false;
+                if (it.Motor != null) it.Motor.Bench = null;
+                if (it.Stepper != null) it.Stepper.Unplugged = false;
 
                 if (it.Servo != null && it.ServoMotor != null)
                 {
@@ -989,6 +996,15 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        /// <summary>[surulen-motor] A motor's rotor set to turn with its shaft (rad/s at the output) by nothing the circuit gave.</summary>
+        private void Turned(DcMotor motor, double speed)
+        {
+            double held = motor.Stored;
+            motor.OnBench(speed);
+            Energy.Restate(EnergyAccount.Electrical, motor.Stored - held);
+            _circuitBooks.Restate(motor, motor.Stored - held);
+        }
+
         private void FeedBack()
         {
             foreach (var it in _items.Values)
@@ -997,8 +1013,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (it.Servo != null && it.ServoMotor != null)
                 {
                     it.Servo.DrivenAngleDeg = 90.0 + it.RotorJoint.Angle * 180 / Math.PI;
-                    it.Servo.DrivenCurrent = it.ServoMotor.UpdateCurrent(it.RotorJoint);
+                    it.Servo.DrivenCurrent = it.RotorJoint.DrivenOutside ? it.ServoMotor.IdleCurrent : it.ServoMotor.UpdateCurrent(it.RotorJoint);
                     it.Servo.HornWork = it.RotorJoint.DriveWork;   // [devre-enerjisi]
+                }
+                else if (it.Motor is { Bench: not null })
+                {
+                    if (it.RotorJoint.DriveInertia > 0) it.Motor.OnBench(it.RotorJoint.DriveRun);   // [surulen-motor]
+                    else Turned(it.Motor, it.RotorJoint.Speed);
                 }
                 else if (it.Motor != null)
                 {
