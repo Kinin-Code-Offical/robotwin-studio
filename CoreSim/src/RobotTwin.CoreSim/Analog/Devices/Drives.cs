@@ -615,7 +615,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Throttle = LastPulseWidth = 0.0;
             _pulseHigh = false;
             _pulseRise = _lastPulse = _lowSince = -1;
-            if (PulseNode >= 0) _duty = 0.0;
+            if (PulseNode >= 0 || ControlNode >= 0) _duty = 0.0;   // [yeniden-basla] its input's; without one it is what it was told
+            _ownHigh = _ownLow = _partnerHigh = _partnerLow = _enableHigh = _enableLow = _pwmHigh = _pwmLow = double.NaN;
+            LogicSupply = _way = _solvedShare = _solvedDraw = 0.0;
             Restart();
             CurrentTrips = 0;
         }

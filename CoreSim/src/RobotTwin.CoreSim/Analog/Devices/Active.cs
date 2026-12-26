@@ -1796,6 +1796,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[spp] The circuit time of the last accepted step: what the pin's level and edges are known up to (NaN before any).</summary>
         public double Time { get; private set; } = double.NaN;
 
+        /// <summary>[yeniden-basla] What it read, carried and warmed in the run before; what it is told to do stays.</summary>
+        public override void Reset()
+        {
+            _level = false;
+            Voltage = Current = _lost = 0.0;
+            Time = double.NaN;
+            _edges.Clear();
+            _reachedSupply = false;
+            Cool();
+        }
+
+        /// <summary>A replacement part: cold, undamaged.</summary>
+        public override void Repair()
+        {
+            base.Repair();
+            Cool();
+        }
+
+        private void Cool()
+        {
+            _heat = _overVolts = _overSupply = _overAmps = 0.0;
+            ProtectionCurrent = OverTime = UnderTime = UnderVoltage = UnderCurrent = 0.0;
+            _overRated = false;
+            _protects = 0;
+        }
+
         public override void Accept(AcceptContext ctx)
         {
             double v = ctx.V(Pin, Ground);

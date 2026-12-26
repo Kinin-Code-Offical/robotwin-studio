@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Tests
         /// The nets' mean voltages from the circuit's own ground over the last ten of twenty milliseconds, that ground so many volts over the simulator's;
         /// null where one net holds an op-amp's three pins (it has two answers).
         /// </summary>
-        private static double[]? Mean(string preset, PartDefinition part, int seed, double shift, bool eitherWay, out int forced, double megohms = 0, string? beside = null, bool damage = true, Action<int>? steps = null)
+        private static double[]? Mean(string preset, PartDefinition part, int seed, double shift, bool eitherWay, out int forced, double megohms = 0, string? beside = null, bool damage = true, Action<int>? steps = null, int runsBefore = 0)
         {
             var random = new Random(seed * 1000 + preset.Length);
             string R() => (100 * Math.Pow(100, random.NextDouble())).ToString("R", CultureInfo.InvariantCulture);
@@ -64,6 +64,12 @@ namespace RobotTwin.CoreSim.Tests
             string its = sch.Parts[7].RefDes;
             foreach (var pin in compiled.Circuit.Devices.OfType<DigitalPin>())
                 pin.Mode = beside == null || pin.Id.StartsWith(its, StringComparison.Ordinal) ? (PinMode)random.Next(4) : PinMode.OutputHigh;
+            for (int run = 0; run < runsBefore; run++)
+            {
+                sim.Initialize();
+                for (int i = 0; i < 20; i++) sim.Step(1e-3);
+            }
+
             sim.Initialize();
             var mean = new double[5];
             for (int i = 0; i < 20; i++)
@@ -166,6 +172,33 @@ namespace RobotTwin.CoreSim.Tests
                     // a chip whose output is on its own input swings by itself, thousands of times in a millisecond
                     if (busiest > 2000 || new[] { 1.0, 2.0, 3.0, 5.0 }.Any(m => Apart(Mean(preset, part, seed, 0, eitherWay, out _, m, null, false)!) > 0.2 * apart)) cycling++;
                     else wrong.Add(FormattableString.Invariant($"{preset} #{seed} beside {other}: {apart:F3} V apart"));
+                }
+
+            _out.WriteLine($"{runs} circuits, {cycling} going on and off");
+            Assert.True(runs > 2500 && cycling < 12, $"{runs} circuits, {cycling} going on and off");
+            Assert.True(wrong.Count == 0, wrong.Count + " wrong:\n" + string.Join("\n", wrong));
+        }
+
+        /// <summary>
+        /// [yeniden-basla] A circuit started again runs as it did the first time: a bridge kept the share, the inputs' levels and the current's way of the
+        /// run before (its outputs a volt or two off), a pin its level, a breaker that had tripped stayed off.
+        /// </summary>
+        [Fact]
+        public void ACircuitStartedAgainIsNew()
+        {
+            var wrong = new List<string>();
+            int runs = 0, cycling = 0;
+            foreach (var (preset, part) in Parts())
+                for (int seed = 12; seed < 20; seed++)
+                {
+                    int busiest = 0;
+                    if (!(Mean(preset, part, seed, 0, seed % 2 == 1, out _, 0, null, false, n => busiest = Math.Max(busiest, n)) is { } first)) continue;
+                    double[] again = Mean(preset, part, seed, 0, seed % 2 == 1, out _, 0, null, false, null, 1)!;
+                    runs++;
+                    double apart = again.Zip(first, (x, y) => Math.Abs(x - y)).Max();
+                    if (apart < 1e-6) continue;
+                    if (busiest > 2000) cycling++;
+                    else wrong.Add(FormattableString.Invariant($"{preset} #{seed}: {apart:E2} V apart"));
                 }
 
             _out.WriteLine($"{runs} circuits, {cycling} going on and off");

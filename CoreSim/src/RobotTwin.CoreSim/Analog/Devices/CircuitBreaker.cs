@@ -59,6 +59,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _heat = _square = 0;
+            if (TrippedBy.Length > 0) Contact.Closed = true;   // [yeniden-basla] it opened in the run before; one opened by hand stays so
             TrippedBy = string.Empty;
         }
 
@@ -129,7 +130,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _square = _above = 0;
+            if (_tripped) Line.Closed = Neutral.Closed = true;   // [yeniden-basla]
+            _tripped = false;
         }
+
+        private bool _tripped;
 
         public override void Accept(AcceptContext ctx)
         {
@@ -143,6 +148,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _above = Residual >= Threshold * RatedResidual ? _above + ctx.Dt : 0;
             if (_above < Hold) return;
             _above = 0;
+            _tripped = true;
             Line.Closed = false;
             Neutral.Closed = false;
             ctx.RequestDiscontinuity();
