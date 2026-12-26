@@ -110,6 +110,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Check a circuit's electrical rules, set their severities, accept a marker with its reason | `circuit.erc`, `circuit.edit` | `circuit_erc`, `circuit_build` |
 | Find what is wrong with a circuit or a run and what to do about it; put new parts in for those that burnt | `circuit.diagnose`, `circuit.part`, `circuit.repair` | `circuit_diagnose`, `sim_repair` |
 | See where a circuit's energy goes and how long its battery lasts | `circuit.energy` | `circuit_energy` |
+| See whether each part got the supply its data sheet asks for, and when it dipped | `circuit.supplies` | `circuit_supplies` |
 | Keep a design's alternatives, choose one, run them side by side | `circuit.variants`, `circuit.compare_variants`, `circuit.edit` | `circuit_variants`, `circuit_compare_variants`, `circuit_build` |
 | Make a circuit a vehicle, place its sensors, boards and motors on it, joint an arm or a gripper to it | `circuit.vehicle`, `circuit.edit` | `circuit_vehicle`, `circuit_build` |
 | List the parts to buy with sources and prices, write a supplier's order file | `circuit.bom`, `circuit.edit` | `circuit_bom`, `circuit_build` |

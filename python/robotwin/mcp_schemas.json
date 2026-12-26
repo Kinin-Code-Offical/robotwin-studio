@@ -1181,6 +1181,19 @@
    "type": "object"
   }
  },
+ "circuit.supplies": {
+  "help": "{ref?: \"O3\" | \"O1/M1\" | refdes} → {time, supplies[{ref, pin, min_v, max_v, state: ok|low|high|off, now_v, up_at_s?, lowest_v, highest_v, dips, longest_dip_s?, deepest_dip_v?}]} — the supplies of the run's parts whose data sheets give a range (min_v … max_v), in the order they came up: when each first was within it (up_at_s), the least and the most it saw, and how often it then fell below, for how long and how far; a part that never came up has no up_at_s. ref: that part alone",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "description": "ref?: \"O3\"",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.tolerances": {
   "help": "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is",
   "params": {

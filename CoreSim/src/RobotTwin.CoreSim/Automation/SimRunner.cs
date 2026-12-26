@@ -716,6 +716,7 @@ namespace RobotTwin.CoreSim.Automation
             try
             {
                 Build();
+                StartSupply();
             }
             catch
             {
@@ -738,6 +739,41 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Compiles the circuit, starts the solver, attaches firmware and mechanics.</summary>
         protected abstract void Build();
+
+        /// <summary>
+        /// [supply] The run's power report, as the app's world run keeps it: each rated part's supply pin read after every circuit
+        /// step, a brown-out or an over-voltage an event when it happens (headless runs, analyses and the API used to miss them). [besleme-araligi] A
+        /// drawing's and a vehicle's parts too: a servo on twelve volts was told of in a world only.
+        /// </summary>
+        public Sandbox.SupplyMonitor? Supply { get; private set; }
+
+        private void StartSupply()
+        {
+            Supply = null;
+            if (WatchSupplies() is not { Watches.Count: > 0 } monitor) return;
+            monitor.Occurred += e =>
+            {
+                if (e.Kind != Sandbox.SupplyMonitor.EventKind.Ready)
+                    AddEvent(new RunnerEvent(e.Time, e.Watch.Name, e.Kind == Sandbox.SupplyMonitor.EventKind.Recovered ? RunnerEventKind.Info : RunnerEventKind.Warning, Sandbox.SupplyMonitor.Describe(e), e.Volts)
+                    {
+                        Code = e.Kind == Sandbox.SupplyMonitor.EventKind.Recovered ? EventCodes.SupplyRecovered : e.Kind == Sandbox.SupplyMonitor.EventKind.BrownOut ? EventCodes.SupplyLow : EventCodes.SupplyHigh,
+                        English = Sandbox.SupplyMonitor.DescribeEnglish(e)
+                    });
+            };
+            Supply = monitor;
+        }
+
+        /// <summary>[besleme-araligi] The rated parts' supplies as its circuit has them, or null.</summary>
+        private protected abstract Sandbox.SupplyMonitor? WatchSupplies();
+
+        /// <summary>[supply] The power-up order, each part's brown-outs and the parts that never got enough, up to now.</summary>
+        public List<string> SupplyReport()
+        {
+            if (Supply == null) return new List<string>();
+            Supply.Finish(Time);
+            return Supply.Report();
+        }
+
 
         protected virtual void Teardown()
         {
@@ -928,6 +964,7 @@ namespace RobotTwin.CoreSim.Automation
                     Instruments?.Look(sim.Time);   // [alet-api]
                     _supplies.Look();
                     Stress.Look(sim, AmbientC);   // [ariza-api]
+                    Supply?.Sample(sim.Time, sim);   // [supply]
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
                     long t3 = Stopwatch.GetTimestamp(), b3 = GC.GetAllocatedBytesForCurrentThread();
@@ -1799,7 +1836,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[ariza-api] What is wrong with its circuit, by its drawing and by what its parts bear.</summary>
         public List<Diagnosis> Diagnose() => Compiled == null || Simulator == null
             ? new List<Diagnosis>()
-            : CircuitDiagnostics.Analyze(AllParts(), WiredNets(), Compiled, Simulator, Stress, AmbientC, Cabled);
+            : CircuitDiagnostics.Analyze(AllParts(), WiredNets(), Compiled, Simulator, Stress, AmbientC, Cabled, Supply);
 
         /// <summary>The nets as they are now: a world's cables join its parts' own.</summary>
         private protected virtual IReadOnlyList<Net> WiredNets() => Compiled!.Netlist.Nets;

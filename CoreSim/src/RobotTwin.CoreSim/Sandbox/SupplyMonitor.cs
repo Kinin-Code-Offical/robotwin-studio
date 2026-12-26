@@ -63,6 +63,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             public string ObjectId { get; internal set; } = "";
             public string Name { get; internal set; } = "";
+
+            /// <summary>[besleme-araligi] Its designator in the circuit.</summary>
+            public string Ref { get; internal set; } = "";
             public SupplyRating Rating { get; internal set; } = null!;
 
             /// <summary>When it first came within its range (s); NaN while it never has.</summary>
@@ -78,6 +81,12 @@ namespace RobotTwin.CoreSim.Sandbox
             public double LongestBrownOut { get; internal set; }
 
             public bool Ready => !double.IsNaN(ReadyAt);
+
+            /// <summary>[besleme-api] <see cref="DeepestDip"/>, a dip still under way included.</summary>
+            public double Lowest => !Low ? DeepestDip : double.IsNaN(DeepestDip) ? DipMin : Math.Min(DeepestDip, DipMin);
+
+            /// <summary>[besleme-api] <see cref="LongestBrownOut"/>, a dip still under way counted until <paramref name="time"/> (s).</summary>
+            public double Longest(double time) => Low ? Math.Max(LongestBrownOut, time - DipStart) : LongestBrownOut;
         }
 
         private readonly List<Watch> _watches = new List<Watch>();
@@ -108,7 +117,24 @@ namespace RobotTwin.CoreSim.Sandbox
                     int s = circuit.NodeOf(new CableEnd { ObjectId = o.Id, Pin = r.Pin });
                     int g = circuit.NodeOf(new CableEnd { ObjectId = o.Id, Pin = r.Ground });
                     if (s < 0 || g < 0) continue;
-                    m._watches.Add(new Watch { ObjectId = o.Id, Name = string.IsNullOrWhiteSpace(o.Name) ? o.Id : o.Name, Rating = r, Supply = s, Ground = g });
+                    string name = string.IsNullOrWhiteSpace(o.Name) ? o.Id : o.Name;
+                    m._watches.Add(new Watch { ObjectId = o.Id, Name = name, Ref = circuit.ComponentRef(o.Id) ?? name, Rating = r, Supply = s, Ground = g });
+                }
+            }
+
+            return m;
+        }
+
+        /// <summary>[besleme-araligi] The supply pins of every rated part of a drawing's or a vehicle's circuit.</summary>
+        public static SupplyMonitor Build(IEnumerable<SchematicPart> parts, CompiledCircuit circuit)
+        {
+            var m = new SupplyMonitor();
+            foreach (var p in parts)
+            {
+                foreach (var r in SupplyRatings.Of(p.PresetId, p.PartId))
+                {
+                    int s = circuit.PinNode(p.RefDes, r.Pin), g = circuit.PinNode(p.RefDes, r.Ground);
+                    if (s >= 0 && g >= 0) m._watches.Add(new Watch { ObjectId = p.RefDes, Name = p.RefDes, Ref = p.RefDes, Rating = r, Supply = s, Ground = g });
                 }
             }
 
@@ -210,8 +236,8 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var w in _watches.Where(w => w.Low))
             {
-                w.LongestBrownOut = Math.Max(w.LongestBrownOut, time - w.DipStart);
-                w.DeepestDip = double.IsNaN(w.DeepestDip) ? w.DipMin : Math.Min(w.DeepestDip, w.DipMin);
+                w.LongestBrownOut = w.Longest(time);
+                w.DeepestDip = w.Lowest;
             }
         }
 

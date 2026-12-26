@@ -45,6 +45,22 @@ namespace RobotTwin.CoreSim.Tests
             return m;
         }
 
+        /// <summary>[besleme-araligi] Every rating names a part of the library and pins it has: one that doesn't is never looked at.</summary>
+        [Fact]
+        public void EveryRatingIsOfAPartsOwnPins()
+        {
+            foreach (var (preset, ratings) in SupplyRatings.Rated)
+            {
+                var def = Lib.Find(Lib.FindPreset(preset)?.PartId ?? preset);
+                Assert.True(def != null, preset);
+                foreach (var r in ratings)
+                {
+                    Assert.True(def!.Pins.Any(p => p.Name == r.Pin) && def.Pins.Any(p => p.Name == r.Ground), $"{preset}: {r.Pin}, {r.Ground} of {string.Join(" ", def.Pins.Select(p => p.Name))}");
+                    Assert.InRange(r.Max / r.Min, 1.05, 5);
+                }
+            }
+        }
+
         [Fact]
         public void ASonarOnTwoAaCellsNeverComesUp()
         {

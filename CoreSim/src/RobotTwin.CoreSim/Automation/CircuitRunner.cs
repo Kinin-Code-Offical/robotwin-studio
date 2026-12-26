@@ -88,6 +88,8 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        private protected override Sandbox.SupplyMonitor? WatchSupplies() => Compiled == null ? null : Sandbox.SupplyMonitor.Build(Effective.Parts, Compiled);
+
         protected override void AdvanceMechanics(double dt)
         {
             if (Simulator == null || Carried == null) return;

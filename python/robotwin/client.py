@@ -812,6 +812,13 @@ class RobotWinClient:
         """
         return self.call("circuit.energy", reset=reset, **({} if ref is None else {"ref": ref}))
 
+    def circuit_supplies(self, ref: Optional[str] = None) -> List[dict]:
+        """What each part with a supply range in its data sheet was fed, in the order they came up (V, s).
+
+        >>> for w in sim.circuit_supplies(): print(w["ref"], w["state"], w["now_v"], w["dips"])
+        """
+        return self.call("circuit.supplies", **({} if ref is None else {"ref": ref}))["supplies"]
+
     def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
         return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 

@@ -182,6 +182,63 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)rated["lasting_used"]!, 1.05, 1.27);
         }
 
+        /// <summary>
+        /// [besleme-araligi] A part's supply is held against its sheet in a circuit, on a vehicle and in a world alike, by an event as it happens
+        /// and by a finding: nine volts on an SG90 for 4.8 to 6 were told of in a world only, and by no finding at all.
+        /// </summary>
+        [Fact]
+        public void APartsSupplyIsHeldAgainstItsSheetInEveryHost()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            Ok(s, "circuit.edit", "{'ops':[{'op':'add_part','part':'dc-source','ref':'V1','params':{'voltage':9}},{'op':'add_part','part':'dc-source','ref':'V2','params':{'voltage':3.3}},"
+                + "{'op':'add_part','part':'dc-source','ref':'V3','params':{'voltage':5}},{'op':'add_part','part':'ground','ref':'G1'},{'op':'add_part','part':'switch','ref':'S1'},"
+                + "{'op':'add_part','part':'servo-sg90','ref':'M1'},{'op':'add_part','part':'servo-sg90','ref':'M2'},{'op':'add_part','part':'hc-sr04','ref':'U1'},{'op':'add_part','part':'hc-sr04','ref':'U2'},"
+                + "{'op':'net','name':'GND','pins':['V1.-','V2.-','V3.-','G1.GND','M1.GND','M2.GND','U1.GND','U2.GND']},{'op':'connect','a':'V1.+','b':'M1.V+'},{'op':'connect','a':'V2.+','b':'U1.VCC'},"
+                + "{'op':'connect','a':'V3.+','b':'M2.V+'},{'op':'connect','a':'V3.+','b':'S1.A'},{'op':'connect','a':'S1.B','b':'U2.VCC'}]}");
+            Ok(s, "circuit.run", "{'firmware':false}");
+            Ok(s, "sim.step", "{'dt':0.2}");
+            var found = Found(s).Where(f => ((string)f["code"]!).StartsWith("SUPPLY_", StringComparison.Ordinal)).ToArray();
+            Assert.Equal(2, found.Length);   // the second servo is well fed, the second sonar switched off
+            var high = Assert.Single(found, f => Has(f, "SUPPLY_HIGH", "M1"));
+            Assert.Equal(("error", "M1: supply too high", "Its V+ pin was given 9.0 V; the part takes at most 6.0 V."), ((string)high["severity"]!, (string)high["title"]!, (string)high["detail"]!));
+            Assert.Equal("Its VCC pin had at most 3.3 V; the part needs at least 4.5 V.", (string)Assert.Single(found, f => Has(f, "SUPPLY_LOW", "U1"))["detail"]!);
+            Assert.Single(Ok(s, "events.poll").AsArray(), e => (string?)e!["code"] == EventCodes.SupplyHigh && (string?)e["source"] == "M1");
+
+            Ok(s, "control.set", "{'id':'S1','value':true}");
+            Ok(s, "sim.step", "{'dt':0.1}");
+            Assert.DoesNotContain(Found(s), f => Has(f, "SUPPLY_DIPS", "U2") || Has(f, "SUPPLY_LOW", "U2"));
+            Ok(s, "control.set", "{'id':'S1','value':false}");
+            Ok(s, "sim.step", "{'dt':0.1}");
+            var dip = Assert.Single(Found(s), f => Has(f, "SUPPLY_DIPS", "U2"));
+            Assert.Equal("warning", (string)dip["severity"]!);
+            Assert.StartsWith("Its VCC pin fell below 4.5 V, to 0.", (string)dip["detail"]!);
+
+            // [besleme-api] circuit.supplies has them all in the order they came up; looking twice tells the same
+            string told = Ok(s, "circuit.supplies").ToJsonString();
+            Assert.Equal(told, Ok(s, "circuit.supplies").ToJsonString());
+            var rows = JsonNode.Parse(told)!["supplies"]!.AsArray().Select(x => x!.AsObject()).ToArray();
+            Assert.Equal(new[] { "M1 high", "M2 ok", "U2 off", "U1 low" }, rows.Select(x => (string)x["ref"]! + " " + (string)x["state"]!));
+            Assert.Equal((4.5, 6.0), ((double)rows[2]["min_v"]!, (double)rows[2]["max_v"]!));
+            Assert.InRange((double)rows[2]["up_at_s"]!, 0.2, 0.21);
+            Assert.Equal(1, (int)rows[2]["dips"]!);
+            Assert.InRange((double)rows[2]["longest_dip_s"]!, 0.095, 0.1001);
+            Assert.InRange((double)rows[2]["deepest_dip_v"]!, 0, 0.1);
+            Assert.Null(rows[3]["up_at_s"]);
+            Assert.Null(rows[1]["longest_dip_s"]);
+            Assert.InRange((double)rows[0]["highest_v"]!, 8.9, 9.0001);
+            Assert.Equal("U2", (string)Ok(s, "circuit.supplies", "{'ref':'u2'}")["supplies"]!.AsArray().Single()!["ref"]!);
+            Assert.Equal(ApiException.NotFound, (int)Call(s, "circuit.supplies", "{'ref':'yok'}")["error"]!["code"]!);
+
+            foreach (string host in new[] { "{'example':'obstacle-avoider'}", "{'example':'sonar','world':true}" })
+            {
+                Ok(s, "world.load", host);
+                Ok(s, "sim.step", "{'dt':0.2}");
+                Assert.Contains(Ok(s, "circuit.supplies")["supplies"]!.AsArray(), x => (string)x!["state"]! == "ok" && x["up_at_s"] != null);
+                Assert.DoesNotContain(Found(s), f => ((string)f["code"]!).StartsWith("SUPPLY_", StringComparison.Ordinal));
+            }
+        }
+
         /// <summary>A vehicle's circuit is judged as a circuit of its own is; a run gone back to an earlier moment has that moment's loads.</summary>
         [Fact]
         public void AVehicleAndARunGoneBack()

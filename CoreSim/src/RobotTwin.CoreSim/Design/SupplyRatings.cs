@@ -58,14 +58,27 @@ namespace RobotTwin.CoreSim.Design
             ["servo-ds3218"] = One("V+", 4.8, 6.8, "DS3218: 4.8–6.8 V"),
             ["tcrt5000"] = One("VCC", 3.3, 6.0, "TCRT5000 module: 3.3–5 V (its LED resistor and LM393 take 6 V)"),
             ["pir-hcsr501"] = One("VCC", 4.5, 20.0, "HC-SR501: 4.5–20 V (its regulator makes 3.3 V)"),
+            ["gy-bmp280"] = One("VCC", 3.0, 6.0, "GY-BMP280: 3–5 V into its LDO (6 V at most), which feeds the BMP280's 1.71–3.6 V"),
+            ["hc-05"] = One("VCC", 3.6, 6.0, "HC-05 on a ZS-040 board: 3.6–6 V into its LDO"),
+            ["hc-06"] = One("VCC", 3.6, 6.0, "HC-06 on a ZS-040 board: 3.6–6 V into its LDO"),
+            ["oled-128x64"] = One("VCC", 3.0, 6.0, "0.96 inch SSD1306 module: 3.3–5 V into its LDO (6 V at most)"),
+            ["oled-128x32"] = One("VCC", 3.0, 6.0, "0.91 inch SSD1306 module: 3.3–5 V into its LDO (6 V at most)"),
+            ["qtr-8a-array"] = One("VCC", 3.1, 6.0, "QTR-8A: 3.3–5 V (a 3.3 V rail may be 5 % low; its LEDs and transistors take 6 V)"),
+            ["qtr-8rc-array"] = One("VCC", 3.1, 6.0, "QTR-8RC: 3.3–5 V (a 3.3 V rail may be 5 % low; its LEDs and transistors take 6 V)"),
             ["lcd1602-i2c"] = One("VCC", 4.5, 6.0, "1602 LCD + PCF8574: 5 V (4.5–5.5 V, 6 V at most; at 3.3 V the contrast is gone)"),
             ["lcd2004-i2c"] = One("VCC", 4.5, 6.0, "2004 LCD + PCF8574: 5 V (4.5–5.5 V, 6 V at most)"),
         };
 
+        /// <summary>[besleme-araligi] The presets with a rating.</summary>
+        internal static IReadOnlyDictionary<string, SupplyRating[]> Rated => ByPreset;
+
         /// <summary>The ratings of an object's supply pins (empty when its part is not listed).</summary>
-        public static IReadOnlyList<SupplyRating> Of(WorldObject o) =>
-            o.PresetId != null && ByPreset.TryGetValue(o.PresetId, out var p) ? p
-            : o.PartId != null && ByPreset.TryGetValue(o.PartId, out var d) ? d
+        public static IReadOnlyList<SupplyRating> Of(WorldObject o) => Of(o.PresetId, o.PartId);
+
+        /// <summary>[besleme-araligi] The same for a part of a drawing or a vehicle.</summary>
+        public static IReadOnlyList<SupplyRating> Of(string? presetId, string? partId) =>
+            presetId != null && ByPreset.TryGetValue(presetId, out var p) ? p
+            : partId != null && ByPreset.TryGetValue(partId, out var d) ? d
             : Array.Empty<SupplyRating>();
     }
 }

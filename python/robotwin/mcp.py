@@ -495,6 +495,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_erc", "circuit.erc", "Check a circuit's electrical rules", True),
     ("circuit_diagnose", "circuit.diagnose", "Find what is wrong with a circuit or a run, why, and what to do", True),
     ("circuit_energy", "circuit.energy", "Where the circuit's energy went, part by part, and how long its battery lasts", True),
+    ("circuit_supplies", "circuit.supplies", "What supply each part got against its data sheet: when it came up, how often and how far it dipped", True),
     ("circuit_bom", "circuit.bom", "The parts to buy, costed, or a supplier's order file", False),
     ("circuit_variants", "circuit.variants", "A design's alternatives and what each changes", True),
     ("circuit_compare_variants", "circuit.compare_variants", "A design's alternatives run side by side", True),

@@ -626,7 +626,7 @@ namespace RobotTwin.CoreSim.Design
         }
 
         public static List<Diagnosis> Analyze(Schematic schematic, PartLibrary library, CompiledCircuit? compiled = null,
-            AnalogSimulator? simulator = null, StressTracker? stress = null, double ambientC = 25.0)
+            AnalogSimulator? simulator = null, StressTracker? stress = null, double ambientC = 25.0, Sandbox.SupplyMonitor? supply = null)
         {
             compiled ??= CircuitCompiler.Compile(schematic, library);
             var m = new Model(compiled, compiled.Netlist.Nets, simulator);
@@ -636,7 +636,7 @@ namespace RobotTwin.CoreSim.Design
                 if (def != null) m.Parts[part.RefDes] = (part, def, schematic.ResolveParameters(library, part));
             }
 
-            return Analyze(m, stress, ambientC);
+            return Analyze(m, stress, ambientC, supply);
         }
 
         /// <summary>
@@ -645,15 +645,15 @@ namespace RobotTwin.CoreSim.Design
         /// board without the ground symbol, is nothing wrong there).
         /// </summary>
         internal static List<Diagnosis> Analyze(IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> parts, IReadOnlyList<Net> nets,
-            CompiledCircuit compiled, AnalogSimulator simulator, StressTracker? stress, double ambientC, bool cabled)
+            CompiledCircuit compiled, AnalogSimulator simulator, StressTracker? stress, double ambientC, bool cabled, Sandbox.SupplyMonitor? supply = null)
         {
             var m = new Model(compiled, nets, simulator) { Cabled = cabled };
             foreach (var (fullRef, def, parameters) in parts)
                 m.Parts[fullRef] = (new SchematicPart { RefDes = fullRef, PartId = def.Id }, def, new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase));
-            return Analyze(m, stress, ambientC);
+            return Analyze(m, stress, ambientC, supply);
         }
 
-        private static List<Diagnosis> Analyze(Model m, StressTracker? stress, double ambientC)
+        private static List<Diagnosis> Analyze(Model m, StressTracker? stress, double ambientC, Sandbox.SupplyMonitor? supply)
         {
             BuildSupplies(m);
 
@@ -667,6 +667,7 @@ namespace RobotTwin.CoreSim.Design
             CheckRegulators(m, list, ambientC);
             CheckConverters(m, list);
             CheckPinVoltages(m, list);
+            if (supply != null && m.Sim is { Time: > 0 }) CheckSupplies(supply, m.Sim.Time, list);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
             if (!m.Cabled) CheckGround(m, list);
@@ -1503,6 +1504,43 @@ namespace RobotTwin.CoreSim.Design
                             part.RefDes) { MarginPercent = (1 - (tj - ambientC) / (150 - ambientC)) * 100 });
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// [besleme-araligi] The parts whose supply was outside what their sheets give: above it, never up to it, or falling under it while they ran.
+        /// The run told each as an event as it came; what was wrong with the circuit did not name them. A part without any supply is no more than
+        /// switched off, and what is a hundredth outside, or falls by less than a twentieth, is no fault.
+        /// </summary>
+        private static void CheckSupplies(Sandbox.SupplyMonitor supply, double time, List<Diagnosis> list)
+        {
+            foreach (var w in supply.Watches)
+            {
+                string least = I($"{w.Rating.Min:0.0#} V"), most = I($"{w.Rating.Max:0.0#} V"), pin = w.Rating.Pin;
+                if (w.MaxSeen > w.Rating.Max + Sandbox.SupplyMonitor.Hysteresis(w.Rating.Max))
+                {
+                    string saw = I($"{w.MaxSeen:0.0#} V");
+                    Say(DiagnosisSeverity.Error, "SUPPLY_HIGH", "besleme gerilimi yüksek", "supply too high", $"{pin} ayağı {saw} gördü; parça en çok {most} kaldırır.",
+                        $"Its {pin} pin was given {saw}; the part takes at most {most}.", "Besleme gerilimini düşürün ya da araya bir regülatör koyun.");
+                }
+
+                if (!w.Ready && time >= 0.1 && w.MaxSeen >= 0.5 && w.MaxSeen < w.Rating.Min - Sandbox.SupplyMonitor.Hysteresis(w.Rating.Min))
+                {
+                    string saw = I($"{w.MaxSeen:0.0#} V");
+                    Say(DiagnosisSeverity.Error, "SUPPLY_LOW", "beslemesi yetmiyor", "supply too low", $"{pin} ayağı en çok {saw} gördü; parça en az {least} ister.",
+                        $"Its {pin} pin had at most {saw}; the part needs at least {least}.", "Besleme gerilimini yükseltin.");
+                }
+
+                double depth = w.Lowest;
+                if (depth < 0.95 * w.Rating.Min)   // an SG90 on five volts is at 4.77 of its 4.8 at every move
+                {
+                    string lowest = I($"{depth:0.0#} V");
+                    Say(DiagnosisSeverity.Warning, "SUPPLY_DIPS", "beslemesi düşüyor", "supply dips", w.BrownOuts == 1 ? $"{pin} ayağı {least} altına düştü, en düşüğü {lowest}." : $"{pin} ayağı {w.BrownOuts} kez {least} altına düştü, en düşüğü {lowest}.",
+                        w.BrownOuts == 1 ? $"Its {pin} pin fell below {least}, to {lowest} at the lowest." : $"Its {pin} pin fell below {least} {w.BrownOuts} times, to {lowest} at the lowest.", "Beslemeyi güçlendirin: ayrı bir regülatör, daha kalın kablo ya da parçanın yanına kondansatör.");
+                }
+
+                void Say(DiagnosisSeverity severity, string code, string title, string titleEnglish, string detail, string detailEnglish, string suggestion) =>
+                    list.Add(new Diagnosis(severity, code, $"{w.Ref}: {title}", detail, suggestion, w.Ref) { TitleEnglish = $"{w.Ref}: {titleEnglish}", DetailEnglish = detailEnglish });
             }
         }
 

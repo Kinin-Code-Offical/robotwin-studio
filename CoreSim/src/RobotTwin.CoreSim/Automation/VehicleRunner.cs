@@ -154,6 +154,8 @@ namespace RobotTwin.CoreSim.Automation
             return Mechanics.Wheels.Any(w => w.Motor == hand.Device) || Mechanics.Props.Any(p => p.Motor == hand.Device) ? "what it turns on the vehicle" : null;
         }
 
+        private protected override Sandbox.SupplyMonitor? WatchSupplies() => Compiled == null ? null : Sandbox.SupplyMonitor.Build(_parts.Parts, Compiled);
+
         protected override void AdvanceMechanics(double dt)
         {
             if (Mechanics == null) return;
