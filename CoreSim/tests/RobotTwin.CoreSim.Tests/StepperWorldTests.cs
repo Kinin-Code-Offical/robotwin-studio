@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Tests
                 double lost = 150 - r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100);
                 _out.WriteLine($"1/{parts} steps, 150 full steps/s: {lost:F1} of 150 lost, {st.LostSteps} told, {st.SlippedSteps} slipped");
                 Assert.InRange(st.LostSteps, lost - 3, lost + 3);
-                if (parts == 1) Assert.True(Math.Abs(lost) > 3);   // (four full steps at a time: how often is chance)
+                if (parts == 1) Assert.True(st.SlippedSteps > 3);   // (four full steps at a time, either way: how often is chance, and so is what they come to)
                 else Assert.InRange(lost, -2, 2);
             }
         }

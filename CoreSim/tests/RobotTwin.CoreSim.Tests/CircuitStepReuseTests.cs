@@ -190,6 +190,52 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [ilk-tur] A stepper motor turned by a sine and a cosine, against a load and its own friction, and one that starts, loses its steps and swings: its
+        /// currents and its speed go on at every step, but what bends in its equations is the angle, which hardly moves in one. It is solved for one solve a
+        /// step and stands where it stands when every step is solved twice; both against steps of a microsecond.
+        /// </summary>
+        [Theory]
+        [InlineData(20, 0.02, 1.05)]
+        [InlineData(20, 0.0, 1.05)]
+        [InlineData(400, 0.05, 1.4)]   // too fast from rest: it swings and stays behind
+        public void ATurningStepperIsSolvedOnceAStep(double hertz, double load, double most)
+        {
+            (double[] Angles, long Solves, long Steps) Turn(bool plain, double maxStep, double tol)
+            {
+                var c = new AnalogCircuit();
+                int a = c.Node("a"), b = c.Node("b"), a1 = c.Node("a1"), b1 = c.Node("b1");
+                c.Add(new VoltageSource("VA", a, 0, new SineWaveform(0, 3, hertz, phaseDegrees: 90)));
+                c.Add(new VoltageSource("VB", b, 0, new SineWaveform(0, 3, hertz)));
+                c.Add(new Resistor("RA", a, a1, 0.5));
+                c.Add(new Resistor("RB", b, b1, 0.5));
+                var m = new StepperMotor("M", a1, 0, b1, 0) { LoadTorque = load };
+                c.Add(m);
+                var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = maxStep, ErrorRelTol = tol }) { Plain = plain };
+                sim.Initialize(InitialState.OperatingPoint);
+                var angles = new double[100];
+                long solves = 0, steps = 0;
+                for (int i = 0; i < angles.Length; i++)
+                {
+                    sim.Step(1e-3);
+                    angles[i] = m.Angle;
+                    solves += sim.Statistics.NewtonIterations;
+                    steps += sim.Statistics.Substeps + sim.Statistics.RejectedSteps;
+                }
+
+                return (angles, solves, steps);
+            }
+
+            var truth = Turn(true, 1e-6, 1e-5);
+            var plain = Turn(true, 5e-5, 1e-3);
+            var quick = Turn(false, 5e-5, 1e-3);
+            double Off((double[] Angles, long, long) t) => Math.Sqrt(t.Angles.Select((x, i) => (x - truth.Angles[i]) * (x - truth.Angles[i])).Average());
+            _out.WriteLine($"{hertz} Hz: turned {truth.Angles[^1] * 180 / Math.PI:F2}°, {Off(plain) * 1e3:F4} and {Off(quick) * 1e3:F4} mrad off; {plain.Solves} -> {quick.Solves} solves in {plain.Steps} and {quick.Steps} steps");
+            Assert.True(Off(quick) < 1.05 * Off(plain) + 1e-5, $"{Off(quick) * 1e3:F4} mrad off, {Off(plain) * 1e3:F4} when every step is solved twice");
+            Assert.True(plain.Solves >= 2 * plain.Steps, "the plain way solves every step twice");
+            Assert.True(quick.Solves < most * quick.Steps, $"{quick.Solves} solves in {quick.Steps} steps");
+        }
+
+        /// <summary>
         /// A conductance until a moment, from then on one that depends on its own voltage: it reads the solution for the first
         /// time in the middle of a run, and its stamp is not one of those kept from then on.
         /// </summary>

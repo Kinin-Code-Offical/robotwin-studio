@@ -308,6 +308,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double ws = Given ? (ctx.IsDc ? 0.0 : _w) : ctx.IsDc ? 0.0 : ctx.Unknown(kw);
             double e = n * EndAngle(ws), de = n * (Given ? 0 : _beta);
             double s = Math.Sin(e), c = Math.Cos(e);
+            (_lineAt, _slides, _lineA, _slopeA, _lineB, _slopeB) = (ws, 0, 0, 0, 0, 0);
             ctx.AddBranchCurrent(A1, A2, ka);
             ctx.AddBranchCurrent(B1, B2, kb);
             if (Failure == FailureMode.Open || _unplugged)
@@ -331,6 +332,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.AddMatrix(kb, kb, -(r + _settles + _reqB));
                 ctx.AddMatrix(kb, kw, dgb);
                 ctx.AddRhs(kb, _veqB - gb + dgb * ws);
+                (_lineA, _slopeA, _lineB, _slopeB) = (ga, dga, gb, dgb);
             }
 
             if (Given)
@@ -365,11 +367,38 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
+            _slides = Math.Sign(stops);
             double dfa = k * s, dfb = -k * c;
             ctx.AddMatrix(kw, kw, dfw);
             ctx.AddMatrix(kw, ka, dfa);
             ctx.AddMatrix(kw, kb, dfb);
             ctx.AddRhs(kw, stops - Math.Sign(stops) * CoulombFriction + dfa * ias + dfb * ibs);
+        }
+
+        private double _lineAt, _lineA, _slopeA, _lineB, _slopeB;   // [ilk-tur] the lines its windings' voltages were last stamped as: at that speed, their value and slope
+        private int _slides;                                        // and the way its friction was against: 0 with the rotor standing
+
+        internal override bool TellsIfHeld => true;
+
+        /// <summary>
+        /// [ilk-tur] Its equations bend with the angle alone, and an angle hardly changes by what a solve moves the speed: what the windings give and what
+        /// turns the rotor at the solution itself, against the lines they were solved as. Judged by how far the currents went, a turning motor took every
+        /// step twice, though its currents enter as straight as a resistor's.
+        /// </summary>
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (Given || ctx.IsDc) return true;
+            double w = ctx.Unknown(BranchBase + 2), k = TorqueConstant, e = RotorTeeth * EndAngle(w), s = Math.Sin(e), c = Math.Cos(e);
+            if (Failure != FailureMode.Open && !_unplugged)
+            {
+                double most = volts + relative * Math.Abs(k * w);
+                if (!(Math.Abs(k * s * w - _lineA - _slopeA * (w - _lineAt)) <= most && Math.Abs(-k * c * w - _lineB - _slopeB * (w - _lineAt)) <= most)) return false;
+            }
+
+            double ia = ctx.Unknown(BranchBase), ib = ctx.Unknown(BranchBase + 1), swift = TotalInertia * _alpha + Drags;
+            double turns = _wHist - LoadTorque - swift * w + k * (-ia * s + ib * c) - DetentTorque * Math.Sin(4 * e);   // what is left for the friction
+            if (_slides == 0) return Math.Abs(turns) <= CoulombFriction;
+            return Math.Abs(turns - _slides * CoulombFriction) <= swift * (amperes + relative * Math.Abs(w)) && w * _slides >= 0;
         }
 
         public override void Accept(AcceptContext ctx)
