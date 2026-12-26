@@ -65,8 +65,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private (double Lo, double Hi)[]? _planeSpans;
 
         /// <summary>
-        /// [perf] How far the vertices reach along each face normal (normalised), lowest and highest: what a separating-axis
-        /// test needs for the face axes, worked out once instead of over every vertex for every axis of every test.
+        /// [perf] How far the corners reach along each face normal (normalised), lowest and highest: what a separating-axis
+        /// test needs for the face axes, worked out once instead of over every corner for every axis of every test. [eksik-kose] All of
+        /// them: by those that touch things alone, a hull of more than 64 ended up to 1.4 mm short of its own faces, and a taut wire sank in so far.
         /// </summary>
         internal (double Lo, double Hi)[] PlaneSpans
         {
@@ -81,7 +82,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     double nl = n.Length;
                     if (nl >= 1e-9) n /= nl;
                     double lo = double.MaxValue, hi = double.MinValue;
-                    foreach (var v in Verts)
+                    foreach (var v in _corners ?? Verts)
                     {
                         double q = v.Dot(n);
                         if (q < lo) lo = q;
@@ -103,7 +104,7 @@ namespace RobotTwin.CoreSim.Mechanics
             get
             {
                 var kept = _sideBySide;
-                return kept != null && ReferenceEquals(kept.Of, Planes) ? kept : _sideBySide = new HullFaces(Planes, PlaneSpans, Verts, LocalCentre);
+                return kept != null && ReferenceEquals(kept.Of, Planes) ? kept : _sideBySide = new HullFaces(Planes, PlaneSpans, AllCorners, LocalCentre);
             }
         }
 
