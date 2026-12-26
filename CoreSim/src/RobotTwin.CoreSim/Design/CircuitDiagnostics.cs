@@ -529,6 +529,9 @@ namespace RobotTwin.CoreSim.Design
                 case ChipLoad { MaxSupply: > 0 } chip:   // [cip-besleme]
                     yield return new DeviceLoad("VDD", "Çip beslemesi", "V", chip.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((ChipLoad)d).SupplyVoltage) ? ((ChipLoad)d).SupplyVoltage : 0, closeByNature: true);
                     break;
+                case SubstrateDiode { MaxSupply: > 0, Watched: false } die:   // [yonga-siniri]
+                    yield return new DeviceLoad("VS", "Çip beslemesi", "V", die.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((SubstrateDiode)d).Voltage) ? Math.Max(0, ((SubstrateDiode)d).Voltage) : 0, closeByNature: true);
+                    break;
                 case StepperMotor { RatedCurrent: > 0 } stepper:   // [sinir-adim]
                     yield return new DeviceLoad("I", "Faz akımı", "A", stepper.RatedCurrent, LoadJudged.ByRms, d => ((StepperMotor)d).PhaseCurrent, lasting: true);
                     break;
@@ -906,10 +909,11 @@ namespace RobotTwin.CoreSim.Design
                 case DigitalPin pin:
                     return reason + Peak("I", string.Empty) +
                            " Mikrodenetleyici pini en çok 20 mA (mutlak sınır 40 mA) verebilir; LED'i seri dirençle, motor/röle gibi yükleri transistör veya MOSFET ile sürün.";
-                case SubstrateDiode _:   // [ters-besleme]
-                    return reason + "Bir çipin toprağından beslemesine alt katmanının diyodu vardır. Besleme ters bağlanınca bu diyot iletir ve akımı yalnız kaynak sınırlar.";
+                case SubstrateDiode { FailureCode: EventCodes.ChipOvervoltage }:   // [yonga-siniri]
                 case ChipLoad _:   // [cip-besleme]
                     return reason + "Çipin transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden toprağa akar.";
+                case SubstrateDiode _:   // [ters-besleme]
+                    return reason + "Bir çipin toprağından beslemesine alt katmanının diyodu vardır. Besleme ters bağlanınca bu diyot iletir ve akımı yalnız kaynak sınırlar.";
                 case DcMotor motor:
                     return reason + Peak("T", string.Empty) +
                            " Sargı akımı I²·R kadar ısı üretir; motor kilitlenince (stall) akım en yüksek değerine çıkar ve sargı yanar.";
@@ -979,6 +983,8 @@ namespace RobotTwin.CoreSim.Design
                 case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
                 case StepperDriver sd when sd.SupplyVoltage > sd.MaxVmot * 1.15:
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın. Sonra parçayı onarın (değiştirin).";
+                case SubstrateDiode { FailureCode: EventCodes.ChipOvervoltage }:   // [yonga-siniri]
+                    return LowerIt + " Sonra parçayı onarın (değiştirin).";
                 case SubstrateDiode _:   // [ters-besleme]
                     return TurnIt + " Sonra parçayı onarın (değiştirin).";
                 case ChipLoad _:   // [cip-besleme]
@@ -1602,7 +1608,7 @@ namespace RobotTwin.CoreSim.Design
                 {
                     string saw = I($"{w.MaxSeen:0.0#} V");
                     Say(DiagnosisSeverity.Error, "SUPPLY_HIGH", "besleme gerilimi yüksek", "supply too high", $"{pin} ayağı {saw} gördü; parça en çok {most} kaldırır.",
-                        $"Its {pin} pin was given {saw}; the part takes at most {most}.", "Besleme gerilimini düşürün ya da araya bir regülatör koyun.");
+                        $"Its {pin} pin was given {saw}; the part takes at most {most}.", LowerIt);
                 }
 
                 if (!w.Ready && time >= 0.1 && w.MaxSeen >= 0.5 && w.MaxSeen < w.Rating.Min - Sandbox.SupplyMonitor.Hysteresis(w.Rating.Min))
@@ -1941,6 +1947,8 @@ namespace RobotTwin.CoreSim.Design
         }
 
         private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
+        private const string LowerIt = "Besleme gerilimini düşürün ya da araya bir regülatör koyun.";
+
         private const string FeedIt = "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.";
 
         private static string RatingSuggestion(AnalogDevice device, DeviceStress s)
@@ -1984,6 +1992,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın.";
                 case ChipLoad _:   // [cip-besleme]
                     return FeedIt;
+                case SubstrateDiode _:   // [yonga-siniri]
+                    return LowerIt;
                 case LinearRegulator _ when s.Key == "VIN":
                     return "Giriş gerilimini düşürün veya daha yüksek gerilimli regülatör seçin.";
                 case LinearRegulator _ when s.Key == "T":

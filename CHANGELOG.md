@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A part whose supply is wired the wrong way round burns out, and is told of.** A chip has a diode from its ground to its supply: on five volts it carries 4.3 A and the chip is burnt in a tenth of a second (`supply_reversed`), while a source that gives little spares it. The part then stays silent until it is repaired. `circuit.diagnose` says `SUPPLY_REVERSED`, from the drawing alone as well. Boards lose the piece behind the pin; the motor supply of the TB6612FNG and DRV8833 boards and the HC-SR501 are protected. Tests: ReversedSupplyTests [ters-besleme]
 - **Fault finding tells a part whose ends are joined.** A resistor, a lamp or an LED with both ends on one net, and an amplifier with both inputs on one, do nothing: `PINS_JOINED` names the pins. Tests: CircuitExampleTests [giris-kisa]
 - **Fault finding tells a missing ground wire.** `GROUND_OPEN` names the part whose supply pin is wired and whose ground pin is not, in place of the voltages that follow from it. Tests: BoardGroundTests [kart-topragi]
+- **A module's chip burns out on too high a supply.** Boards, regulators and motor drivers did; a 74HC00, an op-amp, an ADC or a CAN module went on working at 80 V. Nineteen kinds of part now have the absolute maximum of their data sheets: above it fault finding tells it, 15 % above it for a millisecond the chip burns out (`chip_overvoltage`) and the part is dead until it is repaired. Tests: ChipSupplyTests [yonga-siniri]
 
 ### Changed
 

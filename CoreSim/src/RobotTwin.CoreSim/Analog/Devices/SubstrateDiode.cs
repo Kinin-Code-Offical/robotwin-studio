@@ -7,7 +7,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 {
     /// <summary>
     /// [ters-besleme] The diode a chip's substrate makes from its ground to its supply. It carries nothing until the supply is wired the wrong way
-    /// round; then it carries whatever the source gives, heats, and takes the chip with it.
+    /// round; then it carries whatever the source gives, heats, and takes the chip with it. [yonga-siniri] Too high a supply breaks through the same
+    /// junctions the other way.
     /// </summary>
     public sealed class SubstrateDiode : AnalogDevice
     {
@@ -23,7 +24,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private readonly BodyDiode _diode = new BodyDiode(Resistance);
         private readonly ThermalState _die = new ThermalState(120, 10e-3);   // a small package on its board; the die and its frame
         private AnalogDevice[] _chip = Array.Empty<AnalogDevice>();
-        private double _voltSeconds, _worst;
+        private double _voltSeconds, _worst, _over;
 
         public SubstrateDiode(string id, int supply, int ground, string supplyPin, string groundPin) : base(id)
         {
@@ -42,6 +43,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>The input has a protection against it: nothing flows, and nothing is harmed.</summary>
         public bool Guarded { get; set; }
+
+        /// <summary>[yonga-siniri] The highest supply the chip's sheet lets it have (V, the absolute maximum); 0: not known, not judged.</summary>
+        public double MaxSupply { get; internal set; }
+
+        /// <summary>[yonga-siniri] The part's supply range is watched by itself: too high a supply is told of there.</summary>
+        internal bool Watched { get; set; }
 
         /// <summary>What burns out with it.</summary>
         public IReadOnlyList<AnalogDevice> Chip => _chip;
@@ -76,7 +83,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _diode.Reset();
             _die.Reset(25.0);
-            ReversedTime = _voltSeconds = _worst = Current = 0;
+            ReversedTime = _voltSeconds = _worst = _over = Current = 0;
         }
 
         /// <summary>A new part.</summary>
@@ -106,6 +113,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (Guarded || IsFailed) return;
+            if (MaxSupply > 0)
+            {
+                _over = Voltage > ChipLoad.GivesIn * MaxSupply ? _over + ctx.Dt : 0;
+                if (ctx.EnableDamage && _over >= ChipLoad.Bears)
+                {
+                    Fail(FailureMode.Short, EventCodes.ChipOvervoltage, $"{SupplyPin} beslemesinde {Voltage:F1} V (en çok {MaxSupply:G3} V): çipi yandı",
+                        Invariant($"{Voltage:F1} V on its {SupplyPin} supply (at most {MaxSupply:G3} V): its chip burnt out"), ctx);
+                    foreach (var d in _chip) d.DieWith(this, FailureMode.Open);
+                    return;
+                }
+            }
+
             _die.Advance(Voltage * Current, ctx.Dt, ctx.AmbientTempC);
             if (!ctx.EnableDamage || _die.TemperatureC < BurntC) return;
             Fail(FailureMode.Short, EventCodes.SupplyReversed, $"beslemesi ters bağlı: {SupplyPin}, {GroundPin} ucundan {-Voltage:F1} V aşağıda. Alt katmanından {_worst:F1} A geçti, çipi yandı",

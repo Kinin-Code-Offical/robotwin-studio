@@ -343,7 +343,7 @@ namespace RobotTwin.CoreSim
             [DriverOverheated] = "A motor driver's switches overheated and failed short.",
             [DriverOvercurrent] = "A motor driver burnt out on a current past its rating.",
             [DriverOvervoltage] = "A motor driver's supply passed its rating and its bridge gave in.",
-            [ChipOvervoltage] = "A board's microcontroller got more than its highest supply: it burnt out and its program stopped.",
+            [ChipOvervoltage] = "A chip got more than its highest supply and burnt out: a board's program stops with it, a module no longer works.",
             [DriverCurrentShutdown] = "A motor driver turned its bridge off on too much current; it tries again by itself.",
             [DriverThermalShutdown] = "A motor driver turned its outputs off on its own temperature; it goes on once it has cooled.",
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",

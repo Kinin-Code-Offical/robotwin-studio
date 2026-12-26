@@ -63,6 +63,69 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False(CircuitDiagnostics.NearByNature(new Resistor("R1", 1, 0, 100), "P"));
         }
 
+        /// <summary>
+        /// [yonga-siniri] Every part of the catalogue whose chip's highest supply is known: a little over it it goes on and is told of, well over it
+        /// it burns out and is told once, and repaired it lives again.
+        /// </summary>
+        [Fact]
+        public void AModulesChipGivesInWellAboveItsHighestSupply()
+        {
+            var lib = SpiceExportTests.Library;
+            var seen = new List<string>();
+            foreach (var preset in lib.Presets)
+            {
+                var def = lib.Get(preset.PartId);
+                if (def.Build == null || def.Symbol is SymbolKind.Ground or SymbolKind.PowerRail) continue;
+                (AnalogSimulator Sim, CompiledCircuit Compiled, Schematic Sheet, SubstrateDiode[] Dies) Fed(string plus, string minus, double volts)
+                {
+                    var sheet = SpiceExportTests.Circuit("t", ("dc-source", FormattableString.Invariant($"rs=0.1;voltage={volts:R}"), "N1 GND"),
+                        (preset.Id, "", string.Join(" ", def.Pins.Select(p => p.Name == plus ? "N1" : p.Name == minus ? "GND" : "-"))));
+                    var c = CircuitCompiler.Compile(sheet, lib);
+                    var s = new AnalogSimulator(c.Circuit);
+                    s.Initialize();
+                    return (s, c, sheet, c.Circuit.Devices.OfType<SubstrateDiode>().ToArray());
+                }
+
+                foreach (var known in Fed("", "", 0).Dies.Where(d => d.MaxSupply > 0))
+                {
+                    seen.Add(preset.Id + "." + known.SupplyPin);
+                    foreach (double times in new[] { 1.0, 1.1, 1.3 })
+                    {
+                        var (sim, compiled, sheet, dies) = Fed(known.SupplyPin, known.GroundPin, times * known.MaxSupply);
+                        for (int i = 0; i < 100; i++) sim.Step(1e-3);
+                        var die = dies.Single(d => d.SupplyPin == known.SupplyPin);
+                        string refDes = compiled.PartOf(die)!, at = $"{preset.Id} {known.SupplyPin} x{times}: ";
+                        Assert.True(die.IsFailed == times > 1.2, at + die.FailureReason);
+                        Assert.Equal(times > 1.2, compiled.Burnt(refDes));
+                        var stress = new StressTracker();
+                        stress.Sample(compiled.Circuit, sim.Time);
+                        var told = CircuitDiagnostics.Analyze(sheet, lib, compiled, sim, stress).Where(d => d.Code is "FAILED" or "OVER_RATING" or "SUPPLY_HIGH").ToList();
+                        if (times <= 1.0) Assert.True(told.Count == 0, at + string.Join(" | ", told.Select(d => d.Title)));
+                        if (!die.Watched && times == 1.1) Assert.Equal("OVER_RATING", Assert.Single(told).Code);
+                        if (times <= 1.2) continue;
+
+                        Assert.Equal(EventCodes.ChipOvervoltage, die.FailureCode);
+                        var burnt = Assert.Single(told, d => d.Code == "FAILED").InEnglish();
+                        Assert.EndsWith("was damaged: burnt out", burnt.Title);
+                        Assert.Contains("its chip burnt out", burnt.Detail);
+                        Assert.Contains("Lower the supply voltage", burnt.Suggestion);
+                        Assert.InRange(die.Current, 0.9 * times * known.MaxSupply / 10.1, 1.1 * times * known.MaxSupply / 10.1);
+
+                        // a new one on the right supply
+                        foreach (var d in compiled.DevicesOf(refDes)) d.Repair();
+                        ((VoltageSource)compiled.Circuit.Devices.Single(d => d is VoltageSource && d.Id.StartsWith("V", StringComparison.Ordinal))).Waveform = new DcWaveform(0.8 * known.MaxSupply);
+                        sim.Step(0.05);
+                        Assert.False(compiled.Burnt(refDes));
+                        Assert.InRange(sim.NodeVoltage(compiled.PinNode(refDes, known.SupplyPin)), 0.7 * known.MaxSupply, 0.81 * known.MaxSupply);
+                    }
+                }
+            }
+
+            Assert.True(seen.Count >= 24, string.Join(" ", seen));
+            Assert.Contains("74hc00.VCC", seen);
+            Assert.Contains("ws2812-8.VDD", seen);
+        }
+
         [Fact]
         public void AShortSpikeDoesNotBurnIt()
         {

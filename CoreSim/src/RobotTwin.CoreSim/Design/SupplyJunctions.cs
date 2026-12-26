@@ -57,6 +57,33 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>The inputs that take it: Pololu's TB6612FNG and DRV8833 carriers (the motors' supply), the HC-SR501's diode.</summary>
         private static readonly HashSet<string> Guarded = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tb6612fng.VM", "drv8833.VM", "tb6612-ch.VM", "pir-hcsr501.VCC" };
 
+        /// <summary>
+        /// [yonga-siniri] The absolute maximum of a chip's supply (V), by preset or by part. A module is here where its chips sit on its supply pin
+        /// themselves and their sheets were read; behind a regulator that no sheet names, or with a sheet that gives none, it is not judged.
+        /// </summary>
+        private static readonly Dictionary<string, double> Most = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["lm358.V+"] = 32,
+            ["lm324.V+"] = 32,
+            ["lm741.V+"] = 44,              // ±22 V
+            ["tl072.V+"] = 36,              // "larger than 36 V can permanently damage the device"; the newer die's table says 42
+            ["ne5532.V+"] = 44,             // ±22 V
+            ["mcp6002.V+"] = 7,
+            ["gate1.VCC"] = 7,              // SN74HC
+            ["gate2.VCC"] = 7,
+            ["mcp3008.VDD"] = 7,
+            ["mcp2515-module.VCC"] = 6,     // its TJA1050; the MCP2515 itself takes 7
+            ["can-transceiver.3V3"] = 6,    // SN65HVD230
+            ["ir-receiver.VS"] = 6,         // TSOP382xx
+            ["lm35.VCC"] = 35,
+            ["tmp36.VCC"] = 7,
+            ["lcd-i2c.VCC"] = 7,            // its PCF8574
+            ["ws2812-strip.VDD"] = 5.3,     // WS2812B
+            ["tb6612fng.VCC"] = 6,
+            ["l298n.5V"] = 7,               // the L298's VSS
+            ["a4988.VDD"] = 5.5
+        };
+
         /// <summary>Two potentiometers: nothing to burn.</summary>
         private const string NoChip = "joystick-axis";
 
@@ -76,7 +103,9 @@ namespace RobotTwin.CoreSim.Design
             {
                 var d = c.Add(new SubstrateDiode(c.Sub("SUB" + (pins.Length > 1 ? "." + supply : string.Empty)), c.Pin(supply), c.Pin(ground), supply, ground)
                 {
-                    Guarded = Guarded.Contains(def.Id + "." + supply) || Guarded.Contains(presetId + "." + supply)
+                    Guarded = Guarded.Contains(def.Id + "." + supply) || Guarded.Contains(presetId + "." + supply),
+                    MaxSupply = Most.TryGetValue(presetId + "." + supply, out double most) || Most.TryGetValue(def.Id + "." + supply, out most) ? most : 0,
+                    Watched = SupplyRatings.Of(presetId, def.Id).Any(r => string.Equals(r.Pin, supply, StringComparison.OrdinalIgnoreCase))
                 });
                 d.Takes(chip);
             }

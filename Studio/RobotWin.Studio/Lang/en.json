@@ -4733,6 +4733,7 @@
   "Uçları birleştiren kabloyu kaldırın ya da başka yerden geçirin.": "Remove the wire that joins the pins, or route it elsewhere.",
   "Toprak ucunu beslemenin − ucuna bağlayın.": "Connect its ground pin to the supply's − terminal.",
   "Besleme uçlarını yer değiştirin.": "Swap the two supply wires.",
+  "Besleme gerilimini düşürün ya da araya bir regülatör koyun. Sonra parçayı onarın (değiştirin).": "Lower the supply voltage or put a regulator in between. Then repair (replace) the part.",
   "Besleme uçlarını yer değiştirin. Sonra parçayı onarın (değiştirin).": "Swap the two supply wires. Then repair (replace) the part.",
   "Çipin transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden toprağa akar.": "The chip's transistors cannot hold this voltage off: they break through and the supply runs to ground through the chip.",
   "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.": "Feed the board from USB or its own supply input (VIN, VSYS); give its 5V and 3V3 pins only the voltage they are named for.",
