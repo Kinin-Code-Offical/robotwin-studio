@@ -72,6 +72,37 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.InRange(told[told.Count - 1].At, 0.999, 1.0000001);
         }
 
+        /// <summary>And so do the pieces a glass strip breaks into: the same ones, in the same order.</summary>
+        [Fact]
+        public void PiecesComeOutTheSameBesideOneAnother()
+        {
+            AnalysisResult Of(int cores)
+            {
+                var w = new WorldDocument();
+                w.Environment.Fracture = true;
+                foreach (double x in new[] { -0.155, 0.155 }) w.AddBody("box", 0.01, 0.08, 0.1, new WorldPose { X = x }, "ÇELİK").IsStatic = true;
+                var strip = w.AddBody("box", 0.4, 0.04, 0.003, new WorldPose { Z = 0.1 }, "CAM");
+                w.AddBody("cylinder", 0.08, 0.08, 0.1, new WorldPose { X = 0.004, Y = 0.05, Z = 0.4, Roll = 90 }, "ÇELİK");
+                return AnalysisRun.Run(w, new AnalysisSettings
+                {
+                    Preset = AnalysisPreset.Custom, Duration = 0.5, OutputRate = 100, Accuracy = AccuracyPreset.Standard, Firmware = false, Stress = true, StressObjects = new List<string> { strip.Id }, StressInstants = 4, Cores = cores,
+                    Clock = 1.8e9
+                });
+            }
+
+            AnalysisResult one = Of(1), many = Of(24);
+            Assert.InRange(one.PieceStress.Count, 2, 100);
+            Assert.Equal(one.PieceStress.Select(x => (x.Stress.Name, string.Join("+", x.Numbers))), many.PieceStress.Select(x => (x.Stress.Name, string.Join("+", x.Numbers))));
+            for (int k = 0; k < one.PieceStress.Count; k++)
+            {
+                var (a, b) = (one.PieceStress[k].Stress, many.PieceStress[k].Stress);
+                Assert.True(a.Nodes.SequenceEqual(b.Nodes), a.Name + ": its mesh");
+                Assert.Equal(a.Notes, b.Notes);
+                Assert.Equal(a.Frames.Count, b.Frames.Count);
+                for (int f = 0; f < a.Frames.Count; f++) Assert.True(a.Frames[f].VonMises.SequenceEqual(b.Frames[f].VonMises), a.Name + ": stress " + f);
+            }
+        }
+
         /// <summary>Twelve parts of 60 where there is room for 100: one at a time, though four lanes are there; of 30, three. One that needs a second does not wait for it.</summary>
         [Theory]
         [InlineData(60, 1)]

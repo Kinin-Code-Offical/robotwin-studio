@@ -787,42 +787,62 @@ namespace RobotTwin.CoreSim.Analysis
             s.StressMeshCheck = s.StressModal = false;
             s.StressInstants = Math.Min(s.StressInstants, MostInstants);
             if (s.Accuracy == AccuracyPreset.Auto) s.Accuracy = AccuracyPreset.Standard;
+            var turns = new List<(WorldObject Of, string Name, PieceRecord Piece)>();
             foreach (var of in result.PieceLoads.Values.GroupBy(p => p.ObjectId, StringComparer.OrdinalIgnoreCase))
             {
                 if (world.Find(of.Key) is not { } o) continue;
                 double whole = of.Max(p => p.Mass);
                 int number = 0;
                 foreach (var piece in of.Where(p => p.Loads.Count > 0 && p.Mass >= LeastPiece * whole).OrderByDescending(p => p.Mass).Take(MostPieces).OrderBy(p => p.Pieces[0].Number))
-                {
-                    if (cancel.IsCancellationRequested) return;
-                    string name = o.Name + " #" + ++number;
-                    var held = piece.Pieces.Length > 1 && result.Breaks != null ? PieceStress.Held(result.Breaks, piece) : null;
-                    if (held == null && piece.Pieces.Length > 1) continue;
-                    var solid = new MeshSolid(held?.Surface ?? piece.Pieces[0].Mesh, Vec3.Zero);
-                    var part = new PartGeometry
-                    {
-                        ObjectId = o.Id, Name = name, Solid = solid, MaterialName = o.Kind == WorldObjectKind.Board ? "FR4" : o.Material, Mass = piece.Mass, Shape = "mesh", Size = solid.Bounds.Size * 0.5,
-                        Solidity = WorldPhysics.SolidShare(o, o.Material), Weak = piece.Weak, ReferenceTemperature = world.Environment.AmbientC
-                    };
-
-                    var stress = StressJob.Run(part, s, held?.Loads ?? piece.Loads.Select(l => l[0]).ToList(), cancel, p => progress?.Invoke("Gerilme: " + name, p));
-                    if (stress.Frames.Count == 0) continue;
-                    var solved = new PieceStress { ObjectId = o.Id, Numbers = piece.Pieces.Select(p => p.Number).ToArray(), Stress = stress };
-                    if (held is { } bent)
-                    {
-                        // each node back to where it is in the straight piece: the replay bends it as far as it was at each moment
-                        solved.NodeOf = new byte[stress.NodeCount];
-                        for (int n = 0; n < stress.NodeCount; n++)
-                        {
-                            var (on, at) = bent.Back(stress.Node(n));
-                            solved.NodeOf[n] = (byte)on;
-                            (stress.Nodes[3 * n], stress.Nodes[3 * n + 1], stress.Nodes[3 * n + 2]) = ((float)at.X, (float)at.Y, (float)at.Z);
-                        }
-                    }
-
-                    result.PieceStress.Add(solved);
-                }
+                    turns.Add((o, o.Name + " #" + ++number, piece));
             }
+
+            // [render-serit] beside one another, as the whole parts
+            var all = new PieceStress?[turns.Count];
+            var share = new double[turns.Count];
+            void Solve(int k, StressLanes.Lane lane, CancellationToken stop)
+            {
+                var (o, name, piece) = turns[k];
+                void Tell(double at)
+                {
+                    lock (share)
+                    {
+                        share[k] = at;
+                        progress?.Invoke("Gerilme: " + name, share.Sum() / share.Length);
+                    }
+                }
+
+                var held = piece.Pieces.Length > 1 && result.Breaks != null ? PieceStress.Held(result.Breaks, piece) : null;
+                if (held == null && piece.Pieces.Length > 1) return;
+                var solid = new MeshSolid(held?.Surface ?? piece.Pieces[0].Mesh, Vec3.Zero);
+                var part = new PartGeometry
+                {
+                    ObjectId = o.Id, Name = name, Solid = solid, MaterialName = o.Kind == WorldObjectKind.Board ? "FR4" : o.Material, Mass = piece.Mass, Shape = "mesh", Size = solid.Bounds.Size * 0.5,
+                    Solidity = WorldPhysics.SolidShare(o, o.Material), Weak = piece.Weak, ReferenceTemperature = world.Environment.AmbientC
+                };
+
+                var stress = StressJob.Run(part, s, held?.Loads ?? piece.Loads.Select(l => l[0]).ToList(), stop, Tell, null, lane);
+                Tell(1);
+                if (stress.Frames.Count == 0) return;
+                var solved = new PieceStress { ObjectId = o.Id, Numbers = piece.Pieces.Select(p => p.Number).ToArray(), Stress = stress };
+                if (held is { } bent)
+                {
+                    // each node back to where it is in the straight piece: the replay bends it as far as it was at each moment
+                    solved.NodeOf = new byte[stress.NodeCount];
+                    for (int n = 0; n < stress.NodeCount; n++)
+                    {
+                        var (on, at) = bent.Back(stress.Node(n));
+                        solved.NodeOf[n] = (byte)on;
+                        (stress.Nodes[3 * n], stress.Nodes[3 * n + 1], stress.Nodes[3 * n + 2]) = ((float)at.X, (float)at.Y, (float)at.Z);
+                    }
+                }
+
+                all[k] = solved;
+            }
+
+            if (cancel.IsCancellationRequested) return;
+            new StressLanes().Run(Enumerable.Range(0, turns.Count).Select(k => (Action<StressLanes.Lane, CancellationToken>)((lane, stop) => Solve(k, lane, stop))).ToArray(), StressLanes.For(s.Cores), cancel);
+            result.PieceStress.AddRange(all.Where(p => p != null)!);
         }
 
         /// <summary>Geometry, material and pose of an object's physical body; of one that broke, the whole it was ([kirilma-render]): its loads are the whole part's, up to the break.</summary>
