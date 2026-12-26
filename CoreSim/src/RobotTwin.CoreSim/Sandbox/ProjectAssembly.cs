@@ -6,6 +6,7 @@ using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
@@ -490,17 +491,21 @@ namespace RobotTwin.CoreSim.Sandbox
             double side = Math.Max(yaw0 == 0 ? 0.03 : 0, Math.Max(0.001 - inner, plateWidth / 2 + 0.001 - shaftTip));
             bool rearward = four && yaw0 == 0 && (axleX < axle2X) != between;   // the first axle's bodies lie towards the back
 
+            // [motor-fisi] a plug that stands higher than its motor (an N20's encoder board) came out through the plate: such a motor hangs plug down
+            double plug = ModelBody.Of(ml, library)?.Pins.Values.Select(p => p.Z).DefaultIfEmpty(0).Max() ?? 0;
+            bool plugDown = yaw0 == 0 && plug > height + 0.0005;
+
             // [dort-teker] where the motor of an axle stands on the left or the right, its body ahead of its shaft or behind it
             WorldPose At(double x, bool left, bool turned) => left
                 ? turned ? new WorldPose { X = x + shaftX, Y = side, Z = motorZ + 2 * shaftZ, Pitch = 180 } : new WorldPose { X = x - shaftX, Y = side, Z = motorZ, Yaw = yaw0 }
                 : turned ? new WorldPose { X = x + shaftX, Y = -side, Z = motorZ, Yaw = 180 }
                 : yaw0 == 0 ? new WorldPose { X = x - shaftX, Y = -side, Z = motorZ + 2 * shaftZ, Roll = 180 }
                 : new WorldPose { X = x + shaftX, Y = -side, Z = motorZ, Yaw = yaw0 > 0 ? yaw0 - 180 : yaw0 + 180 };
-            ml.Pose = At(axleX, true, rearward);
+            ml.Pose = At(axleX, true, plugDown || rearward);
             // Rolled over (as on a real kit) so both shafts share one axle; raised so its shaft is at the same height
             // as the left one's (the gearbox shaft is not at mid-height): both wheels touch the floor, the robot sits level.
             // One whose shaft leaves at its end is turned about instead, the two end to end.
-            mr.Pose = At(axleX, false, rearward);
+            mr.Pose = At(axleX, false, !plugDown && rearward);
             ml.MirroredLeads = leftMount.Reverse;
             mr.MirroredLeads = !rightMount.Reverse;   // mirrored on the axle: swapped leads make "forward" forward
             fixedTo.Add(ml);
@@ -538,7 +543,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 wheel.ProjectRef = pid + Own + (left ? "tekerlek-sol2" : "tekerlek-sağ2");
                 if (second[k] is { } motor)
                 {
-                    motor.Pose = At(axle2X, left, yaw0 == 0 && (axle2X < axleX) != between);
+                    motor.Pose = At(axle2X, left, plugDown ? left : yaw0 == 0 && (axle2X < axleX) != between);
                     motor.MirroredLeads = left ? secondMounts[k]!.Reverse : !secondMounts[k]!.Reverse;
                     fixedTo.Add(motor);
                     w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wheel.Id, ObjectB = motor.Id, PortB = "shaft" });

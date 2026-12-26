@@ -7,6 +7,7 @@ using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -36,8 +37,9 @@ namespace RobotTwin.CoreSim.Tests
             Tie(sch.AddPart(Lib, "bat-2s-lipo", new GridPoint(-30, 0)), ("+", "VBAT"), ("-", "GND"));
             foreach (string side in new[] { "L", "R" })
                 Tie(sch.AddPart(Lib, "tb6612-ch", new GridPoint(28, side == "L" ? 2 : 22)), ("VM", "VBAT"), ("GND", "GND"), ("PWM", pwm.Length > 0 ? pwm : "PWM" + side), ("OUT", "OUT" + side));
+            var (lead, other) = Lib.Find(Lib.FindPreset(part)?.PartId ?? part)!.MotorLeads!.Value;
             for (int i = 0; i < motors; i++)
-                Tie(sch.AddPart(Lib, part, new GridPoint(60 + 20 * i, 2)), ("A", (halves ? i < motors / 2 : i % 2 == 0) ? "OUTL" : "OUTR"), ("B", "GND"));
+                Tie(sch.AddPart(Lib, part, new GridPoint(60 + 20 * i, 2)), (lead, (halves ? i < motors / 2 : i % 2 == 0) ? "OUTL" : "OUTR"), (other, "GND"));
             sch.Assembly = AssemblyDocument.AutoConfigure(sch, Lib, new AssemblyDocument { Kind = VehicleKind.Rover, Arena = "empty" });
             return sch;
         }
@@ -56,6 +58,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(-a.AxleX, a.SecondAxle!.Value, 9);
             Assert.Equal(new[] { "L", "R" }, Car(3).Assembly!.Motors.Select(m => m.Role));   // a third alone turns something else
             Assert.Null(Car(2).Assembly!.SecondAxle);
+        }
+
+        /// <summary>[motor-fisi] Whatever motor a rover stands on, its plug is under the plate, not in it: an encoder's came out on top.</summary>
+        [Fact]
+        public void NoMotorsPlugStandsInThePlate()
+        {
+            var motors = Lib.Presets.Where(p => Lib.Find(p.PartId)?.MotorLeads != null).Select(p => p.Id).ToList();
+            var bad = new List<string>();
+            int built = 0;
+            foreach (string id in motors)
+                foreach (int n in new[] { 2, 4 })
+                {
+                    var w = ProjectAssembly.Build(new ProjectPackage { Schematic = Car(n, part: id) }, Lib);
+                    if (w.Objects.FirstOrDefault(o => o.Kind == WorldObjectKind.Body && o.Shape == "plate") is not { } plate) continue;
+                    built++;
+                    foreach (var m in w.Objects.Where(o => o.PresetId == id))
+                        foreach (var (pin, at) in ModelBody.Of(m, Lib)!.Pins)
+                        {
+                            var p = m.Pose.Position + m.Pose.Orientation.Rotate(at);
+                            if (Math.Abs(p.X) < plate.SizeX / 2 && Math.Abs(p.Y) < plate.SizeY / 2 && p.Z > plate.Pose.Z - 0.0002) bad.Add(FormattableString.Invariant($"{id} ×{n} {m.Name} {pin}: {(p.Z - plate.Pose.Z) * 1000:0.0} mm"));
+                        }
+                }
+
+            _out.WriteLine($"{motors.Count} motors, {built} rovers; {string.Join("; ", bad.Take(30))}");
+            Assert.Empty(bad);
+            Assert.True(built > 8);
         }
 
         [Fact]
