@@ -215,14 +215,23 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     internal sealed class SurfaceTree
     {
+        private struct Node
+        {
+            public Aabb Box;
+            public int Left, Right, Start, Count;   // Left -1: a leaf
+        }
+
         private readonly VisualSurface[] _items;
-        private readonly List<(Aabb Box, int Left, int Right, int Start, int Count)> _nodes = new List<(Aabb, int, int, int, int)>();
+        private readonly Aabb[] _boxes;
+        private Node[] _nodes = Array.Empty<Node>();
+        private int _count;
 
         public SurfaceTree(IReadOnlyList<VisualSurface> surfaces)
         {
             _items = new VisualSurface[surfaces.Count];
             for (int i = 0; i < _items.Length; i++) _items[i] = surfaces[i];
             if (_items.Length > 0) Split(0, _items.Length);
+            _boxes = Array.ConvertAll(_items, s => s.Bounds);
         }
 
         private int Split(int start, int count)
@@ -237,21 +246,23 @@ namespace RobotTwin.CoreSim.Automation
                 centres = centres.Include(b.Center);
             }
 
-            int at = _nodes.Count;
-            _nodes.Add((box, -1, -1, start, count));
+            int at = _count++;
+            if (at == _nodes.Length) Array.Resize(ref _nodes, Math.Max(16, 2 * at));
+            _nodes[at] = new Node { Box = box, Left = -1, Right = -1, Start = start, Count = count };
             var size = centres.Size;
             double most = Math.Max(size.X, Math.Max(size.Y, size.Z));
             if (count <= 2 || !(most > 0)) return at;
             Func<VisualSurface, double> along = size.X >= most ? s => s.Bounds.Center.X : size.Y >= most ? s => s.Bounds.Center.Y : s => s.Bounds.Center.Z;
             Array.Sort(_items, start, count, Comparer<VisualSurface>.Create((a, b) => along(a).CompareTo(along(b))));
             int half = count / 2, left = Split(start, half), right = Split(start + half, count - half);
-            _nodes[at] = (box, left, right, 0, 0);
+            (_nodes[at].Left, _nodes[at].Right, _nodes[at].Count) = (left, right, 0);
             return at;
         }
 
-        private static bool Meets(in Aabb box, Vec3 o, double ix, double iy, double iz, double reach)
+        private static bool Meets(in Aabb box, Vec3 o, double ix, double iy, double iz, double reach, out double near)
         {
-            double a = (box.Min.X - o.X) * ix, b = (box.Max.X - o.X) * ix, near = Math.Min(a, b), far = Math.Max(a, b);
+            double a = (box.Min.X - o.X) * ix, b = (box.Max.X - o.X) * ix, far = Math.Max(a, b);
+            near = Math.Min(a, b);
             (a, b) = ((box.Min.Y - o.Y) * iy, (box.Max.Y - o.Y) * iy);
             near = Math.Max(near, Math.Min(a, b));
             far = Math.Min(far, Math.Max(a, b));
@@ -262,31 +273,47 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The first surface a ray meets nearer than <paramref name="reach"/>, or null.</summary>
-        public VisualSurface? First(Vec3 from, Vec3 dir, double reach, VisualSurface? past, out RayHit hit)
+        public VisualSurface? First(Vec3 start, Vec3 dir, double reach, VisualSurface? past, out RayHit hit)
         {
             hit = default;
-            if (_nodes.Count == 0) return null;
+            if (_count == 0) return null;
             double ix = 1 / (dir.X == 0 ? 1e-300 : dir.X), iy = 1 / (dir.Y == 0 ? 1e-300 : dir.Y), iz = 1 / (dir.Z == 0 ? 1e-300 : dir.Z);
             VisualSurface? first = null;
+            int which = -1;
+            double limit = reach * (1 + 1e-12);   // (two faces lying in one another: both are asked, whichever's box the ray enters first)
             Span<int> stack = stackalloc int[64];   // (halves of halves: 64 deep is more surfaces than there can be)
-            int n = 0;
-            stack[n++] = 0;
+            Span<double> from = stackalloc double[64];
+            if (!Meets(_nodes[0].Box, start, ix, iy, iz, limit, out from[0])) return null;
+            int n = 1;
+            stack[0] = 0;
             while (n > 0)
             {
-                var node = _nodes[stack[--n]];
-                if (!Meets(node.Box, from, ix, iy, iz, reach)) continue;
+                ref var node = ref _nodes[stack[--n]];
+                if (from[n] > limit) continue;
                 if (node.Left >= 0)
                 {
-                    stack[n++] = node.Right;
-                    stack[n++] = node.Left;
+                    bool left = Meets(_nodes[node.Left].Box, start, ix, iy, iz, limit, out double nearLeft);
+                    bool right = Meets(_nodes[node.Right].Box, start, ix, iy, iz, limit, out double nearRight);
+                    if (left && right && nearRight < nearLeft)
+                    {
+                        (stack[n], from[n]) = (node.Left, nearLeft);
+                        n++;
+                        left = false;
+                    }
+
+                    if (right) (stack[n], from[n++]) = (node.Right, nearRight);
+                    if (left) (stack[n], from[n++]) = (node.Left, nearLeft);
                     continue;
                 }
 
                 for (int i = node.Start; i < node.Start + node.Count; i++)
                 {
                     var s = _items[i];
-                    if (ReferenceEquals(s, past) || !s.Raycast(from, dir, reach, out var h) || h.Distance >= reach) continue;
-                    (first, hit, reach) = (s, h, h.Distance);
+                    if (ReferenceEquals(s, past) || !Meets(_boxes[i], start, ix, iy, iz, limit, out _)) continue;
+                    // (two met at the same place: the one that stands before the other here, whichever was come to first)
+                    if (!s.Raycast(start, dir, i < which ? BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(reach) + 1) : reach, out var h)) continue;
+                    (first, hit, reach, which) = (s, h, h.Distance, i);
+                    limit = reach * (1 + 1e-12);
                 }
             }
 

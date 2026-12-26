@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+#if NET9_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -272,52 +275,14 @@ namespace RobotTwin.CoreSim.Mechanics
             double len = direction.Length;
             if (_nodes == 0 || len < 1e-300) return false;
             var d = direction / len;
-            double ix = 1 / d.X, iy = 1 / d.Y, iz = 1 / d.Z;
-            double best = maxDistance;
-            int bestTri = -1;
-            double bu = 0, bv = 0;
-            Span<int> stack = stackalloc int[2 * _depth + 4];   // [perf] asked a million times a second by wires: not from the heap
-            Span<double> from = stackalloc double[2 * _depth + 4];   // (where the ray enters each: its box is asked once)
-            int sp = 0;
-            if (!BoxHit(0, origin, ix, iy, iz, best, out from[0])) return false;
-            stack[sp++] = 0;
-            while (sp > 0)
-            {
-                int node = stack[--sp];
-                if (from[sp] > best) continue;
-                if (_left[node] < 0)
-                {
-                    int end = _start[node] + _count[node];
-                    for (int i = _start[node]; i < end; i++)
-                    {
-                        if (Intersect(i, origin, d, best, cullBackFaces, out double t, out double u, out double v))
-                        {
-                            best = t;
-                            bestTri = i;
-                            bu = u;
-                            bv = v;
-                        }
-                    }
-
-                    continue;
-                }
-
-                int l = _left[node], r = _right[node];
-                bool hl = BoxHit(l, origin, ix, iy, iz, best, out double tl);
-                bool hr = BoxHit(r, origin, ix, iy, iz, best, out double tr);
-                // Push the far child first so the near one is processed first.
-                if (hl && hr)
-                {
-                    bool first = tl <= tr;
-                    (stack[sp], from[sp]) = first ? (r, tr) : (l, tl);
-                    sp++;
-                    (stack[sp], from[sp]) = first ? (l, tl) : (r, tr);
-                    sp++;
-                }
-                else if (hl) (stack[sp], from[sp++]) = (l, tl);
-                else if (hr) (stack[sp], from[sp++]) = (r, tr);
-            }
-
+            if (!BoxHit(0, origin, Over(d.X), Over(d.Y), Over(d.Z), maxDistance + Math.Abs(maxDistance) * Slack, out _)) return false;
+            double best, bu, bv;
+            int bestTri;
+#if NET9_0_OR_GREATER
+            if (_nodes > 1 && !Narrow && Vector256.IsHardwareAccelerated) bestTri = DownWide(origin, d, maxDistance, cullBackFaces, out best, out bu, out bv);
+            else
+#endif
+                bestTri = DownNarrow(origin, d, maxDistance, cullBackFaces, out best, out bu, out bv);
             if (bestTri < 0) return false;
             int o = 9 * bestTri;
             var e1 = new Vec3(_tri[o + 3], _tri[o + 4], _tri[o + 5]);
@@ -617,7 +582,7 @@ namespace RobotTwin.CoreSim.Mechanics
             tEnter = tmin;
             // NaN (origin on a slab plane with a zero direction component) counts as a hit: conservative.
             if (double.IsNaN(tmin) || double.IsNaN(tmax)) return true;
-            return tmax >= Math.Max(tmin, 0) && tmin <= maxT;
+            return tmax * Later >= Math.Max(tmin, 0) && tmin <= maxT;
         }
 
         private bool Intersect(int i, Vec3 o, Vec3 d, double maxT, bool cull, out double t, out double u, out double v)
