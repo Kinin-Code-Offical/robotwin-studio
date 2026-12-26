@@ -509,11 +509,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_y.Length < m) _y = new double[m];
             var y = _y;
             for (int i = 0; i < m; i++) y[i] = want[_active[i] / 4];
+            // [kacik-bag] all the rows' swaps first: what is below the diagonal was swapped along with them
+            for (int k = 0; k < m; k++) (y[k], y[_swap[k]]) = (y[_swap[k]], y[k]);
             for (int k = 0; k < m; k++)
-            {
-                (y[k], y[_swap[k]]) = (y[_swap[k]], y[k]);
                 for (int i = k + 1; i < m; i++) y[i] -= _lu[i * m + k] * y[k];
-            }
 
             for (int i = m - 1; i >= 0; i--)
             {

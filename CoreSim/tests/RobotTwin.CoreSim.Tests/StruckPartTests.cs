@@ -38,6 +38,43 @@ namespace RobotTwin.CoreSim.Tests
             return SectionChain.Of(mesh, Vec3.UnitX, mass, m.Density, count, at)!;
         }
 
+        /// <summary>
+        /// [kacik-bag] An end held against moving and turning is held the same wherever on it the joint stands, and in whichever order its six ties come. A joint beside
+        /// the middle (that of a piece broken off lengthwise) made them pull ten times harder at every other step, with no end to it.
+        /// </summary>
+        [Fact]
+        public void WhereOnAnEndItsJointStandsChangesNothing()
+        {
+            var m = StructuralMaterial.For("MDF");
+            var size = new Vec3(0.032, 0.0063, 0.0059);
+            var mesh = Box(size);
+            double mass = m.Density * size.X * size.Y * size.Z, spring = 3.3e5, shortest = 4e-4;
+            var chain = Cut(mesh, mass, m, shortest, new Vec3(-size.X / 2, 0, 0), new Vec3(size.X / 2 - 0.004, 0, 0));
+            (double Peak, double Force, double Moment) Struck(Vec3 joint, bool backwards)
+            {
+                var part = Of(chain, m, new StruckPart.Other(0.001, new Vec3(size.X / 2 - 0.004, 0.001, 0.006), Mat3.Identity * 1e-8));
+                var ways = new[] { Vec3.UnitZ, Vec3.UnitY, Vec3.UnitX };
+                for (int i = 0; i < 3; i++) part.Tie(StruckPart.Part, StruckPart.Ground, joint, ways[backwards ? 2 - i : i]);
+                for (int i = 0; i < 3; i++) part.Hold(StruckPart.Part, StruckPart.Ground, joint, ways[backwards ? 2 - i : i]);
+                part.Touch(StruckPart.Part, 0, new Vec3(size.X / 2 - 0.004, 0.001, size.Z / 2), -Vec3.UnitZ, -Vec3.UnitZ, spring, 0, 0.31);
+                var o = part.Run(shortest, toTheEnd: true)!.Value;
+                return (o.Peak, o.Load.Force.Length, o.Load.Moment.Length);
+            }
+
+            var (peak, force, moment) = Struck(new Vec3(-size.X / 2, 0, 0), false);
+            _out.WriteLine($"in the middle: {peak:0.000} N, through the section {force:0.000} N and {moment * 1000:0.000} N·mm");
+            Assert.InRange(peak, 0.1, 100);
+            foreach (var joint in new[] { new Vec3(-size.X / 2, 0, size.Z / 2), new Vec3(-size.X / 2, size.Y / 2, -size.Z / 2), new Vec3(-size.X / 2, 0.02, 0.03) })
+                foreach (bool backwards in new[] { false, true })
+                {
+                    var (p, f, t) = Struck(joint, backwards);
+                    _out.WriteLine($"at ({joint.Y * 1000:0.0}, {joint.Z * 1000:0.0}) mm{(backwards ? ", backwards" : "")}: {p:0.000} N, {f:0.000} N, {t * 1000:0.000} N·mm");
+                    Assert.Equal(1, p / peak, 3);
+                    Assert.Equal(1, f / force, 3);
+                    Assert.Equal(1, t / moment, 3);
+                }
+        }
+
         /// <summary>ẍ + w²x = g(t), stepped finely: shares nothing with the code under test.</summary>
         private static double Swung(double w, double t, Func<double, double> g)
         {

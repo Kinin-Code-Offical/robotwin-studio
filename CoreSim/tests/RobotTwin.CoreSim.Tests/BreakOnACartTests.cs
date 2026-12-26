@@ -55,6 +55,7 @@ namespace RobotTwin.CoreSim.Tests
 
             var cart = p.Scene.Bodies.First(b => b.Tag == plate);
             var body = p.Scene.Bodies.First(b => b.Tag == watched);
+            if (what != "glass") body.Velocity += new Vec3(0, 0, -3);   // (falling alone it brings the strip to its yield and no further)
             for (int i = 0; i < 0.45 / p.Step; i++) p.Advance(p.Step, null);
             var at = body.Position - cart.Position;
             double bent = p.Bends.Sum(b => b.Angle) * 180 / Math.PI;
