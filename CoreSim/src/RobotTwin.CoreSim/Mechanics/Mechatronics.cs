@@ -187,6 +187,9 @@ namespace RobotTwin.CoreSim.Mechanics
         public SceneBody Body { get; }
         internal MassProperties Mass { get; }
         internal Vec3 At { get; }
+
+        /// <summary>Where a point that stood there on the vehicle (its own frame) is now that the module has gone (m).</summary>
+        public Vec3 Now(Vec3 onVehicle) => Body.ToWorld(onVehicle - At);
     }
 
     /// <summary>

@@ -10,6 +10,7 @@ namespace RobotWin.Studio.Assembly3D
         private void ResetMotion()
         {
             foreach (var (rot, _, _) in _spinners) rot.Angle = 0;
+            PutBack();
             foreach (var (prop, blades, blur, _) in _props)
             {
                 if (!prop.Children.Contains(blades)) prop.Children.Add(blades);

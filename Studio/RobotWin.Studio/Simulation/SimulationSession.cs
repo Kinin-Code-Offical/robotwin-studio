@@ -515,9 +515,42 @@ namespace RobotWin.Studio.Simulation
 
         // ------------------------------------------------------------------ interaction
 
+        /// <summary>A hand works a button or a switch: its first contact closes or opens, and its others go with it.</summary>
         public void SetSwitch(string refDes, bool closed)
         {
-            if (MainDevice(refDes) is Switch s) s.Closed = closed;
+            if (_run?.HandOf(refDes, out _) is { } worked) worked.Hand.Closed = closed;   // [elle-isletme] an emergency stop has two contacts, an RCD two poles
+        }
+
+        /// <summary>[elle-isletme] An emergency stop pressed and let go opens and closes both of its contacts, and an RCD's lever both poles; what is wrong, or nothing.</summary>
+        internal static string SwitchCheck()
+        {
+            var work = Shell.Workspace.Current;
+            var before = work.Schematic;
+            string? path = work.FilePath;
+            try
+            {
+                var circuit = new Schematic();
+                foreach (string id in new[] { "estop", "rcd", "button" }) circuit.AddPart(work.Library, id, new GridPoint(0, 20 * circuit.Parts.Count));
+                work.Load(circuit, null);
+                var session = work.Simulation;
+                if (!session.Start()) return "the circuit did not start: " + session._message;
+                foreach (var part in circuit.Parts)
+                {
+                    var contacts = session.Compiled!.DevicesOf(part.RefDes).OfType<Switch>().ToList();
+                    bool first = contacts[0].Closed;
+                    session.SetSwitch(part.RefDes, !first);
+                    if (contacts.Any(c => c.Closed == first)) return part.RefDes + ": a contact stayed as it was";
+                    session.SetSwitch(part.RefDes, first);
+                    if (contacts.Any(c => c.Closed != first)) return part.RefDes + ": a contact did not come back";
+                }
+
+                return string.Empty;
+            }
+            finally
+            {
+                work.Simulation.Stop();
+                work.Load(before, path);
+            }
         }
 
         public void SetPotPosition(string refDes, double position)

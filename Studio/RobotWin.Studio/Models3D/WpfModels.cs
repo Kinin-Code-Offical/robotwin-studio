@@ -194,6 +194,7 @@ namespace RobotWin.Studio.Models3D
         }
 
         public static Matrix3D Rx(double degrees) => R(new Vector3D(1, 0, 0), degrees);
+        public static Matrix3D Ry(double degrees) => R(new Vector3D(0, 1, 0), degrees);
         public static Matrix3D Rz(double degrees) => R(new Vector3D(0, 0, 1), degrees);
     }
 }

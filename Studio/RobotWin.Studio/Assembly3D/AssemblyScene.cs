@@ -85,6 +85,7 @@ namespace RobotWin.Studio.Assembly3D
             }
 
             Vehicle.Children.Add(chassisFrame);
+            _chassis = chassisFrame;
             // Soft contact shadow under the vehicle (follows x/y, fades with height).
             var shadowBrush = new RadialGradientBrush();
             shadowBrush.GradientStops.Add(new GradientStop(Color.FromArgb(150, 0, 0, 0), 0));
@@ -145,6 +146,7 @@ namespace RobotWin.Studio.Assembly3D
             _comOffset.OffsetY = -mech.CenterOfMass.Y;
             _comOffset.OffsetZ = -mech.CenterOfMass.Z;
             SetPose(mech.Body.Position, mech.Body.Orientation);
+            UpdateCameOff(mech);
             UpdateBodies(mech);
             foreach (var (rot, index, isProp) in _spinners)
             {
@@ -351,7 +353,7 @@ namespace RobotWin.Studio.Assembly3D
             if (_previewMovables.Children.Count > 0) _previewMovables.Children.Clear();
             foreach (var b in mech.World.Scene.Bodies)
             {
-                if (b.IsStatic || b == mech.Body) continue;
+                if (b.IsStatic || b == mech.Body || _gone.Contains(b)) continue;
                 if (!_bodyVisuals.TryGetValue(b, out var transform))
                 {
                     var visual = BodyVisual(b);
@@ -511,6 +513,7 @@ namespace RobotWin.Studio.Assembly3D
                 tg.Children.Add(new TranslateTransform3D(a.WheelX(role), side * halfTrack, wz));
                 wheel.Transform = tg;
                 Vehicle.Children.Add(wheel);
+                _wheels.Add((wheel, i));
                 _spinners.Add((rot, i, false));
             }
 
@@ -606,6 +609,7 @@ namespace RobotWin.Studio.Assembly3D
                 var group = new Model3DGroup { Transform = new MatrixTransform3D(mx) };
                 group.Children.Add(inst.Root);
                 Vehicle.Children.Add(group);
+                _carried[m.RefDes] = (group, mx);
                 if (inst.Screen != null) _screens.Add((m.RefDes, inst.Screen, inst.ScreenStyle));
                 _heat[m.RefDes] = MakeHeat(m.RefDes, inst, mx);
             }
@@ -672,7 +676,7 @@ namespace RobotWin.Studio.Assembly3D
                         break;
                 }
 
-                var mx = Models3D.WpfMx.T(-anchor.X, -anchor.Y, -anchor.Z) * orient * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.Rz(s.Yaw) * Models3D.WpfMx.T(mount.X, mount.Y, mount.Z);
+                var mx = Models3D.WpfMx.T(-anchor.X, -anchor.Y, -anchor.Z) * orient * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.Ry(s.Pitch) * Models3D.WpfMx.Rz(s.Yaw) * Models3D.WpfMx.T(mount.X, mount.Y, mount.Z);
                 var group = new Model3DGroup { Transform = new MatrixTransform3D(mx) };
                 group.Children.Add(inst.Root);
                 Vehicle.Children.Add(group);
@@ -683,8 +687,13 @@ namespace RobotWin.Studio.Assembly3D
                     Vehicle.Children.Add(Model(Box(s.X - 0.012, s.Y, (mount.Z + top) / 2, 0.002, 0.008, Math.Max(0.002, top - mount.Z)), Matte(Rgb(0x55555C))));
                 }
 
-                if (s.Kind == SensorKind.Lidar && s.Z > 0.002)   // [arac-lidar] its post on the deck
-                    Vehicle.Children.Add(Model(Box(s.X, s.Y, deck + s.Z / 2, 0.02, 0.02, s.Z), Matte(Rgb(0x55555C))));
+                else if (s.Z > 0.002)   // [arac-lidar] what holds it over the deck
+                {
+                    var (thick, wide) = s.Kind == SensorKind.Lidar ? (0.02, 0.02) : (0.003, 0.012);
+                    var post = Model(Box(0, 0, deck + s.Z / 2, thick, wide, s.Z), Matte(Rgb(0x55555C)));
+                    post.Transform = new MatrixTransform3D(Models3D.WpfMx.Rz(s.Yaw) * Models3D.WpfMx.T(s.X, s.Y, 0));
+                    Vehicle.Children.Add(post);
+                }
 
                 if (!_heat.ContainsKey(s.RefDes)) _heat[s.RefDes] = MakeHeat(s.RefDes, inst, mx);
             }
@@ -696,6 +705,7 @@ namespace RobotWin.Studio.Assembly3D
             var pcb = Matte(Rgb(0x1D4F91), 0.15);
             group.Children.Add(Model(Box(0, 0, 0, 0.02, 0.016, 0.002), pcb));
             var tg = new Transform3DGroup();
+            tg.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), s.Pitch)));
             tg.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), s.Yaw)));
             tg.Children.Add(new TranslateTransform3D(s.X, s.Y, s.Z + deck));
             group.Transform = tg;

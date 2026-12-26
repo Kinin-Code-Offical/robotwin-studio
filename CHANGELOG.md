@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A pressed emergency stop on the Circuit page opens both of its contacts, and a residual-current breaker both of its poles; only the first turned. A circuit breaker and a residual-current breaker have an open and close button on the World page. [elle-isletme]
+- On the Assembly page a wheel that came off stayed drawn on its axle, and a module that tore off stayed on the deck while a plain box lay on the floor. The axle is empty now, the module lies where it fell, drawn as the part it is, and a sensor mounted at a tilt is drawn tilted. [montaj-kopan]
 - What rides a springy part for a hundred touches leaves at the speed the part gives back. Where in a step each touch began and ended put up to 7 % on or off that speed, by chance; now it is within 1 % of the same blow in eight times the steps, and never more than came. [sekme-adimi]
 - **What strikes a slender part bends it alike, whichever of the two the contact names first.** Named first, what struck was left out of how long the blow is watched: a 1 kg hammer on a clamped strip was given up a fifth of the way into its press, at 0.11 of the strip's strength instead of 0.38, so a part could stay whole under a blow that breaks it, or throw the hammer back by its material's bounce alone. [sira-vurus]
 - Blows apart in time are not a load that stays: a part tapped three times counted as pressed all the while, and broke at a load that short taps do not break it by. [ayri-vurus]
