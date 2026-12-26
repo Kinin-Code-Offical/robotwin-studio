@@ -181,6 +181,9 @@ namespace RobotTwin.CoreSim.Design
         };
 
         /// <summary>The morpho pins with nothing of the chip on them by the board's default (solder bridges open, or no such pin).</summary>
+        /// <summary>[pin-koruma] The STM32F103's pins that are not five-volt tolerant (its sheet's pin table has no FT on them); PC13–15 are the others.</summary>
+        private static readonly HashSet<string> BluePillOrdinary = new HashSet<string>(StringComparer.Ordinal) { "PA0", "PA1", "PA2", "PA3", "PA4", "PA5", "PA6", "PA7", "PB0", "PB1", "PB5" };
+
         private static readonly HashSet<string> NucleoUnwired = new HashSet<string>(StringComparer.Ordinal) { "PC14", "PC15", "PH0", "PH1" };
 
         public static void Register(PartLibrary lib)
@@ -251,7 +254,8 @@ namespace RobotTwin.CoreSim.Design
                 {
                     DriveResistance = backup ? 150.0 : 50.0,
                     PullupResistance = 40e3,
-                    AbsoluteMaxCurrent = backup ? 0.01 : 0.025
+                    AbsoluteMaxCurrent = backup ? 0.01 : 0.025,
+                    Protection = backup || BluePillOrdinary.Contains(name) ? PinProtection.Stm32 : PinProtection.Stm32FiveVolt
                 });
             }
 
@@ -362,7 +366,8 @@ namespace RobotTwin.CoreSim.Design
                 {
                     DriveResistance = backup ? 150.0 : 50.0,
                     PullupResistance = 40e3,
-                    AbsoluteMaxCurrent = backup ? 0.01 : 0.025
+                    AbsoluteMaxCurrent = backup ? 0.01 : 0.025,
+                    Protection = name == "PB5" ? PinProtection.Stm32 : PinProtection.Stm32FiveVolt   // its errata sheet keeps PB5 to VDD
                 });
             }
 

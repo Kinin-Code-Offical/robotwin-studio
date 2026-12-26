@@ -200,7 +200,8 @@ namespace RobotTwin.CoreSim.Design
                 {
                     DriveResistance = 35.0,
                     PullupResistance = 45e3,
-                    AbsoluteMaxCurrent = 0.04
+                    AbsoluteMaxCurrent = 0.04,
+                    Protection = PinProtection.Esp32
                 });
                 if (Esp32Gpio.CanOutput(gpio)) c.Add(new Esp32PadAux(c.Sub(name + ".AUX"), node, gnd));
                 if (gpio == 0) c.Add(new Resistor(c.Sub("RBOOT"), v3, node, 10e3));   // BOOT button pull-up

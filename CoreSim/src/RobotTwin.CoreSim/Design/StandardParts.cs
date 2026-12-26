@@ -1291,7 +1291,7 @@ namespace RobotTwin.CoreSim.Design
 
             foreach (string pin in ioPins)
             {
-                c.Add(new DigitalPin(c.Sub(pin), c.Pin(pin), v5, gnd));
+                c.Add(new DigitalPin(c.Sub(pin), c.Pin(pin), v5, gnd) { Protection = PinProtection.Avr });
             }
         }
 

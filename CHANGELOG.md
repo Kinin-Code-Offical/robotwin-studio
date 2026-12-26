@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A stepper motor tells the steps it loses.** Overloaded or started too fast it lost steps, and nothing said so. Now an event tells the first, fault finding how many steps and degrees the shaft stands from where the pulses say, and `LOST` is a signal. Tests: StepperTests, StepperWorldTests [adim-kaybi]
 - **Motor drivers have a highest supply voltage.** A TB6612FNG made for 13.5 V ran from 24 V. Fault finding now tells a supply above the data sheet's, and 15 % above it the driver burns out. `vmax` sets it for the bridges. Tests: DiagnosticsTests [surucu-gerilim]
 - **Fault finding knows stepper motors and switching regulators.** It tells a phase current above the motor's rating, a driver that is too hot or has too little supply, and why a regulator's output is not what it is set to: too little input, its current limit, its heat, or a boost fed from above its output. Tests: DiagnosticsTests [sinir-adim] [anahtar-regulator]
+- **A board's pins are protected, and break, as the real ones do.** 12 V on an ESP32's input was read as a clean high. An Arduino's pin now passes what is above its supply into the supply through its diode, which also feeds a board that is switched off; an ESP32's, a Pico's and an STM32's five-volt pins pass nothing until they give way. Fault finding tells a pin given more than its data sheet allows, such as 5 V on an ESP32. Tests: PinProtectionTests, DiagnosticsTests [pin-koruma]
 
 ### Changed
 

@@ -147,6 +147,42 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[pin-koruma] Five volts on an ESP32's pin are told, on an Uno's they are fine; so is a voltage under the ground.</summary>
+        [Theory]
+        [InlineData("esp32-devkit-v1", "IO4", "3V3", 3.3, 5, "PIN_OVERVOLTAGE")]
+        [InlineData("esp32-devkit-v1", "IO4", "3V3", 3.3, 3.3, "")]
+        [InlineData("arduino-uno", "D4", "5V", 5, 5, "")]
+        [InlineData("arduino-uno", "D4", "5V", 5, 9, "PIN_OVERVOLTAGE")]
+        [InlineData("arduino-uno", "D4", "5V", 5, -3, "PIN_BELOW_GROUND")]
+        public void APinGivenMoreThanItsChipTakesIsTold(string board, string pin, string supplyPin, double supply, double volts, string code)
+        {
+            var sch = new Schematic();
+            SchematicPart rail = Add(sch, "dc-source", 0), signal = Add(sch, "dc-source", 40), u = Add(sch, board, 80), r = Add(sch, "res-470", 160);
+            rail.Parameters["voltage"] = supply.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            signal.Parameters["voltage"] = volts.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string ground = Lib.Get(u.PartId)!.Pins.First(p => p.Name.StartsWith("GND", StringComparison.Ordinal)).Name;
+            Tie(sch, rail, "+", "VS");
+            Tie(sch, rail, "-", "GND");
+            Tie(sch, u, supplyPin, "VS");
+            Tie(sch, u, ground, "GND");
+            Tie(sch, signal, "+", "IN");
+            Tie(sch, signal, "-", "GND");
+            Tie(sch, r, "A", "IN");
+            Tie(sch, r, "B", "P");
+            Tie(sch, u, pin, "P");
+            var found = Simulate(sch, 0.05).List.Where(d => d.Code.StartsWith("PIN_", StringComparison.Ordinal)).ToList();
+            Assert.Equal(code.Length == 0 ? Array.Empty<string>() : new[] { code }, found.Select(d => d.Code));
+            foreach (var d in found)
+            {
+                Assert.Equal(DiagnosisSeverity.Error, d.Severity);
+                Assert.Contains("(" + pin + ")", d.Title);
+                string expected = board != "arduino-uno" ? "Pin IO4 was at 5.0 V with its supply at 3.3 V; this pin takes at most 3.6 V."
+                    : volts > 0 ? "Pin D4 was at 5.7 V with its supply at 5.0 V: 6.94 mA flowed through its protection diode into the supply; at most 1 mA should."
+                    : "Pin D4 was at -0.7 V: 4.9 mA flowed through its protection diode; at most 1 mA should.";
+                Assert.Equal(expected, d.InEnglish().Detail);
+            }
+        }
+
         /// <summary>
         /// [sinir-adim] A stepper motor and its driver are held against what they are made for: the phases' current against the motor's, the
         /// driver's junction against its shutdown, its supplies against what its chip starts from. They burnt without a word before.

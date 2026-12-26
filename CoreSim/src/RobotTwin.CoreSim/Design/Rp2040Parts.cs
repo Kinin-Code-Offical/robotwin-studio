@@ -150,7 +150,8 @@ namespace RobotTwin.CoreSim.Design
                 {
                     DriveResistance = 70.0,      // 4 mA drive (the default): ≈ 0.3 V drop at 4 mA
                     PullupResistance = 50e3,
-                    AbsoluteMaxCurrent = 0.05
+                    AbsoluteMaxCurrent = 0.05,
+                    Protection = name is "GP26" or "GP27" or "GP28" ? PinProtection.Rp2040Analog : PinProtection.Rp2040Digital
                 });
             }
 
