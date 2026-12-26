@@ -19,6 +19,32 @@ namespace RobotTwin.CoreSim.Tests
     [Collection("Alone")]
     public class MultiRateTests
     {
+        /// <summary>
+        /// [motor-itisi] A motor turning a body beside something quick, in the scene's own steps and in the quick one's: what its torque did to
+        /// the body is told once, however many substeps the others take. Told for each rate it was twice the torque in the body's loads.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AMotorsPushIsToldOnceBesideAQuickerIsland(bool rates)
+        {
+            var s = new PhysicsScene { AirDensity = 0, Gravity = Vec3.Zero, MultiRate = rates };
+            var slow = s.AddBody(SceneBody.Box("slow", new Vec3(0.05, 0.05, 0.05), 1, new Vec3(0, 0, 1)));
+            var shaft = s.AddJoint(JointKind.Hinge, slow, null, new Vec3(0, 0, 1), Vec3.UnitZ, "shaft");
+            shaft.MotorTorque = 1e-3;
+            var quick = s.AddBody(SceneBody.Box("quick", new Vec3(0.02, 0.02, 0.02), 0.01, new Vec3(1, 0, 1)));
+            quick.SubstepLimit = 1e-4;
+            quick.AngularVelocity = new Vec3(0, 20, 0);
+            for (int i = 0; i < 20; i++)
+            {
+                s.Step(1e-3);
+                Assert.Equal(1e-3, shaft.MotorPush.Dot(shaft.WorldAxis), 9);
+            }
+
+            Assert.Equal(rates, s.MultiRateFactor > 1);
+            Assert.Equal(1e-3 * 0.02 / slow.Inertia.Z, slow.AngularVelocity.Z, 9);
+        }
+
         private readonly ITestOutputHelper _out;
 
         public MultiRateTests(ITestOutputHelper output) => _out = output;

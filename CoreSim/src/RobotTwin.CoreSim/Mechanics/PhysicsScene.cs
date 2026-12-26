@@ -1268,7 +1268,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else if ((j.MotorNow = j.MotorTorque) == 0) continue;
 
                 ApplyJointMotor(j, h);
-                j.StepMotorImpulse += j.WorldAxis * (j.MotorNow * h);
+                if (!JointAsleep(j)) j.StepMotorImpulse += j.WorldAxis * (j.MotorNow * h);   // [motor-itisi] (its island sits out the others' substeps)
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
