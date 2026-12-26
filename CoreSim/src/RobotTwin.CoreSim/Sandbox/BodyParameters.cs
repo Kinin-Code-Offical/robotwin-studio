@@ -187,6 +187,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 else if (IsVector(key)) read = WorldPhysics.TryVector(value, out _);
                 else if (IsFlag(key)) read = YesNo(value) != null;
                 else if (IsAxes(key)) read = ReadsAxes(value);
+                else if (string.Equals(key, "liquid", StringComparison.OrdinalIgnoreCase)) read = LiquidNames.Contains(value, StringComparer.OrdinalIgnoreCase);
+                else if (string.Equals(key, WorldPhysics.WaterKey, StringComparison.OrdinalIgnoreCase)) read = WaterNames.Contains(value, StringComparer.OrdinalIgnoreCase) || double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _);   // (another name's basin is a solid box; a rocket's is its litres)
                 if (!read) yield return (key, value);
             }
         }

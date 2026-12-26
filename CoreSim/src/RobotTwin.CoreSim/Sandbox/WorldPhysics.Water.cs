@@ -11,8 +11,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// [f-acik-su] Open water: a body with "water" set (water, seawater or any liquid of Fluids/Liquids) is not a part but a
     /// basin of that liquid over its box, its surface at the box's top: a pool, a lake, a stretch of sea, too large for
     /// particles. Its surface carries linear (Airy) waves, "water.wave" high (m, amplitude), "water.wavelength" long (m),
-    /// travelling "water.wavedir" degrees from +x, with the dispersion ω² = g·k·tanh(k·d) of its depth, and a current
-    /// ("water.current.x", "water.current.y", m/s). Every part in it takes Archimedes' buoyancy from the exactly clipped
+    /// travelling "water.wavedir" degrees from the box's own +x, with the dispersion ω² = g·k·tanh(k·d) of its depth, and a current
+    /// ("water.current.x", "water.current.y", m/s, in its axes: a basin turned takes its waves and its current along). Every part in it takes Archimedes' buoyancy from the exactly clipped
     /// volume under the local surface (tilted to its slope), drag against the moving water (C_D·A by its shape, Schiller–
     /// Naumann in viscous flow), face-wise damping of its turning and added mass (Fluids/Hydrodynamics.cs). A hollow hull
     /// (a shell) displaces its whole outer box below the waterline until water comes over its rim; flooded, only its walls
@@ -82,32 +82,43 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (!IsOpenWater(o)) continue;
                 var g = geometry(o);
-                var a = o.Pose.ToWorld(g.Min);
-                var c = o.Pose.ToWorld(g.Max);
-                var lo = new Vec3(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Min(a.Z, c.Z));
-                var hi = new Vec3(Math.Max(a.X, c.X), Math.Max(a.Y, c.Y), Math.Max(a.Z, c.Z));
-                var body = new WaterBody
-                {
-                    Id = o.Id,
-                    Liquid = Fluids.Liquids.Find(o.Parameters[WaterKey]),
-                    Min = lo,
-                    Max = hi,
-                    SurfaceZ = hi.Z,
-                    WaveAmplitude = Within(o, "water.wave", 0),
-                    WaveLength = Within(o, "water.wavelength", 2),
-                    WaveDirectionDeg = Param(o, "water.wavedir", 0),
-                    Current = new Vec3(Param(o, "water.current.x", 0), Param(o, "water.current.y", 0), 0),
-                    Gravity = -Scene.Gravity.Z > 0 ? -Scene.Gravity.Z : 9.81
-                };
-                ApplySea(body, k => o.Parameters.TryGetValue(k, out var v) ? v : null);   // [dalga-spektrum]
-                _waters.Add(new OpenWater { Object = o, Body = body });
+                _waters.Add(new OpenWater { Object = o, Body = WaterOf(o, g.Min, g.Max, -Scene.Gravity.Z) });
             }
+        }
+
+        /// <summary>
+        /// An open water as the physics has it: its box in its own axes, its surface level at the box's top. [su-donuk] The box was the
+        /// one between two of its turned corners, along the world's axes: a pool 2 m by 1 m turned by 37° held its water in a box of
+        /// 1 m by 2 m, and what floated at its ends fell in the dry.
+        /// </summary>
+        public static WaterBody WaterOf(WorldObject o, Vec3 min, Vec3 max, double gravity)
+        {
+            double low = o.Pose.ToWorld(min).Z, top = o.Pose.ToWorld(max).Z;
+            if (low > top) (low, top) = (top, low);
+            var body = new WaterBody
+            {
+                Id = o.Id,
+                Liquid = Fluids.Liquids.Find(o.Parameters[WaterKey]),
+                OriginX = o.Pose.X,
+                OriginY = o.Pose.Y,
+                YawDeg = o.Pose.Yaw,
+                Min = new Vec3(min.X, min.Y, low),
+                Max = new Vec3(max.X, max.Y, top),
+                SurfaceZ = top,
+                WaveAmplitude = Within(o, "water.wave", 0),
+                WaveLength = Within(o, "water.wavelength", 2),
+                WaveDirectionDeg = Param(o, "water.wavedir", 0),
+                Current = new Vec3(Param(o, "water.current.x", 0), Param(o, "water.current.y", 0), 0),
+                Gravity = gravity > 0 ? gravity : 9.81
+            };
+            ApplySea(body, k => o.Parameters.TryGetValue(k, out var v) ? v : null);   // [dalga-spektrum]
+            return body;
         }
 
         /// <summary>
         /// [dalga-spektrum] An open water's irregular sea from its parameters: "water.sea" (jonswap, pm), "water.hs" (m),
         /// "water.tp" (s), "water.gamma" (3.3), "water.seadir" (°, else "water.wavedir"), "water.seawaves" (64),
-        /// "water.seed" (1). The app's drawing of the water calls it too, so both have the same sea.
+        /// "water.seed" (1). The app's drawing of the water goes through <see cref="WaterOf"/> too, so both have the same sea.
         /// </summary>
         public static void ApplySea(WaterBody body, Func<string, string?> param)
         {

@@ -21,22 +21,8 @@ namespace RobotWin.Studio.World
         private readonly ModelVisual3D _waterVisual = new ModelVisual3D();
 
         /// <summary>A document's open water as the physics makes it (its box in the world, its waves and current).</summary>
-        private static WaterBody WaterOf(WorldObject o)
-        {
-            double P(string key, double fallback) => o.Parameters.TryGetValue(key, out var s) && double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
-            var a = o.Pose.ToWorld(new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0));
-            var c = o.Pose.ToWorld(new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ));
-            var lo = new Vec3(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Min(a.Z, c.Z));
-            var hi = new Vec3(Math.Max(a.X, c.X), Math.Max(a.Y, c.Y), Math.Max(a.Z, c.Z));
-            var body = new WaterBody
-            {
-                Id = o.Id, Liquid = Liquids.Find(o.Parameters[WorldPhysics.WaterKey]), Min = lo, Max = hi, SurfaceZ = hi.Z,
-                WaveAmplitude = Math.Max(0, P("water.wave", 0)), WaveLength = Math.Max(1e-3, P("water.wavelength", 2)),
-                WaveDirectionDeg = P("water.wavedir", 0), Current = new Vec3(P("water.current.x", 0), P("water.current.y", 0), 0)
-            };
-            WorldPhysics.ApplySea(body, k => o.Parameters.TryGetValue(k, out var v) ? v : null);   // [dalga-spektrum] the same irregular sea as the run
-            return body;
-        }
+        private WaterBody WaterOf(WorldObject o) =>
+            WorldPhysics.WaterOf(o, new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), World!.Environment.Gravity);   // [su-donuk]
 
         // [per-kilit] what the frame took of the waters under the gate: each one's copy and its time, built after the gate
         private List<(WaterBody Body, double Time)>? _watersTaken;

@@ -198,7 +198,8 @@ namespace RobotTwin.CoreSim.Automation
                 for (int j = 0; j < ny; j++)
                 {
                     double x = w.Min.X + sx * i / (nx - 1), y = w.Min.Y + sy * j / (ny - 1);
-                    m.Vertices.Add(new Vec3(x, y, Math.Min(w.Max.Z + w.MaxElevation, w.SurfaceAt(x, y, t))));
+                    var at = w.InWorld(x, y, 0);   // [su-donuk]
+                    m.Vertices.Add(new Vec3(at.X, at.Y, Math.Min(w.Max.Z + w.MaxElevation, w.SurfaceAt(at.X, at.Y, t))));
                 }
 
             for (int i = 0; i + 1 < nx; i++)

@@ -144,4 +144,4 @@ Pervanenin üflediği havanın önündeki yer onu daha güçlü ittirir: $`T' = 
 
 ## Rüzgâr ve türbülans
 
-Ortalama rüzgâra Dryden modeliyle birinci derece süzülmüş rastgele sağanaklar eklenir. Rüzgâr hem sürüklemeyi hem kanatların gördüğü açıyı hem de [taşınımla soğumayı](03-isi.md) değiştirir.
+Ortalama rüzgâra Dryden modeliyle birinci derece süzülmüş rastgele sağanaklar eklenir; bunlar rüzgârın yönünde, ona dik ve düşey çekilir, bu yüzden aynı rüzgâr hangi yandan eserse essin aynı sağanakları getirir. Rüzgâr hem sürüklemeyi hem kanatların gördüğü açıyı hem de [taşınımla soğumayı](03-isi.md) değiştirir.

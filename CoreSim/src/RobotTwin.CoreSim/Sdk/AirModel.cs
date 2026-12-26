@@ -64,7 +64,7 @@ namespace RobotTwin.CoreSim.Sdk
         private readonly SdkRandom _rx, _ry, _rz, _rg;
         private const double Tick = 1e-3;   // s, between two draws of the turbulence
 
-        private Vec3 _turb, _from, _to;
+        private Vec3 _turb, _from, _to;   // along the wind, across it (to its left) and up
         private long _drawn;
         private double _gustStart = double.NaN, _gustAmp, _nextGust;
         private Vec3 _gustDir;
@@ -104,8 +104,11 @@ namespace RobotTwin.CoreSim.Sdk
         /// <summary>Mean wind at the reference height (m/s).</summary>
         public Vec3 Mean => _mean;
 
-        /// <summary>Current turbulence sample (m/s).</summary>
-        public Vec3 Turbulence => _turb;
+        /// <summary>
+        /// Current turbulence sample (m/s). [ruzgar-yonu] Drawn along the wind and across it, as the Dryden model has them: along the world's
+        /// x and y, the same wind from another side was another wind.
+        /// </summary>
+        public Vec3 Turbulence => new Vec3(_gustDir.X * _turb.X - _gustDir.Y * _turb.Y, _gustDir.Y * _turb.X + _gustDir.X * _turb.Y, _turb.Z);
 
         /// <summary>Current discrete gust (m/s).</summary>
         public Vec3 Gust { get; private set; }
@@ -194,7 +197,7 @@ namespace RobotTwin.CoreSim.Sdk
         public Vec3 At(Vec3 p, double groundZ = 0)
         {
             double f = ProfileFactor(p.Z - groundZ);
-            return new Vec3(_mean.X * f, _mean.Y * f, _mean.Z) + _turb + Gust;
+            return new Vec3(_mean.X * f, _mean.Y * f, _mean.Z) + Turbulence + Gust;
         }
 
         public bool IsCalm => _mean.LengthSquared == 0 && !IsDryden && !IsSine && !_s.Gusts;

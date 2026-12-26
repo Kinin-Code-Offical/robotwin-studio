@@ -192,7 +192,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!(force > 0) || !(normal.Length > 0)) return false;
             at /= force;
             normal = normal.Normalized();
-            u = normal.AnyPerpendicular();
+            u = LongestAcross(contacts, normal, out double longest);
             v = normal.Cross(u);
             var (mid, across1, across2) = (at, u, v);
 
@@ -248,9 +248,6 @@ namespace RobotTwin.CoreSim.Sandbox
             else
             {
                 area = Flat();
-                var across = Extent(u);
-                var other = Extent(v);
-                double width = Math.Min(across.hi - across.lo, other.hi - other.lo), longest = Math.Max(across.hi - across.lo, other.hi - other.lo);
                 if (area > 1e-8 && area > 1e-3 * longest * longest)
                 {
                     double span = 2 * Math.Sqrt(area / Math.PI);
@@ -344,13 +341,11 @@ namespace RobotTwin.CoreSim.Sandbox
             if (n.Field == null) return;
             if (n.GroundCells?.Length != n.Field.Count) n.GroundCells = new double[n.Field.Count];
             if (n.CoveredCells?.Length != n.Field.Count) n.CoveredCells = new double[n.Field.Count];
-            var places = face ? Lattice(at, u, v) : new List<Vec3> { at };
-            foreach (var p in places)
+            foreach (var ((cell, _), share) in SharesOf(n, null, face, at, u, v))
             {
-                int cell = CellOf(n, n.Item.Body, p);
                 if (cell < 0) continue;
-                n.GroundCells[cell] += g / places.Count;
-                if (face) n.CoveredCells[cell] += area / places.Count;
+                n.GroundCells[cell] += g * share;
+                if (face) n.CoveredCells[cell] += area * share;
             }
         }
 
@@ -384,18 +379,9 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // where in each part: the cells under it, a face's share of it each
-            var shares = new Dictionary<(int, int), double>();
-            if (a.Field == null && b.Field == null) shares[(-1, -1)] = 1;
-            else if (!face) shares[(CellOf(a, a.Item.Body, at), CellOf(b, b.Item.Body, at))] = 1;
-            else
+            var shares = SharesOf(a, b, face, at, u, v);
+            if (face)
             {
-                var places = Lattice(at, u, v);
-                foreach (var p in places)
-                {
-                    var key = (CellOf(a, a.Item.Body, p), CellOf(b, b.Item.Body, p));
-                    shares[key] = (shares.TryGetValue(key, out double was) ? was : 0) + 1.0 / places.Count;
-                }
-
                 Cover(a, true);
                 Cover(b, false);
                 void Cover(ThermalNode n, bool left)

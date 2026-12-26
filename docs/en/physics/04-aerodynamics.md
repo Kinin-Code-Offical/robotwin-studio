@@ -145,4 +145,4 @@ The ground under a propeller's wake makes it push harder: $`T' = T\,(1 + \tfrac1
 
 ## Wind and turbulence
 
-Random gusts filtered to first order with the Dryden model are added to the mean wind. Wind changes the drag, the angle the wings see and [convective cooling](03-heat.md).
+Random gusts filtered to first order with the Dryden model are added to the mean wind, along it, across it and up, so the same wind brings the same gusts from whichever side it blows. Wind changes the drag, the angle the wings see and [convective cooling](03-heat.md).

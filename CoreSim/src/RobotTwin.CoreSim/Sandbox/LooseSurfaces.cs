@@ -50,7 +50,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             foreach (var w in physics.Waters)
-                if (near((w.Min + w.Max) * 0.5, (w.Max - w.Min).Length / 2)) (all ??= new LooseSurfaces(physics.Scene))._waters.Add(w);
+                if (near(w.InWorld((w.Min.X + w.Max.X) / 2, (w.Min.Y + w.Max.Y) / 2, (w.Min.Z + w.Max.Z) / 2), (w.Max - w.Min).Length / 2)) (all ??= new LooseSurfaces(physics.Scene))._waters.Add(w);
             return all;
         }
 

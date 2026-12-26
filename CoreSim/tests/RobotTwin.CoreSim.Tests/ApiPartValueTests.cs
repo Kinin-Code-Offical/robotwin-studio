@@ -102,8 +102,12 @@ namespace RobotTwin.CoreSim.Tests
             var r = w.AddComponent(PartLibrary.Default, "resistor", new WorldPose { X = 0.3 });
             r.Name = "Shunt";
             r.Parameters["resistance"] = "abc";
+            var pool = w.AddBody("box", 1, 1, 0.5, new WorldPose { X = 2 });   // a basin of a liquid nobody knows stays a solid box
+            pool.Name = "Pool";
+            pool.Parameters["water"] = "wat";
             var warnings = WorldCompiler.Compile(w, PartLibrary.Default).Compiled.Warnings.Where(x => x.Contains("okunamıyor")).ToList();
-            Assert.Equal(2, warnings.Count);
+            Assert.Equal(3, warnings.Count);
+            Assert.Contains(warnings, x => x.StartsWith("Pool: 'water'") && x.Contains("'wat'"));
             Assert.Contains(warnings, x => x.StartsWith("Plate: 'temperature'") && x.Contains("'hot'"));
             Assert.Contains(warnings, x => x.StartsWith("Shunt: 'resistance'") && x.Contains("'abc'"));
         }

@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Fluids
     }
 
     /// <summary>
-    /// [fluid] A body of liquid: an axis-aligned basin (pool, tank, sea patch) with a free surface,
+    /// [fluid] A body of liquid: a level basin (pool, tank, sea patch), a box in its own axes, with a free surface,
     /// optional linear (Airy) waves and a uniform current. Waves: η = A·cos(k·x − ωt) with the full
     /// dispersion relation ω² = g·k·tanh(k·d); water particles move with the deep-water orbital velocity
     /// A·ω·e^(k·z) under the crest. Hydrostatic pressure p = p_surface + ρ·g·depth.
@@ -62,7 +62,41 @@ namespace RobotTwin.CoreSim.Fluids
         public string Id { get; set; } = "water";
         public LiquidSpec Liquid { get; set; } = Liquids.Water;
 
-        /// <summary>Basin bounds (world, m). The surface is at <see cref="SurfaceZ"/> (≤ Max.Z).</summary>
+        /// <summary>
+        /// [su-donuk] Where its own axes stand in the world: the point its bounds are measured from (m) and how far they are turned
+        /// about the vertical (°). Its bounds, its waves and its current are in these axes; left as they are, they are the world's.
+        /// </summary>
+        public double OriginX { get; set; }
+
+        public double OriginY { get; set; }
+
+        public double YawDeg
+        {
+            get => _yaw;
+            set
+            {
+                _yaw = value;
+                var q = Quat.FromAxisAngle(Vec3.UnitZ, value * Math.PI / 180);   // as an object's pose turns it
+                var x = q.Rotate(Vec3.UnitX);
+                (_cos, _sin) = (x.X, x.Y);
+            }
+        }
+
+        private double _yaw, _cos = 1, _sin;
+
+        /// <summary>A place in the world, in the basin's own axes.</summary>
+        public (double X, double Y) Inside(double x, double y)
+        {
+            double dx = x - OriginX, dy = y - OriginY;
+            return (_cos * dx + _sin * dy, -_sin * dx + _cos * dy);
+        }
+
+        /// <summary>A place in the basin's own axes, in the world.</summary>
+        public Vec3 InWorld(double x, double y, double z) => new Vec3(OriginX + _cos * x - _sin * y, OriginY + _sin * x + _cos * y, z);
+
+        private Vec3 TurnOut(Vec3 v) => new Vec3(_cos * v.X - _sin * v.Y, _sin * v.X + _cos * v.Y, v.Z);
+
+        /// <summary>Basin bounds (in its own axes, their heights the world's, m). The surface is at <see cref="SurfaceZ"/> (≤ Max.Z).</summary>
         public Vec3 Min { get; set; } = new Vec3(-1, -1, 0);
 
         public Vec3 Max { get; set; } = new Vec3(1, 1, 0.5);
@@ -72,7 +106,7 @@ namespace RobotTwin.CoreSim.Fluids
         public double WaveAmplitude { get; set; }
         public double WaveLength { get; set; } = 2.0;
 
-        /// <summary>Direction the waves travel (deg from +X).</summary>
+        /// <summary>Direction the waves travel (deg from the basin's own +X).</summary>
         public double WaveDirectionDeg { get; set; }
 
         public Vec3 Current { get; set; }
@@ -124,6 +158,7 @@ namespace RobotTwin.CoreSim.Fluids
             var copy = new WaterBody
             {
                 Id = Id, Liquid = Liquid, Min = Min, Max = Max, SurfaceZ = SurfaceZ, WaveAmplitude = WaveAmplitude, WaveLength = WaveLength,
+                OriginX = OriginX, OriginY = OriginY, YawDeg = YawDeg,
                 WaveDirectionDeg = WaveDirectionDeg, Current = Current, SurfacePressure = SurfacePressure, Gravity = Gravity,
                 SeaSpectrum = SeaSpectrum, SeaHs = SeaHs, SeaTp = SeaTp
             };
@@ -164,12 +199,17 @@ namespace RobotTwin.CoreSim.Fluids
             }
         }
 
-        public bool ContainsXY(double x, double y) => x >= Min.X && x <= Max.X && y >= Min.Y && y <= Max.Y;
+        public bool ContainsXY(double x, double y)
+        {
+            (x, y) = Inside(x, y);
+            return x >= Min.X && x <= Max.X && y >= Min.Y && y <= Max.Y;
+        }
 
         /// <summary>Free-surface height at a point and time.</summary>
         public double SurfaceAt(double x, double y, double t)
         {
             double z = SurfaceZ;
+            (x, y) = Inside(x, y);
             foreach (var c in Sea) z += c.Amplitude * Math.Cos(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
             if (WaveAmplitude <= 0) return z;
             double a = WaveDirectionDeg * Math.PI / 180;
@@ -182,6 +222,7 @@ namespace RobotTwin.CoreSim.Fluids
         {
             // the surface's slope: ∂η/∂x and ∂η/∂y, summed over its waves
             double gx = 0, gy = 0;
+            (x, y) = Inside(x, y);
             foreach (var c in Sea)
             {
                 double s = -c.Amplitude * c.K * Math.Sin(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
@@ -199,28 +240,29 @@ namespace RobotTwin.CoreSim.Fluids
                 gy += g * Math.Sin(a);
             }
 
-            return gx == 0 && gy == 0 ? Vec3.UnitZ : new Vec3(-gx, -gy, 1).Normalized();
+            return gx == 0 && gy == 0 ? Vec3.UnitZ : TurnOut(new Vec3(-gx, -gy, 1)).Normalized();
         }
 
         /// <summary>Velocity of the water at a point (current + wave orbital motion).</summary>
         public Vec3 VelocityAt(Vec3 p, double t)
         {
             var v = Current;
+            var (x, y) = Inside(p.X, p.Y);
             foreach (var c in Sea)
             {
                 // [dalga-spektrum] each wave's deep-water orbit, decaying with depth below the mean level
-                double ph = c.K * (p.X * c.Cos + p.Y * c.Sin) - c.Omega * t + c.Phase;
+                double ph = c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase;
                 double u = c.Amplitude * c.Omega * Math.Exp(c.K * Math.Min(0, p.Z - SurfaceZ));
                 v += new Vec3(u * Math.Cos(ph) * c.Cos, u * Math.Cos(ph) * c.Sin, u * Math.Sin(ph));
             }
 
-            if (WaveAmplitude <= 0) return v;
+            if (WaveAmplitude <= 0) return TurnOut(v);
             double a = WaveDirectionDeg * Math.PI / 180;
             double k = WaveNumber, w = WaveFrequency;
-            double ph0 = k * (p.X * Math.Cos(a) + p.Y * Math.Sin(a)) - w * t;
+            double ph0 = k * (x * Math.Cos(a) + y * Math.Sin(a)) - w * t;
             double decay = Math.Exp(k * Math.Min(0, p.Z - SurfaceZ));
             double u0 = WaveAmplitude * w * decay;
-            return v + new Vec3(u0 * Math.Cos(ph0) * Math.Cos(a), u0 * Math.Cos(ph0) * Math.Sin(a), u0 * Math.Sin(ph0));
+            return TurnOut(v + new Vec3(u0 * Math.Cos(ph0) * Math.Cos(a), u0 * Math.Cos(ph0) * Math.Sin(a), u0 * Math.Sin(ph0)));
         }
 
         /// <summary>Absolute pressure at a point (Pa): the surface pressure, plus ρ·g·depth below the surface.</summary>
