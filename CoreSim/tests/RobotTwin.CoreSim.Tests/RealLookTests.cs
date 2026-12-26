@@ -299,6 +299,51 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(At(Floor("concrete", pixel: 1), 0, 0).G / sum, 0.85, 1.15);
         }
 
+        /// <summary>
+        /// [resim-hizi] What a ray to a surface's sky meets sends on its mean colour, not the grain or the letter it met: over the thing the two are the same light. A print with a hole in it is
+        /// known for one, so a shadow ray still asks it where the hole is.
+        /// </summary>
+        [Fact]
+        public void WhatAMeanColourLeavesOutIsOnlyTheGrain()
+        {
+            foreach (var floor in new[] { "wood", "concrete", "asphalt", "tile", "steel" })
+            {
+                string name = FloorPattern.Name(floor)!;
+                double fine = 0, mean = 0;
+                for (int i = 0; i < 40000; i++)
+                {
+                    double x = i * 0.7548776662466927 % 1 * 4 - 2, y = i * 0.5698402909980532 % 1 * 4 - 2;   // (spread evenly, on no grid the pattern could lie on)
+                    fine += FloorPattern.At(name, x, y, 4, 4, 1e-4).G;
+                    mean += FloorPattern.MeanAt(name, x, y, 4, 4).G;
+                }
+
+                _out.WriteLine($"{floor}: {mean / fine:F4} of its light in the mean");
+                Assert.InRange(mean / fine, 0.98, 1.02);
+            }
+
+            // white letters on black, a quarter of it: a quarter of the light of white
+            const int n = 128;
+            byte[] Print(byte alpha)
+            {
+                var px = new byte[4 * n * n];
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        byte c = x % 2 == 0 && y % 2 == 0 ? (byte)255 : (byte)0;
+                        int k = 4 * (y * n + x);
+                        (px[k], px[k + 1], px[k + 2], px[k + 3]) = (c, c, c, 255);
+                    }
+
+                px[4 * 77 + 3] = alpha;
+                return px;
+            }
+
+            var picture = new RobotTwin.CoreSim.Models3D.PaintedPicture(n, n, Print(255));
+            Assert.False(picture.Clear);
+            Assert.True(new RobotTwin.CoreSim.Models3D.PaintedPicture(n, n, Print(40)).Clear);
+            for (int i = 0; i < 20; i++) Assert.InRange(picture.MeanAt(i / 19.0, 1 - i / 19.0).G, 0.24, 0.26);
+        }
+
         [Fact]
         public void TheStyleIsTakenWhereAPictureIsMade()
         {

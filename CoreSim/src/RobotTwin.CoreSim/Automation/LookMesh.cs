@@ -27,6 +27,23 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The light it sends out itself, whatever the circuit does (sRGB, 0..1).</summary>
         public (double R, double G, double B) Glow { get; init; }
 
+        private sealed class Lights
+        {
+            public RealLook.Rgb Colour, Glow;
+        }
+
+        private Lights? _linear;
+
+        /// <summary>Its colour and its own light as light adds up (worked out once: three powers each).</summary>
+        public (RealLook.Rgb Colour, RealLook.Rgb Glow) Linear
+        {
+            get
+            {
+                var l = _linear ??= new Lights { Colour = RealLook.Linear(Colour), Glow = RealLook.Linear(Glow) };
+                return (l.Colour, l.Glow);
+            }
+        }
+
         /// <summary>The part whose light comes out here (its reference on a board, empty for a part on its own); null where none does.</summary>
         public string? Lens { get; init; }
 
@@ -119,6 +136,15 @@ namespace RobotTwin.CoreSim.Automation
             int a = 2 * _corners[3 * hit.Triangle], b = 2 * _corners[3 * hit.Triangle + 1], c = 2 * _corners[3 * hit.Triangle + 2];
             double w = 1 - hit.U - hit.V;
             return picture.At(_places[a] * w + _places[b] * hit.U + _places[c] * hit.V, _places[a + 1] * w + _places[b + 1] * hit.U + _places[c + 1] * hit.V, wide * _fine[hit.Triangle]);
+        }
+
+        /// <summary>[resim-hizi] The picture about a hit, meant over a sixteenth of it.</summary>
+        public RealLook.Rgb MeanAt(in RayHit hit, PaintedPicture picture)
+        {
+            int a = 2 * _corners[3 * hit.Triangle], b = 2 * _corners[3 * hit.Triangle + 1], c = 2 * _corners[3 * hit.Triangle + 2];
+            double w = 1 - hit.U - hit.V;
+            var (r, g, bl) = picture.MeanAt(_places[a] * w + _places[b] * hit.U + _places[c] * hit.V, _places[a + 1] * w + _places[b + 1] * hit.U + _places[c + 1] * hit.V);
+            return new RealLook.Rgb(r, g, bl);
         }
 
         /// <summary>A model put together of parts' faces, each where it stands.</summary>

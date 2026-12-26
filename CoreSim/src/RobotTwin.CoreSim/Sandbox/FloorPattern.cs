@@ -112,9 +112,25 @@ namespace RobotTwin.CoreSim.Sandbox
             var b = Sample(levels, (0.6 * x + 0.8 * y) * s, (0.6 * y - 0.8 * x) * s, wide * s);
             double t = Math.Max(0, Math.Min(1, (Patch(x, y) - 0.25) / 0.5));
             t = t * t * (3 - 2 * t);
-            double k = 0.86 + 0.16 * Patch(x / 4, y / 4) + 0.12 * Patch(x / 32, y / 32);
+            double k = Tone(x, y);
             return ((a.R + (b.R - a.R) * t) * k, (a.G + (b.G - a.G) * t) * k, (a.B + (b.B - a.B) * t) * k);
         }
+
+        /// <summary>[resim-hizi] The floor's colour about a place, meant over a sixteenth of a metre.</summary>
+        internal static (double R, double G, double B) MeanAt(string name, double x, double y, double width, double depth)
+        {
+            var levels = Light(name);
+            int l = 0;
+            while (l + 1 < levels.Length && Size >> l > 16) l++;
+            int n = Size >> l;
+            double u = x + width / 2, v = width - depth / 2 - y;
+            int k = 3 * (Math.Min(n - 1, (int)((v - Math.Floor(v)) * n)) * n + Math.Min(n - 1, (int)((u - Math.Floor(u)) * n)));
+            double tone = Laid(name) ? 1 : Tone(x, y);
+            return (levels[l][k] * tone, levels[l][k + 1] * tone, levels[l][k + 2] * tone);
+        }
+
+        /// <summary>How light a floor of one pour is about a place: no yard of concrete or of grass is quite as the next.</summary>
+        private static double Tone(double x, double y) => 0.86 + 0.16 * Patch(x / 4, y / 4) + 0.12 * Patch(x / 32, y / 32);
 
         // smooth noise of one-metre cells that does not repeat
         private static double Patch(double x, double y)

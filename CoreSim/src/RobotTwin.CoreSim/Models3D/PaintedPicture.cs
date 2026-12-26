@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Models3D
         {
             if (rgba.Length != width * height * 4) throw new ArgumentException("A picture's pixels are four bytes each.", nameof(rgba));
             (Width, Height) = (width, height);
+            for (int i = 3; i < rgba.Length && !Clear; i += 4) Clear = rgba[i] < 254;
             _levels.Add(new Level { W = width, H = height, Rgba = rgba, Metal = metal });
             while (_levels[_levels.Count - 1] is { } last && (last.W > 1 || last.H > 1)) _levels.Add(Halved(last));
         }
@@ -40,6 +41,9 @@ namespace RobotTwin.CoreSim.Models3D
 
         public int Width { get; }
         public int Height { get; }
+
+        /// <summary>Whether some of it is clear, and shows what it lies on.</summary>
+        public bool Clear { get; }
 
         /// <summary>The picture's own pixels (sRGB and alpha).</summary>
         public ReadOnlySpan<byte> Pixels => _levels[0].Rgba;
@@ -104,6 +108,16 @@ namespace RobotTwin.CoreSim.Models3D
             var b = Between(_levels[low + 1], u, v);
             double q = 1 - part;
             return (a.R * q + b.R * part, a.G * q + b.G * part, a.B * q + b.B * part, a.A * q + b.A * part, a.Metal * q + b.Metal * part);
+        }
+
+        /// <summary>[resim-hizi] The pixel at a place of the picture made 16 pixels wide at most.</summary>
+        public (double R, double G, double B) MeanAt(double u, double v)
+        {
+            int k = 0;
+            while (k + 1 < _levels.Count && Math.Max(_levels[k].W, _levels[k].H) > 16) k++;
+            var l = _levels[k];
+            int i = 4 * (Math.Max(0, Math.Min(l.H - 1, (int)(v * l.H))) * l.W + Math.Max(0, Math.Min(l.W - 1, (int)(u * l.W))));
+            return (Linear[l.Rgba[i]], Linear[l.Rgba[i + 1]], Linear[l.Rgba[i + 2]]);
         }
 
         private static (double R, double G, double B, double A, double Metal) Between(Level l, double u, double v)

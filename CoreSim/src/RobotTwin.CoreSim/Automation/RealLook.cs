@@ -125,6 +125,29 @@ namespace RobotTwin.CoreSim.Automation
             public double Rough = 0.55, Metal, Clear;
             public Vec3 Position;
             public Quat Orientation = Quat.Identity;
+            private Rgb _top, _side;
+
+            /// <summary>[resim-hizi] Its colour meant over its pattern, on the face that looks along <paramref name="n"/>.</summary>
+            public Rgb Mean(Vec3 n)
+            {
+                if (Top == Side) return _top;
+                n = Orientation.InverseRotate(n);
+                return Math.Abs(n.Z) >= Math.Abs(n.X) && Math.Abs(n.Z) >= Math.Abs(n.Y) ? _top : _side;
+            }
+
+            /// <summary>Its colours are settled.</summary>
+            public Look Meant()
+            {
+                Rgb Of(string id)
+                {
+                    if (!SurfacePattern.Has(id)) return Linear(SurfacePattern.Tone(id, Colour));
+                    double mean = MeanOf(id);
+                    return Linear((Colour.R * mean, Colour.G * mean, Colour.B * mean));
+                }
+
+                (_top, _side) = (Of(Top), Of(Side));
+                return this;
+            }
         }
 
         /// <summary>The sun's irradiance; a test sets its own light, and one sky the same all round.</summary>
@@ -183,6 +206,9 @@ namespace RobotTwin.CoreSim.Automation
                     (look.Rough, look.Metal, look.Clear, look.Top, look.Side) = (0.03, 0, clear, string.Empty, string.Empty);   // [canli-kirilma] a glass part is glass in pieces too
                 _meshLooks[m.Key] = look;
             }
+
+            foreach (var look in _looks.Values) look.Meant();
+            foreach (var look in _meshLooks.Values) look.Meant();
 
             // [bas-isik] the world's light: the daylight as its room has it, the lamps in the same measure (the open floor's daylight
             // here is the world's light level in lux)
@@ -323,7 +349,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static double Linear(double c) => c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
 
-        private static Rgb Linear((double R, double G, double B) c) => new Rgb(Linear(Math.Max(0, Math.Min(1, c.R))), Linear(Math.Max(0, Math.Min(1, c.G))), Linear(Math.Max(0, Math.Min(1, c.B))));
+        internal static Rgb Linear((double R, double G, double B) c) => new Rgb(Linear(Math.Max(0, Math.Min(1, c.R))), Linear(Math.Max(0, Math.Min(1, c.G))), Linear(Math.Max(0, Math.Min(1, c.B))));
 
         /// <summary>The sky's light from a direction as the room has it.</summary>
         internal Rgb Sky(Vec3 d) => _day == 1 ? Open(d) : Open(d) * _day;
@@ -337,7 +363,20 @@ namespace RobotTwin.CoreSim.Automation
             return new Rgb(0.58 + (0.26 - 0.58) * t, 0.62 + (0.33 - 0.62) * t, 0.67 + (0.46 - 0.67) * t);
         }
 
-        private bool Cast(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, out Surface s)
+        /// <summary>[resim-hizi] What is asked of a thing a ray meets.</summary>
+        private enum Ask
+        {
+            /// <summary>All an eye sees of it.</summary>
+            Look,
+
+            /// <summary>What a ray from a matt surface to its sky asks: its colour, a pattern's and a print's meant over a hand's width. Its light is spread over 49 pixels of a surface that blurs it.</summary>
+            Colour,
+
+            /// <summary>What a shadow ray asks: how much light it lets through. Half of all rays found a wall's bricks to learn that it stands in the light.</summary>
+            Shade
+        }
+
+        private bool Cast(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, out Surface s, Ask ask = Ask.Look)
         {
             s = default;
             SceneRayHit hit;
@@ -352,8 +391,21 @@ namespace RobotTwin.CoreSim.Automation
                 s.Normal = s.Face = meshHit.Normal.Dot(dir) > 0 ? -meshHit.Normal : meshHit.Normal;
                 s.Distance = meshHit.Distance;
                 s.Mesh = mesh;
-                if (mesh.Look is { } model) return Made(ref s, mesh, model, meshHit, from, dir, reach, past, pastMesh);
+                if (mesh.Look is { } model) return Made(ref s, mesh, model, meshHit, from, dir, reach, past, pastMesh, ask);
                 var look = _meshLooks[mesh.Key];
+                if (ask == Ask.Shade)
+                {
+                    s.Clear = look.Clear;
+                    return true;
+                }
+
+                if (ask == Ask.Colour)
+                {
+                    s.Clear = look.Clear;
+                    s.Colour = mesh.VertexColours != null ? Linear(mesh.ColourAt(meshHit)) : look.Mean(s.Face);
+                    return true;
+                }
+
                 Dress(ref s, look, mesh.VertexColours != null ? mesh.ColourAt(meshHit) : look.Colour, mesh.VertexColours != null);
                 return true;
             }
@@ -364,12 +416,25 @@ namespace RobotTwin.CoreSim.Automation
             s.Body = hit.Body;
             if (hit.Body == null)
             {
-                Ground(ref s);
+                if (ask != Ask.Shade) Ground(ref s, ask == Ask.Colour);
                 return true;
             }
 
-            var own = _looks.TryGetValue(hit.Body, out var l) ? l : LookOf(null, _runner.ColorOf(hit.Body));
+            var own = _looks.TryGetValue(hit.Body, out var l) ? l : LookOf(null, _runner.ColorOf(hit.Body)).Meant();
+            if (ask == Ask.Shade)
+            {
+                s.Clear = own.Clear;
+                return true;
+            }
+
             var painted = _paint?.Invoke(hit.Body, hit.Point);
+            if (ask == Ask.Colour)
+            {
+                s.Clear = own.Clear;
+                s.Colour = painted is { } p ? Linear(p) : own.Mean(s.Face);
+                return true;
+            }
+
             Dress(ref s, own, painted ?? own.Colour, painted != null);
             return true;
         }
@@ -378,10 +443,23 @@ namespace RobotTwin.CoreSim.Automation
         /// [bas-isik] A face of a part's own model: its colour or what is printed on it, how it takes the light, its round faces round.
         /// Where nothing is printed on a clear label, what it lies on shows, or what is behind it.
         /// </summary>
-        private bool Made(ref Surface s, VisualSurface mesh, LookMesh model, in RayHit hit, Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh)
+        private bool Made(ref Surface s, VisualSurface mesh, LookMesh model, in RayHit hit, Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, Ask ask)
         {
             s.Part = model.MaterialAt(hit.Triangle);
             var m = model.Materials[s.Part];
+            if (ask == Ask.Shade && (m.Own || m.Picture is not { Clear: true }))
+            {
+                (s.Clear, s.Shell) = m.Own ? (_meshLooks[mesh.Key].Clear, false) : (m.Clear, m.Clear > 0);
+                return true;
+            }
+
+            if (ask == Ask.Colour && m.Picture is not { Clear: true } && (m.Screen == null || mesh.Screens == null))
+            {
+                if (m.Own) (s.Clear, s.Colour) = (_meshLooks[mesh.Key].Clear, _meshLooks[mesh.Key].Mean(s.Face));
+                else (s.Clear, s.Shell, s.Colour) = (m.Clear, m.Clear > 0, m.Picture != null ? model.MeanAt(hit, m.Picture) : m.Linear.Colour);
+                return true;
+            }
+
             var n = mesh.Turned(model.NormalAt(hit));
             double l = n.Length;
             if (l > 1e-6) s.Normal = n.Dot(s.Face) >= 0 ? n / l : n / -l;
@@ -393,20 +471,20 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             (s.Rough, s.Metal, s.Clear, s.Index, s.Shell) = (m.Rough, m.Metal, m.Clear, 1.5, m.Clear > 0);
-            s.Own = Linear(m.Glow);
+            s.Own = m.Linear.Glow;
             if (m.Lamp >= 0 && mesh.Lamps is { } lit && m.Lamp < lit.Count) s.Own = Linear((lit[m.Lamp].R / 255.0, lit[m.Lamp].G / 255.0, lit[m.Lamp].B / 255.0));
             double wide = s.Distance * _pixel / Math.Max(0.2, Math.Abs(s.Face.Dot(dir)));
             if (m.Screen != null && mesh.Screens is { } shown && shown.TryGetValue(s.Part, out var screen))
             {
                 var dot = model.ShownAt(hit, screen.Picture, wide);
                 var light = new Rgb(dot.R, dot.G, dot.B);
-                (s.Colour, s.Own) = screen.Lit ? (Linear(m.Colour), light) : (light, default);   // (a panel or a backlight is as bright as white paper in a lit room)
+                (s.Colour, s.Own) = screen.Lit ? (m.Linear.Colour, light) : (light, default);   // (a panel or a backlight is as bright as white paper in a lit room)
                 return true;
             }
 
             if (m.Picture == null)
             {
-                s.Colour = Linear(m.Colour);
+                s.Colour = m.Linear.Colour;
                 return true;
             }
 
@@ -416,7 +494,7 @@ namespace RobotTwin.CoreSim.Automation
             if (ink.A > 0.996) return true;
             const double on = 1e-6;   // (a label lies a few thousandths of a millimetre or more over what it is on)
             double gone = s.Distance + on;
-            if (Cast(from + dir * gone, dir, reach - gone, past, pastMesh, out var under))
+            if (Cast(from + dir * gone, dir, reach - gone, past, pastMesh, out var under, ask))
             {
                 under.Distance += gone;
                 if (under.Distance - s.Distance < 1e-3 || ink.A < 0.01)
@@ -453,7 +531,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The floor's material and a track's lines as they are; else a pale floor of 25 cm tiles, its joints a little darker.</summary>
-        private void Ground(ref Surface s)
+        private void Ground(ref Surface s, bool mean = false)
         {
             s.Rough = 0.75;
             s.Index = 1.5;
@@ -461,7 +539,7 @@ namespace RobotTwin.CoreSim.Automation
             if (s.Normal.Z >= 0.9999 && Laid(s.Point, floor) is { } name && floor?.Covered(s.Point.X, s.Point.Y) != true)
             {
                 // [zemin-render] the picture the world's scene lays, a pixel as wide as it is there
-                var c = FloorPattern.At(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth, s.Distance * _pixel);
+                var c = mean ? FloorPattern.MeanAt(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth) : FloorPattern.At(name, s.Point.X, s.Point.Y, _env!.Width, _env.Depth, s.Distance * _pixel);
                 s.Colour = new Rgb(Math.Min(1, c.R), Math.Min(1, c.G), Math.Min(1, c.B));
                 s.Rough = FloorPattern.Roughness(name);
                 s.Metal = FloorPattern.Metallic(name);
@@ -510,6 +588,9 @@ namespace RobotTwin.CoreSim.Automation
 
         private readonly string? _floorName;
 
+        /// <summary>How much of a part's colour is left in the mean of its pattern.</summary>
+        private static double MeanOf(string id) => id is "fircalanmis" or "baski" ? 0.98 : id is "baski-ust" ? 0.975 : 0.97;
+
         private void Dress(ref Surface s, Look look, (double R, double G, double B) colour, bool painted)
         {
             s.Rough = look.Rough;
@@ -542,7 +623,7 @@ namespace RobotTwin.CoreSim.Automation
             // from afar a pattern finer than a pixel is its mean: kept, it would only be noise
             double seen = Math.Max(0, Math.Min(1, 1.5 - 2.5 * s.Distance * _pixel / SurfacePattern.Finest(id)));
             var full = SurfacePattern.Colour(id, u, v, colour, s.Distance * _pixel);
-            double mean = id is "fircalanmis" ? 0.98 : id is "baski" ? 0.98 : id is "baski-ust" ? 0.975 : 0.97;
+            double mean = MeanOf(id);
             s.Colour = Linear((colour.R * mean + (full.R - colour.R * mean) * seen, colour.G * mean + (full.G - colour.G * mean) * seen, colour.B * mean + (full.B - colour.B * mean) * seen));
             if (physical.Relief > 0 && seen > 0)
             {
@@ -566,7 +647,7 @@ namespace RobotTwin.CoreSim.Automation
             VisualSurface? pastMesh = null;
             for (int i = 0; i < 6; i++)
             {
-                if (!Cast(from, dir, 50, past, pastMesh, out var s)) return share;
+                if (!Cast(from, dir, 50, past, pastMesh, out var s, Ask.Shade)) return share;
                 if (!(s.Clear > 0)) return 0;
                 share *= s.Clear;
                 Beyond(s, dir, out from, out past, out pastMesh);
@@ -770,7 +851,7 @@ namespace RobotTwin.CoreSim.Automation
             VisualSurface? pastMesh = null;
             for (int i = 0; i < 6; i++)
             {
-                if (!Cast(from, dir, reach, past, pastMesh, out var s) || s.Distance >= reach - 1e-4) return share;
+                if (!Cast(from, dir, reach, past, pastMesh, out var s, Ask.Shade) || s.Distance >= reach - 1e-4) return share;
                 if (s.Body != null && ReferenceEquals(s.Body, lamp.Body)) return share;
                 // (of a board only the lens itself: its other parts shade it)
                 if (s.Mesh != null && string.Equals(s.Mesh.Key, lamp.Object, StringComparison.OrdinalIgnoreCase) && (lamp.Part.Length == 0 || s.Mesh.Look?.Materials[s.Part].Lens == lamp.Part)) return share;
@@ -786,7 +867,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The light that comes to a matt surface from a direction: the sky's, or what a thing there sends on (the sun on it and the sky over it, no further).</summary>
         private Rgb Bounce(Vec3 from, Vec3 d, int depth, ref Dice dice)
         {
-            if (!Cast(from, d, 8, null, null, out var s)) return Sky(d);
+            if (!Cast(from, d, 8, null, null, out var s, Ask.Colour)) return Sky(d);
             if (s.Clear > 0) return Sky(d) * s.Clear;
             double nl = s.Face.Dot(_sun);
             var got = Sky(s.Face) * 0.55;
