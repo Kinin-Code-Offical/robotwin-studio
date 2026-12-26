@@ -222,6 +222,39 @@ namespace RobotTwin.CoreSim.Automation
             return ("object", id, id);
         }
 
+        /// <summary>[arac-temas] What the vehicle, its bars and the arena's things touch; its wheels stand on the floor by <see cref="WheelContacts"/>.</summary>
+        internal override bool StepContacts(List<ContactSample> into)
+        {
+            if (Mechanics?.World.Scene is not { } scene) return false;
+            if (scene.HasStepContacts) scene.CopyStepContacts(into);
+            else
+            {
+                scene.CopyContacts(into);
+                scene.KeepStepContacts = true;   // (from now on over the whole step)
+            }
+
+            return true;
+        }
+
+        internal override int ContactsNow(List<ContactSample> into)
+        {
+            Mechanics?.World.Scene.CopyContacts(into);
+            return into.Count;
+        }
+
+        /// <summary>[arac-temas] Where each wheel stands and what presses on it, by the wheel's place (L, R, LF …).</summary>
+        internal IEnumerable<(string Role, ContactSample Contact)> WheelContacts()
+        {
+            if (Mechanics is not { } m) yield break;
+            for (int i = 0; i < m.Wheels.Count && i < m.Assembly.WheelRoles.Count; i++)
+            {
+                var w = m.Wheels[i].Wheel;
+                if (m.Wheels[i].Detached || !w.InContact) continue;
+                yield return (m.Assembly.WheelRoles[i], new ContactSample(m.World.VehicleBody, w.ContactBody, w.ContactPoint, w.ContactNormal, w.ContactForce,
+                    w.NormalForce, Math.Sqrt(w.DriveForce * w.DriveForce + w.LateralForce * w.LateralForce), w.SlipSpeed, w.Pressed));
+            }
+        }
+
         /// <summary>[arac-resmi] The vehicle by its parts' own models in a realistic picture, each where it is now; a plain one shows its body.</summary>
         public override IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false)
         {

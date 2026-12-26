@@ -96,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Links on one servo share its torque.** The two fingers of a gripper on one servo pressed with a whole servo's torque each, and the circuit paid for one. Tests: VehicleLinksTests [arac-kollari]
 - **One name for a body.** Pictures, rays, range sensors and `hide` call the vehicle `vehicle`, its bars `link:NAME`, the arena's walls and obstacles `wall…` and `obstacle…`. They gave Turkish names of their own, and `hide: ["vehicle"]` hid nothing. Tests: VehiclePictureTests [arac-resmi]
 - **A clear background keeps the whole vehicle.** `background: "transparent"` cut away what stands out of its collision box, its wheels among them. Tests: VehiclePictureTests [arac-resmi]
+- **A bumper on a vehicle feels.** A contact sensor on a vehicle's body or on one of its bars (`link:NAME`) gives what presses on it, by whom and how hard; it said `valid: false` whatever it met. `contacts.list` works for a vehicle too, with what each wheel stands on and how hard it pushes. Tests: VehicleContactsTests [arac-temas]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

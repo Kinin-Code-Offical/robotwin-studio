@@ -708,11 +708,11 @@ namespace RobotTwin.CoreSim.Automation
             Add("energy.balance", "{reset?, mute?[]} → {accounts[{account, store_j, in_j, out_j, unaccounted_j}], flows[{from, to, joules}], sites[{site, site_tr, from, to, joules}], total_flow_j, unaccounted_share}", p =>
                 EnergyBalanceJson(WorldOnly("energy.balance"), p));
             // [h-temas-kuvvet] every contact of the last physics substep: where, between whom, the normal and friction forces
-            Add("contacts.list", "{object?, min_force_n=0} → [{a, a_name, b, b_name, point, normal, normal_force_n, friction_force_n, friction[x,y,z], slip_speed_m_s, penetration_m, asleep?}] — the contacts now (b null: the floor)", p =>
+            Add("contacts.list", "{object?, min_force_n=0} → [{a, a_name, b, b_name, point, normal, normal_force_n, friction_force_n, friction[x,y,z], slip_speed_m_s, penetration_m, asleep?, wheel?}] — the contacts now (b null: the floor)", p =>
             {
-                var w = WorldOnly("contacts.list");
+                var w = R is VehicleRunner ? R : WorldOnly("contacts.list");
                 double min = J.Num(p, "min_force_n", 0, 1e9) ?? 0;
-                string? only = J.Str(p, "object") is { } key ? w.ResolveObject(key).Id : null;
+                string? only = J.Str(p, "object") is { } key ? ObjectId(key) : null;
                 var (samples, awake) = PhysicsLayers.ContactsNow(w);
                 var list = new JsonArray();
                 for (int k = 0; k < samples.Count; k++)
@@ -722,6 +722,15 @@ namespace RobotTwin.CoreSim.Automation
                     if (c.NormalForce < min) continue;
                     list.Add(PhysicsLayers.ContactRow(w, c, k >= awake));
                 }
+
+                if (w is VehicleRunner v)   // [arac-temas] its wheels, by their places
+                    foreach (var (role, c) in v.WheelContacts())
+                    {
+                        if (only != null && only != VehicleRunner.VehicleId && (c.B == null || w.LabelOf(c.B).Id != only) || c.NormalForce < min) continue;
+                        var row = PhysicsLayers.ContactRow(w, c, false);
+                        row["wheel"] = role;
+                        list.Add(row);
+                    }
 
                 return list;
             });

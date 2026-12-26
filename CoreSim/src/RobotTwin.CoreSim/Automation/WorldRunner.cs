@@ -863,6 +863,22 @@ namespace RobotTwin.CoreSim.Automation
             body.Tag is SpawnedPart ? ("object", body.Id, body.Id) :   // [hucre-model] a feeder's carton is itself, not the conveyor it came from
             ObjectOf(body) is { } o ? (o.Kind.ToString().ToLowerInvariant(), o.Id, o.Name) : ("object", body.Id, body.Id);
 
+        internal override bool StepContacts(List<ContactSample> into)
+        {
+            if (Physics == null) return false;
+            Physics.Settled();
+            Physics.LastStepContacts(into);
+            return true;
+        }
+
+        internal override int ContactsNow(List<ContactSample> into)
+        {
+            Physics?.Scene.CopyContacts(into);
+            int awake = into.Count;
+            if (Physics != null) into.AddRange(Physics.RestingContacts());   // [cizge-eksik] a body asleep still rests on what held it
+            return awake;
+        }
+
         /// <summary>
         /// [basliksiz-render-kumas] The world's cloths, liquids and open water as the app draws them this moment: a cloth by
         /// its particles, a liquid's surface (the app's live cell, half its particle spacing), the water's waves.

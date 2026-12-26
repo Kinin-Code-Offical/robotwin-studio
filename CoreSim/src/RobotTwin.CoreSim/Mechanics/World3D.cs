@@ -898,6 +898,15 @@ namespace RobotTwin.CoreSim.Mechanics
         public Vec3 ContactPoint { get; private set; }
         public Vec3 ContactNormal { get; private set; } = Vec3.UnitZ;
         public string ContactMaterial { get; private set; } = string.Empty;
+
+        /// <summary>[arac-temas] What it stands on; null for the ground, or for nothing.</summary>
+        public SceneBody? ContactBody { get; private set; }
+
+        /// <summary>[arac-temas] The whole force of what it stands on on the wheel (N, world axes), how far the tread slides over it (m/s) and how far it is pressed in (m).</summary>
+        public Vec3 ContactForce { get; private set; }
+
+        public double SlipSpeed { get; private set; }
+        public double Pressed { get; private set; }
         public double SlipRatio => Tyre.SlipRatio;
         public double SlipAngle => Tyre.SlipAngle;
 
@@ -953,13 +962,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (hit.Body != null && !hit.Body.IsStatic) hit.Body.AddForceAtPoint(-force, hit.Point);
                 DriveForce = fx;
                 LateralForce = fy;
+                (ContactBody, ContactForce, Pressed) = (hit.Body, force, Math.Max(0, pen));
+                SlipSpeed = Math.Sqrt((AngularVelocity * Radius - vx) * (AngularVelocity * Radius - vx) + vy * vy);
                 ContactPoint = hit.Point;
                 ContactMaterial = hit.Material;
             }
             else
             {
                 Tyre.Update(0, 0, 0, 0, 0, 0, h);
-                DriveForce = LateralForce = 0;
+                DriveForce = LateralForce = SlipSpeed = Pressed = 0;
+                (ContactBody, ContactForce) = (null, Vec3.Zero);
             }
 
             NormalForce = n;

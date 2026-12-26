@@ -2295,6 +2295,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[d11-9] A body's class (RayCamera.Classes), the object it belongs to and that object's name, for masks.</summary>
         public virtual (string Class, string Id, string Name) LabelOf(SceneBody body) => ("object", body.Id, body.Id);
 
+        /// <summary>[arac-temas] The solids' contacts over the last step, the forces averaged over it; false where the runner has no solids.</summary>
+        internal virtual bool StepContacts(List<ContactSample> into) => false;
+
+        /// <summary>[arac-temas] The solids' contacts now, in the last substep: how many there are before those of the bodies asleep.</summary>
+        internal virtual int ContactsNow(List<ContactSample> into) => 0;
+
         /// <summary>
         /// [basliksiz-render-kumas] What a camera sees besides the bodies, built for one frame as the app draws it: cloths,
         /// liquids, open water. None for a runner without them.

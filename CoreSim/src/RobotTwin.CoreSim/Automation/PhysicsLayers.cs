@@ -187,7 +187,7 @@ namespace RobotTwin.CoreSim.Automation
         // ------------------------------------------------------------------ contacts and forces
 
         /// <summary>One contact as <c>contacts.list</c> gives it.</summary>
-        public static JsonObject ContactRow(WorldRunner w, in ContactSample c, bool asleep)
+        public static JsonObject ContactRow(SimRunner w, in ContactSample c, bool asleep)
         {
             var (_, aId, aName) = w.LabelOf(c.A);
             var (_, bId, bName) = c.B != null ? w.LabelOf(c.B) : ("floor", null!, null!);
@@ -201,12 +201,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>Every contact now: the last substep's, and of the bodies asleep those they fell asleep on (from <paramref name="Awake"/> on).</summary>
-        public static (List<ContactSample> All, int Awake) ContactsNow(WorldRunner w)
+        public static (List<ContactSample> All, int Awake) ContactsNow(SimRunner w)
         {
             var samples = new List<ContactSample>();
-            w.Physics?.Scene.CopyContacts(samples);
-            int awake = samples.Count;
-            if (w.Physics != null) samples.AddRange(w.Physics.RestingContacts());   // [cizge-eksik] a body asleep still rests on what held it
+            int awake = w.ContactsNow(samples);
             return (samples, awake);
         }
 

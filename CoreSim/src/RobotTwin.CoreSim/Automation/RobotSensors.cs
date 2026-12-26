@@ -127,10 +127,8 @@ namespace RobotTwin.CoreSim.Automation
 
         public override JsonObject Read()
         {
-            if (!(Runner is WorldRunner { Physics: { } physics }) || Spec.Object == null || !TryPose(out _, out _, out _)) return new JsonObject { ["valid"] = false };
             _samples.Clear();
-            physics.Settled();
-            physics.LastStepContacts(_samples);
+            if (Spec.Object == null || !TryPose(out _, out _, out _) || !Runner.StepContacts(_samples)) return new JsonObject { ["valid"] = false };
             double sigma = Spec.Num("noise", 0);
             var sum = Vec3.Zero;
             var rows = new JsonArray();
