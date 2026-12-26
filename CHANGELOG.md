@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A DRV8825 tells when it is too hot.** Its FLT pin falls while the chip holds its outputs off, so a program can read it. It is pulled up to SLP, as on the carrier. Tests: DriverProtectionTests [flt-cikisi]
 - **A part whose supply is wired the wrong way round burns out, and is told of.** A chip has a diode from its ground to its supply: on five volts it carries 4.3 A and the chip is burnt in a tenth of a second (`supply_reversed`), while a source that gives little spares it. The part then stays silent until it is repaired. `circuit.diagnose` says `SUPPLY_REVERSED`, from the drawing alone as well. Boards lose the piece behind the pin; the motor supply of the TB6612FNG and DRV8833 boards and the HC-SR501 are protected. Tests: ReversedSupplyTests [ters-besleme]
 - **Fault finding tells a part whose ends are joined.** A resistor, a lamp or an LED with both ends on one net, and an amplifier with both inputs on one, do nothing: `PINS_JOINED` names the pins. Tests: CircuitExampleTests [giris-kisa]
+- **Fault finding tells a missing ground wire.** `GROUND_OPEN` names the part whose supply pin is wired and whose ground pin is not, in place of the voltages that follow from it. Tests: BoardGroundTests [kart-topragi]
 
 ### Changed
 
@@ -113,6 +114,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A pin wired to the ground counts as wired.** A stepper driver with SLP, RST or its logic supply on the ground ran as if the pin were not there, a safety relay channel shorted to the ground drew nothing, and a Pico with GP0 on the ground was taken for another board. Tests: GroundedPinTests [topraktaki-uc]
 - **An amplifier or a servo whose supply dies no longer stops a run.** Beside another part that switches, the share its falling supply still gave could not be solved in any step, however short, and the run ended with "the time step collapsed". It now follows the supply within a microsecond. Tests: ShiftedCircuitTests (21 600 random circuits), OpAmpSupplyTests [besleme-payi]
 - **The ready op-amp circuit amplifies.** A wire of its drawing ran over a pin on its way and joined the amplifier's two inputs: its output stood at nought. It gives eleven times its input, as its description says. Tests: CircuitExampleTests [giris-kisa]
+- **An Uno or a Nano without its ground wire is off.** Its program ran on the voltage of its 5V pin against the circuit's ground, not against its own GND pin. A board on a ground of its own, above or below the circuit's, now runs as it does on the circuit's. Tests: BoardGroundTests [kart-topragi]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

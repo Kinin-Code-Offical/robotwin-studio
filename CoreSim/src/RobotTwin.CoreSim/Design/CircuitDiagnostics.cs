@@ -675,7 +675,7 @@ namespace RobotTwin.CoreSim.Design
             CheckMotorsAndCoils(m, list);
             CheckRegulators(m, list, ambientC);
             CheckConverters(m, list);
-            CheckPinVoltages(m, list);
+            CheckPinVoltages(m, list, CheckGroundWires(m, list));
             CheckReversedSupplies(m, list);
             if (supply != null && m.Sim is { Time: > 0 }) CheckSupplies(supply, m.Sim.Time, list);
             CheckDriverChips(m, list);
@@ -1618,13 +1618,42 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
-        /// <summary>What the drawing has a part's ground above its supply (V), NaN where it is not so. A board has several ground pins, joined on it.</summary>
+        /// <summary>What the drawing has a part's ground above its supply (V), NaN where it is not so.</summary>
         private static double Drawn(Model m, string refDes, SubstrateDiode d)
         {
             if (!m.IsLow(m.Net(refDes, d.SupplyPin))) return double.NaN;
-            var pins = !d.GroundPin.StartsWith("GND", StringComparison.Ordinal) ? new[] { d.GroundPin }
-                : m.Def(refDes)?.Pins.Select(p => p.Name).Where(n => n.StartsWith("GND", StringComparison.Ordinal)) ?? Array.Empty<string>();
-            return pins.Select(p => SupplyFor(m, m.Net(refDes, p)).Volts).Where(v => !double.IsNaN(v)).DefaultIfEmpty(double.NaN).Max();
+            return GroundPins(m, refDes, d).Select(p => SupplyFor(m, m.Net(refDes, p)).Volts).Where(v => !double.IsNaN(v)).DefaultIfEmpty(double.NaN).Max();
+        }
+
+        /// <summary>The pins that are a chip's ground; a board has several, joined on it.</summary>
+        private static IEnumerable<string> GroundPins(Model m, string refDes, SubstrateDiode d) => !d.GroundPin.StartsWith("GND", StringComparison.Ordinal) ? new[] { d.GroundPin }
+            : m.Def(refDes)?.Pins.Select(p => p.Name).Where(n => n.StartsWith("GND", StringComparison.Ordinal)) ?? Array.Empty<string>();
+
+        /// <summary>
+        /// [kart-topragi] The parts fed at a supply pin whose ground goes nowhere: a wire forgotten. They have no supply, and what their pins do
+        /// then (a button lets the board's current out by a protection diode) comes of that and is not told beside it.
+        /// </summary>
+        private static HashSet<string> CheckGroundWires(Model m, List<Diagnosis> list)
+        {
+            var without = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (m.Compiled == null) return without;
+            foreach (var kv in m.Compiled.DevicesByPart)
+            {
+                if (kv.Value.OfType<VoltageSource>().Any()) continue;   // a board on its USB has that one's ground
+                bool Wired(string pin) => m.Net(kv.Key, pin) is { } net && (m.IsGround(net) || m.Conns(net).Any(c => !string.Equals(c.RefDes, kv.Key, StringComparison.OrdinalIgnoreCase)));
+                var d = kv.Value.OfType<SubstrateDiode>().FirstOrDefault(x => Wired(x.SupplyPin) && !m.IsLow(m.Net(kv.Key, x.SupplyPin)));
+                if (d == null || GroundPins(m, kv.Key, d).Any(Wired)) continue;
+                without.Add(kv.Key);
+                string name = Called(kv.Key), ground = d.GroundPin.StartsWith("GND", StringComparison.Ordinal) ? "GND" : d.GroundPin;
+                list.Add(new Diagnosis(DiagnosisSeverity.Error, "GROUND_OPEN", $"{name}: toprak kablosu eksik", $"{d.SupplyPin} ucu bağlı, {ground} ucu boşta: parçanın beslemesi yok.",
+                    "Toprak ucunu beslemenin − ucuna bağlayın.", name)
+                {
+                    TitleEnglish = $"{name}: ground wire missing",
+                    DetailEnglish = $"Its {d.SupplyPin} pin is wired and its {ground} pin is not: the part has no supply."
+                });
+            }
+
+            return without;
         }
 
         /// <summary>
@@ -1632,11 +1661,12 @@ namespace RobotTwin.CoreSim.Design
         /// rail that is still rising is not counted against them): a 5 V sensor on an ESP32, a signal into a board that is switched off. One
         /// finding a board, with the worst of its pins.
         /// </summary>
-        private static void CheckPinVoltages(Model m, List<Diagnosis> list)
+        private static void CheckPinVoltages(Model m, List<Diagnosis> list, HashSet<string> ungrounded)
         {
             if (m.Sim is not { Time: > 0 } || m.Compiled == null) return;
             foreach (var kv in m.Compiled.DevicesByPart)
             {
+                if (ungrounded.Contains(kv.Key)) continue;
                 List<DigitalPin>? over = null, under = null;
                 foreach (var pin in kv.Value.OfType<DigitalPin>())
                 {

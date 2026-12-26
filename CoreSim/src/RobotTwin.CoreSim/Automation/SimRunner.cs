@@ -1384,13 +1384,14 @@ namespace RobotTwin.CoreSim.Automation
 
         // ================================================================ firmware
 
-        protected FirmwareCoSimulation? AttachAvr(BoardInfo board, string hex, Func<double> supply)
+        /// <summary>[kart-topragi] Its chip runs from its 5 V line against its own ground: one whose ground wire was forgotten has no supply, whatever its line stands at against another's.</summary>
+        protected FirmwareCoSimulation? AttachAvr(BoardInfo board, string hex)
         {
             try
             {
                 var mcu = new Atmega328P();
                 mcu.LoadHex(hex);
-                var cosim = new FirmwareCoSimulation(mcu, Compiled!, board.RefDes, supply)
+                var cosim = new FirmwareCoSimulation(mcu, Compiled!, board.RefDes, () => Simulator == null ? 0 : Compiled!.PinVoltage(Simulator, board.RefDes, "5V") - Compiled.PinVoltage(Simulator, board.RefDes, "GND1"))
                 {
                     // [isi-etken] its clock's source at its board's temperature (the world's; the room's in a circuit alone)
                     ClockSource = FirmwareCoSimulation.ClockSourceOf(board.PartId), BoardTemperature = () => TemperatureOf(board.RefDes)
@@ -2056,8 +2057,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 if (hex == null) continue;
-                string refDes = part.RefDes;
-                var cosim = AttachAvr(board, hex, () => Simulator == null ? 0 : Compiled!.PinVoltage(Simulator, refDes, "5V"));
+                var cosim = AttachAvr(board, hex);
                 if (cosim == null) continue;
                 AttachI2c(cosim.I2c, part.RefDes, Gravity.Length);
                 AttachSpi(cosim.Spi, part.RefDes, AvrPin);

@@ -474,8 +474,7 @@ namespace RobotTwin.CoreSim.Automation
                     continue;
                 }
 
-                string refDes = prog.RefDes;
-                var cosim = AttachAvr(board, hex, () => Simulator == null ? 0 : Compiled!.PinVoltage(Simulator, refDes, "5V"));
+                var cosim = AttachAvr(board, hex);
                 if (cosim == null) continue;
                 AttachI2c(cosim.I2c, prog.RefDes, World.Environment.RunGravity);
                 AttachSpi(cosim.Spi, prog.RefDes, AvrPin);
