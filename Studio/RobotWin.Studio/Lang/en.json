@@ -16394,6 +16394,7 @@
   "{…} üzerindeki kod, '{…}' klasöründekiyle değiştirilsin mi?": "Replace the code on {0} with the code in folder '{1}'?",
   "{…} ışın, OSSD çıkışı": "{0} beams, OSSD output",
   "{…} şaseye sığmadı, yanına kondu": "{0} didn't fit on the chassis, placed beside it",
+  "{…}: aracın kolları montaja gelmez": "{0}: a vehicle's links don't come into the assembly",
   "{…} Ω (Araç kırmızı)": "{0} Ω (Vehicle red)",
   "{…} Ω (Araç kırmızı).A": "{0} Ω (Vehicle red).A",
   "{…} Ω (Araç kırmızı).B": "{0} Ω (Vehicle red).B",

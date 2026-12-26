@@ -27,8 +27,8 @@ namespace RobotTwin.CoreSim.Automation
         private void AddVehicleMethods()
         {
             Add("circuit.vehicle", "→ {kind: none|rover|quadcopter, arena, length, width, wheel_radius, wheel_width, axle_x, axle2_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, " +
-                "motors[{ref, role, reverse, efficiency, backlash, automatic}], sensors[{ref, kind, x, y, z, yaw_deg, pitch_deg, range, automatic}], modules[{ref, x, y, yaw_deg, mass_g, break_force, automatic}], missing[]} — the vehicle the draft is: " +
-                "x forward, y left, z over the deck (m); automatic: nobody gave it its place, a run finds it one; missing: wheels or propellers no motor turns. circuit.edit's vehicle and mount change it", p => VehicleJson(Draft.Schematic, _host.Library));
+                "motors[{ref, role, reverse, efficiency, backlash, automatic}], sensors[{ref, kind, x, y, z, yaw_deg, pitch_deg, range, automatic}], modules[{ref, x, y, yaw_deg, mass_g, break_force, automatic}], links[{name, parent, joint: hinge|slider|fixed, x, y, z, axis, length, width, thickness, material, mass_g, lower, upper, servo, servo_zero_deg, servo_scale, friction, break_force, break_torque}], missing[]} — the vehicle the draft is: " +
+                "x forward, y left, z over the deck (m); automatic: nobody gave it its place, a run finds it one; missing: wheels or propellers no motor turns. links: arms, fingers and forks jointed to it; circuit.edit's vehicle, mount and link change it", p => VehicleJson(Draft.Schematic, _host.Library));
         }
 
         private static string[] RolesOf(VehicleKind kind) => kind switch
@@ -74,6 +74,7 @@ namespace RobotTwin.CoreSim.Automation
             o["motors"] = new JsonArray(a.Motors.Select(m => (JsonNode)MountJson(m, !own.Motors.Contains(m))).ToArray());
             o["sensors"] = new JsonArray(a.Sensors.Select(m => (JsonNode)MountJson(m, !own.Sensors.Contains(m))).ToArray());
             o["modules"] = new JsonArray(a.Modules.Select(m => (JsonNode)MountJson(m, !own.Modules.Contains(m))).ToArray());
+            o["links"] = new JsonArray(a.Links.Select(l => (JsonNode)LinkJson(l, doc)).ToArray());
             // a second axle without a motor rolls freely, and with one of its two it misses the other
             bool free = a.MotorFor("L2") == null && a.MotorFor("R2") == null;
             o["missing"] = J.Strs((rover ? free ? AssemblyDocument.TwoWheels : AssemblyDocument.FourWheels : RolesOf(a.Kind)).Where(r => a.MotorFor(r) == null));
@@ -130,6 +131,7 @@ namespace RobotTwin.CoreSim.Automation
                     a.Motors.Clear();
                     a.Sensors.Clear();
                     a.Modules.Clear();
+                    a.Links.Clear();
                     if (kind == VehicleKind.Quadcopter && a.Arena == "oval") a.Arena = "empty";
                     a.Kind = kind;
                 }

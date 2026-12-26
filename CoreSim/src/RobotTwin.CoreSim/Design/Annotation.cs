@@ -194,6 +194,7 @@ namespace RobotTwin.CoreSim.Design
                 foreach (var m in doc.Assembly.Motors) m.RefDes = Map(m.RefDes);
                 foreach (var s in doc.Assembly.Sensors) s.RefDes = Map(s.RefDes);
                 foreach (var m in doc.Assembly.Modules) m.RefDes = Map(m.RefDes);
+                foreach (var l in doc.Assembly.Links) l.ServoRefDes = Map(l.ServoRefDes);   // [arac-kollari] a renamed servo's arm hung loose
             }
         }
     }

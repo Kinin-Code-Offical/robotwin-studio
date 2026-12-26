@@ -325,7 +325,8 @@ TOOLS: List[Tool] = [
          "\"REF.PIN\" (\"R1.A\", \"U1.D13\"), net?}; net {pins[], name} (GND is the ground); disconnect {pin}; set {ref, "
          "params?, new_ref?}; remove {ref}; firmware {board, path (.hex, or .ino for an ESP32) or hex}; vehicle {kind: rover or "
          "quadcopter, arena?} makes it a vehicle; mount {ref, x?, y?, yaw_deg?, pitch_deg?, role?} puts a part where it is "
-         "wanted on it (circuit_vehicle tells where they are). Two named nets are "
+         "wanted on it; link {name, parent?, joint?: hinge|slider|fixed, x?, y?, z?, axis?, length?, servo?} joints an arm or a "
+         "gripper's finger to it (circuit_vehicle tells where they all are). Two named nets are "
          "never joined (a short); keep=true edits the draft there is instead of starting a new one. run_circuit runs it.",
          _schema({"ops": {"type": "array", "items": {"type": "object"}, "maxItems": 500},
                   "title": {"type": "string"}, "keep": {"type": "boolean"}}),

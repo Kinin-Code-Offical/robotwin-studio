@@ -164,6 +164,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[arac-okuma] How fast its servo's horn turns (rad/s).</summary>
         internal double HornSpeed => Joint.Speed / (Math.Abs(Mount.ServoScale) < 1e-9 ? 1 : Mount.ServoScale);
 
+        /// <summary>[arac-kollari] The first link of the servo they share (a gripper's mirrored finger); null: this is the first.</summary>
+        internal ArticulatedLink? Leader;
+
         internal Vec3 RestAnchorBody; // joint anchor in the parent body frame at build time
         internal Quat RestRelative;   // link orientation relative to the chassis
         internal Vec3 RestOffset;     // link COM relative to the chassis COM (chassis frame)
@@ -726,12 +729,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
                     Servo? servo = null;
                     ServoMotor? motor = null;
-                    if (!string.IsNullOrEmpty(lm.ServoRefDes))
+                    if (!string.IsNullOrEmpty(lm.ServoRefDes) && schematic.FindPart(lm.ServoRefDes) is { } part)
                     {
                         servo = FindDevice<Servo>(lm.ServoRefDes);
-                        var part = schematic.FindPart(lm.ServoRefDes);
-                        var p = part != null ? schematic.ResolveParameters(library, part) : null;
-                        motor = ServoMotor.ForModel(p != null && p.TryGetValue("model", out var model) ? model : null);
+                        motor = ServoMotor.ForModel(schematic.ResolveParameters(library, part).TryGetValue("model", out var model) ? model : null);
                         if (servo != null)
                         {
                             motor.StallCurrent = servo.StallCurrent;
@@ -758,12 +759,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     {
                         RestAnchorBody = anchorParent,
                         RestRelative = chassis.Orientation.Conjugate * body.Orientation,
-                        RestOffset = chassis.Orientation.InverseRotate(body.Position - chassis.Position)
+                        RestOffset = chassis.Orientation.InverseRotate(body.Position - chassis.Position),
+                        Leader = servo != null ? _links.FirstOrDefault(l => l.Servo == servo) : null
                     };
                     _links.Add(link);
                     byName[lm.Name] = (body, lm);
                     MassBreakdown.Add((lm.Name, body.Mass));
                 }
+            }
+
+            // [arac-kollari] The links one servo turns share what it has: each had a whole servo, and the circuit paid for one
+            foreach (var shared in _links.Where(l => l.Servo != null).GroupBy(l => l.Leader ?? l).Where(g => g.Count() > 1))
+            {
+                int n = shared.Count();
+                foreach (var m in shared.Select(l => l.ServoMotor!))
+                    (m.StallTorque, m.IdleCurrent, m.MovingCurrent, m.StallCurrent) = (m.StallTorque / n, m.IdleCurrent / n, m.MovingCurrent / n, m.StallCurrent / n);
             }
         }
 
@@ -992,7 +1002,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (l.ServoMotor == null || l.Servo == null) return;
             double current = l.Joint.Broken ? l.ServoMotor.IdleCurrent : l.ServoMotor.UpdateCurrent(l.Joint);
-            l.Servo.DrivenCurrent = current;
+            l.Servo.DrivenCurrent = l.Leader == null ? current : l.Servo.DrivenCurrent + current;   // (the leader comes first)
+            if (l.Leader is { Broken: false }) return;
             double scale = Math.Abs(l.Mount.ServoScale) < 1e-9 ? 1 : l.Mount.ServoScale;
             l.Servo.DrivenAngleDeg = l.Mount.ServoOffsetDeg + l.Joint.Angle * 180 / Math.PI / scale;
         }

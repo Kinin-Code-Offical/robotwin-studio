@@ -440,6 +440,8 @@ namespace RobotTwin.CoreSim.Sandbox
             Dictionary<string, WorldObject> loose, AssemblyGeometry? geometry, AssemblyReport report, double? plateLength = null)
         {
             var a = sch.Assembly?.Placed(sch, library);   // [arac-yerlesim]
+            if (a is { Links: { Count: > 0 } links } && a.Kind != VehicleKind.None)
+                report.Notes.Add(string.Join(", ", links.Select(l => l.Name)) + ": aracın kolları montaja gelmez");   // [arac-kollari]
             if (a == null || a.Kind != VehicleKind.Rover) return false;
             var leftMount = a.MotorFor("L");
             var rightMount = a.MotorFor("R");
