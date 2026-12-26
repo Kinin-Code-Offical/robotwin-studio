@@ -85,6 +85,80 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [sekme-adimi] A heavy ball rides a clamped strip for a hundred touches, each begun and ended somewhere within a step. The steps the engine takes
+        /// give what eight times as many do, wherever the touches fall (the contact's spring a millionth apart), and never more than came.
+        /// </summary>
+        [Fact]
+        public void AHeavyBallLeavesAlikeWhereverInAStepItsTouchesFall()
+        {
+            const double l = 0.15, b = 0.02, h = 0.003, mass = 0.111, spring = 1e6;
+            var m = StructuralMaterial.For("PLA");
+            double weight = m.Density * l * b * h, shortest = Math.PI * Math.Sqrt(mass * weight / (mass + weight) / spring);
+            var mesh = WorldPhysics.MeshOf(CollisionShape.Box(new Vec3(l, b, h)))!;
+            var rough = SectionChain.Of(mesh, Vec3.UnitX, weight, m.Density, SectionChain.Fewest)!;
+            var struck = new Vec3(0.06, 0, h / 2);
+            var chain = SectionChain.Of(mesh, Vec3.UnitX, weight, m.Density, Math.Max(12, rough.For(shortest, m.E, m.Density) / 2), new[] { struck })!;
+            double[] Leaves(int steps) => Enumerable.Range(0, 8).Select(k =>
+            {
+                var part = new StruckPart(chain, m.E, m.Nu, new PartingStrength(1e30, 1, m.E, double.NaN), new List<StruckPart.Other> { new StruckPart.Other(mass, struck + new Vec3(0, 0, 0.015), Mat3.Identity * (0.4 * mass * 0.015 * 0.015)) });
+                foreach (var way in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
+                {
+                    part.Tie(StruckPart.Part, StruckPart.Ground, new Vec3(-l / 2, 0, 0), way);
+                    part.Hold(StruckPart.Part, StruckPart.Ground, new Vec3(-l / 2, 0, 0), way);
+                }
+
+                part.Touch(0, StruckPart.Part, struck, Vec3.UnitZ, Vec3.UnitZ, spring * (1 + k * 1e-6), 0, 1);
+                return part.Bounce(shortest, steps)!.Others[0].Moves.Z - 1;
+            }).ToArray();
+
+            var ours = Leaves(20);
+            var fine = Leaves(160);
+            _out.WriteLine($"goes back at {string.Join(" ", ours.Select(x => x.ToString("F4")))} of its speed; in eight times the steps {string.Join(" ", fine.Select(x => x.ToString("F4")))}");
+            Assert.All(ours, x => Assert.InRange(x, fine.Average() - 0.02, Math.Min(1, fine.Average() + 0.02)));
+        }
+
+        /// <summary>[sira-vurus] A contact names the ball first or the strip: a hammer's long press on a clamped strip is watched to its end, bends it as much and is thrown back alike.</summary>
+        [Theory]
+        [InlineData(0.01)]
+        [InlineData(0.1)]
+        [InlineData(1.0)]
+        public void WhichOfTheTwoAContactNamesFirstChangesNothing(double mass)
+        {
+            const double l = 0.15, b = 0.02, h = 0.003, spring = 1e6, speed = 0.5;
+            var m = StructuralMaterial.For("PLA");
+            double weight = m.Density * l * b * h, shortest = Math.PI * Math.Sqrt(mass * weight / (mass + weight) / spring);
+            var struck = new Vec3(0.06, 0, h / 2);
+            var chain = SectionChain.Of(WorldPhysics.MeshOf(CollisionShape.Box(new Vec3(l, b, h)))!, Vec3.UnitX, weight, m.Density, 24, new[] { struck })!;
+            StruckPart Of(bool ballFirst)
+            {
+                var part = new StruckPart(chain, m.E, m.Nu, new PartingStrength(m.Ultimate, 1e-4, m.E, double.NaN), new List<StruckPart.Other> { new StruckPart.Other(mass, struck + new Vec3(0, 0, 0.015), Mat3.Identity * (0.4 * mass * 0.015 * 0.015)) });
+                foreach (var way in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
+                {
+                    if (ballFirst) part.Tie(StruckPart.Ground, StruckPart.Part, new Vec3(-l / 2, 0, 0), way);
+                    else part.Tie(StruckPart.Part, StruckPart.Ground, new Vec3(-l / 2, 0, 0), way);
+                    part.Hold(StruckPart.Part, StruckPart.Ground, new Vec3(-l / 2, 0, 0), way);
+                }
+
+                if (ballFirst) part.Touch(0, StruckPart.Part, struck, Vec3.UnitZ, Vec3.UnitZ, spring, 0, speed);
+                else part.Touch(StruckPart.Part, 0, struck, -Vec3.UnitZ, -Vec3.UnitZ, spring, 0, speed);
+                return part;
+            }
+
+            double[] Told(bool ballFirst)
+            {
+                var most = Of(ballFirst).Run(shortest, true)!.Value;
+                var after = Of(ballFirst).Bounce(shortest, 20);
+                return new[] { most.Load.Used, after == null ? double.NaN : after.Others[0].Moves.Z / speed };
+            }
+
+            double[] one = Told(true), two = Told(false);
+            double root = speed * Math.Sqrt(mass * 3 * m.E * (b * h * h * h / 12) / Math.Pow(l / 2 + struck.X, 3)) * (l / 2 + struck.X) * 6 / (b * h * h) / m.Ultimate;
+            _out.WriteLine($"{mass * 1000:0} g: the root at {one[0]:F4} of its strength and {two[0]:F4} (the ball's energy in the strip's spring {root:F4}), given {one[1]:F4} and {two[1]:F4} of its speed");
+            for (int i = 0; i < 2; i++) Assert.InRange(one[i] / two[i], 0.98, 1.02);
+            if (mass > 0.05) Assert.InRange(two[0] / root, 0.95, 1.2);   // (its own ringing on top)
+        }
+
+        /// <summary>
         /// A steel ball at 2 m/s on an aluminium strip, 300 × 40 × 3 mm: what it goes back with, against a separate solver of the strip's own (56 bending
         /// elements, 34 modes, Hertz's contact that gives back 0.72 on a rigid part as the engine's does here, the mean of 1.9, 2 and 2.1 m/s; on two stands Euler's modes of the 28 cm between them).
         /// </summary>
