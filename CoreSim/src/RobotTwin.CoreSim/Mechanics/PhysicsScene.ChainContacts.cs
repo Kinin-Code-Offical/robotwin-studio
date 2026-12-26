@@ -612,6 +612,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     w.B[m++] = 0;
                 }
 
+            if (st.Large is { } large)
+            {
+                if (large.Solve(w, m)) large.LetGo(w, m);
+                return;
+            }
+
             var set = RowsOf(st, w, m, rows > n);
             if (!set.Ok || !LeastSolve(set.K, set.Factor, m, w.B, w.X, w.Eig)) return;
             for (int a = 0; a < m; a++) w.Rhs[w.Map[a]] += BandRows.Dot(ref set.K[a * m], ref w.X[0], m) - w.B[a];
@@ -636,6 +642,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var x = w.Next;
             var last = w.X;
             var along = w.Eig;
+            var large = st.Large;
             for (int q = 0; q < n; q++)
             {
                 double most = MostRub(st, w.Acc, q), t1 = w.Acc[n + 2 * q], t2 = w.Acc[n + 2 * q + 1], t = Math.Sqrt(t1 * t1 + t2 * t2), keep = t > most ? most / t : 1;
@@ -644,6 +651,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             double before = 0;
             for (int r = 0; r < rows; r++) (along[r], w.Step[r]) = (0, x[r] - w.Acc[r]);   // (Step goes with x)
+            large?.Carry(w.Step, rows);
             for (int sweep = 0; sweep < MostSweeps; sweep++)
             {
                 double change = 0, size = 0;
@@ -651,19 +659,20 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int q = 0; q < n; q++)
                 {
                     int a = n + 2 * q, b = a + 1;
-                    double k = w.Full[q * s + q];
+                    double k = large?.Between(q, q) ?? w.Full[q * s + q];
                     if (!(k > st.Least)) continue;
                     double next = Math.Max(0, x[q] + Left(q) / k);
                     change = Math.Max(change, Math.Abs(next - x[q]) * k);
                     x[q] = next;
-                    w.Step[q] = next - w.Acc[q];
-                    double r1 = Left(a), r2 = Left(b), k11 = w.Full[a * s + a], k12 = w.Full[a * s + b], k22 = w.Full[b * s + b];
+                    Step(q, next - w.Acc[q]);
+                    double r1 = Left(a), r2 = Left(b), k11 = large?.Between(a, a) ?? w.Full[a * s + a], k12 = large?.Between(a, b) ?? w.Full[a * s + b], k22 = large?.Between(b, b) ?? w.Full[b * s + b];
                     if (!(Math.Max(k11, k22) > st.Least)) continue;
                     double soft = 1e-9 * (k11 + k22) + st.Least;
                     var (t1, t2) = RubOne(k11 + soft, k12, k22 + soft, x[a], x[b], r1, r2, MostRub(st, x, q));
                     change = Math.Max(change, Math.Max(Math.Abs(t1 - x[a]) * k11, Math.Abs(t2 - x[b]) * k22));
                     (x[a], x[b]) = (t1, t2);
-                    (w.Step[a], w.Step[b]) = (t1 - w.Acc[a], t2 - w.Acc[b]);
+                    Step(a, t1 - w.Acc[a]);
+                    Step(b, t2 - w.Acc[b]);
                 }
 
                 if (!double.IsFinite(change)) return false;
@@ -688,12 +697,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 for (int r = 0; r < rows; r++) w.Step[r] = x[r] - w.Acc[r];
+                large?.Carry(w.Step, rows);
             }
 
             for (int q = 0; q < n; q++) st.Slides[q] = false;
             return true;
 
-            double Left(int r) => w.Rhs[r] - BandRows.Dot(ref w.Full[r * s], ref w.Step[0], rows);
+            double Left(int r) => w.Rhs[r] - Along(st, w, r, rows);
+
+            void Step(int r, double to)
+            {
+                large?.Push(r, to - w.Step[r]);
+                w.Step[r] = to;
+            }
         }
 
         /// <summary>
@@ -722,13 +738,14 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Whether a chained stack's change moves none of its points more than ten times what its rows ask and a few centimetres a second.</summary>
-        private static bool ChainHolds(PatchWork w, int rows)
+        private static bool ChainHolds(ContactStack st, PatchWork w, int rows)
         {
             double asked = 0;
             for (int r = 0; r < rows; r++) (asked, w.Step[r]) = (Math.Max(asked, Math.Abs(w.Rhs[r])), w.Next[r] - w.Acc[r]);
+            st.Large?.Carry(w.Step, rows);
             for (int r = 0; r < rows; r++)
             {
-                double v = BandRows.Dot(ref w.Full[r * w.S], ref w.Step[0], rows);
+                double v = Along(st, w, r, rows);
                 if (!(Math.Abs(v) <= 10 * asked + 0.1)) return false;
             }
 

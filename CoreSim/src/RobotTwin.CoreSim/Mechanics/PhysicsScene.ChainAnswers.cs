@@ -188,8 +188,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var st = _stackPool[_stackOf[i]];
                 st.Answered = st.Chains.Count == 0;   // [zincir-yigin] its contacts on a chain's part feel what the chain does
-                st.Full.Ready = st.Normals.Ready = false;
-                st.SetCount = 0;
+                st.LayAgain();
             }
 
             double Along(in Contact c, Vec3 ra, Vec3 rb, Vec3 d)

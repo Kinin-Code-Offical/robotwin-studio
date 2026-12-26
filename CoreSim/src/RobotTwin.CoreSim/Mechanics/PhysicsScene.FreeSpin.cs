@@ -313,12 +313,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.MassN = TangentMass(a.InvMass, a.InvI, c.RA, invM, invI, c.RB, c.N, two);
             c.MassT1 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T1, two);
             c.MassT2 = TangentMass(a.InvMass, a.InvI, c.RA + c.In, invM, invI, c.RB + c.In, c.T2, two);
-            if (_stackCount > 0 && _stackOf[i] >= 0)
-            {
-                var st = _stackPool[_stackOf[i]];
-                st.Full.Ready = st.Normals.Ready = false;
-                st.SetCount = 0;
-            }
+            if (_stackCount > 0 && _stackOf[i] >= 0) _stackPool[_stackOf[i]].LayAgain();
 
             if (_patchPoolCount > 0) _weighed[i] = true;
             if (!about) return;

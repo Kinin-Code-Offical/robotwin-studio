@@ -614,12 +614,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _jointChainCount; k++)
             {
                 var ch = _jointChains[k];
-                foreach (int s in ch.Stacks)
-                {
-                    var st = _stackPool[s];
-                    st.Full.Ready = st.Normals.Ready = false;
-                    st.SetCount = 0;   // [yigin-carpan] what was factored of the old one goes with it
-                }
+                foreach (int s in ch.Stacks) _stackPool[s].LayAgain();
                 if (FactorJointChain(ch, true)) continue;
                 // nothing left of it (cannot happen while one unit stands): its rows one by one for the relaxation
                 for (int i = 0; i < ch.Count; i++)

@@ -46,12 +46,12 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly bool[] On;
             public readonly int[] Map;
 
-            public PatchWork(int size)
+            public PatchWork(int size, bool matrices = true)
             {
                 S = size;
-                K = new double[size * size];
-                V = new double[size * size];
-                Full = new double[size * size];
+                K = new double[matrices ? size * size : 0];
+                V = new double[matrices ? size * size : 0];
+                Full = new double[matrices ? size * size : 0];
                 Rhs = new double[size];
                 X = new double[size];
                 Eig = new double[size];

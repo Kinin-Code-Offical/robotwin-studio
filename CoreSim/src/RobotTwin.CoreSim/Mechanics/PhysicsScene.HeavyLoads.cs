@@ -376,7 +376,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
-            int room = StackRoom(root) - others;
+            int room = _unitRoom[root] - others;
             if (room < 0 || n <= room) return false;
             if (room == 0)
             {
