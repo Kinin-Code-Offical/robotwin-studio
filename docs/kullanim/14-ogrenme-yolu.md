@@ -16,7 +16,7 @@ Her düzeyi uygulamanın içinde adım adım da yürüyebilirsiniz: **Yardım �
    - Beklenen: 9 V pil, 470 Ω ve kırmızı LED'le akım yaklaşık 15 mA; LED'in üstünde yaklaşık 2 V.
 2. Direnci silin ve yeniden başlatın. LED'in akımı sınırını aşar ve LED yanar; nedeni parçanın üstünde ve alttaki **Olaylar** sekmesinde yazar. Geri alın (**Ctrl+Z**).
 3. *RC Alçak Geçiren Filtre* örneğini açın, osiloskobu (alttaki **Osiloskop** sekmesi) çıkışa bağlayın.
-   - Beklenen: 1 kΩ ve 1 µF ile zaman sabiti RC = 1 ms, köşe frekansı 1/(2πRC) ≈ 159 Hz; 1 kHz kare dalgada çıkış üstel yükselir, 1 ms sonra son değerin yaklaşık %63'ü.
+   - Beklenen: 1 kΩ ve 1 µF ile zaman sabiti RC = 1 ms, köşe frekansı 1/(2πRC) ≈ 159 Hz; 200 Hz kare dalgada çıkış üstel yükselir, 1 ms sonra son değerin yaklaşık %63'ü.
 4. **REF** ile bu dalgayı saklayın, kondansatörü iki katına çıkarıp yeniden çalıştırın: iki dalga üst üste görünür, durum satırı sapmayı yazar.
 5. *Op-Amp Yükselteç* ve *7805 Güç Kaynağı* örneklerinde kazancı ve düzenleme düşümünü ölçün.
 

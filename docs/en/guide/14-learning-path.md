@@ -16,7 +16,7 @@ Each level can be walked step by step inside the app too: **Help → Learning pa
    - Expected: with a 9 V battery, 470 Ω and a red LED the current is about 15 mA; about 2 V across the LED.
 2. Delete the resistor and start again. The LED's current goes past its limit and the LED burns out; the reason shows on the part and in the **Events** tab below. Undo (**Ctrl+Z**).
 3. Open the *RC Low-Pass Filter* example and connect the oscilloscope (the **Oscilloscope** tab below) to the output.
-   - Expected: with 1 kΩ and 1 µF the time constant RC = 1 ms and the corner frequency 1/(2πRC) ≈ 159 Hz; on the 1 kHz square wave the output rises exponentially, to about 63 % of its final value after 1 ms.
+   - Expected: with 1 kΩ and 1 µF the time constant RC = 1 ms and the corner frequency 1/(2πRC) ≈ 159 Hz; on the 200 Hz square wave the output rises exponentially, to about 63 % of its final value after 1 ms.
 4. Keep this waveform with **REF**, double the capacitor and run again: the two waveforms show one over the other and the status line gives the deviation.
 5. Measure the gain and the regulator's dropout in the *Op-Amp Amplifier* and *7805 Power Supply* examples.
 

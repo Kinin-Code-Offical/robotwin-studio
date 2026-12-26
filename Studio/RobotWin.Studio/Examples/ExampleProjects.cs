@@ -58,7 +58,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("motor-driver", "MOSFET ile Motor Sürme", "490 Hz PWM, lojik seviye MOSFET, serbest dolaşım diyodu ve 25GA-370 motor. Hız ve akımı izleyin.", "Orta", "I.Rotate"),
             new ExampleProject("opamp-amp", "Op-Amp Yükselteç", "TL072 ile 11× evirmeyen yükselteç. Giriş ve çıkışı osiloskopta karşılaştırın.", "Orta", "I.Scope"),
             new ExampleProject("power-7805", "7805 Güç Kaynağı", "12 V akü, 7805 regülatör ve yük. Yükü artırın, ısınmayı ve termal kapanmayı görün.", "Orta", "I.Bolt"),
-            new ExampleProject("rc-filter", "RC Alçak Geçiren Filtre", "1 kHz kare dalga, 1 kΩ ve 1 µF: zaman sabitini osiloskopta görün.", "Başlangıç", "I.Scope"),
+            new ExampleProject("rc-filter", "RC Alçak Geçiren Filtre", "200 Hz kare dalga, 1 kΩ ve 1 µF: zaman sabitini osiloskopta görün.", "Başlangıç", "I.Scope"),
             new ExampleProject("relay-lamp", "Röle ile Lamba", "Buton → 2N2222 → röle bobini; röle kontağı 12 V lambayı yakar. Flyback diyodu dahil.", "Orta", "I.Pcb"),
             new ExampleProject("nand-logic", "NAND Kapısı", "İki anahtar, pull-down dirençleri ve 74HC00. Doğruluk tablosunu deneyin.", "Başlangıç", "I.Chip"),
             new ExampleProject("front-panel", "İki Kart: Ön Panel", "Ana karttaki 5 V kaynak ve 330 Ω direnç, ön paneldeki LED'i iki pinli bir kablo demetiyle (J1 ⇄ J2) yakar. PCB sayfasında kartlar arasında geçin; ERC her hattın kart değiştirirken demetten geçtiğine bakar.", "Orta", "I.Chip"),
