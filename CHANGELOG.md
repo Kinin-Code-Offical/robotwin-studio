@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **English names that said something else.** A closed switch read "Off" on the circuit and an open one "On"; its contacts are said closed or open now. A resistor's value and a wire's resistance were both called "Resistor", a battery's capacity "Capacitance" and its charge "Infill". [etiket-ingilizce]
 - **Framing a liquid while it runs no longer ends in an error.** While its drops are drawn, a liquid's own box is put away; choosing it and framing it, or bringing the whole scene into view, looked for the box and stopped with an error, and so it did for a part whose stresses are shown. The view goes where the part is. [gizli-cizim]
 - **A strength analysis of a large part takes a third of the memory it took.** What the pieces of a part leave one another while its stiffness is factored was kept as whole squares, and what no later piece could use again stayed until the end: a shaft of 255 000 unknowns, whose factor is 2.9 GB, took 13.5 GB and could leave a computer without memory. It takes 4.3 GB, with the same result to the last digit. [carpan-bellek]
 - **A flexible print bends by its infill.** Its infill lowered its weight alone, so a strip filled 20 % sagged half as far as it should. It is now as soft and as weak as it is light, snaps between layers that stand across it, wears there, and its card and `flex` in the API (`split`, `along`) say when they give first. Test: `FlexGrainTests` [katman-esnek]

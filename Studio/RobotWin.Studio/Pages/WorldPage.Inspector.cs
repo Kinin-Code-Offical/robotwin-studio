@@ -831,7 +831,7 @@ namespace RobotWin.Studio.Pages
                 double ohm = drop > 0 ? _session.CableElectrical(c).Resistance : 0;
                 string current = ohm > 1e-9 ? $" · akım {SiValue.Shown(drop / ohm, "A")}" : string.Empty;
                 sp.Children.Add(InfoTable(("Kesit", $"AWG {c.Awg:0}"), ("Uzunluk", $"{len * 100:0} cm"), ("Uçlar arası", $"{span * 100:0} cm"),
-                    ("Direnç", $"{WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"), ("Düşüm", drop > 0 ? SiValue.Shown(drop, "V") : null),
+                    ("Tel direnci", $"{WorldCable.Resistance(c.Awg, len) * 1000:0.#} mΩ"), ("Düşüm", drop > 0 ? SiValue.Shown(drop, "V") : null),
                     ("Akım", drop > 0 && ohm > 1e-9 ? SiValue.Shown(drop / ohm, "A") : null), ("En çok", $"{WorldCable.Ampacity(c.Awg):0.#} A")));
                 sp.Children.Add(new TextBlock { Text = verdict, Style = (Style)FindResource("Text.Caption"), Foreground = bad ? DangerBrush : (Brush)FindResource("B.TextSecondary") });
                 // [baglantilar] a click on the row shows the cable in the scene

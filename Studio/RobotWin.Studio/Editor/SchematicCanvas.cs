@@ -1284,7 +1284,7 @@ namespace RobotWin.Studio.Editor
                     case OpAmp op: Add("Vo", op.OutputVoltage, "V"); Add("Io", op.OutputCurrent, "A"); break;
                     case Servo s: lines.Add($"Açı {s.AngleDeg:F0}°"); Add("I", s.SupplyCurrent, "A"); break;
                     case Relay k: lines.Add(k.Energized ? "Çekili" : "Bırakık"); Add("Ib", k.CoilCurrent, "A"); break;
-                    case Switch sw: lines.Add(sw.Closed ? "Kapalı" : "Açık"); Add("I", sw.Current, "A"); break;
+                    case Switch sw: lines.Add(sw.Closed ? "Kontak kapalı" : "Kontak açık"); Add("I", sw.Current, "A"); break;
                     case ControlledSource cs: lines.Add($"Seviye {cs.Level:G3}"); lines.Add("Tekerlek: değiştir"); break;
                     case Multimeter dmm:
                         lines.Add($"{MultimeterSpec.ModeName(dmm.Mode)}  {dmm.Reading.Text}  ({dmm.Range.Label})");

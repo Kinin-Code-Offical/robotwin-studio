@@ -3,6 +3,12 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Direnç değeri": "Resistance",
+  "Pil kapasitesi": "Battery capacity",
+  "Şarj durumu": "State of charge",
+  "Kontak kapalı": "Contact closed",
+  "Kontak açık": "Contact open",
+  "Tel direnci": "Wire resistance",
   "Bu malzeme akmadan kırılır; akma hesabı onu akar sayar.": "This material breaks without flowing; the yielding study takes it to flow.",
   "Emniyet katsayısı 1'in altında: parça bu yükte kırılır.": "The safety factor is under 1: the part breaks under this load.",
   "  — KIRILIR": "  — BREAKS",
@@ -13284,6 +13290,7 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "{…} °C'den sonra zayıflar, {…} °C'de bırakır.": "Weakens above {0} °C, lets go at {1} °C.",
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KIRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — BREAKS",
   "{…}: σ = {…} (dayanımının %{…}'i)": "{0}: σ = {1} ({2}% of what it bears)",
   "Yapışan yüz {…} cm² · düz çekişte en çok {…}": "Glued face {0} cm² · at most {1} pulled straight",
@@ -13918,7 +13925,6 @@
   " ve güç birimi {…}": " and power unit {0}",
   " yük %{…}": " load {0}%",
   " {…} hata: {…}": " {0} errors: {1}",
-  " {…} °C'den sonra zayıflar, {…} °C'de bırakır.": " Weakens above {0} °C, lets go at {1} °C.",
   " · %{…} hız": " · {0}% speed",
   " · Montaj'da (Ctrl+{…}) Bağla aracıyla (B) parçaları birbirine, motor miline ya da servo koluna takın": " · in the Assembly (Ctrl+{0}), use the Attach tool (B) to mount the parts on each other, a motor shaft or a servo horn",
   " · aks aralığı {…} mm": " · wheelbase {0} mm",

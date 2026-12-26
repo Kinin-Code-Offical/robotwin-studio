@@ -229,7 +229,7 @@ namespace RobotTwin.CoreSim.Libraries
         {
             BehavioralKind.VoltageSource => new[] { ("voltage", "Gerilim", "5", "V"), ("rs", "İç direnç", "0.01", "Ω") },
             BehavioralKind.CurrentSource => new[] { ("current", "Akım", "10m", "A") },
-            BehavioralKind.Resistor => new[] { ("resistance", "Direnç", "1k", "Ω") },
+            BehavioralKind.Resistor => new[] { ("resistance", "Direnç değeri", "1k", "Ω") },
             BehavioralKind.CurrentSink => new[] { ("current", "Çekilen akım", "100m", "A") },
             BehavioralKind.Regulator => new[] { ("voltage", "Çıkış gerilimi", "3.3", "V") },
             _ => Array.Empty<(string, string, string, string)>()

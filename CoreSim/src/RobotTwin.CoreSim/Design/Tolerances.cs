@@ -140,7 +140,7 @@ namespace RobotTwin.CoreSim.Design
             switch (def.Id)
             {
                 case "resistor":
-                    Vary("resistance", "Direnç", "Ω", Band("tolerance", 5));
+                    Vary("resistance", "Direnç değeri", "Ω", Band("tolerance", 5));
                     break;
                 case "potentiometer":
                     Vary("resistance", "Toplam direnç", "Ω", Band("tolerance", 20));

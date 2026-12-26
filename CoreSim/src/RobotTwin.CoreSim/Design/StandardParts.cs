@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Design
                     PowerRating = c.Num("power", 0.25),
                     TempCoefficient = c.Num("tempco", 100) * 1e-6
                 }),
-                P("resistance", "Direnç", "1k", "Ω"), P("power", "Güç", "0.25", "W"),
+                P("resistance", "Direnç değeri", "1k", "Ω"), P("power", "Güç", "0.25", "W"),
                 P("tolerance", "Tolerans", "5", "%"), P("tempco", "Sıcaklık katsayısı", "100", "ppm/K"))
                 .TwoPin();
 
@@ -207,7 +207,7 @@ namespace RobotTwin.CoreSim.Design
                     Position = c.Num("position", 0.5),
                     Taper = c.Text("taper") == "log" ? PotTaper.Logarithmic : PotTaper.Linear
                 }),
-                P("resistance", "Direnç", "10k", "Ω"), P("position", "Konum", "0.5", "0-1"),
+                P("resistance", "Direnç değeri", "10k", "Ω"), P("position", "Konum", "0.5", "0-1"),
                 P("taper", "Eğri", "linear", "", "linear", "log"), P("tolerance", "Tolerans", "20", "%"))
                 .Pin("A", "1", -3, 0).Pin("W", "2", 0, -2.5).Pin("B", "3", 3, 0).Size(2, 1.5);
 
@@ -686,7 +686,7 @@ namespace RobotTwin.CoreSim.Design
                 BuildBattery,
                 P("model", "Model", "AA Alkalin"),
                 P("chemistry", "Kimya", "Alkaline", "", Enum.GetNames(typeof(BatteryChemistry))),
-                P("cells", "Hücre sayısı", "1"), P("capacity", "Kapasite", "2.5", "Ah"), P("soc", "Doluluk", "1", "0-1"),
+                P("cells", "Hücre sayısı", "1"), P("capacity", "Pil kapasitesi", "2.5", "Ah"), P("soc", "Şarj durumu", "1", "0-1"),
                 P("rint", "İç direnç", "0", "Ω"),
                 P("charge", "USB-C şarj akımı", "0", "A"),
                 P("usb", "USB-C şarj kablosu", "false", "", "false", "true", "cable"),
@@ -871,7 +871,7 @@ namespace RobotTwin.CoreSim.Design
 
             Def(lib, "switch", "Anahtar", Switching, "SW", SymbolKind.Switch, "SW-2", "",
                 c => c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Flag("closed"))),
-                P("closed", "Kapalı", "false", "", "false", "true"))
+                P("closed", "Kontak kapalı", "false", "", "false", "true"))
                 .TwoPin();
 
             // [sigorta-kutusu] a miniature circuit breaker: its contact is a switch (its handle) and its release opens it on an
@@ -883,7 +883,7 @@ namespace RobotTwin.CoreSim.Design
                     var contact = c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Text("closed") != "false") { ContactMaterial = null, OnResistance = 0.15 / rating });
                     c.Add(new BreakerRelease(c.RefDes + ".release", contact, rating, (c.Text("curve") is { Length: > 0 } k ? k : "C")[0]));
                 },
-                P("rating", "Akım", "16", "A"), P("curve", "Eğri", "C", "", "B", "C", "D"), P("closed", "Kapalı", "true", "", "true", "false"))
+                P("rating", "Akım", "16", "A"), P("curve", "Eğri", "C", "", "B", "C", "D"), P("closed", "Kontak kapalı", "true", "", "true", "false"))
                 .TwoPin();
 
             // [sigorta-kutusu] a residual-current device: two poles on one handle, opened when what goes out on the line does
@@ -897,7 +897,7 @@ namespace RobotTwin.CoreSim.Design
                     var neutral = c.Add(new Switch(c.RefDes + ".N", c.Pin("N"), c.Pin("N'"), closed) { ContactMaterial = null, OnResistance = 0.1 / rating });
                     c.Add(new ResidualRelease(c.RefDes + ".release", line, neutral, c.Num("residual", 0.03)));
                 },
-                P("residual", "Kaçak akım", "30m", "A"), P("rating", "Akım", "40", "A"), P("closed", "Kapalı", "true", "", "true", "false"))
+                P("residual", "Kaçak akım", "30m", "A"), P("rating", "Akım", "40", "A"), P("closed", "Kontak kapalı", "true", "", "true", "false"))
                 .Pin("L", "1", -4, -1).Pin("N", "3", -4, 1).Pin("L'", "2", 4, -1).Pin("N'", "4", 4, 1).Size(3, 3);
 
             Def(lib, "relay", "Röle", Switching, "K", SymbolKind.Relay, "RELAY-SRD", "model",
@@ -1096,7 +1096,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new Coil(c.RefDes, c.Pin("1"), c.Pin("2"), Math.Max(1e-3, r), 0) { PowerRating = 2, TempCoefficient = 3930e-6, MaxTempC = 155 });
                 },
                 P("turns", "Sarım", "500", ""), P("diameter", "Ortalama çap", "20", "mm"), P("length", "Boy", "20", "mm"),
-                P("awg", "Tel kalınlığı", "30", "AWG"), P("resistance", "Direnç", "0", "Ω"))
+                P("awg", "Tel kalınlığı", "30", "AWG"), P("resistance", "Direnç değeri", "0", "Ω"))
                 .Pin("1", "1", -3, 0).Pin("2", "2", 3, 0).Size(3, 2);
 
             // [cf-aktuator] a cased brushless fan with its own driver (Analog/Devices/Fan.cs): its rated current at its rated
