@@ -191,7 +191,7 @@ namespace RobotTwin.CoreSim.Design
             c.Add(new Resistor(c.Sub("REN"), v3, en, 10e3));
             c.Add(new Capacitor(c.Sub("CEN"), en, gnd, 1e-6));
 
-            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, en, c.Num("idle", 0.08)));
+            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, en, c.Num("idle", 0.08)) { Chip = "ESP32", MaxSupply = 3.6 });   // [cip-besleme] VDD3P3: 3.6 V
 
             foreach (var (name, gpio) in gpioPins)
             {

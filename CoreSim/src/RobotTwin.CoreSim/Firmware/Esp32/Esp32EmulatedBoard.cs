@@ -276,7 +276,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         {
             if (_disposed) throw new ObjectDisposedException(nameof(Esp32EmulatedBoard));
             double end = now + dt;
-            double vdd = _supply != null ? _supply() : _chip != null ? _chip.SupplyVoltage : 3.3;
+            bool burnt = _chip is { IsFailed: true };   // [cip-besleme]
+            double vdd = burnt ? 0 : _supply != null ? _supply() : _chip != null ? _chip.SupplyVoltage : 3.3;
             if (double.IsNaN(vdd)) vdd = 0;
             double en = _chip != null && !double.IsNaN(_chip.EnableVoltage) ? _chip.EnableVoltage : vdd;
             _vdd = vdd > 0.5 ? vdd : 3.3;
@@ -294,6 +295,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 {
                     if (!powerOk && vdd > 1.8 && _brownOutDetector) Emit("\r\nBrownout detector was triggered\r\n\r\n");
                     if (powerOk) Note(("EN pini düşük tutuldu (sıfırlama)", "EN pin held low (reset)"));
+                    else if (burnt) Note(("çip yandı, program durdu", "the chip burnt out, its program stopped"), true);
                     else Note((FormattableString.Invariant($"besleme düştü (brown-out): {vdd:F2} V"), FormattableString.Invariant($"supply dropped (brown-out): {vdd:F2} V")), true);
                     Shutdown();
                     _minVddWhileOff = vdd;

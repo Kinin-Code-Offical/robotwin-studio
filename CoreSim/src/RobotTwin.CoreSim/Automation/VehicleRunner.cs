@@ -808,7 +808,7 @@ namespace RobotTwin.CoreSim.Automation
                 },
                 ["objects"] = objects,
                 ["mounted_sensors"] = sensors,
-                ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray()),
+                ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)RowOf(b)).ToArray()),
                 ["actuators"] = ListActuators(),
                 ["sensors"] = Sensors.List()
             };

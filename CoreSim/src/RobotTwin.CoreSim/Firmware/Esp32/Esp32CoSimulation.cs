@@ -506,7 +506,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             EndOneShots();
             foreach (var d in _pioStrips.Values) d.Poll(now);   // [pio] a frame latched by the low that followed it
 
-            double vdd = _supply != null ? _supply() : _chip != null ? _chip.SupplyVoltage : 3.3;
+            bool burnt = _chip is { IsFailed: true };   // [cip-besleme]
+            double vdd = burnt ? 0 : _supply != null ? _supply() : _chip != null ? _chip.SupplyVoltage : 3.3;
             if (double.IsNaN(vdd)) vdd = 0.0;
             double en = _chip != null && !double.IsNaN(_chip.EnableVoltage) ? _chip.EnableVoltage : vdd;
             _vdd = vdd > 0.5 ? vdd : 3.3;
@@ -525,6 +526,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                     }
 
                     if (powerOk) Note((ResetPin + " pini düşük tutuldu (sıfırlama)", ResetPin + " pin held low (reset)"));
+                    else if (burnt) Note(("çip yandı, program durdu", "the chip burnt out, its program stopped"), true);
                     else Note((FormattableString.Invariant($"besleme düştü (brown-out): {vdd:F2} V"), FormattableString.Invariant($"supply dropped (brown-out): {vdd:F2} V")), true);
                     Shutdown();
                     State = Esp32BoardState.Off;

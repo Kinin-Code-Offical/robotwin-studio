@@ -418,8 +418,8 @@ namespace RobotTwin.CoreSim.Design
     /// <summary>[ariza-api] A load a device has a rating for; <see cref="WhenBorne"/>: told only while there is any.</summary>
     internal readonly struct DeviceLoad
     {
-        public DeviceLoad(string key, string quantity, string unit, double rating, LoadJudged judged, Func<AnalogDevice, double> of, bool whenBorne = false, bool lasting = false) =>
-            (Key, Quantity, Unit, Rating, Judged, Of, WhenBorne, Lasting) = (key, quantity, unit, rating, judged, of, whenBorne, lasting);
+        public DeviceLoad(string key, string quantity, string unit, double rating, LoadJudged judged, Func<AnalogDevice, double> of, bool whenBorne = false, bool lasting = false, bool closeByNature = false) =>
+            (Key, Quantity, Unit, Rating, Judged, Of, WhenBorne, Lasting, CloseByNature) = (key, quantity, unit, rating, judged, of, whenBorne, lasting, closeByNature);
 
         public string Key { get; }
         public string Quantity { get; }
@@ -431,6 +431,9 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>[surekli-yuk] Its rating is a continuous one, set by how warm the part gets: a load counts by its mean over a second (<see cref="StressTracker.Second"/>).</summary>
         public bool Lasting { get; }
+
+        /// <summary>[cip-besleme] What it is made to run at stands close under its limit (3.3 V under 3.6 V): it is told only when it is over.</summary>
+        public bool CloseByNature { get; }
 
         public DeviceStress At(double value) => new DeviceStress(Key, Quantity, Unit, value, Rating, Rating > 0 ? Math.Abs(value) / Rating : 0.0);
     }
@@ -516,6 +519,9 @@ namespace RobotTwin.CoreSim.Design
                     yield return new DeviceLoad("I", "Çıkış akımı", "A", drv.CurrentRating, LoadJudged.ByMean, d => ((AveragedPwmDriver)d).OutputCurrent, lasting: true);
                     if (drv.MaxSupply > 0 && drv.SpeaksForItsChip)   // [surucu-gerilim]
                         yield return new DeviceLoad("VM", "Motor beslemesi", "V", drv.MaxSupply, LoadJudged.ByPeak, d => ((AveragedPwmDriver)d).SupplyVoltage);
+                    break;
+                case ChipLoad { MaxSupply: > 0 } chip:   // [cip-besleme]
+                    yield return new DeviceLoad("VDD", "Çip beslemesi", "V", chip.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((ChipLoad)d).SupplyVoltage) ? ((ChipLoad)d).SupplyVoltage : 0, closeByNature: true);
                     break;
                 case StepperMotor { RatedCurrent: > 0 } stepper:   // [sinir-adim]
                     yield return new DeviceLoad("I", "Faz akımı", "A", stepper.RatedCurrent, LoadJudged.ByRms, d => ((StepperMotor)d).PhaseCurrent, lasting: true);
@@ -768,9 +774,14 @@ namespace RobotTwin.CoreSim.Design
                 foreach (var device in kv.Value)
                 {
                     if (!device.IsFailed || device is AveragedPwmDriver { SpeaksForItsChip: false } half && half.Chip[0].IsFailed) continue;   // [surucu-gerilim] one chip, one damage
-                    string what = device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
-                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{part} hasar gördü: {what}",
-                        ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), part) { DetailEnglish = ExplainFailureInEnglish(m.Compiled, device, stress) });
+                    string what = device is ChipLoad ? "yandı" : device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
+                    var piece = PieceOf(kv.Key, kv.Value, device);   // [cip-besleme] which of the board's parts it is
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{part} hasar gördü: {(piece is { } own ? own.Turkish + " " : string.Empty)}{what}",
+                        ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), part)
+                    {
+                        DetailEnglish = ExplainFailureInEnglish(m.Compiled, device, stress),
+                        TitleEnglish = piece is { } its ? $"{part} was damaged: {its.English} {(device is ChipLoad ? "burnt out" : device.Failure == FailureMode.Short ? "failed short" : "failed open (burnt out)")}" : null
+                    });
                 }
 
                 if (kv.Value.FirstOrDefault() is Multimeter dmm && (dmm.MilliAmpFuseBlown || dmm.AmpFuseBlown))
@@ -780,6 +791,22 @@ namespace RobotTwin.CoreSim.Design
                         "Akım ölçerken multimetreyi devreye SERİ bağlayın, gerilim ölçerken kırmızı probu VΩ girişine takın. Parçayı onararak sigortayı değiştirin.", kv.Key));
                 }
             }
+        }
+
+        /// <summary>[cip-besleme] What a device inside a board is called ("5 V regülatörü"), or null: not a board's, or one that has no name of its own.</summary>
+        private static Told? PieceOf(string refDes, IReadOnlyList<AnalogDevice> board, AnalogDevice device)
+        {
+            if (device.Id.Length <= refDes.Length + 1 || !board.Any(d => d is ChipLoad)) return null;
+            string id = device.Id.Substring(refDes.Length + 1);
+            return device switch
+            {
+                ChipLoad _ => ("mikrodenetleyici", "microcontroller"),
+                LinearRegulator { OutputVoltage: > 4 } => ("5 V regülatörü", "5 V regulator"),
+                LinearRegulator _ or SwitchingRegulator _ => ("3,3 V regülatörü", "3.3 V regulator"),
+                Fuse _ => ("USB sigortası", "USB fuse"),
+                DigitalPin _ => (id + " pini", "pin " + id),
+                _ => (Told?)null
+            };
         }
 
         /// <summary>What a part is called: a world's cable by its own id.</summary>
@@ -866,6 +893,8 @@ namespace RobotTwin.CoreSim.Design
                 case DigitalPin pin:
                     return reason + Peak("I", string.Empty) +
                            " Mikrodenetleyici pini en çok 20 mA (mutlak sınır 40 mA) verebilir; LED'i seri dirençle, motor/röle gibi yükleri transistör veya MOSFET ile sürün.";
+                case ChipLoad _:   // [cip-besleme]
+                    return reason + "Çipin transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden toprağa akar.";
                 case DcMotor motor:
                     return reason + Peak("T", string.Empty) +
                            " Sargı akımı I²·R kadar ısı üretir; motor kilitlenince (stall) akım en yüksek değerine çıkar ve sargı yanar.";
@@ -933,6 +962,8 @@ namespace RobotTwin.CoreSim.Design
                 case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
                 case StepperDriver sd when sd.SupplyVoltage > sd.MaxVmot * 1.15:
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın. Sonra parçayı onarın (değiştirin).";
+                case ChipLoad _:   // [cip-besleme]
+                    return FeedIt + " Sonra kartı onarın (değiştirin).";
                 case AveragedPwmDriver _:
                     return "Motorun kilitlenme akımına dayanabilen bir sürücü seçin (ör. BTS7960 / VNH5019) ya da akım sınırlama ekleyin.";
                 case Battery _:
@@ -1698,19 +1729,23 @@ namespace RobotTwin.CoreSim.Design
                             if (stress.Counted(device, load) is { } counted) byKey[load.Key] = counted;
                     }
 
+                    string? close = Loads(device).Where(l => l.CloseByNature).Select(l => l.Key).FirstOrDefault();   // [cip-besleme]
                     foreach (var s in byKey.Values)
                     {
                         if (s.Ratio < 0.6 || s.Key == "T" && device is AveragedPwmDriver { SpeaksForItsChip: false }) continue;
-                        string who = device.Id == kv.Key ? Called(kv.Key) : $"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})";
+                        if (s.Key == close && !(s.Ratio > 1.0)) continue;
+                        Told who = device.Id == kv.Key ? Named(Called(kv.Key))
+                            : PieceOf(kv.Key, kv.Value, device) is { } piece ? ($"{kv.Key} ({piece.Turkish})", $"{kv.Key} ({piece.English})")
+                            : Named($"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})");
                         var sev = s.Ratio > 1.0 ? DiagnosisSeverity.Error : s.Ratio >= 0.8 ? DiagnosisSeverity.Warning : DiagnosisSeverity.Info;
                         string valueText = SiValue.Format(Math.Abs(s.Value), s.Unit, 3), ratingText = SiValue.Format(s.Rating, s.Unit, 3);
                         string detail = s.Key == "T"
                             ? I($"{s.Quantity} {valueText}; sınır {ratingText}. Sıcaklık artışının sınıra oranı %{s.Ratio * 100:0}.")
                             : I($"{s.Quantity} {valueText}, anma değeri {ratingText} (%{s.Ratio * 100:0} kullanım).");
                         Told load = s.Within;
-                        Told title = sev == DiagnosisSeverity.Error ? ($"{who}: {load.Turkish} anma değerinin üstünde", $"{who}: {load.English} above its rating")
-                            : sev == DiagnosisSeverity.Warning ? ($"{who}: {load.Turkish} sınıra yakın", $"{who}: {load.English} close to its limit")
-                            : (I($"{who}: {load.Turkish} marjı %{(1 - s.Ratio) * 100:0}"), I($"{who}: {load.English} margin {(1 - s.Ratio) * 100:0}%"));
+                        Told title = sev == DiagnosisSeverity.Error ? ($"{who.Turkish}: {load.Turkish} anma değerinin üstünde", $"{who.English}: {load.English} above its rating")
+                            : sev == DiagnosisSeverity.Warning ? ($"{who.Turkish}: {load.Turkish} sınıra yakın", $"{who.English}: {load.English} close to its limit")
+                            : (I($"{who.Turkish}: {load.Turkish} marjı %{(1 - s.Ratio) * 100:0}"), I($"{who.English}: {load.English} margin {(1 - s.Ratio) * 100:0}%"));
                         list.Add(new Diagnosis(sev, sev == DiagnosisSeverity.Info ? "MARGIN" : "OVER_RATING", title.Turkish, detail,
                             RatingSuggestion(device, s), Called(kv.Key))
                         {
@@ -1754,6 +1789,8 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        private const string FeedIt = "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.";
+
         private static string RatingSuggestion(AnalogDevice device, DeviceStress s)
         {
             switch (device)
@@ -1791,6 +1828,10 @@ namespace RobotTwin.CoreSim.Design
                 case AveragedPwmDriver _ when s.Key == "VM":   // [surucu-gerilim]
                 case StepperDriver _ when s.Key == "VM":
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın.";
+                case ChipLoad _:   // [cip-besleme]
+                    return FeedIt;
+                case LinearRegulator _ when s.Key == "VIN":
+                    return "Giriş gerilimini düşürün veya daha yüksek gerilimli regülatör seçin.";
                 case LinearRegulator _ when s.Key == "T":
                     return "Soğutucu ekleyin veya giriş-çıkış farkını azaltın.";
                 case LinearRegulator _:

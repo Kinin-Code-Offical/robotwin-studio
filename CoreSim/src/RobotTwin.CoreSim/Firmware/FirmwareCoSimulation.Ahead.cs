@@ -243,7 +243,7 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>Whether the slice's inputs are what it was run with, by what FeedInputs, FeedUartRx and the supply give now. Notes what they are.</summary>
         private bool InputsHeld(ChipAhead a, double dt, double now)
         {
-            double vcc = _supply();
+            double vcc = Supply();
             if (double.IsNaN(vcc) || vcc < BrownOutVoltage) return false;
             if (BoardTemperature != null && now - _clockCheck >= 0.05) return false;
             if (a.Target != CycleOf(now + dt) || a.Known != (ulong)Math.Max(0, CycleOf(now))) return false;

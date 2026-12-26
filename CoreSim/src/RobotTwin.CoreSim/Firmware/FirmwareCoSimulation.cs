@@ -25,12 +25,17 @@ namespace RobotTwin.CoreSim.Firmware
         private readonly DigitalPin?[] _pins = new DigitalPin?[Atmega328P.PinCount];
         private readonly double[] _appliedDuty = new double[Atmega328P.PinCount];
         private readonly Func<double> _supply;
+        private readonly ChipLoad? _chip;
+
+        /// <summary>[cip-besleme] What its chip has to run on (V): nothing once it has burnt out.</summary>
+        private double Supply() => _chip is { IsFailed: true } ? double.NaN : _supply();
 
         public FirmwareCoSimulation(Atmega328P mcu, CompiledCircuit circuit, string boardRefDes, Func<double> supplyVoltage)
         {
             _mcu = mcu;
             BoardRefDes = boardRefDes;
             _supply = supplyVoltage;
+            _chip = circuit.Device<ChipLoad>(boardRefDes + ".CORE");
             for (int i = 0; i < _pins.Length; i++)
             {
                 _appliedDuty[i] = double.NaN;
@@ -145,7 +150,7 @@ namespace RobotTwin.CoreSim.Firmware
             }
 
             if (_mcu.Halted) return false;
-            double vcc = _supply();
+            double vcc = Supply();
             bool brownOut = double.IsNaN(vcc) || vcc < BrownOutVoltage;
             if (brownOut && !InBrownOut)
             {

@@ -142,7 +142,7 @@ namespace RobotTwin.CoreSim.Design
 
             // RUN: the RP2040's reset, pulled up internally (≈ 50 kΩ)
             c.Add(new Resistor(c.Sub("RRUN"), v3, run, 50e3));
-            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, run, c.Num("idle", 0.025)));
+            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, run, c.Num("idle", 0.025)) { Chip = "RP2040", MaxSupply = 3.63 });   // [cip-besleme] IOVDD: 3.63 V
 
             foreach (string name in Left.Concat(Right).Where(n => n.StartsWith("GP", StringComparison.Ordinal)))
             {

@@ -244,7 +244,7 @@ namespace RobotTwin.CoreSim.Design
             c.Add(new Capacitor(c.Sub("C3V3"), v3, gnd, 10e-6));
 
             c.Add(new Resistor(c.Sub("RNRST"), v3, nrst, 10e3));   // NRST: 10 kΩ to 3V3, the reset button and 100 nF on the board
-            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, nrst, c.Num("idle", 0.03)));
+            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, nrst, c.Num("idle", 0.03)) { Chip = "STM32F103", MaxSupply = 4.0 });   // [cip-besleme] VDD − VSS: 4.0 V
             c.Add(new Resistor(c.Sub("RVBAT"), c.Pin("VBAT"), gnd, 10e6));
 
             foreach (string name in Left.Concat(Right).Where(n => BluePill.IndexOf(n) >= 0))
@@ -355,7 +355,7 @@ namespace RobotTwin.CoreSim.Design
             c.Add(new Led(c.Sub("LD3"), l3, gnd, 1.9, 0.02));
 
             c.Add(new Resistor(c.Sub("RNRST"), v3, nrst, 40e3));   // NRST: the chip's own pull-up, B2 and 100 nF on the board
-            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, nrst, c.Num("idle", 0.013)));
+            c.Add(new Esp32ChipLoad(c.Sub("CHIP"), v3, gnd, nrst, c.Num("idle", 0.013)) { Chip = "STM32F401", MaxSupply = 4.0 });
             c.Add(new Resistor(c.Sub("RBOOT0"), c.Pin("BOOT0"), gnd, 10e3));   // BOOT0 held low: the flash boots
             c.Add(new Resistor(c.Sub("RVBAT"), c.Pin("VBAT"), gnd, 10e6));
 

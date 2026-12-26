@@ -2372,7 +2372,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["cables"] = cables,
                 ["layers"] = DescribeLayers(),
                 ["mechanism"] = Mechanism == null ? null : new JsonObject { ["joints"] = Mechanism.Joints, ["couplings"] = Mechanism.Couplings, ["problems"] = Mechanism.Problems.Count },   // [drive]
-                ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray()),
+                ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)RowOf(b)).ToArray()),
                 ["actuators"] = ListActuators(),
                 ["sensors"] = Sensors.List()
             };

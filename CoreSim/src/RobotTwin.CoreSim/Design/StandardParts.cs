@@ -1287,7 +1287,7 @@ namespace RobotTwin.CoreSim.Design
             });
 
             // Microcontroller core, USB bridge and power LED.
-            c.Add(new Resistor(c.Sub("CORE"), v5, gnd, 5.0 / c.Num("idle", 0.045)));
+            c.Add(new ChipLoad(c.Sub("CORE"), v5, gnd, 5.0, c.Num("idle", 0.045)) { Chip = "ATmega328P", MaxSupply = 6.0 });   // [cip-besleme] its sheet's absolute maximum
 
             foreach (string pin in ioPins)
             {

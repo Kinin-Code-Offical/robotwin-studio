@@ -766,6 +766,19 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[besleme-araligi] The rated parts' supplies as its circuit has them, or null.</summary>
         private protected abstract Sandbox.SupplyMonitor? WatchSupplies();
 
+        /// <summary>
+        /// [cip-besleme] A board as it is told, with whether its chip can run its program now: <c>on</c>, <c>off</c> (less than its
+        /// least supply, or held in reset) or <c>burnt</c>; null where nothing runs on it.
+        /// </summary>
+        private protected JsonObject RowOf(BoardInfo board)
+        {
+            var row = board.ToJson();
+            row["power"] = Compiled != null && Compiled.DevicesOf(board.RefDes).Any(d => d is ChipLoad { IsFailed: true }) ? "burnt"
+                : board.Avr is { } avr ? avr.InBrownOut ? "off" : "on"
+                : board.Esp32 is { } esp ? esp.State == Firmware.Esp32.Esp32BoardState.Off ? "off" : "on" : null;
+            return row;
+        }
+
         /// <summary>[supply] The power-up order, each part's brown-outs and the parts that never got enough, up to now.</summary>
         public List<string> SupplyReport()
         {
@@ -2635,7 +2648,7 @@ namespace RobotTwin.CoreSim.Automation
             ["step_calls"] = StepCalls,
             ["events_pending"] = PendingEvents,
             ["events_dropped"] = DroppedEvents,
-            ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)b.ToJson()).ToArray())
+            ["boards"] = new JsonArray(Boards.Select(b => (JsonNode)RowOf(b)).ToArray())
         };
     }
 }

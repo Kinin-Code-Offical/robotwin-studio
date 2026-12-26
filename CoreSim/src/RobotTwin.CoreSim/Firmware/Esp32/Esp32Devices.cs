@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using RobotTwin.CoreSim.Analog;
+using RobotTwin.CoreSim.Analog.Devices;
 
 namespace RobotTwin.CoreSim.Firmware.Esp32
 {
@@ -141,64 +142,32 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
     /// µA in deep sleep) plus the sense point for the supply and the EN (CHIP_PU) pin.
     /// The co-simulation sets <see cref="Current"/> from the chip state.
     /// </summary>
-    public sealed class Esp32ChipLoad : AnalogDevice
+    public sealed class Esp32ChipLoad : ChipLoad
     {
-        private double _current;
-
-        public Esp32ChipLoad(string id, int vdd, int ground, int enable, double current) : base(id)
+        public Esp32ChipLoad(string id, int vdd, int ground, int enable, double current) : base(id, vdd, ground, 3.3, current)
         {
-            Vdd = vdd;
-            Ground = ground;
             Enable = enable;
-            _current = Math.Max(0.0, current);
         }
 
-        public int Vdd { get; }
-        public int Ground { get; }
         public int Enable { get; }
-
-        /// <summary>Supply voltage at which <see cref="Current"/> is drawn (the load is resistive around it).</summary>
-        public double NominalVoltage { get; set; } = 3.3;
-
-        /// <summary>Current drawn at <see cref="NominalVoltage"/>, in amperes.</summary>
-        public double Current
-        {
-            get => _current;
-            set
-            {
-                double v = Math.Max(0.0, value);
-                if (Math.Abs(v - _current) < 1e-12) return;
-                _current = v;
-                PendingDiscontinuity = true;
-            }
-        }
-
-        public double SupplyVoltage { get; private set; } = double.NaN;
         public double EnableVoltage { get; private set; } = double.NaN;
-        public double SupplyCurrent { get; private set; }
 
         public override void Stamp(StampContext ctx)
         {
-            ctx.AddConductance(Vdd, Ground, _current / NominalVoltage);
+            base.Stamp(ctx);
             ctx.AddConductance(Enable, Ground, 1e-9);
         }
 
         public override void Accept(AcceptContext ctx)
         {
-            SupplyVoltage = ctx.V(Vdd, Ground);
             EnableVoltage = ctx.V(Enable, Ground);
-            SupplyCurrent = SupplyVoltage * _current / NominalVoltage;
+            base.Accept(ctx);
         }
-
-        protected internal override double HeatNow => double.IsFinite(SupplyVoltage) ? SupplyVoltage * SupplyCurrent : 0;
 
         public override void Report(ISignalSink sink)
         {
-            sink.Write(Id, "VDD", SupplyVoltage);
+            base.Report(sink);
             sink.Write(Id, "EN", EnableVoltage);
-            sink.Write(Id, "I", SupplyCurrent);
-            // [cf-enerji-defteri] what it draws it turns into heat (the radio's few milliwatts aside): 0.26 W idle on 3.3 V
-            if (double.IsFinite(SupplyVoltage)) sink.Write(Id, "P", SupplyVoltage * SupplyCurrent);
         }
     }
 
