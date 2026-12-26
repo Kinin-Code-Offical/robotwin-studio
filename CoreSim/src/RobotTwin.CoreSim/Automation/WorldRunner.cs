@@ -555,6 +555,13 @@ namespace RobotTwin.CoreSim.Automation
             hand.Kind is HandWorked.Knob || hand.Kind is HandWorked.Level && hand.Quantity.Length == 0
             || hand.TwoState && def.Id != CellParts.LimitId && def.Id != CellParts.DoorSwitchId ? null : "what is around it in the world";
 
+        private protected override Sandbox.CircuitBooks? Books => Physics?.CircuitBooks;
+
+        private protected override IEnumerable<(AnalogDevice Device, double Joules)> ShaftHeat =>
+            Physics?.Shafts().Select(x => (x.Device, x.Shaft.FrictionHeat)) ?? base.ShaftHeat;
+
+        private protected override IEnumerable<KeyValuePair<string, Resistor>> CableDevices => Circuit?.CableDevices ?? Enumerable.Empty<KeyValuePair<string, Resistor>>();
+
         internal override string ShortRef(string id) => World.Find(ObjectOfDevice(id)) is { Kind: WorldObjectKind.Component } o ? o.Id : id;
 
         public override void Work(string id, HandWorked hand, double value)

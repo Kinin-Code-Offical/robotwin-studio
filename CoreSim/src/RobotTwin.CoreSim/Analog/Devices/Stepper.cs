@@ -302,6 +302,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _vb = ctx.V(B1, B2) - r * ib - k * _cos * w;
             }
 
+            _taken = ctx.V(A1, A2) * ia + ctx.V(B1, B2) * ib;
             _ia = ia;
             _ib = ib;
             _w = w;
@@ -314,6 +315,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         protected internal override double HeatNow => (_ia * _ia + _ib * _ib) * HotResistance + FrictionLoss;
+
+        private double _taken;   // W
+
+        internal override double TakenNow => _taken;   // [devre-enerjisi]
 
         public override void Report(ISignalSink sink)
         {

@@ -244,7 +244,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int k = 0; k < 100; k++) sim.Step(1e-3);
             double charge = 0, seconds = 0, least = double.PositiveInfinity, most = double.NegativeInfinity;
             int steps = 0, rejected = 0;
-            sim.StepTaken = (_, h) =>
+            sim.StepTaken = (_, h, _) =>
             {
                 double i = winding.Current;
                 charge += i * h;

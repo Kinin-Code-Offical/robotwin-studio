@@ -804,6 +804,14 @@ class RobotWinClient:
         """
         return self.call("circuit.diagnose", severity=severity, **{k: v for k, v in (("of", of), ("ref", ref)) if v is not None})
 
+    def circuit_energy(self, ref: Optional[str] = None, reset: bool = False) -> dict:
+        """Where the circuit's energy went since the run began or the last reset (J), the parts that used most first.
+
+        >>> e = sim.circuit_energy()
+        >>> for p in e["parts"][:3]: print(p["ref"], p["heat_j"], p["work_j"], p.get("left_hours"))
+        """
+        return self.call("circuit.energy", reset=reset, **({} if ref is None else {"ref": ref}))
+
     def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
         return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 

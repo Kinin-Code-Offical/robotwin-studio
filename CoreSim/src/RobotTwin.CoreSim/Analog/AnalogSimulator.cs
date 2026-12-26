@@ -579,7 +579,7 @@ namespace RobotTwin.CoreSim.Analog
                 accept.EnableDamage = Options.EnableDamage;
                 AcceptAll(p, accept);
                 if (p.Watching) EndWatched(p);   // [durum-hata] AnalogSimulator.States.cs
-                StepTaken?.Invoke(p.Devices, h);
+                StepTaken?.Invoke(p.Devices, h, accept.AfterBreak);
                 if (accept.Events.Count > 0)
                 {
                     p.Events.AddRange(accept.Events);
@@ -727,7 +727,7 @@ namespace RobotTwin.CoreSim.Analog
         /// [devre-defteri] After each step a part of the circuit took: its devices and the step's length (s). Parts solved side
         /// by side call it side by side.
         /// </summary>
-        internal Action<AnalogDevice[], double>? StepTaken;
+        internal Action<AnalogDevice[], double, bool>? StepTaken;
 
         /// <summary>Every device of the part takes the accepted step; while the parts are being found, each one's reads are told apart.</summary>
         private void AcceptAll(Part p, AcceptContext accept)

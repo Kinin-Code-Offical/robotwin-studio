@@ -952,6 +952,23 @@
    "type": "object"
   }
  },
+ "circuit.energy": {
+  "help": "{ref?: \"O3\" | \"O1/R2\" | refdes | cable id, reset?} → {seconds, given_j, heat_j, work_j, stored_j, unaccounted_j, average_w, parts[{ref, cable?, given_j, heat_j, work_j, stored_j, average_w, share, left_j?, left_hours?}]} — where the circuit's energy went since the run began or the last reset: what cells and supplies gave (given_j), what became heat, what a motor, a servo, a pump or a fan gave on as work, what capacitors, coils and rotors hold; the parts that used most first (share: of all that was given); a cell's left_hours: at its average so far. ref: that part alone; reset: counts anew after the answer",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "description": "ref?: \"O3\"",
+     "type": "string"
+    },
+    "reset": {
+     "description": "reset?",
+     "type": "boolean"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.erc": {
   "help": "{variant?: string|null} → {variant, errors, warnings, infos, violations[{severity: error|warning|info, rule, message, ref, net, sheet, x, y}], accepted[{severity, rule, message, ref, net, comment}], ignored{rule: count}, checks[{rule, about, default, severity}]} — the electrical-rule check with the draft's own severities and accepted markers; variant: an alternative as it is built (left out: the design as drawn)",
   "params": {

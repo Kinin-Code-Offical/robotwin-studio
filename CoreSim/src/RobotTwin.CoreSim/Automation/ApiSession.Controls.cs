@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             AddRepairMethod();
             AddDiagnoseMethod();
+            AddCircuitEnergyMethod();   // [devre-enerjisi]
             Add("control.list", "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), "
                 + "a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor", p =>
             {

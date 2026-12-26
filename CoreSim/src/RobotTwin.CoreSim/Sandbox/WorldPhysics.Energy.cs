@@ -106,21 +106,20 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (d is Battery b) yield return b;
         }
 
-        /// <summary>A cell's chemical energy left: its charge × its open-circuit voltage along its curve (J).</summary>
-        private static double ChemicalEnergy(Battery b)
-        {
-            const int n = 50;
-            double soc = Math.Max(0, Math.Min(1, b.StateOfCharge)), sum = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double s0 = soc * i / n, s1 = soc * (i + 1) / n;
-                sum += 0.5 * (Battery.CellVoltage(b.Chemistry, s0) + Battery.CellVoltage(b.Chemistry, s1)) * (s1 - s0);
-            }
-
-            return sum * b.Cells * b.EffectiveCapacityAh * 3600;   // [pil-yaslanma] what its age has left
-        }
+        /// <summary>A cell's chemical energy left (J).</summary>
+        private static double ChemicalEnergy(Battery b) => b.EnergyLeft;
 
         private readonly CircuitBooks _circuitBooks = new CircuitBooks();
+
+        /// <summary>[devre-enerjisi] The circuit's own books, device by device.</summary>
+        internal CircuitBooks CircuitBooks => _circuitBooks;
+
+        /// <summary>[devre-enerjisi] The shaft joints of its motors and servos.</summary>
+        internal IEnumerable<(AnalogDevice Device, SceneJoint Shaft)> Shafts()
+        {
+            foreach (var it in _items.Values)
+                if (it.RotorJoint is { } shaft && ((AnalogDevice?)it.Motor ?? (AnalogDevice?)it.Stepper ?? it.Servo) is { } device) yield return (device, shaft);
+        }
 
         /// <summary>
         /// [devre-defteri] The simulator this world's circuit runs on, before its first step: what its devices give and lose is

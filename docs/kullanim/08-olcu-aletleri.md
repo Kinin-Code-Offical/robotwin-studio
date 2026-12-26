@@ -166,7 +166,8 @@ Doğrulama (`AcAnalysisTests`): 1 kΩ / 1 µF alçak geçiren süzgeç 159,15 Hz
 - **Simülasyonda canlı:** simülasyon sırasında parçaların sınır değerlerine ne kadar yaklaştığını, pilin aşırı yüklenip yüklenmediğini, güç kaynağının CC moduna girip girmediğini ve multimetre sigortasını izler.
 - **Neden?:** yanan bir parçanın neden yandığını açıklar.
 
-Programlar aynı bulguları İngilizce olarak [API](15-ai-ajanlari.md)'nin `circuit.diagnose` yönteminden alır.
+Programlar aynı bulguları İngilizce olarak [API](15-ai-ajanlari.md)'nin `circuit.diagnose` yönteminden alır. `circuit.energy` ise devrenin enerjisinin nereye gittiğini parça parça söyler: ne kadarı
+ısı oldu, motor ne kadarını iş olarak verdi, ne kadarı tutuluyor ve pil bu çekişle kaç saat gider.
 
 ## Dünyada ölçüm
 

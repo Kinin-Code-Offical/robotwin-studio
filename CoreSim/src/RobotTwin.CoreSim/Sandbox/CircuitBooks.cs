@@ -19,14 +19,17 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public readonly AnalogDevice Device;
             public double Given, Loss, Copper, Friction, Gear;   // J since the last close
+            public double AllGiven, AllHeat, AllTaken;   // [devre-enerjisi] J since the run began, up to the last close; what it took in, since then to now
             public double LastGiven, LastLoss, LastCopper, LastFriction, LastGear;   // J between the last two closes
             private double _power;
+            private readonly bool _takes;   // [devre-enerjisi] gives part of what it takes on as something else than heat
             private readonly bool _loses;   // neither a cell, a motor nor a source: all it takes, it turns into heat
 
             public Entry(AnalogDevice device)
             {
                 Device = device;
-                _loses = !(device is Battery || device is DcMotor || device is VoltageSource || device is CurrentSource || device is BenchSupply);
+                _takes = !double.IsNaN(device.TakenNow);
+                _loses = device.ReportsHeat && !(device is Battery || device is DcMotor || device is VoltageSource || device is CurrentSource || device is BenchSupply);
             }
 
             public void Write(string device, string key, double value)
@@ -48,40 +51,69 @@ namespace RobotTwin.CoreSim.Sandbox
                 return double.IsFinite(heat) ? Math.Abs(heat) : 0;
             }
 
-            public void Took(double dt)
-            {
-                if (_loses)
-                {
-                    Loss += Heat() * dt;
-                    return;
-                }
+            /// <summary>[devre-enerjisi] The heat it has made since the last close (J).</summary>
+            private double Heated => Loss + Copper + Friction + Gear;
 
+            /// <summary>[devre-enerjisi] What it gave the circuit, turned into heat and took in at its pins since the run began (J; what it took NaN where all of that is heat or held).</summary>
+            public (double Given, double Heat, double Taken) All => (AllGiven + Given, AllHeat + Heated, _takes ? AllTaken : double.NaN);
+
+            private (double Given, double Loss, double Copper, double Friction, double Gear, double Taken) _was;   // W at the last step's end
+            private bool _begun;
+
+            private (double Given, double Loss, double Copper, double Friction, double Gear, double Taken) Now()
+            {
+                double taken = _takes ? Device.TakenNow : 0;
                 switch (Device)
                 {
                     case Battery b:
-                        Given += b.OpenCircuitVoltage * b.Current * dt;
                         // what its terminals did not get: its resistance's and its polarisation's, as the step was solved with
-                        Loss += Math.Max(0, (b.OpenCircuitVoltage - b.Voltage) * b.Current) * dt;
-                        break;
+                        return (b.OpenCircuitVoltage * b.Current, Math.Max(0, (b.OpenCircuitVoltage - b.Voltage) * b.Current), 0, 0, 0, taken);
                     case DcMotor m:
-                        Copper += m.CopperLoss * dt;
-                        Friction += (m.FrictionLoss + m.IronLoss) * dt;   // [sargi-kayip] both are the housing's heat
-                        Gear += m.GearLoss * dt;
-                        break;
+                        return (0, 0, m.CopperLoss, m.FrictionLoss + m.IronLoss, m.GearLoss, taken);   // [sargi-kayip] friction and iron are the housing's heat
                     case VoltageSource v:
-                        Given += v.Voltage * v.Current * dt;
-                        break;
+                        return (v.Voltage * v.Current, 0, 0, 0, 0, taken);
                     case CurrentSource i:
-                        Given += i.Voltage * i.Current * dt;
-                        break;
+                        return (i.Voltage * i.Current, 0, 0, 0, 0, taken);
                     case BenchSupply bench:
-                        Given += bench.Power * dt;
-                        break;
+                        return (bench.Power, 0, 0, 0, 0, taken);
+                    default:
+                        return (0, _loses ? Heat() : 0, 0, 0, 0, taken);
                 }
             }
 
+            /// <summary>
+            /// [darbe-isi] A step's energy is the mean of its two ends' powers over it: by its end alone a resistor filling a capacitor
+            /// from a square wave made a tenth less heat than the wave gave. After a break its start is not the last step's end.
+            /// </summary>
+            public void Took(double dt, bool afterBreak)
+            {
+                double half = 0.5 * dt;
+                if (_loses && !_takes)   // most of a circuit's parts
+                {
+                    double heat = Heat();
+                    Loss += (heat + (afterBreak || !_begun ? heat : _was.Loss)) * half;
+                    (_was.Loss, _begun) = (heat, true);
+                    return;
+                }
+
+                var now = Now();
+                var was = afterBreak || !_begun ? now : _was;
+                (_was, _begun) = (now, true);
+                Given += (was.Given + now.Given) * half;
+                Loss += (was.Loss + now.Loss) * half;
+                Copper += (was.Copper + now.Copper) * half;
+                Friction += (was.Friction + now.Friction) * half;
+                Gear += (was.Gear + now.Gear) * half;
+                AllTaken += (was.Taken + now.Taken) * half;
+            }
+
+            /// <summary>[devre-enerjisi] Counts from now on; what it gave and lost since the last close stays the physics step's.</summary>
+            public void Restart() => (AllGiven, AllHeat, AllTaken) = (-Given, -Heated, 0);
+
             public void Close()
             {
+                AllGiven += Given;
+                AllHeat += Heated;
                 (LastGiven, LastLoss, LastCopper, LastFriction, LastGear) = (Given, Loss, Copper, Friction, Gear);
                 Given = Loss = Copper = Friction = Gear = 0;
             }
@@ -95,6 +127,28 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly ConcurrentDictionary<AnalogDevice[], Entry[]> _parts = new ConcurrentDictionary<AnalogDevice[], Entry[]>();
 
         private AnalogSimulator? _sim;
+
+        private (double Held, double GivenOn)[] _started = Array.Empty<(double, double)>();   // [devre-enerjisi] what each of the circuit's devices held and had given on as the count began (J)
+
+        /// <summary>[devre-enerjisi] When the count of <see cref="All"/> began (s).</summary>
+        public double Since { get; private set; }
+
+        /// <summary>[devre-enerjisi] A device was set to hold this much more (J) by no step of the circuit: a world's motor begins with its shaft at rest.</summary>
+        public void Restate(AnalogDevice device, double joules)
+        {
+            var devices = _sim?.Circuit.Devices;
+            for (int i = 0; devices != null && i < devices.Count && i < _started.Length; i++)
+                if (ReferenceEquals(devices[i], device)) _started[i].Held += joules;
+        }
+
+        /// <summary>[devre-enerjisi] The count of <see cref="All"/> begins anew.</summary>
+        public void Restart()
+        {
+            if (_sim == null) return;
+            Since = _sim.Time;
+            _started = _sim.Circuit.Devices.Select(d => (d.Stored, d.GivenOn)).ToArray();
+            foreach (var e in _all) e.Restart();
+        }
 
         /// <summary>
         /// At the start of a physics step: takes what the circuit's steps gave since the last one. False when it was not
@@ -117,6 +171,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (ReferenceEquals(_sim, sim)) return;
             if (_sim != null) _sim.StepTaken -= Took;
             _sim = sim;
+            Since = sim.Time;
+            _started = sim.Circuit.Devices.Select(d => (d.Stored, d.GivenOn)).ToArray();
             _entries.Clear();
             _all.Clear();
             _parts.Clear();
@@ -132,11 +188,30 @@ namespace RobotTwin.CoreSim.Sandbox
             return e;
         }
 
-        private void Took(AnalogDevice[] devices, double dt)
+        private void Took(AnalogDevice[] devices, double dt, bool afterBreak)
         {
-            if (_parts.Count > 256) _parts.Clear();   // the solver's parts changed over and over
-            var list = _parts.GetOrAdd(devices, ds => ds.Where(d => d.ReportsHeat).Select(d => EntryOf(d)).ToArray());
-            foreach (var e in list) e.Took(dt);
+            if (!_parts.TryGetValue(devices, out var list))
+            {
+                if (_parts.Count > 256) _parts.Clear();   // the solver's parts changed over and over
+                _parts[devices] = list = devices.Where(d => d.ReportsHeat || !double.IsNaN(d.TakenNow)).Select(d => EntryOf(d)).ToArray();
+            }
+
+            foreach (var e in list) e.Took(dt, afterBreak);
+        }
+
+        /// <summary>[devre-enerjisi] Every device of the circuit it follows: what it gave, turned into heat, gave on as work, and holds more than as the count began (J).</summary>
+        public IEnumerable<(AnalogDevice Device, double Given, double Heat, double Work, double Held)> All()
+        {
+            var devices = _sim?.Circuit.Devices;
+            for (int i = 0; devices != null && i < devices.Count; i++)
+            {
+                var d = devices[i];
+                var from = i < _started.Length ? _started[i] : default;
+                double held = d.Stored - from.Held;
+                var (given, heat, taken) = _entries.TryGetValue(d, out var e) ? e.All : (0, 0, double.NaN);
+                double on = d.GivenOn - from.GivenOn, work = double.IsNaN(taken) ? 0 : double.IsNaN(on) ? taken - heat - held : on;
+                yield return (d, given, double.IsNaN(taken) ? heat : taken - work - held, work, held);
+            }
         }
 
         /// <summary>The energy (J) a source gave the circuit between the last two closes.</summary>

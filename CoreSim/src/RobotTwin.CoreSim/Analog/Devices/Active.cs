@@ -721,6 +721,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         internal override double Stored => 0.5 * TotalInertia * AngularVelocity * AngularVelocity + 0.5 * AirInductance * Current * Current
             + 0.5 * IronInductance * _ironPrev * _ironPrev;
 
+        internal override double TakenNow => Voltage * Current;   // [devre-enerjisi]
+
         /// <summary>Friction loss right now (W): brushes and bearings, and a gear train's running friction (Coulomb and viscous).</summary>
         public double FrictionLoss { get; private set; }
 
@@ -1749,6 +1751,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double DrivenAngleDeg { get; set; } = 90.0;
         public double DrivenCurrent { get; set; }
 
+        /// <summary>[devre-enerjisi] The work its horn has done on the mechanism it drives since the run began (J), set by the physics; the rest of what it drew heats it.</summary>
+        public double HornWork { get; set; }
+
+        internal override double GivenOn => HornWork;
+
         public double TargetAngleDeg { get; private set; } = double.NaN;
         public double AngleDeg { get; private set; } = 90.0;
 
@@ -1784,7 +1791,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             TargetAngleDeg = double.NaN;
             AngleDeg = 90.0;
             TurningDegPerSec = 0.0;
-            _conductance = _owed = DrivenCurrent = _drivenAt = _voltage = 0.0;
+            _conductance = _owed = DrivenCurrent = HornWork = _drivenAt = _voltage = 0.0;
             _fed = default;
         }
 
@@ -1906,6 +1913,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         protected internal override bool ReportsHeat => false;
+
+        internal override double TakenNow => _voltage * SupplyCurrent;   // [devre-enerjisi]
 
         public override void Report(ISignalSink sink)
         {

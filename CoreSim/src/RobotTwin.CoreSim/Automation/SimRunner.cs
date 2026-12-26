@@ -710,6 +710,7 @@ namespace RobotTwin.CoreSim.Automation
             I2cDevices.Clear();
             _supplies.Clear();
             Stress.Clear();
+            _shaftFrom = Array.Empty<(AnalogDevice, double)>();
             StepCalls = 0;
             TotalSim = TotalWall = LastStepSim = LastStepWall = 0;
             try
@@ -1726,6 +1727,74 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[ariza-api] What its parts have borne against their ratings, at most.</summary>
         public StressTracker Stress { get; } = new StressTracker();
+
+        private readonly Sandbox.CircuitBooks _books = new Sandbox.CircuitBooks();
+
+        /// <summary>[devre-enerjisi] What each of its circuit's devices gave and lost, over every step the solver took: a world's physics keeps them for its parts' heat.</summary>
+        private protected virtual Sandbox.CircuitBooks? Books => _books;
+
+        /// <summary>[devre-enerjisi] The cables that are parts of its circuit, by their ids (a world's).</summary>
+        private protected virtual IEnumerable<KeyValuePair<string, Resistor>> CableDevices => Enumerable.Empty<KeyValuePair<string, Resistor>>();
+
+        /// <summary>[devre-enerjisi] When <see cref="CircuitEnergy"/> began to count (s).</summary>
+        public double EnergySince => Books?.Since ?? 0;
+
+        /// <summary>[devre-enerjisi] The heat its motors' and servos' shafts have made in the mechanism's solve (J), which their own models do not have.</summary>
+        private protected virtual IEnumerable<(AnalogDevice Device, double Joules)> ShaftHeat => Enumerable.Empty<(AnalogDevice, double)>();
+
+        private (AnalogDevice Device, double Joules)[] _shaftFrom = Array.Empty<(AnalogDevice, double)>();   // as the count began
+
+        /// <summary>[devre-enerjisi] <see cref="CircuitEnergy"/> counts from now on.</summary>
+        public void RestartEnergy()
+        {
+            Books?.Restart();
+            _shaftFrom = ShaftHeat.ToArray();
+        }
+
+        /// <summary>[devre-enerjisi] Its circuit's energy since the run or <see cref="RestartEnergy"/>, part by part, then a world's cables.</summary>
+        public IReadOnlyList<PartEnergy> CircuitEnergy()
+        {
+            var list = new List<PartEnergy>();
+            if (Compiled == null || Books is not { } books) return list;
+            var at = new Dictionary<AnalogDevice, PartEnergy>();
+            var wires = new HashSet<AnalogDevice>(CableDevices.Select(x => (AnalogDevice)x.Value));
+            foreach (var kv in Compiled.DevicesByPart)
+            {
+                if (kv.Value.Count == 0 || kv.Value.All(wires.Contains)) continue;
+                var part = new PartEnergy(kv.Key, false);
+                list.Add(part);
+                foreach (var d in kv.Value) at[d] = part;
+            }
+
+            foreach (var kv in CableDevices)
+            {
+                var cable = new PartEnergy(kv.Key, true);
+                list.Add(cable);
+                at[kv.Value] = cable;
+            }
+
+            foreach (var (device, given, heat, work, held) in books.All())
+            {
+                // what a part made for itself inside (a relay's coil and contacts) tells its heat through it, and holds its own
+                bool own = at.TryGetValue(device, out var part);
+                if (!own && !(held != 0 && Compiled.PartOf(device) is { } id && (part = list.Find(x => !x.Cable && x.Part == id)) != null)) continue;
+                part!.Held += held;
+                if (!own) continue;
+                part.Given += given;
+                part.Heat += heat;
+                part.Work += work;
+                if (device is Battery cell) part.Left = (double.IsNaN(part.Left) ? 0 : part.Left) + cell.EnergyLeft;
+            }
+
+            foreach (var (device, joules) in ShaftHeat.Concat(_shaftFrom.Select(x => (x.Device, -x.Joules))))
+            {
+                if (!at.TryGetValue(device, out var part)) continue;
+                part.Heat += joules;
+                part.Work -= joules;
+            }
+
+            return list;
+        }
 
         /// <summary>[ariza-api] What is wrong with its circuit, by its drawing and by what its parts bear.</summary>
         public List<Diagnosis> Diagnose() => Compiled == null || Simulator == null

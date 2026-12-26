@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What a wire has in its plug weighs on the part it is plugged into:** 41 mg of a jumper went with the part and weighed nowhere, and a part lighter than that (a chip resistor of 5 mg) could be thrown off by its own wires. [tel-ucu]
 - **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
 - **Fault finding through the API.** `circuit.diagnose` tells what is wrong with a circuit, why it matters and what to do, in English: of a draft's drawing, or of a running circuit, vehicle or world with its cables, whose parts are judged by what they have borne since the run began. `circuit.part` tells how much of each rating a part uses and has used at most. Tests: CircuitDiagnoseTests, DiagnosticsTests [ariza-api]
+- **Where a circuit's energy goes, through the API.** `circuit.energy` tells part by part what the cells and supplies gave, what became heat, what a motor, a servo, a pump or a fan gave on as work and what capacitors, coils and rotors hold, since the run began or since it was asked to count anew, in a circuit, a vehicle and a world (there the cables too); for a battery, how many hours it lasts at that pace. What the four leave open is told, not hidden. In Python `sim.circuit_energy()`, for AI agents `circuit_energy`. Tests: CircuitEnergyTests [devre-enerjisi]
 
 ### Changed
 
@@ -47,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A name with a space no longer breaks a message's English.** Two places side by side were parted at the first space: a board named `Kol 2` that fell to 4.2 V was told as `Kol fell to 2 4,2 V`. What stands before a unit is read as a number. An unknown material is answered with a list that names each material once, in English; it was half in Turkish and named some twice. Tests: ErrorLanguageTests [api-metin]
 - **A run brought back keeps its new part.** A burnt resistor replaced with `circuit.repair` was burnt again after `sim.restore` of a snapshot taken later: the replacing was not made again with the run's other calls. Tests: ReplacedPartsTests [bakilan-kosu]
 - **A run looked at is the same run.** The first `circuit.signals` of a run and the first `world.save` changed its digest, so two equal runs of which one had been looked at were told as different. Every method that only reads is now tried on a circuit, a vehicle and a world. Tests: CheckpointSafetyTests [bakilan-kosu]
+- **Heat in short pulses is counted whole.** A part's energy over a step of the circuit was its power at the step's end times its length: a resistor filling a capacitor from a 200 Hz square wave made 17 % less heat than it should, and so warmed less in a world. It is now the mean of the step's two ends, 1 % from the closed form there. Tests: CircuitEnergyTests.ThePulsesOfASquareWaveHeatAsMuchAsTheyShould [darbe-isi]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

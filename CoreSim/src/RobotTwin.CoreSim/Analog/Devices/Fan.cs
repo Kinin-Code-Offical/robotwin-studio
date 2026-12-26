@@ -80,6 +80,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         protected internal override double HeatNow => Heat;
 
+        internal override double TakenNow => Voltage * Current;   // [devre-enerjisi]
+
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);

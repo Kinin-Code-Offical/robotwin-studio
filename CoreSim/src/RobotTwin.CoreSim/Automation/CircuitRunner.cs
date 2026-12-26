@@ -54,6 +54,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, Ambient);
+            Books!.Follow(Simulator);   // [devre-enerjisi]
             AttachBoards(Effective.Parts, Package);
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices, Seed);
             Pictures.Attach();   // [arac-kamera]

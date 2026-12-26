@@ -154,6 +154,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[pil-yaslanma] The charge it holds now (Ah): its rated capacity times its state of health.</summary>
         public double EffectiveCapacityAh => CapacityAh * Ageing.Health;
 
+        /// <summary>The chemical energy left in it: its charge × its open-circuit voltage along its curve (J).</summary>
+        public double EnergyLeft
+        {
+            get
+            {
+                const int n = 50;
+                double soc = Math.Max(0, Math.Min(1, StateOfCharge)), sum = 0;
+                for (int i = 0; i < n; i++) sum += 0.5 * (CellVoltage(Chemistry, soc * i / n) + CellVoltage(Chemistry, soc * (i + 1) / n)) * (soc / n);
+                return sum * Cells * EffectiveCapacityAh * 3600;   // [pil-yaslanma] what its age has left
+            }
+        }
+
         // [pil-yaslanma] the depth of the half-cycle under way: where its charge stood when the current last turned
         private double _turnSoc = 1, _lastSign;
 

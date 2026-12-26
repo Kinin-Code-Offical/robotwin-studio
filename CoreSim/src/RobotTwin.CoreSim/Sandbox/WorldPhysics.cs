@@ -954,6 +954,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         double held = it.Motor.Stored;
                         it.Motor.Shaft(turns - it.Motor.AngularVelocity / gear, 0);
                         Energy.Restate(EnergyAccount.Electrical, it.Motor.Stored - held);   // [devre-isi]
+                        _circuitBooks.Restate(it.Motor, it.Motor.Stored - held);
                         it.Motor.TakeFreeGain();
                         hinge.DriveRun = hinge.SpinGiven = turns;
                     }
@@ -997,6 +998,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     it.Servo.DrivenAngleDeg = 90.0 + it.RotorJoint.Angle * 180 / Math.PI;
                     it.Servo.DrivenCurrent = it.ServoMotor.UpdateCurrent(it.RotorJoint);
+                    it.Servo.HornWork = it.RotorJoint.DriveWork;   // [devre-enerjisi]
                 }
                 else if (it.Motor != null)
                 {

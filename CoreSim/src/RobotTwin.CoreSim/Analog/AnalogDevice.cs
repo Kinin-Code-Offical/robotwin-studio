@@ -238,6 +238,15 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>[devre-defteri] False: it never turns any into heat (an ideal capacitor), so nobody has to ask.</summary>
         protected internal virtual bool ReportsHeat => true;
 
+        /// <summary>
+        /// [devre-enerjisi] The power it takes in at its pins now (W), for one that gives part of it on as something else than
+        /// heat (a motor's shaft, a servo's horn, a pump's flow); NaN: what it takes, it turns into heat or holds.
+        /// </summary>
+        internal virtual double TakenNow => double.NaN;
+
+        /// <summary>[devre-enerjisi] What it has given on since the run began (J), for one whose mechanism is solved outside the circuit and tells it (a servo); NaN: its own model tells its heat, the rest is work.</summary>
+        internal virtual double GivenOn => double.NaN;
+
         /// <summary>[devre-isi] The energy it holds now (J): a capacitor's field, a coil's, a turning rotor's.</summary>
         internal virtual double Stored => 0.0;
 

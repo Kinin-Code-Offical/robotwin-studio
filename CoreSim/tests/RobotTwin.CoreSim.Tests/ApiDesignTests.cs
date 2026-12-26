@@ -387,7 +387,7 @@ namespace RobotTwin.CoreSim.Tests
             var made = ((JsonObject)Call(s, "methods")!).Select(kv => kv.Key).Where(ApiSession.Journaled).ToList();
             _out.WriteLine("made again on a restore: " + string.Join(" ", made));
             // (but for the calls of that family that work the run itself)
-            Assert.DoesNotContain(made, m => m != "circuit.repair" && m.Split('.')[0] is "circuit" or "part" or "assembly" or "pcb" or "model" or "analysis");
+            Assert.DoesNotContain(made, m => m is not ("circuit.repair" or "circuit.energy") && m.Split('.')[0] is "circuit" or "part" or "assembly" or "pcb" or "model" or "analysis");
         }
 
         // ------------------------------------------------------------------ random designs

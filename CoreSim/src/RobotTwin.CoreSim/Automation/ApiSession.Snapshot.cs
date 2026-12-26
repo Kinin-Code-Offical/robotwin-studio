@@ -208,7 +208,7 @@ namespace RobotTwin.CoreSim.Automation
         };
 
         /// <summary>[bakilan-kosu] Of those families, the calls that do change the run: not made again on a restore, a part replaced was burnt again.</summary>
-        private static readonly HashSet<string> OfTheRun = new HashSet<string>(StringComparer.Ordinal) { "circuit.repair" };
+        private static readonly HashSet<string> OfTheRun = new HashSet<string>(StringComparer.Ordinal) { "circuit.repair", "circuit.energy" };
 
         internal static bool Journaled(string method) => OfTheRun.Contains(method) || !Pure.Contains(method) && !PureFamilies.Any(f => method.StartsWith(f, StringComparison.Ordinal));
 
@@ -324,7 +324,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Called after a method ran (or failed having changed the run): kept for the snapshots.</summary>
         private void Journal(string method, JsonObject? p, JsonNode? result)
         {
-            if (_replaying || !Journaled(method)) return;
+            if (_replaying || !Journaled(method) || method == "circuit.energy" && !J.Bool(p, "reset", false)) return;   // (that one only looks but for a count begun anew)
             if (method == "world.reset" && J.Get(p, "seed") == null && Runner != null)
             {
                 // a reset without a seed keeps the run's: written down, so a restore after another seed's load does the same

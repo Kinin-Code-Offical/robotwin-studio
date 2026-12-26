@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
@@ -76,6 +77,9 @@ namespace RobotTwin.CoreSim.Automation
 
         public ProjectPackage? Package { get; }
         public MechatronicSystem? Mechanics { get; private set; }
+
+        private protected override IEnumerable<(AnalogDevice Device, double Joules)> ShaftHeat => Mechanics == null
+            ? base.ShaftHeat : Mechanics.Links.Where(l => l.Servo != null).Select(l => ((AnalogDevice)l.Servo!, l.Joint.FrictionHeat));
         public override string Kind => "vehicle";
         public override string Title => Schematic.Title;
 
@@ -98,6 +102,7 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var w in Compiled.WarningsTold) AddEvent(new RunnerEvent(0, "derleyici", RunnerEventKind.Warning, w.Turkish) { Code = EventCodes.CompilerWarning, English = w.English });
             ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
+            Books!.Follow(Simulator);   // [devre-enerjisi]
             AttachBoards(active.Parts, Package);
             Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator, Seed, AmbientC);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;

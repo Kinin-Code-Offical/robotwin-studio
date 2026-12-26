@@ -1007,6 +1007,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (l.ServoMotor == null || l.Servo == null) return;
             double current = l.Joint.Broken ? l.ServoMotor.IdleCurrent : l.ServoMotor.UpdateCurrent(l.Joint);
             l.Servo.DrivenCurrent = l.Leader == null ? current : l.Servo.DrivenCurrent + current;   // (the leader comes first)
+            l.Servo.HornWork = l.Leader == null ? l.Joint.DriveWork : l.Servo.HornWork + l.Joint.DriveWork;   // [devre-enerjisi]
             if (l.Leader is { Broken: false }) return;
             double scale = Math.Abs(l.Mount.ServoScale) < 1e-9 ? 1 : l.Mount.ServoScale;
             l.Servo.DrivenAngleDeg = l.Mount.ServoOffsetDeg + l.Joint.Angle * 180 / Math.PI / scale;

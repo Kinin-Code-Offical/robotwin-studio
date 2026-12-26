@@ -226,14 +226,24 @@ namespace RobotTwin.CoreSim.Mechanics
         public (double Spring, double Limits, double Hold) TakeConstraintWork()
         {
             var w = (SpringSince, LimitSince, HoldSince);
+            if (!(SpringStiffness > 0)) _heatTaken -= SpringSince;
             SpringSince = LimitSince = HoldSince = 0;
             return w;
         }
+
+        private double _heatTaken, _workTaken;
+
+        /// <summary>[devre-enerjisi] The work its drive and its motor torque have done on the bodies since it was put in (J).</summary>
+        internal double DriveWork => _workTaken + WorkSince;
+
+        /// <summary>[devre-enerjisi] The heat its friction and, without a spring beside it, its damping have made since it was put in (J).</summary>
+        internal double FrictionHeat => _heatTaken + FrictionSince - (SpringStiffness > 0 ? 0 : SpringSince);
 
         /// <summary>[cf-enerji-defteri] The heat its friction (its own, its gears' mesh, its bearing's) has made since this was last called (J).</summary>
         public double TakeFrictionHeat()
         {
             double w = FrictionSince;
+            _heatTaken += w;
             FrictionSince = 0;
             return w;
         }
@@ -242,6 +252,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public double TakeDriveWork()
         {
             double w = WorkSince;
+            _workTaken += w;
             WorkSince = 0;
             return w;
         }

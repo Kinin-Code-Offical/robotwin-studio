@@ -166,7 +166,8 @@ The **Fault finding** tab finds design mistakes in your circuit.
 - **Live in simulation**: watches during simulation how close parts get to their limits, whether the battery is overloaded, whether the supply enters CC mode, and the multimeter fuse.
 - **Why?**: explains why a part burned.
 
-Programs get the same findings, in English, from [the API](15-ai-agents.md)'s `circuit.diagnose`.
+Programs get the same findings, in English, from [the API](15-ai-agents.md)'s `circuit.diagnose`. `circuit.energy` tells them where the circuit's energy went, part by part: what
+became heat, what a motor gave on as work, what is held, and how many hours the battery lasts at that pace.
 
 ## Measuring in the world
 

@@ -408,7 +408,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         double hinge = 0;
                         foreach (var (c, sign) in w.Controls) hinge += c.HingeMoment * sign * s;
                         double command = double.IsNaN(sd.TargetAngleDeg) ? lk.Horn * 180 / Math.PI : sd.TargetAngleDeg - 90;
+                        double stood = lk.Horn;
                         lk.Step(command, hinge, sd.SpeedDegPerSec * Math.Min(1.4, sd.DriveMotor() / 5.0), dt);
+                        sd.HornWork -= lk.ServoLoad * (lk.Horn - stood);   // [devre-enerjisi]
                         sd.MechanicallyDriven = true;
                         sd.DrivenAngleDeg = 90 + lk.Horn * 180 / Math.PI;
                         sd.DrivenCurrent = lk.Current(sd.IdleCurrent, sd.StallCurrent);

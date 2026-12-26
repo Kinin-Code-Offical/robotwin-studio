@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int k = 0; k < 20; k++) sim.Step(1e-3);
             double charge = 0, seconds = 0, most = 0, heat = 0, last = winding!.Current;
             int trips = halves[0].CurrentTrips + halves[1].CurrentTrips;
-            sim.StepTaken = (_, h) =>
+            sim.StepTaken = (_, h, _) =>
             {
                 double i = winding.Current;
                 charge += (i + last) / 2 * h;
@@ -96,7 +96,7 @@ namespace RobotTwin.CoreSim.Tests
             }, "3.3");
             double other = 0, shorted = 0, seconds = 0, most = 0;
             for (int k = 0; k < 20; k++) sim.Step(1e-3);
-            sim.StepTaken = (_, h) =>
+            sim.StepTaken = (_, h, _) =>
             {
                 other += load!.Current * h;
                 shorted += Math.Abs(halves[0].OutputCurrent) * h;
