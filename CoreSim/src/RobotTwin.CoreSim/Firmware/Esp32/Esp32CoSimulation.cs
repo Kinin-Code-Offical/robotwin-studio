@@ -1251,6 +1251,23 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             }
         }
 
+        private HeardSignals? _heard;
+
+        public void AttachSignal(int gpio, ISignalsBoard chip, Func<bool> reaches)
+        {
+            (_heard ??= new HeardSignals(Spi, I2c, Hear)).Add(gpio, chip, reaches);
+            if (!_callbacks.Heard.Contains(gpio)) _callbacks.Heard.Add(gpio);
+        }
+
+        private void Hear(int gpio, bool high)
+        {
+            if (gpio < 0 || gpio >= _gpio.Length || !_gpio[gpio].InKnown || _gpio[gpio].InLevel == high) return;
+            _gpio[gpio].InLevel = high;
+            double at;
+            try { at = NativeNow(); } catch (Exception) { at = _lastEnd; }
+            _edges.Add((gpio, high, at));   // the interrupts get it with the circuit's next ones
+        }
+
         private int OnDigitalRead(IntPtr user, int gpio)
         {
             if (gpio < 0 || gpio >= _gpio.Length) return 0;

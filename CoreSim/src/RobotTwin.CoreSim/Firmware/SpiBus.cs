@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>(device, MOSI byte, MISO byte) of every exchanged byte, or (null, out, 0xFF) with nothing selected.</summary>
         public event Action<string?, byte, byte>? Traffic;
 
+        /// <summary>[kesme-ucu] A device's chip select rose: its frame is over.</summary>
+        internal event Action<object>? Ended;
+
         /// <summary>A problem a developer should see (contention, CS of an unpowered device …).</summary>
         public event Action<Told>? Warning;
 
@@ -77,6 +80,7 @@ namespace RobotTwin.CoreSim.Firmware
                 if (sel == s.Selected) continue;
                 s.Selected = sel;
                 s.Device.Select(sel);
+                if (!sel) Ended?.Invoke(s.Device);
             }
         }
 

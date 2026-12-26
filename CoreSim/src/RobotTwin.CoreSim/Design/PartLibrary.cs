@@ -77,9 +77,12 @@ namespace RobotTwin.CoreSim.Design
         private readonly Func<string, int> _pinNode;
         private readonly IReadOnlyDictionary<string, string> _parameters;
 
+        private readonly Func<string, bool>? _wired;
+
         internal PartBuildContext(string refDes, AnalogCircuit circuit, Func<string, int> pinNode,
-            IReadOnlyDictionary<string, string> parameters, List<AnalogDevice> devices)
+            IReadOnlyDictionary<string, string> parameters, List<AnalogDevice> devices, Func<string, bool>? wired = null)
         {
+            _wired = wired;
             RefDes = refDes;
             Circuit = circuit;
             _pinNode = pinNode;
@@ -92,6 +95,9 @@ namespace RobotTwin.CoreSim.Design
         public List<AnalogDevice> Devices { get; }
 
         public int Pin(string name) => _pinNode(name);
+
+        /// <summary>[kesme-ucu] Whether a wire, a cable or a label goes to the pin: what only drives such a pin is left out without one.</summary>
+        public bool Wired(string name) => _wired?.Invoke(name) ?? true;
 
         public int Internal(string suffix) => Circuit.InternalNode(RefDes, suffix);
 

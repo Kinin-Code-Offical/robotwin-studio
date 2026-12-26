@@ -401,6 +401,19 @@ namespace RobotTwin.CoreSim.Firmware
             }
         }
 
+        private HeardSignals? _heard;
+
+        /// <summary>[kesme-ucu] A module's output wired to a pin of the chip.</summary>
+        internal void AttachSignal(int pin, ISignalsBoard chip, Func<bool> reaches) =>
+            (_heard ??= new HeardSignals(_mcu.Spi, _mcu.I2c, Hear)).Add(pin, chip, reaches);
+
+        private void Hear(int pin, bool high)
+        {
+            if (_queuedLevel == null || _inputTimed?[pin] != true || _queuedLevel[pin] == high || _mcu.GetPin(pin).Driving) return;
+            _mcu.TakePinInput(pin, high);
+            _queuedLevel[pin] = high;
+        }
+
         private void StopPwm(DigitalPin pin, int index)
         {
             if (double.IsNaN(_appliedDuty[index])) return;

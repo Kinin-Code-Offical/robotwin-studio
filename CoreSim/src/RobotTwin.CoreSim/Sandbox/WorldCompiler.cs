@@ -250,6 +250,8 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var kv in componentRefs) result.ComponentRefDes[kv.Key] = kv.Value;
 
             // ---- parts
+            var cabled = new HashSet<string>(cableEnds.SelectMany(c => new[] { c.KeyA, c.KeyB }), StringComparer.OrdinalIgnoreCase);
+            var reached = CircuitCompiler.WiredPins(netlist, cabled);   // [kesme-ucu]
             foreach (var u in units)
             {
                 foreach (var part in u.Schematic.Parts)
@@ -281,7 +283,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     try
                     {
-                        var built = new PartBuildContext(fullRef, circuit, PinNode, parameters, devices);
+                        var built = new PartBuildContext(fullRef, circuit, PinNode, parameters, devices,
+                            pin => reached.Contains(fullRef + "." + pin) || cabled.Contains(KeyOf(fullRef, pin)));
                         def.Build(built);
                         SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(fullRef, pin));   // [ters-besleme]
                     }
@@ -308,7 +311,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            CircuitCompiler.MarkUnwired(circuit, netlist, new HashSet<string>(cableEnds.SelectMany(c => new[] { c.KeyA, c.KeyB }), StringComparer.OrdinalIgnoreCase));
+            CircuitCompiler.MarkUnwired(circuit, netlist, cabled);
 
             // ---- cables
             foreach (var (cable, keyA, keyB, _, _, _, _) in cableEnds)

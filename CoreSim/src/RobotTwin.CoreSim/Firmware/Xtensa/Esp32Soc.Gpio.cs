@@ -266,6 +266,16 @@ namespace RobotTwin.CoreSim.Firmware.Xtensa
             InputsChanged(before);
         }
 
+        /// <summary>[kesme-ucu] A pad's input is at a level now, before the circuit's next look at it.</summary>
+        internal void TakePadLevel(int pad, bool high)
+        {
+            if (pad < 0 || pad >= 40 || IoMuxOffset[pad] == 0 || ((_gpioInput >> pad & 1) != 0) == high) return;
+            ulong was = _gpioInput;
+            if (high) _gpioInput |= 1UL << pad;
+            else _gpioInput &= ~(1UL << pad);
+            InputsChanged(was);
+        }
+
         /// <summary>The pads' inputs went from <paramref name="before"/> to their present levels: what reads them sees it.</summary>
         private void InputsChanged(ulong before)
         {

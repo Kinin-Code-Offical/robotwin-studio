@@ -159,6 +159,7 @@ Your code is compiled with the real `avr-gcc` (through `arduino-cli`). The resul
 - Timer0/1/2 and PWM (`analogWrite`)
 - Serial port (USART), ADC (`analogRead` reads the real voltage in the circuit), EEPROM, watchdog
 - I²C (TWI); the SSD1306 OLED, PCF8574 + HD44780 LCD and MPU-6050 modules really answer
+- The modules' interrupt pins: the GY-521's INT, the GY-271's DRDY and the ADXL375's INT1 drive the board's pin at every measurement, the MCP2515's INT at every message
 - SPI (master): `SPI.transfer` clocks the byte out bit by bit on D13 (SCK) and D11 (MOSI) at the rate and mode set, reading D12 (MISO); an MCP3008 or BMP280 with its CS on any pin answers in the circuit
 
 > Tip: if you have a `.hex` file compiled in the Arduino IDE, load it directly with **Load HEX…** in the **Board pins** tab on the **Circuit** page.
@@ -297,7 +298,7 @@ The detailed plan of the two modes and the emulator's stages: [The two ESP32 run
 - of the nodes sending at once the lowest identifier wins (arbitration), the other follows;
 - the other nodes at the same rate receive the frame; when none acknowledges it (a lone node, a different rate, all of them listen-only) the sender sees an ACK error, its error counter goes up by 8 (stopping at 128) and it tries again (except in the MCP2515's one-shot mode and TWAI's no-ACK mode);
 - the MCP2515's modes (configuration, normal, sleep, loopback, listen-only), the bit timing from CNF1–3, the masks, six filters and rollover into RXB1; TWAI's acceptance filter, transmit and receive queues;
-- the MCP2515's INT pin is not driven in the circuit; the interrupt flags are read over SPI (`READ STATUS`, `CANINTF`).
+- the MCP2515's INT pin is low while an enabled interrupt is waiting (`CANINTE`, `CANINTF`); follow it with `attachInterrupt` or with `digitalRead`.
 
 Validation (`CanBusTests`): a frame's stuffed bit count and time; arbitration; a lone node's ACK error and error counter; a rate and a filter that keep a frame out; two ESP32 boards through two MCP2515 modules, 14 frames in order; the ESP32's TWAI and an MCP2515 on another board answering each other.
 

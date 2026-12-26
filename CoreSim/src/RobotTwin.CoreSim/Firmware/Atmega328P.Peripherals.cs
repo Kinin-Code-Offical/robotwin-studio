@@ -118,6 +118,25 @@ namespace RobotTwin.CoreSim.Firmware
             _timedInputs.Insert(at, (cycle, pin, high));
         }
 
+        /// <summary>[kesme-ucu] An input level the pin takes now, after those still queued for it.</summary>
+        internal void TakePinInput(int pin, bool high)
+        {
+            for (int i = 0; i < _timedInputs.Count;)
+            {
+                if (_timedInputs[i].Pin != pin)
+                {
+                    i++;
+                    continue;
+                }
+
+                bool before = _timedInputs[i].High;   // an edge it did not see yet still interrupts it
+                _timedInputs.RemoveAt(i);
+                SetPinInput(pin, before);
+            }
+
+            SetPinInput(pin, high);
+        }
+
         /// <summary>[edges] The cycle of the next queued input level (ulong.MaxValue: none).</summary>
         private ulong NextTimedInput => _timedInputs.Count > 0 ? _timedInputs[0].Cycle : ulong.MaxValue;
 

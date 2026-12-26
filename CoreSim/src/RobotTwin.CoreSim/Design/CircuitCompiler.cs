@@ -114,6 +114,7 @@ namespace RobotTwin.CoreSim.Design
 
             foreach (var net in netlist.Nets) compiled.NodeByNet[net.Name] = circuit.Node(net.Name);
 
+            var reached = WiredPins(netlist, null);
             foreach (var part in schematic.Parts)
             {
                 var def = library.Find(part.PartId);
@@ -149,7 +150,7 @@ namespace RobotTwin.CoreSim.Design
 
                 try
                 {
-                    var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices);
+                    var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices, pin => reached.Contains(refDes + "." + pin));
                     def.Build(built);
                     SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(refDes, pin));   // [ters-besleme]
                 }
@@ -179,6 +180,19 @@ namespace RobotTwin.CoreSim.Design
                 if (circuit.TryGetNode(net.Name, out int node) && node > 0 &&
                     circuit.Find<Analog.Devices.DigitalPin>(c.RefDes + "." + c.Pin) is { } pin && pin.Pin == node) pin.OnNoNet = true;
             }
+        }
+
+        /// <summary>[kesme-ucu] The pins something goes to: another pin, a label, a world's cable ("U1.INT").</summary>
+        internal static HashSet<string> WiredPins(Netlist netlist, HashSet<string>? cabled)
+        {
+            var pins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var net in netlist.Nets)
+            {
+                if (net.IsAutoNamed && !net.IsGround && net.Connections.Count == 1 && cabled?.Contains(net.Name) != true) continue;
+                foreach (var c in net.Connections) pins.Add(c.RefDes + "." + c.Pin);
+            }
+
+            return pins;
         }
 
         private static string OpenNode(string refDes, string pin) => refDes + "." + pin + "#open";

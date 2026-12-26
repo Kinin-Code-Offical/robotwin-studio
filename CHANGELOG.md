@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A potentiometer and an inductor burn out when overloaded.** A potentiometer carried 2 A at the end of its track for ever, and an inductor's rated current was a number nothing read: 10 mH took 1 A through a tenth of an ohm. A track now warms as the strip it is and burns where it is hottest; an inductor has its data sheet's winding resistance, warms by it and burns open (`inductor_burnt`). Fault finding tells both before that, and an inductor past its saturation current. Tests: PassiveLimitTests [pot-gucu] [bobin-akimi]
 - **A MOSFET is judged by its rated drain current.** The figure stood only in its description. Tests: PassiveLimitTests [akac-akimi]
 - **The MS5611, MS5837 and ADXL375 answer a program.** The barometer, the depth sensor and the ±200 g accelerometer were in the library, but on no board's bus: a sketch that read them got nothing. They now answer on I²C in a circuit, on a vehicle and in a world, the MS5611 on SPI too: the air's pressure at their height, the water's over them in open water and in a vessel, 1 g at rest and none falling. Tests: FeltModulesTests [havacilik-i2c]
+- **A module's interrupt pin interrupts the board.** The INT of an MCP2515 and of a GY-521, the DRDY of a GY-271 and the INT1 of an ADXL375 were not driven: a sketch with `attachInterrupt` waited for ever. Each is now an output of its own in the circuit, on a bench, a vehicle and in a world, and turns at the moment its chip does: a CAN message as its frame ends, a measurement at the rate the sketch set. Two GY-521 fit on one I²C line: AD0 chooses the address. Tests: InterruptPinTests [kesme-ucu]
 
 ### Changed
 
@@ -133,6 +134,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A line sensor's tolerance seed chooses its eyes.** Another seed changed nothing. Tests: CoilInductanceTests [qtr-tohum]
 - **A board's second IMU or compass feels the motion too.** In a world only the first one on a board was moved; the one at the other address lay still for ever. Tests: CoilInductanceTests [ikinci-imu]
 - **A module on a Nucleo's A2–A5 answers.** The board's last four pins were not looked at: an SPI module selected from one of them was not on the bus, and an LED strip there stayed dark. Tests: BoardPinReachTests [nucleo-uc]
+- **A compass and a high-g accelerometer keep their own time.** Every reading of the compass was a new measurement; it now measures in 6 ms, or at its set rate, and the registers hold the last one until then. An ADXL375 that was read every millisecond took 500 of its 800 samples a second. Tests: InterruptPinTests [kesme-ucu]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

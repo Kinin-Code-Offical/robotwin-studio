@@ -74,12 +74,14 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "ws2812-8", "WS2812B 8 LED Şerit (NeoPixel)", "ws2812-strip", "8 adreslenebilir RGB LED, 5 V, tek veri hattı");
             // [d8-8] MCP2515 CAN module: the controller, its 8 MHz crystal and a TJA1050 transceiver (5 V), J1 the 120 Ω terminator.
             var can = Part(lib, "mcp2515-module", "MCP2515 CAN Modülü (SPI)", "U", "HDR-1x9-MCP2515",
-                "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta.",
+                "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta. Etkin bir kesme bekledikçe INT alçaktır.",
                 c =>
                 {
                     int vcc = c.Pin("VCC"), gnd = c.Pin("GND");
                     c.Add(new Resistor(c.RefDes, vcc, gnd, 5.0 / Math.Max(1e-5, c.Num("isupply", 10e-3))));
-                    foreach (var pin in new[] { "CS", "SO", "SI", "SCK", "INT" }) c.Add(new Resistor(c.Sub("R" + pin), c.Pin(pin), gnd, 1e9));
+                    foreach (var pin in new[] { "CS", "SO", "SI", "SCK" }) c.Add(new Resistor(c.Sub("R" + pin), c.Pin(pin), gnd, 1e9));
+                    // [kesme-ucu] INT, active low: 0.6 V at 1.6 mA at the most (DS20001801J, table 13-1)
+                    Firmware.SignalLines.Lay(c, "INT", vcc, gnd, idlesHigh: true, 0.6 / 1.6e-3, regulated: false);
                     int h = c.Pin("CANH"), l = c.Pin("CANL");
                     // the recessive bus: both lines at VCC/2 through the transceiver's input resistance
                     c.Add(new Resistor(c.Sub("RH"), h, gnd, 25e3));

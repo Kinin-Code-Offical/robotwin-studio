@@ -101,6 +101,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         public Esp32Abi.I2cStopFn I2cStop = null!;
         public Esp32Abi.SystemEventFn SystemEvent = null!;
         public Esp32Abi.RadioRequestFn RadioRequest = null!;
+
+        /// <summary>[kesme-ucu] The pins whose level the sketch's own bus transactions move.</summary>
+        public readonly System.Collections.Generic.List<int> Heard = new System.Collections.Generic.List<int>();
     }
 
     /// <summary>
@@ -117,7 +120,7 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         private const uint Magic = 0x31585752;   // "RWX1"
         private const uint LayoutVersion = 2;   // 2: 64 pins (a Nucleo-64's 52 digital pins)
         private const int Gpios = 64;
-        private const int OffDown = 64, OffUp = 128, OffLevel = 192, OffTouch = 256, OffVolts = 512, OffQueueUsed = 1024, OffDownData = 2048;
+        private const int OffDown = 64, OffUp = 128, OffLevel = 192, OffTouch = 256, OffVolts = 512, OffQueueUsed = 1024, OffHeard = 1088, OffDownData = 2048;
         private const int DataSize = 65536;
         private const int OffUpData = OffDownData + DataSize;
         private const int OffQueue = OffUpData + DataSize;
@@ -312,6 +315,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 Marshal.WriteInt32(_view, OffTouch + 4 * g, _cb.TouchRead(IntPtr.Zero, g));
                 Marshal.WriteInt64(_view, OffVolts + 8 * g, BitConverter.DoubleToInt64Bits(_cb.AnalogRead(IntPtr.Zero, g)));
             }
+
+            foreach (int g in _cb.Heard)
+                if (g >= 0 && g < Gpios) Marshal.WriteByte(_view, OffHeard + g, 1);
         }
 
         /// <summary>Answers the host until it reports the command done (false: it died or hung).</summary>
@@ -359,6 +365,8 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
 
         private void Answer(long value)
         {
+            foreach (int g in _cb.Heard)   // what was queued may have moved them
+                if (g >= 0 && g < Gpios) Marshal.WriteByte(_view, OffLevel + g, (byte)(_cb.DigitalRead(IntPtr.Zero, g) != 0 ? 1 : 0));
             IntPtr p = _view + OffDown;
             Marshal.WriteInt32(p, POp, Ack);
             Marshal.WriteInt64(p, PL0, value);

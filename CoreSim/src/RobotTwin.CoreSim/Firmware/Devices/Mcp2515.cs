@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// with their masks, six filters and rollover, CANINTF's flags and the transmit error counter. The bus carries the
     /// frames (CanBus); the controller's clock is the simulation's.
     /// </summary>
-    public sealed class Mcp2515 : ISpiDevice, ICanNode, ISuppliedDevice
+    public sealed class Mcp2515 : ISpiDevice, ICanNode, ISuppliedDevice, ISignalsBoard
     {
         public const byte CanStat = 0x0E, CanCtrl = 0x0F, Tec = 0x1C, Rec = 0x1D, Cnf3 = 0x28, Cnf2 = 0x29, Cnf1 = 0x2A,
             CanIntE = 0x2B, CanIntF = 0x2C, Eflg = 0x2D, TxB0Ctrl = 0x30, RxB0Ctrl = 0x60, RxB1Ctrl = 0x70;
@@ -42,6 +42,16 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         /// <summary>The INT pin's state: low (true here) while an enabled interrupt flag is set.</summary>
         public bool Interrupt => (_reg[CanIntF] & _reg[CanIntE]) != 0;
+
+        private readonly SignalLine _int = new SignalLine(true);
+
+        public bool SignalHigh => _int.High;
+
+        public void SignalUpto(double time, System.Collections.Generic.List<(double Time, bool High)> changes)
+        {
+            _bus?.Advance(time);   // a frame comes whether or not anybody asks for it
+            _int.Take(changes);
+        }
 
         public int Mode => _reg[CanStat] >> 5;
 
@@ -83,6 +93,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             _reg[CanCtrl] = 0x87;   // REQOP configuration, CLKOUT enabled, /8
             _reg[CanStat] = 0x80;
             for (int i = 0; i < 3; i++) Withdraw(i);
+            _int.Go(_now(), true);
         }
 
         private void Withdraw(int buffer)
@@ -105,6 +116,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             // READ RX BUFFER clears the buffer's flag when CS rises
             if (_rxRead >= 0) _reg[CanIntF] &= (byte)~(1 << _rxRead);
             _rxRead = -1;
+            _int.Go(_now(), !Interrupt);
         }
 
         public byte Transfer(byte mosi)
@@ -267,6 +279,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             }
 
             _reg[address] = value;
+            if (address == CanIntE || address == CanIntF) _int.Go(_now(), !Interrupt);
         }
 
         private void SetMode(int requested)
@@ -320,6 +333,12 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         public void Sent(CanFrame frame, bool acknowledged, double time)
         {
+            WasSent(frame, acknowledged, time);
+            _int.Go(time, !Interrupt);
+        }
+
+        private void WasSent(CanFrame frame, bool acknowledged, double time)
+        {
             int b = Array.FindIndex(_queued, q => ReferenceEquals(q, frame));
             if (b < 0) return;
             int ctrl = TxB0Ctrl + 0x10 * b;
@@ -351,6 +370,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         {
             if (Mode != ModeNormal && Mode != ModeListen) return;
             Accept(frame);
+            _int.Go(time, !Interrupt);
         }
 
         /// <summary>A frame off the bus into RXB0 or RXB1 through the masks and filters (rollover into RXB1 when BUKT is set).</summary>

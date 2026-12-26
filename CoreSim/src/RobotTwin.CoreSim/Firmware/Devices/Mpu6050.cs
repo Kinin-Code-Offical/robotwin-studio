@@ -11,9 +11,11 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// scale, saturated, and latched into ACCEL/TEMP/GYRO_OUT at the start of every read
     /// transaction while the chip is awake (so a burst read is coherent). After power-on
     /// the chip sleeps (PWR_MGMT_1 = 0x40) and the output registers hold their last value.
-    /// FIFO, DMP, auxiliary I²C master, self-test and the INT pin are not modelled.
+    /// [kesme-ucu] With a <see cref="Clock"/> it samples at its own rate (SMPLRT_DIV, DLPF_CFG): a read gives the last sample, and
+    /// INT tells of each one as INT_ENABLE and INT_PIN_CFG say (a 50 µs pulse, or latched until INT_STATUS or any register is read).
+    /// FIFO, DMP, motion detection, auxiliary I²C master and self-test are not modelled.
     /// </summary>
-    public sealed class Mpu6050 : II2cDevice, ISuppliedDevice
+    public sealed class Mpu6050 : II2cDevice, ISuppliedDevice, ISignalsBoard
     {
         public const double StandardGravity = 9.80665;
 
@@ -33,12 +35,83 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public Mpu6050(byte address = 0x68)
         {
             if (address != 0x68 && address != 0x69) throw new ArgumentOutOfRangeException(nameof(address), "MPU-6050 address is 0x68 (AD0 low) or 0x69 (AD0 high).");
-            Address = address;
+            _address = address;
             _random = new Random(NoiseSeed);
             Reset();
         }
 
-        public byte Address { get; }
+        private readonly byte _address;
+
+        public byte Address => Ad0 is { } level ? (byte)(level() ? 0x69 : 0x68) : _address;
+
+        /// <summary>[kesme-ucu] The level of the AD0 pin, the address's last bit; null: the address it was made with.</summary>
+        public Func<bool>? Ad0 { get; set; }
+
+        /// <summary>[kesme-ucu] The simulation's time (s); null: every read takes a sample.</summary>
+        public Func<double>? Clock { get; set; }
+
+        /// <summary>How many samples a second it takes (its register map: 8 kHz without the low-pass filter, 1 kHz with it, divided by SMPLRT_DIV + 1).</summary>
+        public double SampleRate => ((_regs[Config] & 7) is 0 or 7 ? 8000.0 : 1000.0) / (1 + _regs[SmplrtDiv]);
+
+        // ================================================================ INT
+
+        private const double PulseWidth = 50e-6;
+        private readonly SignalLine _int = new SignalLine(false);
+        private double _nextSample, _pulseEnd = double.PositiveInfinity;
+        private bool _fresh;
+
+        private bool Latched => (_regs[IntPinCfg] & 0x20) != 0;
+        private bool ActiveHigh => (_regs[IntPinCfg] & 0x80) == 0;
+
+        public bool SignalHigh => _int.High;
+        public bool SignalOpenDrain => (_regs[IntPinCfg] & 0x40) != 0;
+
+        public void SignalUpto(double time, System.Collections.Generic.List<(double Time, bool High)> changes)
+        {
+            Upto(time);
+            _int.Take(changes);
+        }
+
+        /// <summary>The samples due by <paramref name="time"/>.</summary>
+        private void Upto(double time)
+        {
+            EndPulse(time);
+            if (Sleeping || time < _nextSample) return;
+            double period = 1.0 / SampleRate;
+            bool told = (_regs[IntEnable] & 1) != 0;
+            if (told && !Latched && _int.Kept)
+            {
+                while (_nextSample <= time)
+                {
+                    _int.Go(_nextSample, ActiveHigh);
+                    _pulseEnd = _nextSample + PulseWidth;
+                    EndPulse(time);
+                    _nextSample += period;
+                }
+            }
+            else
+            {
+                if (told && Latched) _int.Go(_nextSample, ActiveHigh);
+                _nextSample += (Math.Floor((time - _nextSample) / period) + 1) * period;
+            }
+
+            _regs[IntStatus] |= 0x01;
+            _fresh = true;
+        }
+
+        private void EndPulse(double time)
+        {
+            if (_pulseEnd > time) return;
+            _int.Go(_pulseEnd, !ActiveHigh);
+            _pulseEnd = double.PositiveInfinity;
+        }
+
+        /// <summary>INT as its registers have it now.</summary>
+        private void ShowInterrupt()
+        {
+            bool active = Latched ? (_regs[IntStatus] & _regs[IntEnable] & 1) != 0 : _pulseEnd < double.PositiveInfinity;
+            _int.Go(Clock?.Invoke() ?? 0, active == ActiveHigh);
+        }
 
         /// <summary>Increments whenever a register value changes (UI redraw hint).</summary>
         public int Version { get; private set; }
@@ -86,6 +159,9 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             _pointer = 0;
             _expectPointer = false;
             _random = new Random(NoiseSeed);
+            _pulseEnd = double.PositiveInfinity;
+            _fresh = false;
+            ShowInterrupt();
             Version++;
         }
 
@@ -111,7 +187,13 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         {
             if (Offline) return false;
             _expectPointer = !read;
-            if (read) Sample();
+            if (read && Clock is { } clock)
+            {
+                Upto(clock());
+                if (_fresh) Sample();
+                _fresh = false;
+            }
+            else if (read) Sample();
             return true;
         }
 
@@ -133,7 +215,12 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         {
             int register = _pointer;
             byte value = _regs[register];
-            if (register == IntStatus || (_regs[IntPinCfg] & 0x10) != 0) _regs[IntStatus] = 0; // INT_RD_CLEAR
+            if (_regs[IntStatus] != 0 && (register == IntStatus || (_regs[IntPinCfg] & 0x10) != 0)) // INT_RD_CLEAR
+            {
+                _regs[IntStatus] = 0;
+                ShowInterrupt();
+            }
+
             Advance();
             return value;
         }
@@ -179,6 +266,8 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
             if (_regs[register] == value) return;
             _regs[register] = value;
+            if (register == PwrMgmt1 || register == SmplrtDiv || register == Config) _nextSample = (Clock?.Invoke() ?? 0) + 1.0 / SampleRate;
+            if (register == IntPinCfg || register == IntEnable) ShowInterrupt();
             Version++;
         }
 

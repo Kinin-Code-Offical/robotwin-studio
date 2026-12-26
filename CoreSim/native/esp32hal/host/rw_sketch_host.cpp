@@ -8,7 +8,9 @@
  *   - writes (pin modes and levels, PWM, DAC, UART, logs, system events, the end of an I2C transfer) are queued with the
  *     sketch's time and the app takes them, in order, at the next exchange;
  *   - pin reads (levels, voltages, touch) come from the snapshot the app writes before each command: the circuit does
- *     not move while the sketch runs its slice, so they are exactly what the app would answer;
+ *     not move while the sketch runs its slice, so they are exactly what the app would answer; only a pin a module's
+ *     interrupt output is wired to (OffHeard) first gives the app what is queued, since the sketch's own transaction with
+ *     the module moves it;
  *   - I2C bytes and radio / SPI / LED strip requests wait for the app's answer.
  * The app sends one command at a time (init, start, run until, stop, pin change, serial input …) and answers the
  * host's requests until the command is done.
@@ -57,6 +59,7 @@ const size_t OffLevel = 192;         // u8[64]   digitalRead
 const size_t OffTouch = 256;         // i32[64]  touchRead
 const size_t OffVolts = 512;         // f64[64]  analogRead
 const size_t OffQueueUsed = 1024;    // u32      bytes queued
+const size_t OffHeard = 1088;        // u8[64]   1: what the sketch does on a bus moves this pin's level
 const size_t OffDownData = 2048;
 const size_t DataSize = 65536;
 const size_t OffUpData = OffDownData + DataSize;
@@ -294,7 +297,25 @@ void CbLog(void*, int level, const char* message)
 
 void CbPinMode(void*, int gpio, int mode) { Queue(RecPinMode, gpio, mode, 0, 0, 0, nullptr, 0); }
 void CbDigitalWrite(void*, int gpio, int level) { Queue(RecDigitalWrite, gpio, level, 0, 0, 0, nullptr, 0); }
-int CbDigitalRead(void*, int gpio) { return gpio >= 0 && gpio < Gpios ? g_mem[OffLevel + gpio] : 0; }
+int CbDigitalRead(void*, int gpio)
+{
+    if (gpio < 0 || gpio >= Gpios) return 0;
+    if (g_mem[OffHeard + gpio])
+    {
+        Enter();
+        if (QueueUsed() > 0)
+        {
+            Packet p = {};
+            p.op = UpDrain;
+            Exchange(p);
+        }
+
+        Leave();
+    }
+
+    return g_mem[OffLevel + gpio];
+}
+
 double CbAnalogRead(void*, int gpio) { return gpio >= 0 && gpio < Gpios ? reinterpret_cast<const double*>(g_mem + OffVolts)[gpio] : 0.0; }
 void CbPwmWrite(void*, int gpio, double frequency, double duty) { Queue(RecPwm, gpio, 0, 0, frequency, duty, nullptr, 0); }
 void CbDacWrite(void*, int gpio, double volts) { Queue(RecDac, gpio, 0, 0, volts, 0, nullptr, 0); }

@@ -111,6 +111,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0u, soc.App.ExternalLevels);
         }
 
+        /// <summary>[kesme-ucu] A module's interrupt output that the program's own transaction lets go: read at once, and one edge, not two.</summary>
+        [Fact]
+        public void APadMovedByTheProgramItselfIsReadAtOnce()
+        {
+            var soc = Chip();
+            bool high = false;
+            soc.PadVoltage = gpio => gpio == 4 && high ? 3.3 : 0;
+            soc.Write32(0x3FF49048, 2u << 12 | 1u << 9);      // IO_MUX GPIO4: GPIO function, input on
+            soc.Write32(0x3FF44088 + 4 * 4, 1u << 7);          // GPIO_PIN4: rising edge
+            soc.SamplePads();
+            Assert.Equal(0u, soc.Read32(0x3FF4403C) & 1u << 4);   // GPIO_IN
+            soc.TakePadLevel(4, true);
+            Assert.NotEqual(0u, soc.Read32(0x3FF4403C) & 1u << 4);
+            Assert.NotEqual(0u, soc.Read32(0x3FF44044) & 1u << 4);   // GPIO_STATUS
+            soc.Write32(0x3FF4404C, 1u << 4);                  // W1TC
+            high = true;                                       // the circuit follows
+            soc.SamplePads();
+            Assert.NotEqual(0u, soc.Read32(0x3FF4403C) & 1u << 4);
+            Assert.Equal(0u, soc.Read32(0x3FF44044) & 1u << 4);
+        }
+
         [Fact]
         public void McpwmCaptureLatchesItsTimerOnTheInputsEdges()
         {

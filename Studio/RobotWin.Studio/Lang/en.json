@@ -12762,7 +12762,7 @@
   "mıknatıs": "magnet",
   "bobin": "coil",
   "MCP2515 CAN Modülü (SPI)": "MCP2515 CAN module (SPI)",
-  "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta.": "Microchip MCP2515 stand-alone CAN controller with a TJA1050 transceiver. SPI (mode 0,0 / 1,1) up to 10 MHz; CANH and CANL on the same line as the other nodes.",
+  "Microchip MCP2515 bağımsız CAN denetleyicisi ve TJA1050 alıcı-vericisi. SPI (mod 0,0 / 1,1) 10 MHz'e kadar; CANH ve CANL öbür düğümlerle aynı hatta. Etkin bir kesme bekledikçe INT alçaktır.": "Microchip MCP2515 stand-alone CAN controller with a TJA1050 transceiver. SPI (mode 0,0 / 1,1) up to 10 MHz; CANH and CANL on the same line as the other nodes. INT is low while an enabled interrupt is waiting.",
   "Kristal": "Crystal",
   "120 Ω sonlandırma (J1)": "120 Ω termination (J1)",
   "120 Ω sonlandırma": "120 Ω termination",

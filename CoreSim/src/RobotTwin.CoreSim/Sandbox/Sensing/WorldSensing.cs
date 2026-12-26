@@ -603,8 +603,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private void SampleCompass(CompassUnit c, double time)
         {
-            if (time < c.Next) return;
-            c.Next = time + 1.0 / c.Device.OutputRate;
+            bool shows = time >= c.Next;
+            if (!shows && !c.Device.Measures(time + 2e-3)) return;   // [kesme-ucu] or it measures before the next look
+            if (shows) c.Next = time + 1.0 / c.Device.OutputRate;
             var (at, q) = PoseOf(c.Object);
             var (fx, fy, fz) = _world.Environment.Sensing?.MagneticField() ?? new SensingEnvironment().MagneticField();
             // [em-alan] and the world's own sources where it sits: cables' currents, coils, magnets (T → G)
@@ -619,6 +620,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             c.Device.FieldY = body.Y;
             c.Device.FieldZ = body.Z;
             c.Device.Measure();   // with its own noise: a board read it with twice the noise's power
+            if (!shows) return;
             // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
             body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             double heading = (Math.Atan2(body.Y, body.X) * 180 / Math.PI + 360) % 360;   // facing east it has the north on its left, its +Y

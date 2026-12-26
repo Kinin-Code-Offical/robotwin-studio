@@ -169,6 +169,11 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             _uartGeneration = -1;
         }
 
+        private HeardSignals? _heard;
+
+        public void AttachSignal(int gpio, ISignalsBoard chip, Func<bool> reaches) =>
+            (_heard ??= new HeardSignals(Spi, I2c, (pad, high) => _soc?.TakePadLevel(pad, high))).Add(gpio, chip, reaches);
+
         /// <summary>
         /// [edges] The crossings the circuit recorded on the pads since the last look, in the chip's seconds and time order: the
         /// pads something outside drives (a pad the chip drives, or its own PWM, is its own business and is dropped).

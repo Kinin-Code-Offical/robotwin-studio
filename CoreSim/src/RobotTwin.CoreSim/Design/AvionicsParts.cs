@@ -177,6 +177,7 @@ namespace RobotTwin.CoreSim.Design
                     // Module pull-ups (10 kΩ on GY boards).
                     c.Add(new Resistor(c.Sub("RSDA"), c.Pin("SDA"), vcc, 10e3));
                     c.Add(new Resistor(c.Sub("RSCL"), c.Pin("SCL"), vcc, 10e3));
+                    if (id == Adxl375Id) Firmware.SignalLines.Lay(c, "INT1", vcc, gnd, idlesHigh: false, 330, regulated: false);   // [kesme-ucu]
                 }
             };
             part.Parameters.Add(new ParameterDefinition("model", "Model", name, "", null));

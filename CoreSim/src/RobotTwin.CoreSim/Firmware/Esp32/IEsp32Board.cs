@@ -65,6 +65,9 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
         /// <summary>[neopixel] A WS2812B strip whose DIN is wired to <paramref name="gpio"/>: the frames the firmware sends there light it.</summary>
         void AttachLedStrip(int gpio, Devices.Ws2812Load strip);
 
+        /// <summary>[kesme-ucu] A module's output wired to <paramref name="gpio"/>: what the firmware does to the module it reads there at once.</summary>
+        void AttachSignal(int gpio, ISignalsBoard chip, Func<bool> reaches);
+
         /// <summary>What touchRead() returns for a touch pad (untouched ≈ 70–80, touched &lt; 20).</summary>
         void SetTouchValue(int gpio, int value);
 

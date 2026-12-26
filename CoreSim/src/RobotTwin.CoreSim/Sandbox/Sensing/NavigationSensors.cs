@@ -423,9 +423,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// Honeywell HMC5883L 3-axis magnetometer (GY-271), I²C 0x1E: configuration A/B, mode, data
     /// X/Z/Y (big-endian, two's complement), status and the "H43" identification registers;
     /// gain table 1370…230 LSB/Ga, overflow reads −4096. The field is the Earth's field turned
-    /// into the module's frame plus a hard-iron offset and ≈2 mGa noise.
+    /// into the module's frame plus a hard-iron offset and ≈2 mGa noise. [kesme-ucu] With a <see cref="Clock"/> a single
+    /// measurement takes its 6 ms and continuous ones come at the output rate, the first after two periods; DRDY goes low for the
+    /// 250 µs the data registers are written, and the ready bit comes with its end.
     /// </summary>
-    public sealed class Hmc5883l : II2cDevice, Firmware.ISuppliedDevice
+    public sealed class Hmc5883l : II2cDevice, Firmware.ISuppliedDevice, Firmware.ISignalsBoard
     {
         private static readonly int[] LsbPerGauss = { 1370, 1090, 820, 660, 440, 390, 330, 230 };
         private readonly byte[] _regs = new byte[13];
@@ -482,6 +484,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _regs[11] = (byte)'4';
             _regs[12] = (byte)'3';
             _pointer = 0;
+            _due = _written = double.PositiveInfinity;
+            _drdy.Go(Clock?.Invoke() ?? 0, true);
         }
 
         /// <summary>Configuration register A (output rate, averaging).</summary>
@@ -513,8 +517,59 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>Gain setting in LSB per Gauss.</summary>
         public int Gain => LsbPerGauss[(_regs[1] >> 5) & 7];
 
-        /// <summary>Takes a measurement into the data registers (continuous mode, or after a single-measurement request).</summary>
+        /// <summary>[kesme-ucu] The simulation's time (s); null: it measures when it is told to.</summary>
+        public Func<double>? Clock { get; set; }
+
+        private const double SingleTime = 6e-3, WriteTime = 250e-6;
+        private readonly Firmware.SignalLine _drdy = new Firmware.SignalLine(true);
+        private double _due = double.PositiveInfinity, _written = double.PositiveInfinity;
+
+        public bool SignalHigh => _drdy.High;
+
+        public void SignalUpto(double time, List<(double Time, bool High)> changes)
+        {
+            Upto(time);
+            _drdy.Take(changes);
+        }
+
+        /// <summary>Whether a measurement ends by <paramref name="time"/>: the field it is to take has to be there.</summary>
+        public bool Measures(double time) => _due <= time;
+
+        private void Begin(double now) => _due = (_regs[2] & 3) switch { 0 => now + 2 / OutputRate, 1 => now + SingleTime, _ => double.PositiveInfinity };
+
+        /// <summary>The measurements that end by <paramref name="time"/>.</summary>
+        private void Upto(double time)
+        {
+            Ready(time);
+            if (Continuous && !_drdy.Kept && _due <= time) _due += Math.Floor((time - _due) * OutputRate) / OutputRate;   // nobody saw those before
+            while (_due <= time)
+            {
+                bool more = Continuous;
+                Take();
+                _regs[9] &= 0xFE;
+                _drdy.Go(_due, false);
+                _written = _due + WriteTime;
+                Ready(time);
+                _due = more ? _due + 1 / OutputRate : double.PositiveInfinity;
+            }
+        }
+
+        private void Ready(double time)
+        {
+            if (_written > time) return;
+            _regs[9] |= 1;
+            _drdy.Go(_written, true);
+            _written = double.PositiveInfinity;
+        }
+
+        /// <summary>Its measurements up to now into the data registers (continuous mode, or after a single-measurement request).</summary>
         public void Measure()
+        {
+            if (Clock is { } clock) Upto(clock());
+            else Take();
+        }
+
+        private void Take()
         {
             int mode = _regs[2] & 3;
             if (mode >= 2) return;
@@ -536,6 +591,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public bool Start(bool read)
         {
             if (!Powered) return false;
+            if (Clock is { } clock) Upto(clock());
             _first = !read;
             return true;
         }
@@ -550,7 +606,11 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             if (_pointer <= 2) _regs[_pointer] = value;
-            if (_pointer == 2 && (value & 3) <= 1) Measure();
+            if (Clock is { } clock)
+            {
+                if (_pointer == 2 || (_pointer < 2 && Continuous)) Begin(clock());
+            }
+            else if (_pointer == 2 && (value & 3) <= 1) Take();
             _pointer = (_pointer + 1) % 13;
             return true;
         }
@@ -558,7 +618,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public byte Read(bool ack)
         {
             byte v = _regs[_pointer];
-            if (_pointer == 8) _regs[9] &= 0xFE;   // data read → not ready
+            if (_pointer == 8 && Clock == null) _regs[9] &= 0xFE;   // data read → not ready
             _pointer++;
             if (_pointer == 9 && (_regs[2] & 3) == 0) _pointer = 3;
             if (_pointer >= 13) _pointer = 0;

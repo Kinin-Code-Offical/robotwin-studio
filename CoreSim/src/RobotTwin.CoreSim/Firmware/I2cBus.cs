@@ -36,6 +36,17 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>Raised for every completed transfer: (address, isRead, byte, acked).</summary>
         public event Action<byte, bool, byte, bool>? Traffic;
 
+        /// <summary>[kesme-ucu] A device was let go: a STOP, or a START for another transfer.</summary>
+        internal event Action<object>? Ended;
+
+        private void LetGo()
+        {
+            if (_active is not { } device) return;
+            device.Stop();
+            _active = null;
+            Ended?.Invoke(device is GatedI2cDevice gated ? gated.Inner : device);
+        }
+
         public II2cDevice? Find(byte address)
         {
             foreach (var d in Devices)
@@ -49,7 +60,7 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>START + address byte. Returns true when a device ACKs.</summary>
         public bool BeginTransfer(byte address, bool read)
         {
-            _active?.Stop();
+            LetGo();
             _active = Find(address);
             bool ack = _active != null && _active.Start(read);
             if (!ack) _active = null;
@@ -73,8 +84,7 @@ namespace RobotTwin.CoreSim.Firmware
 
         public void EndTransfer()
         {
-            _active?.Stop();
-            _active = null;
+            LetGo();
         }
     }
 }

@@ -695,9 +695,11 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// DATAX0…DATAZ1 0x32–0x37 (13-bit two's complement, 49 mg/LSB), offsets OFSX/Y/Z 0x1E–0x20 (0.196 g/LSB).
     /// Output data rate from BW_RATE (3200 Hz × 2^(rate−15)); samples latch at that rate; noise
     /// 5 mg/√Hz × √(ODR/2) (datasheet typical noise density, approximated equal on all axes). I²C
-    /// (0x53 / 0x1D, auto-increment) and SPI (bit 7 = read, bit 6 = multi-byte).
+    /// (0x53 / 0x1D, auto-increment) and SPI (bit 7 = read, bit 6 = multi-byte). [kesme-ucu] INT1 is high while an enabled
+    /// source mapped to it is set (INT_ENABLE 0x2E, INT_MAP 0x2F, INT_INVERT turns it round): DATA_READY and OVERRUN, until the
+    /// data is read. Shock, activity and inactivity detection and the FIFO are not modelled.
     /// </summary>
-    public sealed class Adxl375 : ClockedSensor, II2cDevice, ISuppliedDevice
+    public sealed class Adxl375 : ClockedSensor, II2cDevice, ISuppliedDevice, ISignalsBoard
     {
         private bool _supplied = true;
 
@@ -747,11 +749,25 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             _regs[0x2C] = 0x0A;
             _regs[0x31] = 0x0B;
             _regs[0x30] = 0x02;
+            ShowInterrupt(Now);
         }
 
-        public void Update()
+        private readonly SignalLine _int1 = new SignalLine(false);
+
+        public bool SignalHigh => _int1.High;
+
+        public void SignalUpto(double time, System.Collections.Generic.List<(double Time, bool High)> changes)
         {
-            double now = Now;
+            Upto(time);
+            _int1.Take(changes);
+        }
+
+        private void ShowInterrupt(double time) => _int1.Go(time, ((_regs[0x30] & _regs[0x2E] & ~_regs[0x2F]) != 0) != ((_regs[0x31] & 0x20) != 0));
+
+        public void Update() => Upto(Now);
+
+        private void Upto(double now)
+        {
             if (!Measuring)
             {
                 _nextSample = now;
@@ -759,14 +775,17 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             }
 
             if (now < _nextSample) return;
-            double odr = OutputRate;
-            _nextSample = now + 1.0 / odr;
-            Samples++;
+            // the last of the samples due by now, the next one a period after it: a look later than a sample does not put the next ones off
+            double odr = OutputRate, first = _nextSample;
+            double due = Math.Floor((now - _nextSample) * odr) + 1;
+            _nextSample += due / odr;
+            Samples += (int)due;
             double sigma = 0.005 * Math.Sqrt(odr / 2) * 9.80665;
             Put(0x32, AccelX + sigma * Gauss(), (sbyte)_regs[0x1E]);
             Put(0x34, AccelY + sigma * Gauss(), (sbyte)_regs[0x1F]);
             Put(0x36, AccelZ + sigma * Gauss(), (sbyte)_regs[0x20]);
-            _regs[0x30] |= 0x80;
+            _regs[0x30] |= (byte)((_regs[0x30] & 0x80) != 0 || due > 1 ? 0x81 : 0x80);   // DATA_READY; OVERRUN: one was not read
+            ShowInterrupt(first);
         }
 
         private void Put(int r, double a, sbyte ofs)
@@ -781,7 +800,12 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         private byte ReadReg(int r)
         {
             byte v = _regs[r & 63];
-            if (r == 0x37 || r == 0x30) _regs[0x30] &= 0x7F;   // reading the data clears DATA_READY
+            if (r >= 0x32 && r <= 0x37 && (_regs[0x30] & 0x81) != 0)   // reading the data clears DATA_READY and OVERRUN
+            {
+                _regs[0x30] &= 0x7E;
+                ShowInterrupt(Now);
+            }
+
             return v;
         }
 
@@ -791,6 +815,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             if (r == 0x00 || (r >= 0x30 && r <= 0x37 && r != 0x31) || r == 0x39) return;
             _regs[r] = v;
             if (r == 0x2D) _nextSample = Now;
+            if (r == 0x2E || r == 0x2F || r == 0x31) ShowInterrupt(Now);
         }
 
         public bool Start(bool read)

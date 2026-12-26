@@ -489,6 +489,7 @@ namespace RobotTwin.CoreSim.Automation
         protected readonly List<IEsp32Board> Esp = new List<IEsp32Board>();
         protected readonly Dictionary<string, II2cDevice> I2cDevices = new Dictionary<string, II2cDevice>(StringComparer.OrdinalIgnoreCase);
         private readonly SupplyWatch _supplies = new SupplyWatch();
+        private readonly SignalLines _signals = new SignalLines();   // [kesme-ucu]
 
         /// <summary>[havacilik-i2c] The pressure and high-g modules on its buses.</summary>
         private readonly Sandbox.Sensing.FeltModules _felt = new Sandbox.Sensing.FeltModules();
@@ -712,6 +713,7 @@ namespace RobotTwin.CoreSim.Automation
             Boards.Clear();
             I2cDevices.Clear();
             _supplies.Clear();
+            _signals.Clear();
             _felt.Clear();
             Stress.Clear();
             _shaftFrom = Array.Empty<(AnalogDevice, double)>();
@@ -975,6 +977,7 @@ namespace RobotTwin.CoreSim.Automation
                     BeforeCircuit(sim, dt);
                     for (int i = 0; i < _hil.Count; i++) _hil[i].Pump(sim.Time);   // [hil-seri] a real board's writes, before the overrides take hold
                     if (_pumps.Count > 0) Pump(sim.Time);   // [ikiz-ros-canli] a live twin's messages
+                    _signals.Drive(sim.Time, dt);
                     ApplyOverrides(sim);
                     RadioSeconds += (Stopwatch.GetTimestamp() - t1) / (double)Stopwatch.Frequency;
                     sim.Step(dt);
@@ -1897,12 +1900,12 @@ namespace RobotTwin.CoreSim.Automation
                     "lcd-i2c" => new Firmware.Devices.Pcf8574Lcd(
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
-                    "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
+                    "mpu6050" => SeededMpu(fullRef, address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
                     AvionicsParts.Ms5611Id or AvionicsParts.Ms5837Id => Firmware.SpiWiring.PressureModule(fullRef, def, parameters, BusContext()),
                     AvionicsParts.Adxl375Id => new Firmware.Devices.Adxl375(address == 0 ? (byte)0x53 : address, J.StableHash(fullRef) ^ (Seed * 7919 + 375))
                         { Clock = () => Simulator?.Time ?? 0, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false") },
-                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address, J.StableHash(fullRef) ^ (Seed * 7919 + 5883)) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null },
+                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address, J.StableHash(fullRef) ^ (Seed * 7919 + 5883)) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null, Clock = () => Simulator?.Time ?? 0 },
                     _ => null
                 };
                 if (device == null) continue;
@@ -1911,6 +1914,7 @@ namespace RobotTwin.CoreSim.Automation
                 bool Powered() => Simulator != null && c.SupplyVoltage(Simulator, r) > 2.7;
                 bus.Devices.Add(new GatedI2cDevice(device, () => wired() && Powered()));
                 _supplies.Add(device, Powered);
+                AttachSignal(r, def.Id, device, Powered, boardRef);
                 _felt.Add(r, device, J.StableHash(r) ^ (Seed * 375));
                 I2cDevices[r] = device;
                 AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})") { Code = EventCodes.I2cAttached, English = $"Attached to the I2C bus ({boardRef}, 0x{device.Address:X2})" });
@@ -1980,7 +1984,30 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var slave in slaves)
             {
                 _supplies.Add(slave.Device, slave.Powered);
+                AttachSignal(slave.RefDes, AllParts().First(p => p.FullRef == slave.RefDes).Def.Id, slave.Device, slave.Powered, boardRef);
                 _felt.Add(slave.RefDes, slave.Device, 0);
+            }
+        }
+
+        /// <summary>
+        /// [kesme-ucu] A module's interrupt output into the circuit; a pin of the board that talks to the module, wired to it, also hears at once
+        /// what the board itself does to it.
+        /// </summary>
+        private void AttachSignal(string refDes, string partId, object device, Func<bool> powered, string boardRef)
+        {
+            var c = Compiled!;
+            if (device is not ISignalsBoard chip || SignalLines.PinOf(partId) is not { } name ||
+                c.Circuit.Find<Analog.Devices.DigitalPin>(refDes + "." + name) is not { } output) return;   // (nothing is wired to it)
+            _signals.Add(output, chip, powered);
+            if (Boards.FirstOrDefault(b => b.RefDes == boardRef) is not { } board) return;
+            int Node() => c.PinNode(refDes, name);
+            var reach = Reach(Node());
+            for (int g = 0; g < Firmware.SpiWiring.Gpios; g++)
+            {
+                if ((board.Avr != null ? AvrPin(g) : GpioPin(boardRef, g)) is not { } at || c.PinNode(boardRef, at) is not (> 0 and var node) || !reach.Contains(node)) continue;
+                var joined = StillJoined((() => c.PinNode(boardRef, at), Node));
+                if (board.Avr is { } avr) avr.AttachSignal(g, chip, joined);
+                else board.Esp32?.AttachSignal(g, chip, joined);
             }
         }
 
@@ -2125,9 +2152,12 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private static Firmware.Devices.Mpu6050 SeededMpu(byte address, double gravity, int seed, double celsius)
+        private Firmware.Devices.Mpu6050 SeededMpu(string refDes, byte address, double gravity, int seed, double celsius)
         {
-            var m = new Firmware.Devices.Mpu6050(address) { AccelNoise = 0.02, GyroNoise = 0.002, NoiseSeed = seed };
+            var c = Compiled!;
+            var m = new Firmware.Devices.Mpu6050(address) { AccelNoise = 0.02, GyroNoise = 0.002, NoiseSeed = seed, Clock = () => Simulator?.Time ?? 0 };
+            if (c.Circuit.Find(refDes + ".RAD0") != null)   // [kesme-ucu] AD0 is wired: its level is the address's last bit
+                m.Ad0 = () => Simulator == null ? Reach(c.PinNode(refDes, "AD0")).Contains(c.PinNode(refDes, "VCC")) : c.PinVoltage(Simulator, refDes, "AD0") - c.PinVoltage(Simulator, refDes, "GND") > 0.5 * 3.3;
             m.Reset();
             m.AccelZ = gravity;
             m.TemperatureC = celsius;   // [arac-hava] TEMP_OUT was 25 °C in every room

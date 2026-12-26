@@ -160,6 +160,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(new Resistor(c.RefDes, vcc, gnd, 5.0 / 0.1e-3 / 10));
                     c.Add(new Resistor(c.Sub("RSDA"), c.Pin("SDA"), vcc, 4.7e3));
                     c.Add(new Resistor(c.Sub("RSCL"), c.Pin("SCL"), vcc, 4.7e3));
+                    Firmware.SignalLines.Lay(c, "DRDY", vcc, gnd, idlesHigh: true, 330, regulated: true);   // [kesme-ucu]
                 },
                 P("model", "Model", "GY-271 HMC5883L"), P("address", "I²C adresi", "0x1E"),
                 P(HardIronKey, "Sert-demir sapması X,Y,Z", "0,0,0", "mG"));

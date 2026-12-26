@@ -159,6 +159,7 @@ Kodunuz gerçek `avr-gcc` ile (`arduino-cli` üzerinden) derlenir. Ortaya çıka
 - Timer0/1/2 ve PWM (`analogWrite`)
 - Seri port (USART), ADC (`analogRead` devredeki gerçek gerilimi okur), EEPROM, watchdog
 - I²C (TWI); SSD1306 OLED, PCF8574 + HD44780 LCD ve MPU-6050 modülleri gerçekten cevap verir
+- Modüllerin kesme uçları: GY-521'in INT'i, GY-271'in DRDY'si ve ADXL375'in INT1'i her ölçümde, MCP2515'in INT'i her mesajda kartın pinini sürer
 - SPI (ana kip): `SPI.transfer` baytı ayarlanan hız ve kipte D13 (SCK) ve D11'den (MOSI) bit bit çıkarır, D12'den (MISO) okur; CS'i herhangi bir pine bağlı MCP3008 ve BMP280 devrede cevap verir
 
 > İpucu: Arduino IDE'de derlediğiniz bir `.hex` dosyanız varsa, **Devre** sayfasındaki **Kart pinleri** sekmesinde **HEX yükle…** ile doğrudan yükleyebilirsiniz.
@@ -297,7 +298,7 @@ Hangi modda olursanız olun, Kod sayfasında ESP32 seçiliyken **Gerçek kart** 
 - aynı anda gönderenlerden en düşük kimlikli olan kazanır (tahkim), öbürü arkasından gider;
 - çerçeveyi aynı hızdaki öbür düğümler alır; hiçbiri onaylamazsa (yalnız düğüm, farklı hız, hepsi yalnız dinlemede) gönderen ACK hatası görür, hata sayacı 8 artar (128'de durur) ve yeniden dener (MCP2515'in tek atış modu ve TWAI'nin onaysız modu hariç);
 - MCP2515'in modları (yapılandırma, normal, uyku, geri döngü, yalnız dinleme), CNF1–3'ten bit zamanlaması, maskeler, altı süzgeç ve taşmada RXB1'e geçiş; TWAI'nin kabul süzgeci, gönderme ve alma kuyrukları;
-- MCP2515'in INT pini devreye sürülmez; kesme bayrakları SPI'dan okunur (`READ STATUS`, `CANINTF`).
+- MCP2515'in INT pini, etkin bir kesme bekledikçe (`CANINTE`, `CANINTF`) alçaktır; `attachInterrupt` ile ya da `digitalRead` ile izlenir.
 
 Doğrulama (`CanBusTests`): çerçevenin doldurulmuş bit sayısı ve süresi; tahkim; yalnız düğümde ACK hatası ve hata sayacı; hız ve süzgeç uyuşmazlığı; iki ESP32 iki MCP2515 üzerinden sırayla 14 çerçeve; ESP32'nin TWAI'si ile öbür karttaki MCP2515 karşılıklı.
 
