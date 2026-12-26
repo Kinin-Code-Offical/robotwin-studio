@@ -110,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A regulator lets current back from its output to its input, where the real one does.** The VIN pin of an Uno on USB read 0 V; it has 4.3, and feeds what is wired to it. Twelve volts on the 5V pin no longer reach the USB port. The 1117s and the LDOs do so, a 7805 does not; the library's regulator has a parameter for it. Tests: RegulatorBackPathTests [regulator-geri]
 - **An HC-05 has its own regulator and its chip's pin limits.** A module nobody fed held its lines at 3.3 V, out of a supply of its own. Now it is fed from VCC, and a five-volt output wired straight to its RXD is told: the pin takes 3.7 V. Tests: PinProtectionTests, Hc05Tests [modul-giris]
 - **A pin wired to the ground counts as wired.** A stepper driver with SLP, RST or its logic supply on the ground ran as if the pin were not there, a safety relay channel shorted to the ground drew nothing, and a Pico with GP0 on the ground was taken for another board. Tests: GroundedPinTests [topraktaki-uc]
+- **An amplifier or a servo whose supply dies no longer stops a run.** Beside another part that switches, the share its falling supply still gave could not be solved in any step, however short, and the run ended with "the time step collapsed". It now follows the supply within a microsecond. Tests: ShiftedCircuitTests (21 600 random circuits), OpAmpSupplyTests [besleme-payi]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

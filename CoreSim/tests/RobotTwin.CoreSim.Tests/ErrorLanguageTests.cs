@@ -231,7 +231,8 @@ namespace RobotTwin.CoreSim.Tests
         public void EveryPartsNameThatHasAnEnglishIsTold()
         {
             var lib = PartLibrary.Default;
-            var names = lib.Parts.Select(p => p.Name).Concat(lib.Presets.Select(p => p.Name)).Distinct().ToList();
+            bool Ours(string id) => !id.StartsWith("user-", StringComparison.Ordinal);   // (another class may have put a part of its own in, just then)
+            var names = lib.Parts.Where(p => Ours(p.Id)).Select(p => p.Name).Concat(lib.Presets.Where(p => Ours(p.Id) && Ours(p.PartId)).Select(p => p.Name)).Distinct().ToList();
             Assert.True(names.Count > 400, names.Count.ToString());
             Assert.Empty(names.Where(n => CatalogueEnglish.Of(n) != CatalogueEnglish.Say(n)));
             Assert.Equal("Male Header 1×4", CatalogueEnglish.Of("Erkek Header 1×4"));

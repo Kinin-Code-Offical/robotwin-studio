@@ -397,6 +397,9 @@ namespace RobotTwin.CoreSim.Analog
             internal set => _dt = value;
         }
 
+        /// <summary>[besleme-payi] The step's length for a device whose nodes hold no state for it: unlike <see cref="Dt"/>, reading it does not set the step by them.</summary>
+        internal double Length => _dt;
+
         public bool IsDc { get; internal set; }
         public bool Trapezoidal { get; internal set; }
         public double Gmin { get; internal set; }
