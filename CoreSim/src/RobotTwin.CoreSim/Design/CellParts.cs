@@ -265,12 +265,13 @@ namespace RobotTwin.CoreSim.Design
                 "Makaralı kollu mekanik anahtar (makara +X yönünde): bir cisim makarayı ön stroktan fazla bastırınca C–NO kapanır, C–NC açılır; yarım milimetre geri " +
                 "gelince bırakır. Kontaklar devrede gerçek anahtardır: PLC girişine, röleye ya da doğrudan motor devresine bağlanır.",
                 new ParameterDefinition("pretravel", "Ön strok", "2", "mm"),
-                new ParameterDefinition("reach", "Makara erişimi", "25", "mm"));
+                new ParameterDefinition("reach", "Makara erişimi", "25", "mm"),
+                new ParameterDefinition("bounce", "Kontak sıçraması", "1", "ms"));
             limit.Build = c =>
             {
                 int common = c.Pin("C");
-                c.Add(new Switch(c.Sub("NO"), common, c.Pin("NO")));
-                c.Add(new Switch(c.Sub("NC"), common, c.Pin("NC"), closed: true));
+                c.Add(new Switch(c.Sub("NO"), common, c.Pin("NO")) { BounceTime = c.Num("bounce", 1) / 1000 });
+                c.Add(new Switch(c.Sub("NC"), common, c.Pin("NC"), closed: true) { BounceTime = c.Num("bounce", 1) / 1000 });
             };
             limit.Pins.Add(new PinDefinition("C", "1", -6, 0));
             limit.Pins.Add(new PinDefinition("NO", "2", 6, -2));
@@ -282,12 +283,13 @@ namespace RobotTwin.CoreSim.Design
             var estop = Part(lib, EstopId, "Acil Durdurma Butonu", "S",
                 "Kırmızı mantar başlıklı, kilitlenen acil durdurma butonu (IEC 60947-5-5), iki NC kontaklı (11–12, 21–22): basılınca iki kontak da " +
                 "zorla açılır ve öyle kalır, çevirince bırakılır. Emniyet rölesinin iki kanalına bağlanır. Dünyada tıklayınca basılır, yeniden tıklayınca bırakılır.",
-                new ParameterDefinition("pressed", "Basılı", "false", "", new[] { "false", "true" }));
+                new ParameterDefinition("pressed", "Basılı", "false", "", new[] { "false", "true" }),
+                new ParameterDefinition("bounce", "Kontak sıçraması", "1", "ms"));
             estop.Build = c =>
             {
                 bool pressed = c.Flag("pressed");
-                c.Add(new Switch(c.Sub("NC1"), c.Pin("11"), c.Pin("12"), closed: !pressed));
-                c.Add(new Switch(c.Sub("NC2"), c.Pin("21"), c.Pin("22"), closed: !pressed));
+                c.Add(new Switch(c.Sub("NC1"), c.Pin("11"), c.Pin("12"), closed: !pressed) { BounceTime = c.Num("bounce", 1) / 1000 });
+                c.Add(new Switch(c.Sub("NC2"), c.Pin("21"), c.Pin("22"), closed: !pressed) { BounceTime = c.Num("bounce", 1) / 1000 });
             };
             estop.Symbol = SymbolKind.Switch;
             estop.Pins.Add(new PinDefinition("11", "1", -6, -2));
@@ -303,12 +305,13 @@ namespace RobotTwin.CoreSim.Design
                 "yardımcı NC kontaktır. İki kanal 0,5 s'den uzun ayrı kalırsa (kaynamış ya da kopmuş kontak) kilitlenir, ikisi de açılınca sıfırlanır.",
                 new ParameterDefinition("supply", "Anma beslemesi", "24", "V"),
                 new ParameterDefinition("simultaneity", "Kanalların eşzamanlılık süresi", "0.5", "s"),
-                new ParameterDefinition("release", "Bırakma süresi", "20", "ms"));
+                new ParameterDefinition("release", "Bırakma süresi", "20", "ms"),
+                new ParameterDefinition("bounce", "Kontak sıçraması", "1", "ms"));
             relay.Build = c =>
             {
-                var k13 = c.Add(new Switch(c.Sub("13"), c.Pin("13"), c.Pin("14")));
-                var k23 = c.Add(new Switch(c.Sub("23"), c.Pin("23"), c.Pin("24")));
-                var k31 = c.Add(new Switch(c.Sub("31"), c.Pin("31"), c.Pin("32"), closed: true));
+                var k13 = c.Add(new Switch(c.Sub("13"), c.Pin("13"), c.Pin("14")) { BounceTime = c.Num("bounce", 1) / 1000 });
+                var k23 = c.Add(new Switch(c.Sub("23"), c.Pin("23"), c.Pin("24")) { BounceTime = c.Num("bounce", 1) / 1000 });
+                var k31 = c.Add(new Switch(c.Sub("31"), c.Pin("31"), c.Pin("32"), closed: true) { BounceTime = c.Num("bounce", 1) / 1000 });
                 c.Add(new SafetyRelay(c.RefDes, c.Pin("A1"), c.Pin("A2"), c.Pin("S11"), c.Pin("S12"), c.Pin("S21"), c.Pin("S22"), c.Pin("S33"), c.Pin("S34"), k13, k23, k31)
                 {
                     RatedVoltage = Math.Max(5, c.Num("supply", 24)),
@@ -326,11 +329,12 @@ namespace RobotTwin.CoreSim.Design
                 "Kapıya takılan dil anahtarın başına girince iki NC kanal (CH1: 11–12, CH2: 21–22) kapanır; kapı açılıp dil çıkınca zorla açılır (pozitif açma, " +
                 "IEC 60947-5-1). Başı +X yönüne bakar: o yönde erişim içindeki bir cisim (kapının dili) girmiş sayılır. Emniyet rölesinin iki kanalına bağlanır.",
                 new ParameterDefinition("reach", "Dilin girdiği derinlik", "12", "mm"),
-                new ParameterDefinition("pretravel", "Kapanması için dilin girmesi", "8", "mm"));
+                new ParameterDefinition("pretravel", "Kapanması için dilin girmesi", "8", "mm"),
+                new ParameterDefinition("bounce", "Kontak sıçraması", "1", "ms"));
             door.Build = c =>
             {
-                c.Add(new Switch(c.Sub("CH1"), c.Pin("11"), c.Pin("12")));
-                c.Add(new Switch(c.Sub("CH2"), c.Pin("21"), c.Pin("22")));
+                c.Add(new Switch(c.Sub("CH1"), c.Pin("11"), c.Pin("12")) { BounceTime = c.Num("bounce", 1) / 1000 });
+                c.Add(new Switch(c.Sub("CH2"), c.Pin("21"), c.Pin("22")) { BounceTime = c.Num("bounce", 1) / 1000 });
             };
             door.Pins.Add(new PinDefinition("11", "1", -6, -2));
             door.Pins.Add(new PinDefinition("12", "2", 6, -2));

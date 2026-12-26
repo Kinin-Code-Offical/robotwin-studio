@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
@@ -477,6 +478,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private bool _told;               // [kenar-adim] the spark that burns now was told: its going out is too
         private bool _ran;                // [acik-kontak] a step of the run has been taken: contacts open before the first have always been open
 
+        // [kontak-sicramasi] how long the contacts are together and apart in turns after they are worked (s), which of these runs
+        // and what is left of it; empty: they are at rest
+        private double[] _turns = Array.Empty<double>();
+        private int _turn;
+        private double _left;
+        private ulong _worked;            // how many times they have been worked in this run
         public Switch(string id, int a, int b, bool closed = false) : base(id)
         {
             A = a;
@@ -516,6 +523,37 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public double GapCapacitance { get; set; } = 10e-12;
 
+        /// <summary>
+        /// [kontak-sicramasi] How long its contacts bounce as they come together (s, the mean of many times; 0: they meet once
+        /// and stay). The moving one strikes the other, springs back and strikes again, each flight as much shorter as the blow
+        /// gave back; no two times are alike, and a run gives the same ones again (docs/gelistirici/tasarim/kontak-sicramasi.md).
+        /// </summary>
+        public double BounceTime { get; set; }
+
+        /// <summary>Whether its contacts touch now: while they bounce, not what they are worked to (<see cref="Closed"/>).</summary>
+        public bool Touching => (_turn < _turns.Length && _turn % 2 == 1) != _closed;
+
+        /// <summary>The flights and the touches between them, from the first touch on (closing) or from the first parting (opening), of its <paramref name="worked"/>th time.</summary>
+        internal static double[] Bounces(string id, ulong worked, double mean, bool closing)
+        {
+            if (!(mean > 0)) return Array.Empty<double>();
+            ulong of = Sandbox.Radio.RadioRandom.Hash(id), draw = 0;
+            double Draw() => Sandbox.Radio.RadioRandom.Uniform(of, worked, draw++);
+            if (!closing && Draw() < 0.5) return Array.Empty<double>();   // wiped off clean
+            double struck = Draw(), all = mean * (closing ? 1 : 0.5) * (0.4 + 1.8 * struck * struck);   // how hard it is worked: 1 on average
+            var turns = new List<double>();
+            for (double flight = 1; flight > 0.04; flight *= 0.5 + 0.35 * Draw())
+            {
+                turns.Add(flight * (0.2 + 0.8 * Draw()));
+                turns.Add(flight);
+            }
+
+            if (!closing) turns.Reverse();   // letting go is meeting run backwards: the touches grow rarer and shorter
+            double sum = 0;
+            foreach (double t in turns) sum += t;
+            return turns.Select(t => t * all / sum).ToArray();
+        }
+
         // [ark-gerilimi] what the step under way is solved with: a relay works its contacts at the end of its own step, before
         // they have accepted theirs, and that step was still the old way
         private bool _solvedClosed, _workedSince;
@@ -523,8 +561,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
-            _gc = !_closed && _parting && !step.IsDc && ContactMaterial != null ? GapCapacitance / step.Dt : 0;
-            _solvedClosed = _closed;
+            _gc = !Touching && _parting && !step.IsDc && ContactMaterial != null ? GapCapacitance / step.Dt : 0;
+            _solvedClosed = Touching;
             _workedSince = false;
         }
 
@@ -534,31 +572,36 @@ namespace RobotTwin.CoreSim.Analog.Devices
             set
             {
                 if (_closed == value) return;
+                bool touched = Touching;
                 _closed = value;
                 _workedSince = true;
                 PendingDiscontinuity = true;
-                if (value)
-                {
-                    _arc?.Quench();
-                    _travelled = 0;
-                }
-                else
-                {
-                    _travelled = _ran ? 0 : double.PositiveInfinity;   // [acik-kontak] set open before the run began: as if built so
-                    _parting = Math.Abs(_lastCurrent) >= 1e-3;
-                    // parting with enough current: the last bridge of molten metal becomes an arc
-                    if (ContactMaterial != null && !IsFailed)
-                    {
-                        _arc ??= new ArcColumn(ContactMaterial);
-                        _arc.Gap = 0;
-                        if (Math.Abs(_lastCurrent) >= ContactMaterial.ArcMinCurrent)
-                        {
-                            _arc.Strike(_lastCurrent);
-                            _told = true;
-                        }
-                    }
-                }
+                _turns = _ran ? Bounces(Id, _worked++, BounceTime, value) : Array.Empty<double>();
+                _turn = 0;
+                _left = _turns.Length > 0 ? _turns[0] : 0;
+                if (touched == Touching) return;   // (worked again while they bounced)
+                if (value) Meet();
+                else Part();
             }
+        }
+
+        private void Meet()
+        {
+            _arc?.Quench();
+            _travelled = 0;
+        }
+
+        private void Part()
+        {
+            _travelled = _ran ? 0 : double.PositiveInfinity;   // [acik-kontak] set open before the run began: as if built so
+            _parting = Math.Abs(_lastCurrent) >= 1e-3;
+            // parting with enough current: the last bridge of molten metal becomes an arc
+            if (ContactMaterial == null || IsFailed) return;
+            _arc ??= new ArcColumn(ContactMaterial);
+            _arc.Gap = 0;
+            if (Math.Abs(_lastCurrent) < ContactMaterial.ArcMinCurrent) return;
+            _arc.Strike(_lastCurrent);
+            _told = true;
         }
 
         public double Voltage { get; private set; }
@@ -611,13 +654,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.AddCurrent(A, B, -_gc * _vPrev);
             }
 
-            if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
+            bool touching = ctx.IsDc ? _closed : Touching;
+            if (!touching && _arc is { Burning: true } && !ctx.IsDc)
             {
                 _arc.Stamp(ctx, A, B, OnResistance + 0.02);
                 return;
             }
 
-            ctx.AddConductance(A, B, 1.0 / (_closed && !IsFailed ? Made : OffResistance));
+            ctx.AddConductance(A, B, 1.0 / (touching && !IsFailed ? Made : OffResistance));
         }
 
         public override void Accept(AcceptContext ctx)
@@ -633,7 +677,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
+            bool touching = ctx.IsDc ? _closed : Touching;
+            if (!touching && _arc is { Burning: true } && !ctx.IsDc)
             {
                 Current = _arc.CurrentAt(Voltage, OnResistance + 0.02);
                 WarmContacts(Math.Abs(Voltage * Current), ctx);
@@ -654,9 +699,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     Fail(FailureMode.Open, EventCodes.ContactsWorn, "kontaklar arklarla aşınıp bitti", "the contacts were worn away by their arcs", ctx);
                 }
             }
-            else Current = Voltage / (_closed && !IsFailed ? Made : OffResistance);
+            else Current = Voltage / (touching && !IsFailed ? Made : OffResistance);
 
-            if (!_closed && !ctx.IsDc)
+            if (!touching && !ctx.IsDc)
             {
                 _travelled = Math.Min(Travel, _travelled + OpeningSpeed * ctx.Dt);
                 // an inductive spike past the gap's breakdown: a spark crosses and burns while the circuit keeps it
@@ -682,13 +727,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             _lastCurrent = Current;
             _vPrev = Voltage;
+            if (_turn >= _turns.Length || ctx.IsDc) return;
+            _left -= ctx.Dt;
+            if (_left > 1e-10) return;
+            if (++_turn < _turns.Length) _left += _turns[_turn];
+            if (Touching) Meet();
+            else Part();
+            ctx.RequestDiscontinuity();
         }
 
         /// <summary>While its contacts part carrying a current it is stepped finely (a spike builds in microseconds); an arc burning, every 0.1 ms.</summary>
-        public override double NextBreakpoint(double time) =>
-            _closed || ContactMaterial == null ? double.PositiveInfinity
-            : _arc is { Burning: true } ? time + 1e-4   // a burning arc changes as its gap does: slowly
-            : _parting && _travelled < Travel ? time + 2e-6 : double.PositiveInfinity;
+        public override double NextBreakpoint(double time)
+        {
+            double next = _turn < _turns.Length ? time + Math.Max(1e-10, _left) : double.PositiveInfinity;   // [kontak-sicramasi]
+            return Touching || ContactMaterial == null ? next
+                : _arc is { Burning: true } ? Math.Min(next, time + 1e-4)   // a burning arc changes as its gap does: slowly
+                : _parting && _travelled < Travel ? Math.Min(next, time + 2e-6) : next;
+        }
 
         protected internal override double HeatNow => Voltage * Current;   // [devre-isi] its contacts' resistance, or its arc
 
@@ -696,7 +751,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             sink.Write(Id, "V", Voltage);
             sink.Write(Id, "I", Current);
-            sink.Write(Id, "CLOSED", _closed ? 1.0 : 0.0);
+            sink.Write(Id, "CLOSED", Touching ? 1.0 : 0.0);
             sink.Write(Id, "ARC", Arcing ? 1.0 : 0.0);
         }
     }

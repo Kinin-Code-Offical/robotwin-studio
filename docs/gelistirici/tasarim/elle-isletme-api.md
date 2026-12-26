@@ -23,7 +23,7 @@
 
 ## Sınırlar
 
-- Kontak sıçraması benzetilmez.
+- Kontakların sıçraması ayrı bir iştir: [Kontak sıçraması](kontak-sicramasi.md).
 - I²C ve tek telli modüller ortamı koşunun ortam sıcaklığından okur; çizgi modülünün gözleri çıplak devrede ayarlanmaz.
 
 ## Doğrulama

@@ -33,7 +33,7 @@ Her düzeyi uygulamanın içinde adım adım da yürüyebilirsiniz: **Yardım �
 5. *ESP32: PWM Işık Ayarı* örneğinde potansiyometreyi çevirin: LED'in parlaklığı PWM görev oranıyla değişir; osiloskopta PWM'i görün.
    - Beklenen: 5 kHz PWM; görev oranı potansiyometrenin konumuyla doğrusal.
 
-**Kendi göreviniz:** butona basıldıkça bir sayacı artırıp LCD'ye yazan bir çizim yazın; butonun sıçramasını (debounce) yazılımla giderin ve osiloskopta sıçramayı görün.
+**Kendi göreviniz:** butona basıldıkça bir sayacı artırıp LCD'ye yazan bir çizim yazın; butonun sıçramasını (debounce) yazılımla giderin ve osiloskopta sıçramayı görün. Bir basış yaklaşık 1,5 ms boyunca sıçrar; butonun **Kontak sıçraması** değerini 0 yapıp farkı görün.
 
 ## Düzey 3: Mekanik ve PCB
 

@@ -33,7 +33,7 @@ Each level can be walked step by step inside the app too: **Help → Learning pa
 5. In the *ESP32: PWM Dimming* example turn the potentiometer: the LED's brightness follows the PWM duty cycle; see the PWM on the oscilloscope.
    - Expected: 5 kHz PWM; the duty cycle linear in the potentiometer's position.
 
-**Your task:** write a sketch that counts button presses and shows the count on the LCD; remove the button's bounce in software and see the bounce on the oscilloscope.
+**Your task:** write a sketch that counts button presses and shows the count on the LCD; remove the button's bounce in software and see the bounce on the oscilloscope. A press bounces for about 1.5 ms; set the button's **Contact bounce** to 0 and see the difference.
 
 ## Level 3: Mechanics and PCB
 

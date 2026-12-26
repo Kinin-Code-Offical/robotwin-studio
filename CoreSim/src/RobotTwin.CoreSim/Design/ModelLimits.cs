@@ -9,6 +9,9 @@ namespace RobotTwin.CoreSim.Design
     /// </summary>
     public static class ModelLimits
     {
+        private const string SlidingContact = "Kontağın kayarak ve kirle değmesi (birkaç ohm'luk ara değerler) yok: değen kontak hemen kendi direncindedir.";
+        private const string NoWelding = "Kontak kaynaması yok: büyük bir kapanış akımı kontağı yapıştırmaz.";
+
         private static readonly string[] Junction = { "Ters toparlanma süresi ve yüksek frekansta paket endüktansı yok." };
 
         private static readonly Dictionary<string, string[]> ByPart = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -56,10 +59,10 @@ namespace RobotTwin.CoreSim.Design
                 "Kıyıcı (chopper) PWM'i ortalamalı: faz akımının dalgalanması ve azalma kiplerinin ayrıntısı yok.",
                 "Yalnızca bağımsız kip: UART ayarları, StallGuard, CoolStep ve StealthChop'un sessizliği yok."
             },
-            ["button"] = new[] { "Kontak sıçraması (bounce) yok: basış temiz bir geçiştir." },
-            ["switch"] = new[] { "Kontak sıçraması (bounce) yok: geçiş temizdir." },
-            ["relay"] = new[] { "Kontak sıçraması (bounce) ve kontak aşınması yok." },
-            ["limit-switch"] = new[] { "Kontak sıçraması (bounce) yok: geçiş temizdir." },
+            ["button"] = new[] { SlidingContact },
+            ["switch"] = new[] { SlidingContact, NoWelding },
+            ["relay"] = new[] { SlidingContact, NoWelding, "NC ile NO kontağı aynı anda değişir: aradaki geçiş süresi yok." },
+            ["limit-switch"] = new[] { SlidingContact },
             ["lamp"] = new[] { "Flaman düz bir tel sayılır: sarmalın kendini örtmesi ve dolgu gazının iletimi yok; ömrü (tungstenin buharlaşması) yok." },
             ["hc-sr04"] = new[] { "Yumuşak ve gözenekli yüzeylerin sesi yutması ile birden çok kez seken yankılar yok." },
             ["arduino-uno"] = new[] { "ATmega328P komut düzeyinde çalışır; bazı çevre birimlerinin analog ayrıntıları (ADC örnekleme kapasitesi, saat sapması) sadeleştirilmiş." },

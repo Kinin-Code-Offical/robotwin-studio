@@ -1185,6 +1185,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[ark-gerilimi] How far apart its open contacts stand (m): what the arc of the load such a relay is sold for, 10 A at 30 V DC, needs to go out.</summary>
         public double ContactGap { get; set; } = 0.7e-3;
 
+        /// <summary>[kontak-sicramasi] How long the contact the coil closes bounces (s, on average); the one its spring closes 2.6 times as long (measured: 0.4–1.1 ms against 2.3–2.9).</summary>
+        public double BounceTime { get; set; }
+
         public bool Energized => _energized;
         public double CoilCurrent => _coil?.Current ?? 0.0;
 
@@ -1195,8 +1198,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             int mid = circuit.InternalNode(Id, "coil");
             _coilR = circuit.Add(new Resistor(Id + "#rcoil", CoilA, mid, CoilResistance));
             _coil = circuit.Add(new Inductor(Id + "#lcoil", mid, CoilB, CoilInductance) { SeriesResistance = 0.0 });
-            _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance, Travel = ContactGap });
-            _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance, Travel = ContactGap });
+            _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = BounceTime });
+            _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = 2.6 * BounceTime });
         }
 
         public override void Reset()

@@ -285,6 +285,26 @@ Tek ark modeli erimiş telin kopan uçlarına, sigortanın teline ve açılan ko
 - **Baştan açık:** koşu başlamadan açık olan kontaklar tam yolları kadar ayrıktır (0,4 mm, birkaç kilovolt); yalnız koşu içinde ayrılan kontaklar sıfırdan açılır.
 - **Süren ark:** devrenin yanık tuttuğu ark (0,4 mm'de 48 V DC) kontakları bütün ısıtır; ısı yaylarından ve uçlarından (0,02 W/K) kaçtığından hızlı gelirse eriyip giderler ve bir daha değmezler (`contacts_worn`). Kısa bir ark yalnız yüzeyi eritir, eriyenin on binde 2,7'si savrulur, gerisi yerinde donar: 230 V AC 10 A yüz bin kez açılabilir. Serbest geçiş diyotu sıçramayı, dolayısıyla kıvılcımı önler.
 
+### Kontak sıçraması
+
+Düğmenin, anahtarın ve rölenin hareketli kontağı sabit kontağa çarpar, geri seker ve yeniden çarpar. Her sekiş bir öncekinin, çarpışmanın geri verdiği kadarıdır (0,5–0,85). Sekiş ilkinin %4'ünden kısalınca kontak oturur.
+
+| Parça | Ortalama sıçrama |
+| --- | --- |
+| Düğme, anahtar | 1,5 ms |
+| Mikro anahtar | 0,6 ms |
+| Dilcikli (reed) anahtar | 0,1 ms |
+| Makaralı ve dilli anahtar, acil durdurma, emniyet rölesi | 1 ms |
+| Röle, NO (bobinin kapattığı) | 1 ms |
+| Röle, NC (yayın kapattığı) | 2,6 ms |
+
+- **Her işletme ayrıdır:** süre ortalamanın 0,4–2,2 katıdır; bir basışta kontak 6–13 kez, birkaç mikrosaniyeden bir milisaniyeye kadar ayrılır. Aynı koşu yeniden koşulunca aynı sıçrar.
+- **Açılırken** kontak yarı yarıya temiz ayrılır, öbür yarısında yarım süreyle sıçrar.
+- **Yük altında** her ayrılış kendi arkını çeker ve kontağı aşındırır.
+- Parçanın **Kontak sıçraması** değeri ortalama süredir; 0 temiz değişen bir kontaktır.
+
+Süreler ölçümlerdendir: J. Ganssle'ın 18 anahtarda 300'er basışlık ölçümü (ortalama 1,56 ms, en çok 6,2 ms; bir röle kapanırken 0,41–1,08 ms, bırakırken 2,3–2,9 ms). Dilcikli anahtarınki veri sayfasındandır (en çok 0,3 ms). Testi: `ContactBounceTests`.
+
 ## Çarpışma şekilleri
 
 ```mermaid

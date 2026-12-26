@@ -285,6 +285,26 @@ One arc model serves a melted wire's parted ends, a fuse's element and opening c
 - **Open from the start:** contacts that were open before the run began stand their whole travel apart (0.4 mm, some kilovolts); only contacts that part in the run open from nothing.
 - **Lasting arc:** an arc the circuit keeps burning (48 V DC across 0.4 mm) heats the contacts through; if the heat comes faster than their spring and terminal lead it away (0.02 W/K), they melt away and no longer make contact (`contacts_worn`). A short arc melts only their faces, of which 2.7 parts in ten thousand are thrown off and the rest sets again: 230 V AC and 10 A can be opened a hundred thousand times. A flyback diode keeps the spike, and the spark, away.
 
+### Contact bounce
+
+The moving contact of a button, a switch or a relay strikes the fixed one, springs back and strikes again. Each flight is the last one's by what the blow gives back (0.5–0.85). Once a flight is shorter than 4 % of the first, the contact rests.
+
+| Part | Mean bounce |
+| --- | --- |
+| Button, switch | 1.5 ms |
+| Microswitch | 0.6 ms |
+| Reed switch | 0.1 ms |
+| Roller and tongue switches, emergency stop, safety relay | 1 ms |
+| Relay, NO (closed by the coil) | 1 ms |
+| Relay, NC (closed by the spring) | 2.6 ms |
+
+- **No two times are alike:** the time is 0.4–2.2 times the mean; in a press the contact parts 6–13 times, for a few microseconds up to a millisecond. The same run gives the same bounces again.
+- **Opening,** the contact lets go cleanly half of the time and otherwise bounces for half as long.
+- **Under load** every parting draws its own arc and wears the contact.
+- The part's **Contact bounce** value is the mean time; 0 is a contact that changes cleanly.
+
+The times are measured ones: J. Ganssle's 18 switches pressed 300 times each (1.56 ms on average, 6.2 ms at most; a relay 0.41–1.08 ms closing and 2.3–2.9 ms letting go). The reed switch's is its datasheet's (0.3 ms at most). Test: `ContactBounceTests`.
+
 ## Collision shapes
 
 ```mermaid
