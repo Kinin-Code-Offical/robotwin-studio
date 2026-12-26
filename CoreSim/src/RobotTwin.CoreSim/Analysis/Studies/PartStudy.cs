@@ -507,6 +507,9 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
         public bool Layered { get; set; }
 
+        /// <summary>[gevrek-olcut] It breaks without flowing: <see cref="Split"/> is the share of what it bears, pulled and pressed (<see cref="Mechanics.BrittleStrength"/>).</summary>
+        public bool Brittle { get; set; }
+
         public double[] Used { get; set; } = Array.Empty<double>();
 
         /// <summary>
@@ -809,6 +812,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             Contradictions(part, study, c);   // [fem-yukler]
             if (study.Weak != null && study.Kind is PartStudy.RandomVibration or PartStudy.Crack) c.Warnings.Add(study.Weak.Layers ? "Bu analiz katmanların arasını zayıf saymaz." : "Bu analiz lifin yanını zayıf saymaz.");   // [katman-calisma]
             if (study.Weak is { Layers: false } && study.Kind == PartStudy.Plastic) c.Warnings.Add("Akma hesabı lifin yanını boyu kadar sert sayar.");   // [lif-esnekligi]
+            if (study.Kind == PartStudy.Plastic && StructuralMaterial.For(study.Material).Crushes > 0) c.Warnings.Add("Bu malzeme akmadan kırılır; akma hesabı onu akar sayar.");   // [gevrek-olcut]
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
                 c.Warnings.Add("Malzeme tanınmadı: PLA kullanılır.");
             return c;
@@ -823,7 +827,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             if (study.Kind == PartStudy.Creep) mat = mat.AtTemperature(study.CreepLaw!.Celsius);   // [sunme] stiffness and strength where it creeps
             if (study.Kind == PartStudy.RandomVibration) return Shaken(part, study, mat, check, cancel, progress);
             if (study.Kind == PartStudy.Crack) return Cracked(part, study, mat, check, cancel, progress);
-            var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield, Layered = study.Weak?.Layers == true };
+            var result = new PartStudyResult { Material = mat.Name, Yield = mat.Yield, Layered = study.Weak?.Layers == true, Brittle = mat.Crushes > 0 };
             var solid = SolidOf(part);
             double h = study.ElementSize > 0 ? study.ElementSize * 0.001 : AutoSize(solid);
             progress?.Invoke("ağ");
@@ -1168,13 +1172,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
         {
             result.MinSafetyFactor = result.MaxVonMises > 0 ? result.Yield / result.MaxVonMises : double.PositiveInfinity;
             result.Split = 0;
-            if (weak == null) return;
+            var breaks = BrittleStrength.Of(mat);   // [gevrek-olcut]
+            if (breaks != null) result.MinSafetyFactor = double.PositiveInfinity;
+            if (weak == null && breaks == null) return;
             result.Used = new double[result.VonMises.Length];
             for (int i = 0; i < result.Used.Length; i++)
             {
-                double split = weak.At(stress, 6 * i, mat.Ultimate, out _);
+                double split = Math.Max(weak?.At(stress, 6 * i, mat.Ultimate, out _) ?? 0, breaks?.At(stress, 6 * i) ?? 0);
                 result.Split = Math.Max(result.Split, split);
-                result.Used[i] = Math.Max(split, result.VonMises[i] / result.Yield);
+                result.Used[i] = breaks != null ? split : Math.Max(split, result.VonMises[i] / result.Yield);
             }
 
             if (result.Split > 0) result.MinSafetyFactor = Math.Min(result.MinSafetyFactor, 1 / result.Split);

@@ -211,7 +211,8 @@ namespace RobotWin.Studio.Pages
             string key = names.FirstOrDefault(n => StructuralMaterial.For(n).Name == StructuralMaterial.For(s.Material).Name) ?? "PLA";
             _study.Children.Add(Combo(names, key, n => StudyEdit("malzeme", st => st.Material = n), n => StructuralMaterial.For(n).Name));
             var mat = StructuralMaterial.For(s.Material).Filled(s.Solidity);
-            _study.Children.Add(Pcb.PcbForms.Caption(string.Format(CultureInfo.CurrentCulture, "E {0:0.##} GPa · ν {1:0.##} · {2} {3:0} MPa", mat.E / 1e9, mat.Nu, Lang.T("akma"), mat.Yield / 1e6), 2));
+            _study.Children.Add(Pcb.PcbForms.Caption(string.Format(CultureInfo.CurrentCulture, "E {0:0.##} GPa · ν {1:0.##} · {2} {3:0.#} MPa", mat.E / 1e9, mat.Nu, Lang.T(mat.Crushes > 0 ? "çekme" : "akma"), (mat.Crushes > 0 ? mat.Ultimate : mat.Yield) / 1e6)
+                + (mat.Crushes > 0 ? string.Format(CultureInfo.CurrentCulture, " · {0} {1:0} MPa", Lang.T("basma"), mat.Crushes / 1e6) : string.Empty), 2));
 
             // fixtures
             _study.Children.Add(Overline(Lang.T("Sabitlemeler")));
@@ -708,6 +709,7 @@ namespace RobotWin.Studio.Pages
             LimitResults(r);   // [fem-yukler] Pages/ModelPage.Loads.cs
             // [kirilma-mekanigi] at a crack's tip the stress is singular and past the yield by its nature: the crack's K is its verdict
             if (r.MinSafetyFactor < 1 && r.Kind != PartStudy.Crack) _study.Children.Add(Colored(Lang.T(!r.SplitsFirst ? "Emniyet katsayısı 1'in altında: parça bu yükte akar (kalıcı şekil değiştirir)."
+                : r.Brittle ? "Emniyet katsayısı 1'in altında: parça bu yükte kırılır."
                 : r.Layered ? "Emniyet katsayısı 1'in altında: parça bu yükte katmanlarından ayrılır." : "Emniyet katsayısı 1'in altında: parça bu yükte lifi boyunca yarılır."), "B.Danger"));
             if (kept)
                 _study.Children.Add(RobotWin.Studio.Theme.InfoTable.Build(("En büyük kalıcı şekil", Disp(r.MaxPermanentDisplacement)), ("En yüksek artık gerilme", Stress(r.MaxResidualVonMises)),
@@ -859,19 +861,20 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>--snapshot "study": a bar held at one end and pushed down at the other, solved, its stress on view.</summary>
-        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false, bool move = false, bool layers = false)
+        internal void StudyForSnapshot(string plot, bool sideBySide = false, string kind = PartStudy.Static, bool large = false, bool loads = false, bool cases = false, bool table = false, bool world = false, bool bolt = false, bool move = false, bool layers = false, bool glass = false)
         {
             _sideBySide = sideBySide;
             var bar = bolt ? PrimitiveBuilder.Tube(20, 5.5, 12, 64) : PrimitiveBuilder.Box(100, 10, 10);
             // [katman-calisma] "study:layers": printed standing up, a third filled
-            var o = new ModelObject { Name = Lang.T("Çubuk"), Material = layers ? "PLA" : "ÇELİK", Infill = layers ? 0.3 : 1, Grain = layers ? "x" : null };
+            var o = new ModelObject { Name = Lang.T("Çubuk"), Material = layers ? "PLA" : glass ? "CAM" : "ÇELİK",   // [gevrek-olcut] "study:glass"
+                Infill = layers ? 0.3 : 1, Grain = layers ? "x" : null };
             o.SetMesh(bar);
             _ed.Doc.Add(o);
             _ed.Select(o.Id);
             int root = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X < -0.9), tip = Enumerable.Range(0, bar.Faces.Count).First(f => bar.FaceNormal(f).X > 0.9);
             var study = new PartStudy { ObjectId = o.Id, Material = o.Material, ElementSize = kind == PartStudy.Static ? 2.5 : 4, MeshCheck = kind == PartStudy.Static, Kind = kind };
             study.Fixtures.Add(new StudyFixture { Faces = { root } });
-            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = layers ? 30 : plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
+            study.Loads.Add(new StudyLoad { Faces = { tip }, Magnitude = layers || glass ? 30 : plot == "life" ? 360 : kind == PartStudy.Plastic ? 500 : large ? 600 : 100 });
             if (kind == PartStudy.Crack)
             {
                 // [kirilma-mekanigi] a 2 mm crack on the top 10 mm from the root, K_IC 50 MPa√m, 300 N swung from nothing (it grows)

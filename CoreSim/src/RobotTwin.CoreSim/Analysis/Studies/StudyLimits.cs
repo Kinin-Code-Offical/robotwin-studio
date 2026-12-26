@@ -56,6 +56,15 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             return best;
         }
 
+        /// <summary>[gevrek-olcut] The same at which a material that does not flow breaks.</summary>
+        private static double BreakFactor(double[]? held, double[] grown, double[] pulled, double[] pressed)
+        {
+            double best = double.PositiveInfinity;
+            for (int n = 0; n < pulled.Length; n++)
+                if (!double.IsInfinity(pulled[n])) best = new BrittleStrength(pulled[n], pressed[n]).Factor(held, grown, 6 * n, best);
+            return best;
+        }
+
         /// <summary>Von Mises' bilinear form: of a stress with itself, its von Mises stress squared.</summary>
         private static double Product(double[] s, int i, double[] t, int j)
         {
@@ -75,7 +84,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             double[]? own = study.Temperatures.Count > 0 ? model.Solve(new FemLoadCase { InertiaRelief = study.Free }, cancel).Stress : null;   // its own strain's, no load on
             double[] Less(double[] s, double[]? t) => t == null ? s : s.Select((v, i) => v - t[i]).ToArray();
             result.LimitFactor = GivesAt(own, Less(solution.Stress, own));
-            double GivesAt(double[]? held, double[] grown) => Math.Min(YieldFactor(held, grown, solution.YieldAt), SplitFactor(held, grown, solution.PartsAt, study.Weak));
+            double GivesAt(double[]? held, double[] grown) => Math.Min(Math.Min(YieldFactor(held, grown, solution.YieldAt), SplitFactor(held, grown, solution.PartsAt, study.Weak)),
+                BreakFactor(held, grown, solution.BreaksAt, solution.CrushesAt));
             foreach (var (k, factor) in parts)
             {
                 cancel.ThrowIfCancellationRequested();

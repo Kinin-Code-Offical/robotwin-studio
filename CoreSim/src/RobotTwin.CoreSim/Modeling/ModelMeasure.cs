@@ -67,6 +67,10 @@ namespace RobotTwin.CoreSim.Modeling
             "PİRİNÇ" => "#C9A548",
             "PP" => "#EDEDE6",
             "ÇİNKO" => "#A8ADB4",
+            "BETON" => "#9A9890",
+            "SERAMİK" => "#C9C4B8",
+            "KÖPÜK" => "#F1F1EC",
+            "PTFE" => "#F4F4F0",
             _ => "#B9BFC9"
         };
 
@@ -87,6 +91,9 @@ namespace RobotTwin.CoreSim.Modeling
         };
 
         public static ModelMaterial Get(string? name) => Find(name) ?? All[0];
+
+        /// <summary>By any of its spellings, a project's own by its base's; null for one that is only a surface (ice, grass).</summary>
+        public static ModelMaterial? Known(string? name) => Find(Analysis.Fem.StructuralMaterial.KeyOf(name));
 
         /// <summary>The material of that name; null when the list has none.</summary>
         public static ModelMaterial? Find(string? name) => All.FirstOrDefault(m => string.Equals(Plain(m.Name), Plain(name), StringComparison.OrdinalIgnoreCase));

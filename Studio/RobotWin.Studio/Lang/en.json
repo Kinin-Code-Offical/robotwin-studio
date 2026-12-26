@@ -3,6 +3,19 @@
  "culture": "en-US",
  "note": "RobotWin Studio English language pack. Keys are the interface's source texts (Turkish), values their English. Patterns: {…} in a key is any text (a number, a name), {0} {1} … in the value take them in order. To make another language, copy this file to xx.json, set \"language\" and \"culture\", and translate the values; what it does not translate falls back to English.",
  "strings": {
+  "Bu malzeme akmadan kırılır; akma hesabı onu akar sayar.": "This material breaks without flowing; the yielding study takes it to flow.",
+  "Emniyet katsayısı 1'in altında: parça bu yükte kırılır.": "The safety factor is under 1: the part breaks under this load.",
+  "  — KIRILIR": "  — BREAKS",
+  "Basma dayanımı": "Compressive strength",
+  "Basma dayanımı (MPa)": "Compressive strength (MPa)",
+  "KÖPÜK": "FOAM",
+  "BETON": "CONCRETE",
+  "SERAMİK": "CERAMIC",
+  "Beton (C25/30)": "Concrete (C25/30)",
+  "Köpük (EPS)": "Foam (EPS)",
+  "Naylon (PA6)": "Nylon (PA6)",
+  "PTFE (teflon)": "PTFE",
+  "Seramik (porselen karo)": "Ceramic (porcelain tile)",
   " · önce katmanları ayrılır": " · its layers part first",
   " · önce lifi boyunca yarılır": " · it splits along its grain first",
   "Akma hesabı lifin yanını boyu kadar sert sayar.": "The yielding study counts the part as stiff across its grain as along it.",
@@ -13271,6 +13284,8 @@
   "leke z": "spot z"
  },
  "patterns": {
+  "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KIRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — BREAKS",
+  "{…}: σ = {…} (dayanımının %{…}'i)": "{0}: σ = {1} ({2}% of what it bears)",
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KATMANINDAN AYRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — COMES APART BETWEEN ITS LAYERS",
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — LİFİ BOYUNCA YARILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — SPLITS ALONG ITS GRAIN",
   "{…}: σ = {…} (katman arasının %{…}'i)": "{0}: σ = {1} ({2}% of what its layers bear)",

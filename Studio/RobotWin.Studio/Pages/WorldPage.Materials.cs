@@ -56,15 +56,20 @@ namespace RobotWin.Studio.Pages
         /// dragged to 360 MPa, saved in the project and given to the box; an S-N curve read on the S-N tab. What the
         /// solvers then see by the box's material, and the editor in the picture.
         /// </summary>
-        private void MaterialEditorSnapshot()
+        private void MaterialEditorSnapshot(bool glass = false)
         {
             var w = new WorldDocument { Title = Lang.T("Malzemeler") };
             var box = w.AddBody("box", 0.1, 0.05, 0.02, new WorldPose { Z = 0.01 }, "ÇELİK");
             box.Name = "Plaka";
             _main.NewWorld(w);
             OnShown();
-            var ed = OpenMaterialEditor("ÇELİK");
+            var ed = OpenMaterialEditor(glass ? "CAM" : "ÇELİK");
             if (ed == null) return;
+            if (glass)
+            {
+                App.SnapshotTarget = ed.Content as FrameworkElement;   // [gevrek-olcut] as it opens, with what it bears pressed
+                return;
+            }
 
             var csv = new StringBuilder("Uzama (%);Gerilme (MPa)\n0;0\n");
             const double E = 205e9, Sy = 355e6, Su = 490e6;

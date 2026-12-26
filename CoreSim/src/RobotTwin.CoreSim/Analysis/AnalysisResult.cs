@@ -394,6 +394,9 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>[katman-dayanimi] The planes it may part along lie between layers (else along a grain); told by its frames' <see cref="StressFrame.Split"/>.</summary>
         public bool Layered { get; set; }
 
+        /// <summary>[gevrek-olcut] It breaks without flowing: its frames' <see cref="StressFrame.Split"/> is the share of what it bears, pulled and pressed.</summary>
+        public bool Brittle { get; set; }
+
         /// <summary>How much of a print is solid (1: all of it): its stiffness and strength are its material's by as much.</summary>
         public double Solidity { get; set; } = 1;
 
@@ -2057,7 +2060,7 @@ namespace RobotTwin.CoreSim.Analysis
             w.Write(x.Solidity);
             bool weak = x.Frames.Exists(f => f.Split > 0);
             w.Write(weak);
-            if (weak) w.Write(x.Layered);
+            if (weak) w.Write((byte)(x.Brittle ? 2 : x.Layered ? 1 : 0));
             foreach (var f in weak ? x.Frames : new List<StressFrame>())
             {
                 w.Write(f.Split);
@@ -2157,7 +2160,8 @@ namespace RobotTwin.CoreSim.Analysis
                     x.Solidity = r.ReadDouble();
                     if (r.ReadBoolean())
                     {
-                        x.Layered = r.ReadBoolean();
+                        int which = r.ReadByte();
+                        (x.Layered, x.Brittle) = (which == 1, which == 2);
                         foreach (var f in x.Frames) (f.Split, f.SplitNode, f.Used) = (r.ReadDouble(), r.ReadInt32(), Fa(r) ?? Array.Empty<float>());
                     }
 

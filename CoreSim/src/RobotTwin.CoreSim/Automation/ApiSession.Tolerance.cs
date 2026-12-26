@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (!(grip > 0)) throw ApiException.BadParam("grip_mm", "must be above zero");
                 var bolt = new Sandbox.BoltedJoint
                 {
-                    Grip = grip, PartModulus = m.E, PartYield = m.Yield, PartAlpha = m.Alpha,
+                    Grip = grip, PartModulus = m.E, PartYield = Math.Max(m.Yield, m.Crushes), PartAlpha = m.Alpha,
                     ThreadFriction = J.Num(p, "thread_friction", 0, 5) ?? 0.12, HeadFriction = J.Num(p, "head_friction", 0, 5) ?? 0.12, FaceFriction = J.Num(p, "face_friction", 0, 5) ?? 0.2
                 };
                 double limit = Math.Min(bolt.ScrewLimit, bolt.BearingLimit);

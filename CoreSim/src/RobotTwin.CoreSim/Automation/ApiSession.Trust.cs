@@ -200,8 +200,8 @@ namespace RobotTwin.CoreSim.Automation
             var past = r.Events.Where(e => e.Code == EventCodes.ModelLimit && (e.Data == null || kind.Ranges.Any(e.Data.ContainsKey))).ToList();
             if (past.Count > 0 && (kind.Ranges.Length > 0 || past.Any(e => e.Data == null))) Worse("out_of_range", past[0].English.Length > 0 ? past[0].English : past[0].Message);
             if (kind.Name is "motion" or "loads" or "stress" && _analysisWorld?.Environment.Fracture != true
-                && r.Stress.FirstOrDefault(s => s.Frames.Count > 0 && s.Yield > 0 && s.Frames.Max(f => f.MaxVonMises) > s.Yield) is { } over)
-                Worse("out_of_range", over.Name + " is past its yield strength, and the run goes on with it whole and unbent (environment.fracture lets parts break)");
+                && r.Stress.FirstOrDefault(s => s.Frames.Count > 0 && s.Yield > 0 && s.Frames.Max(f => s.Brittle ? f.Split * s.Yield : f.MaxVonMises) > s.Yield) is { } over)
+                Worse("out_of_range", over.Name + " is past " + (over.Brittle ? "what it bears" : "its yield strength") + ", and the run goes on with it whole and unbent (environment.fracture lets parts break)");
 
             // what the engine does not compute
             if (kind.Name == "liquids" && Mixed() is { } pair) Worse("unsupported", pair + " can meet: they push each other, but one does not dissolve in the other");

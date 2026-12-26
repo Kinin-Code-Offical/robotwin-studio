@@ -62,7 +62,10 @@ namespace RobotWin.Studio.Assembly3D
             "KARBON" => Color.FromRgb(0x22, 0x22, 0x26),
             "MDF" or "KONTRPLAK" => Color.FromRgb(0xC8, 0xA0, 0x6E),
             "FR4" => Color.FromRgb(0x1E, 0x56, 0x31),
-            _ => Color.FromRgb(0xE8, 0x7A, 0x2C)
+            "PLA" => Color.FromRgb(0xE8, 0x7A, 0x2C),
+            _ => RobotTwin.CoreSim.Modeling.ModelMaterials.Known(material) is { } known   // [malzeme-tam] its own, not PLA's orange
+                ? (Color)ColorConverter.ConvertFromString(known.Color)
+                : Color.FromRgb(0xE8, 0x7A, 0x2C)
         };
     }
 }

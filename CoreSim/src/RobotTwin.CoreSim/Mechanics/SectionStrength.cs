@@ -7,14 +7,18 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>[canli-kirilma] What a material gives before it parts, as a section's check needs it.</summary>
     public readonly struct PartingStrength
     {
-        public PartingStrength(double ultimate, double elongation, double stiffness, double toughness, WeakPlanes? weak = null)
+        public PartingStrength(double ultimate, double elongation, double stiffness, double toughness, WeakPlanes? weak = null, double crushes = 0)
         {
             Ultimate = ultimate;
             Elongation = elongation;
             Stiffness = stiffness;
             Toughness = toughness;
             Weak = weak;
+            Crushes = crushes;
         }
+
+        /// <summary>[gevrek-olcut] What it bears pressed, where it breaks without flowing (Pa); 0: not known, only what pulls parts it.</summary>
+        public double Crushes { get; }
 
         /// <summary>[katman-dayanimi] The planes it comes apart along before that; null: it is as strong every way.</summary>
         public WeakPlanes? Weak { get; }
@@ -157,7 +161,7 @@ namespace RobotTwin.CoreSim.Mechanics
             /// <summary>1: it parts.</summary>
             public double Used { get; }
 
-            /// <summary>The largest principal tension at its outline by the elastic section (Pa).</summary>
+            /// <summary>The largest principal tension at its outline by the elastic section (Pa); what presses it there where a brittle one is crushed.</summary>
             public double Tension { get; }
 
             /// <summary>[katman-dayanimi] The normal of the weak plane that gives first, between two layers or along the grain; zero where the material itself does.</summary>
@@ -246,9 +250,22 @@ namespace RobotTwin.CoreSim.Mechanics
 
             // σ = N/A + (the plane of bending on the section's own axes, skew ones too)
             double det = Iuu * Ivv - Iuv * Iuv, most = double.NegativeInfinity;
-            double a = det > 0 ? (mu * Ivv + mv * Iuv) / det : 0, b = det > 0 ? (mv * Iuu + mu * Iuv) / det : 0;
-            foreach (var (u, v) in Outline) most = Math.Max(most, n / Area + a * v - b * u);
+            double a = det > 0 ? (mu * Ivv + mv * Iuv) / det : 0, b = det > 0 ? (mv * Iuu + mu * Iuv) / det : 0, least = double.PositiveInfinity;
+            foreach (var (u, v) in Outline)
+            {
+                double at = n / Area + a * v - b * u;
+                (most, least) = (Math.Max(most, at), Math.Min(least, at));
+            }
+
             double tension = most / 2 + Math.Sqrt(most * most / 4 + shear * shear);
+            if (m.Brittle && m.Crushes > 0)
+            {
+                // [gevrek-olcut] the edge it is pulled at the most, and the one it is pressed at the most
+                var bears = new BrittleStrength(m.Ultimate, m.Crushes);
+                double pulled = bears.Beside(most, shear), pressed = bears.Beside(least, shear);
+                return new Load(force, moment, Math.Max(pulled, pressed), pulled > pressed || least > 0 ? tension : Math.Sqrt(least * least / 4 + shear * shear) - least / 2);
+            }
+
             if (m.Brittle) return new Load(force, moment, tension / m.Ultimate, tension);
 
             double flow = m.Ultimate, yieldShear = flow / Math.Sqrt(3);

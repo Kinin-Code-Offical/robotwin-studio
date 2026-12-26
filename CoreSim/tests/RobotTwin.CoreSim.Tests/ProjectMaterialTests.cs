@@ -205,6 +205,17 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var p in typeof(ProjectMaterial).GetProperties().Where(p => p.CanWrite))
             {
                 var m = ProjectMaterial.From("ÇELİK", "Deneme");
+                if (p.Name == nameof(ProjectMaterial.Crushes))
+                {
+                    // (of one that breaks without flowing alone: BrittleStrengthTests)
+                    m = ProjectMaterial.From("CAM", "Deneme");
+                    was = Solvers(m);
+                    m.Crushes *= 1.25;
+                    Assert.True(Solvers(m) != was, p.Name + " changes nothing the solvers read");
+                    was = Solvers(ProjectMaterial.From("ÇELİK", "Deneme"));
+                    continue;
+                }
+
                 if (p.PropertyType == typeof(double)) p.SetValue(m, (double)p.GetValue(m)! * 1.25);
                 else if (p.PropertyType == typeof(bool)) p.SetValue(m, !(bool)p.GetValue(m)!);
                 else if (p.Name == nameof(ProjectMaterial.Name)) m.Name = "Deneme 2";

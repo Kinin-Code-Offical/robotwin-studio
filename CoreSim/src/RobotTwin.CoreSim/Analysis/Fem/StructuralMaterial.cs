@@ -39,6 +39,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
         private double _ultimate;
 
+        /// <summary>
+        /// [gevrek-olcut] What it bears pressed (Pa), of a material that breaks without flowing: then <see cref="Ultimate"/> and this decide its safety
+        /// (<see cref="Mechanics.BrittleStrength"/>), not its yield. 0: it flows, as much pressed as pulled.
+        /// </summary>
+        public double Crushes { get; set; }
+
         /// <summary>[fatigue] Fully reversed fatigue strength at 10⁷ cycles (Pa); 0: 0.3 × the ultimate strength.</summary>
         public double FatigueStrength
         {
@@ -244,6 +250,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             m.E = E * ModulusFactor(tempC);
             m.Yield = Yield * YieldFactor(tempC);
             if (_ultimate > 0) m._ultimate = _ultimate * UltimateFactor(tempC);
+            m.Crushes = Crushes * UltimateFactor(tempC);
             m.Conductivity = ConductivityAt(tempC);
             m.SpecificHeat = SpecificHeatAt(tempC);
             m.Alpha = AlphaAt(tempC);
@@ -259,7 +266,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// upright in a study 14–22. PETG 30 of 53: 47, 50 and 30 ± 5 along the three axes; the makers 18 ± 4, 0.68 and 0.84. ABS 0.52: 47.8 % less
         /// across the layers. Pine: ponderosa at 12 % moisture, 2.9 and 7.8 MPa (Wood Handbook, Table 5–3a). Balsa 0.93 (Table 5–11a, hardwoods,
         /// 10.1·G^1.3) and 2.1 MPa (Table 5–5a). Carbon 40 and 68 MPa, a unidirectional carbon–epoxy ply's. Plywood 2 MPa, its plies' rolling shear;
-        /// MDF's internal bond 0.55 MPa (EN 622-5). A print's layers part at 0.75–2.4 kJ/m² (PLA, double cantilever beams).
+        /// MDF's internal bond 0.55 MPa (EN 622-5). Nylon 23.0 MPa of 65.0, a maker's own bars. A print's layers part at 0.75–2.4 kJ/m² (PLA, double cantilever beams).
         /// </para>
         /// </summary>
         public MaterialGrain Grain { get; set; }
@@ -305,6 +312,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (StressStrain != null) m.StressStrain = StressStrain.Select(p => (p.Strain, p.Stress * share)).ToList();
             if (!double.IsNaN(FractureToughness)) m.FractureToughness = FractureToughness * share;   // (G_c = K²/E falls with the share too)
             m.SplitEnergy = SplitEnergy * share;
+            m.Crushes = Crushes * share;
             m.Density = Density * share;
             return m;
         }
@@ -335,8 +343,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // [gas] bottle PET is biaxially stretched (much stronger than moulded PET); kraft paper tube for airframes.
             ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6, Elongation = 0.8 },
             ["KARTON"] = new StructuralMaterial { Name = "Karton boru (kraft)", E = 3e9, Nu = 0.3, Yield = 25e6, Density = 700, Conductivity = 0.07, SpecificHeat = 1400, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 230, Ultimate = 30e6, FatigueStrength = 9e6, Elongation = 0.02 },
-            ["AKRİLİK"] = new StructuralMaterial { FractureToughness = 1.0e6, Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
-            ["CAM"] = new StructuralMaterial { FractureToughness = 0.75e6, Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
+            ["AKRİLİK"] = new StructuralMaterial { Crushes = 124e6, FractureToughness = 1.0e6, Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
+            ["CAM"] = new StructuralMaterial { Crushes = 700e6, FractureToughness = 0.75e6, Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
             ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6, Elongation = 0.45 },
             // [drive] acetal gears, brass nuts and pinions, die-cast (Zamak) bearing housings.
             ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6, Elongation = 0.3 },
@@ -346,7 +354,17 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             // guides (a moulded hinge 0.2–0.4 mm thick and 1.5 mm long outlasts 10⁶ folds of 180°; none failed in 3·10⁵ in
             // MIT's guide): Manson's universal −0.6 would break it in ten
             ["PP"] = new StructuralMaterial { Name = "Polipropilen (PP)", E = 1.5e9, Nu = 0.42, Yield = 33e6, Density = 905, Conductivity = 0.22, SpecificHeat = 1920, Emissivity = 0.9, Alpha = 100e-6, SofteningPerK = 0.006, MeltingPoint = 165, Ultimate = 35e6, FatigueStrength = 11e6, Elongation = 1.5, FatigueDuctilityExponent = -0.1 },
-            ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6, Elongation = 0.1 }
+            ["ÇİNKO"] = new StructuralMaterial { Name = "Çinko döküm (Zamak 3)", E = 85e9, Nu = 0.27, Yield = 210e6, Density = 6600, Conductivity = 113, SpecificHeat = 419, Emissivity = 0.1, Alpha = 27e-6, SofteningPerK = 0.001, MeltingPoint = 385, Ultimate = 280e6, FatigueStrength = 48e6, Elongation = 0.1 },
+            // [malzeme-tam] what the contact table knew and this one took for PLA. Nylon: a maker's printed bars, dry (2.33 GPa, 63 and 65 MPa along the
+            // layers); it softens little past its glass transition, for a third of it is crystals. PTFE: 0.52 GPa pressed, 25 MPa at its break; it
+            // creeps from about 10 MPa on. Foam: EPS of 30 kg/m³ (200 kPa pressed by a tenth, 250 kPa bent).
+            ["NAYLON"] = new StructuralMaterial { Grain = MaterialGrain.Layers, OpensShare = 0.45, SlidesShare = 0.45, SplitEnergy = 1000, Name = "Naylon (PA6)", E = 2.33e9, Nu = 0.39, Yield = 63e6, Density = 1140, Conductivity = 0.25, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 90e-6, GlassTransition = 55, MeltingPoint = 188, RubberyRatio = 0.2, Ultimate = 65e6, FatigueStrength = 20e6, Elongation = 1.2 },
+            ["PTFE"] = new StructuralMaterial { Name = "PTFE (teflon)", E = 0.52e9, Nu = 0.46, Yield = 10e6, Density = 2200, Conductivity = 0.25, SpecificHeat = 1000, Emissivity = 0.9, Alpha = 120e-6, SofteningPerK = 0.006, MeltingPoint = 327, Ultimate = 25e6, Elongation = 3 },
+            ["KÖPÜK"] = new StructuralMaterial { Name = "Köpük (EPS)", E = 10e6, Nu = 0.1, Yield = 200e3, Density = 30, Conductivity = 0.034, SpecificHeat = 1450, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 95, MeltingPoint = 240, RubberyRatio = 0.01, Ultimate = 250e3, Elongation = 0.03 },
+            // [gevrek-olcut] concrete C25/30 (Eurocode 2: 25 MPa pressed, 2.6 pulled, 31 GPa), its toughness from a fracture energy of 138 N/m; porcelain
+            // stoneware (35 MPa bent, 67 GPa, ν 0.18), pressed what a porcelain bears at least
+            ["BETON"] = new StructuralMaterial { Crushes = 25e6, FractureToughness = 2.07e6, Name = "Beton (C25/30)", E = 31e9, Nu = 0.2, Yield = 2.6e6, Density = 2400, Conductivity = 1.4, SpecificHeat = 840, Emissivity = 0.92, Alpha = 10e-6, SofteningPerK = 0.0005, MeltingPoint = 1200, Ultimate = 2.6e6, Elongation = 0.0001 },
+            ["SERAMİK"] = new StructuralMaterial { Crushes = 200e6, Name = "Seramik (porselen karo)", E = 67e9, Nu = 0.18, Yield = 35e6, Density = 2300, Conductivity = 1.1, SpecificHeat = 764, Emissivity = 0.92, Alpha = 7e-6, SofteningPerK = 0.0002, MeltingPoint = 1200, Ultimate = 35e6, Elongation = 0.0005 }
         };
 
         /// <summary>
@@ -397,7 +415,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             "PP" => 0.04,
             "PET" => 0.02,
             "KAUÇUK" => 0.1,
-            _ => 0.03   // PLA, ABS, PETG and printed plastics
+            "BETON" => 0.01,
+            "SERAMİK" => 0.002,
+            _ => 0.03   // PLA, ABS, PETG, nylon and printed plastics
         };
 
         /// <summary>[mesh-bolge] Whether the table knows the name (or one of its spellings), rather than falling back to PLA.</summary>
@@ -440,6 +460,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 "karton" or "paper" or "cardboard" or "kağit" or "kagit" => "KARTON",
                 "kontrplak" or "plywood" => "KONTRPLAK",
                 "naylon" or "nylon" => "NAYLON",
+                "teflon" => "PTFE",   // [malzeme-tam]
+                "köpük" or "kopuk" or "foam" or "sünger" or "sunger" or "eps" => "KÖPÜK",
+                "beton" or "concrete" => "BETON",
+                "seramik" or "ceramic" or "fayans" or "tile" => "SERAMİK",
                 "pcb" => "FR4",
                 var k => k.ToUpperInvariant()
             };

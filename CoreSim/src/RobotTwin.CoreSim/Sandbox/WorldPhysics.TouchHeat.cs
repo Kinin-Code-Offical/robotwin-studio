@@ -167,7 +167,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             var ma = a.Material;
             double ka = ma.Conductivity, kb = mb.Conductivity, ks = 2 * ka * kb / (ka + kb);
-            double eStar = 1 / ((1 - ma.Nu * ma.Nu) / ma.E + (1 - mb.Nu * mb.Nu) / mb.E), hardness = 3 * Math.Min(ma.Yield, mb.Yield);
+            double eStar = 1 / ((1 - ma.Nu * ma.Nu) / ma.E + (1 - mb.Nu * mb.Nu) / mb.E), hardness = 3 * Math.Min(Math.Max(ma.Yield, ma.Crushes), Math.Max(mb.Yield, mb.Crushes));   // [gevrek-olcut] (a stone's, by what it bears pressed)
             if (!(ks > 0) || !(eStar > 0) || !(hardness > 0)) return false;
             const double air = Sandbox.ContactConductance.AirConductivity;
             // the air's least gap beside a spot: its rarefaction length over the two surfaces' mean planes, three roughnesses apart

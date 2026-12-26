@@ -51,8 +51,9 @@ namespace RobotWin.Studio.Pages
             Row("Yoğunluk", $"{F(m.Density, "0")} kg/m³");
             Row("Elastisite modülü", $"{F(m.E / 1e9, "0.##")} GPa");
             Row("Poisson oranı", F(m.Nu, "0.###"));
-            Row("Akma dayanımı", $"{F(m.Yield / 1e6, "0.#")} MPa");
+            if (!(m.Crushes > 0)) Row("Akma dayanımı", $"{F(m.Yield / 1e6, "0.#")} MPa");
             Row("Çekme dayanımı", $"{F(m.Ultimate / 1e6, "0.#")} MPa");
+            if (m.Crushes > 0) Row("Basma dayanımı", $"{F(m.Crushes / 1e6, "0")} MPa");   // [gevrek-olcut]
             Row("Kopma uzaması", $"%{F(m.Elongation * 100, "0.#")}");
             if (m.Elongation > 3 * m.Yield / m.E) Row("Pekleşme modülü", $"{F(m.Hardening / 1e6, "0")} MPa");   // a brittle one breaks before it hardens
             Row("Yorulma dayanımı", $"{F(m.FatigueStrength / 1e6, "0.#")} MPa", "sn");
@@ -93,8 +94,8 @@ namespace RobotWin.Studio.Pages
                 // (WorldPhysics.KeepBoltLife); the fixed note said about 1 kN whatever the torque and the parts
                 var mats = new[] { j.ObjectA, j.ObjectB }.Select(id => id == null ? null : World?.Find(id)).Where(x => x != null)
                     .Select(x => StructuralMaterial.For(x!.Material)).ToList();
-                var softer = mats.OrderBy(m => m.Yield).FirstOrDefault();
-                var bolt = softer != null ? new BoltedJoint { PartModulus = softer.E, PartYield = softer.Yield } : new BoltedJoint();
+                var softer = mats.OrderBy(m => Math.Max(m.Yield, m.Crushes)).FirstOrDefault();
+                var bolt = softer != null ? new BoltedJoint { PartModulus = softer.E, PartYield = Math.Max(softer.Yield, softer.Crushes) } : new BoltedJoint();
                 double limit = Math.Min(bolt.ScrewLimit, bolt.BearingLimit);
                 double preload = j.TighteningTorque > 0 ? bolt.PreloadFor(j.TighteningTorque) : limit;
                 Inspector.Children.Add(new TextBlock

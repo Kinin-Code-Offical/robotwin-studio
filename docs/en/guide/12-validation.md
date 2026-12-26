@@ -324,6 +324,9 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fracture.layers-upright-->A clamped PLA bar printed upright (120 × 10 × 12 mm), a growing force on its tip: the load it snaps at, by the moment b·h²·Z/6 | 57.9 N | 57.4 N | −0.4 N | −0.8 % | ±4 % |
 | <!--v:fracture.grain-pulled-->A pine bar (100 × 10 × 12 mm) pulled square to its grain: the load it splits at (2.9 MPa × the section) | 348 N | 348 N | 0 N | +0.07 % | ±1.5 % |
 | <!--v:fracture.grain-split-->A clamped stubby pine bar (32 × 10 × 20 mm), a growing force on its tip: the load it splits along its grain at (1.5·F/(b·h) = 7.8 MPa) | 1040 N | 1041 N | +1 N | +0.07 % | ±4 % |
+| <!--v:fracture.concrete-pulled-->A 40 × 40 × 150 mm concrete (C25/30) post pulled by its head harder and harder: the load it parts at (2.6 MPa × the section) | 4.16 kN | 4.16 kN | 0.00 kN | +0.07 % | ±1.5 % |
+| <!--v:fracture.concrete-pressed-->The same post pressed on its head: the load it is crushed at (25 MPa × the section) | 40.00 kN | 40.03 kN | +0.03 kN | +0.07 % | ±1.5 % |
+| <!--v:fem.concrete-pressed-->A pressed concrete bar (1 cm² of section) in the Design page's analysis, the load it bears: the load × its safety factor (25 MPa × the section) | 2.500 kN | 2.500 kN | 0.000 kN | ≈0 % | ±0.01 % |
 | <!--v:fem.sharp-corner-->A sharp inside corner (90°): the largest stress's change each time the elements are halved, 1 − 2^−0.4555 (Williams) | 27.1 % | 27.0 % | 0 % | −0.1 % | ±2 points |
 | <!--v:fem.thermal-bar-->Steel bar held at both ends, 50 K warmer (100 × 10 × 10 mm): stress along it −E·∫α dT (α grows with temperature, EN 1993-1-2) | −121.97 MPa | −121.97 MPa | 0 MPa | ≈0 % | ±0.1 % |
 | <!--v:fem.thermal-plate-->Free aluminium plate (2 mm), one face 20 K hotter: stress-free curvature α·ΔT/h | 0.2300 1/m | 0.2300 1/m | 0 1/m | ≈0 % | ±1 % |

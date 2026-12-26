@@ -649,6 +649,10 @@ namespace RobotTwin.CoreSim.Mechanics
             "PİRİNÇ" => 8500,   // [drive] lead screw nuts, pinions
             "İNVAR" => 8050,   // [shared] a bimetal strip's low-expansion side
             "ÇİNKO" => 6600,   // [drive] die-cast bearing housings
+            "BETON" => 2400,   // [malzeme-tam]
+            "SERAMİK" => 2300,
+            "KÖPÜK" => 30,
+            "PTFE" => 2200,
             "KARBON" => MaterialDensity.CarbonFibre,
             "AHŞAP" => MaterialDensity.Wood,
             "BALSA" => MaterialDensity.Balsa,

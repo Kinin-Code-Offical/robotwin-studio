@@ -73,8 +73,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             int n = stress.Length / 6;
             var life = new double[n];
+            var breaks = Mechanics.BrittleStrength.Of(m);
             for (int i = 0; i < n; i++)
             {
+                if (breaks is { } b)
+                {
+                    // [gevrek-olcut] it cracks where it is pulled: the pull that takes the same share of its strength, there and, for ± peak, back
+                    var (most, least) = Mechanics.BrittleStrength.Principal(stress[6 * i], stress[6 * i + 1], stress[6 * i + 2], stress[6 * i + 3], stress[6 * i + 4], stress[6 * i + 5]);
+                    double pull = m.Ultimate * (pulsating ? b.Share(most, least) : Math.Max(b.Share(most, least), b.Share(-least, -most)));
+                    life[i] = CyclesToFailure(m, EquivalentAmplitude(m, pull, 1, pulsating));
+                    continue;
+                }
+
                 double trace = stress[6 * i] + stress[6 * i + 1] + stress[6 * i + 2];
                 life[i] = CyclesToFailure(m, EquivalentAmplitude(m, ElasticModel.VonMises(stress, i), trace, pulsating));
             }

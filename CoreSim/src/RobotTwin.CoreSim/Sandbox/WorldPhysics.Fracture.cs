@@ -575,7 +575,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (mesh == null) return null;
             var weak = board ? null : WeakOf(it, m);
             if (SolidSections.Of(mesh, board ? MassProperties.FromMesh(mesh, 1).PrincipalAxes : body.PrincipalAxes, body.Mass, riders) is not { } sections) return null;
-            return new Breakable { Item = it, Mesh = mesh, Riders = riders, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness, weak), Solid = m, Mass = body.Mass, Floor = PartFatigue.Least(m) };
+            return new Breakable { Item = it, Mesh = mesh, Riders = riders, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness, weak, m.Crushes), Solid = m, Mass = body.Mass, Floor = PartFatigue.Least(m) };
         }
 
         /// <summary>[parca-kopma] How many pieces a thing itself is in: the parts that came off a board are none of it.</summary>

@@ -75,10 +75,10 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             switch (StructuralMaterial.KeyOf(material))
             {
-                case "CAM" or "AKRİLİK": return BreakKind.Glassy;
+                case "CAM" or "AKRİLİK" or "SERAMİK": return BreakKind.Glassy;
                 case "AHŞAP" or "BALSA" or "KARBON" or "KONTRPLAK" or "FR4" or "KARTON": return BreakKind.Fibrous;
-                case "MDF" or "ÇİNKO" or "PLA": return BreakKind.Grainy;
-                case "ABS" or "PETG" or "PET" or "POM" or "PP" or "KAUÇUK": return BreakKind.Torn;
+                case "MDF" or "ÇİNKO" or "PLA" or "BETON" or "KÖPÜK": return BreakKind.Grainy;
+                case "ABS" or "PETG" or "PET" or "POM" or "PP" or "KAUÇUK" or "NAYLON" or "PTFE": return BreakKind.Torn;
             }
 
             var m = StructuralMaterial.For(material);

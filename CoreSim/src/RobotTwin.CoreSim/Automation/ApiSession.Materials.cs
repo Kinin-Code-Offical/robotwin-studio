@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddMaterialMethods()
         {
-            Add("materials.list", "{query?, own?: boolean} → [{name, name_en, own, base?, density, E_pa?, poisson?, yield_pa?, ultimate_pa?, elongation?, fatigue_pa?, endurance_limit?, conductivity_w_mk?, specific_heat?, expansion_per_k?, emissivity?, melting_c?, glass_c?, stress_strain?, sn?, temperature?, friction_static, friction_kinetic, restitution, printed}] — the materials a body may be of: the library's, then the loaded world's own (world.edit material); own: only one or the other. One without E_pa is a surface only, its strength and heat are PLA's. A material is taken by either name", MaterialsList);
+            Add("materials.list", "{query?, own?: boolean} → [{name, name_en, own, base?, density, E_pa?, poisson?, yield_pa?, ultimate_pa?, crushes_pa? (pressed, of one that breaks without flowing), elongation?, fatigue_pa?, endurance_limit?, conductivity_w_mk?, specific_heat?, expansion_per_k?, emissivity?, melting_c?, glass_c?, stress_strain?, sn?, temperature?, friction_static, friction_kinetic, restitution, printed}] — the materials a body may be of: the library's, then the loaded world's own (world.edit material); own: only one or the other. One without E_pa is a surface only, its strength and heat are PLA's. A material is taken by either name", MaterialsList);
         }
 
         private JsonNode MaterialsList(JsonObject? p)
@@ -52,6 +52,7 @@ namespace RobotTwin.CoreSim.Automation
                 o["poisson"] = J.N(s.Nu);
                 o["yield_pa"] = J.N(s.Yield);
                 o["ultimate_pa"] = J.N(s.Ultimate);
+                if (s.Crushes > 0) o["crushes_pa"] = J.N(s.Crushes);   // [gevrek-olcut]
                 o["elongation"] = J.N(s.Elongation);
                 o["fatigue_pa"] = J.N(s.FatigueStrength);
                 o["endurance_limit"] = s.EnduranceLimit;
@@ -138,6 +139,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             m.Elongation = J.Num(op, "elongation", 1e-5, 20) ?? m.Elongation;
+            if (J.Num(op, "crushes_pa", 1e4, 1e12) is { } crushes)
+            {
+                if (crushes < m.Ultimate) throw ApiException.BadParam("crushes_pa", "at least the tensile strength (" + m.Ultimate.ToString("G6", CultureInfo.InvariantCulture) + " Pa)");
+                m.Crushes = crushes;
+                if (m.Elongation >= 0.05) (_warnings ??= new List<string>()).Add("crushes_pa: used only where the elongation at break is under 0.05; one that stretches more yields pressed as it does pulled");
+            }
+            else if (m.Crushes > 0 && m.Crushes < m.Ultimate) m.Crushes = m.Ultimate;
             m.FatigueStrength = J.Num(op, "fatigue_pa", 1e4, 1e11) ?? m.FatigueStrength;
             m.EnduranceLimit = J.Bool(op, "endurance_limit", m.EnduranceLimit);
             m.Density = J.Num(op, "density", 1, 30000) ?? m.Density;

@@ -132,6 +132,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// <summary>[katman-dayanimi] The same of its strength, where it has <see cref="ElasticModel.Weak"/> planes.</summary>
         public double[] PartsAt { get; set; } = Array.Empty<double>();
 
+        /// <summary>[gevrek-olcut] What a node's material bears pulled and pressed, where it breaks without flowing (∞ where it flows; empty: it does everywhere).</summary>
+        public double[] BreaksAt { get; set; } = Array.Empty<double>();
+
+        public double[] CrushesAt { get; set; } = Array.Empty<double>();
+
         /// <summary>Rigid-body acceleration balancing the loads (inertia relief), body frame.</summary>
         public Vec3 ReliefAcceleration { get; set; }
 
@@ -1095,6 +1100,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var shapes = ShapesAt(own);
             var yieldAt = new double[nn];
             var partsAt = Weak != null ? new double[nn] : null;   // [katman-dayanimi]
+            double[]? breaksAt = null, crushesAt = null;   // [gevrek-olcut]
             var s0 = new double[6];
             for (int i = 0; i < nn; i++) yieldAt[i] = double.PositiveInfinity;
             if (partsAt != null)
@@ -1123,7 +1129,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     // [fem-isil-gerilme] the free thermal strain where the node is: the part's uniform α·ΔT and its own temperature's
                     double free = ThermalStrain + FreeStrainAt(e, el[a]), tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                     int o = el[a] * 6;
-                    yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
+                    if (me.Crushes > 0)
+                    {
+                        (breaksAt ??= Endless(nn))[el[a]] = Math.Min(breaksAt[el[a]], me.Ultimate);
+                        (crushesAt ??= Endless(nn))[el[a]] = Math.Min(crushesAt[el[a]], me.Crushes);
+                    }
+                    else yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
                     if (partsAt != null) partsAt[el[a]] = Math.Min(partsAt[el[a]], me.Ultimate);
                     s[o] += tr + 2 * mu * exx;
                     s[o + 1] += tr + 2 * mu * eyy;
@@ -1144,7 +1155,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             var vm = new double[nn];
-            if (partsAt != null) sol.Used = new double[nn];
+            if (partsAt != null || breaksAt != null) sol.Used = new double[nn];
             double max = 0, maxU = 0, safety = double.PositiveInfinity;
             int maxNode = 0;
             for (int i = 0; i < nn; i++)
@@ -1154,9 +1165,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         s[i * 6 + k] /= count[i];
                 vm[i] = VonMises(s, i);
                 if (vm[i] > 0 && count[i] > 0) safety = Math.Min(safety, yieldAt[i] / vm[i]);   // each node against its weakest material
-                if (partsAt != null && count[i] > 0)
+                if (sol.Used.Length > 0 && count[i] > 0)
                 {
-                    double split = Weak!.At(s, 6 * i, partsAt[i], out _);
+                    double split = partsAt != null ? Weak!.At(s, 6 * i, partsAt[i], out _) : 0;
+                    if (breaksAt != null && !double.IsInfinity(breaksAt[i])) split = Math.Max(split, new Mechanics.BrittleStrength(breaksAt[i], crushesAt![i]).At(s, 6 * i));
                     if (split > sol.Split) (sol.Split, sol.SplitNode) = (split, i);
                     sol.Used[i] = Math.Max(split, vm[i] / yieldAt[i]);
                 }
@@ -1173,11 +1185,19 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             sol.VonMises = vm;
             sol.YieldAt = yieldAt;
             if (partsAt != null) sol.PartsAt = partsAt;
+            if (breaksAt != null) (sol.BreaksAt, sol.CrushesAt) = (breaksAt, crushesAt!);
             sol.MaxVonMises = max;
             sol.MaxVonMisesNode = maxNode;
             sol.MaxDisplacement = maxU;
             if (sol.Split > 0) safety = Math.Min(safety, 1 / sol.Split);
             sol.MinSafetyFactor = max > 0 ? safety : double.PositiveInfinity;
+        }
+
+        private static double[] Endless(int count)
+        {
+            var a = new double[count];
+            for (int i = 0; i < count; i++) a[i] = double.PositiveInfinity;
+            return a;
         }
 
         public static double VonMises(double[] s, int node)

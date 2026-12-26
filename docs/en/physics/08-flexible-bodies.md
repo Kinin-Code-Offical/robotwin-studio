@@ -56,6 +56,16 @@ A print's infill lowers $`E`$, its yield and its strength by the same share as i
 
 In pine $`E_\perp = 0.078\,E_\parallel`$ and $`G = 0.075\,E_\parallel`$. At the pulled outer fibre of a section the share its layers or its grain bear is measured: $`(\sigma/Z)^2 + (\tau/S)^2`$. At one, a weak plane that runs across the body snaps it there; one that runs along it is told once, and the two halves stay side by side. Wear is counted in that plane too; a plane that is pressed does not wear. The criterion in full (in Turkish): [layers and grain](../../gelistirici/tasarim/katman-dayanimi.md).
 
+## Brittle materials
+
+Glass, ceramic, concrete and acrylic break without flowing; pulled they bear $`T`$, pressed a much larger $`C`$. A render's stress, the Design page's analysis and live breaking read one criterion: with the largest and the least principal stress ($`\sigma_1 \ge \sigma_3`$) the share used is
+
+```math
+\max\left(\frac{\sigma_1}{T},\; \sigma_1\left(\frac1T - \frac1C\right) - \frac{\sigma_3}{C},\; \frac{\sigma_1 - \sigma_3}{C}\right)
+```
+
+and at one the part breaks. The middle line is there only when $`C > 2T`$. In full (in Turkish): [brittle breaking](../../gelistirici/tasarim/gevrek-kirilma.md).
+
 ## Thin-walled tubes
 
 A tube with $`r/t \ge 5`$ also bends with its own wall:

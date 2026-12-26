@@ -471,7 +471,7 @@ namespace RobotTwin.CoreSim.Automation
         private static JsonArray StressFrames(StressResult s) => new JsonArray(s.Frames.Select(f => (JsonNode)new JsonObject
         {
             ["time"] = J.N(f.Time), ["max_von_mises_pa"] = J.N(f.MaxVonMises), ["safety"] = J.N(f.MinSafetyFactor),
-            ["split"] = f.Split > 0 ? J.N(f.Split) : null, ["along"] = f.SplitsFirst ? s.Layered ? "layers" : "grain" : null,   // [katman-dayanimi]
+            ["split"] = f.Split > 0 ? J.N(f.Split) : null, ["along"] = f.SplitsFirst && !s.Brittle ? s.Layered ? "layers" : "grain" : null,   // [katman-dayanimi]
         }).ToArray());
 
         /// <summary>

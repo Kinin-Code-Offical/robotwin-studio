@@ -1323,7 +1323,7 @@ namespace RobotWin.Studio.Analysis
                         {
                             Text = broke is { } at ? $"{st.Name} · {st.Material}\nt = {breaking?.Time ?? at:0.000} s'de kırıldı" + (breaking is { Value: > 0 } ? $": kesitte {SiValue.Shown(breaking.Value, "Pa")}" : string.Empty) + $"\nkırılmadan önce en çok σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}" :
                                    $"{st.Name} · {st.Material}\nen kötü an t = {crit.Time:0.000} s: σ = {SiValue.Shown(crit.MaxVonMises, "Pa")}, emniyet {crit.MinSafetyFactor:0.#}"
-                                   + (crit.MinSafetyFactor < 1 ? !crit.SplitsFirst ? "  — AKAR / KIRILIR" : st.Layered ? "  — KATMANINDAN AYRILIR" : "  — LİFİ BOYUNCA YARILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
+                                   + (crit.MinSafetyFactor < 1 ? !crit.SplitsFirst ? "  — AKAR / KIRILIR" : st.Brittle ? "  — KIRILIR" : st.Layered ? "  — KATMANINDAN AYRILIR" : "  — LİFİ BOYUNCA YARILIR" : crit.MinSafetyFactor < 2 ? "  — sınırda" : string.Empty)
                                    + (double.IsFinite(st.MeshChange) ? $"\nağ yakınsaması: %{st.MeshChange * 100:0.#} " + (!st.MeshSettled ? "(ağla yakınsamıyor)" : st.MeshChange > 0.10 ? "(ağa duyarlı)" : "(ağdan bağımsız)") : string.Empty),
                             Foreground = broke != null || crit.MinSafetyFactor < 1 ? Brushes.OrangeRed : crit.MinSafetyFactor < 2 ? Brushes.Orange : Foreground,
                             TextWrapping = TextWrapping.Wrap
@@ -1631,7 +1631,7 @@ namespace RobotWin.Studio.Analysis
                 {
                     worstRatio = ratio;
                     worst = f.SplitsFirst
-                        ? $"{st.Name}: σ = {StressText(f.MaxVonMises)} ({(st.Layered ? "katman arasının" : "lif yanının")} %{ratio * 100:0.#}'i)"
+                        ? $"{st.Name}: σ = {StressText(f.MaxVonMises)} ({(st.Brittle ? "dayanımının" : st.Layered ? "katman arasının" : "lif yanının")} %{ratio * 100:0.#}'i)"
                         : $"{st.Name}: σ = {StressText(f.MaxVonMises)} (akmanın %{ratio * 100:0.#}'i)";
                 }
             }

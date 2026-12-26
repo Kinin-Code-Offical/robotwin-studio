@@ -307,12 +307,30 @@ namespace RobotWin.Studio.Pages
             var from = new TextBlock { Text = Shell.Lang.T("Temel") + ": " + Shell.Lang.T(StructuralMaterial.Library(m.Base).Name), Style = R<Style>("Text.Caption"), Margin = new Thickness(0, 0, 0, 6) };
             _fields.Children.Add(from);
 
+            // [gevrek-olcut] what it bears pressed, where it breaks without flowing; its base's ratio while none is given
+            (Grid Row, Action<double> Show) pressed = default;
+            void Pressed()
+            {
+                pressed.Row.Visibility = m.Elongation < 0.05 ? Visibility.Visible : Visibility.Collapsed;
+                if (!(m.Crushes > 0)) pressed.Show(m.ToStructural().Crushes / 1e6);
+            }
+
             _fields.Children.Add(Caption("Mekanik"));
             Field("Elastisite modülü (GPa)", m.E / 1e9, v => m.E = v * 1e9, 1e-4, 2000, "0.###");
             Field("Poisson oranı", m.Nu, v => m.Nu = v, 0, 0.499, "0.###");
             Field("Akma dayanımı (MPa)", m.Yield / 1e6, v => m.Yield = v * 1e6, 0.01, 1e5, "0.#");
-            Field("Çekme dayanımı (MPa)", m.Ultimate / 1e6, v => m.Ultimate = Math.Max(v * 1e6, m.Yield), 0.01, 1e5, "0.#");
-            Field("Kopma uzaması (%)", m.Elongation * 100, v => m.Elongation = v / 100, 0.001, 2000, "0.##");
+            Field("Çekme dayanımı (MPa)", m.Ultimate / 1e6, v =>
+            {
+                m.Ultimate = Math.Max(v * 1e6, m.Yield);
+                Pressed();
+            }, 0.01, 1e5, "0.#");
+            pressed = Field("Basma dayanımı (MPa)", m.ToStructural().Crushes / 1e6, v => m.Crushes = v > 0 ? Math.Max(v * 1e6, m.Ultimate) : 0, 0, 1e6, "0.#");
+            Pressed();
+            Field("Kopma uzaması (%)", m.Elongation * 100, v =>
+            {
+                m.Elongation = v / 100;
+                Pressed();
+            }, 0.001, 2000, "0.##");
             Field("Yorulma dayanımı (MPa)", m.FatigueStrength / 1e6, v => m.FatigueStrength = v * 1e6, 0.01, 1e5, "0.#");
             var endurance = new CheckBox { Content = "Yorulma sınırı", IsChecked = m.EnduranceLimit, Margin = new Thickness(0, 2, 0, 6) };
             endurance.Style = R<Style>("Switch");
@@ -370,7 +388,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>A typed value with its unit (the label's), refused outside the range; the label dragged sideways changes it.</summary>
-        private void Field(string label, double value, Action<double> set, double min, double max, string format)
+        private (Grid Row, Action<double> Show) Field(string label, double value, Action<double> set, double min, double max, string format)
         {
             var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -409,6 +427,11 @@ namespace RobotWin.Studio.Pages
             };
             Theme.NumberScrub.Attach(caption, box, () => value, Take, min, max, format);
             _fields.Children.Add(grid);
+            return (grid, v =>
+            {
+                value = v;
+                check.SetQuietly(v.ToString(format, CultureInfo.CurrentCulture));
+            });
         }
 
         // ------------------------------------------------------------------ measured curves

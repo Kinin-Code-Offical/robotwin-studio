@@ -324,6 +324,9 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.layers-upright-->Bir ucu tutulu, dik basılmış PLA çubuk (120 × 10 × 12 mm), ucuna artan kuvvet: b·h²·Z/6 momentinde koptuğu yük | 57,9 N | 57,4 N | −0,4 N | −0,8 % | ±%4 |
 | <!--v:fracture.grain-pulled-->Lifine dik çekilen çam çubuk (100 × 10 × 12 mm): yarıldığı yük (2,9 MPa × kesit) | 348 N | 348 N | 0 N | +0,07 % | ±%1,5 |
 | <!--v:fracture.grain-split-->Bir ucu tutulu kısa çam çubuk (32 × 10 × 20 mm), ucuna artan kuvvet: lifi boyunca yarıldığı yük (1,5·F/(b·h) = 7,8 MPa) | 1040 N | 1041 N | +1 N | +0,07 % | ±%4 |
+| <!--v:fracture.concrete-pulled-->40 × 40 × 150 mm beton (C25/30) direk, başından artan kuvvetle çekiliyor: koptuğu yük (2,6 MPa × kesit) | 4,16 kN | 4,16 kN | 0,00 kN | +0,07 % | ±%1,5 |
+| <!--v:fracture.concrete-pressed-->Aynı direk, başından bastırılıyor: ezildiği yük (25 MPa × kesit) | 40,00 kN | 40,03 kN | +0,03 kN | +0,07 % | ±%1,5 |
+| <!--v:fem.concrete-pressed-->Tasarım sayfasının analizinde bastırılan beton çubuğun (kesiti 1 cm²) taşıdığı yük: yük × emniyet katsayısı (25 MPa × kesit) | 2,500 kN | 2,500 kN | 0,000 kN | ≈0 % | ±%0,01 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |
 | <!--v:fem.thermal-plate-->Bir yüzü 20 K sıcak serbest alüminyum plaka (2 mm): gerilmesiz eğrilik α·ΔT/h | 0,2300 1/m | 0,2300 1/m | 0 1/m | ≈0 % | ±1 % |

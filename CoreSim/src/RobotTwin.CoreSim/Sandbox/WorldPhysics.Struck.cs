@@ -205,7 +205,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private Blow? BlowOn(SceneBody body, Breakable part, int group, bool flows, bool shut = false)
         {
             double ultimate = flows ? part.Solid.Yield * part.Soft : part.Material.Ultimate;
-            var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness, shut ? null : part.Material.Weak?.Against(ultimate / part.Material.Ultimate));   // [canli-hasar] what it parts at, or what it flows at
+            var strength = new PartingStrength(ultimate, part.Material.Elongation, part.Material.Stiffness, part.Material.Toughness, shut ? null : part.Material.Weak?.Against(ultimate / part.Material.Ultimate), part.Material.Crushes);   // [canli-hasar] what it parts at, or what it flows at
             var turn = body.Orientation.Conjugate;
             Vec3 In(Vec3 p) => turn.Rotate(p - body.Position);
             var gravity = turn.Rotate(Scene.Gravity);

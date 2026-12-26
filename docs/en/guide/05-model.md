@@ -253,7 +253,8 @@ Two buttons stand at the right of the toolbar. The **View** menu has how the par
   The solution assumes:
 
   - The material is linear elastic and the displacement small; the stress holds under the yield (apart from **Large displacement** and **Plastic**).
-  - A print is as strong and as stiff as its infill makes it (PLA filled 30 %: 0.55 of a solid one). PLA, PETG, ABS, plywood and MDF come apart between their layers, and wood and carbon along their fibres, under a lower load; the safety factor, the life and the load at the yield limit count that. The random vibration and crack kinds do not, and their pre-check says so.
+  - A print is as strong and as stiff as its infill makes it (PLA filled 30 %: 0.55 of a solid one). PLA, PETG, ABS, nylon, plywood and MDF come apart between their layers, and wood and carbon along their fibres, under a lower load; the safety factor, the life and the load at the yield limit count that. The random vibration and crack kinds do not, and their pre-check says so.
+  - Glass, ceramic, concrete and acrylic break without flowing; their safety factor is read from what they bear pulled and pressed, not from the von Mises stress. Pressed glass bears more than ten times what pulled glass does.
   - A force and a pressure spread evenly over their faces. A sharp inside corner and a fixture's edge give a singular peak that grows as the mesh is refined, so the 98th percentile is written beside the highest value.
   - A fixed face is held completely, stiffer than a real joint. A sliding face does not move along the axis held and slides without friction the other ways. An elastic support pulls as well as pushes and does not let go.
   - A bolt's clamping force does not change under the load: the joint does not open and the bolt takes no share of the outer load.

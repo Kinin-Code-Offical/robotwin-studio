@@ -316,7 +316,7 @@ namespace RobotTwin.CoreSim.Automation
             "fatigue" => FatigueValues(r),
             "temperature" => TemperatureValues(r, time),
             "speed" or "velocity" => SpeedValues(r, i),
-            "safety_factor" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxVonMises is var vm && vm > 0 ? Math.Min(1e3, s.Yield / vm) : 1e3), 0.0, 3.0, "×"),
+            "safety_factor" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).UsedMost(s.Yield) is var used && used > 0 ? Math.Min(1e3, 1 / used) : 1e3), 0.0, 3.0, "×"),
             "displacement" => (r.Stress.Where(s => s.Frames.Count > 0).ToDictionary(s => s.ObjectId, s => Nearest(s, time).MaxDisplacement), 0.0,
                 Math.Max(1e-9, r.Stress.SelectMany(s => s.Frames).Select(f => f.MaxDisplacement).Where(double.IsFinite).DefaultIfEmpty(0).Max()), "m"),
             // [analiz-katmanlari-kalan] from the solved parts' nodes, the temperature fields' cells and the liquids' pressure

@@ -127,7 +127,10 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     f.Severity = SummarySeverity.Failure;
                     f.Code = "stress_split";
                     string times = w.Num(crit.Split);
-                    f.Text = st.Layered
+                    f.Text = st.Brittle
+                        ? w.T("breaks: at its hardest moment " + times + " times what it bears (" + st.Material + ")",
+                              "kırılır: en yüklü anında taşıdığının " + times + " katı (" + st.Material + ")")
+                        : st.Layered
                         ? w.T("comes apart between its layers: at its hardest moment " + times + " times what they bear (" + st.Material + ")",
                               "katmanlarının arasından ayrılır: en yüklü anında onların taşıdığının " + times + " katı (" + st.Material + ")")
                         : w.T("splits along its grain: at its hardest moment " + times + " times what it bears across it (" + st.Material + ")",
@@ -135,7 +138,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                     f.Cause = w.Cause(events, new EventLine { Time = crit.Time, Source = st.ObjectId });
                     s.Findings.Add(f);
                 }
-                else if (ratio >= 1)
+                else if (ratio >= 1 && !st.Brittle)
                 {
                     f.Severity = SummarySeverity.Failure;
                     f.Code = "stress_yield";
@@ -148,7 +151,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 {
                     f.Severity = SummarySeverity.Warning;
                     f.Code = "stress_margin";
-                    f.Text = !crit.SplitsFirst
+                    f.Text = !crit.SplitsFirst || st.Brittle
                         ? w.T("holds with a safety factor of only " + w.Num(sf) + " (" + peak + " against " + limit + ")",
                               "yalnız " + w.Num(sf) + " emniyet katsayısıyla dayanıyor (" + peak + ", sınır " + limit + ")")
                         : st.Layered

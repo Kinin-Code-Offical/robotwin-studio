@@ -253,7 +253,8 @@ Araç çubuğunun sağında iki düğme vardır. **Görünüm** menüsünde par�
   Çözüm şunları varsayar:
 
   - Malzeme doğrusal elastik, yer değiştirme küçüktür; gerilme akma sınırının altında geçerlidir (**Büyük yer değiştirme** ve **Plastik** dışında).
-  - Baskı parçanın dayanımı ve rijitliği doluluğu kadardır (%30 dolu PLA, som olanın 0,55'i). PLA, PETG, ABS, kontrplak ve MDF katmanlarının arasından, ahşap ve karbon lifi boyunca daha düşük yükte ayrılır; emniyet katsayısı, ömür ve akma sınırındaki yük bunu sayar. Rastgele titreşim ve çatlak türleri saymaz ve bunu ön denetimde yazar.
+  - Baskı parçanın dayanımı ve rijitliği doluluğu kadardır (%30 dolu PLA, som olanın 0,55'i). PLA, PETG, ABS, naylon, kontrplak ve MDF katmanlarının arasından, ahşap ve karbon lifi boyunca daha düşük yükte ayrılır; emniyet katsayısı, ömür ve akma sınırındaki yük bunu sayar. Rastgele titreşim ve çatlak türleri saymaz ve bunu ön denetimde yazar.
+  - Cam, seramik, beton ve akrilik akmadan kırılır; emniyet katsayıları çekme ve basma dayanımlarından okunur, von Mises'ten değil. Bastırılan cam, çekilenin on katından çoğunu taşır.
   - Kuvvet ve basınç yüzeye düzgün yayılır. Keskin bir iç köşe ve sabitlemenin kenarı, ağ inceldikçe büyüyen tekil bir tepe verir; bu yüzden en yüksek değerin yanında %98'lik değer de yazılır.
   - Sabit yüz tamamen tutulur, gerçek bağlantıdan daha rijittir. Kayar yüz tutulan eksende hiç kıpırdamaz, öteki yönlerde sürtünmesiz kayar. Esnek mesnet çekmede de tutar, ayrılmaz.
   - Cıvatanın sıkma kuvveti yük altında değişmez: bağlantı açılmaz ve cıvata dış yükten pay almaz.

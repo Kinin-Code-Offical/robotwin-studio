@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         {
             foreach (var s in r.Stress)
             {
-                if (!(s.Yield > 0)) continue;
+                if (!(s.Yield > 0) || s.Brittle) continue;   // (one that breaks without flowing: Split)
                 var over = s.Frames.Where(f => f.MaxVonMises > s.Yield).ToList();
                 if (over.Count == 0) continue;
                 var peak = over.OrderByDescending(f => f.MaxVonMises).First();
@@ -118,7 +118,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
                 {
                     Code = "break", Time = over[0].Time, Until = over.Count > 1 ? over[^1].Time : double.NaN, Count = over.Count, Severity = Critical,
                     Objects = { s.ObjectId }, Value = most, Limit = 1,
-                    Message = s.Name + (s.Layered ? " comes apart between its layers (" : " splits along its grain (") + s.Material + "): " + most.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " times what they bear",
+                    Message = s.Name + (s.Brittle ? " breaks (" : s.Layered ? " comes apart between its layers (" : " splits along its grain (") + s.Material + "): " + most.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " times what " + (s.Brittle ? "it bears" : "they bear"),
                 });
             }
         }

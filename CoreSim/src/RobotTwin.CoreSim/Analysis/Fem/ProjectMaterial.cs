@@ -24,6 +24,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public double Nu { get; set; }
         public double Yield { get; set; }
         public double Ultimate { get; set; }
+
+        /// <summary>[gevrek-olcut] What it bears pressed (Pa) where it breaks without flowing (under 5 % of strain); 0: as many times its tensile strength as its base.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public double Crushes { get; set; }
+
         public double Elongation { get; set; }
         public double FatigueStrength { get; set; }
         public bool EnduranceLimit { get; set; }
@@ -48,7 +53,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var s = StructuralMaterial.Library(libraryKey);
             return new ProjectMaterial
             {
-                Name = name, Base = libraryKey, E = s.E, Nu = s.Nu, Yield = s.Yield, Ultimate = s.Ultimate, Elongation = s.Elongation,
+                Name = name, Base = libraryKey, E = s.E, Nu = s.Nu, Yield = s.Yield, Ultimate = s.Ultimate, Crushes = s.Crushes, Elongation = s.Elongation,
                 FatigueStrength = s.FatigueStrength, EnduranceLimit = s.EnduranceLimit, Density = Mechanics.MechatronicSystem.DensityOf(libraryKey),
                 Conductivity = s.Conductivity, SpecificHeat = s.SpecificHeat, Alpha = s.Alpha, Emissivity = s.Emissivity,
             };
@@ -68,11 +73,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         {
             var s = StructuralMaterial.Library(Base);
             s.Name = Name;
+            double times = s.Ultimate > 0 ? s.Crushes / s.Ultimate : 0;
             if (E > 0) s.E = E;
             if (Nu > 0 && Nu < 0.5) s.Nu = Nu;
             if (Yield > 0) s.Yield = Yield;
             if (Ultimate > 0) s.Ultimate = Math.Max(Ultimate, s.Yield);
             if (Elongation > 0) s.Elongation = Elongation;
+            s.Crushes = s.Elongation >= 0.05 ? 0 : Crushes > 0 ? Math.Max(Crushes, s.Ultimate) : times * s.Ultimate;
             if (FatigueStrength > 0) s.FatigueStrength = FatigueStrength;
             s.EnduranceLimit = EnduranceLimit;
             if (Density > 0) s.Density = Density;   // [malzeme-yogunluk] a vibration, a warm-up and a blow were its base's in weight, the body its own

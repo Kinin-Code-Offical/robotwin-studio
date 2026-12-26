@@ -303,7 +303,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var weak = Weak?.In(Axis, LocalY, LocalZ);
             var fibres = weak != null ? Fibres() : null;
             var point = new double[6];
-            if (weak != null) sol.Used = new double[nn];
+            var breaks = BrittleStrength.Of(Material);   // [gevrek-olcut]
+            if (weak != null || breaks != null) sol.Used = new double[nn];
             for (int i = 0; i < nn; i++)
             {
                 for (int k = 0; k < 6; k++) forces[i * 6 + k] /= Math.Max(1, cnt[i]);
@@ -323,17 +324,24 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 vm[i] = Math.Sqrt(sigma * sigma + 3 * tau * tau);
                 max = Math.Max(max, vm[i]);
                 maxU = Math.Max(maxU, sol.Displacement(i).Length);
-                if (weak == null) continue;
-                double split = SplitAt(weak, fibres!, forces, 6 * i, point);
+                if (sol.Used.Length == 0) continue;
+                double split = weak != null ? SplitAt(weak, fibres!, forces, 6 * i, point) : 0;
+                if (breaks is { } b)
+                {
+                    // the fibre its bending pulls and the one it presses, its torsion on both
+                    double pull = nAx / Section.Area, bends = sigma - Math.Abs(pull);
+                    split = Math.Max(split, Math.Max(b.Beside(pull + bends, tau), b.Beside(pull - bends, tau)));
+                }
+
                 if (split > sol.Split) (sol.Split, sol.SplitNode) = (split, i);
-                sol.Used[i] = Math.Max(split, vm[i] / Material.Yield);
+                sol.Used[i] = breaks != null ? split : Math.Max(split, vm[i] / Material.Yield);
             }
 
             sol.VonMises = vm;
             sol.InternalForces = forces;
             sol.MaxVonMises = max;
             sol.MaxDisplacement = maxU;
-            sol.MinSafetyFactor = max > 0 ? Material.Yield / max : double.PositiveInfinity;
+            sol.MinSafetyFactor = max > 0 && breaks == null ? Material.Yield / max : double.PositiveInfinity;
             if (sol.Split > 0) sol.MinSafetyFactor = Math.Min(sol.MinSafetyFactor, 1 / sol.Split);
             return sol;
         }

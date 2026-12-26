@@ -9,7 +9,7 @@ boyunca yarılmıyordu, %20 dolu bir baskı som parça kadar dayanıyordu.
 
 | Tür | Yönü | Zayıf düzlem | Malzemeler |
 |---|---|---|---|
-| Katmanlı | katmanların üst üste geldiği yön (p) | p'ye dik tek düzlem | PLA, PETG, ABS, kontrplak, MDF |
+| Katmanlı | katmanların üst üste geldiği yön (p) | p'ye dik tek düzlem | PLA, PETG, ABS, naylon, kontrplak, MDF |
 | Lifli | lifin gittiği yön (g) | g'yi içeren her düzlem | çam, balsa, karbon çubuk |
 
 Zayıf düzlemin iki dayanımı var: açılmaya karşı Z, kaymaya karşı S.
@@ -19,6 +19,7 @@ Zayıf düzlemin iki dayanımı var: açılmaya karşı Z, kaymaya karşı S.
 | PLA | 55 MPa | 27 MPa | 27 MPa | üreticinin kendi ölçümü 17 ± 3 (boyunca 51); başka üreticilerde boyuncanın 0,77 ve 0,89'u; dik basılmış çubuk 14–22. Ortası alındı. |
 | PETG | 53 MPa | 30 MPa | 30 MPa | üç yönde 47, 50 ve 30 ± 5; üreticide 18 ± 4, başka üreticilerde 0,68 ve 0,84'ü |
 | ABS | 42 MPa | 22 MPa | 22 MPa | katmana dik yükte %47,8 düşüş; bir üreticide 0,89'u |
+| Naylon | 65 MPa | 29 MPa | 29 MPa | üreticinin basılmış çubukları; Z boyuncanın 0,45'i |
 | Çam | 80 MPa | 2,9 MPa | 7,8 MPa | Wood Handbook çizelge 5-3a, ponderosa çamı, %12 nem (öbür çamlar 2,1–3,2 ve 6,2–9,6) |
 | Balsa | 14 MPa | 0,93 MPa | 2,1 MPa | aynı kitabın sert ağaç bağıntıları, 160 kg/m³ |
 | Karbon çubuk | 1300 MPa | 40 MPa | 68 MPa | tek yönlü karbon–epoksi levhanın bilinen değerleri |

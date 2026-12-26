@@ -453,11 +453,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 id != null && _items.TryGetValue(id, out var it) ? MaterialOf(it.Object).Structure() : Analysis.Fem.StructuralMaterial.For("ÇELİK");
             var ma = Of(j.ObjectA);
             var mb = b != null ? Of(j.ObjectB) : ma;
-            var soft = ma.Yield <= mb.Yield ? ma : mb;
+            var soft = Math.Max(ma.Yield, ma.Crushes) <= Math.Max(mb.Yield, mb.Crushes) ? ma : mb;   // [gevrek-olcut] (pressed)
             double grip = Math.Max(1e-3, Thin(a) + (b != null && !b.IsStatic ? Thin(b) : Thin(a)));
             var bolt = new BoltedJoint
             {
-                Grip = grip, PartModulus = soft.E, PartYield = soft.Yield,
+                Grip = grip, PartModulus = soft.E, PartYield = Math.Max(soft.Yield, soft.Crushes),
                 PartAlpha = (ma.Alpha * Thin(a) + mb.Alpha * (b != null && !b.IsStatic ? Thin(b) : Thin(a))) / grip
             };
             double torque = j.TighteningTorque > 0 ? j.TighteningTorque : bolt.TorqueFor(Math.Min(bolt.ScrewLimit, bolt.BearingLimit));   // tightened until the screw or the part would give

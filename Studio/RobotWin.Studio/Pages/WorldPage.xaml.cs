@@ -713,9 +713,9 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (template == "material-editor")
+            if (template is "material-editor" or "material-editor:glass")
             {
-                MaterialEditorSnapshot();   // [malzeme-editor] Pages/WorldPage.Materials.cs
+                MaterialEditorSnapshot(template.EndsWith(":glass", StringComparison.Ordinal));   // [malzeme-editor] Pages/WorldPage.Materials.cs
                 return;
             }
 

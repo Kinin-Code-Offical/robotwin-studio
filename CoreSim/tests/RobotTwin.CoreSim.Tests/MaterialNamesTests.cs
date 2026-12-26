@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Tests
             ["ALÜMİNYUM"] = new[] { "aluminium", "aluminum" }, ["ÇELİK"] = new[] { "steel" }, ["AHŞAP"] = new[] { "wood" }, ["KAUÇUK"] = new[] { "rubber" }, ["BAKIR"] = new[] { "copper" },
             ["POM"] = new[] { "acetal", "delrin" }, ["PİRİNÇ"] = new[] { "brass" }, ["ÇİNKO"] = new[] { "zinc", "zamak" }, ["KARBON"] = new[] { "carbon", "carbon fibre" }, ["KURŞUN"] = new[] { "lead" },
             ["AKRİLİK"] = new[] { "acrylic", "pmma" }, ["CAM"] = new[] { "glass" }, ["KARTON"] = new[] { "paper", "cardboard", "kağıt" }, ["KONTRPLAK"] = new[] { "plywood" }, ["PP"] = new[] { "polypropylene" },
+            ["NAYLON"] = new[] { "nylon" }, ["PTFE"] = new[] { "teflon" }, ["KÖPÜK"] = new[] { "foam" }, ["BETON"] = new[] { "concrete" }, ["SERAMİK"] = new[] { "ceramic", "tile" },
         };
 
         /// <summary>As people write it: small, capitalised, without Turkish letters, in English.</summary>
@@ -33,7 +34,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             string Small(string s) => string.Concat(s.Select(c => c == 'İ' ? 'i' : c == 'I' ? 'ı' : char.ToLowerInvariant(c)));
             string Capital(string s) => (s[0] == 'i' ? "İ" : char.ToUpperInvariant(s[0]).ToString()) + s.Substring(1);
-            string Plain(string s) => string.Concat(s.Select(c => c switch { 'İ' => 'I', 'Ş' => 'S', 'Ç' => 'C', 'Ü' => 'U', _ => c }));
+            string Plain(string s) => string.Concat(s.Select(c => c switch { 'İ' => 'I', 'Ş' => 'S', 'Ç' => 'C', 'Ü' => 'U', 'Ö' => 'O', _ => c }));
             var ways = new List<string> { Small(name), Capital(Small(name)), name.ToLowerInvariant(), Plain(name), Plain(name).ToLowerInvariant(), " " + name + " " };
             if (English.TryGetValue(name, out var more))
                 foreach (var e in more) ways.AddRange(new[] { e, e.ToUpperInvariant(), Capital(e) });

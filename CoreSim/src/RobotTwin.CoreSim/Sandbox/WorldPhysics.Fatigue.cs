@@ -212,7 +212,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 part.Warm = now;
                 part.Soft = Math.Max(0.01, Math.Min(1, part.Solid.YieldFactor(PieceTemperature(body))));
-                part.Material = new PartingStrength(part.Solid.Ultimate * now, part.Solid.Elongation, part.Solid.E * part.Solid.ModulusFactor(PieceTemperature(body)), part.Solid.FractureToughness, part.Material.Weak);
+                part.Material = new PartingStrength(part.Solid.Ultimate * now, part.Solid.Elongation, part.Solid.E * part.Solid.ModulusFactor(PieceTemperature(body)), part.Solid.FractureToughness, part.Material.Weak, part.Solid.Crushes * now);
             }
 
             return part.Warm;

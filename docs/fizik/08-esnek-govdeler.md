@@ -56,6 +56,16 @@ Baskının doluluğu $`E`$'yi, akmayı ve dayanımı ağırlığıyla aynı payl
 
 Çamda $`E_\perp = 0{,}078\,E_\parallel`$, $`G = 0{,}075\,E_\parallel`$. Kesitin çekilen dış lifinde katmanların ya da lifin payı ölçülür: $`(\sigma/Z)^2 + (\tau/S)^2`$. Bire varınca, zayıf düzlem gövdeyi enine kesiyorsa gövde orada kopar; boyunca gidiyorsa bir kez söylenir, iki yarı yan yana durur. Yorulma da o düzlemde sayılır; bastırılan düzlem yıpranmaz. Ölçütün ayrıntısı: [katman ve lif](../gelistirici/tasarim/katman-dayanimi.md).
 
+## Gevrek malzeme
+
+Cam, seramik, beton ve akrilik akmadan kırılır; çekilince $`T`$, bastırılınca ondan çok büyük $`C`$ taşırlar. Render'ın gerilmesi, Tasarım sayfasının analizi ve canlı kırılma aynı ölçütü okur: en büyük ve en küçük asal gerilmeyle ($`\sigma_1 \ge \sigma_3`$) harcanan pay
+
+```math
+\max\left(\frac{\sigma_1}{T},\; \sigma_1\left(\frac1T - \frac1C\right) - \frac{\sigma_3}{C},\; \frac{\sigma_1 - \sigma_3}{C}\right)
+```
+
+bire varınca parça kırılır. Ortadaki doğru yalnız $`C > 2T`$ iken vardır. Ayrıntısı: [gevrek kırılma](../gelistirici/tasarim/gevrek-kirilma.md).
+
 ## İnce cidarlı borular
 
 $`r/t \ge 5`$ olan boru kendi duvarıyla da eğilir:
