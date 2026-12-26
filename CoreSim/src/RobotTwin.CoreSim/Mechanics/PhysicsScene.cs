@@ -639,6 +639,12 @@ namespace RobotTwin.CoreSim.Mechanics
             /// added to its own for the friction limit (they carry no friction themselves). 0 for an ordinary contact.
             /// </summary>
             public int TreadFirst, TreadCount;
+
+            /// <summary>
+            /// [silindir-sirasi] The cylinder whose tread or rim this is comes second of the two. Its axle was taken from the first, whatever that was: a wheel on a loose plate went
+            /// 76 mm aside or 21, as the plate or the wheel had been added first, and what ran over a pulley that stands still always had its own for the pulley's.
+            /// </summary>
+            public bool RoundB;
         }
 
         private struct WarmImpulse
@@ -2668,7 +2674,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     else AddContact(i, k, p, n, d, featureBase + c, props, 0, h);
                 }
 
-                if (flip) AddTread(k, i, ref tread, si.Radius, si.HalfHeight, featureBase, h);
+                if (flip) AddTread(k, i, ref tread, si.Radius, si.HalfHeight, featureBase, h, roundB: true);
                 else AddTread(i, k, ref tread, si.Radius, si.HalfHeight, featureBase, h);
                 // [kenar-govde] (its side against an edge is no end in a face: a cylinder lying against a step's corner was told to have its
                 // end 6 mm in the face round that corner, and thrown out of it)
@@ -2859,6 +2865,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Nearer = 0;
             c.TreadFirst = 0;
             c.TreadCount = 0;
+            c.RoundB = false;
             c.MaxPn = 0;
             c.Film = 0;   // [f-sikisma-filmi]
             c.Ahead = false;

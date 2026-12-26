@@ -112,8 +112,9 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                if (_far[c.SA]) continue;
-                ref var st = ref _state[c.SA];
+                int slot = c.RoundB ? c.SB : c.SA;
+                if (slot < 0 || _far[slot]) continue;
+                ref var st = ref _state[slot];
                 if (!(st.DTheta.LengthSquared > 1e-24)) continue;
                 if (c.TreadCount == 0)
                 {
@@ -121,8 +122,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                var axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ);
-                var middle = Bodies[c.A].Position - st.X - st.DX;
+                var round = Bodies[c.RoundB ? c.B : c.A];
+                bool second = c.RoundB;
+                var axis = round.Orientation.Rotate(Vec3.UnitZ);
+                var middle = round.Position - st.X - st.DX;
                 double turn = st.DTheta.Length;
                 var back = Quat.FromAxisAngle(st.DTheta / turn, -turn);
                 Vec3 was = back.Rotate(axis), from = back.Rotate(middle), by = was.Cross(axis);
@@ -132,10 +135,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 void Turn(int k)
                 {
                     ref var p = ref _contacts[k];
-                    double along = (p.RA - from).Dot(was);
-                    var side = p.RA - from - was * along;
+                    var arm = second ? p.RB : p.RA;
+                    double along = (arm - from).Dot(was);
+                    var side = arm - from - was * along;
                     var moved = middle - from + (axis - was) * along + by.Cross(side);
-                    p.Left += (moved - _state[p.SA].DTheta.Cross(p.RA)).Dot(p.N);
+                    double less = (moved - _state[second ? p.SB : p.SA].DTheta.Cross(arm)).Dot(p.N);
+                    p.Left += second ? -less : less;
                     p.RA += moved;
                     p.RB += moved;
                     Weigh(k, false);
@@ -149,14 +154,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void TurnRim(ref Contact c, int i)
         {
-            ref var st = ref _state[c.SA];
+            int round = c.RoundB ? c.B : c.A;
+            ref var st = ref _state[c.RoundB ? c.SB : c.SA];
             double turn = st.DTheta.Length;
-            Vec3 axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ), was = Quat.FromAxisAngle(st.DTheta / turn, -turn).Rotate(axis);
+            Vec3 n = c.RoundB ? -c.N : c.N, axis = Bodies[round].Orientation.Rotate(Vec3.UnitZ), was = Quat.FromAxisAngle(st.DTheta / turn, -turn).Rotate(axis);
             c.Runs = Vec3.Zero;
-            double radius = _shapes[c.A]!.Radius, half = _shapes[c.A]!.HalfHeight;
-            if (LowOf(was, c.N, radius, half) is not { } from || LowOf(axis, c.N, radius, half) is not { } to || LowOf((was + axis).Normalized(), c.N, radius, half) is not { } halfway
+            double radius = _shapes[round]!.Radius, half = _shapes[round]!.HalfHeight;
+            if (LowOf(was, n, radius, half) is not { } from || LowOf(axis, n, radius, half) is not { } to || LowOf((was + axis).Normalized(), n, radius, half) is not { } halfway
                 || (to - from).LengthSquared > radius * radius) return;
-            c.Left += (to - from - st.DTheta.Cross(from)).Dot(c.N);
+            c.Left += (to - from - st.DTheta.Cross(from)).Dot(n);
             var moved = halfway - from;
             c.RA += moved;
             c.RB += moved;
@@ -178,8 +184,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private Vec3 RunsBy(in Contact c, double radius, double half, double h)
         {
-            Vec3 axle = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ), turn = _state[c.SA].W * (0.5 * h);
-            return LowOf(axle, c.N, radius, half) is { } from && LowOf((axle + turn.Cross(axle)).Normalized(), c.N, radius, half) is { } halfway
+            Vec3 n = c.RoundB ? -c.N : c.N, axle = Bodies[c.RoundB ? c.B : c.A].Orientation.Rotate(Vec3.UnitZ), turn = _state[c.RoundB ? c.SB : c.SA].W * (0.5 * h);
+            return LowOf(axle, n, radius, half) is { } from && LowOf((axle + turn.Cross(axle)).Normalized(), n, radius, half) is { } halfway
                 && (halfway - from).LengthSquared < 0.25 * radius * radius ? halfway - from : Vec3.Zero;
         }
 

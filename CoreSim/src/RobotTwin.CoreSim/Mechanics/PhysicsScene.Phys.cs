@@ -54,8 +54,6 @@ namespace RobotTwin.CoreSim.Mechanics
             c.MassS = 0;
             c.SpinK = 0;
             if (rollRadius <= 0 || SpinPatchFraction <= 0) return;
-            // A cylinder rolling on its tread already has points across its width (both edges and the middle).
-            if (_shapes[c.A] is { Kind: ShapeKind.Cylinder }) return;
             double k = c.N.Dot((invIA + invIB) * c.N);
             if (k <= 0) return;
             c.MassS = 1 / k;
@@ -137,15 +135,18 @@ namespace RobotTwin.CoreSim.Mechanics
         /// edge, not its middle. The patch's centre weighs each point by how far it is pressed in, within
         /// <see cref="TreadDeflection"/> of the lowest (the middle for a level wheel, the lower edge for a cambered one).
         /// </summary>
-        private void AddTread(int a, int b, ref TreadPoints t, double radius, double halfWidth, int featureBase, double h)
+        private void AddTread(int a, int b, ref TreadPoints t, double radius, double halfWidth, int featureBase, double h, bool roundB = false)
         {
             var nw = Narrow;
             if (t.Count == 0) return;
             t.DropBehind();
             if (t.Count == 1)
             {
-                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius * RollsBy(a, b, t.N0, t.S0, radius), h);
-                nw.Contacts[nw.Count - 1].Runs = RunsBy(in nw.Contacts[nw.Count - 1], radius, halfWidth, h);
+                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius * RollsBy(a, b, roundB ? b : a, t.N0, t.S0, radius), h);
+                ref var rim = ref nw.Contacts[nw.Count - 1];
+                rim.RoundB = roundB;
+                NoSpot(ref rim);
+                rim.Runs = RunsBy(in rim, radius, halfWidth, h);
                 return;
             }
 
@@ -166,8 +167,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 // one end) goes with it. Kept, nothing bounded or took back 0.06 N of it, and a cylinder at rest against a wall
                 // rolled off by itself
                 nw.Contacts[i].Mu = 0;
-                nw.Contacts[i].Pt1 = nw.Contacts[i].Pt2 = nw.Contacts[i].Ps = 0;
-                nw.Contacts[i].SpinR = 0;
+                nw.Contacts[i].Pt1 = nw.Contacts[i].Pt2 = 0;
+                NoSpot(ref nw.Contacts[i]);
                 // [sirt-yuvarlanma] and so is what resists its rolling: they all roll as it does, so each one's share points the same way as the others'
                 // and one couple with the whole load is all of them together. A car's four wheels had sixteen of them to work out, and four do
                 nw.Contacts[i].Rolling = false;
@@ -179,14 +180,20 @@ namespace RobotTwin.CoreSim.Mechanics
             ref var c = ref nw.Contacts[nw.Count - 1];
             c.TreadFirst = first;
             c.TreadCount = count;
+            c.RoundB = roundB;
+            NoSpot(ref c);
             // The patch also resists turning on the spot (scrub): a line of uniform pressure across a level tread, μ·N·w/4.
             var sa = _state[c.SA];
             var invI = sa.InvI;
             if (c.SB >= 0) invI = invI + _state[c.SB].InvI;
             double k = c.N.Dot(invI * c.N);
             c.MassS = k > 0 ? 1 / k : 0;
-            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? ScrubArm(first, c.N, halfWidth, h) : 0;   // (a roller touches at one place)
+            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? ScrubArm(roundB ? b : a, first, c.N, halfWidth, h) : 0;   // (a roller touches at one place)
             if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.In(_h).Ps;
+
+            // a cylinder on its tread touches along a line, not in a ball's spot: its points across its width hold it from turning. Told by the first body's shape alone,
+            // a roller that came second had a ball's few microns for its whole width, and one on a pulley's side had none
+            static void NoSpot(ref Contact c) => c.SpinR = c.SpinK = c.MassS = c.Ps = 0;
         }
 
         /// <summary>
@@ -194,13 +201,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// a tyre 0.2 mm), and what a tilt lifts one side by, that much less there: across its whole width while level (w/4), a triangle at its lower edge when tilted
         /// further. A coin rolling 15° to 30° off upright had the couple of one flat on the floor: it lost energy six times as fast as on a slab, and rolled another way.
         /// </summary>
-        private double ScrubArm(int first, Vec3 n, double halfWidth, double h)
+        private double ScrubArm(int round, int first, Vec3 n, double halfWidth, double h)
         {
             var nw = Narrow;
             double load = 0;
             for (int i = first; i < nw.Count; i++) load += nw.Contacts[i].Pn;
             ref var c = ref nw.Contacts[first];
-            double lift = 2 * halfWidth * Math.Abs(Bodies[c.A].Orientation.Rotate(Vec3.UnitZ).Dot(n)), deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
+            double lift = 2 * halfWidth * Math.Abs(Bodies[round].Orientation.Rotate(Vec3.UnitZ).Dot(n)), deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
             if (lift > deep) return 2 * halfWidth * (16.0 / 81) * deep / lift;
             double less = lift > 0 ? lift / deep : 0, whole = 1 - less / 2, middle = (0.5 - less / 3) / whole;
             return 2 * halfWidth * middle * middle * (1 - less * middle / 3) / whole;
@@ -212,9 +219,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [dik-silindir] And as far as its other side is off what it stands on: one that stands on its whole end rolls nowhere. A cylinder in a pile was held from giving way
         /// to its load that way, and the pile crept 1.2 mm a minute.
         /// </summary>
-        private double RollsBy(int a, int b, Vec3 n, double sep, double radius)
+        private double RollsBy(int a, int b, int round, Vec3 n, double sep, double radius)
         {
-            var axle = Bodies[a].Orientation.Rotate(Vec3.UnitZ);
+            var axle = Bodies[round].Orientation.Rotate(Vec3.UnitZ);
             axle -= n * axle.Dot(n);
             double level = axle.Length;
             double off = Math.Min(1, (sep + 2 * radius * level) / TreadDeflection);

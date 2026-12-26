@@ -173,14 +173,20 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var c = ref _contacts[ch.Touch[t]];
                 ch.TouchAim[2 * t + 1] = _rotors.Count == 0 ? 0 : (Goes(c.SA) - Goes(c.SB)).Dot(c.N);
-                if (c.TreadCount == 0 || !Moves(c.SA)) continue;
-                var axis = Bodies[c.A].Orientation.Rotate(Vec3.UnitZ);
-                var middle = Bodies[c.A].Position - _state[c.SA].X;
+                bool second = c.RoundB;
+                int round = second ? c.SB : c.SA;
+                if (c.TreadCount == 0 || !Moves(round)) continue;
+                var axis = Bodies[second ? c.B : c.A].Orientation.Rotate(Vec3.UnitZ);
+                var middle = Bodies[second ? c.B : c.A].Position - _state[round].X;
                 for (int q = c.TreadFirst; q < c.TreadFirst + c.TreadCount; q++)
                     if (_touchOf[q] == _touchOf[ch.Touch[t]]) ch.TouchAim[2 * _touchAt[q] + 1] = Line(in _contacts[q]);
                 ch.TouchAim[2 * t + 1] = Line(in c);
 
-                double Line(in Contact p) => Arc(ch, p.SA, middle + axis * (p.RA - middle).Dot(axis), h).Dot(p.N) / h - (_rotors.Count == 0 ? 0 : Goes(p.SB).Dot(p.N));
+                double Line(in Contact p)
+                {
+                    double goes = Arc(ch, round, middle + axis * ((second ? p.RB : p.RA) - middle).Dot(axis), h).Dot(p.N) / h, other = _rotors.Count == 0 ? 0 : Goes(second ? p.SA : p.SB).Dot(p.N);
+                    return second ? other - goes : goes - other;
+                }
             }
 
             Vec3 Goes(int slot)
