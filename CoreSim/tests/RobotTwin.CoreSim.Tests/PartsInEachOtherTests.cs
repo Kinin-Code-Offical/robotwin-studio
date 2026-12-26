@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Tests
             var fastest = seeds.Select(seed => (Seed: seed, Speed: Fastest(seed, apart))).ToList();
             var flown = fastest.Where(q => !(q.Speed < 40)).ToList();
             _out.WriteLine($"{seeds.Length} machines, the fastest part of the others {fastest.Except(flown).Max(q => q.Speed):F1} m/s; flown apart: {string.Join(", ", flown.Select(q => $"{q.Seed} at {q.Speed:G3} m/s"))}");
-            Assert.True(flown.Count < 2, $"{flown.Count} of {seeds.Length} flew apart");   // (one in a thousand still does, and which one hangs on the last digit)
+            Assert.True(flown.Count == 0, $"{flown.Count} of {seeds.Length} flew apart");   // [ic-ice-kopus] (1612 went to no number at all: what held it was pushed against its own rounding)
         }
 
         /// <summary>The fastest any of its parts goes in 0.4 s (m/s).</summary>

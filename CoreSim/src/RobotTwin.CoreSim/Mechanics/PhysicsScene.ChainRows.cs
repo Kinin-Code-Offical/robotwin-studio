@@ -1044,8 +1044,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 count = left;
                 odd = false;
                 if (!done) continue;
-                for (int i = 0; i < m && !pushed; i++)
-                    odd |= Math.Abs(SpeedOf(ch, rows[i] / 5, 1 + rows[i] % 5) * Reckoned(in _contacts[ch.Touch[rows[i] / 5]], rows[i] % 5)) > SlipsAtOdds;
+                // [ic-ice-kopus] (of those that hold still: one that came to its bound just now slips and may. Told by its slip that they were at odds, one that stood was pushed
+                // against its own rounding until it slid, and one that stood to the last bit by nought times infinity)
+                for (int i = 0; i < count && !pushed; i++)
+                {
+                    int t = set[i] / GripsOfContact;
+                    ref var c = ref _contacts[ch.Touch[t]];
+                    for (int row = GripRow(in c, set[i] % GripsOfContact), end = row + Wide(set[i]); row < end; row++) odd |= Math.Abs(SpeedOf(ch, t, 1 + row) * Reckoned(in c, row)) > SlipsAtOdds;
+                }
+
                 if (odd) continue;
                 if (!pushed && all) EaseGrips(ch, n, w, key, rows.Slice(0, m), set.Slice(0, count), most);
                 for (int i = 0; i < count; i++) holds[set[i] / GripsOfContact] |= (byte)(1 << set[i] % GripsOfContact);
