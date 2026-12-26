@@ -135,6 +135,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A board's second IMU or compass feels the motion too.** In a world only the first one on a board was moved; the one at the other address lay still for ever. Tests: CoilInductanceTests [ikinci-imu]
 - **A module on a Nucleo's A2–A5 answers.** The board's last four pins were not looked at: an SPI module selected from one of them was not on the bus, and an LED strip there stayed dark. Tests: BoardPinReachTests [nucleo-uc]
 - **A compass and a high-g accelerometer keep their own time.** Every reading of the compass was a new measurement; it now measures in 6 ms, or at its set rate, and the registers hold the last one until then. An ADXL375 that was read every millisecond took 500 of its 800 samples a second. Tests: InterruptPinTests [kesme-ucu]
+- **Modules at one I²C address all answer.** Only the first one did: with that one unpowered the other was not there either, and of two displays at one address one stayed dark. Now all of them take what is written, and a bit that is read is 1 only where each of them lets the line go. Fault finding tells of the shared address and which part to set to another. Tests: I2cAddressTests [i2c-adres]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

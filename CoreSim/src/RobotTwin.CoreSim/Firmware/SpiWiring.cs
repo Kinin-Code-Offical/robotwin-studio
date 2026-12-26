@@ -73,20 +73,17 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>BMP280 model reading the world at the part's height (I²C address from SDO / the parameter).</summary>
         public static Bmp280 Barometer(string fullRef, IReadOnlyDictionary<string, string> parameters, Context ctx)
         {
-            byte address = parameters.TryGetValue("address", out var a) && a.Trim().EndsWith("77", StringComparison.Ordinal) ? (byte)0x77 : (byte)0x76;
             // [ambient] its temperature is its die's: the object it sits on, warmed by what is near it
             Func<double> temperature = ctx.TemperatureOf is { } of ? () => of(fullRef) : ctx.AmbientC;
             Func<double> pressure = ctx.PressureOf is { } air ? () => air(fullRef) : () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef));
-            return new Bmp280(address, pressure, temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
+            return new Bmp280(I2cWiring.Address("bmp280", parameters), pressure, temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
         }
 
         /// <summary>[havacilik-i2c] An MS5611's or MS5837's model, on the run's clock (its conversions take their time).</summary>
         public static Ms56xx PressureModule(string fullRef, PartDefinition def, IReadOnlyDictionary<string, string> parameters, Context ctx)
         {
             bool depth = def.Id == AvionicsParts.Ms5837Id;
-            string end = parameters.TryGetValue("address", out var a) ? a.Trim() : string.Empty;
-            byte address = depth ? (byte)0x76 : end.EndsWith("76", StringComparison.Ordinal) ? (byte)0x76 : (byte)0x77;   // the MS5837 has only the one
-            return new Ms56xx(depth, address, ctx.Seed ^ Automation.J.StableHash(fullRef))
+            return new Ms56xx(depth, I2cWiring.Address(def.Id, parameters), ctx.Seed ^ Automation.J.StableHash(fullRef))
             {
                 Clock = ctx.Now, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false")
             };

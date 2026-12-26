@@ -1878,11 +1878,9 @@ namespace RobotTwin.CoreSim.Automation
         protected void AttachI2c(I2cBus bus, string boardRef, double gravity)
         {
             var c = Compiled!;
-            // an Uno's A4/A5, an ESP32's IO21/IO22, [rp2040] a Pico's GP4/GP5 (Arduino-Pico's Wire)
-            // [stm32] the board's PIN_WIRE_SDA/SCL: a Blue Pill's PB7/PB6, a Nucleo's PB9/PB8 (D14/D15)
-            var stm = Stm32Parts.BoardByPins(n => c.PinNode(boardRef, n) >= 0);   // [topraktaki-uc] (0: wired to the ground)
-            int Sda() => NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4", stm?.Sda ?? "PB7");
-            int Scl() => NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5", stm?.Scl ?? "PB6");
+            var (sdaPins, sclPins) = Firmware.I2cWiring.BoardPins(n => c.PinNode(boardRef, n) >= 0);   // [topraktaki-uc] (0: wired to the ground)
+            int Sda() => NodeOfAny(boardRef, sdaPins);
+            int Scl() => NodeOfAny(boardRef, sclPins);
             int sda = Sda(), scl = Scl();
             if (sda <= 0 || scl <= 0) return;
             var sdaReach = Reach(sda);
@@ -1893,19 +1891,19 @@ namespace RobotTwin.CoreSim.Automation
                 if (def.FindPin("SDA") == null || def.FindPin("SCL") == null || def.Symbol == SymbolKind.Board) continue;
                 int a = c.PinNode(fullRef, "SDA"), b = c.PinNode(fullRef, "SCL");
                 if (!sdaReach.Contains(a) || !sclReach.Contains(b)) continue;
-                byte address = ParseAddress(parameters.TryGetValue("address", out var ad) ? ad : null);
+                byte address = Firmware.I2cWiring.Address(def.Id, parameters);
                 II2cDevice? device = def.Id switch
                 {
-                    "oled-ssd1306" => new Firmware.Devices.Ssd1306(parameters.TryGetValue("height", out var h) && h == "32" ? 32 : 64, address == 0 ? (byte)0x3C : address),
+                    "oled-ssd1306" => new Firmware.Devices.Ssd1306(parameters.TryGetValue("height", out var h) && h == "32" ? 32 : 64, address),
                     "lcd-i2c" => new Firmware.Devices.Pcf8574Lcd(
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
-                        int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
-                    "mpu6050" => SeededMpu(fullRef, address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
+                        int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address),
+                    "mpu6050" => SeededMpu(fullRef, address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
                     AvionicsParts.Ms5611Id or AvionicsParts.Ms5837Id => Firmware.SpiWiring.PressureModule(fullRef, def, parameters, BusContext()),
-                    AvionicsParts.Adxl375Id => new Firmware.Devices.Adxl375(address == 0 ? (byte)0x53 : address, J.StableHash(fullRef) ^ (Seed * 7919 + 375))
+                    AvionicsParts.Adxl375Id => new Firmware.Devices.Adxl375(address, J.StableHash(fullRef) ^ (Seed * 7919 + 375))
                         { Clock = () => Simulator?.Time ?? 0, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false") },
-                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address, J.StableHash(fullRef) ^ (Seed * 7919 + 5883)) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null, Clock = () => Simulator?.Time ?? 0 },
+                    SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address, J.StableHash(fullRef) ^ (Seed * 7919 + 5883)) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null, Clock = () => Simulator?.Time ?? 0 },
                     _ => null
                 };
                 if (device == null) continue;
@@ -2177,20 +2175,6 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return -1;
-        }
-
-        private static byte ParseAddress(string? text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return 0;
-            string t = text!.Trim();
-            try
-            {
-                return t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? Convert.ToByte(t.Substring(2), 16) : byte.Parse(t, CultureInfo.InvariantCulture);
-            }
-            catch (Exception ex) when (ex is FormatException || ex is OverflowException)
-            {
-                return 0;
-            }
         }
 
         // ================================================================ serial

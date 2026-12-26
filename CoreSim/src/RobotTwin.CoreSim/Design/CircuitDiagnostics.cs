@@ -693,6 +693,7 @@ namespace RobotTwin.CoreSim.Design
             CheckConverters(m, list);
             CheckPinVoltages(m, list, CheckGroundWires(m, list));
             CheckReversedSupplies(m, list);
+            CheckAddresses(m, list);
             if (supply != null && m.Sim is { Time: > 0 }) CheckSupplies(supply, m.Sim.Time, list);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
@@ -1687,6 +1688,49 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>The pins that are a chip's ground; a board has several, joined on it.</summary>
         private static IEnumerable<string> GroundPins(Model m, string refDes, SubstrateDiode d) => !d.GroundPin.StartsWith("GND", StringComparison.Ordinal) ? new[] { d.GroundPin }
             : m.Def(refDes)?.Pins.Select(p => p.Name).Where(n => n.StartsWith("GND", StringComparison.Ordinal)) ?? Array.Empty<string>();
+
+        /// <summary>
+        /// [i2c-adres] Modules at one address on a board's I²C lines: they all answer, and what is read is mixed. (Two BMP280 on an SPI bus share
+        /// the same two pins and are none.) Displays only take what they are given: they show the same.
+        /// </summary>
+        private static void CheckAddresses(Model m, List<Diagnosis> list)
+        {
+            var buses = new HashSet<(string, string)>();
+            foreach (var (refDes, board) in m.Parts.Where(p => p.Value.Def.Symbol == SymbolKind.Board).Select(p => (p.Key, p.Value.Def)))
+            {
+                var (sdaPins, sclPins) = Firmware.I2cWiring.BoardPins(n => board.FindPin(n) != null);
+                foreach (var sda in sdaPins)
+                    foreach (var scl in sclPins)
+                        if (m.Net(refDes, sda) is { } data && m.Net(refDes, scl) is { } clock) buses.Add((data, clock));
+            }
+
+            var at = m.Parts.Keys.Where(r => m.Net(r, "SDA") is { } sda && m.Net(r, "SCL") is { } scl && m.Parts[r].Def.Symbol != SymbolKind.Board && buses.Contains((sda, scl)))
+                .Select(r => (Ref: r, Bus: m.Net(r, "SDA"), Address: AddressOf(m, r))).Where(d => d.Address > 0 && (m.Sim == null || m.Compiled!.SupplyVoltage(m.Sim, d.Ref) > 2.7))
+                .GroupBy(d => (d.Bus, d.Address)).ToList();
+            foreach (var same in at.Where(g => g.Count() > 1))
+            {
+                var parts = same.Select(d => d.Ref).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToArray();
+                string names = string.Join(", ", parts.Select(Called)), address = "0x" + same.Key.Address.ToString("X2", CultureInfo.InvariantCulture);
+                bool show = parts.All(r => Firmware.I2cWiring.OnlyShows(m.Parts[r].Def.Id));
+                var taken = new HashSet<int>(at.Where(g => g.Key.Bus == same.Key.Bus).Select(g => g.Key.Address));
+                var free = Enumerable.Reverse(parts).Select(r => (Ref: r, Address: m.Parts[r].Def.Parameters.FirstOrDefault(p => p.Key == "address")?.Choices?.FirstOrDefault(c => !taken.Contains(Firmware.I2cWiring.Parse(c)))))
+                    .FirstOrDefault(f => f.Address != null);
+                list.Add(new Diagnosis(show ? DiagnosisSeverity.Info : DiagnosisSeverity.Warning, "I2C_ADDRESS_SHARED", $"{names}: aynı I²C adresi ({address})",
+                    show ? "Hepsi aynı görüntüyü gösterir." : "Hepsi birden yanıt verir, okunan baytlar karışır.",
+                    free.Address != null ? $"{Called(free.Ref)}: I²C adresini {free.Address} yapın." : "Bu parçaların adresi değişmez: birini başka bir I²C hattına bağlayın.", parts.Select(Called).ToArray()));
+            }
+        }
+
+        /// <summary>The address a module answers at (0: none, or not known without a run). A GY-521's AD0, when wired, is its last bit.</summary>
+        private static int AddressOf(Model m, string refDes)
+        {
+            var (_, def, parameters) = m.Parts[refDes];
+            int address = Firmware.I2cWiring.Address(def.Id, parameters);
+            if (def.Id != "mpu6050" || m.Net(refDes, "AD0") is not { } ad0 || !(m.IsLow(ad0) || m.Conns(ad0).Any(c => !string.Equals(c.RefDes, refDes, StringComparison.OrdinalIgnoreCase)))) return address;
+            if (m.IsLow(ad0)) return 0x68;
+            if (m.Sim != null) return m.Compiled!.PinVoltage(m.Sim, refDes, "AD0") - m.Compiled.PinVoltage(m.Sim, refDes, "GND") > 0.5 * 3.3 ? 0x69 : 0x68;
+            return ad0 == m.Net(refDes, "VCC") || m.Supply.ContainsKey(ad0) ? 0x69 : 0;
+        }
 
         /// <summary>
         /// [kart-topragi] The parts fed at a supply pin whose ground goes nowhere: a wire forgotten. They have no supply, and what their pins do

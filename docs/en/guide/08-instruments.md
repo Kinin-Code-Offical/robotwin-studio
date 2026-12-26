@@ -162,7 +162,7 @@ Validation (`AcAnalysisTests`): a 1 kΩ / 1 µF low-pass is −3.01 dB and −45
 
 The **Fault finding** tab finds design mistakes in your circuit.
 
-- **Analyse**: scans the circuit by rules: supply short, LED without a resistor, reversed LED, reversed electrolytic capacitor, floating inputs, missing ground, driving a motor straight from a pin, missing flyback diode, regulator problems…
+- **Analyse**: scans the circuit by rules: supply short, LED without a resistor, reversed LED, reversed electrolytic capacitor, floating inputs, missing ground, driving a motor straight from a pin, missing flyback diode, regulator problems, two modules at one I²C address…
 - **Live in simulation**: watches during simulation how close parts get to their limits, whether the battery is overloaded (batteries, motor drivers, fuses and resistors by a load that lasts a second: a motor's start does not count), the current through the contacts of buttons, switches and relays (a 6 mm button carries 50 mA, an SRD relay 10 A; if yours is another, type its **Contact current**), a part's supply outside what its data sheet gives (9 V on an SG90 servo), a board's pin given more than its chip takes (5 V on an ESP32), a motor driver's supply voltage, a stepper motor's phase current and the steps it loses, why a switching regulator can't hold its output, whether the supply enters CC mode, and the multimeter fuse.
 - **Why?**: explains why a part burned.
 
