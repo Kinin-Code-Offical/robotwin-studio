@@ -91,6 +91,31 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(tilt > 0.9, "the fins keep it pointing up");
         }
 
+        /// <summary>
+        /// [roket-adim] A water rocket goes as fast as what it throws out makes it, dv = F·dt/m − g·dt with the m of the moment, whatever the
+        /// step: pushed at the mass left at the end of each step, it went 1 % too fast at 1 ms.
+        /// </summary>
+        [Fact]
+        public void AWaterRocketsSpeedDoesNotHangOnTheStep()
+        {
+            double Speed(double step)
+            {
+                var w = WorldExamples.WaterRocket(Lib);
+                var bottle = w.Objects.First(o => o.Name.Contains("PET"));
+                var p = Build(w);
+                p.Step = step;
+                p.Scene.MaxSubstep = step / 2;
+                var body = p.Scene.FindBody(bottle.Id)!;
+                while (p.Scene.Time < 0.65) p.Advance(1e-3, (AnalogSimulator?)null);
+                return body.Velocity.Z;
+            }
+
+            double whole = Speed(1e-3), half = Speed(0.5e-3), fine = Speed(0.125e-3);
+            _out.WriteLine($"0.15 s after its valve opens: {whole:F3} m/s at 1 ms, {half:F3} at 0.5, {fine:F3} at 0.125");
+            Assert.InRange(whole, 0.997 * fine, 1.003 * fine);
+            Assert.InRange(half, 0.998 * fine, 1.002 * fine);
+        }
+
         [Fact]
         public void AKnsbMotorReachesItsBurnRateEquilibriumPressureAndRealisticImpulse()
         {

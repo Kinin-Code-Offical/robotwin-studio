@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>What the bodies' operator does once their step is done (apart from it, so the step alone can run beside the circuit).</summary>
         private void AfterBodies()
         {
+            WeighVessels();   // [roket-adim] Sandbox/WorldPhysics.Gas.cs
             InduceCoils(Step);   // [enerji-induksiyon] what the coming step of the circuit has induced in it (Sandbox/WorldPhysics.Induction.cs)
             if (_fastened.Count > 0) StepGlue(Step);   // [yapisma] Sandbox/WorldPhysics.Bonds.cs
             StepFracture();   // [canli-kirilma] Sandbox/WorldPhysics.Fracture.cs

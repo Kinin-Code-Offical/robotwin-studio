@@ -1035,6 +1035,14 @@ namespace RobotTwin.CoreSim.Mechanics
         public double AxialInflow { get; private set; }
 
         private double _torqueRatio = 1.0;
+        private double _spun = double.NaN, _spunFor, _braked;   // [pervane-adim] in a liquid: its speed a substep ago, that substep and the drag torque over it
+
+        /// <summary>[pervane-adim] What a drag c·ω·|ω| takes off a speed that would be <paramref name="free"/> without it, by the speed it leaves: ω = free − c·ω·|ω|.</summary>
+        private static double SpunDrag(double free, double c)
+        {
+            double size = Math.Abs(free), left = c * size > 1e-9 ? (Math.Sqrt(1 + 4 * c * size) - 1) / (2 * c) : size;
+            return Math.Sign(free) * c * left * left;
+        }
 
         /// <summary>Rotor drag factor: H = factor·T·v⊥/(ω·R) (≈1 for small fixed-pitch props).</summary>
         public double RotorDragFactor { get; set; } = 1.0;
@@ -1129,12 +1137,20 @@ namespace RobotTwin.CoreSim.Mechanics
             else RotorDrag = 0;
 
             body.AddForceAtPoint(force, at);
-            // [d20-16] in a liquid the drag torque backward Euler on the body's own inertia about its axis: dτ/dω =
-            // 2·kQ·ρ·|ω| over the substep, so a light hub in water (815 times the air's drag) slows towards its speed instead
-            // of spinning back past it (in air the factor is a few thousandths and the torque stays as it was)
+            // [d20-16] in a liquid the drag torque backward Euler on the body's own inertia about its axis, so a light hub in water (815 times
+            // the air's drag) slows towards its speed instead of spinning back past it (in air it is a few thousandths and the torque stays as it was).
+            // [pervane-adim] Of the speed it comes to, with what else turns it (what turned it over the last substep): made smaller by the drag's own
+            // slope alone, the drag of a propeller at its steady speed was a seventh short at a substep of 0.5 ms, and it turned 7 % too fast
             double torque = DragTorque;
             if (InLiquid && body.Inertia.Z > 0)
-                torque /= 1 + 2 * TorqueCoefficient * DensityRatio * _torqueRatio * Math.Abs(w) * dt / body.Inertia.Z;
+            {
+                double inertia = body.Inertia.Z, c = TorqueCoefficient * DensityRatio * _torqueRatio * dt / inertia;
+                if (!double.IsNaN(_spun)) torque = SpunDrag(w + (w - _spun) * dt / _spunFor + _braked * dt / inertia, c) * inertia / dt;
+                else torque /= 1 + 2 * c * Math.Abs(w);
+                (_spun, _spunFor, _braked) = (w, dt, torque);
+            }
+            else _spun = double.NaN;
+
             body.AddTorque(up * (-SpinDirection * torque));
             // [d20-16] in a liquid the disc drives the water behind it back as hard as the water drives it on
             if (InLiquid && force.LengthSquared > 0) scene.PushLiquid?.Invoke(at - up * (Diameter / 2), Diameter / 2, -force * dt);

@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Results hang on the calculation step in fewer places.** A propeller under water turned 7 % too fast at the step a world runs by (its drag was made smaller by its own slope, also at a steady speed); a water rocket flew 1 % too fast, pushed at the mass left at the end of each step instead of the step's mean; and turbulence was drawn anew at every step, so that a check with half the step met another wind. [pervane-adim] [roket-adim] [ruzgar-adim]
 - A wire is rubbed where its middle lies over an edge, not at its bits alone: it hangs from a table's edge by as much of its length as friction holds (52 % at a coefficient of 0.5), where a third used to pull it off, and fewer wires quiver against an edge. [tel-kenar-surtunme]
 - A taut wire no longer sinks into a part of many corners. Its side was kept off the 64 corners at most that touch other parts, which end up to a few millimetres short of the part's own faces; cloth met such a part's faces short too. [eksik-kose]
 - A wire that friction holds stays where it lies. The last length pass of each step slid its lying bits with nothing to rub them, so slack wires crept over a table at up to 3 mm/s for as long as they were awake and drew light resistors and LEDs along. [tel-tutus]

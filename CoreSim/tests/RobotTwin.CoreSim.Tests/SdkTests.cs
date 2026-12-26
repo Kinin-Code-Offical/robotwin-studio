@@ -276,6 +276,27 @@ namespace RobotTwin.CoreSim.Tests
             Assert.NotEqual(a.Turbulence.X, c.Turbulence.X);
         }
 
+        /// <summary>[ruzgar-adim] The wind belongs to the world, not to the step it is read by: half the step meets the same turbulence and the same gusts.</summary>
+        [Fact]
+        public void TheWindIsTheSameWhateverStepReadsIt()
+        {
+            var s = new WindSettings { Speed = 3, Turbulence = "dryden", Intensity = 0.6, LengthScale = 8, Gusts = true, GustAmplitude = 2.5, GustInterval = 1, GustDuration = 0.4 };
+            var steps = new[] { 1e-3, 5e-4, 3e-4, 1.25e-4, 2e-3 };
+            var winds = steps.Select(_ => new WindModel(s, Vec3.Zero, 0, 42)).ToArray();
+            double farthest = 0, strongest = 0;
+            for (int at = 1; at <= 1000; at++)   // every 6 ms, whole numbers of each step
+            {
+                for (int k = 0; k < steps.Length; k++)
+                    for (int i = 0, n = (int)Math.Round(6e-3 / steps[k]); i < n; i++) winds[k].Advance(steps[k]);
+                strongest = Math.Max(strongest, winds[0].Gust.Length);
+                foreach (var w in winds) farthest = Math.Max(farthest, (w.Turbulence + w.Gust - winds[0].Turbulence - winds[0].Gust).Length);
+            }
+
+            _out.WriteLine($"6 s of wind read at {string.Join(", ", steps.Select(x => x * 1e3))} ms: at most {farthest:G3} m/s apart; strongest gust {strongest:F2} m/s");
+            Assert.True(strongest > 1, "a gust came");
+            Assert.InRange(farthest, 0, 1e-6);
+        }
+
         [Fact]
         public void DiscreteGustsAreOneMinusCosineAndBounded()
         {

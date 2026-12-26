@@ -81,6 +81,8 @@ v_e = \sqrt{\frac{2(p - p_a)/\rho_w + 2\,f\,h}{1 - (A_e/A_k)^2}}, \qquad \dot{m}
 
 $`h`$ su sütununun yüksekliği, $`A_k`$ kabın kesitidir. Su çıktıkça gaz genişler ve iş yapar ($`dU = -p\,dV`$); bu yüzden gaz soğur (fırlatmada −10 °C, uçuşta −23 °C görülür).
 
+Araç her adımda o adım boyunca taşıdığı kütlenin ortalamasıyla hızlanır: atılan su, lüleden çıkana kadar araçla birlikte gider.
+
 ## Ateşleme: e-kibrit, ateşleyici, alevin yayılması
 
 Yakıt, e-kibrit ateşlenince hemen yanmaz. Zincir şöyledir:

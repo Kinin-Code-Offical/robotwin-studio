@@ -99,6 +99,46 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [pervane-adim] A light propeller turned under water comes to the speed at which the water holds its torque, ω = √(τ/(k_Q·ρ/ρ₀)), and
+        /// let go it slows as 1/(1/ω₀ + k·t/I), whatever the step (it turned 8 % too fast at 0.5 ms, 17 % at 1 ms).
+        /// </summary>
+        [Theory]
+        [InlineData(0.05e-3)]
+        [InlineData(0.2e-3)]
+        [InlineData(0.5e-3)]
+        [InlineData(1e-3)]
+        public void APropellerInWaterTurnsAsFastAsItsTorqueHolds(double step)
+        {
+            const double torque = 2e-3, inertia = 9.075e-8, kq = 1.2e-10, k = kq * 998.2 / 1.225;
+            var s = new PhysicsScene { AirDensity = 0, GroundEnabled = false, Gravity = Vec3.Zero, MaxSubstep = step, LiquidDensityAt = (_, _) => 998.2 };
+            var hub = SceneBody.Cylinder("hub", 0.01, 0.005, 0.00045, Vec3.Zero, "pla");
+            hub.Inertia = new Vec3(inertia / 2, inertia / 2, inertia);
+            hub.LinearDrag = hub.AngularDrag = 0;
+            hub.DragArea = Vec3.Zero;
+            hub.LockPosition = 7;
+            s.AddBody(hub);
+            var prop = new Propeller { Body = hub, Diameter = 0.055, ThrustCoefficient = 1.7e-8, TorqueCoefficient = kq };
+            s.Propellers.Add(prop);
+            void Run(double seconds, double pushed)
+            {
+                for (int i = 0, n = (int)Math.Round(seconds / step); i < n; i++)
+                {
+                    prop.AngularVelocity = hub.AngularVelocity.Z;
+                    hub.AddTorque(new Vec3(0, 0, pushed));
+                    s.Step(step);
+                }
+            }
+
+            Run(0.05, torque);
+            double steady = hub.AngularVelocity.Z, holds = Math.Sqrt(torque / k);
+            Run(0.01, 0);
+            double left = hub.AngularVelocity.Z, slowed = 1 / (1 / steady + k * 0.01 / inertia);
+            _out.WriteLine($"step {step * 1e3} ms: {steady:F2} rad/s (√(τ/k) {holds:F2}); 10 ms after it is let go {left:F2} rad/s ({slowed:F2})");
+            Assert.InRange(steady, 0.998 * holds, 1.002 * holds);
+            Assert.InRange(left, 0.93 * slowed, 1.07 * slowed);
+        }
+
+        /// <summary>
         /// [d20-16] The "su-alti-robotu" template: its bow thruster takes it round and round in the tank's middle under water, upright
         /// on its keel, its motor loaded down by the water as the propeller's own test says. It touches nothing, so runs nudged by
         /// 10⁻⁷ m stay together (without a keel it rolled over in half a second, and where it went from there was chance).

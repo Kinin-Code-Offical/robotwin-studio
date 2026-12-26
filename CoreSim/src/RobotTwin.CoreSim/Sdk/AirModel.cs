@@ -51,7 +51,8 @@ namespace RobotTwin.CoreSim.Sdk
     /// Turbulence ("dryden") is a first-order Gauss–Markov process per axis,
     /// u[k+1] = a·u[k] + σ·√(1−a²)·n, a = exp(−V·Δt/L). Its spectrum is the Dryden longitudinal
     /// form σ²·2L/(πV)/(1+(LΩ)²); the true Dryden lateral/vertical spectra are second order,
-    /// approximated here with the same first-order filter. Turbulence is spatially uniform
+    /// approximated here with the same first-order filter. [ruzgar-adim] It is drawn at every millisecond of the wind's own time, whatever
+    /// the step it is read by, and goes straight from one to the next: half the step meets the same wind. Turbulence is spatially uniform
     /// (one sample for the whole world, "frozen" in space), which is adequate for objects much
     /// smaller than L.
     /// </remarks>
@@ -61,7 +62,10 @@ namespace RobotTwin.CoreSim.Sdk
         private readonly Vec3 _mean;
         private readonly double _legacyGust;
         private readonly SdkRandom _rx, _ry, _rz, _rg;
-        private Vec3 _turb;
+        private const double Tick = 1e-3;   // s, between two draws of the turbulence
+
+        private Vec3 _turb, _from, _to;
+        private long _drawn;
         private double _gustStart = double.NaN, _gustAmp, _nextGust;
         private Vec3 _gustDir;
 
@@ -80,7 +84,7 @@ namespace RobotTwin.CoreSim.Sdk
             if (IsDryden)
             {
                 // Start from the stationary distribution so statistics hold from t = 0.
-                _turb = new Vec3(_rx.NextGaussian() * SigmaH, _ry.NextGaussian() * SigmaH, _rz.NextGaussian() * SigmaV);
+                _turb = _from = _to = new Vec3(_rx.NextGaussian() * SigmaH, _ry.NextGaussian() * SigmaH, _rz.NextGaussian() * SigmaV);
             }
 
             if (_s.Gusts) _nextGust = _rg.NextExponential(Math.Max(0.1, _s.GustInterval));
@@ -115,12 +119,23 @@ namespace RobotTwin.CoreSim.Sdk
             Time += dt;
             if (IsDryden)
             {
-                double a = Math.Exp(-dt / CorrelationTime);
-                double b = Math.Sqrt(Math.Max(0, 1 - a * a));
-                _turb = new Vec3(
-                    a * _turb.X + b * SigmaH * _rx.NextGaussian(),
-                    a * _turb.Y + b * SigmaH * _ry.NextGaussian(),
-                    a * _turb.Z + b * SigmaV * _rz.NextGaussian());
+                double at = Time / Tick;
+                if (_drawn < at - 1e-6)
+                {
+                    double a = Math.Exp(-Tick / CorrelationTime);
+                    double b = Math.Sqrt(Math.Max(0, 1 - a * a));
+                    for (; _drawn < at - 1e-6; _drawn++)
+                    {
+                        _from = _to;
+                        _to = new Vec3(
+                            a * _from.X + b * SigmaH * _rx.NextGaussian(),
+                            a * _from.Y + b * SigmaH * _ry.NextGaussian(),
+                            a * _from.Z + b * SigmaV * _rz.NextGaussian());
+                    }
+                }
+
+                double left = _drawn - at;
+                _turb = left < 1e-6 ? _to : _to + (_from - _to) * Math.Min(1, left);
             }
             else if (IsSine)
             {
@@ -137,7 +152,7 @@ namespace RobotTwin.CoreSim.Sdk
                 double dur = Math.Max(0.05, _s.GustDuration);
                 if (double.IsNaN(_gustStart) && Time >= _nextGust)
                 {
-                    _gustStart = Time;
+                    _gustStart = _nextGust;   // [ruzgar-adim] when it comes, not the step that sees it
                     _gustAmp = _s.GustAmplitude * (0.5 + 0.5 * _rg.NextDouble());
                 }
 
@@ -146,9 +161,9 @@ namespace RobotTwin.CoreSim.Sdk
                     double u = (Time - _gustStart) / dur;
                     if (u >= 1)
                     {
+                        _nextGust = _gustStart + dur + _rg.NextExponential(Math.Max(0.1, _s.GustInterval));
                         _gustStart = double.NaN;
                         Gust = Vec3.Zero;
-                        _nextGust = Time + _rg.NextExponential(Math.Max(0.1, _s.GustInterval));
                     }
                     else Gust = _gustDir * (_gustAmp * 0.5 * (1 - Math.Cos(2 * Math.PI * u)));
                 }

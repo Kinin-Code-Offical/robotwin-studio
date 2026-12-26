@@ -79,14 +79,15 @@ namespace RobotTwin.CoreSim.Sandbox
             double e = 0;
             var g = Scene.Gravity;
             foreach (var b in Scene.Bodies)
-            {
-                if (b.IsStatic) continue;
-                var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
-                e += 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
-                     - b.Mass * g.Dot(b.Position);
-            }
-
+                if (!b.IsStatic) e += MechanicalEnergyOf(b, g);
             return e;
+        }
+
+        private static double MechanicalEnergyOf(SceneBody b, Vec3 g)
+        {
+            var w = (b.Orientation * b.PrincipalAxes).InverseRotate(b.AngularVelocity);
+            return 0.5 * b.Mass * b.Velocity.LengthSquared + 0.5 * (b.Inertia.X * w.X * w.X + b.Inertia.Y * w.Y * w.Y + b.Inertia.Z * w.Z * w.Z)
+                   - b.Mass * g.Dot(b.Position);
         }
 
         /// <summary>Each account now: its store, what came in and went out, and what it is short of (J).</summary>

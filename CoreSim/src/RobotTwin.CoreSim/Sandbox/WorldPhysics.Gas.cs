@@ -195,6 +195,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public double TearForce;              // N [burst] the reaction of what leaves through the tear, across the axis
             public bool Choked;
             public Vec3 PrevVelocity;
+
+            /// <summary>[roket-adim] What it weighs and how hard it turns once the step is over; NaN when what it holds stayed.</summary>
+            public (double Mass, Vec3 Inertia) After = (double.NaN, Vec3.Zero);
             public double HeatJ;                  // J into the wall since the last thermal step
 
             public double GasMass => AirMass + ProductMass + IgniterGasMass;
@@ -357,6 +360,20 @@ namespace RobotTwin.CoreSim.Sandbox
             double m = v.DryMass + contents;
             b.Mass = m + b.WireMass;   // [tel-ucu]
             b.Inertia = v.DryInertia * (m / Math.Max(1e-9, v.DryMass)) + b.WireInertia;
+        }
+
+        /// <summary>[roket-adim] After the bodies' step: every vessel weighs what is left in it.</summary>
+        private void WeighVessels()
+        {
+            foreach (var v in _vessels)
+            {
+                if (double.IsNaN(v.After.Mass)) continue;
+                var b = v.Item.Body;
+                double held = b.IsStatic ? 0 : MechanicalEnergyOf(b, Scene.Gravity);
+                (b.Mass, b.Inertia) = v.After;
+                v.After.Mass = double.NaN;
+                if (!b.IsStatic) Energy.Book(EnergyAccount.Fluid, EnergyAccount.Mechanical, MechanicalEnergyOf(b, Scene.Gravity) - held, "gaz");   // the motion and height of what left at the step's end went with it
+            }
         }
 
         /// <summary>The state of a vessel (null when the object holds no gas).</summary>
@@ -675,7 +692,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (Math.Abs(v.Thrust) > 1e-9) body.AddForceAtPoint(-axisW * v.Thrust, nozzleW);
                 v.TearForce = tearImpulse / dt;
                 if (v.TearForce > 1e-9) body.AddForceAtPoint(-sideW * v.TearForce, tearW);   // [burst] the jet leaves sideways
+                var (massBefore, inertiaBefore) = (body.Mass, body.Inertia);
                 UpdateVesselMass(v);
+                if (body.Mass != massBefore)
+                {
+                    // [roket-adim] the bodies' step moves the mean of what it weighs over it: what leaves in the step is pushed
+                    // along until it leaves. Moved at what is left, a water rocket went 1 % too fast at a step of 1 ms.
+                    v.After = (body.Mass, body.Inertia);
+                    (body.Mass, body.Inertia) = ((massBefore + body.Mass) / 2, (inertiaBefore + body.Inertia) * 0.5);
+                }
 
                 // The wall gives way when the hoop stress reaches its strength.
                 if (!v.Burst && v.Pressure - pa > v.BurstGauge)

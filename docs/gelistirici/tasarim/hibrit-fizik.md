@@ -501,8 +501,16 @@ uygulamanın ve başsız koşucunun kurduğu gibi kurulup koşulur; bozulmaması
 - Hiçbir cisim zeminin altına geçmez.
 
 Bozulan bir dünya, hatayı hâlâ veren en küçük hâline sadeleştirilir (cisimler teker teker çıkarılır) ve tohumuyla birlikte yazılır;
-böylece regresyon testine dönüşür. Sonraki dilimler: yarım adım yakınsaması, momentum, eklemler ve ipler, ısı. Aynı üreteç
+böylece regresyon testine dönüşür. Aynı üreteç
 eğitim verisinin düzeneklerini de verir.
+
+**Yarım adım yakınsaması** (`RandomLabStepTests`). Rastgele boyutlu dokuz düzenek (sürtünmeli rampada blok, kayıp yuvarlanan
+top, seken top, sürtünmeli menteşede sarkaç, motorlu krank, yaylı kızak, masadan kayan blok, kafa kafaya iki kutu, kola düşen
+ağırlık) 1, 0,5, 0,25 ve 0,125 ms adımda koşar: her yarılamada uçların arası kapanır (ortancası %70'in altına), dünyanın
+cisim adımında (0,5 ms) yarı adımla fark düzeneğe göre en çok 0,01–1,4 mm'dir. Aynı ölçü bütün hazır dünyalarda yapıldı ve
+adıma bağlı üç şey buldu: su altındaki pervane 0,5 ms'de %7 hızlı dönüyordu, su roketi 1 ms'de %1 hızlı gidiyordu, türbülans
+her adımda yeniden çekildiği için yarım adım başka bir rüzgâra rastlıyordu. Üçü de düzeltildi. Yakınsamayan iki yer: bir
+sekmede yuvarlanması duran top ([seken-yuvarlanma]) ve denetleyicisiz uçan drone (dengesiz; kalkıştaki farkı büyütür).
 
 **Durum.** İlk dilim girdi (`RandomLabTests`): 3–150 mm'lik cisimler 1,5 m'ye kadar yükseklikten, 100 tohumda hiçbiri
 kuralları bozmadı; testte 60 tohum koşuyor. Enerji kuralı yalnız dünya sakinken uygulanır: çarpışma anında yumuşak temasın
