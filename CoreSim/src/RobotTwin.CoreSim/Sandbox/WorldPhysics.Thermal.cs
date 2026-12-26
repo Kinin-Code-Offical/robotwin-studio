@@ -95,6 +95,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[temas-isi] Its surface the faces it touches cover now (m²), and by cell with a field: none of it in the air.</summary>
             public double Covered;
+
+            /// <summary>[bag-isisi] How long it has lain on the ground (s).</summary>
+            public double GroundFor;
+
+            /// <summary>[bag-isisi] Of a part of one temperature: the heat coming in through its faces to −x, +x, −y, +y, −z, +z (W), now and as far as it has come through.</summary>
+            public double[]? Entering, Crossing;
             public double[]? CoveredCells;
 
             /// <summary>[temas-isi] Its path into the ground it stands on, to the room's temperature (W/K), and by cell with a field.</summary>
@@ -119,8 +125,27 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[perf] A radiation link's share of its pair's exchange, and the pair's A·F: its conductance each step is g·Share/Af.</summary>
             public double Share, Af;
 
-            /// <summary>[e-render-fizik] The cells of a field part it conducts through (at the joint's anchor); −1 for the whole part.</summary>
+            /// <summary>[e-render-fizik] The cells of a field part it conducts through (under the face, or at the joint's anchor); −1 for the whole part.</summary>
             public int CellA = -1, CellB = -1;
+
+            /// <summary>[bag-isisi] What a joint's face covers of both parts' surfaces (m²): the air does not reach it.</summary>
+            public double Covers;
+
+            /// <summary>[bag-isisi] Of a joint's face: what it has whatever the time (m²·K/W), and how long it has carried (s).</summary>
+            public double Fixed, For;
+
+            /// <summary>[bag-isisi] From the face to the middle of the cell under it in each part (m); 0 for one of a single temperature.</summary>
+            public double HalfA, HalfB;
+
+            /// <summary>[bag-isisi] The face it goes through (m²), a joint's or a touching one's; 0 where it is not known.</summary>
+            public double Face;
+
+            /// <summary>[bag-isisi] Of a part of one temperature: the way out of it at the face (its own frame) and a sixth of its depth's resistance (K/W); 0 for others.</summary>
+            public Vec3 OutA, OutB;
+            public double SixthA, SixthB;
+
+            /// <summary>[bag-isisi] What the heat going on through the parts' other faces adds to the difference it feels, A over B (K).</summary>
+            public double Through;
         }
 
         /// <summary>
@@ -185,6 +210,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _bearingHeat.Clear();
             _thermalNodes.Clear();
             _thermalLinks.Clear();
+            _heatLetGo.Clear();
             _motorThermal.Clear();
             _peltierThermal.Clear();   // [cf-aktuator]
             _batteryThermal.Clear();
@@ -266,19 +292,25 @@ namespace RobotTwin.CoreSim.Sandbox
                 // a part fitted in a bore touches with its whole surface (a 6 x 20 mm cartridge: 4.3 cm2, not its 1.2 cm2 side)
                 bool fitted = fastening?.Fitted == true;
                 double fa = fitted ? a.Area : Footprint(a), fb = fitted ? b.Area : Footprint(b);
-                double g = (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * Math.Min(fa, fb);
-                // [isil-temas] two metal parts screwed together: their contact by its preload, their ISO 2768-2 K flatness and machined roughness
-                if (fastening?.Id == "vida-somun" && a.Material.E >= 20e9 && b.Material.E >= 20e9 && _boltLives.Find(x => x.Joint == j.Id) is { } bolt)
+                double Through(double area)
                 {
-                    double area = Math.Min(fa, fb), span = 2 * Math.Sqrt(area / Math.PI);
-                    var flat = Sandbox.ContactConductance.Flat(a.Material.Conductivity, b.Material.Conductivity, a.Material.E, a.Material.Nu, b.Material.E, b.Material.Nu,
-                        3 * Math.Min(a.Material.Yield, b.Material.Yield), bolt.Screws * bolt.Assembly, area, Sandbox.ContactConductance.FlatnessK(span), Sandbox.ContactConductance.MachinedSigma);
-                    g = flat.Contact + flat.Air;
+                    // [isil-temas] two metal parts screwed together: their contact by its preload, their ISO 2768-2 K flatness and machined roughness
+                    if (fastening?.Id == "vida-somun" && a.Material.E >= 20e9 && b.Material.E >= 20e9 && _boltLives.Find(x => x.Joint == j.Id) is { } bolt)
+                    {
+                        double span = 2 * Math.Sqrt(area / Math.PI);
+                        var flat = Sandbox.ContactConductance.Flat(a.Material.Conductivity, b.Material.Conductivity, a.Material.E, a.Material.Nu, b.Material.E, b.Material.Nu,
+                            3 * Math.Min(a.Material.Yield, b.Material.Yield), bolt.Screws * bolt.Assembly, area, Sandbox.ContactConductance.FlatnessK(span), Sandbox.ContactConductance.MachinedSigma);
+                        return flat.Contact + flat.Air;
+                    }
+
+                    return (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * area;
                 }
 
-                var link = new ThermalLink { A = a, B = b, G = g, Joint = j.Id };
+                // [bag-isisi] through the faces that meet (Sandbox/WorldPhysics.JointHeat.cs)
+                if (j.Kind == WorldJointKind.Fixed && !fitted && LinkFaces(j.Id, a, b, fastening is { Sticks: true } ? fastening.Fills : JointFills, Through)) continue;
+                var link = new ThermalLink { A = a, B = b, G = Through(Math.Min(fa, fb)), Joint = j.Id };
                 // [e-render-fizik] through the cells at the joint's anchor (a rod held at one end is heated at that end)
-                var anchor = new Vec3(j.AnchorX, j.AnchorY, j.AnchorZ);
+                var anchor = j.Anchor ?? (BodyLoads.Meeting(a.Item.Body, b.Item.Body) is { } meet ? a.Item.Body.ToWorld(meet) : a.Item.Body.Position);
                 link.CellA = CellOf(a, a.Item.Body, anchor);
                 link.CellB = CellOf(b, b.Item.Body, anchor);
                 _thermalLinks.Add(link);
@@ -979,7 +1011,7 @@ namespace RobotTwin.CoreSim.Sandbox
             const double sigma = 5.670374419e-8;
             double fall = Scene.Gravity.Length;   // [cekim-isi] warm air rises by the world's own gravity: on the Moon it cools a part less
             HangWires(fall);
-            UpdateTouching();   // [temas-isi] what rests on what, and how well it conducts (Sandbox/WorldPhysics.TouchHeat.cs)
+            UpdateTouching(h);   // [temas-isi] what rests on what, and how well it conducts (Sandbox/WorldPhysics.TouchHeat.cs)
             UpdateRadiation(h);   // [d4-11] the parts' view of each other as they now stand (Sandbox/WorldPhysics.Radiation.cs)
             foreach (var n in _thermalNodes)
             {
@@ -1086,6 +1118,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             if (_heatSources.Count > 0) HeatSourcesIn();   // [fir-isi] a body's own heater; a thermostat's is found in the sweeps
 
+            CrossParts(h);   // [bag-isisi]
+
             // Backward Euler on the network, Gauss–Seidel sweeps (unconditionally stable). Each sweep solves the same step from
             // T(n): it used the last sweep's T instead, so three sweeps were three steps and every part heated and cooled three
             // times too fast (a 20 mm steel cube in still air lost 1.76 K in 10 s for the 0.60 K its 12.8 W/m²K give).
@@ -1176,7 +1210,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                     foreach (var (l, atA) in n.Links)
                     {
-                        num += l.G * (atA ? TempOf(l.B, l.CellB) : TempOf(l.A, l.CellA));
+                        num += l.G * (atA ? TempOf(l.B, l.CellB) - l.Through : TempOf(l.A, l.CellA) + l.Through);
                         den += l.G;
                     }
 
@@ -1349,13 +1383,13 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly HashSet<SceneJoint> _meltedJoints = new HashSet<SceneJoint>();
 
         /// <summary>
-        /// The material's state at its hottest place (its one temperature, or its field's hottest cell) and each of its joints
-        /// as strong as the material is where it sits ([e-render-fizik] its cell at the joint's anchor): a PLA bar warmed at one
+        /// The material's state at its hottest place (its one temperature, or its field's hottest cell or face) and each of its joints
+        /// as strong as the material is where it sits ([bag-isisi] its faces at the joint): a PLA bar warmed at one
         /// end softens and lets go there while the joint at its cold end holds.
         /// </summary>
         private void Respond(ThermalNode n)
         {
-            double hot = n.Field?.Hottest ?? n.T;
+            double hot = HottestWithFaces(n);
             string state = n.Material.StateAt(hot);
             var o = n.Item.Object;
             if (state != n.State)
@@ -1365,7 +1399,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double held = double.NegativeInfinity;
                 if (n.Field != null)
                     foreach (var sj in Scene.Joints)
-                        if (n.Solids.Contains(sj.A) || sj.B != null && n.Solids.Contains(sj.B)) held = Math.Max(held, TempAtJoint(n, sj));
+                        if (n.Solids.Contains(sj.A) || sj.B != null && n.Solids.Contains(sj.B)) held = Math.Max(held, HottestAtJoint(n, sj));
                 bool spot = n.Field != null && n.Material.StateAt(held) != state;
                 string mat = n.Material.Name;
                 string msg = state switch

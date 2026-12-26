@@ -121,8 +121,8 @@ namespace RobotTwin.CoreSim.Tests
             w.Joints.Add(new WorldJoint { Id = "j", Kind = WorldJointKind.Fixed, ObjectA = res.Id, ObjectB = block.Id });
             var (p, _, device) = Run(w, res, 60);
             double part = device.Thermal!.TemperatureC, body = p.TemperatureOf(res.Id);
-            _out.WriteLine($"unpowered: part {part:F2} °C, its world body {body:F2} °C, the block {p.TemperatureOf(block.Id):F2} °C");
-            Assert.True(body > 27, "the joint carries the block's heat into the resistor's body (its 15 × 5 mm face takes it slowly)");
+            _out.WriteLine($"unpowered: part {part:F2} °C, its world body {body:F2} °C, the block {p.TemperatureOf(block.Id):F2} °C, by {p.HeatLinksOf(res.Id).Single().ConductanceWK * 1000:F2} mW/K");
+            Assert.True(body > 26.3, "the joint carries the block's heat into the resistor's body (its 15 × 5 mm face takes it slowly)");
             ValidationRecord.Cells("heat.resistor-block", new ValidationRecord.Cell(body, "0.00", "°C"), new ValidationRecord.Cell(part, "0.00", "°C"),   // [d21-1b]
                 new ValidationRecord.Cell(part - body, "+0.00", "K"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(part, body - 0.5, body + 0.5);

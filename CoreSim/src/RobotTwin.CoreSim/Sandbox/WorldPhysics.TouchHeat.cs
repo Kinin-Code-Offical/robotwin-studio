@@ -30,6 +30,9 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             public readonly List<ThermalLink> Links = new List<ThermalLink>();
             public bool Now;
+
+            /// <summary>How long they have touched (s).</summary>
+            public double For;
         }
 
         private readonly Dictionary<(ThermalNode A, ThermalNode B), TouchPath> _touching = new Dictionary<(ThermalNode, ThermalNode), TouchPath>();
@@ -48,14 +51,21 @@ namespace RobotTwin.CoreSim.Sandbox
         private void BuildTouching()
         {
             _touching.Clear();
+            FindJoined();
+        }
+
+        /// <summary>The pairs whose heat goes through their joint.</summary>
+        private void FindJoined()
+        {
             _touchJoined.Clear();
             foreach (var l in _thermalLinks)
-                if (!l.Radiation && !ReferenceEquals(l.A.Item, l.B.Item)) _touchJoined.Add(PairKey(l.A, l.B));
+                if (!l.Radiation && !l.Touch && !ReferenceEquals(l.A.Item, l.B.Item)) _touchJoined.Add(PairKey(l.A, l.B));
         }
 
         /// <summary>Each touching pair's path as it is now; the paths of pairs apart taken away.</summary>
-        private void UpdateTouching()
+        private void UpdateTouching(double h)
         {
+            DropLetGo();   // [bag-isisi]
             foreach (var list in _touchNow.Values) list.Clear();
             foreach (var list in _groundNow.Values) list.Clear();
             _contactScratch.Clear();
@@ -72,10 +82,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (n.CoveredCells != null) Array.Clear(n.CoveredCells, 0, n.CoveredCells.Length);
             }
 
+            foreach (var l in _thermalLinks)
+            {
+                if (!(l.Covers > 0)) continue;
+                l.For += h;
+                l.G = FaceConductance(l);
+                CoverCell(l.A, l.CellA, l.Covers);
+                CoverCell(l.B, l.CellB, l.Covers);
+            }
+
             foreach (var (pair, list) in _touchNow)
-                if (list.Count > 0) Touch(pair.A, pair.B, list);
+                if (list.Count > 0) Touch(pair.A, pair.B, list, h);
             foreach (var (n, list) in _groundNow)
+            {
+                n.GroundFor = list.Count > 0 ? n.GroundFor + h : 0;
                 if (list.Count > 0) TouchGround(n, list);
+            }
 
             List<(ThermalNode, ThermalNode)>? gone = null;
             foreach (var (pair, path) in _touching)
@@ -113,6 +135,15 @@ namespace RobotTwin.CoreSim.Sandbox
             }
         }
 
+        private static void CoverCell(ThermalNode n, int cell, double area)
+        {
+            if (n.Item.StandIn) return;
+            n.Covered += area;
+            if (n.Field == null || cell < 0) return;
+            if (n.CoveredCells?.Length != n.Field.Count) n.CoveredCells = new double[n.Field.Count];
+            n.CoveredCells![cell] += area;
+        }
+
         private void Detach(ThermalLink l)
         {
             _thermalLinks.Remove(l);
@@ -142,7 +173,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// where: its middle and the two directions across its normal (<see cref="_touchHull"/> is its outline in them). False when
         /// nothing presses.
         /// </summary>
-        private bool Conductance(ThermalNode a, ThermalNode? b, Analysis.Fem.StructuralMaterial mb, double acrossB, List<ContactSample> contacts, out double g, out double area, out bool face, out Vec3 at, out Vec3 u, out Vec3 v)
+        private bool Conductance(ThermalNode a, ThermalNode? b, Analysis.Fem.StructuralMaterial mb, double acrossB, List<ContactSample> contacts, double age, out double g, out double area, out bool face, out Vec3 at, out Vec3 u, out Vec3 v)
         {
             double force = 0;
             var normal = Vec3.Zero;
@@ -243,18 +274,11 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            // on into each part
-            double Spread(SceneBody body, double k)
-            {
-                var size = SizeOf(body);
-                var n = body.Orientation.InverseRotate(normal);
-                double deep = Math.Abs(n.X) * size.X + Math.Abs(n.Y) * size.Y + Math.Abs(n.Z) * size.Z, wide = size.X * size.Y * size.Z / Math.Max(1e-6, deep);
-                double ring = Math.Max(patch, Math.Sqrt(wide / Math.PI));
-                return Math.Pow(1 - patch / ring, 1.5) / (4 * k * patch) + deep / 3 / (k * Math.PI * ring * ring);
-            }
-
-            double on = first.B == null ? 1 / (4 * kb * patch) : b!.Field != null ? 0 : Spread(ReferenceEquals(Node(first.A), a) ? first.B : first.A, kb);
-            if (a.Field == null) on += Spread(ReferenceEquals(Node(first.A), a) ? first.A : first.B!, ka);
+            // on into each part (from a face to the middles of the cells under it)
+            double under = face ? area : 0;
+            double Half(ThermalNode n, double k) => under > 0 && n.Item.Flex == null ? Reached(n, CellAcross(n, normal) / 2, age) / (k * under) : 0;
+            double on = first.B == null ? 1 / (4 * kb * patch) : b!.Field != null ? Half(b, kb) : SpreadInto(ReferenceEquals(Node(first.A), a) ? first.B : first.A, normal, patch, kb);
+            on += a.Field != null ? Half(a, ka) : SpreadInto(ReferenceEquals(Node(first.A), a) ? first.A : first.B!, normal, patch, ka);
             g = 1 / (1 / g + on);
 
             ThermalNode? Node(SceneBody body) => _thermalByBody.TryGetValue(body, out var n) ? FacesOf(n, a, b) : null;
@@ -314,7 +338,7 @@ namespace RobotTwin.CoreSim.Sandbox
             string floor = Scene.GroundMaterialAt(contacts[0].Point.X, contacts[0].Point.Y);
             if (!_floorSolids.TryGetValue(floor, out var solid)) _floorSolids[floor] = solid = FloorSolid(floor);
             if (n.Item.StandIn) return;   // (nothing known of its shape: its datasheet says what it sheds)
-            if (!Conductance(n, null, solid, 0.1, contacts, out double g, out double area, out bool face, out var at, out var u, out var v)) return;
+            if (!Conductance(n, null, solid, 0.1, contacts, n.GroundFor, out double g, out double area, out bool face, out var at, out var u, out var v)) return;
             if (face) n.Covered += area;
             n.GGround = g;
             if (n.Field == null) return;
@@ -346,11 +370,13 @@ namespace RobotTwin.CoreSim.Sandbox
             return list;
         }
 
-        private void Touch(ThermalNode a, ThermalNode b, List<ContactSample> contacts)
+        private void Touch(ThermalNode a, ThermalNode b, List<ContactSample> contacts, double h)
         {
-            if (!Conductance(a, b, b.Material, b.Across, contacts, out double g, out double area, out bool face, out var at, out var u, out var v)) return;
-            if (!_touching.TryGetValue((a, b), out var path)) _touching[(a, b)] = path = new TouchPath();
-            path.Now = true;
+            bool known = _touching.TryGetValue((a, b), out var path);
+            if (!Conductance(a, b, b.Material, b.Across, contacts, known ? path!.For + h : h, out double g, out double area, out bool face, out var at, out var u, out var v)) return;
+            if (!known) _touching[(a, b)] = path = new TouchPath();
+            path!.Now = true;
+            path.For += h;
             if (face)
             {
                 if (!a.Item.StandIn) a.Covered += area;
@@ -400,7 +426,18 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
-            foreach (var l in path.Links) l.G = g * shares[(l.CellA, l.CellB)];
+            double under = face ? area : 0;
+            var normal = u.Cross(v);
+            double HalfOf(ThermalNode n) => under > 0 && n.Field != null && n.Item.Flex == null ? CellAcross(n, normal) / 2 : 0;
+            double halfA = HalfOf(a), halfB = HalfOf(b);
+            var (outA, sixthA) = OutOf(a, normal, at);
+            var (outB, sixthB) = OutOf(b, normal, at);
+            foreach (var l in path.Links)
+            {
+                double share = shares[(l.CellA, l.CellB)];
+                (l.G, l.Face, l.For, l.HalfA, l.HalfB) = (g * share, under * share, path.For, halfA, halfB);
+                (l.OutA, l.SixthA, l.OutB, l.SixthB) = (outA, sixthA, outB, sixthB);
+            }
         }
 
         /// <summary>A machined part's edges and corners are broken by a fifth of a millimetre or so.</summary>

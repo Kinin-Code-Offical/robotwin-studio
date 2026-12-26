@@ -174,15 +174,16 @@ namespace RobotTwin.CoreSim.Sandbox
         /// held part's face there and the holder's within what the glue fills. The points lie as Gauss's do, so a rectangle's area and its
         /// resistance to a moment come out exact. A face belongs to the side it looks to most.
         /// </summary>
-        private static List<(Vec3 At, Vec3 Normal, double Area)> MeetingFaces(SceneBody child, SceneBody parent, double fills)
+        private static List<(Vec3 At, Vec3 Normal, double Area, Vec3 Corner, Vec3 Wide, Vec3 Tall)> MeetingFaces(SceneBody child, SceneBody parent, double fills)
         {
-            var found = new List<(Vec3 At, Vec3 Normal, double Area, double Gap)>();
-            if (child.EffectiveShape is not { } own || parent.EffectiveShape is not { } its) return new List<(Vec3, Vec3, double)>();
+            var found = new List<(Vec3 At, Vec3 Normal, double Area, Vec3 Corner, Vec3 Wide, Vec3 Tall, double Gap)>();
+            var none = new List<(Vec3, Vec3, double, Vec3, Vec3, Vec3)>();
+            if (child.EffectiveShape is not { } own || parent.EffectiveShape is not { } its) return none;
             var toParent = (parent.Orientation.Conjugate * child.Orientation).Normalized();
             Vec3 shift = parent.Orientation.InverseRotate(child.Position - parent.Position);
             var a = own.WorldBounds(Vec3.Zero, Quat.Identity);
             var b = its.WorldBounds(child.Orientation.InverseRotate(parent.Position - child.Position), toParent.Conjugate);
-            if (a.IsEmpty || b.IsEmpty) return new List<(Vec3, Vec3, double)>();
+            if (a.IsEmpty || b.IsEmpty) return none;
             Vec3 low = Vec3.Max(a.Min, b.Min), high = Vec3.Min(a.Max, b.Max);
             for (int side = 0; side < 6; side++)
             {
@@ -203,19 +204,29 @@ namespace RobotTwin.CoreSim.Sandbox
                         var look = face + way * into;
                         if (!parent.RaycastSolid(its, shift + toParent.Rotate(look), toParent.Rotate(Along(n, sign)), into + GlueReach, out double to, out var back) || to <= 0) continue;
                         if (toParent.Conjugate.Rotate(back).Dot(outward) > -0.7) continue;
-                        found.Add((face, -outward, wide * tall * GaussShare[i] * GaussShare[k] / Math.Abs(Of(outward, n)), to - into));
+                        // (each point stands for a stretch as long as its share, end to end)
+                        var corner = Along(u, wide * (GaussFrom[i] - GaussAt[i])) + Along(v, tall * (GaussFrom[k] - GaussAt[k]));
+                        found.Add((face, -outward, wide * tall * GaussShare[i] * GaussShare[k] / Math.Abs(Of(outward, n)), corner, Along(u, wide * GaussShare[i]), Along(v, tall * GaussShare[k]), to - into));
                     }
             }
 
-            if (found.Count == 0) return new List<(Vec3, Vec3, double)>();
+            if (found.Count == 0) return none;
             double near = Math.Max(0, found.Min(x => x.Gap)) + fills;   // drawn a little apart: from where they are nearest
-            return found.Where(x => x.Gap <= near).Select(x => (x.At, x.Normal, x.Area)).ToList();
+            return found.Where(x => x.Gap <= near).Select(x => (x.At, x.Normal, x.Area, x.Corner, x.Wide, x.Tall)).ToList();
 
             static double Of(Vec3 x, int axis) => axis == 0 ? x.X : axis == 1 ? x.Y : x.Z;
         }
 
         // Gauss–Legendre, twelve points on 0…1
-        private static readonly double[] GaussAt = new double[12], GaussShare = GaussPoints(GaussAt);
+        private static readonly double[] GaussAt = new double[12], GaussShare = GaussPoints(GaussAt), GaussFrom = GaussStarts();
+
+        /// <summary>Where each point's stretch begins, its share long: the points come from the far end back.</summary>
+        private static double[] GaussStarts()
+        {
+            var from = new double[GaussAt.Length];
+            foreach (int i in Enumerable.Range(0, from.Length)) from[i] = Enumerable.Range(0, from.Length).Where(k => GaussAt[k] < GaussAt[i]).Sum(k => GaussShare[k]);
+            return from;
+        }
 
         private static double[] GaussPoints(double[] at)
         {

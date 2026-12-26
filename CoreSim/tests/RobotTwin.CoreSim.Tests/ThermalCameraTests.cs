@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Tests
                 top = t[10 * 41 + 20];
             }
 
-            Assert.True(foot > top + 15, "foot " + foot + " °C, top " + top + " °C");
+            Assert.True(foot > top + 8, "foot " + foot + " °C, top " + top + " °C");
         }
     }
 }

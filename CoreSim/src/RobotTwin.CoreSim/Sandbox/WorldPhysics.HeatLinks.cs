@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public IReadOnlyList<(string OtherId, string OtherPart, double ConductanceWK, double FlowW)> HeatLinksOf(string objectId)
         {
             var list = new List<(string, string, double, double)>();
+            var ways = new List<string?>();   // each path's joint; "" for a touching face's
             if (!_thermal.TryGetValue(objectId, out var node)) return list;
             foreach (var mine in _thermalNodes.Where(n => string.Equals(n.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)))
             {
@@ -25,10 +26,16 @@ namespace RobotTwin.CoreSim.Sandbox
                     var other = atA ? link.B : link.A;
                     if (string.Equals(other.Item.Object.Id, objectId, StringComparison.OrdinalIgnoreCase)) continue;
                     double flow = atA ? FlowOf(link) : -FlowOf(link);
-                    // [temas-isi] a touching face's path is one, however many cells it lies on
-                    int same = link.Touch ? list.FindIndex(x => x.Item1 == other.Item.Object.Id && x.Item2 == other.Label) : -1;
+                    // [temas-isi] a face's path is one, however many cells it lies on
+                    string? way = link.Touch ? "" : link.Joint;
+                    int same = way == null ? -1 : list.FindIndex(x => x.Item1 == other.Item.Object.Id && x.Item2 == other.Label);
+                    while (same >= 0 && ways[same] != way) same = list.FindIndex(same + 1, x => x.Item1 == other.Item.Object.Id && x.Item2 == other.Label);
                     if (same >= 0) list[same] = (list[same].Item1, list[same].Item2, list[same].Item3 + link.G, list[same].Item4 + flow);
-                    else list.Add((other.Item.Object.Id, other.Label, link.G, flow));
+                    else
+                    {
+                        list.Add((other.Item.Object.Id, other.Label, link.G, flow));
+                        ways.Add(way);
+                    }
                 }
             }
 
@@ -40,7 +47,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// part with a temperature field, as the step itself moves it. By the parts' means a thick rubber block, its face long
         /// at the steel's temperature, was shown to take 8.6 W it did not.
         /// </summary>
-        private static double FlowOf(ThermalLink l) => l.G * (TempOf(l.A, l.CellA) - TempOf(l.B, l.CellB));
+        private static double FlowOf(ThermalLink l) => l.G * (TempOf(l.A, l.CellA) - TempOf(l.B, l.CellB) + l.Through);
 
         /// <summary>
         /// [isil-temas] Every path heat takes between two objects now, the paths between the same two summed: the hotter object,

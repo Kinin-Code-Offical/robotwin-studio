@@ -468,16 +468,33 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A node's temperature where a world point on one of its solids is (its one temperature without a field).</summary>
         private static double TempAt(ThermalNode n, SceneBody body, Vec3 world) => TempOf(n, CellOf(n, body, world));
 
-        /// <summary>The temperature of a node's side of a joint: its cell at the joint's anchor.</summary>
+        /// <summary>The temperature of a node's side of a joint: its faces there, or its cell at the joint's anchor.</summary>
         private static double TempAtJoint(ThermalNode n, SceneJoint sj)
         {
             if (n.Field == null) return n.T;
-            // the cell its heat goes through: an anchor on the face between two cells falls in either as the last digit has it
+            // the cells its heat goes through, each by what goes through it: an anchor on the face between two cells falls in either as the last digit has it
+            double sum = 0, all = 0;
             foreach (var (link, atA) in n.Links)
-                if (link.Joint != null && link.Joint == sj.Id) return TempOf(n, atA ? link.CellA : link.CellB);
+                if (link.Joint != null && link.Joint == sj.Id)
+                {
+                    sum += link.G * FaceTemp(link, atA);
+                    all += link.G;
+                }
+
+            if (all > 0) return sum / all;
             if (ReferenceEquals(sj.A, n.Item.Body)) return TempAt(n, sj.A, sj.A.Position + sj.A.Orientation.Rotate(sj.LocalAnchorA));
             if (sj.B != null && ReferenceEquals(sj.B, n.Item.Body)) return TempAt(n, sj.B, sj.B.Position + sj.B.Orientation.Rotate(sj.LocalAnchorB));
             return n.T;
+        }
+
+        /// <summary>[bag-isisi] The hottest of a node's faces at a joint (°C).</summary>
+        private static double HottestAtJoint(ThermalNode n, SceneJoint sj)
+        {
+            double hot = double.NegativeInfinity;
+            if (n.Field != null)
+                foreach (var (link, atA) in n.Links)
+                    if (link.Joint != null && link.Joint == sj.Id) hot = Math.Max(hot, FaceTemp(link, atA));
+            return double.IsNegativeInfinity(hot) ? TempAtJoint(n, sj) : hot;
         }
 
         /// <summary>
@@ -513,7 +530,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (n.CellLinks?[i] is { } links)
                         foreach (var (link, atA) in links)
                         {
-                            num += link.G * (atA ? TempOf(link.B, link.CellB) : TempOf(link.A, link.CellA));
+                            num += link.G * (atA ? TempOf(link.B, link.CellB) - link.Through : TempOf(link.A, link.CellA) + link.Through);
                             den += link.G;
                         }
 

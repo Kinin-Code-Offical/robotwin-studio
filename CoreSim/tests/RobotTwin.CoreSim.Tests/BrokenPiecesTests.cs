@@ -115,7 +115,7 @@ namespace RobotTwin.CoreSim.Tests
             block.Parameters["temperature"] = block.Parameters["heat.hold"] = "100";
             var bar = w.AddBody("box", L, W, W, new WorldPose { Z = 1 }, "ALÜMİNYUM");
             bar.Id = "bar";
-            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = "bar", ObjectB = block.Id, AnchorX = -L / 2, AnchorZ = 1.01 });
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = "bar", ObjectB = block.Id, AnchorX = -L / 2, AnchorZ = 1.01, Fastening = "epoksi" });
             var p = Build(w);
             Run(p, 200, 0.05);
             var body = p.BodiesOf("bar").Single();

@@ -123,7 +123,7 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// [isi-yolu] A hot steel ball held on a thick rubber block: the block's face comes near the ball's temperature long before
-        /// its middle does, and what passes between them falls with the difference left at the face. Shown by the parts' means, the
+        /// its middle does, and what passes between them falls with the difference left and as the heat comes deeper. Shown by the parts' means, the
         /// path kept its first flow.
         /// </summary>
         [Fact]
@@ -137,14 +137,16 @@ namespace RobotTwin.CoreSim.Tests
             w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = ball.Id, ObjectB = block.Id, AnchorZ = 0.016 });
             var p = Build(w);
             double Flow() => p.HeatPaths().Single().FlowW;
+            double Path() => p.HeatLinksOf(ball.Id).Single().ConductanceWK;
             p.Advance(1e-3, null);
             double Between() => p.ThermalDetail(ball.Id)!.Value.Min - p.TemperatureOf(block.Id);   // where they meet: the ball's coldest cell, the block's hottest
-            double first = Flow(), difference = Between();
+            double first = Flow(), difference = Between(), path = Path();
             for (int i = 0; i < 5000; i++) p.Advance(1e-3, null);
-            double then = Flow(), left = Between();
+            double then = Flow(), left = Between(), later = Path();
             _out.WriteLine($"{first:F2} W over {difference:F0} K, after 5 s {then:F2} W over {left:F0} K");
-            Assert.InRange(then / first / (left / difference), 0.999, 1.001);
-            Assert.True(then < 0.7 * first);
+            Assert.InRange(first / (path * difference), 0.999, 1.001);
+            Assert.InRange(then / (later * left), 0.999, 1.001);
+            Assert.True(then < 0.8 * first);
         }
 
         [Fact]

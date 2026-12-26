@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Tests
             strip.Parameters[WorldPhysics.FlexSegmentsKey] = "8";
             strip.Parameters[WorldPhysics.FlexDampingKey] = "0.3";
             strip.Parameters["temperature"] = "20";
-            w.Joints.Add(new WorldJoint { Id = "held", Kind = WorldJointKind.Fixed, ObjectA = strip.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = 0.5 + t / 2 });
+            w.Joints.Add(new WorldJoint { Id = "held", Kind = WorldJointKind.Fixed, ObjectA = strip.Id, ObjectB = block.Id, AnchorX = 0, AnchorZ = 0.5 + t / 2, Fastening = "lehim" });   // its end alone, 3 mm², meets the block
 
             var p = WorldPhysics.Build(w, Geometry, null);
             var f = p.HeatFieldOf(strip.Id);
