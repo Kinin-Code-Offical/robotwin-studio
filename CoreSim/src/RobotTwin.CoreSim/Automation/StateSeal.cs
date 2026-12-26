@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -74,27 +75,31 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The key in its file, made on first use; null when it can be neither read nor written.</summary>
         internal static byte[]? Kept(string file)
         {
-            for (int attempt = 0; attempt < 5; attempt++)
+            for (int attempt = 0; attempt < 200; attempt++)
             {
                 string temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    if (File.Exists(file))
-                    {
-                        var kept = File.ReadAllBytes(file);
-                        if (kept.Length == KeyBytes) return kept;
-                        File.Delete(file);   // it is never seen half written: this one is damaged
-                    }
-
+                    if (Read(file) is { } there) return there;
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    // One program at a time makes it. A move that is to fail where a file already stands is no guard: on Linux it looks first and moves then,
+                    // and of two programs started together the later one's key took the place of the one the first had begun to sign with.
+                    using var turn = new FileStream(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    if (Read(file) is { } made) return made;
                     var key = Random();
                     using (var s = OwnFile(temp)) s.Write(key, 0, key.Length);
-                    File.Move(temp, file);   // refused when another program has put its own there meanwhile: that one is read
+                    File.Delete(file);   // it is never seen half written: one that is there is damaged
+                    File.Move(temp, file);
                     return key;
+                }
+                catch (IOException) when (Directory.Exists(Path.GetDirectoryName(file)))
+                {
+                    TryDelete(temp);
+                    Thread.Sleep(10);   // another program's turn
                 }
                 catch (IOException)
                 {
-                    TryDelete(temp);
+                    return null;
                 }
                 catch (UnauthorizedAccessException)
                 {
@@ -104,6 +109,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             return null;
+        }
+
+        private static byte[]? Read(string file)
+        {
+            if (!File.Exists(file)) return null;
+            var kept = File.ReadAllBytes(file);
+            return kept.Length == KeyBytes ? kept : null;
         }
 
         /// <summary>A new file only its user can read (on Windows the folder is the user's own already).</summary>

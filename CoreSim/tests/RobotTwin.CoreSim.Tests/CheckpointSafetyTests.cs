@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Tests
             Parallel.For(0, keys.Length, new ParallelOptions { MaxDegreeOfParallelism = keys.Length }, i => keys[i] = StateSeal.Kept(file));
             Assert.All(keys, k => Assert.Equal(File.ReadAllBytes(file), k));
             Assert.Equal(32, keys[0]!.Length);
-            Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!));
+            Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(file)!, "*.tmp"));
             File.WriteAllBytes(file, new byte[5]);
             var again = StateSeal.Kept(file)!;
             Assert.Equal(32, again.Length);
