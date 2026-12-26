@@ -732,19 +732,19 @@ Sabit bir bağlantının denetçide **bağlantı türü** seçilir. Seçim yaln�
    - Ucundan yüklenen parça yüzü kenarından açar ve çok daha azında ayrılır: 20 × 30 mm'lik yüzüyle duvara yapıştırılmış kol dümdüz kaydırıldığında 4500 N taşırken, 100 mm uzağındaki yükün 359 N'unda soyulur.
    - Parça yapıştırıcıdan zayıfsa parça bırakır: lifine dik çekilen çama epoksiyle asılı ağırlık 145 N'da çamdan ayrılır.
    - Olay günlüğü önce açılmaya başladığını, sonra çekilerek mi, kayarak mı, kenarından soyularak mı ayrıldığını yazar. Denetçi yapışan yüzü ve düz çekişte en çok ne taşıyacağını gösterir; API'de `world.joints` bunları `glue` alanında verir.
-2. **Isı geçişi:** Isı, bağlantı katmanından (iletkenlik ÷ kalınlık) ve gerçekten değen yüzey payından geçer. İnce yapıştırıcı katmanı ısıyı vida başlarından çok daha iyi geçirir: epoksiyle birleşen iki alüminyum blok bir dakikada aynı sıcaklığa gelir, kelepçeyle aralarında 55 K fark kalır.
+2. **Isı geçişi:** Yapıştırıcı katmanı iletkenliği ÷ kalınlığı kadar, vida ve kelepçe yüzleri sıktığı kadar geçirir. Yüzü bütünüyle kaplayan ince bir yapıştırıcı ısıyı en iyi geçirir: epoksiyle birleşen iki alüminyum blok bir dakikada aynı sıcaklığa gelir, kelepçeyle aralarında 10 K fark kalır.
 3. **Sıcaklık:** Yapıştırıcılar ve plastik dişler ısınınca yumuşar. Dayanım, yumuşama sıcaklığından bırakma sıcaklığına kadar doğrusal düşer. Bağlantının sıcaklığı, iki parçanın ısı ağındaki ortalamasıdır. Sıcak tutkalla tavana yapıştırılmış 1 kg'lık blok 25 °C'de tutar, parçalar 95 °C'deyken düşer.
 
 | Bağlantı türü | Dayanım | Isı geçişi (katman, temas payı) | Yumuşar → bırakır |
 | --- | --- | --- | --- |
-| Sabit (belirtilmemiş) | kırılmaz | 400 W/m²K, %15 | — |
-| M3 vida + somun (2 adet) | 2 × 1000 N | 400 W/m²K, %15 | — |
-| Plastiğe vida (M3, 2 adet) | 2 × 250 N | 400 W/m²K, %12 | 60 → 110 °C |
+| Sabit (belirtilmemiş) | kırılmaz | iki M3'ün ön yüküyle basılı | — |
+| M3 vida + somun (2 adet) | 2 × 1000 N | ön yüküyle basılı | — |
+| Plastiğe vida (M3, 2 adet) | 2 × 250 N | 2 × 125 N ile basılı | 60 → 110 °C |
 | Japon yapıştırıcısı (siyanoakrilat) | 6 MPa | 4000 W/m²K, %50 | 80 → 120 °C |
 | Epoksi | 15 MPa | 2000 W/m²K, %70 | 60 → 110 °C |
 | Sıcak tutkal | 1,5 MPa | 400 W/m²K, %30 | 55 → 85 °C |
 | Çift taraflı köpük bant | 0,5 MPa (çekmede 0,48) | 100 W/m²K, %80 | 90 → 150 °C |
-| Kelepçe (zip bağı) | 220 N | 400 W/m²K, %5 | 80 → 160 °C |
+| Kelepçe (zip bağı) | 220 N | 110 N ile basılı | 80 → 160 °C |
 | Lehim (Sn63/Pb37) | 30 MPa | 200 000 W/m²K, %30 | 150 → 183 °C |
 
 Kapak (kutu kapağı) ayrıca **vidalı** işaretlenebilir; kenara oturduğunda vidalanır, oturmazsa "vidalanamıyor" uyarısı çıkar.

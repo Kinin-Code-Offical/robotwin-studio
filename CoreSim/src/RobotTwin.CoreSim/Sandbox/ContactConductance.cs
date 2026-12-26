@@ -63,7 +63,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [isil-temas] Two flat parts pressed together by a force (N) over an apparent area (m²), each surface out of flat by
         /// its flatness δ (taken as a spherical crown over the area's radius b: R = b²/(2δ), the two crowns together half of
         /// it) and rough by σ: the crowns touch over Hertz's macro-contact radius a = (3F·R/(4E'))^⅓ (at most b); inside it the
-        /// asperities pass h_c at the mean pressure F/(πa²) (Mikic–Yovanovich, plastic); the heat then spreads out of the
+        /// asperities pass h_c at the mean pressure F/(πa²) (Mikic–Yovanovich, plastic) and the air between them h_g; the heat then spreads out of the
         /// spot through each part, Yovanovich's constriction ψ/(2·k_s·a), ψ = (1 − a/b)^1.5; outside it the air across the
         /// crowns' mean gap δ/2 (plus its rarefaction length) carries k_air·(A − πa²)/(δ/2 + M). Returns the conductance
         /// through the contact spot and through the air (W/K) and a/b.
@@ -77,8 +77,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double a = Math.Min(b, Math.Cbrt(3 * Math.Max(0, force) * radius / (4 * eStar)));
             if (!(a > 0)) return (0, air ? AirConductivity * area / (flatness / 2 + AirRarefaction) : 0, 0);
             double spot = Math.PI * a * a;
-            var h = Of(k1, k2, sigma, sigma, hardness, e1, nu1, e2, nu2, force / spot, air: false);
-            double rMicro = 1 / (Math.Max(1e-12, h.Solid) * spot), rMacro = Math.Pow(1 - a / b, 1.5) / (2 * ks * a);
+            var h = Of(k1, k2, sigma, sigma, hardness, e1, nu1, e2, nu2, force / spot, air: air);
+            double rMicro = 1 / (Math.Max(1e-12, h.Solid + h.Gas) * spot), rMacro = Math.Pow(1 - a / b, 1.5) / (2 * ks * a);
             double gAir = air ? AirConductivity * Math.Max(0, area - spot) / (flatness / 2 + AirRarefaction) : 0;
             return (1 / (rMicro + rMacro), gAir, a / b);
         }

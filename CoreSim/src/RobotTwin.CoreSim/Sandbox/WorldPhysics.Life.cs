@@ -443,6 +443,16 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[on-yuk] The clamped parts are the two bodies' thinnest sides; the softer one bears the nut, both grow with the joint's heat.</summary>
         private void KeepBoltLife(WorldJoint j, SceneJoint joint, SceneBody a, SceneBody? b)
         {
+            var (bolt, torque) = BoltOf(j, a, b);
+            // [on-yuk] the screws go through the clamped part's thinnest side
+            var size = SizeOf(a);
+            var axis = size.X <= size.Y && size.X <= size.Z ? Vec3.UnitX : size.Y <= size.Z ? Vec3.UnitY : Vec3.UnitZ;
+            _boltLives.Add(new BoltLife(j.Id, j.ObjectA, j.ObjectB, bolt, Fastening.For(j.Fastening).Pieces, torque, _ambient, joint, a, axis));
+        }
+
+        /// <summary>The M3 screw and nut a joint's two parts take, and the torque it is tightened to.</summary>
+        private (BoltedJoint Bolt, double Torque) BoltOf(WorldJoint j, SceneBody a, SceneBody? b)
+        {
             static double Thin(SceneBody body)
             {
                 var s = SizeOf(body);
@@ -460,12 +470,37 @@ namespace RobotTwin.CoreSim.Sandbox
                 Grip = grip, PartModulus = soft.E, PartYield = Math.Max(soft.Yield, soft.Crushes),
                 PartAlpha = (ma.Alpha * Thin(a) + mb.Alpha * (b != null && !b.IsStatic ? Thin(b) : Thin(a))) / grip
             };
-            double torque = j.TighteningTorque > 0 ? j.TighteningTorque : bolt.TorqueFor(Math.Min(bolt.ScrewLimit, bolt.BearingLimit));   // tightened until the screw or the part would give
-            // [on-yuk] the screws go through the clamped part's thinnest side
-            var size = SizeOf(a);
-            var axis = size.X <= size.Y && size.X <= size.Z ? Vec3.UnitX : size.Y <= size.Z ? Vec3.UnitY : Vec3.UnitZ;
-            _boltLives.Add(new BoltLife(j.Id, j.ObjectA, j.ObjectB, bolt, Fastening.For(j.Fastening).Pieces, torque, _ambient, joint, a, axis));
+            return (bolt, j.TighteningTorque > 0 ? j.TighteningTorque : bolt.TorqueFor(Math.Min(bolt.ScrewLimit, bolt.BearingLimit)));   // tightened until the screw or the part would give
         }
+
+        /// <summary>
+        /// [vida-isi] The heat two faces pressed together by screws or a tie pass (W/K): each presses its own share of the face by its preload, as a resting
+        /// part's weight presses the whole (Sandbox/ContactConductance.cs). A screw in plastic and a tie are drawn to half of what they bear; a joint that names
+        /// no fastening is taken as two M3 screws. A TO-220 under one screw: 0.97 °C/W, its maker measures 1.2 dry (Motorola AN1040). They passed 400 W/m²K
+        /// over 15 % of the face whatever pressed it, 110 °C/W there, and less than the same part merely lying on the other.
+        /// </summary>
+        private double ThroughScrews(WorldJoint j, Fastening fastening, ThermalNode a, ThermalNode b, double area)
+        {
+            int pieces = Math.Max(1, fastening.Pieces);
+            double each = fastening.PerPiece / 2;
+            if (fastening.Id is "" or "vida-somun")
+            {
+                pieces = 2;
+                if (_boltLives.Find(x => x.Joint == j.Id) is { } life) (pieces, each) = (life.Screws, life.Assembly);
+                else
+                {
+                    var (bolt, torque) = BoltOf(j, a.Item.Body, b.Item.Body);
+                    each = bolt.PreloadFor(torque);
+                }
+            }
+
+            var (ma, mb) = (a.Material, b.Material);
+            double share = area / pieces, hardness = 3 * Math.Min(Math.Max(ma.Yield, ma.Crushes), Math.Max(mb.Yield, mb.Crushes));
+            var one = Sandbox.ContactConductance.Flat(ma.Conductivity, mb.Conductivity, ma.E, ma.Nu, mb.E, mb.Nu, hardness, each, share,
+                Sandbox.ContactConductance.FlatnessK(2 * Math.Sqrt(share / Math.PI)), Sandbox.ContactConductance.MachinedSigma);
+            return pieces * (one.Contact + one.Air);
+        }
+
         private readonly List<BushLife> _bushLives = new List<BushLife>();
 
         /// <summary>[rulman-asinma] The plain bearings (POM and oiled bronze bushes) and their wear and oil film.</summary>

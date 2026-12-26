@@ -735,19 +735,19 @@ For a fixed joint, choose its **fastening** in the inspector. It is not just a l
    - A part loaded at its far end opens the face from an edge and lets go of far less: an arm glued to a wall by a 20 × 30 mm face carries 4500 N slid straight, and peels off at 359 N hung 100 mm out.
    - Where the part is weaker than the glue, the part lets go: a weight hung by epoxy from pine, across its grain, tears off the pine at 145 N.
    - The event log says first that it began to open, then whether it was pulled off, slid off or peeled from an edge. The inspector shows the glued face and the most it bears pulled straight; in the API `world.joints` gives them under `glue`.
-2. **Heat path:** heat crosses the fastening layer (conductivity ÷ thickness) over the share of the footprint that really touches. A thin glue line passes heat far better than screw heads: two aluminium blocks joined with epoxy reach the same temperature within a minute, while with a zip tie they stay 55 K apart.
+2. **Heat path:** a layer of glue passes heat by its conductivity ÷ thickness, screws and a zip tie by how hard they press the faces together. A thin glue line over the whole face passes it best: two aluminium blocks joined with epoxy reach the same temperature within a minute, while with a zip tie they stay 10 K apart.
 3. **Temperature:** adhesives and plastic threads soften. Strength falls linearly from the softening to the release temperature. The joint's temperature is the mean of the two parts in the heat network. A 1 kg block hot-glued under a beam holds at 25 °C and falls when the parts are at 95 °C.
 
 | Fastening | Strength | Heat path (layer, contact share) | Softens → lets go |
 | --- | --- | --- | --- |
-| Fixed (unspecified) | unbreakable | 400 W/m²K, 15 % | — |
-| M3 screw + nut (2) | 2 × 1000 N | 400 W/m²K, 15 % | — |
-| Screw into plastic (M3, 2, self-tapping) | 2 × 250 N | 400 W/m²K, 12 % | 60 → 110 °C |
+| Fixed (unspecified) | unbreakable | pressed by two M3 screws' preload | — |
+| M3 screw + nut (2) | 2 × 1000 N | pressed by their preload | — |
+| Screw into plastic (M3, 2, self-tapping) | 2 × 250 N | pressed by 2 × 125 N | 60 → 110 °C |
 | Cyanoacrylate (super glue) | 6 MPa | 4000 W/m²K, 50 % | 80 → 120 °C |
 | Epoxy | 15 MPa | 2000 W/m²K, 70 % | 60 → 110 °C |
 | Hot glue | 1.5 MPa | 400 W/m²K, 30 % | 55 → 85 °C |
 | Double-sided foam tape | 0.5 MPa (0.48 pulled) | 100 W/m²K, 80 % | 90 → 150 °C |
-| Zip tie | 220 N | 400 W/m²K, 5 % | 80 → 160 °C |
+| Zip tie | 220 N | pressed by 110 N | 80 → 160 °C |
 | Solder (Sn63/Pb37) | 30 MPa | 200 000 W/m²K, 30 % | 150 → 183 °C |
 
 A box lid can also be set to **Lid screwed on**; it is screwed down when it seats on the rim, and a "cannot be screwed" warning appears when it does not.

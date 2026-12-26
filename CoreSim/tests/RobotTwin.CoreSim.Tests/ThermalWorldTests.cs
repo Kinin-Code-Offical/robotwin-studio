@@ -64,7 +64,8 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void HotPlasticSoftensAndAMeltedBracketLetsGo()
         {
-            foreach (double t0 in new[] { 65.0, 170.0 })
+            // (PLA melts at 170 °C: cold steel screwed to a bracket just there takes its skin below it at once)
+            foreach (double t0 in new[] { 65.0, 180.0 })
             {
                 var w = new WorldDocument();
                 var bracket = w.AddBody("box", 0.06, 0.04, 0.02, new WorldPose { Z = 0.3 }, "PLA");

@@ -82,8 +82,8 @@ namespace RobotTwin.CoreSim.Tests
             double eStar = 1 / (2 * (1 - 0.33 * 0.33) / 69e9), radius = b * b / (2 * delta) / 2, a = Math.Cbrt(3 * force * radius / (4 * eStar));
             var f = ContactConductance.Flat(167, 167, 69e9, 0.33, 69e9, 0.33, 3 * 276e6, force, area, delta, ContactConductance.MachinedSigma);
             Assert.Equal(a / b, f.SpotShare, 9);
-            var micro = ContactConductance.Of(167, 167, ContactConductance.MachinedSigma, ContactConductance.MachinedSigma, 3 * 276e6, 69e9, 0.33, 69e9, 0.33, force / (Math.PI * a * a), air: false);
-            double expected = 1 / (1 / (micro.Solid * Math.PI * a * a) + Math.Pow(1 - a / b, 1.5) / (2 * 167 * a));
+            var micro = ContactConductance.Of(167, 167, ContactConductance.MachinedSigma, ContactConductance.MachinedSigma, 3 * 276e6, 69e9, 0.33, 69e9, 0.33, force / (Math.PI * a * a));   // (asperities and the air between them)
+            double expected = 1 / (1 / ((micro.Solid + micro.Gas) * Math.PI * a * a) + Math.Pow(1 - a / b, 1.5) / (2 * 167 * a));
             Assert.Equal(expected, f.Contact, 9);
             Assert.Equal(0.026 * (area - Math.PI * a * a) / (delta / 2 + 0.37e-6), f.Air, 9);
         }
@@ -109,10 +109,48 @@ namespace RobotTwin.CoreSim.Tests
             var top = w.World.Objects.Single(o => o.Name == "Üst");
             var link = w.Physics!.HeatLinksOf(top.Id).Single();
             var bolt = w.Physics.BoltLives.Single();
-            var flat = ContactConductance.Flat(167, 167, 69e9, 0.33, 69e9, 0.33, 3 * 276e6, 2 * bolt.Assembly, 0.0025, ContactConductance.FlatnessK(2 * Math.Sqrt(0.0025 / Math.PI)), ContactConductance.MachinedSigma);
-            _out.WriteLine($"preload {2 * bolt.Assembly:0} N: {link.ConductanceWK:0.000} W/K (spot {flat.Contact:0.000} + air {flat.Air:0.000}); the old flat 400 W/m²K × 15 %: {400 * 0.15 * 0.0025:0.000} W/K");
-            Assert.InRange(link.ConductanceWK / (flat.Contact + flat.Air), 0.9, 1.1);
-            Assert.InRange(link.ConductanceWK, 1, 5);
+            var flat = ContactConductance.Flat(167, 167, 69e9, 0.33, 69e9, 0.33, 3 * 276e6, bolt.Assembly, 0.00125, ContactConductance.FlatnessK(2 * Math.Sqrt(0.00125 / Math.PI)), ContactConductance.MachinedSigma);   // (each screw presses its half)
+            _out.WriteLine($"preload {2 * bolt.Assembly:0} N: {link.ConductanceWK:0.000} W/K (a screw's spot {flat.Contact:0.000} + air {flat.Air:0.000}); the old flat 400 W/m²K × 15 %: {400 * 0.15 * 0.0025:0.000} W/K");
+            Assert.InRange(link.ConductanceWK / (2 * (flat.Contact + flat.Air)), 0.9, 1.1);
+            Assert.InRange(link.ConductanceWK, 1, 7);
+        }
+
+        /// <summary>
+        /// [vida-isi] A TO-220's copper tab (15.5 × 10 mm) dry under one 6-32 screw at 8 in·lb (0.9 N·m, 1290 N): Motorola AN1040 measures 1.2 °C/W
+        /// between case and sink. In the world: the same tab on an aluminium sink with whatever fastening that is no glue passes more, not less, than the tab
+        /// merely lying there.
+        /// </summary>
+        [Fact]
+        public void ATransistorUnderItsScrewPassesWhatItsMakerMeasures()
+        {
+            const double area = 0.0155 * 0.010, force = 0.9 / (0.2 * 0.0035);
+            var f = ContactConductance.Flat(390, 200, 117e9, 0.34, 69e9, 0.33, 3 * 70e6, force, area, ContactConductance.FlatnessK(2 * Math.Sqrt(area / Math.PI)), ContactConductance.MachinedSigma);
+            _out.WriteLine($"under {force:0} N: {1 / (f.Contact + f.Air):0.00} °C/W (measured 1.2 dry)");
+            Assert.InRange(1 / (f.Contact + f.Air), 0.6, 1.8);
+
+            double Path(string fastening, string on, bool joined = true)
+            {
+                var w = new WorldDocument();
+                var sink = w.AddBody("box", 0.05, 0.05, 0.01, new WorldPose { Z = 0.5 }, on);
+                var tab = w.AddBody("box", 0.0155, 0.010, 0.004, new WorldPose { Z = 0.51 }, "BAKIR");
+                sink.IsStatic = true;
+                if (joined) w.Joints.Add(new WorldJoint { Id = "s", Kind = WorldJointKind.Fixed, ObjectA = tab.Id, ObjectB = sink.Id, Fastening = fastening, AnchorZ = 0.51 });
+                using var r = new WorldRunner(w, new RunnerOptions { Clock = 0 });
+                r.Step(0.5);
+                return r.Physics!.HeatLinksOf(tab.Id).Single(l => l.OtherId == sink.Id).ConductanceWK;
+            }
+
+            foreach (string on in new[] { "ALÜMİNYUM", "PLA" })
+            {
+                double lying = Path("", on, joined: false);
+                foreach (string how in new[] { "", "vida-somun", "vida-plastik", "kelepce" })
+                {
+                    double g = Path(how, on);
+                    _out.WriteLine($"{on}, '{how}': {g:0.0000} W/K; lying there {lying:0.0000}");
+                    Assert.True(g > lying * 0.95, $"{on} {how}: {g} against {lying}");
+                    if (on != "PLA") Assert.InRange(1 / g, 0.3, 4);
+                }
+            }
         }
     }
 }

@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[yapisma] A glue, a tape or a solder: it holds by the face it wets.</summary>
         public bool Sticks => Strength > 0;
 
-        /// <summary>Conductance of the fastening layer (W/m²·K) and the share of the footprint it touches.</summary>
+        /// <summary>Conductance of a glue's, a tape's or a solder's layer (W/m²·K) and the share of the footprint it touches; faces that screws or a tie press together conduct by their preload (WorldPhysics.ThroughScrews).</summary>
         public double Conductance { get; init; } = 400;
         public double ContactShare { get; init; } = 0.15;
 
@@ -78,10 +78,10 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static IReadOnlyList<Fastening> All { get; } = new[]
         {
-            new Fastening { Id = string.Empty, Name = "Sabit (belirtilmemiş)", Note = "Kırılmaz; iki parça vida başlarından değer gibi ısı geçirir." },
-            new Fastening { Id = "vida-somun", Name = "M3 vida + somun (2 adet)", PerPiece = 1000, Pieces = 2, Conductance = 400, ContactShare = 0.15,
+            new Fastening { Id = string.Empty, Name = "Sabit (belirtilmemiş)", Note = "Kırılmaz; iki parça iki M3 vidayla sıkılmış gibi ısı geçirir." },
+            new Fastening { Id = "vida-somun", Name = "M3 vida + somun (2 adet)", PerPiece = 1000, Pieces = 2,
                 Note = "Çelik M3 (8.8) somunla sıkılı: parça başına ≈ 1 kN (plastik delik yatağı ezilmeden önce)." },
-            new Fastening { Id = "vida-plastik", Name = "Plastiğe vida (M3, 2 adet, yivli)", PerPiece = 250, Pieces = 2, Conductance = 400, ContactShare = 0.12,
+            new Fastening { Id = "vida-plastik", Name = "Plastiğe vida (M3, 2 adet, yivli)", PerPiece = 250, Pieces = 2,
                 SoftenC = 60, FailC = 110, Note = "Kendinden yivli M3 PLA/ABS'ye: sökülme ≈ 250 N; plastik ısınınca diş tutuşu azalır." },
             new Fastening { Id = "siyanoakrilat", Name = "Japon yapıştırıcısı (siyanoakrilat)", Strength = 6e6, Pull = 6e6, OpenEnergy = 150, SlideEnergy = 700,
                 Layer = 50e-6, Young = 2e9, Fills = 0.1e-3, Conductance = 4000, ContactShare = 0.5,
@@ -95,8 +95,8 @@ namespace RobotTwin.CoreSim.Sandbox
             new Fastening { Id = "bant", Name = "Çift taraflı köpük bant", Strength = 0.5e6, Pull = 0.48e6, OpenEnergy = 3900, SlideEnergy = 3900,
                 Layer = 1.1e-3, Young = 1.5e6, Poisson = 0.45, Fills = 0.5e-3, Conductance = 100, ContactShare = 0.8,
                 SoftenC = 90, FailC = 150, Note = "Akrilik köpük bant ≈ 0,5 MPa; köpük ısıyı az geçirir." },
-            new Fastening { Id = "kelepce", Name = "Kelepçe (plastik zip bağı)", PerPiece = 220, Pieces = 1, Conductance = 400, ContactShare = 0.05,
-                SoftenC = 80, FailC = 160, Note = "4,8 mm naylon bağ ≈ 22 kg; temas çok az." },
+            new Fastening { Id = "kelepce", Name = "Kelepçe (plastik zip bağı)", PerPiece = 220, Pieces = 1,
+                SoftenC = 80, FailC = 160, Note = "4,8 mm naylon bağ ≈ 22 kg." },
             new Fastening { Id = "lehim", Name = "Lehim (Sn63/Pb37)", Strength = 30e6, Pull = 30e6, OpenEnergy = 3000, SlideEnergy = 6000,
                 Layer = 0.1e-3, Young = 32e9, Poisson = 0.38, Fills = 0.3e-3, Conductance = 200000, ContactShare = 0.3,
                 SoftenC = 150, FailC = 183, Note = "Metal parçalar için; ≈ 30 MPa, 183 °C'de erir, ısıyı çok iyi geçirir." },

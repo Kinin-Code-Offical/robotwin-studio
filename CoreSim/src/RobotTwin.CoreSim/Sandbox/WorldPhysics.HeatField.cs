@@ -468,7 +468,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A node's temperature where a world point on one of its solids is (its one temperature without a field).</summary>
         private static double TempAt(ThermalNode n, SceneBody body, Vec3 world) => TempOf(n, CellOf(n, body, world));
 
-        /// <summary>The temperature of a node's side of a joint: its faces there, or its cell at the joint's anchor.</summary>
+        /// <summary>The temperature of what holds a joint on a node's side: its material at its faces there, or its cell at the joint's anchor.</summary>
         private static double TempAtJoint(ThermalNode n, SceneJoint sj)
         {
             if (n.Field == null) return n.T;
@@ -477,7 +477,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var (link, atA) in n.Links)
                 if (link.Joint != null && link.Joint == sj.Id)
                 {
-                    sum += link.G * FaceTemp(link, atA);
+                    sum += link.G * HeldTemp(link, atA);
                     all += link.G;
                 }
 
@@ -487,15 +487,22 @@ namespace RobotTwin.CoreSim.Sandbox
             return n.T;
         }
 
-        /// <summary>[bag-isisi] The hottest of a node's faces at a joint (°C).</summary>
+        /// <summary>[bag-isisi] The hottest of a node's places at a joint (°C).</summary>
         private static double HottestAtJoint(ThermalNode n, SceneJoint sj)
         {
             double hot = double.NegativeInfinity;
             if (n.Field != null)
                 foreach (var (link, atA) in n.Links)
-                    if (link.Joint != null && link.Joint == sj.Id) hot = Math.Max(hot, FaceTemp(link, atA));
+                    if (link.Joint != null && link.Joint == sj.Id) hot = Math.Max(hot, HeldTemp(link, atA));
             return double.IsNegativeInfinity(hot) ? TempAtJoint(n, sj) : hot;
         }
+
+        /// <summary>
+        /// [vida-isi] How warm the material that holds a joint is (°C): the warmer of its face and of the cell under it, a joint being as strong
+        /// as its weakest layer. A hot part softens the face it sits on; cold steel screwed to a molten bracket chills the face alone,
+        /// and its screws are in what is still molten behind it.
+        /// </summary>
+        private static double HeldTemp(ThermalLink link, bool left) => Math.Max(FaceTemp(link, left), TempOf(left ? link.A : link.B, left ? link.CellA : link.CellB));
 
         /// <summary>
         /// [e-render-fizik] One Gauss–Seidel pass over a field's cells for backward Euler from T(n): each cell's capacity, its

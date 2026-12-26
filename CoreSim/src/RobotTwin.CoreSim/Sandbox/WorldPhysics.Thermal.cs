@@ -185,7 +185,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Thermal network time step (s): heat moves slowly; 20 Hz is plenty and cheap.</summary>
         public const double ThermalStep = 0.05;
 
-        /// <summary>Screwed / clamped contact conductance between parts (W/m²K) and the share of the smaller footprint in contact.</summary>
+        /// <summary>Contact conductance between parts on a hinge or a slide, or joined but drawn apart (W/m²K), and the share of the smaller footprint in contact.</summary>
         public const double ContactConductance = 400, ContactShare = 0.15;
 
         /// <summary>[hava-basinci] The pressure of the world's air at its floor (Pa): its sea-level pressure at its altitude.</summary>
@@ -292,23 +292,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 // a part fitted in a bore touches with its whole surface (a 6 x 20 mm cartridge: 4.3 cm2, not its 1.2 cm2 side)
                 bool fitted = fastening?.Fitted == true;
                 double fa = fitted ? a.Area : Footprint(a), fb = fitted ? b.Area : Footprint(b);
-                double Through(double area)
-                {
-                    // [isil-temas] two metal parts screwed together: their contact by its preload, their ISO 2768-2 K flatness and machined roughness
-                    if (fastening?.Id == "vida-somun" && a.Material.E >= 20e9 && b.Material.E >= 20e9 && _boltLives.Find(x => x.Joint == j.Id) is { } bolt)
-                    {
-                        double span = 2 * Math.Sqrt(area / Math.PI);
-                        var flat = Sandbox.ContactConductance.Flat(a.Material.Conductivity, b.Material.Conductivity, a.Material.E, a.Material.Nu, b.Material.E, b.Material.Nu,
-                            3 * Math.Min(a.Material.Yield, b.Material.Yield), bolt.Screws * bolt.Assembly, area, Sandbox.ContactConductance.FlatnessK(span), Sandbox.ContactConductance.MachinedSigma);
-                        return flat.Contact + flat.Air;
-                    }
-
-                    return (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * area;
-                }
+                double Through(double area) => (fastening?.Conductance ?? ContactConductance) * (fastening?.ContactShare ?? ContactShare) * area;
+                double Pressed(double area) => ThroughScrews(j, fastening ?? Fastening.For(null), a, b, area);   // [isil-temas] [vida-isi]
+                bool screwed = j.Kind == WorldJointKind.Fixed && fastening is null or { Sticks: false, Fitted: false } && a.Material.Conductivity > 0 && b.Material.Conductivity > 0;
 
                 // [bag-isisi] through the faces that meet (Sandbox/WorldPhysics.JointHeat.cs)
-                if (j.Kind == WorldJointKind.Fixed && !fitted && LinkFaces(j.Id, a, b, fastening is { Sticks: true } ? fastening.Fills : JointFills, Through)) continue;
-                var link = new ThermalLink { A = a, B = b, G = Through(Math.Min(fa, fb)), Joint = j.Id };
+                if (j.Kind == WorldJointKind.Fixed && !fitted && LinkFaces(j.Id, a, b, fastening is { Sticks: true } ? fastening.Fills : JointFills, screwed ? Pressed : Through)) continue;
+                var link = new ThermalLink { A = a, B = b, G = screwed && fastening?.Id == "vida-somun" && a.Material.E >= 20e9 && b.Material.E >= 20e9 ? Pressed(Math.Min(fa, fb)) : Through(Math.Min(fa, fb)), Joint = j.Id };
                 // [e-render-fizik] through the cells at the joint's anchor (a rod held at one end is heated at that end)
                 var anchor = j.Anchor ?? (BodyLoads.Meeting(a.Item.Body, b.Item.Body) is { } meet ? a.Item.Body.ToWorld(meet) : a.Item.Body.Position);
                 link.CellA = CellOf(a, a.Item.Body, anchor);
