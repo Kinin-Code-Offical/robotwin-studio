@@ -171,7 +171,7 @@ namespace RobotTwin.CoreSim.Automation
             // [gercek-deger] the circuit page's part-tolerance setting and its Monte Carlo analysis
             Add("circuit.tolerances", "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is", CircuitTolerances);
             Add("circuit.monte_carlo", "{net, metric: final|mean|max|min|peak_to_peak|rms = final, runs?: integer, seed?: integer, duration=0.01, from=0, ambient=25, max_step=1e-4} → {net, metric, nominal, mean, sigma, min, max, min_run, max_run, values[], histogram{start, width, counts[]}, failed[]} — a net's spread over parts drawn anew in each run", CircuitMonteCarlo);
-            Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[]} → describe — loads the draft as the session's simulation", p =>
+            Add("circuit.run", "{seed?: integer, firmware?: bool, start?: rest|steady, ambient?: number, max_step?: number, rel_tol?: number, damage?: bool, sensors?[], language?: en|tr = en (what the built-in programs print)} → describe — loads the draft as the session's simulation", p =>
             {
                 // loaded the way world.load loads a project, its bytes in the load's own settings: a snapshot taken
                 // from here on restores this circuit, not the draft as it is later

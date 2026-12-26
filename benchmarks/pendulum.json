@@ -12,7 +12,7 @@
     "repeats": 1,
     "firmware": false,
     "metrics": [
-      { "name": "period (s)", "source": "Sarkaç topu (Ø40 çelik).x", "reduce": "period", "theory": 1.1091, "accept": "1.098 .. 1.120" }
+      { "name": "period (s)", "source": "Pendulum bob (Ø40 steel).x", "reduce": "period", "theory": 1.1091, "accept": "1.098 .. 1.120" }
     ]
   }
 }

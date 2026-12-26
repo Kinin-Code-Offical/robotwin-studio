@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
             _out = output;
         }
 
-        private static string FirmwareDir()
+        internal static string FirmwareDir()
         {
             for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
             {

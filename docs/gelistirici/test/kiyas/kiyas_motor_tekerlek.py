@@ -35,7 +35,7 @@ try:
         return reply.get("result")
 
     call(0, "hello", {"token": "kiyas-mt"})
-    call(1, "world.load", {"example": "motor-wheel", "world": True})
+    call(1, "world.load", {"example": "motor-wheel", "world": True, "language": "tr"})
     call(2, "world.save", {"path": template})
     sock.close()
 finally:

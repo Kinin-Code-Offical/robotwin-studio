@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 1000; i++)
             {
                 Ok(s, "sim.step", "{\"dt\":0.00001}");
-                double y = Volts(s, "ÇIKIŞ");
+                double y = Volts(s, "OUTPUT");
                 (high, low) = (System.Math.Max(high, y), System.Math.Min(low, y));
             }
 

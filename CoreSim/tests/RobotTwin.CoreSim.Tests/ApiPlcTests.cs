@@ -40,20 +40,20 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(8, ((JsonArray)plc["inputs"]!).Count);
             Assert.Equal(8, ((JsonArray)plc["outputs"]!).Count);
             var vars = (JsonObject)plc["variables"]!;
-            Assert.Contains("ADIM", vars.Select(kv => kv.Key));
-            Assert.True(vars["ILERI"] is JsonValue v && v.TryGetValue(out bool _), "a BOOL reads as true or false");
+            Assert.Contains("STEPNO", vars.Select(kv => kv.Key));
+            Assert.True(vars["EXTEND"] is JsonValue v && v.TryGetValue(out bool _), "a BOOL reads as true or false");
             // the program's step and the valve output it drives agree
-            Assert.Equal((double)vars["ADIM"]! == 10, (bool)vars["ILERI"]!);
-            Assert.Equal((bool)((JsonArray)plc["outputs"]!)[0]!, (bool)vars["ILERI"]!);
+            Assert.Equal((double)vars["STEPNO"]! == 10, (bool)vars["EXTEND"]!);
+            Assert.Equal((bool)((JsonArray)plc["outputs"]!)[0]!, (bool)vars["EXTEND"]!);
 
-            var written = Ok(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Strok\",\"value\":41}");
-            Assert.Equal(41, (double)written["variables"]!["STROK"]!);
+            var written = Ok(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Strokes\",\"value\":41}");
+            Assert.Equal(41, (double)written["variables"]!["STROKES"]!);
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":5}");
-            Assert.Equal(41, (double)Ok(s, "plc.get", "{\"id\":\"" + id + "\"}")["variables"]!["STROK"]!);   // it holds until the program changes it
+            Assert.Equal(41, (double)Ok(s, "plc.get", "{\"id\":\"" + id + "\"}")["variables"]!["STROKES"]!);   // it holds until the program changes it
 
-            Assert.Equal("invalid_param", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Geride\",\"value\":true}"));   // an input: its pin sets it
-            Assert.Equal("unknown_variable", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Yok\",\"value\":1}"));
-            Assert.Equal("invalid_param", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Strok\",\"value\":1e300}"));
+            Assert.Equal("invalid_param", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Retracted\",\"value\":true}"));   // an input: its pin sets it
+            Assert.Equal("unknown_variable", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Missing\",\"value\":1}"));
+            Assert.Equal("invalid_param", Reason(s, "plc.set", "{\"id\":\"" + id + "\",\"name\":\"Strokes\",\"value\":1e300}"));
         }
 
         /// <summary>[plc-dil] A PLC that stopped, or whose program does not build, says why in the API's language.</summary>

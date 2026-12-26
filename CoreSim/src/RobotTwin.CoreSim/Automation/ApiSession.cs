@@ -467,7 +467,7 @@ namespace RobotTwin.CoreSim.Automation
             });
 
             // ---------------------------------------------------------------- loading
-            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a circuit's or a vehicle's room, °C), mode?: fast|accurate} → describe, expected_faults[] for an example built to show a failure", p =>
+            Add("world.load", "{path | example | world_json | world_data | project_data, world?: bool, seed?, clock? (Unix s), firmware?, start?: rest|steady, max_step?, rel_tol?, damage?, geometry?, environment?: {…}, arena?, sensors?[], cable_ropes?, network?: bool, isolate_scripts?: bool, ambient? (a circuit's or a vehicle's room, °C), mode?: fast|accurate, language?: en|tr = en (a ready example's names and programs, what the built-in programs print)} → describe, expected_faults[] for an example built to show a failure", p =>
             {
                 Load(p ?? new JsonObject());
                 Fresh();
@@ -996,8 +996,13 @@ namespace RobotTwin.CoreSim.Automation
             // "steady" (the default): from its DC operating point, as if it had been on for ever
             string start = J.Str(p, "start") ?? "steady";
             if (start != "rest" && start != "steady") throw ApiException.BadParam("start", "one of rest | steady");
+            // [ornek-dili] the language of a ready example's names and programs, and of what the built-in programs print
+            string language = J.Str(p, "language") ?? "en";
+            if (language != "en" && language != "tr") throw ApiException.BadParam("language", "one of en | tr");
+            bool english = language == "en";
             var options = new RunnerOptions
             {
+                EnglishPrograms = english,
                 StartAtRest = start == "rest",
                 Library = _host.Library,
                 Seed = J.Int(p, "seed", 0),
@@ -1094,11 +1099,11 @@ namespace RobotTwin.CoreSim.Automation
                 bool? asWorld = J.Get(p, "world") is { } ? J.Bool(p, "world", false) : (bool?)null;
                 if (asWorld != true && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
-                    runner = VehicleRun(sch, null, options, p);
+                    runner = VehicleRun(english ? ExampleText.InEnglish(sch) : sch, null, options, p);
                 }
                 else if (asWorld != true && (asWorld == false || !WorldCatalog.Names.Contains(example, StringComparer.OrdinalIgnoreCase)) && CircuitExamples.Build(example, options.Library) is { } circuit)
                 {
-                    runner = new CircuitRunner(circuit, null, options, J.Celsius(p, "ambient", 25));
+                    runner = new CircuitRunner(english ? ExampleText.InEnglish(circuit) : circuit, null, options, J.Celsius(p, "ambient", 25));
                 }
                 else
                 {
@@ -1108,6 +1113,7 @@ namespace RobotTwin.CoreSim.Automation
                             : J.Bool(p, "world", false) && Examples.Contains(example, StringComparer.OrdinalIgnoreCase)
                                 ? "'" + example + "' is a " + (CircuitExamples.Names.Contains(example, StringComparer.OrdinalIgnoreCase) ? "circuit" : "vehicle") + ", not a world: leave 'world' out, or one of " + string.Join(" | ", WorldCatalog.Names)
                                 : "one of " + string.Join(" | ", J.Bool(p, "world", false) ? WorldCatalog.Names : Examples));
+                    if (english) ExampleText.InEnglish(world);
                     ApplyEnvironment(world, p);
                     runner = new WorldRunner(world, options, GeometryFor(world, null, J.Str(p, "geometry")));
                 }
@@ -1153,6 +1159,7 @@ namespace RobotTwin.CoreSim.Automation
             _task = null;   // [ai-gorev-kalan] another world: the task is closed (task.open sets it after loading)
             _loadParams = (JsonObject)p.DeepClone();
             _loadParams["clock"] = runner.Clock;   // built again for a snapshot, an edit: the same start
+            _loadParams["language"] = language;   // and the same names, whatever the default is where a checkpoint file is read
             _loadedFile = read;
             _worldFile = path != null && J.Get(p, "environment") == null && path.EndsWith(WorldDocument.Extension, StringComparison.OrdinalIgnoreCase) ? path : null;
         }

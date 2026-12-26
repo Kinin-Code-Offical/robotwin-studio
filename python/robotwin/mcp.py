@@ -199,8 +199,9 @@ TOOLS: List[Tool] = [
          _schema({"example": {"type": "string", "description": "A ready-made world's name, e.g. factory-cell"},
                   "path": {"type": "string", "description": "A .rwworld or .rwproj file"},
                   "seed": {"type": "integer", "description": "Random seed (default 0)"},
-                  "firmware": {"type": "boolean", "description": "Run the boards' programs (default true)"}}),
-         lambda sim, a: sim.call("world.load", **_pick(a, "example", "path", "seed", "firmware"))),
+                  "firmware": {"type": "boolean", "description": "Run the boards' programs (default true)"},
+                  "language": {"type": "string", "enum": ["en", "tr"], "description": "A ready example's names and programs (default en)"}}),
+         lambda sim, a: sim.call("world.load", **_pick(a, "example", "path", "seed", "firmware", "language"))),
     Tool("list_parts", "List parts to add",
          "What can be added to a world with edit_world: the catalogue's ready parts and bare parts with their pins. query "
          "narrows by id, name or description (e.g. motor, battery, led, esp32, servo); category by the catalogue's category. "

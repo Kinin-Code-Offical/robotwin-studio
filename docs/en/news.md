@@ -6,7 +6,7 @@ description: RobotWin Studio announcements and releases, from the same source as
 
 # News
 
-Announcements and releases. The app's **Yardım → Haberler** (Help → News) shows the same items, written in Turkish like the app. What each release changed: [11. What's new](guide/11-whats-new.md).
+Announcements and releases. The app's **Help → News** shows the same items. What each release changed: [11. What's new](guide/11-whats-new.md).
 
 <div id="rw-news" class="rw-news" aria-live="polite">Loading news…</div>
 

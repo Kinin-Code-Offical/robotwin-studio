@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"water-rocket\"}");
-            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"set\",\"id\":\"2 L PET şişe\",\"params\":{\"pressure\":10}}]}");
+            Ok(s, "world.edit", "{\"ops\":[{\"op\":\"set\",\"id\":\"2 L PET bottle\",\"params\":{\"pressure\":10}}]}");
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":2}");
             var burst = ((JsonArray)Ok(s, "events.poll")).FirstOrDefault(e => (string)e!["code"]! == EventCodes.VesselBurst);
             Assert.False(burst == null, "the bottle over its wall's strength bursts");

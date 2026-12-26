@@ -12,8 +12,8 @@
     "repeats": 1,
     "firmware": false,
     "metrics": [
-      { "name": "rod speed out (m/s)", "source": "machine:Silindir.v", "reduce": "max", "theory": 0.14308, "accept": "0.1416 .. 0.1446" },
-      { "name": "stroke out (s)", "source": "machine:Silindir.x", "reduce": "time >= 0.199", "accept": "1.39 .. 1.45" },
+      { "name": "rod speed out (m/s)", "source": "machine:Cylinder.v", "reduce": "max", "theory": 0.14308, "accept": "0.1416 .. 0.1446" },
+      { "name": "stroke out (s)", "source": "machine:Cylinder.x", "reduce": "time >= 0.199", "accept": "1.39 .. 1.45" },
       { "name": "line at the end (bar)", "source": "machine:HPU1.p", "reduce": "final", "theory": 110, "accept": "108 .. 112" }
     ]
   }

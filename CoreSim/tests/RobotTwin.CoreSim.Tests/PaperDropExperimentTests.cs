@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Tests
 
         private static string Path_(string path) => path.Replace("\\", "\\\\");
 
-        private const string Sheet = "A4 kâğıt (80 g/m²)";
+        private const string Sheet = "A4 paper (80 g/m²)";
 
         [Fact]
         public void AnAgentRunsThePaperDropAndWritesItsReportWithAVideo()
@@ -210,7 +210,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"sarkac\"}");
             var ex = Ok(s, "experiment.run", "{\"spec\":{\"duration\":4.5,\"sample_interval\":0.001,\"repeats\":1,\"firmware\":false,"
-                + "\"metrics\":[{\"name\":\"T\",\"source\":\"Sarkaç topu (Ø40 çelik).x\",\"reduce\":\"period\",\"theory\":1.1091}]}}");
+                + "\"metrics\":[{\"name\":\"T\",\"source\":\"Pendulum bob (Ø40 steel).x\",\"reduce\":\"period\",\"theory\":1.1091}]}}");
             var m = ex["combinations"]![0]!["metrics"]![0]!;
             _out.WriteLine(m.ToJsonString());
             Assert.InRange((double)m["difference"]!, -0.003, 0.003);

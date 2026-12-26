@@ -295,6 +295,18 @@ namespace RobotTwin.CoreSim.Automation
                 : new Told("Yazılım API'nin çalışma klasöründe bulunamadı: " + value, "Firmware not found in the API's workspace: " + value);
         }
 
+        /// <summary>[ornek-dili] The built-in programs print in English: each has an English build beside it, made from the same sketch.</summary>
+        public bool EnglishPrograms { get; set; }
+
+        /// <summary>A built-in program in a folder, its English build when asked for; null when it is not there.</summary>
+        private string? BuiltIn(string folder, string name)
+        {
+            string path = System.IO.Path.Combine(folder, name);
+            string english = System.IO.Path.ChangeExtension(path, ".en.hex");
+            if (EnglishPrograms && path.EndsWith(".hex", StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(english)) return english;
+            return System.IO.File.Exists(path) ? path : null;
+        }
+
         public string? ResolveFirmware(string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return null;
@@ -303,12 +315,10 @@ namespace RobotTwin.CoreSim.Automation
             {
                 string name = value.Substring(8);
                 foreach (var dir in FirmwareSearchPath)
-                {
-                    string p = System.IO.Path.Combine(dir, name);
-                    if (System.IO.File.Exists(p)) return p;
-                }
+                    if (BuiltIn(dir, name) is { } p) return p;
 
-                return System.IO.Path.Combine(AppContext.BaseDirectory, "Firmware", name);
+                string own = System.IO.Path.Combine(AppContext.BaseDirectory, "Firmware");
+                return BuiltIn(own, name) ?? System.IO.Path.Combine(own, name);
             }
 
             bool elf = value.StartsWith("elf:", StringComparison.OrdinalIgnoreCase);

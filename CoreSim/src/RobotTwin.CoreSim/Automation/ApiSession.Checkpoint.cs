@@ -285,6 +285,7 @@ namespace RobotTwin.CoreSim.Automation
                 Id = id, Load = recorded["load"] as JsonObject ?? throw new ApiException(ApiException.InvalidParams, "The checkpoint holds no world", "bad_checkpoint", null),
                 File = world, Taken = DateTime.UtcNow, Calls = calls,
             };
+            if (!J.Has(snap.Load, "language")) snap.Load["language"] = "tr";   // [ornek-dili] written before ready examples came in English: its calls name their parts in Turkish
             return (id, true, RestoreSnapshot(snap, !mine));
         }
 

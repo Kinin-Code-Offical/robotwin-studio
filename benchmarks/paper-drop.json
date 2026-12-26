@@ -11,12 +11,12 @@
     "sample_interval": 0.005,
     "repeats": 1,
     "firmware": false,
-    "factors": [ { "target": "A4 kâğıt (80 g/m²).pitch", "values": [8, 9, 10] } ],
+    "factors": [ { "target": "A4 paper (80 g/m²).pitch", "values": [8, 9, 10] } ],
     "metrics": [
-      { "name": "landing (s)", "source": "A4 kâğıt (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
-      { "name": "largest tilt (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "max", "accept": "> 12" },
-      { "name": "speed at the end (m/s)", "source": "A4 kâğıt (80 g/m²).speed", "reduce": "final", "accept": "<= 0.01" },
-      { "name": "tilt at the end (°)", "source": "A4 kâğıt (80 g/m²).tilt", "reduce": "final", "accept": "<= 1" }
+      { "name": "landing (s)", "source": "A4 paper (80 g/m²).z", "reduce": "time <= 0.01", "accept": "1.43 .. 3" },
+      { "name": "largest tilt (°)", "source": "A4 paper (80 g/m²).tilt", "reduce": "max", "accept": "> 12" },
+      { "name": "speed at the end (m/s)", "source": "A4 paper (80 g/m²).speed", "reduce": "final", "accept": "<= 0.01" },
+      { "name": "tilt at the end (°)", "source": "A4 paper (80 g/m²).tilt", "reduce": "final", "accept": "<= 1" }
     ]
   }
 }

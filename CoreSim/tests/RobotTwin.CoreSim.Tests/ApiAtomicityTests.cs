@@ -123,11 +123,11 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
             string start = Ok(s, "world.describe").ToJsonString();
-            var r = Ok(s, "world.edit", "{\"dry_run\":true,\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"name\":\"Ek\"},{\"op\":\"set\",\"id\":\"Taban\",\"mass_g\":900}]}");
+            var r = Ok(s, "world.edit", "{\"dry_run\":true,\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"size\":[0.1,0.1,0.1],\"name\":\"Ek\"},{\"op\":\"set\",\"id\":\"Base\",\"mass_g\":900}]}");
             Assert.Equal(start, Ok(s, "world.describe").ToJsonString());
             var would = r["would"]!;
             Assert.Single((JsonArray)would["added"]!);
-            Assert.Contains("Taban", ((JsonArray)would["changed"]!).Select(x => (string)x!["name"]!));
+            Assert.Contains("Base", ((JsonArray)would["changed"]!).Select(x => (string)x!["name"]!));
             Assert.Empty((JsonArray)would["removed"]!);
         }
     }

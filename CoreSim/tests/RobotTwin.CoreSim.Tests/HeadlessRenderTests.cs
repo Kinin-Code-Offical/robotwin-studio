@@ -154,7 +154,7 @@ namespace RobotTwin.CoreSim.Tests
             // the cloth over the table, by its particles: it hangs down the table's sides
             using (var s = Load("cloth", 1.5))
             {
-                int cloth = PixelsOf(s, "cloth", "Masa örtüsü"), flag = PixelsOf(s, "cloth", "Bayrak");
+                int cloth = PixelsOf(s, "cloth", "Tablecloth"), flag = PixelsOf(s, "cloth", "Flag");
                 _out.WriteLine($"cloth {cloth} px, flag {flag} px");
                 Assert.True(cloth > 600, "the tablecloth is drawn: " + cloth);
                 Assert.True(flag > 20, "the flag is drawn: " + flag);
@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Tests
             // the lake's water over its floor, clear: the floor's checker shows through its colour
             using (var s = Load("lake", 0.5))
             {
-                int water = PixelsOf(s, "lake", "Göl");
+                int water = PixelsOf(s, "lake", "Lake");
                 _out.WriteLine($"lake {water} px");
                 Assert.True(water > 8000, "the lake's water is drawn: " + water);
             }
@@ -204,7 +204,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 var r = Call(s, "analysis.frame", new JsonObject { ["time"] = t, ["eye"] = eye.DeepClone(), ["target"] = target.DeepClone(), ["width"] = 160, ["height"] = 120, ["output"] = "instance" })!;
                 var data = Convert.FromBase64String((string)r["data"]!);
-                var ids = ((JsonArray)r["instances"]!).Select(x => x!.AsObject()).Where(x => (string)x["name"]! == "Masa örtüsü").Select(x => (int)x["id"]!).ToHashSet();
+                var ids = ((JsonArray)r["instances"]!).Select(x => x!.AsObject()).Where(x => (string)x["name"]! == "Tablecloth").Select(x => (int)x["id"]!).ToHashSet();
                 int n = 0;
                 for (int k = 0; k + 1 < data.Length; k += 2)
                     if (ids.Contains(data[k] | (data[k + 1] << 8))) n++;

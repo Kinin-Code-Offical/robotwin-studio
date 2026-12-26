@@ -597,7 +597,7 @@ namespace RobotTwin.CoreSim.Sandbox
             s.Behaviors.Add(new BehaviorAttachment
             {
                 Id = s.NextId("B"), ObjectId = steel.Id, Type = "builtin:RobotTwin.CoreSim.Sdk.Builtins.MagneticAttraction",
-                Parameters = { ["Target"] = magnet.Name, ["Strength"] = "2", ["Exponent"] = "2", ["Range"] = "0.4" }
+                Parameters = { ["Target"] = magnet.Id, ["Strength"] = "2", ["Exponent"] = "2", ["Range"] = "0.4" }
             });
             return w;
         }

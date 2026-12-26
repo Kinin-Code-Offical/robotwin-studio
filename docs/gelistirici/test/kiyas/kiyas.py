@@ -32,7 +32,7 @@ try:
         return reply.get("result")
 
     call(0, "hello", {"token": "kiyas-1"})
-    call(1, "world.load", {"example": "servo-arm"})
+    call(1, "world.load", {"example": "servo-arm", "language": "tr"})
     call(2, "world.save", {"path": template})
     sock.close()
 finally:

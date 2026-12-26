@@ -31,6 +31,9 @@ namespace RobotTwin.CoreSim
             return pattern;
         }
 
+        /// <summary>[ornek-dili] The English of a whole line of a sketch, only as it is written (never by a pattern); null when the pack has none.</summary>
+        public static string? Line(string line) => line.Length > 0 && Pack.Value.TryGetValue(line, out var english) ? english : null;
+
         /// <summary>The English of a text, or the text as it is.</summary>
         public static string Of(string text) => Find(text) ?? text;
 

@@ -242,7 +242,7 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":30}");
             Ok(s, "sim.checkpoint", "{\"name\":\"k\"}");
             var ex = Ok(s, "experiment.run", "{\"spec\":{\"name\":\"branch\",\"duration\":0.4,\"sample_interval\":0.01,\"repeats\":3,\"from_checkpoint\":\"k\"," +
-                "\"factors\":[{\"target\":\"actuator.O2.voltage\",\"values\":[0,6]}],\"metrics\":[{\"name\":\"x\",\"source\":\"Plaka.x\",\"reduce\":\"final\"}]}}");
+                "\"factors\":[{\"target\":\"actuator.O2.voltage\",\"values\":[0,6]}],\"metrics\":[{\"name\":\"x\",\"source\":\"Plate.x\",\"reduce\":\"final\"}]}}");
             Assert.Equal("k", (string)ex["from_checkpoint"]!["id"]!);
             var runs = (JsonArray)ex["runs"]!;
             Assert.Equal(2, runs.Count);   // one run a level: a repeat would be the same run
@@ -258,7 +258,7 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(byHand, x, 9);
             }
 
-            var bad = Request(s, "experiment.run", "{\"spec\":{\"duration\":0.1,\"from_checkpoint\":\"k\",\"factors\":[{\"target\":\"environment.Gravity\",\"values\":[9]}],\"metrics\":[{\"source\":\"Plaka.x\"}]}}");
+            var bad = Request(s, "experiment.run", "{\"spec\":{\"duration\":0.1,\"from_checkpoint\":\"k\",\"factors\":[{\"target\":\"environment.Gravity\",\"values\":[9]}],\"metrics\":[{\"source\":\"Plate.x\"}]}}");
             Assert.Contains("actuator.", (string)bad["error"]!["message"]!);   // a world built otherwise is not a branch
         }
 

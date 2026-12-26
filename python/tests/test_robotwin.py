@@ -182,7 +182,7 @@ class ApiTests(unittest.TestCase):
         self.sim.load(example="obstacle-avoider")
         self.sim.step(dt=0.01, steps=40)
         text = "".join(self.sim.serial_read().values())
-        self.assertIn("hazir", text)
+        self.assertIn("ready", text)
         self.sim.enable_firmware(False)
         pin = self.sim.pin_write("D5", "pwm", duty=0.5)
         self.assertTrue(pin["overridden"])

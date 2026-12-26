@@ -31,10 +31,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
 - **Fault finding through the API.** `circuit.diagnose` tells what is wrong with a circuit, why it matters and what to do, in English: of a draft's drawing, or of a running circuit, vehicle or world with its cables, whose parts are judged by what they have borne since the run began. `circuit.part` tells how much of each rating a part uses and has used at most. Tests: CircuitDiagnoseTests, DiagnosticsTests [ariza-api]
 
+### Changed
+
+- **The ready examples open in English through the API.** The 47 worlds, the vehicles and the circuits came with Turkish names (`Silindir`, `Çelik bilye`), Turkish descriptions, Turkish comments and messages in their programs and Turkish variables in their PLCs. `world.load` now gives them in English, and the built-in programs print in English; `language: "tr"` gives the names as they were, and the parts' ids are the same in both. A script that names an example's part in Turkish needs that parameter (Python's `Experiment` takes it as `language`); a checkpoint file saved before this plays back with its Turkish names. The benchmark files, the paper drop example and the guide use the English names. Tests: ExampleTextTests [ornek-dili]
+
 ### Fixed
 
 - **A part on PWM is judged by all of its wave.** The fault finding of a run looked at the parts' loads now and then, so a load on 490 Hz or 1 kHz read as nothing or as twice its mean, by where the look fell. Through the API every step of the solver counts: what heats is judged by its mean, what breaks down at once by its peak. Tests: CircuitDiagnoseTests.APulsedLoadIsJudgedByItsMeanAndItsPeak [ariza-api]
 - **A blown fuse, a melted cable and a relay's worn contacts are explained as what they are.** A library's fuse was explained as a resistor that had been too small, and a relay's contacts had no reason. Tests: CircuitDiagnoseTests [ariza-api]
+- **The wind lab's magnet draws its ball in English too.** The behaviour kept its target by name, and in English that part has another name: the magnet had no target and the steel ball lay still. It is kept by its id. Tests: ExampleTextTests [ornek-dili]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

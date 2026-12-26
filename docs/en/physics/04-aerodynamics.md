@@ -91,7 +91,7 @@ With the paper's own coefficients (C_T 1.2, C_R π, A 1.4, B 1.0, μ₁ = μ₂ 
 - The plate 14 times as wide as thick flutters. The model moves 21.1 cm/s sideways and 8.0 cm/s down (measured 19.8 and 9.0) and turns 35 % faster.
 - The plate 8 times as wide, released at 60°, tumbles. The model moves 12.1 cm/s sideways (measured 15.9).
 
-An A4 sheet (the **A4 kâğıt düşürme** template, A4 paper drop) comes down 1.5 m in 1.6 s, 0.2 s later than a sheet falling flat at its terminal speed, rocking by up to 18°.
+An A4 sheet (the **A4 paper drop** template) comes down 1.5 m in 1.6 s, 0.2 s later than a sheet falling flat at its terminal speed, rocking by up to 18°.
 
 The template's sheet bends: it is a flexible plate 0.1 mm thick in 6 × 4 cells ([flexible bodies](08-flexible-bodies.md)). The whole sheet's air (its lift, drag, rotation damping, the air it carries, buoyancy and the air cushion) is computed on its mean motion and spread over its pieces as that motion. Each piece's own flapping outside that motion is damped by the pressure on its face. So the air turns and slows the sheet as a whole and only resists its bending. The pieces' impacts are judged against the whole sheet's weight. A sheet let go at 10° meets the floor with a corner while tilted 58°: rigid, it would stop there within one step at 210 times its weight; paper bends there, and the impact is 18.5 times its weight.
 

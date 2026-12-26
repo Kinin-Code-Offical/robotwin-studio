@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from robotwin import launch  # noqa: E402
 
-SHEET = "A4 kâğıt (80 g/m²)"   # the template's sheet, by its name in the world
+SHEET = "A4 paper (80 g/m²)"   # the template's sheet, by its name in the world
 
 # A flat sheet at its terminal speed (about 1.06 m/s) takes 1.43 s for 1.5 m: rocking in its own air it takes longer.
 SPEC = {

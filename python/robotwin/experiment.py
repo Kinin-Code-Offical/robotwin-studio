@@ -85,7 +85,7 @@ class Metric:
 @dataclass
 class Experiment:
     """A designed experiment on a world file (``world``) or on a ready-made world by name (``example``, with ``edit``:
-    ``world.edit`` operations applied first, as the API takes them)."""
+    ``world.edit`` operations applied first, as the API takes them; ``language`` "tr" gives its parts their Turkish names)."""
 
     world: Union[str, Path, None] = None
     factors: List[Factor] = field(default_factory=list)
@@ -99,6 +99,7 @@ class Experiment:
     firmware: bool = True
     example: Optional[str] = None
     edit: Sequence[dict] = ()
+    language: str = "en"
 
     def spec(self) -> dict:
         """The experiment as RobotWin reads it (the JSON of ``--experiment``; without ``worldFile`` for an example)."""
@@ -133,7 +134,7 @@ class Experiment:
             with launch(firmware=self.firmware, extra_args=["--workdir", str(folder.resolve())], **kw) as srv:
                 sim = srv.client(timeout=timeout or 3600.0)
                 try:
-                    sim.call("world.load", example=self.example, firmware=self.firmware)
+                    sim.call("world.load", example=self.example, firmware=self.firmware, language=self.language)
                     if self.edit:
                         sim.call("world.edit", ops=list(self.edit))
                     sim.experiment(self.spec(), out=str(folder.resolve()))

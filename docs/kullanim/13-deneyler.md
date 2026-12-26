@@ -150,7 +150,9 @@ Bir ajan ya da betik aynı deneyi API'den çalıştırır: deney `spec` olarak (
 `experiment.run` yüklü dünyayı çalıştırır, kararı, her birleşimin istatistiklerini ve her koşuyu döndürür; `out` aynı dört
 dosyayı yazar. Sonra `analysis.run` bir koşuyu render'ın kaydettiği gibi kaydeder ve `video` ile `analysis.export` tek bir
 HTML sayfası yazar: önce deneyin kararı, ölçütleri ve koşuları, sonra hareketli resim olarak oynatma (her karenin köşesinde
-zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop.py` bunu A4 kâğıt düşürme için yapar:
+zamanı, gövdelerin gölgesi zeminde) ve grafikler. `python/examples/paper_drop.py` bunu A4 kâğıt düşürme için yapar.
+Hazır örnekler API'den İngilizce adlarla açılır; aşağıdaki deney Türkçe adları kullandığı için dünyası
+`world.load`'a `"language": "tr"` verilerek yüklenir:
 
 ```json
 {

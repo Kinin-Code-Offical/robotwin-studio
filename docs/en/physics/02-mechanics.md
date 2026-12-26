@@ -326,7 +326,7 @@ flowchart TD
 | Model from the modeller or imported (STL/OBJ) | The mesh itself: its hull when convex, the union of convex pieces when hollow (tray, cup, tube, U bracket) |
 | Static obstacle, terrain | Box / triangle mesh (with a BVH) |
 
-To see them: **Görünüm → Çarpışma şekilleri (dünya)** (View → Collision shapes).
+To see them: **View → Collision shapes (world)**.
 
 ### Hollow parts: convex decomposition
 
