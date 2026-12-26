@@ -17,6 +17,12 @@ namespace RobotTwin.CoreSim.Tests
         }
     }
 
+    /// <summary><see cref="FmuRuntimeFactAttribute"/> with data.</summary>
+    public sealed class FmuRuntimeTheoryAttribute : TheoryAttribute
+    {
+        public FmuRuntimeTheoryAttribute() => Skip = new FmuRuntimeFactAttribute().Skip;
+    }
+
     /// <summary>[fmu-export] A circuit exported as an FMI 2.0 co-simulation FMU: its labels as ports, our solver inside.</summary>
     public class CircuitFmuTests
     {
@@ -68,7 +74,7 @@ namespace RobotTwin.CoreSim.Tests
             string xml = CircuitFmuExporter.ModelDescription(model.Interface, "rc", "test");
             var d = FmuDescription.Parse(xml);
             Assert.Equal("rc", d.CoSimulationId);
-            Assert.Equal(new[] { "VIN", "VOUT" }, d.Variables.Select(x => x.Name));
+            Assert.Equal(new[] { "VIN", "VOUT", "ambient" }, d.Variables.Select(x => x.Name));
             Assert.Equal("RC_alcak", CircuitFmuExporter.Identifier("RC alcak"));
             Assert.Equal("circuit_3D", CircuitFmuExporter.Identifier("3D"));
         }
@@ -113,6 +119,74 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"FMI 3.0: VOUT after 3 ms {v:0.0000} V, time {inst.Get(time):0.0000} s");
             Assert.Equal(1 - Math.Exp(-3), v, 2);
             Assert.Equal(3e-3, inst.Get(time), 9);
+        }
+
+        /// <summary>TEMP (an output label) on an LM35's output: the room in millivolts.</summary>
+        private static Schematic Thermometer(string outputName = "TEMP")
+        {
+            var lib = PartLibrary.Default;
+            var sch = new Schematic { Title = "LM35" };
+            var lm = sch.AddPart(lib, "lm35", new GridPoint(0, 0));
+            foreach (var (pin, net, shape) in new[] { ("VCC", "V5", LabelShape.Input), ("OUT", outputName, LabelShape.Output), ("GND", "GND", LabelShape.Passive) })
+            {
+                var pd = lib.Get(lm.PartId).FindPin(pin)!;
+                sch.Labels.Add(new NetLabel { Name = net, Position = lm.Transform(pd.X, pd.Y), Global = shape != LabelShape.Passive, Shape = shape });
+            }
+
+            return sch;
+        }
+
+        /// <summary>[fmu-oda] The room is a parameter, set before the first step; it was 25 °C in every importer.</summary>
+        [Fact]
+        public void TheRoomIsAParameterOfTheModel()
+        {
+            var sch = Thermometer();
+            var iface = new CircuitFmuInterface { Guid = "{x}", ModelName = "lm35", Ports = CircuitFmuExporter.Ports(sch) };
+            foreach (string xml in new[] { CircuitFmuExporter.ModelDescription(iface, "lm35", "t"), CircuitFmuExporter.ModelDescription3(iface, "lm35", "t") })
+            {
+                var room = Assert.Single(FmuDescription.Parse(xml).Parameters);
+                Assert.Equal(("ambient", CircuitFmuExporter.AmbientReference(iface), "degC"), (room.Name, room.ValueReference, room.Unit));
+            }
+
+            uint ambient = CircuitFmuExporter.AmbientReference(iface);
+            var model = new CircuitFmuModel(iface, sch);
+            double Told()
+            {
+                Assert.True(model.Get(1, out double v));
+                return Math.Round(v * 100, 2);
+            }
+
+            model.Set(0, 5);
+            model.Initialise(0);
+            Assert.Equal(25, Told());
+            Assert.True(model.Set(ambient, 40));   // after an output was asked: it starts again
+            Assert.Equal(40, Told());
+            Assert.True(model.Get(ambient, out double back) && back == 40);
+            foreach (double wrong in new[] { double.NaN, -300, 5000 }) Assert.False(model.Set(ambient, wrong));
+            model.DoStep(1e-3);
+            Assert.False(model.Set(ambient, 10));   // fixed once it runs
+            Assert.Equal(40, Told());
+
+            // labels of these names keep theirs
+            var clash = new CircuitFmuInterface { Guid = "{x}", ModelName = "c", Ports = { new CircuitFmuPort { Name = "ambient", Input = true }, new CircuitFmuPort { Name = "time", ValueReference = 1 } } };
+            Assert.Equal(new[] { "ambient", "ambient_", "time", "time_" }, FmuDescription.Parse(CircuitFmuExporter.ModelDescription3(clash, "c", "t")).Variables.Select(v => v.Name).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        /// <summary>[fmu-oda] And through the native binary, in both versions, as another tool sets it.</summary>
+        [FmuRuntimeTheory]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void AnotherToolSetsTheRoom(int version)
+        {
+            var fmu = FmuArchive.Open(CircuitFmuExporter.Export(Thermometer(), "lm35", RuntimeDll, fmiVersion: version));
+            using var inst = FmuInstance.Open(fmu, "lm35");
+            inst.Set(fmu.Description.Find("V5")!, 5);
+            inst.Set(fmu.Description.Find("ambient")!, 40);
+            inst.Initialise(0);
+            for (int k = 0; k < 5; k++) inst.Step(1e-3);
+            double told = inst.Get(fmu.Description.Find("TEMP")!) * 100;
+            _out.WriteLine($"FMI {version}: a room at 40 °C, the LM35 tells {told:F2} °C");
+            Assert.Equal(40, told, 0.05);
         }
     }
 }

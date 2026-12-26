@@ -162,7 +162,7 @@ namespace RobotWin.FmuRuntime
         public static int SetFloat64(IntPtr c, uint* vr, UIntPtr nvr, double* values, UIntPtr nValues) => Guard(c, "fmi3SetFloat64", i =>
         {
             for (ulong k = 0; k < (ulong)nvr; k++)
-                if (!i.Model.Set(vr[k], values[k])) throw new ArgumentException($"value reference {vr[k]} is not an input");
+                if (!i.Model.Set(vr[k], values[k])) throw new ArgumentException($"value reference {vr[k]} cannot be set: not an input, or a parameter out of its range or after the first step");
             return Ok;
         });
 

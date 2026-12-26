@@ -61,6 +61,16 @@ namespace RobotTwin.CoreSim.Fmi
             return ports;
         }
 
+        /// <summary>[fmu-oda] The room's temperature in an export, a parameter set before the run: the value reference after time's.</summary>
+        public static uint AmbientReference(CircuitFmuInterface iface) => TimeReference(iface) + 1;
+
+        /// <summary>A variable's name that no port has: "ambient", or "ambient_" beside a label of that name.</summary>
+        private static string Free(CircuitFmuInterface iface, string name)
+        {
+            while (iface.Ports.Any(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))) name += "_";
+            return name;
+        }
+
         /// <summary>The FMU's model identifier: letters, digits and underscores, starting with a letter.</summary>
         public static string Identifier(string name)
         {
@@ -80,7 +90,7 @@ namespace RobotTwin.CoreSim.Fmi
             sb.AppendLine($"<fmiModelDescription fmiVersion=\"2.0\" modelName=\"{E(iface.ModelName)}\" guid=\"{E(iface.Guid)}\" description=\"{E(description)}\"");
             sb.AppendLine($"                     generationTool=\"RobotWin Studio\" generationDateAndTime=\"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}\" variableNamingConvention=\"flat\" numberOfEventIndicators=\"0\">");
             sb.AppendLine($"  <CoSimulation modelIdentifier=\"{E(identifier)}\" canHandleVariableCommunicationStepSize=\"true\" canNotUseMemoryManagementFunctions=\"true\"/>");
-            sb.AppendLine("  <UnitDefinitions><Unit name=\"V\"><BaseUnit kg=\"1\" m=\"2\" s=\"-3\" A=\"-1\"/></Unit></UnitDefinitions>");
+            sb.AppendLine("  <UnitDefinitions><Unit name=\"V\"><BaseUnit kg=\"1\" m=\"2\" s=\"-3\" A=\"-1\"/></Unit><Unit name=\"degC\"><BaseUnit K=\"1\" offset=\"273.15\"/></Unit></UnitDefinitions>");
             sb.AppendLine(string.Format(c, "  <DefaultExperiment startTime=\"0\" stepSize=\"{0}\"/>", iface.Step));
             sb.AppendLine("  <ModelVariables>");
             foreach (var p in iface.Ports)
@@ -88,8 +98,10 @@ namespace RobotTwin.CoreSim.Fmi
                 string causality = p.Input ? "input" : "output";
                 string start = p.Input ? " start=\"0\"" : string.Empty;
                 string initial = p.Input ? string.Empty : " initial=\"calculated\"";
-                sb.AppendLine($"    <ScalarVariable name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" causality=\"{causality}\" variability=\"continuous\"{initial} description=\"{(p.Input ? "gerilim girişi (GND'ye göre)" : "ağın gerilimi (GND'ye göre)")}\"><Real unit=\"V\"{start}/></ScalarVariable>");
+                sb.AppendLine($"    <ScalarVariable name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" causality=\"{causality}\" variability=\"continuous\"{initial} description=\"{(p.Input ? "voltage in, against GND" : "the net's voltage against GND")}\"><Real unit=\"V\"{start}/></ScalarVariable>");
             }
+
+            sb.AppendLine($"    <ScalarVariable name=\"{E(Free(iface, "ambient"))}\" valueReference=\"{AmbientReference(iface)}\" causality=\"parameter\" variability=\"fixed\" initial=\"exact\" description=\"the room's temperature\"><Real unit=\"degC\" start=\"25\"/></ScalarVariable>");
 
             sb.AppendLine("  </ModelVariables>");
             sb.AppendLine("  <ModelStructure>");
@@ -125,15 +137,17 @@ namespace RobotTwin.CoreSim.Fmi
             sb.AppendLine($"<fmiModelDescription fmiVersion=\"3.0\" modelName=\"{E(iface.ModelName)}\" instantiationToken=\"{E(iface.Guid)}\" description=\"{E(description)}\"");
             sb.AppendLine($"                     generationTool=\"RobotWin Studio\" generationDateAndTime=\"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ}\" variableNamingConvention=\"flat\">");
             sb.AppendLine($"  <CoSimulation modelIdentifier=\"{E(identifier)}\" canHandleVariableCommunicationStepSize=\"true\" canGetAndSetFMUState=\"false\" canSerializeFMUState=\"false\" hasEventMode=\"false\" providesIntermediateUpdate=\"false\"/>");
-            sb.AppendLine("  <UnitDefinitions><Unit name=\"V\"><BaseUnit kg=\"1\" m=\"2\" s=\"-3\" A=\"-1\"/></Unit><Unit name=\"s\"><BaseUnit s=\"1\"/></Unit></UnitDefinitions>");
+            sb.AppendLine("  <UnitDefinitions><Unit name=\"V\"><BaseUnit kg=\"1\" m=\"2\" s=\"-3\" A=\"-1\"/></Unit><Unit name=\"s\"><BaseUnit s=\"1\"/></Unit><Unit name=\"degC\"><BaseUnit K=\"1\" offset=\"273.15\"/></Unit></UnitDefinitions>");
             sb.AppendLine(string.Format(c, "  <DefaultExperiment startTime=\"0\" stepSize=\"{0}\"/>", iface.Step));
             sb.AppendLine("  <ModelVariables>");
-            sb.AppendLine($"    <Float64 name=\"time\" valueReference=\"{TimeReference(iface)}\" causality=\"independent\" variability=\"continuous\" unit=\"s\" description=\"benzetim zamanı\"/>");
+            sb.AppendLine($"    <Float64 name=\"{E(Free(iface, "time"))}\" valueReference=\"{TimeReference(iface)}\" causality=\"independent\" variability=\"continuous\" unit=\"s\" description=\"simulated time\"/>");
             foreach (var p in iface.Ports)
             {
                 string attributes = p.Input ? "causality=\"input\" variability=\"continuous\" start=\"0\"" : "causality=\"output\" variability=\"continuous\" initial=\"calculated\"";
-                sb.AppendLine($"    <Float64 name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" {attributes} unit=\"V\" description=\"{(p.Input ? "gerilim girişi (GND'ye göre)" : "ağın gerilimi (GND'ye göre)")}\"/>");
+                sb.AppendLine($"    <Float64 name=\"{E(p.Name)}\" valueReference=\"{p.ValueReference}\" {attributes} unit=\"V\" description=\"{(p.Input ? "voltage in, against GND" : "the net's voltage against GND")}\"/>");
             }
+
+            sb.AppendLine($"    <Float64 name=\"{E(Free(iface, "ambient"))}\" valueReference=\"{AmbientReference(iface)}\" causality=\"parameter\" variability=\"fixed\" start=\"25\" unit=\"degC\" description=\"the room's temperature\"/>");
 
             sb.AppendLine("  </ModelVariables>");
             sb.AppendLine("  <ModelStructure>");
@@ -165,7 +179,7 @@ namespace RobotTwin.CoreSim.Fmi
                     w.Write(text);
                 }
 
-                string described = $"RobotWin devresi: {schematic.Title}";
+                string described = $"RobotWin circuit: {schematic.Title}";
                 Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, described) : ModelDescription(iface, id, described));
                 Text("resources/circuit.json", schematic.ToJson());
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
@@ -208,6 +222,8 @@ namespace RobotTwin.CoreSim.Fmi
         private readonly Dictionary<uint, string> _outputs = new Dictionary<uint, string>();
         private AnalogSimulator? _sim;
         private CompiledCircuit? _compiled;
+        private double _ambient = 25;
+        private bool _ran;
 
         public CircuitFmuModel(CircuitFmuInterface iface, Schematic schematic)
         {
@@ -243,7 +259,9 @@ namespace RobotTwin.CoreSim.Fmi
             var levels = _inputs.ToDictionary(kv => kv.Key, kv => kv.Value.Level);
             _inputs.Clear();
             _outputs.Clear();
-            _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions { Tolerances = _schematic.Tolerances });   // [gercek-deger]
+            Warnings.Clear();   // (asked for an output, the importer starts it again when the initialisation ends)
+            _ran = false;
+            _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions { Tolerances = _schematic.Tolerances, AmbientC = _ambient });   // [gercek-deger]
             var circuit = _compiled.Circuit;
             // a pin alone on an input port's net is not left open: the port's source drives that net
             var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : -1));
@@ -265,14 +283,23 @@ namespace RobotTwin.CoreSim.Fmi
                 else _outputs[p.ValueReference] = p.Name;
             }
 
-            _sim = new AnalogSimulator(circuit, new AnalogOptions { MaxStep = Math.Min(Interface.Step, 1e-4) });
+            _sim = new AnalogSimulator(circuit, new AnalogOptions { MaxStep = Math.Min(Interface.Step, 1e-4), AmbientTempC = _ambient });
             _sim.Initialize(InitialState.OperatingPoint);
             Time = startTime;
         }
 
-        /// <summary>Before initialisation an input only remembers its value; after it, the source takes it at once.</summary>
+        /// <summary>Before initialisation an input only remembers its value; after it, the source takes it at once. The room's temperature is given before the first step.</summary>
         public bool Set(uint vr, double value)
         {
+            if (vr == CircuitFmuExporter.AmbientReference(Interface))
+            {
+                if (_ran || !(value >= -273.15 && value <= 1000)) return false;
+                if (value == _ambient) return true;
+                _ambient = value;
+                if (_sim != null) Initialise(Time);   // an output was asked before it
+                return true;
+            }
+
             if (_inputs.TryGetValue(vr, out var w))
             {
                 w.Level = value;
@@ -287,6 +314,12 @@ namespace RobotTwin.CoreSim.Fmi
 
         public bool Get(uint vr, out double value)
         {
+            if (vr == CircuitFmuExporter.AmbientReference(Interface))
+            {
+                value = _ambient;
+                return true;
+            }
+
             if (_inputs.TryGetValue(vr, out var w))
             {
                 value = w.Level;
@@ -307,6 +340,7 @@ namespace RobotTwin.CoreSim.Fmi
         public void DoStep(double h)
         {
             var sim = _sim ?? throw new InvalidOperationException("the FMU was not initialised");
+            _ran = true;
             double done = 0;
             while (done < h - 1e-15)
             {
