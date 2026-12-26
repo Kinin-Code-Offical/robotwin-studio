@@ -454,7 +454,7 @@ namespace RobotTwin.CoreSim.Automation
             || t.Name == "Socket" || t.Name == "MemoryMappedFile" || t.Name == "MemoryMappedViewAccessor";
 
         /// <summary>Wall-clock values: not the run's state (a profile's timings, when something was taken).</summary>
-        internal static bool WallClock(Type t) => t == typeof(System.Diagnostics.Stopwatch) || t == typeof(DateTime) || t == typeof(DateTimeOffset);
+        internal static bool WallClock(Type t) => Nullable.GetUnderlyingType(t) is { } held ? WallClock(held) : t == typeof(System.Diagnostics.Stopwatch) || t == typeof(DateTime) || t == typeof(DateTimeOffset);
 
         /// <summary>
         /// Fields that measure the computer, not the run: wall-clock seconds, bytes allocated, the costs that choose between
@@ -490,6 +490,7 @@ namespace RobotTwin.CoreSim.Automation
             "WorldPhysics._bodiesApart", "WorldPhysics._ropesApart", "WorldPhysics._lateApart", "WorldPhysics._handedOver", "WorldPhysics.StepsOnLanes", "WorldPhysics._besideTicks", "WorldPhysics._lateTicks", "WorldPhysics._ropesAfter", "WorldPhysics._bodiesTicks", "WorldPhysics.BodiesTicksByProcessor",
             "AnalogSimulator._costInTurn", "AnalogSimulator._costSideBySide", "AnalogSimulator._measured", "AnalogSimulator._measuredCalls", "AnalogSimulator._measuringSideBySide",
             "AnalogSimulator.PartsSideBySide",   // which of the two ways was found cheaper
+            "AnalogSimulator._signals", "AnalogSimulator._signalKeys", "AnalogSimulator._unpublished",   // [bakilan-kosu] the devices' reports by name, written when they are asked for
             "CircuitBooks._all",   // its entries once more, in the order the parts solved side by side came in
         };
 

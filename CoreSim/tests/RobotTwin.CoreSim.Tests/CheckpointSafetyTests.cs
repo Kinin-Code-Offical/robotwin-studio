@@ -274,6 +274,50 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [bakilan-kosu] Every method that needs nothing said and is not made again on a restore leaves a circuit, a vehicle and
+        /// a world as they are: the first look at the signals or the first save of the world made another state of the run.
+        /// </summary>
+        [Theory]
+        [InlineData("{\"example\":\"obstacle-avoider\"}")]
+        [InlineData("{\"example\":\"servo-arm\",\"world\":true}")]
+        [InlineData("{\"example\":\"arduino-blink\",\"world\":false}")]
+        public void ARunLookedAtIsTheRun(string load)
+        {
+            using var s = new ApiSession(new ApiHostOptions { Workspace = _dir });
+            Ok(s, "world.load", load);
+            Ok(s, "sim.step", "{\"dt\":0.02,\"steps\":5}");
+            Ok(s, "circuit.new");
+            JsonObject Run()
+            {
+                var state = Ok(s, "sim.checkpoint");
+                Ok(s, "sim.checkpoint_forget", "{\"id\":\"" + (string)state["id"]! + "\"}");
+                var parts = (JsonObject)state["parts"]!.DeepClone();
+                parts.Remove("session");   // (the drafts)
+                return parts;
+            }
+
+            var before = Run();
+            Assert.Equal(before.ToJsonString(), Run().ToJsonString());
+            var changed = new List<string>();
+            int asked = 0;
+            foreach (var m in (JsonArray)Ok(s, "api.openrpc")["methods"]!)
+            {
+                string method = (string)m!["name"]!;
+                if (ApiSession.Journaled(method) || ((JsonArray)m["params"]!).Any(p => (bool?)p!["required"] == true)) continue;
+                if (method is "shutdown" or "world.reset" or "circuit.run" or "circuit.new" or "assembly.open" || method.StartsWith("sim.checkpoint") || method.StartsWith("edit.") || method.StartsWith("world.un") || method.StartsWith("world.re")) continue;   // they load another run, or are asked with above
+                if (Request(s, method)["error"] != null) continue;
+                asked++;
+                var after = Run();
+                if (JsonNode.DeepEquals(before, after)) continue;
+                changed.Add(method + ": " + string.Join(", ", after.Where(kv => !JsonNode.DeepEquals(kv.Value, before[kv.Key])).Select(kv => kv.Key)));
+                before = after;
+            }
+
+            Assert.Empty(changed);
+            Assert.True(asked > 30, asked + " methods answered");
+        }
+
+        /// <summary>
         /// [zemin-kosunun] A run looked at is the run: the first picture of soil laid the cables with a second physics on the same
         /// world, and the ruts the run had made were gone from under its wheels.
         /// </summary>

@@ -207,7 +207,10 @@ namespace RobotTwin.CoreSim.Automation
             ["sensors.record"] = "path", ["fusion.slam"] = "path", ["fusion.ekf"] = "path",
         };
 
-        internal static bool Journaled(string method) => !Pure.Contains(method) && !PureFamilies.Any(f => method.StartsWith(f, StringComparison.Ordinal));
+        /// <summary>[bakilan-kosu] Of those families, the calls that do change the run: not made again on a restore, a part replaced was burnt again.</summary>
+        private static readonly HashSet<string> OfTheRun = new HashSet<string>(StringComparer.Ordinal) { "circuit.repair" };
+
+        internal static bool Journaled(string method) => OfTheRun.Contains(method) || !Pure.Contains(method) && !PureFamilies.Any(f => method.StartsWith(f, StringComparison.Ordinal));
 
         /// <summary>[durum-imza] Does the call reach outside the program: a real board on a port, a PLC or a robot at an address?</summary>
         private static bool ReachesOut(string method, JsonObject? p) => method == "hil.connect" || method == "modbus.client" || (method == "twin.shadow" && J.Has(p, "url"));

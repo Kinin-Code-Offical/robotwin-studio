@@ -86,6 +86,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("R9", (string)wrong["message"]!);
         }
 
+        /// <summary>[bakilan-kosu] A run brought back to where its burnt part had been replaced has the new part.</summary>
+        [Fact]
+        public void ARunBroughtBackKeepsItsNewPart()
+        {
+            using var s = Bench();
+            for (int i = 0; i < 600 && !Failed(s, "R1"); i++) Ok(s, "sim.step", "{'dt':0.1,'steps':1}");
+            Assert.True(Failed(s, "R1"));
+            Assert.Contains("R1", Repaired(s));
+            Ok(s, "sim.step", "{'dt':0.05,'steps':1}");
+            string was = Ok(s, "circuit.part", "{'ref':'R1'}").ToJsonString();
+            Ok(s, "sim.snapshot", "{'name':'new'}");
+            Ok(s, "sim.step", "{'dt':0.05,'steps':1}");
+            Ok(s, "sim.restore", "{'id':'new'}");
+            Assert.False(Failed(s, "R1"));
+            Assert.Equal(was, Ok(s, "circuit.part", "{'ref':'R1'}").ToJsonString());
+        }
+
         /// <summary>A run played back from its inputs replaces the part at the same moment, on a board in a world.</summary>
         [Fact]
         public void AReplayPutsTheNewPartInAtTheSameMoment()

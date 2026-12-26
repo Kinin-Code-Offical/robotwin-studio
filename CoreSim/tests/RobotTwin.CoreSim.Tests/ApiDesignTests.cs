@@ -386,7 +386,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("what the user made of it since", File.ReadAllText(Path.Combine(_dir, "b.csv")));
             var made = ((JsonObject)Call(s, "methods")!).Select(kv => kv.Key).Where(ApiSession.Journaled).ToList();
             _out.WriteLine("made again on a restore: " + string.Join(" ", made));
-            Assert.DoesNotContain(made, m => m.Split('.')[0] is "circuit" or "part" or "assembly" or "pcb" or "model" or "analysis");
+            // (but for the calls of that family that work the run itself)
+            Assert.DoesNotContain(made, m => m != "circuit.repair" && m.Split('.')[0] is "circuit" or "part" or "assembly" or "pcb" or "model" or "analysis");
         }
 
         // ------------------------------------------------------------------ random designs
