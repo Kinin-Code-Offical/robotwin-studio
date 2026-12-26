@@ -324,6 +324,10 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.layers-upright-->Bir ucu tutulu, dik basılmış PLA çubuk (120 × 10 × 12 mm), ucuna artan kuvvet: b·h²·Z/6 momentinde koptuğu yük | 57,9 N | 57,4 N | −0,4 N | −0,8 % | ±%4 |
 | <!--v:fracture.grain-pulled-->Lifine dik çekilen çam çubuk (100 × 10 × 12 mm): yarıldığı yük (2,9 MPa × kesit) | 348 N | 348 N | 0 N | +0,07 % | ±%1,5 |
 | <!--v:fracture.grain-split-->Bir ucu tutulu kısa çam çubuk (32 × 10 × 20 mm), ucuna artan kuvvet: lifi boyunca yarıldığı yük (1,5·F/(b·h) = 7,8 MPa) | 1040 N | 1041 N | +1 N | +0,07 % | ±%4 |
+| <!--v:fracture.glue-hung-->Epoksiyle 1 cm² yüzünden tavana asılı ağırlık, yüzün yarısı yapışmış: bıraktığı ağırlık (15 MPa × 0,5 cm²) | 750 N | 748 N | −2 N | −0,3 % | ±%3 |
+| <!--v:fracture.glue-on-wood-->Aynısı çam kirişe, lifine dik: çamdan ayrıldığı ağırlık (2,9 MPa × 0,5 cm²) | 145 N | 145 N | 0 N | −0,3 % | ±%5 |
+| <!--v:fracture.glue-lever-->Ucundan yüklenen tok yapıştırıcı yüzü (20 × 30 mm): taşıdığı en büyük moment (yüz azar azar döndürülerek) | 29,22 N·m | 29,23 N·m | +0,01 N·m | +0,04 % | ±%2 |
+| <!--v:fracture.glue-blow-->Bantla tutulan 100 g'lık parçaya 1 ms'lik vuruş: koptuğu vuruşun enerjisi (kopma enerjisi × alan; vururken bandın tuttuğu da üstüne biner) | 0,780 J | 0,902 J | +0,122 J | +15,7 % | −%3 … +%20 |
 | <!--v:fracture.concrete-pulled-->40 × 40 × 150 mm beton (C25/30) direk, başından artan kuvvetle çekiliyor: koptuğu yük (2,6 MPa × kesit) | 4,16 kN | 4,16 kN | 0,00 kN | +0,07 % | ±%1,5 |
 | <!--v:fracture.concrete-pressed-->Aynı direk, başından bastırılıyor: ezildiği yük (25 MPa × kesit) | 40,00 kN | 40,03 kN | +0,03 kN | +0,07 % | ±%1,5 |
 | <!--v:fem.concrete-pressed-->Tasarım sayfasının analizinde bastırılan beton çubuğun (kesiti 1 cm²) taşıdığı yük: yük × emniyet katsayısı (25 MPa × kesit) | 2,500 kN | 2,500 kN | 0,000 kN | ≈0 % | ±%0,01 |

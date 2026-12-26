@@ -3977,7 +3977,7 @@
   }
  },
  "world.joints": {
-  "help": "{joint?: id or name} → [{id, name?, kind, child, parent, angle_deg & speed_deg_s (a hinge) | position_m & speed_m_s (a slider) | twist_deg, swing_deg[2] & offset_m[3] (a character or configurable joint), force_n, torque_nm, broken, motor?{mode, target, torque_nm | force_n}}] — the loaded world's joints now: how far each has turned or slid, what goes through it, whether it has parted",
+  "help": "{joint?: id or name} → [{id, name?, kind, child, parent, angle_deg & speed_deg_s (a hinge) | position_m & speed_m_s (a slider) | twist_deg, swing_deg[2] & offset_m[3] (a character or configurable joint), force_n, torque_nm, broken, motor?{mode, target, torque_nm | force_n}, glue?{area_m2, straight_n, used, open}}] — the loaded world's joints now: how far each has turned or slid, what goes through it, whether it has parted",
   "params": {
    "additionalProperties": false,
    "properties": {

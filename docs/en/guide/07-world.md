@@ -728,7 +728,11 @@ For example, an arm hanging in a 30° cone stops at 30° after a push that would
 
 For a fixed joint, choose its **fastening** in the inspector. It is not just a label; it sets three pieces of the joint's physics:
 
-1. **Strength:** for screws, the load one screw carries × the number of screws; for adhesives, the lap-shear strength × the bonded area. The bonded area is taken as half of the smaller part's largest face. When the force through the joint exceeds this, the joint breaks and the event log says so.
+1. **Strength:** for screws, the load one screw carries × the number of screws. For glue, tape and solder, the face where the two parts really meet is found, and half of it is taken as bonded. That face is cut into small cells; each has its own strength against opening and against sliding, and takes its own energy to part.
+   - Pulled or slid straight, the face carries with its whole area: a weight hung by epoxy from a 1 cm² face holds up to 750 N.
+   - A part loaded at its far end opens the face from an edge and lets go of far less: an arm glued to a wall by a 20 × 30 mm face carries 4500 N slid straight, and peels off at 359 N hung 100 mm out.
+   - Where the part is weaker than the glue, the part lets go: a weight hung by epoxy from pine, across its grain, tears off the pine at 145 N.
+   - The event log says first that it began to open, then whether it was pulled off, slid off or peeled from an edge. The inspector shows the glued face and the most it bears pulled straight; in the API `world.joints` gives them under `glue`.
 2. **Heat path:** heat crosses the fastening layer (conductivity ÷ thickness) over the share of the footprint that really touches. A thin glue line passes heat far better than screw heads: two aluminium blocks joined with epoxy reach the same temperature within a minute, while with a zip tie they stay 55 K apart.
 3. **Temperature:** adhesives and plastic threads soften. Strength falls linearly from the softening to the release temperature. The joint's temperature is the mean of the two parts in the heat network. A 1 kg block hot-glued under a beam holds at 25 °C and falls when the parts are at 95 °C.
 
@@ -737,12 +741,12 @@ For a fixed joint, choose its **fastening** in the inspector. It is not just a l
 | Fixed (unspecified) | unbreakable | 400 W/m²K, 15 % | — |
 | M3 screw + nut (2) | 2 × 1000 N | 400 W/m²K, 15 % | — |
 | Screw into plastic (M3, 2, self-tapping) | 2 × 250 N | 400 W/m²K, 12 % | 60 → 110 °C |
-| Cyanoacrylate (super glue) | 6 MPa × area | 4000 W/m²K, 50 % | 80 → 120 °C |
-| Epoxy | 15 MPa × area | 2000 W/m²K, 70 % | 60 → 110 °C |
-| Hot glue | 1.5 MPa × area | 400 W/m²K, 30 % | 55 → 85 °C |
-| Double-sided foam tape | 0.5 MPa × area | 100 W/m²K, 80 % | 90 → 150 °C |
+| Cyanoacrylate (super glue) | 6 MPa | 4000 W/m²K, 50 % | 80 → 120 °C |
+| Epoxy | 15 MPa | 2000 W/m²K, 70 % | 60 → 110 °C |
+| Hot glue | 1.5 MPa | 400 W/m²K, 30 % | 55 → 85 °C |
+| Double-sided foam tape | 0.5 MPa (0.48 pulled) | 100 W/m²K, 80 % | 90 → 150 °C |
 | Zip tie | 220 N | 400 W/m²K, 5 % | 80 → 160 °C |
-| Solder (Sn63/Pb37) | 30 MPa × area | 200 000 W/m²K, 30 % | 150 → 183 °C |
+| Solder (Sn63/Pb37) | 30 MPa | 200 000 W/m²K, 30 % | 150 → 183 °C |
 
 A box lid can also be set to **Lid screwed on**; it is screwed down when it seats on the rim, and a "cannot be screwed" warning appears when it does not.
 

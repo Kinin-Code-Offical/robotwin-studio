@@ -9,8 +9,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// glues, tape, a zip tie, solder. Each one is real physics in three places:
     /// <list type="bullet">
     /// <item>Strength: screws by the load one screw carries (pull-out / shear of the weaker side) times their count;
-    /// adhesives by their lap-shear strength over the bonded area (the smaller part's largest face, half covered).
-    /// The joint breaks when the force through it exceeds this.</item>
+    /// adhesives by their strength over the faces that meet, half covered: every bit of glue for itself, so a lever opens the
+    /// edge first (<see cref="Mechanics.BondPatch"/>, WorldPhysics.Bonds.cs).</item>
     /// <item>Heat: the contact passes heat as a layer of the fastener (k / thickness) over the share of the
     /// footprint it really touches — glue conducts far better than two parts touching at screw heads.</item>
     /// <item>Temperature: adhesives and plastics soften. Strength falls linearly from the softening to the failure
@@ -29,6 +29,22 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>Lap-shear strength of an adhesive (Pa); 0 for mechanical fasteners.</summary>
         public double Strength { get; init; }
+
+        /// <summary>[yapisma] What it bears pulled straight off (Pa).</summary>
+        public double Pull { get; init; }
+
+        /// <summary>[yapisma] What parting it takes, pulled open and slid (J/m²).</summary>
+        public double OpenEnergy { get; init; }
+        public double SlideEnergy { get; init; }
+
+        /// <summary>[yapisma] The layer: how thick (m), how stiff (Pa), and how wide a gap it still fills (m).</summary>
+        public double Layer { get; init; }
+        public double Young { get; init; }
+        public double Poisson { get; init; } = 0.35;
+        public double Fills { get; init; }
+
+        /// <summary>[yapisma] A glue, a tape or a solder: it holds by the face it wets.</summary>
+        public bool Sticks => Strength > 0;
 
         /// <summary>Conductance of the fastening layer (W/m²·K) and the share of the footprint it touches.</summary>
         public double Conductance { get; init; } = 400;
@@ -67,17 +83,22 @@ namespace RobotTwin.CoreSim.Sandbox
                 Note = "Çelik M3 (8.8) somunla sıkılı: parça başına ≈ 1 kN (plastik delik yatağı ezilmeden önce)." },
             new Fastening { Id = "vida-plastik", Name = "Plastiğe vida (M3, 2 adet, yivli)", PerPiece = 250, Pieces = 2, Conductance = 400, ContactShare = 0.12,
                 SoftenC = 60, FailC = 110, Note = "Kendinden yivli M3 PLA/ABS'ye: sökülme ≈ 250 N; plastik ısınınca diş tutuşu azalır." },
-            new Fastening { Id = "siyanoakrilat", Name = "Japon yapıştırıcısı (siyanoakrilat)", Strength = 6e6, Conductance = 4000, ContactShare = 0.5,
+            new Fastening { Id = "siyanoakrilat", Name = "Japon yapıştırıcısı (siyanoakrilat)", Strength = 6e6, Pull = 6e6, OpenEnergy = 150, SlideEnergy = 700,
+                Layer = 50e-6, Young = 2e9, Fills = 0.1e-3, Conductance = 4000, ContactShare = 0.5,
                 SoftenC = 80, FailC = 120, Note = "Plastikte kayma dayanımı ≈ 6 MPa, ince katman (≈ 50 µm) ısıyı iyi geçirir, 80 °C'den sonra zayıflar." },
-            new Fastening { Id = "epoksi", Name = "Epoksi (iki bileşenli)", Strength = 15e6, Conductance = 2000, ContactShare = 0.7,
+            new Fastening { Id = "epoksi", Name = "Epoksi (iki bileşenli)", Strength = 15e6, Pull = 15e6, OpenEnergy = 250, SlideEnergy = 1000,
+                Layer = 0.1e-3, Young = 2e9, Fills = 0.5e-3, Conductance = 2000, ContactShare = 0.7,
                 SoftenC = 60, FailC = 110, Note = "≈ 15 MPa; camsı geçişi ≈ 60 °C olan 5 dakikalık epoksi." },
-            new Fastening { Id = "sicak-tutkal", Name = "Sıcak tutkal (EVA)", Strength = 1.5e6, Conductance = 400, ContactShare = 0.3,
+            new Fastening { Id = "sicak-tutkal", Name = "Sıcak tutkal (EVA)", Strength = 1.5e6, Pull = 1.5e6, OpenEnergy = 410, SlideEnergy = 2570,
+                Layer = 0.5e-3, Young = 20e6, Poisson = 0.45, Fills = 2e-3, Conductance = 400, ContactShare = 0.3,
                 SoftenC = 55, FailC = 85, Note = "≈ 1,5 MPa; kalın katman, 55 °C'den sonra yumuşar, 85 °C'de akar." },
-            new Fastening { Id = "bant", Name = "Çift taraflı köpük bant", Strength = 0.5e6, Conductance = 100, ContactShare = 0.8,
+            new Fastening { Id = "bant", Name = "Çift taraflı köpük bant", Strength = 0.5e6, Pull = 0.48e6, OpenEnergy = 3900, SlideEnergy = 3900,
+                Layer = 1.1e-3, Young = 1.5e6, Poisson = 0.45, Fills = 0.5e-3, Conductance = 100, ContactShare = 0.8,
                 SoftenC = 90, FailC = 150, Note = "Akrilik köpük bant ≈ 0,5 MPa; köpük ısıyı az geçirir." },
             new Fastening { Id = "kelepce", Name = "Kelepçe (plastik zip bağı)", PerPiece = 220, Pieces = 1, Conductance = 400, ContactShare = 0.05,
                 SoftenC = 80, FailC = 160, Note = "4,8 mm naylon bağ ≈ 22 kg; temas çok az." },
-            new Fastening { Id = "lehim", Name = "Lehim (Sn63/Pb37)", Strength = 30e6, Conductance = 200000, ContactShare = 0.3,
+            new Fastening { Id = "lehim", Name = "Lehim (Sn63/Pb37)", Strength = 30e6, Pull = 30e6, OpenEnergy = 3000, SlideEnergy = 6000,
+                Layer = 0.1e-3, Young = 32e9, Poisson = 0.38, Fills = 0.3e-3, Conductance = 200000, ContactShare = 0.3,
                 SoftenC = 150, FailC = 183, Note = "Metal parçalar için; ≈ 30 MPa, 183 °C'de erir, ısıyı çok iyi geçirir." },
             new Fastening { Id = "yuva", Name = "Yuvaya oturtma (delik + M3 sıkma vidası)", PerPiece = 200, Pieces = 1, Conductance = 2500, ContactShare = 0.8, Fitted = true,
                 Note = "Kartuş ısıtıcı ya da termistör bloğun deliğinde: bütün yüzeyi değer (ince hava boşluğu, ≈ 2500 W/m²·K), sıkma vidası ≈ 200 N tutar." }

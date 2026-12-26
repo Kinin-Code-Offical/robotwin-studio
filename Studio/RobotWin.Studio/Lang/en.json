@@ -13286,6 +13286,7 @@
  "patterns": {
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KIRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — BREAKS",
   "{…}: σ = {…} (dayanımının %{…}'i)": "{0}: σ = {1} ({2}% of what it bears)",
+  "Yapışan yüz {…} cm² · düz çekişte en çok {…}": "Glued face {0} cm² · at most {1} pulled straight",
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — KATMANINDAN AYRILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — COMES APART BETWEEN ITS LAYERS",
   "en kötü an t = {…} s: σ = {…}, emniyet {…}  — LİFİ BOYUNCA YARILIR": "worst moment t = {0} s: σ = {1}, safety factor {2}  — SPLITS ALONG ITS GRAIN",
   "{…}: σ = {…} (katman arasının %{…}'i)": "{0}: σ = {1} ({2}% of what its layers bear)",

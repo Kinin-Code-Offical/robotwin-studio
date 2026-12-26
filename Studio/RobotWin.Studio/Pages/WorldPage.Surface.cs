@@ -87,7 +87,8 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(torque);
             }
 
-            string soft = double.IsNaN(spec.SoftenC) ? string.Empty : $" {spec.SoftenC:0} °C'den sonra zayıflar, {spec.FailC:0} °C'de bırakır.";
+            string soft = double.IsNaN(spec.SoftenC) ? string.Empty : $"{spec.SoftenC:0} °C'den sonra zayıflar, {spec.FailC:0} °C'de bırakır.";
+            string after = soft.Length > 0 ? "\n" + RobotWin.Studio.Shell.Lang.T(soft) : string.Empty;
             if (spec.Id == "vida-somun")
             {
                 // [on-yuk] the preload this torque gives and the most the screw or the softer part takes, as the physics clamps it
@@ -100,11 +101,20 @@ namespace RobotWin.Studio.Pages
                 double preload = j.TighteningTorque > 0 ? bolt.PreloadFor(j.TighteningTorque) : limit;
                 Inspector.Children.Add(new TextBlock
                 {
-                    Text = RobotWin.Studio.Shell.Lang.T($"Ön yük {RobotTwin.CoreSim.Design.SiValue.Shown(preload, "N")} · en çok {RobotTwin.CoreSim.Design.SiValue.Shown(limit, "N")}") + RobotWin.Studio.Shell.Lang.T(soft),
-                    ToolTip = spec.Note, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6),
+                    Text = RobotWin.Studio.Shell.Lang.T($"Ön yük {RobotTwin.CoreSim.Design.SiValue.Shown(preload, "N")} · en çok {RobotTwin.CoreSim.Design.SiValue.Shown(limit, "N")}") + after,
+                    Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6),
                 });
             }
-            else if (spec.Id.Length > 0) Inspector.Children.Add(new TextBlock { Text = spec.Note + soft, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6) });
+            else if (spec.Sticks && World is { } world && WorldPhysics.GlueBetween(world, j, Scene.GeometryOf) is { } face)
+            {
+                // [yapisma] the face the two parts share and what it bears pulled straight off; prised by a lever it lets go of less
+                Inspector.Children.Add(new TextBlock
+                {
+                    Text = RobotWin.Studio.Shell.Lang.T($"Yapışan yüz {(face.Area * 1e4).ToString("0.##", RobotWin.Studio.Shell.Lang.Culture)} cm² · düz çekişte en çok {RobotTwin.CoreSim.Design.SiValue.Shown(face.Straight, "N")}") + after,
+                    Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6),
+                });
+            }
+            else if (spec.Id.Length > 0) Inspector.Children.Add(new TextBlock { Text = RobotWin.Studio.Shell.Lang.T(spec.Note) + after, Style = (Style)FindResource("Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 0, 0, 6) });
         }
 
         private void SurfaceSection(WorldObject o)

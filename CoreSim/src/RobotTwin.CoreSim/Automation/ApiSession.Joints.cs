@@ -16,7 +16,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void RegisterJoints()
         {
-            Add("world.joints", "{joint?: id or name} → [{id, name?, kind, child, parent, angle_deg & speed_deg_s (a hinge) | position_m & speed_m_s (a slider) | twist_deg, swing_deg[2] & offset_m[3] (a character or configurable joint), force_n, torque_nm, broken, motor?{mode, target, torque_nm | force_n}}] — the loaded world's joints now: how far each has turned or slid, what goes through it, whether it has parted", p =>
+            Add("world.joints", "{joint?: id or name} → [{id, name?, kind, child, parent, angle_deg & speed_deg_s (a hinge) | position_m & speed_m_s (a slider) | twist_deg, swing_deg[2] & offset_m[3] (a character or configurable joint), force_n, torque_nm, broken, motor?{mode, target, torque_nm | force_n}, glue?{area_m2, straight_n, used, open}}] — the loaded world's joints now: how far each has turned or slid, what goes through it, whether it has parted", p =>
             {
                 var w = WorldOnly("world.joints");
                 var physics = w.Physics ?? throw new ApiException(ApiException.Unsupported, "The world has no physics");
@@ -62,6 +62,8 @@ namespace RobotTwin.CoreSim.Automation
             o["force_n"] = J.N(s.ReactionForce.Length);
             o["torque_nm"] = J.N(s.ReactionTorque.Length);
             o["broken"] = s.Broken;
+            if (physics.GlueState(j.Id) is { } glue)   // [yapisma]
+                o["glue"] = new JsonObject { ["area_m2"] = J.N(glue.Area), ["straight_n"] = J.N(glue.Straight), ["used"] = J.N(glue.Used), ["open"] = J.N(glue.Open) };
             if (physics.JointDriveState(j.Id) is { } motor)
                 o["motor"] = new JsonObject { ["mode"] = j.Drive, ["target"] = J.N(motor.Target), [s.Kind == JointKind.Slider ? "force_n" : "torque_nm"] = J.N(s.DriveTorque) };
             return o;

@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Analysis
     public sealed class FilmDirector
     {
         private static readonly string[] BreakCodes = { EventCodes.PartBroken, EventCodes.BodyBroken, EventCodes.PartCameOff };
-        private static readonly string[] PartingCodes = { EventCodes.JointBroken, EventCodes.CableBroken, EventCodes.CableUnplugged, EventCodes.LivingHingeTorn };
+        private static readonly string[] PartingCodes = { EventCodes.JointBroken, EventCodes.BondParted, EventCodes.CableBroken, EventCodes.CableUnplugged, EventCodes.LivingHingeTorn };
 
         /// <summary>
         /// The moments between two times, the hardest first: a part that broke, then a joint or a cable that let go, then blows by the

@@ -650,8 +650,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 double force = spec.BreakForce(area);
                 if (force > 0)
                 {
+                    var held = new Fastened { Joint = joint, Spec = spec, Force = force, A = j.ObjectA, B = j.ObjectB };
+                    if (spec.Sticks && Glue(held)) force = held.Force;   // [yapisma] Sandbox/WorldPhysics.Bonds.cs
                     joint.BreakForce = force;
-                    _fastened.Add(new Fastened { Joint = joint, Spec = spec, Force = force, A = j.ObjectA, B = j.ObjectB });
+                    _fastened.Add(held);
                     if (spec.Id == "vida-somun") KeepBoltLife(j, joint, child.Body, parent);   // [on-yuk] Sandbox/WorldPhysics.Life.cs
                 }
             }
@@ -756,6 +758,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public string A = string.Empty;
             public string? B;
             public bool Softening, Gone;
+            public double Soft = 1;        // [yapisma] what the heat leaves of its strength
+            public GluedFace? Face;
         }
 
         private readonly List<Fastened> _fastened = new List<Fastened>();
@@ -774,6 +778,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (f.Joint.Broken || f.Gone || double.IsNaN(f.Spec.SoftenC)) continue;
                 double t = f.B != null ? (JointSideTemperature(f.A, f.Joint) + JointSideTemperature(f.B, f.Joint)) / 2 : JointSideTemperature(f.A, f.Joint);
                 double k = f.Spec.StrengthFactor(t);
+                f.Soft = k;
                 f.Joint.BreakForce = Math.Max(1e-3, f.Force * k);
                 if (k < 1)
                 {

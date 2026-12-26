@@ -872,6 +872,15 @@ namespace RobotWin.Studio.Pages
                 Scene.Select(hinge.ObjectA);
             }
 
+            // [yapisma] the inspector's picture of a glued joint: the first fixed one, glued so in this run only
+            if (_snapshotModes.FirstOrDefault(m => m.StartsWith("glue=", StringComparison.Ordinal)) is { } glued && World?.Joints.FirstOrDefault(j => j.Kind == WorldJointKind.Fixed && j.ObjectB != null) is { } stuck)
+            {
+                stuck.Fastening = glued["glue=".Length..];
+                Scene.Select(stuck.ObjectA);
+                BuildInspector();
+                Dispatcher.BeginInvoke(new Action(() => InspectorPane.ScrollToEnd()), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }
+
             if (_snapshotModes.Contains("check"))
             {
                 RunAssemblyCheck();   // [assembly-check] the report in the Problems panel

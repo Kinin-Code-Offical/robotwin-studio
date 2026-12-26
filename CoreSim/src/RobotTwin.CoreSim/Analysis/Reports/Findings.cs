@@ -45,7 +45,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
             [EventCodes.MaterialMelting] = "overheat", [EventCodes.JointMelted] = "overheat", [EventCodes.InsulationSmoking] = "overheat",
             [EventCodes.InsulationBurnt] = "overheat",
             [EventCodes.FlexYielded] = "yield", [EventCodes.FlexSnapped] = "yield", [EventCodes.TubeBuckled] = "yield", [EventCodes.ServoStripped] = "yield",
-            [EventCodes.BodyBroken] = "break", [EventCodes.JointBroken] = "break", [EventCodes.ArmBroken] = "break", [EventCodes.PropellerBroken] = "break",
+            [EventCodes.BodyBroken] = "break", [EventCodes.JointBroken] = "break", [EventCodes.BondParted] = "break", [EventCodes.ArmBroken] = "break", [EventCodes.PropellerBroken] = "break",
             [EventCodes.CableBroken] = "cable_break", [EventCodes.WireMelted] = "cable_break", [EventCodes.CableUnplugged] = "cable_break",
             [EventCodes.SolverNotConverged] = "nonconvergence", [EventCodes.SolverStopped] = "nonconvergence",
         };

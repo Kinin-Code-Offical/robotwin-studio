@@ -324,6 +324,10 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fracture.layers-upright-->A clamped PLA bar printed upright (120 × 10 × 12 mm), a growing force on its tip: the load it snaps at, by the moment b·h²·Z/6 | 57.9 N | 57.4 N | −0.4 N | −0.8 % | ±4 % |
 | <!--v:fracture.grain-pulled-->A pine bar (100 × 10 × 12 mm) pulled square to its grain: the load it splits at (2.9 MPa × the section) | 348 N | 348 N | 0 N | +0.07 % | ±1.5 % |
 | <!--v:fracture.grain-split-->A clamped stubby pine bar (32 × 10 × 20 mm), a growing force on its tip: the load it splits along its grain at (1.5·F/(b·h) = 7.8 MPa) | 1040 N | 1041 N | +1 N | +0.07 % | ±4 % |
+| <!--v:fracture.glue-hung-->A weight hung by epoxy from a 1 cm² face, half of it bonded: the weight it lets go of (15 MPa × 0.5 cm²) | 750 N | 748 N | −2 N | −0.3 % | ±3 % |
+| <!--v:fracture.glue-on-wood-->The same on a pine beam, across its grain: the weight it tears off the pine at (2.9 MPa × 0.5 cm²) | 145 N | 145 N | 0 N | −0.3 % | ±5 % |
+| <!--v:fracture.glue-lever-->A face of tough glue (20 × 30 mm) loaded by a lever: the largest moment it carries (the face turned bit by bit) | 29.22 N·m | 29.23 N·m | +0.01 N·m | +0.04 % | ±2 % |
+| <!--v:fracture.glue-blow-->A 100 g part held by tape and struck for 1 ms: the energy of the blow it comes off at (parting energy × area; what the tape holds during the blow comes on top) | 0.780 J | 0.902 J | +0.122 J | +15.7 % | −3 … +20 % |
 | <!--v:fracture.concrete-pulled-->A 40 × 40 × 150 mm concrete (C25/30) post pulled by its head harder and harder: the load it parts at (2.6 MPa × the section) | 4.16 kN | 4.16 kN | 0.00 kN | +0.07 % | ±1.5 % |
 | <!--v:fracture.concrete-pressed-->The same post pressed on its head: the load it is crushed at (25 MPa × the section) | 40.00 kN | 40.03 kN | +0.03 kN | +0.07 % | ±1.5 % |
 | <!--v:fem.concrete-pressed-->A pressed concrete bar (1 cm² of section) in the Design page's analysis, the load it bears: the load × its safety factor (25 MPa × the section) | 2.500 kN | 2.500 kN | 0.000 kN | ≈0 % | ±0.01 % |

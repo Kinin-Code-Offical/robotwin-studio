@@ -23,6 +23,8 @@ namespace RobotTwin.CoreSim
         public const string CableBroken = "cable_broken";
         public const string FastenerWeakening = "fastener_weakening";
         public const string FastenerReleased = "fastener_released";
+        public const string BondOpening = "bond_opening";
+        public const string BondParted = "bond_parted";
         public const string FlexYielded = "flex_yielded";
         public const string FlexThermalBuckled = "flex_thermal_buckled";
         public const string FlexSnapped = "flex_snapped";
@@ -259,6 +261,8 @@ namespace RobotTwin.CoreSim
             [CableBroken] = "A cable's wire was stretched past its elongation at break and broke at a plug; its circuit opened. The value is the pull in N.",
             [FastenerWeakening] = "A heated fastener started to lose its strength; the value is its temperature in °C.",
             [FastenerReleased] = "A heated fastener let go of what it held.",
+            [BondOpening] = "A glued face began to part at an edge and holds on by the rest; the value is the force on it in N.",
+            [BondParted] = "A glued face parted: pulled off, slid off, or peeled from an edge; the value is the force it parted at in N.",
             [FlexYielded] = "A flexible beam or plate passed its material's yield stress and stays bent.",
             [FlexThermalBuckled] = "A beam held at both ends buckled from its own thermal expansion.",
             [FlexSnapped] = "A flexible beam, rod or tube was bent at a plastic hinge until its outer fibre stretched past the material's elongation at break, and snapped there; the value is that strain.",
