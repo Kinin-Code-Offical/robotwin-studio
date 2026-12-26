@@ -412,3 +412,54 @@ yarı yolda bakıyordu.
 - Sürülen araba, gövdesinde sanal IMU ile: gerçek zamanın 1,30 yerine 1,95 katı, algılayıcısız arabayla aynı.
 - Kendi algılayıcısıyla koşan dünyalarda bir saniyenin bedeli: çizgi izleyen 300 → 210 ms, algılayıcılı gezgin 472 → 433 ms; dört
   pervaneli araç, planör ve uçak ölçü payı içinde aynı.
+
+## Kartın çipi devrenin yanında (26 Aralık 2026) — tasarım
+
+**Ölçüm (`3338ba900`, 24 mantıksal çekirdek, makine başka işlerle dolu, üç şerit açık).** Bir simülasyon saniyesinin ms'leri:
+
+| Dünya | Koşu | Yazılım | Devre | Gövdeler (kendi şeridinde) |
+|---|---|---|---|---|
+| Servo kol | 349 | 213 | 85 | 170 |
+| Z ekseni | 364 | 163 | 181 | 55 |
+| ESP32 dört pervaneli | 346 | 65 | 216 | 168 |
+
+Uno'lu dünyalarda en uzun yol artık gövdeler değil: çip ile devre aynı iş parçacığında art arda koşuyor.
+
+**Bugün.** 50 µs'lik her dilimde önce çip dilimini koşar (girişleri dilimin başındaki devreden), sonra devre aynı dilimi çözer
+(çıkışlar kenar kenar, kendi anlarında). Çipin k+1. dilimi devrenin k. dilimini bekler: girişler oradan gelir.
+
+**Elenen yol: girişleri bir dilim daha geç vermek.** Çip o zaman hep önde koşabilir, ama 50 µs'lik giriş gecikmesi 100 µs olur.
+Cevabı mikrosaniyelerle beklenen hatlarda (DHT, HX711) bu, programın gördüğünü değiştirir; iki kip iki ayrı sonuç verirdi.
+
+**Öneri: önden koş, tutmazsa geri al.** Dilimlerin çoğunda çipin girişleri değişmez. Çip k. dilimini verir vermez k+1.'yi başka bir
+çekirdekte, girişleri değişmemiş sayarak koşar; devre bu sırada k. dilimi çözer. Sıra çipe gelince:
+
+- girişler sayıldığı gibiyse dilim hazırdır, çıkışları devreye verilir;
+- değilse çip dilimin başındaki hâline döner ve bugünkü gibi koşar.
+
+Sonuç her iki durumda sırayla koşununkinin bit bit aynısıdır. Bir seçenek değildir, bir hız yoludur; sonucu değiştirmediği için ne
+API'de ne uygulamada anahtarı vardır.
+
+**Çip önden koşarken dışarıya dokunamaz.** Şu noktalarda durur ve sıranın kendisine gelmesini bekler; o an sayılanlar tutmuşsa gerçek
+değerlerle sürer, tutmamışsa bırakır:
+
+- ADC'nin bittiği an (besleme ve analog giriş dilimin başındaki gerçek değerdir);
+- I²C ve SPI'da karşıya geçen her bayt, bir SPI aygıtının seçim ucunun kenarı, LED şeridine bağlı ucun kenarı;
+- sürülen bir ucun girişe çevrilmesi (hattın düzeyi devrenindir) ve EEPROM yazması.
+
+Besleme, brown-out, seri hattın girişi, girişe ayrılmış uçların düzeyleri ve kenarları sıra gelince karşılaştırılır. Çip bir dilimde
+sıcaklığa göre saatini değiştirecekse o dilim önden koşulmaz.
+
+**Kimse yarım hâl görmez.** Önde koşan bir dilim varken çipe dışarıdan bakan (bellek, kayıt, seri monitör) önce onu geri aldırır:
+`FirmwareCoSimulation.Mcu` bunu kendisi yapar. `Step` biterken önde dilim kalmaz. Hata ayıklayıcı ya da zaman çizelgesi kaydı takılıysa
+önden koşulmaz.
+
+**Ne zaman.** İş yalnız kazandırdığı yerde verilir: çipin ve devrenin dilimi birkaç mikrosaniyeyi aşıyorsa ve öngörüler tutuyorsa. İşe
+kimse başlamamışsa sırası gelen kendisi yapar (`StepLane`).
+
+**Sınırlar.** ESP32, Pico ve STM32'nin hızlı kipi yerel kod koşar, hâli geri alınamaz; onlar sırayla koşmayı sürdürür. Dört ve üstü
+Uno'lu dünyada kartlar zaten birbirinin yanında koşuyor.
+
+**Kabul.** Geri alınan çip, dilime başlamadan önceki çiple bütün alanlarında aynı (durum özetiyle). Uno'lu hazır dünyalar ve kart
+sınamaları önden koşarak ve koşmadan bit bit aynı; rastgele programlar, giriş kenarları, ADC, I²C, SPI ve seri hatla da. Servo kol ve z
+ekseni ×1,3 ve üstü hızlanır.
