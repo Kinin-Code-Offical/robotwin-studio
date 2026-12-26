@@ -203,7 +203,8 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>Simulated flow length in body lengths (how far the air travels past the body).</summary>
         public double AeroPasses { get; set; } = 30;
 
-        public double AeroSmagorinsky { get; set; } = 0.17;
+        /// <summary>Smagorinsky constant of the air's eddies finer than a cell; not given, each flow's own: 0.17 in a section (2D), whose fewer and larger eddies need it, and <see cref="Cfd.Lbm3D.Eddies"/> in 3D.</summary>
+        public double? AeroSmagorinsky { get; set; }
 
         /// <summary>[hf-render] How finely the air is solved when the step was chosen for the world (the motion may need little, the air no less); null: as <see cref="Accuracy"/>.</summary>
         internal AccuracyPreset? AirAccuracy { get; set; }
@@ -437,7 +438,7 @@ namespace RobotTwin.CoreSim.Analysis
                 AeroElevationDeg = D("aero_elev", 0),
                 AeroResolution = I("aero_resolution", 32),
                 AeroPasses = D("aero_passes", 30),
-                AeroSmagorinsky = D("aero_smagorinsky", 0.17),
+                AeroSmagorinsky = j["aero_smagorinsky"] is JsonValue ? D("aero_smagorinsky", 0.17) : (double?)null,
                 AeroFollow = B("aero_follow", true),
                 Device = Enum.TryParse<Compute.ComputeDevice>(S("device"), true, out var device) ? device : null,
                 UncertaintyRuns = I("uncertainty_runs", 0),

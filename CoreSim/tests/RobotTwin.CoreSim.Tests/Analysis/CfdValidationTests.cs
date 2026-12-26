@@ -185,16 +185,17 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         public void CubeAtRe100000RunsAtTheRealReynoldsNumberAndDragsLikeACube()
         {
             // A sharp-edged cube face-on: separation is fixed at the edges, so Cd ≈ 1.05 over Re 10⁴–10⁶ (Hoerner).
-            // τ0 − ½ ≈ 2·10⁻⁵: stable only through the regularized collision, LES and the absorbing layer. On 12 cells per
-            // side the drag is ≈ 16 % low; 20 cells give 1.01 (−4 %).
+            // τ0 − ½ ≈ 2·10⁻⁵: stable only through the regularized collision, LES and the absorbing layer. On 12 cells a side
+            // it is within some hundredths of that, whatever the tunnel's width.
             int d = 12, nx = 8 * d, ny = 4 * d, nz = ny;
             double u = 0.06, re = 1e5;
-            var lbm = new Lbm3D(nx, ny, nz, 3 * u * d / re + 0.5, u) { Smagorinsky = 0.17, FarField = LbmFarField.Open, Sponge = d / 2 };
+            var lbm = new Lbm3D(nx, ny, nz, 3 * u * d / re + 0.5, u) { Smagorinsky = Lbm3D.Eddies, FarField = LbmFarField.Open, Sponge = d / 2 };
             int x0 = 2 * d, y0 = (ny - d) / 2, z0 = (nz - d) / 2;
             for (int z = z0; z < z0 + d; z++)
             for (int y = y0; y < y0 + d; y++)
             for (int x = x0; x < x0 + d; x++)
                 lbm.Solid[lbm.Index(x, y, z)] = true;   // faces fall half-way between nodes: the half-way wall is exact
+            lbm.Stir(u);   // [iz-uyanis]
             var watch = Stopwatch.StartNew();
             int flowThrough = (int)(nx / u);
             lbm.Step(flowThrough);
@@ -210,7 +211,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.False(double.IsNaN(cd));
             ValidationRecord.Cells("cfd.cube", ValidationRecord.Cell.Of("≈1,05 (Hoerner)", "≈1.05 (Hoerner)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
                 ValidationRecord.Cell.Of("—"), new ValidationRecord.Cell((cd / 1.05 - 1) * 100, "+0.0", "", true));
-            Assert.InRange(cd / 1.05, 0.78, 1.15);
+            Assert.InRange(cd / 1.05, 0.85, 1.15);
         }
 
         /// <summary>DFG channel: H = 4.1 D, length 22 D, cylinder centre 2 D from the inlet and the bottom wall.</summary>

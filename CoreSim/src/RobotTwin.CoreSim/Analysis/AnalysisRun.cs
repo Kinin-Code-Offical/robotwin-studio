@@ -955,7 +955,7 @@ namespace RobotTwin.CoreSim.Analysis
             double tau = 3 * u * res / reLat + 0.5;
             // [kesit-patlama] The eddies the cells do not hold need their model wherever a cell has much of the flow to itself, not only past the lattice's Reynolds number: from 26 to 40 a cell
             // on, by the shape (830 at 32 cells across, 400 at 12), the air blew up or a part was drawn into the wind. Where it is not needed yet it changes the drag by 2 % (on 8 cells across by 6).
-            var lbm = new Lbm2D(nx, ny, tau, u) { Smagorinsky = rePhys > reLat || reLat > 15 * res ? s.AeroSmagorinsky : 0 };
+            var lbm = new Lbm2D(nx, ny, tau, u) { Smagorinsky = rePhys > reLat || reLat > 15 * res ? s.AeroSmagorinsky ?? 0.17 : 0 };
             double x0 = up0 * dx + length / 2;   // distance from the domain's left edge to the part's centre
             for (int y = 0; y < ny; y++)
             {
@@ -966,6 +966,7 @@ namespace RobotTwin.CoreSim.Analysis
                 }
             }
 
+            lbm.Stir(u);
             int frontal = 0;
             for (int y = 0; y < ny; y++)
             {

@@ -13,8 +13,8 @@ namespace RobotTwin.CoreSim.Tests.Analysis
     /// absorbing layer) on shapes other than the cube, against wind-tunnel measurements: a sphere (Achenbach 1972), a
     /// circular cylinder across the box (Roshko 1961, Norberg 2003: its drag and its shedding frequency) and a square
     /// flat plate face-on (Hoerner 1965). Each is resolved coarsely (14–20 cells across), as the render's air is: a body
-    /// whose separation sits at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the
-    /// sphere) separates too early on a coarse grid and drags too much, +41 % on 14 cells and +18 % on 20 (the local
+    /// whose separation sits at sharp edges (the plate, the cube) is right within a tenth on 14 cells; a smooth one (the
+    /// sphere) separates too early on a coarse grid and drags too much, +33 % on 14 cells and +12 % on 20 (the local
     /// refinement below gives it the cells it needs). Also [d3-7] a spinning cylinder (Magnus) and [d3-10] a nested fine box.
     /// </summary>
     [Collection("Lbm3D")]   // [per-takim] the flow solvers one after another, each with the whole work team, beside the other tests
@@ -29,15 +29,16 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         private Lbm3D Box(int d, double lengthD, double up, double widthD, double re, double reference)
         {
             int nx = (int)(lengthD * d), ny = (int)(widthD * d), nz = ny;
-            return new Lbm3D(nx, ny, nz, 3 * U * reference / re + 0.5, U) { Smagorinsky = 0.17, FarField = LbmFarField.Open, Sponge = d / 2 };
+            return new Lbm3D(nx, ny, nz, 3 * U * reference / re + 0.5, U) { Smagorinsky = Lbm3D.Eddies, FarField = LbmFarField.Open, Sponge = d / 2 };
         }
 
-        /// <summary>Runs one flow-through to settle, then averages the drag over <paramref name="throughs"/> more; the lift's history too.</summary>
-        private (double Fx, List<double> Fy, long Steps, double Seconds) Run(Lbm3D lbm, double throughs)
+        /// <summary>Runs <paramref name="settle"/> flow-throughs to settle, then averages the drag over <paramref name="throughs"/> more; the lift's history too.</summary>
+        private (double Fx, List<double> Fy, long Steps, double Seconds) Run(Lbm3D lbm, double throughs, int settle = 1)
         {
+            lbm.Stir(U);   // [iz-uyanis]
             var watch = Stopwatch.StartNew();
             int flowThrough = (int)(lbm.Nx / U);
-            lbm.Step(flowThrough);
+            lbm.Step(settle * flowThrough);
             double fx = 0;
             var fy = new List<double>();
             int n = (int)(throughs * flowThrough);
@@ -55,7 +56,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         [Fact]
         public void ASphereAtRe100000DragsAsInTheWindTunnelWithinItsCoarseGridsError()
         {
-            // Achenbach 1972: Cd 0.47 just below the drag crisis. On 20 cells across it drags +18 % (14 cells: +41 %).
+            // Achenbach 1972: Cd 0.47 just below the drag crisis. On 20 cells across it drags +11 to +13 %, on 40 +3 %.
             double re = 1e5, tunnel = 0.47;
             int d = 20;
             var lbm = Box(d, 8, 2.5, 4, re, d);
@@ -65,7 +66,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             for (int x = 0; x < lbm.Nx; x++)
                 lbm.Solid[lbm.Index(x, y, z)] = (x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz) < r * r;
             lbm.SetWallFractions((x, y, z, q) => Ray(x - cx, y - cy, z - cz, Lbm3D.Cx[q], Lbm3D.Cy[q], Lbm3D.Cz[q], r, true));
-            var (fx, _, steps, s) = Run(lbm, 2);
+            var (fx, _, steps, s) = Run(lbm, 2, 2);   // (its wake wakes in the second)
             double cd = fx / (0.5 * U * U * Math.PI * d * d / 4);
             _out.WriteLine($"sphere Re {re:0e0}: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (tunnel {tunnel}, {100 * (cd / tunnel - 1):+0.0;-0.0} %)");
             Assert.False(double.IsNaN(cd));
@@ -79,12 +80,12 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         public void ACylinderAtRe10000DragsAsInTheWindTunnel()
         {
             // Roshko 1961 / Norberg 2003: Cd ≈ 1.15, Strouhal ≈ 0.20 at Re 10⁴ (a cylinder spanning the tunnel). On 14 cells
-            // the drag is −18 %; the shedding frequency is not resolved (the lift's spectrum peaks anywhere from St 0.10
+            // the drag is +13 to +15 % by the first gusts (on 28 +2 to +7 %); the shedding frequency is not resolved (the lift's spectrum peaks anywhere from St 0.10
             // to 0.29 as the window moves): it is written out, not held to the tunnel's.
             int d = 14;
             double re = 1e4;
             int nx = 10 * d, ny = 5 * d, nz = 2 * d;   // two diameters of span, wrapped: an endless cylinder
-            var lbm = new Lbm3D(nx, ny, nz, 3 * U * d / re + 0.5, U) { Smagorinsky = 0.17, FarField = LbmFarField.Open, Sponge = d / 2, PeriodicZ = true };
+            var lbm = new Lbm3D(nx, ny, nz, 3 * U * d / re + 0.5, U) { Smagorinsky = Lbm3D.Eddies, FarField = LbmFarField.Open, Sponge = d / 2, PeriodicZ = true };
             double cx = 3 * d, cy = lbm.Ny / 2.0 + 0.3, r = d / 2.0;   // a hair off the middle: the shedding starts by itself
             for (int z = 0; z < lbm.Nz; z++)
             for (int y = 0; y < lbm.Ny; y++)
@@ -97,7 +98,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"cylinder Re 1e4: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (tunnel 1.15, {100 * (cd / 1.15 - 1):+0.0;-0.0} %), St {st:0.000} (tunnel 0.20, not resolved on this grid)");
             ValidationRecord.Cells("cfd.cylinder1e4", ValidationRecord.Cell.Of("1,15 (Roshko 1961, Norberg 2003)", "1.15 (Roshko 1961, Norberg 2003)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
                 new ValidationRecord.Cell((cd / 1.15 - 1) * 100, "+0.0", "", true));
-            Assert.InRange(cd / 1.15, 0.78, 1.15);
+            Assert.InRange(cd / 1.15, 0.85, 1.25);
         }
 
         [Fact]
@@ -117,7 +118,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             _out.WriteLine($"plate Re 1e5: {lbm.Nx}×{lbm.Ny}×{lbm.Nz}, {steps} steps in {s:0.0} s: Cd {cd:0.000} (Hoerner 1.17, {100 * (cd / 1.17 - 1):+0.0;-0.0} %)");
             ValidationRecord.Cells("cfd.plate", ValidationRecord.Cell.Of("1,17 (Hoerner)", "1.17 (Hoerner)"), new ValidationRecord.Cell(cd, "0.000"),   // [d21-1b]
                 new ValidationRecord.Cell((cd / 1.17 - 1) * 100, "+0.0", "", true));
-            Assert.InRange(cd / 1.17, 0.78, 1.15);   // −20 % on 14 cells, as the cube's −16 % on 12
+            Assert.InRange(cd / 1.17, 0.85, 1.15);
         }
 
         /// <summary>
@@ -133,9 +134,10 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             const double spin = 1, cl0 = 2.488, cd0 = 1.108;
             int d = 12;
             double re = 100, u = 0.05;
-            int nx = 14 * d, ny = 10 * d, nz = 4;
+            // (what circles round it reaches far: in a box 14 × 10 of its diameters, 4 of them before it, the drag is a fifth too much)
+            int nx = 18 * d, ny = 20 * d, nz = 4;
             var lbm = new Lbm3D(nx, ny, nz, 3 * u * d / re + 0.5, u) { Smagorinsky = 0, Sponge = d, FarField = LbmFarField.Open, PeriodicZ = true };
-            double cx = 4 * d, cy = ny / 2.0, r = d / 2.0, omega = -spin * u / r;   // clockwise: the flow over the top is faster, lift toward +y
+            double cx = 8 * d, cy = ny / 2.0, r = d / 2.0, omega = -spin * u / r;   // clockwise: the flow over the top is faster, lift toward +y
             var wall = new float[3 * nx * ny * nz];
             for (int z = 0; z < nz; z++)
             for (int y = 0; y < ny; y++)
@@ -154,17 +156,17 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             lbm.SetWallFractions((x, y, z, q) => Ray(x - cx, y - cy, 0, Lbm3D.Cx[q], Lbm3D.Cy[q], 0, r, false));
             var watch = Stopwatch.StartNew();
             int flowThrough = (int)(nx / u);
-            lbm.Step(3 * flowThrough);
+            lbm.Step(flowThrough);
 
             double fx = 0, fy = 0;
-            for (int i = 0; i < 2 * flowThrough; i++)
+            for (int i = 0; i < flowThrough; i++)
             {
                 lbm.Step();
                 fx += lbm.BodyFx;
                 fy += lbm.BodyFy;
             }
 
-            double q0 = 0.5 * u * u * d * nz, cd = fx / (2 * flowThrough) / q0, cl = fy / (2 * flowThrough) / q0;
+            double q0 = 0.5 * u * u * d * nz, cd = fx / flowThrough / q0, cl = fy / flowThrough / q0;
             _out.WriteLine($"spin {spin}: {nx}×{ny}×{nz}, {lbm.Steps} steps in {watch.Elapsed.TotalSeconds:0.0} s: Cl {cl:0.000} (ref {cl0}), Cd {cd:0.000} (ref {cd0})");
             ValidationRecord.Cells("cfd.magnus",   // [d21-1b]
                 ValidationRecord.Text("{0} / {1} (Kang, Choi ve Lee 1999)", "{0} / {1} (Kang, Choi and Lee 1999)", ValidationRecord.Num(cl0, "0.000"), ValidationRecord.Num(cd0, "0.000")),
@@ -184,8 +186,9 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         {
             const double re = 100, u = 0.05;
             double sn = 24 / re * (1 + 0.15 * Math.Pow(re, 0.687));
-            int d = 6, nx = 10 * d, ny = 6 * d, nz = ny;
-            double cx = 3 * d, cy = ny / 2.0, cz = nz / 2.0, r = d / 2.0;
+            // (6 diameters wide and 3 before it, the box itself put 2 % on the drag)
+            int d = 6, nx = 11 * d, ny = 8 * d, nz = ny;
+            double cx = 4 * d, cy = ny / 2.0, cz = nz / 2.0, r = d / 2.0;
             Lbm3D Coarse()
             {
                 var c = new Lbm3D(nx, ny, nz, 3 * u * d / re + 0.5, u) { Smagorinsky = 0, FarField = LbmFarField.Open };

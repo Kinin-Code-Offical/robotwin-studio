@@ -850,12 +850,13 @@ namespace RobotTwin.CoreSim.Analysis
                 double tau = 3 * u * (d / dx) / reLat + 0.5;
                 var lbm = new Lbm3D(nx, ny, nz, tau, u)
                 {
-                    Smagorinsky = re > 1500 ? s.AeroSmagorinsky : 0,
+                    Smagorinsky = re > 1500 ? s.AeroSmagorinsky ?? Lbm3D.Eddies : 0,
                     FarField = LbmFarField.Open,
                     // Absorbing layer 0.2 d deep: at high Re the air barely damps pressure waves and eddies by itself.
                     Sponge = Math.Max(4, (int)Math.Round(0.2 * d / dx))
                 };
                 Array.Copy(solid, lbm.Solid, n);
+                lbm.Stir(u);   // [iz-uyanis]
                 // [per-gpu] on the GPU when there is one; the fields stay with the CPU's copy when this attempt ends
                 using var onGpu = lbm.OnGpu(s.Device, out string gpuProblem);
                 string device = lbm.Device;

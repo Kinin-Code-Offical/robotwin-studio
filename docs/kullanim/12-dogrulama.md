@@ -485,11 +485,11 @@ Akış çözücüsü düzenlenmiş (regularized) çarpışma ve Smagorinsky LES 
 | <!--v:cfd.st2-cl-->Aynı, en büyük Cl | 1,00 | 0,972 | −0,028 | −2,8 % | 0,8–1,1 |
 | <!--v:cfd.fsi1-tip-->Silindirin arkasında esnek kanat, Turek–Hron FSI1 (silindir 20 hücre): kanat ucunun sehimi (iki kat ince ağda 0,817 mm) | 0,821 mm | 0,708 mm | −0,113 mm | −13,80 % | −20 / +10 % |
 | <!--v:cfd.fsi1-lift-->Aynı, silindir ve kanadın kaldırması | 0,764 N/m | 0,790 N/m | +0,027 N/m | +3,49 % | ±5 % |
-| <!--v:cfd.sphere100-->Küre Re 100, Cd (Schiller–Naumann) | 1,092 | 1,176 | +0,084 | +7,7 % | −8 / +10 % |
-| <!--v:cfd.sphere20-->Küre Re 20, Cd (Schiller–Naumann) | 2,610 | 2,900 | +0,290 | +11,1 % | −8 / +15 % |
-| <!--v:cfd.cube-->Küp, yüzü akışa dönük, Re 10⁵ (gerçek Re, LES), Cd | ≈1,05 (Hoerner) | 0,883 | — | −15,9 % | −22 / +15 % |
+| <!--v:cfd.sphere100-->Küre Re 100, Cd (Schiller–Naumann) | 1,092 | 1,182 | +0,091 | +8,3 % | −8 / +10 % |
+| <!--v:cfd.sphere20-->Küre Re 20, Cd (Schiller–Naumann) | 2,610 | 2,906 | +0,296 | +11,3 % | −8 / +15 % |
+| <!--v:cfd.cube-->Küp, yüzü akışa dönük, Re 10⁵ (gerçek Re, LES), Cd | ≈1,05 (Hoerner) | 1,053 | — | +0,3 % | ±15 % |
 
-Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düşük Re'de küre akışı uzağa kadar bozar. Alan 4 çaptan 6 çapa genişleyince sapma Re 20'de %11,1'den %7,8'e, Re 100'de %11,1'den %7,7'ye iner. Standart sürükleme eğrisinin (Schiller–Naumann) kendisi de ölçümlerden ±%5 sapar.
+Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düşük Re'de küre akışı uzağa kadar bozar. Re 20'de alan 4 çaptan 8 ve 18 çapa genişleyince sapma +%11,5'ten +%6,6'ya ve +%5,1'e iner; hücreyi inceltmek bir şey değiştirmez (çapta 10 hücreyle 2,775, 20 hücreyle 2,774). Re 100'de hücre de önemlidir: 8 çaplık alanda çapta 10 hücreyle +%8,8, 16 ile +%4,3, 24 ile +%2,6. Standart sürükleme eğrisinin (Schiller–Naumann) kendisi de ölçümlerden ±%5 sapar.
 
 **Ağ inceldikçe:** çözücü ikinci derece yakınsar; hücre boyu yarıya inince sapma yaklaşık dörtte birine iner. Testlerden daha ince ağlarla yapılan ölçümler:
 
@@ -497,7 +497,7 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | --- | --- | --- |
 | DFG 2D-1 Cd (çapta 20 → 40 hücre) | +0,80 % | +0,20 % |
 | DFG 2D-2 Strouhal / Cd max / Cl max (20 → 40) | −0,03 % / +3,3 % / −3,4 % | +0,27 % / +1,8 % / −1,6 % |
-| Küp Re 10⁵ Cd (kenarda 12 → 16 → 20 hücre) | −15,9 % / −12,7 % | −3,9 % |
+| Küp Re 10⁵ Cd (kenarda 12 → 16 → 20 hücre) | +0,3 % / −2,7 % | −1,7 % |
 
 **Önce ve sonra** (bu sürümdeki akış iyileştirmeleri):
 
@@ -515,13 +515,13 @@ Kürede kalan farkın çoğu çözüm alanının sonlu olmasından gelir: düş�
 | Ölçüm | Teori / kaynak | Simülasyon | Mutlak hata | Bağıl hata | Tolerans |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm blok 0,2 s düşer, havanın ona kuvveti (½ρv²·Cd·A, Cd 1,05) | 2,91 mN | 2,67 mN | −0,24 mN | −8 % | ±40 % |
-| <!--v:cfd.floor-->Zeminin havaya sürtünmesi, Re_x = 26 400: uzun düz levhanın katsayısı (0,0592·Re_x^(−1/5)) | 0,0077 | 0,0089 | +0,0012 | +16 % | −30 / +40 % |
-| <!--v:cfd.in-cells-->Rüzgârdaki küp (kenarı 8 hücre, Re 100), yüzleri tam hücre ortalarından geçerken: yüzleri hücrelerin arasındayken aldığı C_d | 1,49 | 1,54 | +0,05 | +4 % | ±%5 |
-| <!--v:cfd.crossing-->Durgun havanın hücrelerinden geçen küp (kenarı 16 hücre, Re 10 000): aynı küpün rüzgârda dururken C_d'si | 1,14 | 1,03 | −0,12 | −10 % | ±12 % |
-| <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 14,99 mN | 14,73 mN | −0,26 mN | −2 % | ±8 % |
-| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 37,1 mN | −2,3 mN | −6 % | −15 / +25 % |
+| <!--v:cfd.floor-->Zeminin havaya sürtünmesi, Re_x = 26 400: uzun düz levhanın katsayısı (0,0592·Re_x^(−1/5)) | 0,0077 | 0,0080 | +0,0003 | +4 % | −30 / +40 % |
+| <!--v:cfd.in-cells-->Rüzgârdaki küp (kenarı 8 hücre, Re 100), yüzleri tam hücre ortalarından geçerken: yüzleri hücrelerin arasındayken aldığı C_d | 1,50 | 1,56 | +0,06 | +4 % | ±%5 |
+| <!--v:cfd.crossing-->Durgun havanın hücrelerinden geçen küp (kenarı 16 hücre, Re 10 000): aynı küpün rüzgârda dururken C_d'si | 1,03 | 1,06 | +0,03 | +3 % | ±8 % |
+| <!--v:cfd.render-moving-->Render'da durgun havada 2,65 m/s ile giden 60 mm küp: aynı küpün 2,65 m/s rüzgârda dururken aldığı kuvvet | 15,18 mN | 14,30 mN | −0,88 mN | −6 % | ±8 % |
+| <!--v:cfd.render-cube-->Render'da 5 m/s rüzgârda sabit duran 50 mm küp: ½ρv²·Cd·A, Cd 1,05 (Hoerner) | 39,4 mN | 40,6 mN | +1,2 mN | +3 % | −15 / +25 % |
 | <!--v:cfd.still-->Rüzgârsız dünyada yerde duran parça: hava akışı | yok | yok | — | — | hiç akış karesi yok |
-| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,20 m/s | 6,89 m/s | +0,69 m/s | +11 % | −50 / +60 %, kararlı |
+| <!--v:cfd.prop-ground-->55 mm pervane, diski yerden 61 mm (≈1,1 çap): diskten geçen hız, itki diski kuramının v_i'si (izi zemine çarpar ve diske geri çekilir) | 6,20 m/s | 6,95 m/s | +0,75 m/s | +12 % | −50 / +60 %, kararlı |
 
 Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelenir). Önceki sürüm duran bir montaja 2 m/s'lik bir "test hızı" üflüyordu; artık hava yalnızca rüzgârdan ve parçaların kendi hareketinden gelir.
 
@@ -529,30 +529,30 @@ Blok düşerken hücre 3,3 mm'dir ve akış hâlâ gelişmektedir (cisim ivmelen
 
 | Ölçüm | Referans (rüzgâr tüneli / çözüm) | Simülasyon | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- |
-| <!--v:cfd.sphere1e5-->Küre Re 10⁵, Cd, çapta 20 hücre (14 hücrede +%41) | 0,47 (Achenbach 1972) | 0,553 | +17,6 % | −5 / +25 % |
-| <!--v:cfd.cylinder1e4-->Uzun silindir Re 10⁴, Cd, çapta 14 hücre, z periyodik | 1,15 (Roshko 1961, Norberg 2003) | 0,939 | −18,3 % | −22 / +15 % |
-| <!--v:cfd.plate-->Kare düz plaka, akışa dik, Re 10⁵, Cd, kenarda 14 hücre | 1,17 (Hoerner) | 0,940 | −19,7 % | −22 / +15 % |
-| <!--v:cfd.magnus-->Dönen silindir (Magnus), Re 100, dönme oranı ωR/U = 1: C_L / C_D | 2,488 / 1,108 (Kang, Choi ve Lee 1999) | 2,485 / 1,077 | −0,1 / −2,8 % | ±10 / ±12 % |
-| <!--v:cfd.nest-->Yerel inceltme: küre Re 100, kaba ağ (çapta 6 hücre) tek başına / çevresinde iç içe ince kutuyla (çapta 12) | 1,092 (Schiller–Naumann) | 1,429 / 1,112 | +30,9 / +1,8 % | iç içe ±8 %; hücreler düzgün ince ağın %22'si |
+| <!--v:cfd.sphere1e5-->Küre Re 10⁵, Cd, çapta 20 hücre (14 hücrede +%33, 40 hücrede +%3) | 0,47 (Achenbach 1972) | 0,520 | +10,6 % | −5 / +25 % |
+| <!--v:cfd.cylinder1e4-->Uzun silindir Re 10⁴, Cd, çapta 14 hücre (28 hücrede +%7), z periyodik | 1,15 (Roshko 1961, Norberg 2003) | 1,312 | +14,1 % | −15 / +25 % |
+| <!--v:cfd.plate-->Kare düz plaka, akışa dik, Re 10⁵, Cd, kenarda 14 hücre | 1,17 (Hoerner) | 1,102 | −5,8 % | ±15 % |
+| <!--v:cfd.magnus-->Dönen silindir (Magnus), Re 100, dönme oranı ωR/U = 1: C_L / C_D | 2,488 / 1,108 (Kang, Choi ve Lee 1999) | 2,647 / 1,169 | +6,4 / +5,5 % | ±10 / ±12 % |
+| <!--v:cfd.nest-->Yerel inceltme: küre Re 100, kaba ağ (çapta 6 hücre) tek başına / çevresinde iç içe ince kutuyla (çapta 12) | 1,092 (Schiller–Naumann) | 1,419 / 1,165 | +29,9 / +6,7 % | iç içe ±8 %; hücreler düzgün ince ağın %22'si |
 
-Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede beşte bir içinde doğrudur; pürüzsüz cisim (küre) kaba ağda erken ayrılır ve fazla sürüklenir: 14 hücrede +%41, 20 hücrede +%18. Yerel inceltme ona bu hücreleri yalnız cismin çevresinde verir. Silindirin girdap kopma frekansı (Strouhal 0,20) 14 hücrede çözülmüyor: kaldırmanın spektrumu 0,10 ile 0,29 arasında tepe veriyor; test yalnız sürüklemeyi tutar. Magnus koşusunda yanal sınırlardaki emici katman dolaşımın yana akışını yutar (onsuz koşu 3600 adımda patlıyordu).
+Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde doğrudur; pürüzsüz cisim (küre) kaba ağda erken ayrılır ve fazla sürüklenir: 14 hücrede +%33, 20 hücrede +%12. Yerel inceltme ona bu hücreleri yalnız cismin çevresinde verir. Silindirin girdap kopma frekansı (Strouhal 0,20) 14 hücrede çözülmüyor: kaldırmanın spektrumu 0,10 ile 0,29 arasında tepe veriyor; test yalnız sürüklemeyi tutar. Magnus koşusunda yanal sınırlardaki emici katman dolaşımın yana akışını yutar (onsuz koşu 3600 adımda patlıyordu).
 
 **Otomobil benzeri gövde, ölçülmüş sınır** (`AhmedBodyTests`): Ahmed gövdesi (1044 × 389 × 288 mm, ön kenarları 100 mm yuvarlatılmış, arkası düz, yerden 50 mm) tünelin Re 4,3·10⁶'sında, kaymalı zemin üstünde 10 hücre yüksekliğinde. Çözücü bu Reynolds sayısında kararlı kalır; ama yuvarlak burnu birkaç hücredir ve duvar modeli olmadığından sınır tabakası çözülmez: tünelinkinin yaklaşık üç katı sürüklenir (16 hücrede 0,97). Duran kaymaz zemin ya da açık alt yüz bu Reynolds sayısında dağıldı.
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:cfd.ahmed-->Ahmed gövdesi, düz arka, Cd (Ahmed, Ramm ve Faltin 1984) | 0,25 | 0,76 | +0,51 | +206 % | ölçülmüş sınır: ×1 … ×4, kararlı |
+| <!--v:cfd.ahmed-->Ahmed gövdesi, düz arka, Cd (Ahmed, Ramm ve Faltin 1984) | 0,25 | 0,70 | +0,45 | +181 % | ölçülmüş sınır: ×1 … ×4, kararlı |
 
 **Çift yönlü 3B hava** (`WorldAir3DTests`): "air3d" bileşeni olan parça dünyada kendi akış kutusunda uçar; havanın her parçacığa kuvveti ve momenti parçaya geri verilir, esnek parçanın her parçasına ayrı ayrı.
 
 | Ölçüm | Referans | Simülasyon | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- |
-| <!--v:air3d.moving-->3 m/s ile durgun havada giden 60 mm küp (160 hücre): aynı küpün 3 m/s rüzgârda dururken aldığı kuvvet | 16,1 mN | 15,9 mN | −1 % | ±6 % |
-| <!--v:air3d.ball-->100 mm küre, 5 m/s rüzgârda, varsayılan kutuda (Cd 0,47) | 54,6 mN | 63,5 mN | +16 % | −15 / +40 % |
-| <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0150 N | −25,5 % | ±30 % |
-| <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 3,138 m/s | +6,0 % | −10 / +20 % |
-| <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0205 N | +5 % | ±20 % |
-| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 20,70 mm | 20,87 mm | +0,8 % | ±40 % |
+| <!--v:air3d.moving-->3 m/s ile durgun havada giden 60 mm küp (160 hücre): aynı küpün 3 m/s rüzgârda dururken aldığı kuvvet | 17,9 mN | 17,6 mN | −1 % | ±6 % |
+| <!--v:air3d.ball-->100 mm küre, 5 m/s rüzgârda, varsayılan kutuda (Cd 0,47) | 54,6 mN | 71,7 mN | +31 % | −15 / +40 % |
+| <!--v:air3d.wind-->60 mm küp, 3 m/s rüzgârda, havanın itişi (½ρv²·Cd·A, Cd 1,05) | 0,0201 N | 0,0181 N | −9,9 % | ±30 % |
+| <!--v:air3d.fall-->2 g'lık 60 mm küp, durgun havada yüzü aşağı düşer: 1,2 s'de hızı (Cd 1,05'in son hızı) | 2,961 m/s | 2,941 m/s | −0,7 % | −10 / +20 % |
+| <!--v:air3d.fall-force-->Aynı, son hızda havanın kuvveti / ağırlığı | 0,0196 N | 0,0204 N | +4 % | ±20 % |
+| <!--v:air3d.strip-->Sıkılı kauçuk şerit (200 × 40 × 12 mm) 10 m/s yukarı rüzgârda: ucun kalkışı / ölçülen hava kuvvetiyle düzgün yüklü konsol | 20,70 mm | 20,33 mm | −1,8 % | ±40 % |
 
 
 **Test, kaynak, koşullar ve geçerlilik:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. Referanslar: Poiseuille akışı, Schäfer ve Turek'in DFG kıyaslaması (2D-1, 2D-2), Schiller–Naumann sürükleme eğrisi, Hoerner'in küp verisi. Koşullar: Reynolds sayısı satırlarda, silindirde çapta 20 hücre (ağ tablosunda 40), girişte debiyi tam veren hız sınırı. Geçerlilik: düşük Mach sayısı (sıkıştırılamaz akış); ince sınır tabakalarda yüzey sürtünmesi eksik çözülür (y+ notu).

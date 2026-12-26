@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RobotTwin.CoreSim.Analysis;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -6,12 +7,24 @@ using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests.Analysis
 {
-    /// <summary>The air round a part's section (2D) has an answer at every speed.</summary>
+    /// <summary>The air round a part's section (2D): its wake wakes, and it has an answer at every speed.</summary>
     public class SectionFlowTests
     {
         private readonly ITestOutputHelper _out;
 
         public SectionFlowTests(ITestOutputHelper output) => _out = output;
+
+        [Fact]
+        public void ASquareRodsWakeSwings()
+        {
+            // [iz-uyanis] blown at square on, a square rod takes 2.1 of ½ρv²A and is pushed to and fro across the wind; in air begun perfectly even it took 1.6, and nothing across it
+            var r = Blown("square", 2, 12);
+            double across = Math.Sqrt(r.Cl.Average(c => c * c));
+            _out.WriteLine($"Cd {r.MeanCd:F2}, across the wind {across:F2}, Strouhal {r.Strouhal:F3}");
+            Assert.InRange(r.MeanCd, 1.8, 2.6);
+            Assert.InRange(across, 0.6, 2);
+            Assert.InRange(r.Strouhal, 0.08, 0.25);
+        }
 
         [Theory]
         [InlineData("square", 0.4, 12)]   // it was drawn into the wind (Cd −0.8)

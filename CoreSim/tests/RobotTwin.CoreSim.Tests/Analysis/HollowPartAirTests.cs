@@ -26,12 +26,32 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             add(w);
             var r = AnalysisRun.Run(w, new AnalysisSettings
             {
-                Preset = AnalysisPreset.Custom, Duration = 0.25, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true
+                // (on the coarsest cells the tube's walls, a cell and a half thick, all but shut it)
+                Preset = AnalysisPreset.Custom, Duration = 0.12, OutputRate = 200, Accuracy = AccuracyPreset.Fast, AirAccuracy = AccuracyPreset.Standard, Firmware = false, Aero = true, Aero3D = true
             });
             var late = r.AeroFrames.Skip(r.AeroFrames.Count / 2).ToList();
             double cd = late.Average(f => f.Force.X) / (0.5 * 1.2 * 25 * area);
             _out.WriteLine($"{name}: {cd:F2} of ½ρv²·A, finest cells {r.AeroFrames[^1].Dx * 1000:F1} mm");
             return cd;
+        }
+
+        [Fact]
+        public void TheEddiesStrengthIsTheFlowsOwnUnlessGiven()
+        {
+            // [girdap-gucu] a section and a 3D flow each have their own; one that is given (the API's cfd.smagorinsky) holds in both, and is kept with the recording
+            var w = new WorldDocument();
+            w.Environment.WindX = 5;
+            w.AddBody("sphere", 0.05, 0.05, 0.05, new WorldPose { Z = 0.5 }, "PLA").IsStatic = true;
+            double Taken(double? strength)
+            {
+                var s = new AnalysisSettings { Preset = AnalysisPreset.Custom, Duration = 0.04, OutputRate = 200, Accuracy = AccuracyPreset.Fast, AirAccuracy = AccuracyPreset.Fast, Firmware = false, Aero = true, Aero3D = true, AeroSmagorinsky = strength };
+                Assert.Equal(strength, AnalysisSettings.FromJson(s.ToJson()).AeroSmagorinsky);
+                return AnalysisRun.Run(w, s).AeroFrames[^1].Force.X;
+            }
+
+            double own = Taken(null), strong = Taken(0.4);
+            _out.WriteLine($"own {own:G4} N, 0.4 {strong:G4} N");
+            Assert.True(strong > 1.1 * own, $"{strong:G4} N at 0.4, {own:G4} N at its own");
         }
 
         [Fact]

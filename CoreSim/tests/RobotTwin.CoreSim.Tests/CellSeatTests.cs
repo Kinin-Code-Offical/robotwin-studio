@@ -94,7 +94,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private static WorldPhysics Held(double x, double y, double z, Vec3 wind, int cells, double box, out string id)
+        private static WorldPhysics Held(double x, double y, double z, Vec3 wind, int cells, double box, out string id, string fastest = "4")
         {
             var w = new WorldDocument();
             (w.Environment.Gravity, w.Environment.WindX, w.Environment.WindY, w.Environment.WindZ) = (0, wind.X, wind.Y, wind.Z);
@@ -103,17 +103,17 @@ namespace RobotTwin.CoreSim.Tests
             o.Parameters[WorldPhysics.Air3DKey] = "1";
             o.Parameters[WorldPhysics.Air3DCellsKey] = cells.ToString(System.Globalization.CultureInfo.InvariantCulture);
             o.Parameters[WorldPhysics.Air3DBoxKey] = box.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            o.Parameters[WorldPhysics.Air3DSpeedKey] = "4";
+            o.Parameters[WorldPhysics.Air3DSpeedKey] = fastest;
             id = o.Id;
             return WorldPhysics.Build(w, b => new WorldBodyGeometry { Min = new Vec3(-b.SizeX / 2, -b.SizeY / 2, 0), Max = new Vec3(b.SizeX / 2, b.SizeY / 2, b.SizeZ), MassKg = 0.05, Shape = "box" }, null);
         }
 
-        private static Vec3 Push(WorldPhysics p, string id, int steps)
+        private static Vec3 Push(WorldPhysics p, string id, int steps, double step = 1e-3)
         {
             var sum = Vec3.Zero;
             for (int i = 0; i < steps; i++)
             {
-                p.Advance(1e-3, null);
+                p.Advance(step, null);
                 if (2 * i >= steps) sum += p.AirForce(id)!.Value.Force;
             }
 
@@ -136,10 +136,10 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void AWindStraightAtACubeDoesNotPushItAside()
         {
-            // 11 cells wide it lay half a cell to one side: a tenth of its drag, sideways
-            var f = Push(Held(0.06, 0.06, 0.06, new Vec3(3, 0, 0), 44, 4, out string id), id, 200);
-            _out.WriteLine($"{f.X * 1000:F2} mN along the wind, {f.Y * 1000:F3} and {f.Z * 1000:F3} mN across it");
-            Assert.True(f.X > 0.01);
+            // 11 cells wide it lay half a cell to one side: a tenth of its drag, sideways. (In a wind so slow, Re 160, that its wake stands still: a faster one's swings, and pushes it to and fro.)
+            var f = Push(Held(0.06, 0.06, 0.06, new Vec3(0.04, 0, 0), 44, 4, out string id, "0.1"), id, 1000, 0.01);
+            _out.WriteLine($"{f.X * 1e6:F3} µN along the wind, {f.Y * 1e6:F4} and {f.Z * 1e6:F4} µN across it");
+            Assert.True(f.X > 1e-6);
             Assert.True(Math.Max(Math.Abs(f.Y), Math.Abs(f.Z)) < 0.02 * f.X, "nothing pushes it aside");
         }
     }

@@ -108,8 +108,8 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Aerodynamics | <!--d:aero.glauert-cl#1-->Wing C_L (AR 6, 4°), Glauert's lifting-line solution | 0.3170 | 0.3157 | −0.4 % | ±1 % |
 | Flow (CFD) | <!--d:cfd.st1-cd-->Cylinder Cd, Schäfer–Turek 2D-1 (Re 20) | 5.5795 | 5.629 | +0.9 % | ±2 % |
 | Flow (CFD) | <!--d:cfd.st2-st-->Cylinder Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0.300 | 0.2996 | −0.12 % | ±5 % |
-| Flow (CFD) | <!--d:cfd.sphere100-->Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.176 | +7.7 % | −8 / +10 % |
-| Flow (CFD) | <!--d:cfd.cube-->Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 (Hoerner) | 0.883 | −15.9 % | −22 / +15 % |
+| Flow (CFD) | <!--d:cfd.sphere100-->Sphere Cd (Re 100, Schiller–Naumann) | 1.092 | 1.182 | +8.3 % | −8 / +10 % |
+| Flow (CFD) | <!--d:cfd.cube-->Cube Cd, Re 10⁵ (real Re, LES) | ≈1.05 (Hoerner) | 1.053 | +0.3 % | −22 / +15 % |
 | Liquids | <!--d:liq.wall-force-->Force of 6 cm of still water on a side wall | 1.0576 N | 1.0531 N | −0.4 % | ±5 % |
 | Liquids | <!--d:liq.dam-break#1-->Dam-break front (Martin & Moyce 1952), T = 2.98 | 3.67 | 3.82 | +8.7 % | ±12 % |
 | Liquids | <!--d:liq.evaporation#3-->Evaporation off 1 m² of 80 °C water (Shah 2012, measured pools) | 11.16 kg/h | 11.09 kg/h | −0.6 % | ±15 % |
@@ -373,8 +373,8 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Akış (CFD) | <!--d:cfd.poiseuille-->Kanal akışı (Poiseuille) u_max | 1,0837·10⁻³ | 1,0770·10⁻³ | −0,6 % | ±1 % |
 | Akış (CFD) | <!--d:cfd.st1-cd-->Silindir Cd, Schäfer–Turek 2D-1 (Re 20) | 5,5795 | 5,629 | +0,9 % | ±2 % |
 | Akış (CFD) | <!--d:cfd.st2-st-->Silindir Strouhal, Schäfer–Turek 2D-2 (Re 100) | 0,300 | 0,2996 | −0,12 % | ±5 % |
-| Akış (CFD) | <!--d:cfd.sphere100-->Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,176 | +7,7 % | −8 / +10 % |
-| Akış (CFD) | <!--d:cfd.cube-->Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 (Hoerner) | 0,883 | −15,9 % | −22 / +15 % |
+| Akış (CFD) | <!--d:cfd.sphere100-->Küre Cd (Re 100, Schiller–Naumann) | 1,092 | 1,182 | +8,3 % | −8 / +10 % |
+| Akış (CFD) | <!--d:cfd.cube-->Küp Cd, Re 10⁵ (gerçek Re, LES) | ≈1,05 (Hoerner) | 1,053 | +0,3 % | −22 / +15 % |
 | Sıvı | <!--d:liq.wall-force-->6 cm durgun suyun yan duvara kuvveti (ρgD²L/2) | 1,0576 N | 1,0531 N | −0,4 % | ±5 % |
 | Sıvı | <!--d:liq.dam-break#1-->Baraj yıkılması cephesi (Martin ve Moyce 1952), T = 2,98 | 3,67 | 3,82 | +8,7 % | ±12 % |
 | Sıvı | <!--d:liq.evaporation#3-->80 °C suyun 1 m²'sinden buharlaşma (Shah 2012, ölçülmüş havuzlar) | 11,16 kg/h | 11,09 kg/h | −0,6 % | ±15 % |

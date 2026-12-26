@@ -407,7 +407,7 @@ namespace RobotTwin.CoreSim.Analysis
             {
                 WorldBox = true,
                 FarField = LbmFarField.Open,
-                Smagorinsky = s.AeroSmagorinsky,
+                Smagorinsky = s.AeroSmagorinsky ?? Lbm3D.Eddies,
                 Sponge = sponge
             };
             // [per-gpu] on the GPU when there is one (Settings → Hesap, the API's device), freed when this returns
@@ -416,11 +416,13 @@ namespace RobotTwin.CoreSim.Analysis
             if (gpuProblem.Length > 0) r.Note($"Hava akışı CPU'da hesaplandı ({gpuProblem}).");
             double toLat = dtL / dx;   // m/s → lattice
             var amb0 = scene.WindAt(mid, t0) * toLat;
-            if (amb0.Length > 0)
-                for (int z = 0; z < nz; z++)
-                for (int y = 0; y < ny; y++)
-                for (int x = 0; x < nx; x++)
-                    lbm.SetCell(x, y, z, amb0.X, amb0.Y, amb0.Z);
+            for (int z = 0; z < nz; z++)
+            for (int y = 0; y < ny; y++)
+            for (int x = 0; x < nx; x++)
+            {
+                var air = amb0 + Lbm3D.Gust(x, y, z, Math.Max(nx, Math.Max(ny, nz))) * (Lbm3D.Gusts * u);   // [iz-uyanis] (u: the run's fastest)
+                lbm.SetCell(x, y, z, air.X, air.Y, air.Z);
+            }
 
             // Fixed parts and the ground, once.
             var reachLo = follow ? pathLo + lo : lo;

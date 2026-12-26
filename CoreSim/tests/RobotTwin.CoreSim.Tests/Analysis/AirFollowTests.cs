@@ -107,7 +107,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             {
                 var l = new Lbm3D(nx, ny, nz, 0.5 + 3 * nu, 0)
                 {
-                    WorldBox = true, AmbientX = wind ? u : 0, Smagorinsky = 0.17, Sponge = 6, SpongeBottom = false, WallVelocity = new float[3 * n], Owner = new int[n], Pieces = 1, Floor = law ? new bool[n] : null
+                    WorldBox = true, AmbientX = wind ? u : 0, Smagorinsky = Lbm3D.Eddies, Sponge = 6, SpongeBottom = false, WallVelocity = new float[3 * n], Owner = new int[n], Pieces = 1, Floor = law ? new bool[n] : null
                 };
                 for (int i = 0; i < n; i++)
                 {
@@ -171,7 +171,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             {
                 var l = new Lbm3D(nx, ny, nz, 0.5 + 3 * nu, 0)
                 {
-                    WorldBox = true, Smagorinsky = 0.17, Sponge = d / 3, AmbientX = goes ? 0 : -u, WallVelocity = new float[3 * n], WallDistance = new float[n], ForceMask = new bool[n]
+                    WorldBox = true, Smagorinsky = Lbm3D.Eddies, Sponge = d / 3, AmbientX = goes ? 0 : -u, WallVelocity = new float[3 * n], WallDistance = new float[n], ForceMask = new bool[n]
                 };
                 Array.Fill(l.WallDistance, 100f);
                 for (int i = 0; i < n; i++) l.SetCell(i % nx, i / nx % ny, i / (nx * ny), l.AmbientX, 0, 0);
@@ -226,7 +226,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double stands = Run(false), goes = Run(true);
             _out.WriteLine($"a cube on {d} cells: C_d {stands:F2} standing in the wind, {goes:F2} crossing the cells of still air");
             ValidationRecord.Row("cfd.crossing", stands, goes, "", 2, 0);
-            Assert.InRange(goes / stands, 0.85, 1.15);
+            Assert.InRange(goes / stands, 0.92, 1.08);
         }
 
         private static (CfdResult Last, CfdResult First, string Note) Fall(double size, int resolution, bool follow)

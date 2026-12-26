@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         FreeStream,
 
         /// <summary>Open: ambient pressure (ρ = 1) outside, the velocity the edge already has; flow displaced by the body
-        /// leaves sideways, as in unbounded air.</summary>
+        /// leaves sideways, as in unbounded air, and what is drawn in comes along with the stream (<see cref="Outer"/>).</summary>
         Open
     }
 
@@ -91,8 +91,15 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// <summary>Molecular relaxation time τ0 (ν = (τ0 − ½)/3 in lattice units).</summary>
         public double Tau { get; set; }
 
+        /// <summary>
+        /// [girdap-gucu] The sub-grid model's constant for air that flows round a body, sheared by it: a tenth, as the literature has it for such flows (0.17 is that of turbulence with no body near).
+        /// With 0.17 the eddies' viscosity thickened the air next to a round body, and it left the body too soon: a ball on 13 cells took 45 % too much, with a tenth 34 %, on 20 cells 20 and 11 %.
+        /// Less than this costs what has edges its drag (a plate −15 % at 0.05), and with none at all a cube's and a cylinder's air blows up.
+        /// </summary>
+        public const double Eddies = 0.1;
+
         /// <summary>Smagorinsky constant of the sub-grid model (0 = none: direct simulation).</summary>
-        public double Smagorinsky { get; set; } = 0.17;
+        public double Smagorinsky { get; set; } = Eddies;
 
         /// <summary>Regularized collision (default); false = plain BGK.</summary>
         public bool Regularized { get; set; } = true;
@@ -406,10 +413,12 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         /// [dama] What share of its velocity's jump over a step a cell beside a moving wall gives back. A lattice keeps a chequerboard of velocities and
         /// densities that changes sign at every step, which no viscosity wears down: a wall moving through the cells, or along them, filled the air
         /// with one a sixth of its speed high, and it carried the wall's push the wrong way (a floor going under still air drove it backwards at
-        /// half its speed, and a cube on 24 cells took half of what the same wind gives it). Worn down where it starts it is gone everywhere, with
-        /// 0.05 as with 0.8; in every cell it would hold back a wake's eddies as well (a cylinder's shed 13 % slower).
+        /// half its speed, and a cube on 24 cells took half of what the same wind gives it). Worn down where it starts it is gone everywhere;
+        /// in every cell it would hold back a wake's eddies as well (a cylinder's shed 13 % slower). The weaker the eddies finer than a cell are taken, the
+        /// more of it is left to wear down: with <see cref="Eddies"/> a cube going through the cells took 0.14 less than standing with a share of 0.05,
+        /// what it takes standing with 0.15 to 0.3 (on 16 cells and on 24, where 0.05 left 0.22 out; 0.04 less on 10 with 0.2).
         /// </summary>
-        internal const double Calm = 0.05;
+        internal const double Calm = 0.2;
 
         /// <summary>[air] Only links into these solid cells add to <see cref="BodyFx"/> (null = every solid).</summary>
         public bool[]? ForceMask { get; set; }
@@ -491,6 +500,56 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
             for (int q = 0; q < 19; q++) _f[q * n + i] = (float)Equilibrium(q, 1, ux, uy, uz);
             (Rho[i], Ux[i], Uy[i], Uz[i]) = (1, (float)ux, (float)uy, (float)uz);
+        }
+
+        /// <summary>
+        /// [yan-emis] What the air outside a tunnel's open sides holds back the air drawn in through them with, in ρ·U times its speed. Chosen by trial, not derived: the width of the tunnel hardly matters with it, a cube
+        /// takes 1.04 and 1.05 of ½ρv²A in one 4 and 8 cubes wide, a plate 1.15 in both (other first gusts change either by some 0.03). With nought an eddy going by a side draws in more and more; with the lattice's own (some ten) the
+        /// side is as good as a wall (a cylinder in a tunnel 5 and 12 of its diameters wide: 1.70 and 1.43).
+        /// </summary>
+        private const double Outer = 2;
+
+        /// <summary>[iz-uyanis] How strong the first gusts are, as a share of the speed the air is met at (<see cref="Gust"/>); a room's and the open air's are some times stronger.</summary>
+        public const double Gusts = 0.01;
+
+        private static readonly double[] GustPhase = { 0.3, 1.9, 4.1, 2.6, 5.7, 0.9, 3.3, 1.2, 5.1, 2.2, 4.6, 0.1, 3.8, 5.5, 1.5, 2.9, 4.9, 0.6 };
+
+        /// <summary>
+        /// [iz-uyanis] The small eddies any air has, at a place in a box <paramref name="length"/> long: six sizes of them, down to a sixth of the box, 1 in the mean square each way, no air pressed
+        /// together. Air begun perfectly even flowed round an even body (a cube, a ball, a plate) as evenly for ever: its wake never woke, what lies behind it was sucked back a quarter
+        /// as hard, and a cube had 0.77 of ½ρv²A for 1.05. Laid once they go out with the air; a wake they woke goes on by itself, and a slow flow damps them.
+        /// </summary>
+        public static Mechanics.Vec3 Gust(double x, double y, double z, double length)
+        {
+            double a = 0, b = 0, c = 0;
+            for (int m = 1; m <= 6; m++)
+            {
+                double k = 2 * Math.PI * m / length;
+                int p = 3 * (m - 1);
+                a += Math.Sin(k * z + GustPhase[p]) + Math.Cos(k * y + GustPhase[p + 1]);
+                b += Math.Sin(k * x + GustPhase[p + 2]) + Math.Cos(k * z + GustPhase[p]);
+                c += Math.Sin(k * y + GustPhase[p + 1]) + Math.Cos(k * x + GustPhase[p + 2]);
+            }
+
+            return new Mechanics.Vec3(a, b, c) / Math.Sqrt(6);
+        }
+
+        /// <summary>
+        /// [iz-uyanis] Lays the first gusts (<see cref="Gust"/>) over the air as it goes, for air met at <paramref name="speed"/> (lattice units). For boxes in one another: the
+        /// first cell's corner, a cell and the outermost box's length, all in one unit.
+        /// </summary>
+        public void Stir(double speed, Mechanics.Vec3 corner = default, double cell = 1, double length = 0)
+        {
+            if (!(speed > 0)) return;
+            if (!(length > 0)) length = cell * Math.Max(Nx, Math.Max(Ny, Nz));
+            for (int z = 0, i = 0; z < Nz; z++)
+            for (int y = 0; y < Ny; y++)
+            for (int x = 0; x < Nx; x++, i++)
+            {
+                if (Solid[i]) continue;
+                var g = Gust(corner.X + (x + 0.5) * cell, corner.Y + (y + 0.5) * cell, corner.Z + (z + 0.5) * cell, length) * (Gusts * speed);
+                AddMomentum(i, g.X, g.Y, g.Z);
+            }
         }
 
         /// <summary>
@@ -732,6 +791,42 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
+        /// <summary>
+        /// [d3-10] What comes into a nested box in direction <paramref name="q"/> at its cell (x, y, z): the equilibrium of the coarse box's air half a cell back along that direction
+        /// (with next to no viscosity that is what the cell there would send, its stress and all).
+        /// [hava-yuzu] Along the face too: a population that comes in aslant had the air straight out from the cell, and where the wind changes along the face that was air put in or
+        /// taken out at every cell of it.
+        /// </summary>
+        private double Entering(float[] nest, int q, int x, int y, int z)
+        {
+            var (ox, kx) = Beside(x, Cx[q], Nx);
+            var (oy, ky) = Beside(y, Cy[q], Ny);
+            var (oz, kz) = Beside(z, Cz[q], Nz);
+            double rho = 0, ux = 0, uy = 0, uz = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                double w = ((k & 1) != 0 ? kx : 6 - kx) * ((k & 2) != 0 ? ky : 6 - ky) * ((k & 4) != 0 ? kz : 6 - kz) / 216.0;
+                if (w == 0) continue;
+                int j = 4 * (((z + ((k & 4) != 0 ? oz : 0)) * Ny + y + ((k & 2) != 0 ? oy : 0)) * Nx + x + ((k & 1) != 0 ? ox : 0));
+                rho += w * nest[j];
+                ux += w * nest[j + 1];
+                uy += w * nest[j + 2];
+                uz += w * nest[j + 3];
+            }
+
+            return Equilibrium(q, rho, ux, uy, uz);
+        }
+
+        /// <summary>Along one axis: which way the other air to read lies, and how many sixths of it. (The air kept for a cell on a face lies half a cell out from it, any other's at the cell.)</summary>
+        private static (int To, int Sixths) Beside(int at, int c, int count)
+        {
+            bool low = at == 0, high = at == count - 1;
+            if ((low && c > 0) || (high && c < 0)) return (0, 0);   // it comes in through this face
+            if (low || high) return (low ? 1 : -1, c == 0 ? 2 : 4);
+            if (c == 0) return (0, 0);
+            return (-c, at - c == 0 || at - c == count - 1 ? 2 : 3);
+        }
+
         private void StepOnce()
         {
             int nx = Nx, ny = Ny, nz = Nz, n = nx * ny * nz;
@@ -872,8 +967,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
                                 if (nest != null && (sx < 0 || sx >= nxL || sy < 0 || sy >= nyL || sz < 0 || sz >= nzL))
                                 {
-                                    // [d3-10] nested: the coarse box's air just outside this face
-                                    fq[q] = Equilibrium(q, nest[4 * i], nest[4 * i + 1], nest[4 * i + 2], nest[4 * i + 3]);
+                                    fq[q] = Entering(nest, q, x, y, z);
                                     continue;
                                 }
 
@@ -964,8 +1058,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                                         continue;
                                     }
 
-                                    // Open far field: ambient pressure (ρ = 1) outside, the velocity this edge already has.
-                                    fq[q] = Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
+                                    // Open far field: ambient pressure (ρ = 1) outside, the velocity this edge already has. [yan-emis] What it draws
+                                    // in comes along with the stream, and the faster it is drawn the lower its pressure: by its own ½ρv² and by the
+                                    // 2ρUv the air farther out, which has to follow, costs to move (<see cref="Outer"/>). Fed the edge's own inflow
+                                    // back at the ambient pressure a tunnel's sides ran away as the first eddies went by them; let in at the stream's
+                                    // velocity alone they were as good as walls, and pressed the air on what stands in it.
+                                    double vy = sy < 0 || sy >= nyL ? uyL[i] : 0, vz = sz < 0 || sz >= nzL ? uzL[i] : 0;
+                                    double inflow = (sy < 0 ? vy : -vy) + (sz < 0 ? vz : -vz), wIn = Math.Max(0, Math.Min(1, 0.5 + inflow * 500));
+                                    fq[q] = wIn == 0 ? Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]) : wIn * Equilibrium(q, 1 - 1.5 * (vy * vy + vz * vz) - 3 * Outer * u0L * inflow, u0L, vy, vz) + (1 - wIn) * Equilibrium(q, 1, uxL[i], uyL[i], uzL[i]);
                                     continue;
                                 }
 
@@ -1226,6 +1326,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
             (_f, _g) = (_g, _f);
             Steps++;
+            if (SettleShare is var share && share > 0) Settle(share);
         }
     }
 }

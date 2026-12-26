@@ -193,6 +193,22 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             for (int q = 0; q < 9; q++) _f[q * n + i] = (float)Equilibrium(q, rho, ux, uy);
         }
 
+        /// <summary>
+        /// [iz-uyanis] Lays the first gusts (<see cref="Lbm3D.Gust"/>, in the plane) over the air before its first step, for air met at <paramref name="speed"/>: without them the wake of an
+        /// even section never woke, and a square rod had 1.65 of ½ρv²A for 2.1, with no force across the wind at all.
+        /// </summary>
+        public void Stir(double speed)
+        {
+            for (int y = 0; y < Ny; y++)
+            for (int x = 0; x < Nx; x++)
+            {
+                int i = Index(x, y);
+                if (Solid[i]) continue;
+                var g = Lbm3D.Gust(x + 0.5, y + 0.5, 0, Math.Min(Nx, Ny)) * (Lbm3D.Gusts * speed);
+                SetCell(x, y, Rho[i], Ux[i] + g.X, Uy[i] + g.Y);
+            }
+        }
+
         public static double Equilibrium(int q, double rho, double ux, double uy)
         {
             double cu = Cx[q] * ux + Cy[q] * uy;

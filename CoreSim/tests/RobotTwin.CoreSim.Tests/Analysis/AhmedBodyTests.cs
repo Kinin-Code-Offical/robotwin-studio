@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             double x0 = length, yc = ny / 2.0, z0 = clearance;   // its nose a body length from the inlet, the ground the box's bottom face
             var lbm = new Lbm3D(nx, ny, nz, 3 * U * length / 4.3e6 + 0.5, U)
             {
-                Smagorinsky = 0.17, FarField = LbmFarField.Open, Sponge = (int)Height / 2, SpongeBottom = false, FloorSlip = true
+                Smagorinsky = Lbm3D.Eddies, FarField = LbmFarField.Open, Sponge = (int)Height / 2, SpongeBottom = false, FloorSlip = true
             };
 
             bool Inside(double x, double y, double z)
@@ -72,6 +72,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 return (a + b) / 2;
             });
 
+            lbm.Stir(U);   // [iz-uyanis]
             var watch = Stopwatch.StartNew();
             int through = (int)(nx / U);
             lbm.Step(through);

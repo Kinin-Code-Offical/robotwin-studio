@@ -9,8 +9,9 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
     /// (acoustic scaling: the lattice velocity is the same in both, the lattice viscosity twice the coarse one). Each coarse
     /// step the fine box takes two; the air entering its faces is the coarse air there, interpolated in space (trilinear)
     /// and in time (between the coarse steps). The body is solid in both; its force is read from the fine box, where its
-    /// surface is resolved twice as finely, at a fraction of the cells a uniformly fine box would need. One-way: the
-    /// fine solution does not correct the coarse one, so the fine box must hold the body's near wake.
+    /// surface is resolved twice as finely, at a fraction of the cells a uniformly fine box would need.
+    /// [iki-yonlu-kutu] The coarse box takes the fine one's air back over the cells it covers (<see cref="Lbm3D.Take"/>): left to its own, the
+    /// wake of the coarse body fed the fine box a wind the fine one's body would never have, a plate a quarter too much of it.
     /// </summary>
     public sealed class LbmNest
     {
@@ -31,7 +32,6 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
 
         /// <summary>[hava-kutusu] Called after each of the fine box's steps.</summary>
         public Action? After { get; set; }
-
 
         /// <summary>
         /// Nests a fine box of <paramref name="cx"/> × <paramref name="cy"/> × <paramref name="cz"/> coarse cells (twice as
@@ -99,11 +99,14 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     FineStep(1 - k / 2.0);
                 }
 
+                coarse.Take(fine, X0, Y0, Z0);
                 return;
             }
 
+            if (Coarse.Gpu != null) Coarse.LeaveGpu();   // (the finer box could not come along)
             if (_face == null) FindFaces();
             Gather(_before);
+            if (_walls) KeepAir();
             Coarse.Step();
             Gather(_after);
             (BodyFx, BodyFy, BodyFz) = (0, 0, 0);
@@ -112,6 +115,8 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 FillFaces(k / 2.0);
                 FineStep(1 - k / 2.0);
             }
+
+            Coarse.Take(Fine, X0, Y0, Z0);
         }
 
         private void FineStep(double left)
@@ -202,6 +207,50 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             }
         }
 
+        private float[] _last = Array.Empty<float>();   // the coarse box's ux, uy, uz before its step (kept only where a wall meets the finer box's faces)
+
+        private void KeepAir()
+        {
+            float[] ux = Coarse.Ux, uy = Coarse.Uy, uz = Coarse.Uz;
+            int n = ux.Length;
+            if (_last.Length != 3 * n) _last = new float[3 * n];
+            Array.Copy(ux, 0, _last, 0, n);
+            Array.Copy(uy, 0, _last, n, n);
+            Array.Copy(uz, 0, _last, 2 * n, n);
+        }
+
+        /// <summary>
+        /// [iki-yonlu-kutu] What stands for the air's speed in the solid coarse cell <paramref name="i"/>, corner <paramref name="q"/> of the eight round a place by a wall: the speed of the
+        /// two air cells before it, drawn on in a line (over each axis that has them, and the mean). So the two finer cells before the wall carry between them what the coarse one does,
+        /// whether its air slides along the wall or comes down to it: brought down to the wall's speed whatever the air did, a quarter of the wind over a floor was lost at the finer box's
+        /// face, and heaped up before it once the coarser box knew. None (false): one cell of air alone.
+        /// </summary>
+        private bool Beyond(int i, int q, double t, out double x, out double y, out double z)
+        {
+            var c = Coarse;
+            int n = c.Solid.Length, layer = c.Nx * c.Ny, count = 0;
+            float[] ux = c.Ux, uy = c.Uy, uz = c.Uz;
+            (x, y, z) = (0, 0, 0);
+            for (int axis = 0; axis < 3; axis++)
+            {
+                int stride = axis == 0 ? 1 : axis == 1 ? c.Nx : layer, along = axis == 0 ? c.Nx : axis == 1 ? c.Ny : c.Nz, at = axis == 0 ? i % c.Nx : axis == 1 ? i / c.Nx % c.Ny : i / layer;
+                int way = (q >> axis & 1) != 0 ? -1 : 1, far = at + 2 * way;
+                if (far < 0 || far >= along) continue;
+                int a = i + way * stride, b = a + way * stride;
+                if (c.Solid[a] || c.Solid[b]) continue;
+                x += 2 * Then(ux, 0, a) - Then(ux, 0, b);
+                y += 2 * Then(uy, n, a) - Then(uy, n, b);
+                z += 2 * Then(uz, 2 * n, a) - Then(uz, 2 * n, b);
+                count++;
+            }
+
+            if (count == 0) return false;
+            (x, y, z) = (x / count, y / count, z / count);
+            return true;
+
+            double Then(float[] now, int of, int k) => _last[of + k] + t * (now[k] - _last[of + k]);
+        }
+
         /// <summary>The air just outside the finer box, <paramref name="t"/> of the way from the last coarse step to this one.</summary>
         private void FillFaces(double t)
         {
@@ -219,12 +268,19 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                 {
                     var from = new ReadOnlySpan<int>(_faceFrom, 8 * k, 8);
                     var share = new ReadOnlySpan<double>(_faceShare, 8 * k, 8);
-                    double rho = 0, ux = 0, uy = 0, uz = 0, air = 0, ws = 0, sx = 0, sy = 0, sz = 0;
+                    double rho = 0, ux = 0, uy = 0, uz = 0, air = 0, ws = 0, sx = 0, sy = 0, sz = 0, gx = 0, gy = 0, gz = 0;
                     for (int q = 0; q < 8; q++)
                     {
                         double w = share[q];
                         if (_walls && Coarse.Solid[_round[from[q]]])
                         {
+                            if (w == 0) continue;
+                            if (Beyond(_round[from[q]], q, t, out double bx, out double by, out double bz))
+                            {
+                                (gx, gy, gz) = (gx + w * bx, gy + w * by, gz + w * bz);
+                                continue;
+                            }
+
                             ws += w;
                             int j = 3 * _round[from[q]];
                             if (wall != null) (sx, sy, sz) = (sx + w * wall[j], sy + w * wall[j + 1], sz + w * wall[j + 2]);
@@ -242,9 +298,10 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
                     if (air < 1e-12) (rho, ux, uy, uz) = (1, 0, 0, 0);
                     else
                     {
-                        (rho, ux, uy, uz) = (rho / air, ux / air, uy / air, uz / air);
-                        // [zemin-yasasi] by a wall, half a cell from the last air: the air's speed comes down to the wall's there, as far beyond it as short of it
-                        if (ws > 0) (ux, uy, uz) = ((air - ws) * ux + 2 * sx, (air - ws) * uy + 2 * sy, (air - ws) * uz + 2 * sz);
+                        rho /= air;
+                        // [zemin-yasasi] with one cell of air alone by the wall its speed comes down to the wall's, as far beyond it as short of it
+                        double left = (air - ws) / air;
+                        (ux, uy, uz) = (left * ux + 2 * sx + gx, left * uy + 2 * sy + gy, left * uz + 2 * sz + gz);
                     }
 
                     int i = 4 * face[k];

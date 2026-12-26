@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Vec3[] Force = Array.Empty<Vec3>(), Moment = Array.Empty<Vec3>();   // world, per piece, about the lattice origin (N, N·m)
             public int Steps;
             public Vec3 LastForce;
+            public double Stirred;   // [iz-uyanis] the speed (m/s) its air was met at as the last gusts were laid in it
             public bool Started;   // the air laid out at the room's wind at the first step (the wind is set after the parts)
         }
 
@@ -106,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int k = 0; k < boxes; k++, dx /= 2, dt /= 2)
                 {
                     Lbm3D lbm;
-                    if (k == 0) lbm = new Lbm3D(cells, cells, cells, 3 * 1.5e-5 * dt / (dx * dx) + 0.5, 0) { WorldBox = true, Smagorinsky = 0.17, Sponge = Math.Max(2, cells / 10), FarField = LbmFarField.Open };
+                    if (k == 0) lbm = new Lbm3D(cells, cells, cells, 3 * 1.5e-5 * dt / (dx * dx) + 0.5, 0) { WorldBox = true, Smagorinsky = Lbm3D.Eddies, Sponge = Math.Max(2, cells / 10), FarField = LbmFarField.Open };
                     else
                     {
                         var nest = new LbmNest(box.Boxes[k - 1].Lbm, cells / 4, cells / 4, cells / 4, cells / 2, cells / 2, cells / 2);
@@ -314,6 +315,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     a.Pending -= outer.Dt;
                     Go(a, wind);
+                    Wake(a);
                     a.Origin += a.Frame * outer.Dt;
                     outer.Pending = a.Pending;
                     LayOut(a, outer);
@@ -388,6 +390,19 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             (outer.Lbm.AmbientX, outer.Lbm.AmbientY, outer.Lbm.AmbientZ) = (wind.X - a.Frame.X * toLat, wind.Y - a.Frame.Y * toLat, wind.Z - a.Frame.Z * toLat);
+        }
+
+        /// <summary>
+        /// [iz-uyanis] The air's first gusts, as the part begins to meet it and again whenever it meets it twice as fast (<see cref="Lbm3D.Gust"/>): those laid before are too weak by then to wake its wake, or gone.
+        /// </summary>
+        private static void Wake(AirBox a)
+        {
+            var outer = a.Boxes[0];
+            double met = new Vec3(outer.Lbm.AmbientX, outer.Lbm.AmbientY, outer.Lbm.AmbientZ).Length * outer.Dx / outer.Dt;
+            if (met < a.Stirred / 4) a.Stirred = 2 * met;
+            if (met < 0.05 || met < 2 * a.Stirred) return;
+            a.Stirred = met;
+            foreach (var g in a.Boxes) g.Lbm.Stir(met * g.Dt / g.Dx, g.Offset, g.Dx, outer.Lbm.Nx * outer.Dx);
         }
 
         /// <summary>

@@ -333,6 +333,16 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             (_src, _dst) = (_dst, _src);
         }
 
+        private IGpuKernel? _settle;
+
+        /// <summary>[hava-testere] <see cref="Lbm3D.Settle"/>, here.</summary>
+        private void Settle(byte[] c, double share)
+        {
+            _settle ??= _device.CreateKernel(Common + SettleSource, "Settle");
+            WriteFloat(c, 92, share);
+            Run(_settle, _n, c, _src, _macro, _cells);
+        }
+
         /// <summary><paramref name="count"/> steps: what changed goes up, the steps run, the forces come back (the fields when they are read).</summary>
         public void Step(int count, CancellationToken cancel)
         {
@@ -341,11 +351,13 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             Flush();
             _lbm.FieldsAhead();
             var c = Constants();
+            double share = _lbm.SettleShare;
             for (int s = 0; s < count; s++)
             {
                 if ((s & 7) == 0) cancel.ThrowIfCancellationRequested();
                 Run(_step, _n, c, _src, _dst, _cells, _wall, _macro, _linkOf, _links, _nestAir);
                 (_src, _dst) = (_dst, _src);
+                if (share > 0) Settle(c, share);
             }
 
             Fetch(c);
@@ -668,6 +680,25 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
             _entered = true;
         }
 
+        /// <summary>[iki-yonlu-kutu] <see cref="Lbm3D.Take"/>, here: the air of the box within, laid over the cells it covers.</summary>
+        public void Take(Lbm3DGpu fine, int x0, int y0, int z0)
+        {
+            int cx = fine._lbm.Nx / 2, cy = fine._lbm.Ny / 2, cz = fine._lbm.Nz / 2;
+            if (cx < 3 || cy < 3 || cz < 3) return;
+            fine.SyncMacro();
+            _take ??= _device.CreateKernel(Common + EnterSource, "Take");
+            var c = Constants();
+            WriteInt(c, 20, y0);
+            WriteInt(c, 24, z0);
+            WriteInt(c, 96, fine._lbm.Nx);
+            WriteInt(c, 100, fine._lbm.Ny);
+            WriteInt(c, 104, fine._lbm.Nz);
+            WriteInt(c, 108, x0);
+            Run(_take, (cx - 2) * (cy - 2) * (cz - 2), c, fine._macro, _macro, fine._cells, _cells, _src);
+            _lbm.FieldsAhead();
+        }
+
+        private IGpuKernel? _take;
         private IGpuBuffer? _held, _at, _air;
         private IGpuKernel? _sample;
         private bool _holds;
@@ -845,7 +876,7 @@ namespace RobotTwin.CoreSim.Analysis.Cfd
         {
             foreach (var d in new IDisposable[] { _step, _blocks, _pieces, _edit, _shift, _boost, _src, _dst, _cells, _macro, _linkOf, _wall, _links, _linkCell, _sums, _ops, _nestAir })
                 d.Dispose();
-            foreach (var d in new IDisposable?[] { _last, _nestCell, _keep, _enter, _held, _at, _air, _sample }) d?.Dispose();
+            foreach (var d in new IDisposable?[] { _last, _nestCell, _keep, _enter, _take, _settle, _held, _at, _air, _sample }) d?.Dispose();
         }
 
         // Constants: NX NY NZ N | Flags Sponge Pieces RowThreads | Tau0 Cs U0 TauSponge | RhoIn RhoOut RhoY0 RhoY1 |
@@ -972,6 +1003,19 @@ static float2 Taken;
 // Whether one of the cell's links goes into a moving wall.
 static bool ByMoving;
 
+// Along one axis, for a cell at `at` and a population with speed c along it: which way the other air to read lies, and how much of it in sixths
+int2 Aside(int at, int c, int count)
+{
+    bool low = at == 0, high = at == count - 1;
+    if ((low && c > 0) || (high && c < 0)) return int2(0, 0);                    // it comes in through this face
+    if (low || high) return int2(low ? 1 : -1, c == 0 ? 2 : 4);                  // the air here is half a cell out, the next one's one cell in
+    if (c == 0) return int2(0, 0);
+    int to = at - c;
+    return int2(-c, to == 0 || to == count - 1 ? 2 : 3);                         // halfway to the next one's, whose air may be half a cell further out
+}
+
+float Share(int sixths, int other) { return other != 0 ? sixths / 6.0 : 1 - sixths / 6.0; }
+
 float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int link, float rhoI, float uxI, float uyI, float uzI, inout uint zou)
 {
     int nx = (int)NX, ny = (int)NY, nz = (int)NZ;
@@ -984,7 +1028,15 @@ float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int 
         bool outside = sx < 0 || sx >= nx || sy < 0 || sy >= ny || sz < 0 || sz >= nz;
         if ((Flags & F_NEST) != 0 && outside)
         {
-            float4 air = NestAir[max(0, me.NestAt)];
+            // half a cell back along the population's own way (Lbm3D.Entering)
+            int2 ox = Aside(x, CX[q], nx), oy = Aside(y, CY[q], ny), oz = Aside(z, CZ[q], nz);
+            float4 air = 0;
+            [unroll] for (int k = 0; k < 8; k++)
+            {
+                int3 b = int3(k & 1, (k >> 1) & 1, k >> 2);
+                float w = Share(ox.y, b.x) * Share(oy.y, b.y) * Share(oz.y, b.z);
+                if (w > 0) air += w * NestAir[max(0, Cells[(uint)(((z + b.z * oz.x) * ny + y + b.y * oy.x) * nx + x + b.x * ox.x)].NestAt)];
+            }
             return Eq(q, air.x, air.y, air.z, air.w);
         }
         if ((Flags & F_SLIP) != 0 && sz < 0)
@@ -1011,7 +1063,15 @@ float Pull(int q, uint i, int x, int y, int z, bool inner, Cell me, int wb, int 
         if (sz < 0 && (Flags & F_ZZ0) != 0) { zou |= 16u; return 0; }
         if (sz >= nz && (Flags & F_ZZ1) != 0) { zou |= 32u; return 0; }
         if (sx < 0) return Src[OPP[q] * N + i] + 6 * WQ[q] * CX[q] * U0;   // the velocity inlet as a moving wall half a cell out (Ladd)
-        if (sy < 0 || sy >= ny || sz < 0 || sz >= nz) return (Flags & F_OPEN) == 0 ? Eq(q, 1, U0, 0, 0) : Eq(q, 1, uxI, uyI, uzI);
+        if (sy < 0 || sy >= ny || sz < 0 || sz >= nz)
+        {
+            // open sides: what is drawn in comes from the stream, with its head less what the air farther out costs to move (Lbm3D.Outer)
+            if ((Flags & F_OPEN) == 0) return Eq(q, 1, U0, 0, 0);
+            float vy = sy < 0 || sy >= ny ? uyI : 0, vz = sz < 0 || sz >= nz ? uzI : 0;
+            float inflow = (sy < 0 ? vy : -vy) + (sz < 0 ? vz : -vz), wIn = saturate(0.5 + inflow * 500);
+            return wIn * Eq(q, 1 - 1.5 * (vy * vy + vz * vz) - 6 * U0 * inflow, U0, vy, vz) + (1 - wIn) * Eq(q, 1, uxI, uyI, uzI);
+        }
+
         if (sx >= nx) sx = x;   // outflow: zero gradient
         j = (sz * ny + sy) * nx + sx;
     }
@@ -1175,7 +1235,7 @@ void Step(uint3 id : SV_DispatchThreadID)
 
     float keep = 1 - 1 / tau;
     bool reg = (Flags & F_REG) != 0;
-    float3 back = ByMoving ? 0.05 * float3(uxI - ux, uyI - uy, uzI - uz) : float3(0, 0, 0);   // [dama] Lbm3D.Calm: a share of the step's jump given back
+    float3 back = ByMoving ? 0.2 * float3(uxI - ux, uyI - uy, uzI - uz) : float3(0, 0, 0);   // [dama] Lbm3D.Calm: a share of the step's jump given back
     float backU = ux * back.x + uy * back.y + uz * back.z;
     [unroll] for (int q3 = 0; q3 < 19; q3++)
     {
@@ -1329,6 +1389,44 @@ void Edit(uint3 id : SV_DispatchThreadID)
 }
 ";
 
+        // [hava-testere] Lbm3D.Settle: Pad1 of each cell's stress taken from how the air's speed changes round it.
+        private const string SettleSource = @"
+struct Cell { uint SolidMask; int WallBase; int Owner; float Wd; float Wx; float Wy; float Wz; int NestAt; };
+
+RWStructuredBuffer<float> Src : register(u0);
+RWStructuredBuffer<float> Macro : register(u1);
+RWStructuredBuffer<Cell> Cells : register(u2);
+
+float3 Speed(uint j) { return float3(Macro[N + j], Macro[2 * N + j], Macro[3 * N + j]); }
+
+[numthreads(64, 1, 1)]
+void Settle(uint3 id : SV_DispatchThreadID)
+{
+    uint i = CellOf(id);
+    if (i >= N) return;
+    uint x = i % NX, y = (i / NX) % NY, z = i / (NX * NY), sz = NX * NY;
+    if (x == 0 || y == 0 || z == 0 || x == NX - 1 || y == NY - 1 || z == NZ - 1) return;
+    if (((Cells[i].SolidMask | Cells[i - 1].SolidMask | Cells[i + 1].SolidMask | Cells[i - NX].SolidMask | Cells[i + NX].SolidMask | Cells[i - sz].SolidMask | Cells[i + sz].SolidMask) & 1u) != 0) return;
+    float3 dx = 0.5 * (Speed(i + 1) - Speed(i - 1)), dy = 0.5 * (Speed(i + NX) - Speed(i - NX)), dz = 0.5 * (Speed(i + sz) - Speed(i - sz)), u = Speed(i);
+    float rho = Macro[i], xx = dx.x, yy = dy.y, zz = dz.z, xy = 0.5 * (dx.y + dy.x), yz = 0.5 * (dy.z + dz.y), zx = 0.5 * (dz.x + dx.z);
+    float tau = Tau0 + 3 * Cs * Cs * sqrt(2 * (xx * xx + yy * yy + zz * zz + 2 * (xy * xy + yz * yz + zx * zx))), t = -2.0 / 3 * rho * (tau - 1);
+    float f[19];
+    [unroll] for (int q = 1; q < 19; q++) f[q] = Src[q * N + i];
+    float a = f[7] + f[8], b = f[9] + f[10], c = f[11] + f[12], d = f[13] + f[14], e = f[15] + f[16], g = f[17] + f[18];
+    float third = rho / 3;
+    xx = Pad1 * (t * xx - (f[1] + f[2] + a + b + c + d - third - rho * u.x * u.x));
+    yy = Pad1 * (t * yy - (f[3] + f[4] + a + b + e + g - third - rho * u.y * u.y));
+    zz = Pad1 * (t * zz - (f[5] + f[6] + c + d + e + g - third - rho * u.z * u.z));
+    xy = Pad1 * (t * xy - (a - b - rho * u.x * u.y));
+    zx = Pad1 * (t * zx - (c - d - rho * u.z * u.x));
+    yz = Pad1 * (t * yz - (e - g - rho * u.y * u.z));
+    float sum = (xx + yy + zz) / 3;
+    Src[i] = Src[i] - 1.5 * sum;
+    [unroll] for (int k = 1; k < 19; k++)
+        Src[k * N + i] = f[k] + 4.5 * WQ[k] * (CX[k] * CX[k] * xx + CY[k] * CY[k] * yy + CZ[k] * CZ[k] * zz + 2 * (CX[k] * CY[k] * xy + CY[k] * CZ[k] * yz + CZ[k] * CX[k] * zx) - sum);
+}
+";
+
         // [hava-hiz] Keep: the fields as they are. Enter: LbmNest.At, the coarse box's air just outside each face cell of the nested one
         // (Extra0..2 the coarse box's size; Extra3, Sponge, Pieces the nested one's first cell in it; Tau0 the time; Cs the face cells' count).
         private const string EnterSource = @"
@@ -1340,6 +1438,62 @@ RWStructuredBuffer<Cell> CoarseCells : register(u2);
 RWStructuredBuffer<int> FaceCell : register(u3);
 RWStructuredBuffer<float4> Air : register(u4);
 
+// [iki-yonlu-kutu] Take: Now and CoarseCells the finer box's (Extra0..2 its size), Last the fields, CellsHere the cells and Src the populations of the box round it
+RWStructuredBuffer<Cell> CellsHere : register(u3);
+RWStructuredBuffer<float> Src : register(u4);
+
+// the mean of a coarse cell's eight finer ones: density, velocity (density 0: all solid)
+float4 Mean(int3 c)
+{
+    uint n = (uint)(Extra0 * Extra1 * Extra2);
+    float more = 0, count = 0;
+    float3 m = 0;
+    for (int k = 0; k < 8; k++)
+    {
+        uint j = (uint)(((2 * c.z + (k >> 2)) * Extra1 + 2 * c.y + (k >> 1 & 1)) * Extra0 + 2 * c.x + (k & 1));
+        if ((CoarseCells[j].SolidMask & 1u) != 0) continue;
+        float r = Now[j];
+        more += r - 1;
+        count += 1;
+        m += r * float3(Now[n + j], Now[2 * n + j], Now[3 * n + j]);
+    }
+
+    return count == 0 ? 0 : float4(1 + more / count, m / (count + more));
+}
+
+float3 Slope(float4 up, float4 here, float4 down)
+{
+    bool a = up.x > 0, b = down.x > 0;
+    return a && b ? 0.5 * (up.yzw - down.yzw) : a ? up.yzw - here.yzw : b ? here.yzw - down.yzw : 0;
+}
+
+[numthreads(64, 1, 1)]
+void Take(uint3 id : SV_DispatchThreadID)
+{
+    uint t = CellOf(id);
+    int3 inner = int3(Extra0, Extra1, Extra2) / 2 - 2;
+    if (t >= (uint)(inner.x * inner.y * inner.z)) return;
+    int3 c = int3(t % (uint)inner.x, t / (uint)inner.x % (uint)inner.y, t / (uint)(inner.x * inner.y)) + 1;
+    uint i = (uint)((((int)Pieces + c.z) * (int)NY + Sponge + c.y) * (int)NX + Extra3 + c.x);
+    if ((CellsHere[i].SolidMask & 1u) != 0) return;
+    float4 me = Mean(c);
+    if (me.x == 0) return;
+    int2 e = int2(1, 0);
+    float3 dx = Slope(Mean(c + e.xyy), me, Mean(c - e.xyy)), dy = Slope(Mean(c + e.yxy), me, Mean(c - e.yxy)), dz = Slope(Mean(c + e.yyx), me, Mean(c - e.yyx));
+    float xy = 0.5 * (dy.x + dx.y), xz = 0.5 * (dz.x + dx.z), yz = 0.5 * (dz.y + dy.z), third = (dx.x + dy.y + dz.z) / 3;
+    float tau = Tau0 + 3 * Cs * Cs * sqrt(2 * (dx.x * dx.x + dy.y * dy.y + dz.z * dz.z + 2 * (xy * xy + xz * xz + yz * yz)));
+    [unroll] for (int q = 0; q < 19; q++)
+    {
+        float s = CX[q] * CX[q] * dx.x + CY[q] * CY[q] * dy.y + CZ[q] * CZ[q] * dz.z + 2 * (CX[q] * CY[q] * xy + CX[q] * CZ[q] * xz + CY[q] * CZ[q] * yz);
+        Src[q * N + i] = Eq(q, me.x, me.y, me.z, me.w) - 3 * WQ[q] * me.x * (tau - 1) * (s - third);
+    }
+
+    Last[i] = me.x;
+    Last[N + i] = me.y;
+    Last[2 * N + i] = me.z;
+    Last[3 * N + i] = me.w;
+}
+
 [numthreads(64, 1, 1)]
 void Keep(uint3 id : SV_DispatchThreadID)
 {
@@ -1349,6 +1503,30 @@ void Keep(uint3 id : SV_DispatchThreadID)
 }
 
 float Beyond(int at, int count) { return at == 0 ? at - 0.5 : at == count - 1 ? at + 0.5 : at; }
+
+float3 SpeedThen(int3 a)
+{
+    uint n = (uint)(Extra0 * Extra1 * Extra2), j = (uint)((a.z * Extra1 + a.y) * Extra0 + a.x);
+    float3 last = float3(Last[n + j], Last[2 * n + j], Last[3 * n + j]), now = float3(Now[n + j], Now[2 * n + j], Now[3 * n + j]);
+    return last + Tau0 * (now - last);
+}
+
+bool Shut(int3 a) { return (CoarseCells[(uint)((a.z * Extra1 + a.y) * Extra0 + a.x)].SolidMask & 1u) != 0; }
+
+// LbmNest.Beyond: what stands for the air's speed in the solid cell a, corner o of the eight (w: over how many axes)
+float4 Beyond(int3 a, int3 o)
+{
+    int3 size = int3(Extra0, Extra1, Extra2);
+    float4 sum = 0;
+    [unroll] for (int axis = 0; axis < 3; axis++)
+    {
+        int3 way = int3(axis == 0, axis == 1, axis == 2) * (o[axis] != 0 ? -1 : 1), near = a + way, far = near + way;
+        if (any(far < 0) || any(far >= size) || Shut(near) || Shut(far)) continue;
+        sum += float4(2 * SpeedThen(near) - SpeedThen(far), 1);
+    }
+
+    return sum.w > 0 ? float4(sum.xyz / sum.w, sum.w) : 0;
+}
 
 [numthreads(64, 1, 1)]
 void Enter(uint3 id : SV_DispatchThreadID)
@@ -1363,7 +1541,7 @@ void Enter(uint3 id : SV_DispatchThreadID)
     float3 f = p - c;
     uint n = (uint)(Extra0 * Extra1 * Extra2);
     float4 air = 0;
-    float3 wall = 0;
+    float3 wall = 0, beyond = 0;
     float open = 0, shut = 0;
     for (int q = 0; q < 8; q++)
     {
@@ -1377,16 +1555,24 @@ void Enter(uint3 id : SV_DispatchThreadID)
         float4 last = float4(Last[j], Last[n + j], Last[2 * n + j], Last[3 * n + j]);
         float4 now = float4(Now[j], Now[n + j], Now[2 * n + j], Now[3 * n + j]);
         air += solid ? 0 : w * (last + Tau0 * (now - last));
-        wall += solid ? w * float3(me.Wx, me.Wy, me.Wz) : 0;
         open += solid ? 0 : w;
-        shut += solid ? w : 0;
+        if (!solid || w == 0) continue;
+        float4 b = Beyond(a, o);
+        if (b.w > 0)
+        {
+            beyond += w * b.xyz;
+            continue;
+        }
+
+        wall += w * float3(me.Wx, me.Wy, me.Wz);
+        shut += w;
     }
 
     if (open < 1e-6) air = float4(1, 0, 0, 0);
     else
     {
-        air /= open;
-        if (shut > 0) air.yzw = (open - shut) * air.yzw + 2 * wall;
+        air /= float4(open, 1, 1, 1);
+        air.yzw = (open - shut) / open * air.yzw + 2 * wall + beyond;
     }
 
     Air[k] = air;

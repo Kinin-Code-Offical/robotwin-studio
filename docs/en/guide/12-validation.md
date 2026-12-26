@@ -485,11 +485,11 @@ The flow solver runs at the real Reynolds number with a regularized collision an
 | <!--v:cfd.st2-cl-->Same, peak Cl | 1.00 | 0.972 | −0.028 | −2.8 % | 0.8–1.1 |
 | <!--v:cfd.fsi1-tip-->A flexible bar behind a cylinder, Turek–Hron FSI1 (the cylinder 20 cells): how far its tip lifts (0.817 mm on a grid twice as fine) | 0.821 mm | 0.708 mm | −0.113 mm | −13.80 % | −20 / +10 % |
 | <!--v:cfd.fsi1-lift-->The same, the lift of the cylinder and the bar | 0.764 N/m | 0.790 N/m | +0.027 N/m | +3.49 % | ±5 % |
-| <!--v:cfd.sphere100-->Sphere Re 100, Cd (Schiller–Naumann) | 1.092 | 1.176 | +0.084 | +7.7 % | −8 / +10 % |
-| <!--v:cfd.sphere20-->Sphere Re 20, Cd (Schiller–Naumann) | 2.610 | 2.900 | +0.290 | +11.1 % | −8 / +15 % |
-| <!--v:cfd.cube-->Cube face-on, Re 10⁵ (real Re, LES), Cd | ≈1.05 (Hoerner) | 0.883 | — | −15.9 % | −22 / +15 % |
+| <!--v:cfd.sphere100-->Sphere Re 100, Cd (Schiller–Naumann) | 1.092 | 1.182 | +0.091 | +8.3 % | −8 / +10 % |
+| <!--v:cfd.sphere20-->Sphere Re 20, Cd (Schiller–Naumann) | 2.610 | 2.906 | +0.296 | +11.3 % | −8 / +15 % |
+| <!--v:cfd.cube-->Cube face-on, Re 10⁵ (real Re, LES), Cd | ≈1.05 (Hoerner) | 1.053 | — | +0.3 % | ±15 % |
 
-Most of the sphere's remaining deviation comes from the finite domain: at low Re a sphere disturbs the flow far out. Widening the domain from 4 to 6 diameters brings it from 11.1 % to 7.8 % at Re 20 and from 11.1 % to 7.7 % at Re 100. The standard drag curve (Schiller–Naumann) itself is within ±5 % of measurements.
+Most of the sphere's remaining deviation comes from the finite domain: at low Re a sphere disturbs the flow far out. At Re 20 widening the domain from 4 to 8 and 18 diameters brings it from +11.5 % to +6.6 % and +5.1 %, and finer cells change nothing (2.775 on 10 cells a diameter, 2.774 on 20). At Re 100 the cells count too: in a domain of 8 diameters +8.8 % on 10 cells a diameter, +4.3 % on 16, +2.6 % on 24. The standard drag curve (Schiller–Naumann) itself is within ±5 % of measurements.
 
 **As the grid gets finer:** the solver converges at second order; halving the cell size cuts the deviation to about a quarter. Measurements on finer grids than the tests use:
 
@@ -497,7 +497,7 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | --- | --- | --- |
 | DFG 2D-1 Cd (20 → 40 cells per diameter) | +0.80 % | +0.20 % |
 | DFG 2D-2 Strouhal / peak Cd / peak Cl (20 → 40) | −0.03 % / +3.3 % / −3.4 % | +0.27 % / +1.8 % / −1.6 % |
-| Cube Re 10⁵ Cd (12 → 16 → 20 cells per side) | −15.9 % / −12.7 % | −3.9 % |
+| Cube Re 10⁵ Cd (12 → 16 → 20 cells per side) | +0.3 % / −2.7 % | −1.7 % |
 
 **Before and after** (this release's flow improvements):
 
@@ -515,13 +515,13 @@ Most of the sphere's remaining deviation comes from the finite domain: at low Re
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
 | <!--v:cfd.block-fall-->40 × 30 × 20 mm block falling for 0.2 s, force of the air on it (½ρv²·Cd·A, Cd 1.05) | 2.91 mN | 2.67 mN | −0.24 mN | −8 % | ±40 % |
-| <!--v:cfd.floor-->A floor's drag on the air over it, Re_x = 26,400: a long flat plate's coefficient (0.0592·Re_x^(−1/5)) | 0.0077 | 0.0089 | +0.0012 | +16 % | −30 / +40 % |
-| <!--v:cfd.in-cells-->A cube in the wind (8 cells a side, Re 100) with its faces right through the cells' middles: its C_d with them between the cells | 1.49 | 1.54 | +0.05 | +4 % | ±5 % |
-| <!--v:cfd.crossing-->A cube crossing the cells of still air (16 cells a side, Re 10,000): its C_d standing in the same wind | 1.14 | 1.03 | −0.12 | −10 % | ±12 % |
-| <!--v:cfd.render-moving-->A 60 mm cube going through still air at 2.65 m/s, in a render: the force on it standing in a 2.65 m/s wind | 14.99 mN | 14.73 mN | −0.26 mN | −2 % | ±8 % |
-| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 37.1 mN | −2.3 mN | −6 % | −15 / +25 % |
+| <!--v:cfd.floor-->A floor's drag on the air over it, Re_x = 26,400: a long flat plate's coefficient (0.0592·Re_x^(−1/5)) | 0.0077 | 0.0080 | +0.0003 | +4 % | −30 / +40 % |
+| <!--v:cfd.in-cells-->A cube in the wind (8 cells a side, Re 100) with its faces right through the cells' middles: its C_d with them between the cells | 1.50 | 1.56 | +0.06 | +4 % | ±5 % |
+| <!--v:cfd.crossing-->A cube crossing the cells of still air (16 cells a side, Re 10,000): its C_d standing in the same wind | 1.03 | 1.06 | +0.03 | +3 % | ±8 % |
+| <!--v:cfd.render-moving-->A 60 mm cube going through still air at 2.65 m/s, in a render: the force on it standing in a 2.65 m/s wind | 15.18 mN | 14.30 mN | −0.88 mN | −6 % | ±8 % |
+| <!--v:cfd.render-cube-->A 50 mm cube fixed in a 5 m/s wind, in a render: ½ρv²·Cd·A, Cd 1.05 (Hoerner) | 39.4 mN | 40.6 mN | +1.2 mN | +3 % | −15 / +25 % |
 | <!--v:cfd.still-->Part resting on the floor in a world without wind: air flow | none | none | — | — | no flow frame at all |
-| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.20 m/s | 6.89 m/s | +0.69 m/s | +11 % | −50 / +60 %, stable |
+| <!--v:cfd.prop-ground-->55 mm propeller, its disc 61 mm (≈1.1 diameters) over the floor: the speed through the disc, actuator-disc theory's v_i (its slipstream strikes the floor and is drawn back toward the disc) | 6.20 m/s | 6.95 m/s | +0.75 m/s | +12 % | −50 / +60 %, stable |
 
 While the block falls, the cell is 3.3 mm and the flow is still developing (the body accelerates). The previous release blew a 2 m/s "test speed" at an assembly standing still; now the air comes only from the wind and from the parts' own motion.
 
@@ -529,30 +529,30 @@ While the block falls, the cell is 3.3 mm and the flow is still developing (the 
 
 | Measurement | Reference (wind tunnel / solution) | Simulation | Relative error | Acceptance |
 | --- | --- | --- | --- | --- |
-| <!--v:cfd.sphere1e5-->Sphere Re 10⁵, Cd, 20 cells across (+41 % on 14) | 0.47 (Achenbach 1972) | 0.553 | +17.6 % | −5 / +25 % |
-| <!--v:cfd.cylinder1e4-->Long cylinder Re 10⁴, Cd, 14 cells across, periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 0.939 | −18.3 % | −22 / +15 % |
-| <!--v:cfd.plate-->Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 0.940 | −19.7 % | −22 / +15 % |
-| <!--v:cfd.magnus-->Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.485 / 1.077 | −0.1 / −2.8 % | ±10 / ±12 % |
-| <!--v:cfd.nest-->Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.429 / 1.112 | +30.9 / +1.8 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
+| <!--v:cfd.sphere1e5-->Sphere Re 10⁵, Cd, 20 cells across (+33 % on 14, +3 % on 40) | 0.47 (Achenbach 1972) | 0.520 | +10.6 % | −5 / +25 % |
+| <!--v:cfd.cylinder1e4-->Long cylinder Re 10⁴, Cd, 14 cells across (+7 % on 28), periodic in z | 1.15 (Roshko 1961, Norberg 2003) | 1.312 | +14.1 % | −15 / +25 % |
+| <!--v:cfd.plate-->Square flat plate face-on, Re 10⁵, Cd, 14 cells along its side | 1.17 (Hoerner) | 1.102 | −5.8 % | ±15 % |
+| <!--v:cfd.magnus-->Spinning cylinder (Magnus), Re 100, spin ratio ωR/U = 1: C_L / C_D | 2.488 / 1.108 (Kang, Choi and Lee 1999) | 2.647 / 1.169 | +6.4 / +5.5 % | ±10 / ±12 % |
+| <!--v:cfd.nest-->Local refinement: sphere Re 100 on a coarse grid (6 cells across) alone / with a fine box nested around it (12 across) | 1.092 (Schiller–Naumann) | 1.419 / 1.165 | +29.9 / +6.7 % | nested ±8 %; 22 % of a uniformly fine grid's cells |
 
-A body that separates at sharp edges (the plate, the cube) is right within a fifth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +41 % on 14 cells, +18 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
+A body that separates at sharp edges (the plate, the cube) is right within a tenth on 14 cells; a smooth one (the sphere) separates too early on a coarse grid and drags too much: +33 % on 14 cells, +12 % on 20. Local refinement gives it those cells only around the body. The cylinder's shedding frequency (Strouhal 0.20) is not resolved on 14 cells: the lift's spectrum peaks anywhere from 0.10 to 0.29; the test holds only the drag. In the Magnus run the absorbing layer at the sides takes up the circulation's sideways flow (without it the run blew up after 3600 steps).
 
 **A car-like body, a measured limit** (`AhmedBodyTests`): the Ahmed body (1044 × 389 × 288 mm, front edges rounded at 100 mm, square back, 50 mm over the ground) at the tunnel's Re 4.3·10⁶, 10 cells high over a free-slip ground. The solver stays stable at that Reynolds number, but its rounded nose is a few cells across and, with no wall model, its boundary layer is not resolved: it drags about three times the tunnel's (0.97 on 16 cells). A resting no-slip floor or an open bottom ran away at this Reynolds number.
 
 | Measurement | Theory / reference | Simulation | Absolute error | Relative error | Tolerance |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:cfd.ahmed-->Ahmed body, square back, Cd (Ahmed, Ramm and Faltin 1984) | 0.25 | 0.76 | +0.51 | +206 % | measured limit: ×1 … ×4, stable |
+| <!--v:cfd.ahmed-->Ahmed body, square back, Cd (Ahmed, Ramm and Faltin 1984) | 0.25 | 0.70 | +0.45 | +181 % | measured limit: ×1 … ×4, stable |
 
 **3D air, both ways** (`WorldAir3DTests`): a part with the "air3d" component flies in the world in its own flow box; the air's force and moment on each of its pieces are given back to it, to each piece of a flexible part on its own.
 
 | Measurement | Reference | Simulation | Relative error | Acceptance |
 | --- | --- | --- | --- | --- |
-| <!--v:air3d.moving-->A 60 mm cube going through still air at 3 m/s (160 cells): the force on it standing in a 3 m/s wind | 16.1 mN | 15.9 mN | −1 % | ±6 % |
-| <!--v:air3d.ball-->100 mm ball in a 5 m/s wind, in the box as it comes (Cd 0.47) | 54.6 mN | 63.5 mN | +16 % | −15 / +40 % |
-| <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0150 N | −25.5 % | ±30 % |
-| <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 3.138 m/s | +6.0 % | −10 / +20 % |
-| <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0205 N | +5 % | ±20 % |
-| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 20.70 mm | 20.87 mm | +0.8 % | ±40 % |
+| <!--v:air3d.moving-->A 60 mm cube going through still air at 3 m/s (160 cells): the force on it standing in a 3 m/s wind | 17.9 mN | 17.6 mN | −1 % | ±6 % |
+| <!--v:air3d.ball-->100 mm ball in a 5 m/s wind, in the box as it comes (Cd 0.47) | 54.6 mN | 71.7 mN | +31 % | −15 / +40 % |
+| <!--v:air3d.wind-->60 mm cube in a 3 m/s wind, the air's push (½ρv²·Cd·A, Cd 1.05) | 0.0201 N | 0.0181 N | −9.9 % | ±30 % |
+| <!--v:air3d.fall-->A 2 g 60 mm cube falling face-down in still air: its speed at 1.2 s (the terminal speed for Cd 1.05) | 2.961 m/s | 2.941 m/s | −0.7 % | −10 / +20 % |
+| <!--v:air3d.fall-force-->The same, the air's force at terminal speed / its weight | 0.0196 N | 0.0204 N | +4 % | ±20 % |
+| <!--v:air3d.strip-->A clamped rubber strip (200 × 40 × 12 mm) in a 10 m/s updraft: its tip's rise / a uniformly loaded cantilever under the measured air force | 20.70 mm | 20.33 mm | −1.8 % | ±40 % |
 
 
 **Test, source, conditions and validity:** `CfdValidationTests`, `CfdHighReynoldsTests`, `WorldAir3DTests`. References: Poiseuille flow, the DFG benchmark of Schäfer and Turek (2D-1, 2D-2), the Schiller–Naumann drag curve, Hoerner's cube data. Conditions: the Reynolds number in the rows, 20 cells across the cylinder (40 in the grid table), an inlet speed that gives the exact flow rate. Validity: low Mach number (incompressible flow); in thin boundary layers the skin friction is under-resolved (the y+ note).
