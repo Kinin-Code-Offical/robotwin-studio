@@ -95,6 +95,109 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(heat / had, 0.99, 1.01);
         }
 
+        /// <summary>
+        /// [adim-enerji] A held rotor swings near 170 Hz, and circuit and bodies speak to each other once in a millisecond. The heat of its
+        /// bearings in a second is what steps of 63 µs give (0.076 J at 200 steps a second; a rotor carried on at its last speed
+        /// between two words gave 0.032), the windings give what the shaft takes, and no step is lost.
+        /// </summary>
+        [Theory]
+        [InlineData(200, false, 0.076)]
+        [InlineData(200, true, 0.076)]
+        [InlineData(500, false, 0.084)]
+        [InlineData(500, true, 0.084)]
+        [InlineData(800, false, 0.138)]
+        [InlineData(800, true, 0.138)]
+        public void AShaftIsGivenWhatItsWindingsGive(double rate, bool beside, double heat)
+        {
+            using var r = new WorldRunner(WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, rate), new RunnerOptions { Firmware = false, SideBySide = beside });
+            var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
+            var shaft = r.Physics!.Shafts().Single(x => x.Device == st).Shaft;
+            for (int i = 0; i < 5; i++) r.Step(0.01);
+            r.RestartEnergy();
+            double from = shaft.Angle, warm = shaft.FrictionHeat, open = Open();
+            for (int i = 0; i < 100; i++) r.Step(0.01);
+            double Open() => r.Physics.EnergyBalance().Single(x => x.Account == EnergyAccount.Electrical).Unaccounted;
+            double turned = (shaft.Angle - from) / (Math.PI / 100), rubbed = shaft.FrictionHeat - warm, left = Open() - open;
+            _out.WriteLine($"{rate} steps/s {(beside ? "beside" : "in a row")}: {turned:F1} steps, {rubbed:F4} J in the bearings, {left:F4} J not accounted for");
+            Assert.InRange(turned, rate - 1, rate + 1);
+            Assert.InRange(rubbed, 0.85 * heat, 1.1 * heat);
+            Assert.InRange(left, -0.03, 0.03);
+        }
+
+        /// <summary>[adim-enerji] Started at 1500 full steps a second a motor of this size falls out of step at once; 800 it follows from the first.</summary>
+        [Fact]
+        public void AMotorStartedTooFastStalls()
+        {
+            foreach (var (rate, least, most) in new[] { (800.0, 0.98, 1.02), (1500.0, -0.5, 0.5) })
+            {
+                using var r = new WorldRunner(WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, rate), new RunnerOptions { Firmware = false, SideBySide = false });
+                var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
+                for (int i = 0; i < 30; i++) r.Step(0.01);
+                double follows = r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100) / (rate * r.Time);
+                _out.WriteLine($"{rate} steps/s: {follows:P0} of them");
+                Assert.InRange(follows, least, most);
+            }
+        }
+
+        /// <summary>
+        /// [adim-enerji] Full steps in time with the rotor's own swing build it up until it falls out of step; half steps, half as long and
+        /// twice as often, carry the same shaft through the same speed.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FullStepsInTimeWithTheRotorsSwingThrowItOffHalfStepsDoNot(bool beside)
+        {
+            foreach (int parts in new[] { 1, 2 })
+            {
+                var w = WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, 150 * parts);
+                if (parts == 2)
+                    w.Connect(new CableEnd { ObjectId = w.Objects.Single(o => o.Name == "5 V").Id, Pin = "+" }, new CableEnd { ObjectId = w.Objects.Single(o => o.PresetId == "a4988").Id, Pin = "MS1" }, 22, "#E5484D");
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = beside });
+                var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
+                for (int i = 0; i < 100; i++) r.Step(0.01);
+                double lost = 150 - r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100);
+                _out.WriteLine($"1/{parts} steps, 150 full steps/s: {lost:F1} of 150 lost");
+                if (parts == 1) Assert.True(Math.Abs(lost) > 3);   // (four full steps at a time: how often is chance)
+                else Assert.InRange(lost, -2, 2);
+            }
+        }
+
+        /// <summary>
+        /// [adim-enerji] How hard the running axis can be pushed against before its motor lets go: the same whether the bodies step 1 ms at a
+        /// time or a sixteenth of it (a pull a millisecond late let go at 48 N in place of 78 at 400 steps a second).
+        /// </summary>
+        [Theory]
+        [InlineData(250)]
+        [InlineData(400)]
+        [InlineData(800)]
+        public void ARunningAxisLetsGoAtTheSamePushAtEveryStep(double rate)
+        {
+            double Push(double step)
+            {
+                var w = WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, rate);
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, SideBySide = false, MaxStep = Math.Min(step, 2e-4) });
+                r.Physics!.Step = step;
+                var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
+                var shaft = r.Physics.Shafts().Single(x => x.Device == st).Shaft;
+                string id = w.Objects.Single(o => o.Name == "Taşıyıcı").Id;
+                var plate = r.Physics.Scene.Bodies.Single(b => b.Id == id);
+                while (r.Time < 1.4)
+                {
+                    double up = Math.Max(0, r.Time - 0.2) * 100;
+                    plate.AddForce(new RobotTwin.CoreSim.Mechanics.Vec3(0, 0, up));
+                    r.Step(step);
+                    if (Math.Abs(shaft.Angle / (Math.PI / 100) - rate * r.Time) > 6) return up;
+                }
+
+                return double.PositiveInfinity;
+            }
+
+            double fine = Push(6.25e-5), usual = Push(1e-3);
+            _out.WriteLine($"{rate} steps/s: lets go at {usual:F0} N, in steps of 63 µs at {fine:F0} N");
+            Assert.InRange(usual, 0.93 * fine, 1.07 * fine);
+        }
+
         [Fact]
         public void AnArduinoSketchRampsTheAxisUpFortyMillimetres()
         {

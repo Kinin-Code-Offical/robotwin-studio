@@ -821,7 +821,7 @@ A coupler, gear or pulley that goes on the motor's Ø5 D-cut shaft is fixed to i
 - back-EMF and torque that follow the rotor's angle (1.8° a step);
 - the magnets' detent torque.
 
-The driver counts STEP edges, microsteps down to 1/16 with MS1–MS3, and drives the phase currents to the current limit as far as VMOT allows, so the torque falls as the speed rises. The motor's torque turns the rotor in the physics. The shaft's inertia and the screw's load and friction reach the motor itself: overloaded, or started too fast without a ramp, it loses steps as a real one does.
+The driver counts STEP edges, microsteps down to 1/16 with MS1–MS3, and drives the phase currents to the current limit as far as VMOT allows, so the torque falls as the speed rises. The motor's torque turns the rotor in the physics. The shaft's inertia and the screw's load and friction reach the motor itself: overloaded, or started too fast without a ramp, it loses steps as a real one does. So does a lightly loaded motor in full steps near its rotor's own swing (100 to 200 full steps a second for a NEMA 17): start above it, or wire MS1 for half steps.
 
 Two more drivers sit beside the A4988, with the same pinout:
 - **DRV8825:** 1/32 microstepping with M0–M2. It makes its own 3.3 V logic and has no VDD pin (that pin is FAULT). VMOT 8.2–45 V.

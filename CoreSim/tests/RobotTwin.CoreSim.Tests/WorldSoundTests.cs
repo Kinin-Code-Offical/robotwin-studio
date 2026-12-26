@@ -77,7 +77,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             // the z-axis template's NEMA 17 on its A4988, stepped by its square wave; a microphone module 6 cm from the motor
             var peaks = new List<double>();
-            foreach (double rate in new[] { 150.0, 300.0 })
+            foreach (double rate in new[] { 200.0, 400.0 })   // (150 is the rotor's own swing: full steps throw it off)
             {
                 var w = StepperWorldTests.ZAxis(rate);
                 DriveAssembly.Assemble(w);

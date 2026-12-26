@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// as e·i comes out as T·ω. The magnets' detent torque pulls it to the nearest of 4N positions with no current. It loses
     /// steps when its load or the step rate asks more than the current can give, as a real one does.
     /// </summary>
-    public sealed class StepperMotor : AnalogDevice
+    public sealed partial class StepperMotor : AnalogDevice
     {
         private double _ia, _ib, _w, _wDot, _va, _vb;
         private double _reqA, _veqA, _reqB, _veqB, _alpha, _wHist, _sin, _cos;
@@ -95,8 +95,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double FullSteps => Angle * 2 * RotorTeeth / Math.PI;
 
         /// <summary>
-        /// [stepper] In a world the rotor is a physics body: its angle and speed come from there (<see cref="Drive"/>), the
-        /// torque this model computes goes to it, and the shaft's inertia, friction and load are the physics' own.
+        /// [stepper] In a world the rotor is a physics body: its angle and speed come from there (<see cref="Drive"/>, or
+        /// <see cref="Follow"/> where it <see cref="Swings"/>), the torque this model computes goes to it, and the shaft's inertia,
+        /// friction and load are the physics' own.
         /// </summary>
         public bool MechanicallyDriven
         {
@@ -124,8 +125,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private bool _unplugged;
 
-        /// <summary>The physics rotor's angle (rad) and speed (rad/s) for the next stretch of circuit time.</summary>
+        /// <summary>The physics rotor's angle (rad) and speed (rad/s): it turns on at that speed until it is told another.</summary>
         public void Drive(double angle, double speed)
+        {
+            Swings = false;
+            To(angle, speed);
+        }
+
+        private void To(double angle, double speed)
         {
             double s = Math.Sin(RotorTeeth * angle), c = Math.Cos(RotorTeeth * angle);
             // [verilen-hiz] the windings' own voltages where the back-EMF is another from here on (the driver's stands): the trapezoidal rule
@@ -141,17 +148,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _wDot = 0;
         }
 
-        /// <summary>
-        /// [uc-serit] The same from a rotor that stood there <paramref name="ahead"/> seconds before the circuit's present (it was stepped
-        /// beside the circuit): it is taken on at its speed, and the torque is the one its windings make there. Given as it was,
-        /// the magnets' spring (near 300 Hz) answered a step late, which pumps it: a lead screw's motor lost its steps.
-        /// </summary>
-        public void Drive(double angle, double speed, double ahead)
-        {
-            Drive(angle + speed * ahead, speed);
-            Torque = TorqueConstant * (-_ia * _sin + _ib * _cos);
-        }
-
         /// <summary>The magnets' pull at an angle with no current (N·m): toward the nearest of 4N rest positions.</summary>
         public double DetentAt(double angle) => -DetentTorque * Math.Sin(4 * RotorTeeth * angle);
 
@@ -159,12 +155,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override bool IntegratesInBranches => true;   // [durum-hata] its windings' currents and its rotor's speed
         public override bool Integrates(int branch) => branch < 2 || !MechanicallyDriven;   // [verilen-hiz] a speed given every half millisecond had thousands of steps a second taken again
 
+        /// <summary>Its speed is given for the whole of a step.</summary>
+        private bool Given => MechanicallyDriven && !Swings;
+
         private double TotalInertia => Inertia + LoadInertia;
 
         public override void Reset()
         {
             _ia = _ib = _w = _wDot = _va = _vb = 0;
             _unplugged = false;
+            ForgetShaft();
             Angle = 0;
             Torque = 0;
             FrictionLoss = 0;
@@ -220,8 +220,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             int ka = BranchBase, kb = BranchBase + 1, kw = BranchBase + 2;
             double k = TorqueConstant, r = HotResistance, n = RotorTeeth;
             // The Newton iterate: the angle, speed and currents the step is being solved at.
-            double ws = MechanicallyDriven ? (ctx.IsDc ? 0.0 : _w) : ctx.IsDc ? 0.0 : ctx.Unknown(kw);
-            double e = n * EndAngle(ws), de = n * (MechanicallyDriven ? 0 : _beta);
+            double ws = Given ? (ctx.IsDc ? 0.0 : _w) : ctx.IsDc ? 0.0 : ctx.Unknown(kw);
+            double e = n * EndAngle(ws), de = n * (Given ? 0 : _beta);
             double s = Math.Sin(e), c = Math.Cos(e);
             ctx.AddBranchCurrent(A1, A2, ka);
             ctx.AddBranchCurrent(B1, B2, kb);
@@ -236,19 +236,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double ga = k * s * ws, dga = k * s + k * c * de * ws;
                 ctx.AddRowNode(ka, A1, 1.0);
                 ctx.AddRowNode(ka, A2, -1.0);
-                ctx.AddMatrix(ka, ka, -(r + _reqA));
+                ctx.AddMatrix(ka, ka, -(r + _settles + _reqA));
                 ctx.AddMatrix(ka, kw, dga);
                 ctx.AddRhs(ka, _veqA - ga + dga * ws);
                 // e_B = K·cos(Nθ)·ω: the row carries −K·cos(Nθ(ω))·ω
                 double gb = -k * c * ws, dgb = -k * c + k * s * de * ws;
                 ctx.AddRowNode(kb, B1, 1.0);
                 ctx.AddRowNode(kb, B2, -1.0);
-                ctx.AddMatrix(kb, kb, -(r + _reqB));
+                ctx.AddMatrix(kb, kb, -(r + _settles + _reqB));
                 ctx.AddMatrix(kb, kw, dgb);
                 ctx.AddRhs(kb, _veqB - gb + dgb * ws);
             }
 
-            if (MechanicallyDriven)
+            if (Given)
             {
                 // The physics turns the shaft: ω is what it says.
                 ctx.AddMatrix(kw, kw, 1.0);
@@ -266,8 +266,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double ias = ctx.Unknown(ka), ibs = ctx.Unknown(kb);   // (not looked at where the bodies turn the shaft: one solve is exact there)
             // f = (J·α + b)·ω − K·(−sin·i_A + cos·i_B) + T_d·sin(4Nθ) = J·history − load − friction, each term at the step's
             // end angle and speed, linearised about the iterate
-            double f = (TotalInertia * _alpha + ViscousFriction) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e);
-            double dfw = TotalInertia * _alpha + ViscousFriction - k * (-ias * c - ibs * s) * de + 4 * DetentTorque * Math.Cos(4 * e) * de;
+            double f = (TotalInertia * _alpha + Drags) * ws - k * (-ias * s + ibs * c) + DetentTorque * Math.Sin(4 * e);
+            double dfw = TotalInertia * _alpha + Drags - k * (-ias * c - ibs * s) * de + 4 * DetentTorque * Math.Cos(4 * e) * de;
             // [adim-durma] Dry friction is whatever leaves the rotor standing at the step's end, up to T_c; past that it slides
             // against all of it. As a curve through zero (T_c·tanh(ω/0.05)) it held nothing: a motor without current crept under
             // a load its magnets and its bearings hold, over the magnets' top, and ran away.
@@ -293,13 +293,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double k = TorqueConstant, r = HotResistance;
             if (ctx.IsDc) w = 0;
             // the end angle as the step solved it (a shaft the physics turns: its mean speed over the step)
-            Angle = ctx.IsDc ? Angle : MechanicallyDriven ? Angle + 0.5 * (w + _w) * ctx.Dt : EndAngle(w);
+            double was = _w, pulled = Torque;
+            Angle = ctx.IsDc ? Angle : Given ? Angle + 0.5 * (w + _w) * ctx.Dt : EndAngle(w);
             double e = RotorTeeth * Angle;
             _sin = Math.Sin(e);
             _cos = Math.Cos(e);
             double torque = k * (-ia * _sin + ib * _cos);
             // the friction the step was solved with (all of it while it slides, what it took to stand at rest)
-            double rubs = ctx.IsDc || MechanicallyDriven ? 0 : _wHist - LoadTorque - (TotalInertia * _alpha + ViscousFriction) * w + torque - DetentTorque * Math.Sin(4 * e);
+            double rubs = ctx.IsDc || Given ? 0 : _wHist - LoadTorque - (TotalInertia * _alpha + Drags) * w + torque - DetentTorque * Math.Sin(4 * e);
             rubs = Math.Max(-CoulombFriction, Math.Min(CoulombFriction, rubs));
             FrictionLoss = ctx.IsDc || MechanicallyDriven ? 0 : Math.Abs(rubs * 0.5 * (w + _w)) + ViscousFriction * w * w;
             if (ctx.IsDc)
@@ -310,18 +311,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
             else
             {
                 // (at rest the stop's own deceleration is over)
-                _wDot = MechanicallyDriven || w == 0 || !(TotalInertia > 0) ? 0 : (torque - ViscousFriction * w - rubs - LoadTorque - DetentTorque * Math.Sin(4 * e)) / TotalInertia;
+                _wDot = Given || w == 0 || !(TotalInertia > 0) ? 0 : (torque - Drags * w - rubs - LoadTorque - DetentTorque * Math.Sin(4 * e)) / TotalInertia;
                 // The inductances' voltages, for the trapezoidal history.
-                _va = ctx.V(A1, A2) - r * ia + k * _sin * w;
-                _vb = ctx.V(B1, B2) - r * ib - k * _cos * w;
+                _va = ctx.V(A1, A2) - (r + _settles) * ia + k * _sin * w;
+                _vb = ctx.V(B1, B2) - (r + _settles) * ib - k * _cos * w;
             }
 
             _taken = ctx.V(A1, A2) * ia + ctx.V(B1, B2) * ib;
+            double wasA = _ia, wasB = _ib;
             _ia = ia;
             _ib = ib;
             _w = w;
             Torque = torque;
             if (ctx.IsDc) return;
+            if (Swings) Swung(wasA, wasB, was, pulled, ctx.Dt);
             Thermal.Advance((ia * ia + ib * ib) * r + FrictionLoss, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
                 Fail(FailureMode.Open, EventCodes.StepperWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)",

@@ -1259,9 +1259,16 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
-                if (j.MotorTorque == 0) continue;
+                if (j.Magnets != null)   // [adim-enerji] at the angle it is at
+                {
+                    if (JointAsleep(j)) continue;
+                    TakeAngle(j);
+                    j.MotorNow = j.Magnets.At(j.Angle, Time - _stepFrom, h);
+                }
+                else if ((j.MotorNow = j.MotorTorque) == 0) continue;
+
                 ApplyJointMotor(j, h);
-                j.StepMotorImpulse += j.WorldAxis * (j.MotorTorque * h);
+                j.StepMotorImpulse += j.WorldAxis * (j.MotorNow * h);
             }
 
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
@@ -1582,7 +1589,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool child = !j.ChildBody.IsStatic, parent = j.ParentBody is { IsStatic: false };   // [darbe-defteri] one side on what cannot move: the ground gives it
             if (j.Kind == JointKind.Slider)
             {
-                var f = axis * j.MotorTorque;
+                var f = axis * j.MotorNow;
                 var at = j.WorldAnchor;
                 if (!j.ChildBody.IsStatic) j.ChildBody.AddForceAtPoint(f, at);
                 if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddForceAtPoint(-f, j.ParentBody.ToWorld(j.AnchorP));
@@ -1590,9 +1597,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             else if (j.Kind == JointKind.Hinge)
             {
-                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.MotorTorque);
-                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.MotorTorque);
-                if (child != parent) Impulse(MomentumSource.Ground, Vec3.Zero, Vec3.Zero, axis * (j.MotorTorque * (child ? h : -h)));
+                if (!j.ChildBody.IsStatic) j.ChildBody.AddTorque(axis * j.MotorNow);
+                if (j.ParentBody != null && !j.ParentBody.IsStatic) j.ParentBody.AddTorque(axis * -j.MotorNow);
+                if (child != parent) Impulse(MomentumSource.Ground, Vec3.Zero, Vec3.Zero, axis * (j.MotorNow * (child ? h : -h)));
             }
         }
 

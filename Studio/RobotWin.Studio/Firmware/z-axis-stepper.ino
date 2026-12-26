@@ -29,7 +29,8 @@ void moveSteps(long steps, float vmax, float accel) {
   digitalWrite(DIR_PIN, steps > 0 ? LOW : HIGH);
   delayMicroseconds(5);
   long n = steps > 0 ? steps : -steps;
-  const float vmin = 100.0;
+  const float vmin = 300.0;   // above the rotor's own swing: held by its magnets it rings at 100 to 200 full steps a second,
+                              // and a start in there can throw it off its step
   float v = vmin;
   for (long i = 0; i < n; i++) {
     long left = n - i;

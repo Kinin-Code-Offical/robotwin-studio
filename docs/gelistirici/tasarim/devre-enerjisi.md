@@ -27,7 +27,8 @@ Oysa her parçanın verdiği ve yitirdiği, çözücünün her adımında sayıl
 - LED'in ışığı ısı satırındadır.
 - Kendi beslemesi olmayan ideal kaynaklar (SPICE'ın denetimli kaynakları, SDK algılayıcısının çıkışı) açık kalana girer.
 - Dünyada kayıpların ısısı 50 ms'de bir yazılır; iki yazım arasında `energy.balance` elektrik hesabını o kadar açık gösterir.
-- Adım motorunun devresi milin hızını bir gövde adımı geriden bilir: salınan rotorda satırdaki iş, milin aldığından küçük çıkar.
+- Adım motorunun mıknatısları mili gövdelerin her alt adımında, milin o anki açısında çeker (`ShaftMagnets`); devre mili bir gövde adımında bir öğrenir, arada rotoru kendisi salındırır ve sargıların verdiği farkı izleyen adımlarda kapatır. Geriye verilen işin yüzde biri kadar bir açık kalır. Eşzamandan çıkıp hızla dönen bir motorda (saniyede 2000 adım) açık büyür.
+- Kalkış sınırının üstündeki hızlarda (saniyede 1200 adımın üstü) motorun kalkıp kalkmaması başlangıçtaki en küçük farka bağlıdır: yan yana ve sırayla koşan iki dünya ayrı sonuç verebilir.
 - Kalan süre, pilin gerilim eğrisi altındaki enerjisidir; koruma devresinin erken kesmesi hesapta yoktur.
 
 ## Doğrulama

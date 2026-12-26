@@ -128,7 +128,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 if (j.SpinPush != 0 && j.ParentBody?.Slot is int s && s >= 0 && s < count && _metered[s]) j.WorkSince += j.SpinPush * _mTurn[s].Dot(j.WorldAxis);   // [rotor-tepki]
-                if (!j.Enabled || j.Broken || j.MotorTorque == 0) continue;
+                if (!j.Enabled || j.Broken || j.MotorNow == 0) continue;
                 // the motor's torque (a slider's force) on the child and its reaction on the parent, over their mean motion
                 int c = j.ChildBody.Slot, p = j.ParentBody?.Slot ?? -1;
                 bool cm = c >= 0 && c < count && _metered[c], pm = p >= 0 && p < count && _metered[p];
@@ -143,7 +143,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     rel = (cm ? _mTurn[c] : Vec3.Zero).Dot(axis) - (pm ? _mTurn[p] : Vec3.Zero).Dot(axis);
                 else continue;
 
-                j.WorkSince += j.MotorTorque * rel;
+                j.WorkSince += j.MotorNow * rel;
             }
         }
 

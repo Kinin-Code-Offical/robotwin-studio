@@ -505,7 +505,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         // [stepper] The rotor is this body: the motor's torque turns it, its angle and speed go back to the
                         // circuit, and it has the rotor's own inertia (54 g·cm² for a 17HS4401).
                         it.Stepper = st;
-                        st.MechanicallyDriven = true;
+                        st.MechanicallyDriven = st.Swings = true;
                         it.RotorJoint.SpringDamping = st.ViscousFriction;   // [adim-durma] its bearings' drag, growing with speed: it was left out, and a rotor let go ran a third longer
                         if (it.Rotor != null) it.Rotor.Inertia = new Vec3(Math.Max(it.Rotor.Inertia.X, st.Inertia / 2), Math.Max(it.Rotor.Inertia.Y, st.Inertia / 2), st.Inertia);
                     }
@@ -920,7 +920,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     bool rotor = it.RotorJoint.DriveInertia > 0;   // the motor's own, on a supply of its own
                     if (!rotor) it.RotorJoint.DriveRun = it.RotorJoint.SpinGiven = it.RotorJoint.Speed;   // where the rotor is when it is let go
                     it.RotorJoint.DrivenOutside = !rotor;
-                    if (it.Stepper != null) it.Stepper.Unplugged = true;   // [surulen-motor]
+                    if (it.Stepper != null)
+                    {
+                        it.Stepper.Unplugged = true;   // [surulen-motor]
+                        it.Stepper.Hand();
+                        it.RotorJoint.Magnets = null;
+                    }
+
                     if (it.Motor == null) continue;
                     it.Motor.GearsInShaft = it.RotorJoint.FrictionInParent = rotor;
                     if (!rotor) it.Motor.Bench = double.NaN;   // [surulen-motor] (with its rotor in the shaft, its supply is the command's)
@@ -977,11 +983,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (it.Stepper != null)
                 {
-                    // [stepper] The electromagnetic torque the windings' currents make at this angle, and the magnets' detent,
-                    // on the rotor body; the mechanism's inertia, friction and load act on it in the solver.
+                    // [stepper] The currents the circuit has run in the windings, on the rotor body: it takes their pull and the magnets'
+                    // detent at the angle it is at, and the mechanism's inertia, friction and load act on it in the solver.
                     var st = it.Stepper;
                     it.RotorJoint.Drive = JointDrive.None;
-                    it.RotorJoint.MotorTorque = st.Torque + st.DetentAt(it.RotorJoint.Angle);
+                    it.RotorJoint.Magnets = st.Hand();
+                    it.RotorJoint.MotorTorque = it.RotorJoint.Magnets.At(it.RotorJoint.Angle, 0, Step);
                     it.RotorJoint.Friction = st.CoulombFriction;
                 }
                 else if (it.Knob != null)
@@ -1029,9 +1036,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (it.Stepper != null)
                 {
-                    // [stepper] where the rotor body is now
-                    if (_circuitAhead > 0) it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed, _circuitAhead);
-                    else it.Stepper.Drive(it.RotorJoint.Angle, it.RotorJoint.Speed);
+                    // [stepper] where the rotor body is now (the circuit is as far ahead of it as is pending)
+                    it.Stepper.Follow(it.RotorJoint.Angle, it.RotorJoint.Speed, it.RotorJoint.MotorPush.Dot(it.RotorJoint.WorldAxis), Step, it.RotorJoint.DriveWork, _pending);
                 }
                 else
                 {

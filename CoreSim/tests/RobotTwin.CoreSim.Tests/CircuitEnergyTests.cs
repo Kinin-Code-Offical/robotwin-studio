@@ -223,9 +223,12 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("servo-arm")]
         [InlineData("sensor-rover")]
         [InlineData("mecanum")]
+        [InlineData("z-axis")]
         public void TheWorkGivenOnIsWhatTheBodiesGot(string example)
         {
-            using var s = new ApiSession();
+            var host = new ApiHostOptions();
+            host.FirmwareSearchPath.Add(AvrHeadlessBuildTests.FirmwareFolder());
+            using var s = new ApiSession(host);
             bool arm = example == "servo-arm";
             Ok(s, "world.load", "{'example':'" + example + "','world':true" + (arm ? ",'firmware':false}" : "}"));
             if (arm)
