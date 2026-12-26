@@ -117,17 +117,19 @@ namespace RobotTwin.CoreSim.Tests
         public void BarometerDieTakesItsObjectsTemperature()
         {
             var w = new WorldDocument();
+            var uno = w.AddComponent(Lib, "arduino-uno", new WorldPose { X = 0.2 });
+            uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "Barometer.ino.hex", Hex = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "Barometer.ino.hex")) };
             var bmp = w.AddComponent(Lib, "bmp280", new WorldPose());
             bmp.Parameters["temperature"] = "45";
-            var r = Build(w);
-            var ctx = new RobotTwin.CoreSim.Firmware.SpiWiring.Context { TemperatureOf = id => r.Physics.TemperatureOf(id) };
-            var baro = RobotTwin.CoreSim.Firmware.SpiWiring.Barometer(bmp.Id, new System.Collections.Generic.Dictionary<string, string>(), ctx);
-            var field = typeof(RobotTwin.CoreSim.Firmware.Devices.Bmp280).GetField("_temperatureC", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-            double die = ((Func<double>)field.GetValue(baro)!)();
-            double t = r.Physics.TemperatureOf(bmp.Id);
-            _out.WriteLine($"BMP280 object at {t:F2} °C, its die reads {die:F2} °C (air {w.Environment.AmbientC:F1} °C)");
+            foreach (var (pin, at) in new[] { ("SDA", "A4"), ("SCL", "A5"), ("VCC", "5V"), ("GND", "GND1") })
+                w.Connect(new CableEnd { ObjectId = uno.Id, Pin = at }, new CableEnd { ObjectId = bmp.Id, Pin = pin });
+            using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
+            r.Step(0.05);
+            var baro = Assert.Single(r.I2cDeviceMap.Values.OfType<RobotTwin.CoreSim.Firmware.Devices.Bmp280>());
+            double t = r.Physics!.TemperatureOf(bmp.Id);
+            _out.WriteLine($"BMP280 object at {t:F2} °C, its die at {baro.TemperatureC:F2} °C (air {w.Environment.AmbientC:F1} °C)");
             Assert.True(t > 44);
-            Assert.Equal(t, die, 6);   // the object it is on, no longer the air
+            Assert.Equal(t, baro.TemperatureC, 0.05);   // the object it is on, no longer the air
         }
 
         [Fact]

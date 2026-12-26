@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using RobotTwin.CoreSim.Firmware.Devices;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox.Sensing
 {
     /// <summary>
-    /// [havacilik-i2c] The pressure modules (MS5611, MS5837) and high-g accelerometers (ADXL375) on the boards' buses, and what
+    /// [havacilik-i2c] The pressure modules (BMP280, MS5611, MS5837) and high-g accelerometers (ADXL375) on the boards' buses, and what
     /// they feel where they are: the pressure round them, their temperature, how what carries them speeds up. One for a world, a
     /// vehicle and a bare circuit. Their register models stood in the library with no bus to answer on.
     /// </summary>
@@ -32,7 +33,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private sealed class Gauge
         {
             public string RefDes = string.Empty;
-            public Ms56xx Chip = null!;
+            public IPressureChip Chip = null!;
             public double At = double.NegativeInfinity;
         }
 
@@ -44,9 +45,40 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <param name="seed">Of its zero offsets: two parts are not off alike.</param>
         internal void Add(string refDes, object device, int seed)
         {
-            if (device is Ms56xx pressure) _pressures.Add(new Gauge { RefDes = refDes, Chip = pressure });
+            if (device is IPressureChip pressure) _pressures.Add(new Gauge { RefDes = refDes, Chip = pressure });
             if (device is Adxl375 chip) _highG.Add(new HighG { RefDes = refDes, Chip = chip, Model = new ImuModel(HighGSpec, seed) });
         }
+
+        /// <summary>[basinc-oku] The sensor it is among a run's ("pressure", "accelerometer"); null: a part that is none of them.</summary>
+        internal static string? TypeOf(string? partId) => partId switch
+        {
+            Design.AvionicsParts.Bmp280Id or Design.AvionicsParts.Ms5611Id or Design.AvionicsParts.Ms5837Id => "pressure",
+            Design.AvionicsParts.Adxl375Id => "accelerometer",
+            _ => null
+        };
+
+        /// <summary>[basinc-oku] What the module measured last, as its chip gives it to a program; null: nothing yet, or no board can ask it.</summary>
+        internal SensorReading? Latest(string refDes, string objectId, string name)
+        {
+            foreach (var g in _pressures)
+            {
+                if (g.RefDes != refDes) continue;
+                if (!g.Chip.Supplied) return new PressureReading { ObjectId = objectId, Name = name, Time = double.NaN, Powered = false };
+                return g.Chip.Last is { } told ? new PressureReading { ObjectId = objectId, Name = name, Time = told.Time, Pressure = told.Pascal, TemperatureC = told.Celsius, TruePressure = told.Around } : null;
+            }
+
+            foreach (var u in _highG)
+            {
+                if (u.RefDes != refDes) continue;
+                if (!u.Chip.Supplied) return new AccelerometerReading { ObjectId = objectId, Name = name, Time = double.NaN, Powered = false };
+                return u.Chip.SampledAt is { } at ? new AccelerometerReading { ObjectId = objectId, Name = name, Time = at, Accel = u.Chip.Sampled, TrueAccel = u.Model.TrueAccel } : null;
+            }
+
+            return null;
+        }
+
+        /// <summary>[basinc-oku] The modules that a board can ask.</summary>
+        internal IEnumerable<string> Asked => _pressures.Select(g => g.RefDes).Concat(_highG.Select(u => u.RefDes));
 
         internal void Clear()
         {

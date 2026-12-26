@@ -281,11 +281,13 @@ namespace RobotTwin.CoreSim.Tests
             sensors.Publish(new RobotTwin.CoreSim.Sandbox.Sensing.GpsReading { ObjectId = "o4", Name = "GPS", Time = 0.1, Fix = new RobotTwin.CoreSim.Sandbox.Sensing.GpsFix { Valid = true, Latitude = 41.0, Longitude = 29.0, Altitude = 50, Hdop = 1 } });
             sensors.Publish(new RobotTwin.CoreSim.Sandbox.Sensing.CompassReading { ObjectId = "o5", Name = "Pusula", Time = 0.1, Field = new RobotTwin.CoreSim.Mechanics.Vec3(0.2, 0, -0.4) });
             sensors.Publish(new RobotTwin.CoreSim.Sandbox.Sensing.ImuReading { ObjectId = "o6", Name = "Off", Time = 0.1, Powered = false });
+            sensors.Publish(new RobotTwin.CoreSim.Sandbox.Sensing.PressureReading { ObjectId = "o7", Name = "Barometre", Time = 0.1, Pressure = 98765, TemperatureC = 21 });
+            sensors.Publish(new RobotTwin.CoreSim.Sandbox.Sensing.AccelerometerReading { ObjectId = "o8", Name = "Sarsma", Time = 0.1, Accel = new RobotTwin.CoreSim.Mechanics.Vec3(0, 0, 500) });
             link.Step(0.1);
             link.Step(0.11);   // nothing new: nothing sent again
 
             JsonNode Msg(string topic) => server.Got.Single(o => (string?)o["op"] == "publish" && (string?)o["topic"] == topic)["msg"]!;
-            for (int i = 0; i < 250 && server.Got.Count(o => (string?)o["op"] == "publish" && ((string?)o["topic"])!.StartsWith("/robotwin/")) < 5; i++) await Task.Delay(20);
+            for (int i = 0; i < 250 && server.Got.Count(o => (string?)o["op"] == "publish" && ((string?)o["topic"])!.StartsWith("/robotwin/")) < 7; i++) await Task.Delay(20);
             var ops = server.Got.ToList();
             Assert.Contains(ops, o => (string?)o["op"] == "advertise" && (string?)o["topic"] == "/robotwin/on_lidar/scan" && (string?)o["type"] == "sensor_msgs/msg/LaserScan");
             var scan = Msg("/robotwin/on_lidar/scan");
@@ -301,6 +303,11 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 }, Convert.FromBase64String((string)image["data"]!));
             Assert.Equal(41.0, (double)Msg("/robotwin/gps/fix")["latitude"]!);
             Assert.Equal(-4e-5, (double)Msg("/robotwin/pusula/magnetic_field")["magnetic_field"]!["z"]!, 9);
+            Assert.Contains(ops, o => (string?)o["op"] == "advertise" && (string?)o["topic"] == "/robotwin/barometre/pressure" && (string?)o["type"] == "sensor_msgs/msg/FluidPressure");
+            Assert.Equal(98765.0, (double)Msg("/robotwin/barometre/pressure")["fluid_pressure"]!);
+            var shaken = Msg("/robotwin/sarsma/imu");
+            Assert.Equal((500.0, -1.0, -1.0, 0.0), ((double)shaken["linear_acceleration"]!["z"]!, (double)shaken["orientation_covariance"]![0]!,
+                (double)shaken["angular_velocity_covariance"]![0]!, (double)shaken["linear_acceleration_covariance"]![0]!));   // it has no gyro and no attitude
             Assert.DoesNotContain(ops, o => ((string?)o["topic"])?.Contains("/off/") == true);
         }
 

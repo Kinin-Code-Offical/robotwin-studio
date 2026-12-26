@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public string ObjectId { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>"line", "camera", "lidar", "imu", "gps", "compass", "encoder".</summary>
+        /// <summary>"line", "camera", "lidar", "imu", "gps", "compass", "encoder", "pressure", "accelerometer".</summary>
         public abstract string Kind { get; }
 
         /// <summary>Simulated time of the reading (s).</summary>
@@ -123,6 +123,33 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public Vec3 Field { get; set; }
 
         public double HeadingDeg { get; set; }
+    }
+
+    /// <summary>[basinc-oku] What a pressure module (BMP280, MS5611, MS5837) measured last, as a program works it out from the chip.</summary>
+    public sealed class PressureReading : SensorReading
+    {
+        public override string Kind => "pressure";
+
+        /// <summary>Pa; NaN: it was not told to measure it.</summary>
+        public double Pressure { get; set; } = double.NaN;
+
+        /// <summary>The chip's temperature (°C); NaN: it was not told to measure it.</summary>
+        public double TemperatureC { get; set; } = double.NaN;
+
+        /// <summary>The pressure that was round it (Pa; simulation truth).</summary>
+        public double TruePressure { get; set; } = double.NaN;
+    }
+
+    /// <summary>[basinc-oku] The last sample of an accelerometer without a gyro (ADXL375).</summary>
+    public sealed class AccelerometerReading : SensorReading
+    {
+        public override string Kind => "accelerometer";
+
+        /// <summary>Specific force in the module's axes (m/s²), with its offset, noise and steps.</summary>
+        public Vec3 Accel { get; set; }
+
+        /// <summary>Without its offset, noise and steps (simulation truth).</summary>
+        public Vec3 TrueAccel { get; set; }
     }
 
     public sealed class EncoderReading : SensorReading

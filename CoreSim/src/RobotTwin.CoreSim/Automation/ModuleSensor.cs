@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Automation
 {
     /// <summary>
     /// [arac-lidar] What a sensor module measured last, as its own chip has it (its noise, its rate, silent without a supply):
-    /// a world's LiDAR, camera, line, GPS, compass and IMU modules, and those of a vehicle or of a bare circuit.
+    /// a world's LiDAR, camera, line, GPS, compass, IMU, pressure and high-g modules, and those of a vehicle or of a bare circuit.
     /// </summary>
     public sealed class ModuleSensor : ISimSensor
     {
@@ -54,7 +54,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[fuzyon-modul] As far as a LiDAR sees (m).</summary>
         internal double Farthest => _lidar?.MaxRange ?? 0;
 
-        /// <summary>The sensor modules among a world's parts: `object.lidar`, `.camera`, `.line`, `.gps`, `.compass` and `.imu`.</summary>
+        /// <summary>The sensor modules among a world's parts: `object.lidar`, `.camera`, `.line`, `.gps`, `.compass`, `.imu`, `.pressure` and `.accelerometer`.</summary>
         internal static IEnumerable<ISimSensor> Of(WorldRunner w)
         {
             foreach (var o in w.World.Objects)
@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Automation
                     SensingParts.GpsId => "gps",
                     SensingParts.CompassId => "compass",
                     "mpu6050" => "imu",
-                    _ => SensingParts.IsLineSensor(o.PartId) ? "line" : null
+                    _ => SensingParts.IsLineSensor(o.PartId) ? "line" : FeltModules.TypeOf(o.PartId)
                 };
                 if (type == null) continue;
                 string id = o.Id;
@@ -97,6 +97,13 @@ namespace RobotTwin.CoreSim.Automation
             foreach (string r in carried.Imus) yield return new ModuleSensor(r, "imu", "mpu6050", on, () => carried.Latest(r), place: At0(r));
             foreach (var l in carried.Lidars)
                 yield return new ModuleSensor(l.RefDes, "lidar", SensingParts.LidarId, on, () => carried.Scan(l.RefDes), l.Scanner.Spec, place: foot == null ? null : () => At(foot(l.RefDes), l.Centre));
+        }
+
+        /// <summary>[basinc-oku] The pressure and high-g modules of a vehicle or of a bare circuit, by designator.</summary>
+        internal static IEnumerable<ISimSensor> Felt(SimRunner runner, string? on, Func<string, (Vec3 Position, Quat Orientation)>? foot = null)
+        {
+            foreach (var (r, part, type) in runner.FeltParts())
+                yield return new ModuleSensor(r, type, part, on, () => runner.Felt(r), place: foot == null ? null : () => foot(r));
         }
 
         private static (Vec3 Position, Quat Orientation) At((Vec3 Position, Quat Orientation) foot, Vec3? centre) =>
@@ -178,6 +185,13 @@ namespace RobotTwin.CoreSim.Automation
                     o["linear_acceleration"] = J.V(i.Accel);
                     o["angular_velocity"] = J.V(i.Gyro);
                     o["temperature_c"] = J.N(i.TemperatureC);
+                    break;
+                case PressureReading p:
+                    o["pressure_pa"] = J.N(p.Pressure);
+                    o["temperature_c"] = J.N(p.TemperatureC);
+                    break;
+                case AccelerometerReading a:
+                    o["linear_acceleration"] = J.V(a.Accel);
                     break;
             }
 

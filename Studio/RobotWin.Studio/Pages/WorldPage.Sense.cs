@@ -258,6 +258,12 @@ namespace RobotWin.Studio.Pages
                     case CompassReading mag:
                         _text.Text = string.Format(c, Shell.Lang.T("yön {0:0.0}° (manyetik)\nalan {1:0.000} {2:0.000} {3:0.000} G"), mag.HeadingDeg, mag.Field.X, mag.Field.Y, mag.Field.Z);
                         break;
+                    case PressureReading p:
+                        _text.Text = p.Powered ? string.Format(c, Shell.Lang.T("basınç {0:0} Pa\nsıcaklık {1:0.00} °C"), p.Pressure, p.TemperatureC) : string.Empty;
+                        break;
+                    case AccelerometerReading a:
+                        _text.Text = a.Powered ? string.Format(c, Shell.Lang.T("ivme  {0,7:0.0} {1,7:0.0} {2,7:0.0} m/s²"), a.Accel.X, a.Accel.Y, a.Accel.Z) : string.Empty;
+                        break;
                     case EncoderReading enc:
                         _text.Text = string.Format(c, Shell.Lang.T("sayım {0} · {1:0} sayım/tur\nçıkış {2:0.0} rpm · A={3} B={4}"), enc.Count, enc.CountsPerRevolution, enc.OutputRpm, enc.A ? 1 : 0, enc.B ? 1 : 0);
                         break;

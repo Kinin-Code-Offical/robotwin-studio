@@ -10,10 +10,11 @@ namespace RobotTwin.CoreSim.Ros
 {
     /// <summary>
     /// [ros-sense] The world's own sensor parts on ROS, beside the robot description's: every LiDAR, IMU (MPU-6050 and
-    /// the like), camera, GPS and compass wired in the world publishes what it measured, as it measured it (its scan
+    /// the like), camera, GPS, compass, pressure and high-g module wired in the world publishes what it measured, as it measured it (its scan
     /// pattern, noise, exposure, fix), under <c>/robotwin/&lt;part&gt;/</c>: <c>scan</c> (<c>sensor_msgs/LaserScan</c>),
     /// <c>imu</c> (<c>sensor_msgs/Imu</c>), <c>image_raw</c> (<c>sensor_msgs/Image</c>, bgra8), <c>fix</c>
-    /// (<c>sensor_msgs/NavSatFix</c>) and <c>magnetic_field</c> (<c>sensor_msgs/MagneticField</c>). The frame is the part's
+    /// (<c>sensor_msgs/NavSatFix</c>), <c>magnetic_field</c> (<c>sensor_msgs/MagneticField</c>) and <c>pressure</c>
+    /// (<c>sensor_msgs/FluidPressure</c>); an accelerometer without a gyro is an <c>imu</c> that says so. The frame is the part's
     /// name. A reading is sent once, when the sensor has made a new one; an unpowered sensor sends nothing.
     /// </summary>
     public sealed partial class RosWorldLink
@@ -71,6 +72,8 @@ namespace RobotTwin.CoreSim.Ros
                     CameraReading => ("image_raw", "sensor_msgs/msg/Image"),
                     GpsReading => ("fix", "sensor_msgs/msg/NavSatFix"),
                     CompassReading => ("magnetic_field", "sensor_msgs/msg/MagneticField"),
+                    PressureReading => ("pressure", "sensor_msgs/msg/FluidPressure"),
+                    AccelerometerReading => ("imu", "sensor_msgs/msg/Imu"),
                     _ => (string.Empty, string.Empty)
                 };
                 if (suffix.Length == 0) continue;
@@ -119,12 +122,31 @@ namespace RobotTwin.CoreSim.Ros
                         ["magnetic_field"] = Xyz(m.Field * 1e-4),   // gauss → tesla
                         ["magnetic_field_covariance"] = Diagonal(0)
                     },
+                    PressureReading p when !double.IsNaN(p.Pressure) => new JsonObject { ["header"] = header, ["fluid_pressure"] = p.Pressure, ["variance"] = 0.0 },
+                    AccelerometerReading a => new JsonObject
+                    {
+                        ["header"] = header,
+                        ["orientation"] = Rotation(Mechanics.Quat.Identity),
+                        ["orientation_covariance"] = Unmeasured(),
+                        ["angular_velocity"] = Xyz(Mechanics.Vec3.Zero),
+                        ["angular_velocity_covariance"] = Unmeasured(),
+                        ["linear_acceleration"] = Xyz(a.Accel),
+                        ["linear_acceleration_covariance"] = Diagonal(0)
+                    },
                     _ => null
                 };
                 if (msg == null) continue;
                 _ros.Publish(t.Topic, msg);
                 t.Sent++;
             }
+        }
+
+        /// <summary>The covariance of what a sensor does not measure: sensor_msgs/Imu asks for −1 as its first element.</summary>
+        private static JsonArray Unmeasured()
+        {
+            var c = Diagonal(0);
+            c[0] = -1.0;
+            return c;
         }
 
         /// <summary>

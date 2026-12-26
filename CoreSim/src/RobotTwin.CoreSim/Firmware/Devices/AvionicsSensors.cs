@@ -32,6 +32,9 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         protected double Now => Clock?.Invoke() ?? 0;
 
+        /// <summary>When a conversion that begins at <paramref name="start"/> ends: at once without a clock.</summary>
+        protected double After(double start, double seconds) => Clock == null ? start : start + seconds;
+
         protected double Gauss()
         {
             if (!Noise) return 0;
@@ -42,356 +45,33 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         protected void ReseedNoise() => _rng = new Random(Seed);
     }
 
-    /// <summary>
-    /// [aero] Bosch BMP280 barometer (datasheet BST-BMP280-DS001 rev. 1.26). Register map: calibration
-    /// 0x88–0x9F, id 0xD0 = 0x58, reset 0xE0 (0xB6), status 0xF3 (measuring bit 3, im_update bit 0),
-    /// ctrl_meas 0xF4 (osrs_t[7:5], osrs_p[4:2], mode[1:0]), config 0xF5 (t_sb[7:5], filter[4:2]),
-    /// press 0xF7–0xF9, temp 0xFA–0xFC (20-bit, left-aligned). Raw ADC values are produced by inverting
-    /// the datasheet's own integer compensation (§3.11.3) with the datasheet example trimming
-    /// coefficients, so firmware using the official formulas reads back the true pressure/temperature
-    /// to within the resolution. Timing: t_meas,typ = 1 + 2·T_os + 2·P_os + 0.5 ms (§9.1), standby
-    /// from t_sb in normal mode; forced mode measures once then sleeps. Resolution 16 + (osrs − 1) bits,
-    /// 20 bits with the IIR filter, which follows x[n] = (x[n−1]·(c − 1) + x_new)/c (§3.3.3). Pressure
-    /// noise ≈ 1.3 Pa RMS at ×1 falling ∝ 1/√os (approximates the datasheet noise table).
-    /// Burst reads are shadowed: data registers update only between transactions.
-    /// </summary>
-    public sealed class Bmp280Timed : ClockedSensor, II2cDevice
+    /// <summary>What a pressure module's chip measured last: when its conversion ended (s), Pa and °C; NaN: not measured.</summary>
+    public readonly struct PressureTold
     {
-        public const byte ChipIdValue = 0x58;
-        public const byte RegCalib = 0x88, RegId = 0xD0, RegReset = 0xE0, RegStatus = 0xF3, RegCtrlMeas = 0xF4, RegConfig = 0xF5, RegPress = 0xF7, RegTemp = 0xFA;
+        public PressureTold(double time, double pascal, double celsius, double around) => (Time, Pascal, Celsius, Around) = (time, pascal, celsius, around);
 
-        // Datasheet example trimming parameters (§3.12).
-        public const ushort T1 = 27504, P1 = 36477;
-        public const short T2 = 26435, T3 = -1000, P2 = -10685, P3 = 3024, P4 = 2855, P5 = 140, P6 = -7, P7 = 15500, P8 = -14600, P9 = 6000;
+        public double Time { get; }
+        public double Pascal { get; }
+        public double Celsius { get; }
 
-        private static readonly double[] Standby = { 0.5, 62.5, 125, 250, 500, 1000, 2000, 4000 };
-        private readonly byte[] _regs = new byte[256];
-        private int _pointer;
-        private bool _expectPointer;
-        private bool _inTransaction;
-        private double _convStart = double.NegativeInfinity, _convEnd = double.NegativeInfinity;
-        private bool _converting;
-        private double _filtP = double.NaN, _filtT = double.NaN;
-        private int _pendP = 0x80000, _pendT = 0x80000;
-        private bool _pendingLatch;
-        private int _spiState;
-        private int _spiAddr;
-        private bool _spiRead;
+        /// <summary>The pressure that was round it then (Pa).</summary>
+        public double Around { get; }
+    }
 
-        public Bmp280Timed(byte address = 0x76, int seed = 280) : base(seed)
-        {
-            if (address != 0x76 && address != 0x77) throw new ArgumentOutOfRangeException(nameof(address), "BMP280 adresi 0x76 (SDO = GND) veya 0x77 (SDO = VDDIO).");
-            Address = address;
-            Reset();
-        }
+    /// <summary>[bmp-olcumu] A pressure module's chip (BMP280, MS5611, MS5837): a conversion finds what is round it when it ends.</summary>
+    public interface IPressureChip : ISuppliedDevice
+    {
+        double Pressure { get; set; }
+        double TemperatureC { get; set; }
 
-        public byte Address { get; }
+        /// <summary>When the conversion it is at, or waits for, ends (s on its clock); null: it is at none.</summary>
+        double? ConversionEnds { get; }
 
-        /// <summary>True static pressure at the sensor port (Pa).</summary>
-        public double Pressure { get; set; } = 101325;
+        /// <summary>Ends a conversion that is due, with the pressure and temperature it has now.</summary>
+        void Settle();
 
-        /// <summary>Die temperature (°C).</summary>
-        public double TemperatureC { get; set; } = 25;
-
-        public int Mode => _regs[RegCtrlMeas] & 3;
-        public int PressureOversampling => Os((_regs[RegCtrlMeas] >> 2) & 7);
-        public int TemperatureOversampling => Os((_regs[RegCtrlMeas] >> 5) & 7);
-        public int FilterCoefficient => ((_regs[RegConfig] >> 2) & 7) switch { 0 => 1, 1 => 2, 2 => 4, 3 => 8, _ => 16 };
-
-        /// <summary>Typical measurement time (s) for the current settings.</summary>
-        public double MeasurementTime
-        {
-            get
-            {
-                int t = TemperatureOversampling, p = PressureOversampling;
-                return (1 + 2 * t + (p > 0 ? 2 * p + 0.5 : 0)) * 1e-3;
-            }
-        }
-
-        public double StandbyTime => Standby[(_regs[RegConfig] >> 5) & 7] * 1e-3;
-
-        /// <summary>RMS pressure noise (Pa) for the current oversampling (before the IIR filter).</summary>
-        public double PressureNoise => 1.3 / Math.Sqrt(Math.Max(1, PressureOversampling));
-
-        public int Conversions { get; private set; }
-
-        private static int Os(int code) => code == 0 ? 0 : 1 << Math.Min(4, code - 1);
-
-        public byte PeekRegister(int r) => _regs[r & 0xFF];
-
-        public void Reset()
-        {
-            Array.Clear(_regs, 0, _regs.Length);
-            _regs[RegId] = ChipIdValue;
-            W16(0x88, T1); W16(0x8A, T2); W16(0x8C, T3);
-            W16(0x8E, P1); W16(0x90, P2); W16(0x92, P3); W16(0x94, P4); W16(0x96, P5);
-            W16(0x98, P6); W16(0x9A, P7); W16(0x9C, P8); W16(0x9E, P9);
-            SetData(RegPress, 0x80000);
-            SetData(RegTemp, 0x80000);
-            _converting = false;
-            _filtP = _filtT = double.NaN;
-            _pendingLatch = false;
-            ReseedNoise();
-        }
-
-        private void W16(int r, int v)
-        {
-            _regs[r] = (byte)v;
-            _regs[r + 1] = (byte)(v >> 8);
-        }
-
-        private void SetData(int r, int raw20)
-        {
-            _regs[r] = (byte)(raw20 >> 12);
-            _regs[r + 1] = (byte)(raw20 >> 4);
-            _regs[r + 2] = (byte)((raw20 & 0xF) << 4);
-        }
-
-        // ================================================================ time
-
-        /// <summary>Brings the conversion state up to the current time (called on every bus access; hosts may call it too).</summary>
-        public void Update()
-        {
-            double now = Now;
-            int guard = 0;
-            while (_converting && now >= _convEnd && guard++ < 64)
-            {
-                Convert();
-                if (Mode == 3)
-                {
-                    // Normal mode: standby, then the next conversion.
-                    _convStart = _convEnd + StandbyTime;
-                    _convEnd = _convStart + MeasurementTime;
-                }
-                else
-                {
-                    _converting = false;
-                    _regs[RegCtrlMeas] = (byte)(_regs[RegCtrlMeas] & ~3);   // forced → sleep
-                }
-            }
-
-            if (guard >= 64 && Mode == 3)
-            {
-                _convStart = now;
-                _convEnd = now + MeasurementTime;
-            }
-
-            if (_pendingLatch && !_inTransaction) Latch();
-            _regs[RegStatus] = (byte)(_converting && now >= _convStart && now < _convEnd ? 0x08 : 0x00);
-        }
-
-        private void Convert()
-        {
-            Conversions++;
-            int osT = TemperatureOversampling, osP = PressureOversampling;
-            int c = FilterCoefficient;
-            double t = TemperatureC + 0.003 * Gauss();
-            double p = Pressure + PressureNoise * Gauss();
-            if (c > 1)
-            {
-                _filtT = double.IsNaN(_filtT) ? t : (_filtT * (c - 1) + t) / c;
-                _filtP = double.IsNaN(_filtP) ? p : (_filtP * (c - 1) + p) / c;
-                t = _filtT;
-                p = _filtP;
-            }
-
-            int adcT = osT == 0 ? 0x80000 : Quantise(RawTemperature(t), osT, c > 1);
-            int tFine = TFine(osT == 0 ? RawTemperature(t) : adcT);
-            int adcP = osP == 0 ? 0x80000 : Quantise(RawPressure(p, tFine), osP, c > 1);
-            _pendT = adcT;
-            _pendP = adcP;
-            _pendingLatch = true;
-            if (!_inTransaction) Latch();
-        }
-
-        private void Latch()
-        {
-            SetData(RegTemp, _pendT);
-            SetData(RegPress, _pendP);
-            _pendingLatch = false;
-        }
-
-        private static int Quantise(int raw, int os, bool filtered)
-        {
-            if (filtered) return raw;
-            int bits = 16 + (int)Math.Round(Math.Log(os, 2));
-            int drop = 20 - Math.Min(20, bits);
-            return (raw >> drop) << drop;
-        }
-
-        // ================================================================ compensation (datasheet §3.11.3) and its inverse
-
-        public static int TFine(int adcT)
-        {
-            int var1 = (((adcT >> 3) - (T1 << 1)) * T2) >> 11;
-            int var2 = (((((adcT >> 4) - T1) * ((adcT >> 4) - T1)) >> 12) * T3) >> 14;
-            return var1 + var2;
-        }
-
-        /// <summary>Temperature in 0.01 °C from a raw reading.</summary>
-        public static int CompensateTemperature(int adcT) => (TFine(adcT) * 5 + 128) >> 8;
-
-        /// <summary>Pressure in Pa·256 (Q24.8) from a raw reading and t_fine (64-bit integer formula).</summary>
-        public static uint CompensatePressure(int adcP, int tFine)
-        {
-            long var1 = (long)tFine - 128000;
-            long var2 = var1 * var1 * P6;
-            var2 += (var1 * P5) << 17;
-            var2 += (long)P4 << 35;
-            var1 = ((var1 * var1 * P3) >> 8) + ((var1 * P2) << 12);
-            var1 = ((1L << 47) + var1) * P1 >> 33;
-            if (var1 == 0) return 0;
-            long p = 1048576 - adcP;
-            p = (((p << 31) - var2) * 3125) / var1;
-            var1 = ((long)P9 * (p >> 13) * (p >> 13)) >> 25;
-            var2 = ((long)P8 * p) >> 19;
-            p = ((p + var1 + var2) >> 8) + ((long)P7 << 4);
-            return (uint)p;
-        }
-
-        /// <summary>Raw 20-bit temperature whose compensated value is closest to <paramref name="tempC"/> (monotonic bisection).</summary>
-        public static int RawTemperature(double tempC)
-        {
-            int target = (int)Math.Round(tempC * 100);
-            int lo = 0, hi = (1 << 20) - 1;
-            while (hi - lo > 1)
-            {
-                int mid = (lo + hi) / 2;
-                if (CompensateTemperature(mid) < target) lo = mid;
-                else hi = mid;
-            }
-
-            return Math.Abs(CompensateTemperature(lo) - target) <= Math.Abs(CompensateTemperature(hi) - target) ? lo : hi;
-        }
-
-        /// <summary>Raw 20-bit pressure whose compensated value is closest to <paramref name="pa"/> (pressure falls as the raw value rises).</summary>
-        public static int RawPressure(double pa, int tFine)
-        {
-            double target = pa * 256;
-            int lo = 0, hi = (1 << 20) - 1;
-            while (hi - lo > 1)
-            {
-                int mid = (lo + hi) / 2;
-                if (CompensatePressure(mid, tFine) > target) lo = mid;
-                else hi = mid;
-            }
-
-            return Math.Abs(CompensatePressure(lo, tFine) - target) <= Math.Abs(CompensatePressure(hi, tFine) - target) ? lo : hi;
-        }
-
-        // ================================================================ registers
-
-        private void WriteRegister(int r, byte v)
-        {
-            switch (r)
-            {
-                case RegReset:
-                    if (v == 0xB6) Reset();
-                    return;
-                case RegCtrlMeas:
-                {
-                    _regs[r] = v;
-                    int mode = v & 3;
-                    if (mode == 1 || mode == 2)
-                    {
-                        _convStart = Now;
-                        _convEnd = _convStart + MeasurementTime;
-                        _converting = true;
-                    }
-                    else if (mode == 3)
-                    {
-                        _convStart = Now;
-                        _convEnd = _convStart + MeasurementTime;
-                        _converting = true;
-                    }
-                    else _converting = false;
-
-                    return;
-                }
-
-                case RegConfig:
-                    _regs[r] = (byte)(v & 0xFD);
-                    return;
-            }
-        }
-
-        // ================================================================ I²C
-
-        public bool Start(bool read)
-        {
-            if (!Powered) return false;
-            Update();
-            _inTransaction = true;
-            _expectPointer = !read;
-            return true;
-        }
-
-        public bool Write(byte value)
-        {
-            if (_expectPointer)
-            {
-                _pointer = value;
-                _expectPointer = false;
-                return true;
-            }
-
-            // Write mode is (register, data) pairs.
-            WriteRegister(_pointer, value);
-            _expectPointer = true;
-            return true;
-        }
-
-        public byte Read(bool ack)
-        {
-            byte v = _regs[_pointer & 0xFF];
-            _pointer = (_pointer + 1) & 0xFF;
-            return v;
-        }
-
-        public void Stop()
-        {
-            _inTransaction = false;
-            _expectPointer = false;
-            if (_pendingLatch) Latch();
-        }
-
-        // ================================================================ SPI (mode 0/3; bit 7 of the control byte = read)
-
-        public void SpiSelect()
-        {
-            Update();
-            _inTransaction = true;
-            _spiState = 0;
-        }
-
-        public byte SpiTransfer(byte mosi)
-        {
-            if (!Powered) return 0xFF;
-            if (_spiState == 0)
-            {
-                _spiRead = (mosi & 0x80) != 0;
-                _spiAddr = mosi | 0x80;   // the register address is the 7 LSBs with bit 7 set
-                _spiState = 1;
-                return 0xFF;
-            }
-
-            if (_spiRead)
-            {
-                byte v = _regs[_spiAddr & 0xFF];
-                _spiAddr = (_spiAddr + 1) & 0xFF;
-                return v;
-            }
-
-            WriteRegister(_spiAddr, mosi);
-            _spiState = 0;   // next byte is again a control byte
-            return 0xFF;
-        }
-
-        public void SpiDeselect()
-        {
-            _inTransaction = false;
-            if (_pendingLatch) Latch();
-        }
+        /// <summary>What it measured last; null: nothing since it has its supply.</summary>
+        PressureTold? Last { get; }
     }
 
     /// <summary>
@@ -403,7 +83,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// low-temperature terms. RMS noise per datasheet: MS5611 6.5/4.2/2.7/1.8/1.2 Pa;
     /// MS5837-30BA ≈ 20 Pa at OSR 8192 (×√2 per halving).
     /// </summary>
-    public sealed class Ms56xx : ClockedSensor, II2cDevice, ISpiDevice, ISuppliedDevice
+    public sealed class Ms56xx : ClockedSensor, II2cDevice, ISpiDevice, IPressureChip
     {
         private bool _supplied = true;
 
@@ -413,16 +93,29 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             get => _supplied;
             set
             {
-                if (_supplied && !value) (_convKind, _adcValid, _outLen, _cmd, _expectCommand) = (0, false, 0, -1, false);
+                if (_supplied && !value) (_convKind, _adcValid, _outLen, _cmd, _expectCommand, _d1, _d2) = (0, false, 0, -1, false, 0, 0);
                 _supplied = value;
             }
         }
 
-        /// <summary>When the conversion it is at ends (s on its clock); null when it is at none.</summary>
-        internal double? ConversionEnds => _convKind == 0 ? (double?)null : _convEnd;
+        public double? ConversionEnds => _convKind == 0 ? (double?)null : _convEnd;
 
-        /// <summary>Ends a conversion that is due, with the pressure and temperature it has now.</summary>
-        internal void Settle() => Update();
+        public void Settle() => Update();
+
+        /// <summary>What its last two conversions come to, once it has made one of each.</summary>
+        public PressureTold? Last
+        {
+            get
+            {
+                if (_d1 == 0 || _d2 == 0) return null;
+                var (celsius, pressure) = Compensate(_d1, _d2);
+                return new PressureTold(_lastEnd, pressure * PressureUnit, celsius / 100.0, _around);
+            }
+        }
+
+        private uint _d1, _d2;     // the last conversions
+        private double _lastEnd;   // when the later of them ended
+        private double _around;    // the pressure round it at the last D1
 
         void ISpiDevice.Select(bool selected) => SpiSelect();   // a frame begins with its command
 
@@ -607,6 +300,9 @@ namespace RobotTwin.CoreSim.Firmware.Devices
                 uint d2 = RawTemperature(TemperatureC + 0.005 * Gauss());
                 _adc = _convKind == 2 ? d2 : RawPressure(Pressure + PressureNoise(_convOsr) * Gauss(), RawTemperature(TemperatureC));
                 _adcValid = true;
+                if (_convKind == 1) (_d1, _around) = (_adc, Pressure);
+                else _d2 = _adc;
+                _lastEnd = _convEnd;
                 _convKind = 0;
             }
         }
@@ -627,7 +323,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
                 if (osr > (IsMs5837 ? 5 : 4)) osr = IsMs5837 ? 5 : 4;
                 _convKind = (c & 0xF0) == 0x40 ? 1 : 2;
                 _convOsr = osr;
-                _convEnd = Now + ConversionTime(osr);
+                _convEnd = After(Now, ConversionTime(osr));
                 _adcValid = false;
                 return;
             }
@@ -740,6 +436,19 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public double OutputRate => 3200.0 * Math.Pow(2, (_regs[0x2C] & 0x0F) - 15);
         public int Samples { get; private set; }
 
+        /// <summary>[bmp-olcumu] When it took the sample in its data registers (s on its clock); null: none since it has its supply.</summary>
+        internal double? SampledAt { get; private set; }
+
+        /// <summary>The sample in its data registers (m/s²).</summary>
+        internal Mechanics.Vec3 Sampled
+        {
+            get
+            {
+                double Of(int r) => (short)(_regs[r] | _regs[r + 1] << 8) * ScaleG * 9.80665;
+                return new Mechanics.Vec3(Of(0x32), Of(0x34), Of(0x36));
+            }
+        }
+
         public byte PeekRegister(int r) => _regs[r & 63];
 
         public void Reset()
@@ -749,6 +458,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             _regs[0x2C] = 0x0A;
             _regs[0x31] = 0x0B;
             _regs[0x30] = 0x02;
+            SampledAt = null;
             ShowInterrupt(Now);
         }
 
@@ -779,6 +489,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             double odr = OutputRate, first = _nextSample;
             double due = Math.Floor((now - _nextSample) * odr) + 1;
             _nextSample += due / odr;
+            SampledAt = _nextSample - 1 / odr;
             Samples += (int)due;
             double sigma = 0.005 * Math.Sqrt(odr / 2) * 9.80665;
             Put(0x32, AccelX + sigma * Gauss(), (sbyte)_regs[0x1E]);

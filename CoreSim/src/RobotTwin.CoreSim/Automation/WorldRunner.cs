@@ -683,6 +683,7 @@ namespace RobotTwin.CoreSim.Automation
             long since = System.Diagnostics.Stopwatch.GetTimestamp();
             Sensing.Advance(time, slice, Simulator);   // [esc] IMU readings follow the motion
             Feel(time, r => World.Find(CarrierOf(r)) is { } o ? Sensing.FullMotion(o) : Sandbox.Sensing.CarriedSensors.Motion.None);   // [havacilik-i2c]
+            PublishFelt();
             SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
@@ -767,6 +768,18 @@ namespace RobotTwin.CoreSim.Automation
         {
             int slash = fullRef.IndexOf('/');
             return slash > 0 ? fullRef.Substring(0, slash) : fullRef;
+        }
+
+        /// <summary>[basinc-oku] What the pressure and high-g modules have measured anew, among the world's readings.</summary>
+        private void PublishFelt()
+        {
+            foreach (string r in _felt.Asked)
+            {
+                if (World.Find(CarrierOf(r)) is not { Kind: WorldObjectKind.Component } o) continue;   // (a board's own chips are not parts of the world)
+                var last = Sensing!.Sensors[o.Id];
+                if (_felt.Latest(r, o.Id, o.Name) is not { } now || last != null && last.Powered == now.Powered && last.Time.Equals(now.Time)) continue;
+                Sensing.Sensors.Publish(now);
+            }
         }
 
         /// <summary>[havacilik-i2c] Under water the water's too.</summary>

@@ -7,7 +7,7 @@ namespace RobotTwin.CoreSim.Analysis.Recording
 {
     /// <summary>
     /// [r-sensor] What every sensor measured, as its firmware got it: a line sensor's reflectance, output and spot on the floor
-    /// per channel, an IMU's acceleration and turn rate, a compass's heading, a GPS fix, an encoder's count and speed, a camera's
+    /// per channel, an IMU's acceleration and turn rate, a pressure module's pressure, a compass's heading, a GPS fix, an encoder's count and speed, a camera's
     /// exposure and frame rate, and a LiDAR's scan points (<see cref="AnalysisResult.Lidars"/>, at most twenty scans a second).
     /// The render replays them and the API reads them as channels ("sense/…").
     /// </summary>
@@ -63,6 +63,15 @@ namespace RobotTwin.CoreSim.Analysis.Recording
                         S("gy", "dönüş hızı y", "rad/s", imu.Gyro.Y);
                         S("gz", "dönüş hızı z", "rad/s", imu.Gyro.Z);
                         if (double.IsFinite(imu.TemperatureC)) S("temp", "çip sıcaklığı", "°C", imu.TemperatureC);
+                        break;
+                    case PressureReading air:
+                        S("pressure", "basınç", "Pa", air.Pressure);
+                        S("temp", "çip sıcaklığı", "°C", air.TemperatureC);
+                        break;
+                    case AccelerometerReading g:
+                        S("ax", "ivme x", "m/s²", g.Accel.X);
+                        S("ay", "ivme y", "m/s²", g.Accel.Y);
+                        S("az", "ivme z", "m/s²", g.Accel.Z);
                         break;
                     case CompassReading compass:
                         S("heading", "yön", "°", compass.HeadingDeg);

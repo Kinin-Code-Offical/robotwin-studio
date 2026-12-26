@@ -232,7 +232,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var b = new Bench();
             b.Mcu.I2c.Devices.Add(new Mpu6050(0x68));
-            b.Mcu.I2c.Devices.Add(new Bmp280(0x76, () => 101325, () => 25, 1));
+            b.Mcu.I2c.Devices.Add(new Bmp280());
             Assert.Equal("W 2", b.Command('W', 0.3));
         }
 

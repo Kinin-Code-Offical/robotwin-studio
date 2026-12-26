@@ -94,8 +94,9 @@ namespace RobotWin.Studio.Shell
                 run.Mechanics.Body.Position = new Vec3(0, 0, 500);
                 bmp.Start(false);
                 bmp.Write(0xF4);
-                bmp.Write(0x25);   // one measurement of both
+                bmp.Write(0x25);   // one measurement of both: 5.5 ms
                 bmp.Stop();
+                for (int i = 0; i < 80; i++) run.StepOnce(1e-4);
                 bmp.Start(false);
                 bmp.Write(0xF7);
                 bmp.Start(true);

@@ -173,8 +173,8 @@ void setup() {
   Serial.printf(""id=0x%02X wrongcs=0x%02X\n"", rd(5, 0xD0), rd(4, 0xD0));
   uint16_t T1 = u16(0x88); int16_t T2 = s16(0x8A), T3 = s16(0x8C);
   uint16_t P1 = u16(0x8E); int16_t P2 = s16(0x90), P3 = s16(0x92), P4 = s16(0x94), P5 = s16(0x96), P6 = s16(0x98), P7 = s16(0x9A), P8 = s16(0x9C), P9 = s16(0x9E);
-  wr(0xF4, (5 << 5) | (5 << 2) | 1);   // forced, x16 / x16
-  delay(50);
+  wr(0xF4, (5 << 5) | (5 << 2) | 1);   // forced, x16 / x16: 65.5 ms, 75.4 ms at most
+  delay(80);
   int32_t adcP = ((int32_t)rd(5, 0xF7) << 12) | ((int32_t)rd(5, 0xF8) << 4) | (rd(5, 0xF9) >> 4);
   int32_t adcT = ((int32_t)rd(5, 0xFA) << 12) | ((int32_t)rd(5, 0xFB) << 4) | (rd(5, 0xFC) >> 4);
   int32_t v1 = ((((adcT >> 3) - ((int32_t)T1 << 1))) * ((int32_t)T2)) >> 11;

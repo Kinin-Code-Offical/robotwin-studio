@@ -23,21 +23,11 @@ namespace RobotTwin.CoreSim.Firmware
         };
 
         /// <summary>
-        /// The world inputs a device model needs: pin voltages from the solved circuit, ambient
-        /// temperature and the height of a part above sea level.
+        /// What a device model needs of the run: pin voltages from the solved circuit, its clock and its CAN buses.
         /// </summary>
         public sealed class Context
         {
             public Func<string, string, double> PinVolts { get; set; } = (_, _) => 0;
-            public Func<double> AmbientC { get; set; } = () => 25;
-            public Func<string, double> AltitudeOf { get; set; } = _ => 0;
-
-            /// <summary>[hava-basinci] The air's pressure (Pa) where the part with this designator is; null: the standard atmosphere's at <see cref="AltitudeOf"/>.</summary>
-            public Func<string, double>? PressureOf { get; set; }
-
-            /// <summary>[ambient] The temperature of the part with this designator (°C): the object it is on; null: the ambient air.</summary>
-            public Func<string, double>? TemperatureOf { get; set; }
-
             public int Seed { get; set; } = 1;
 
             /// <summary>[d8-8] The simulation's time (s): a CAN controller's frames take their time on the bus.</summary>
@@ -58,7 +48,7 @@ namespace RobotTwin.CoreSim.Firmware
                 case "mcp3008":
                     return new Mcp3008(ch => ctx.PinVolts(fullRef, "CH" + ch) - ctx.PinVolts(fullRef, "AGND"),
                         () => ctx.PinVolts(fullRef, "VREF") - ctx.PinVolts(fullRef, "AGND"));
-                case "bmp280":
+                case AvionicsParts.Bmp280Id:
                     return Barometer(fullRef, parameters, ctx);
                 case AvionicsParts.Ms5611Id:
                     return PressureModule(fullRef, def, parameters, ctx);
@@ -70,14 +60,9 @@ namespace RobotTwin.CoreSim.Firmware
             }
         }
 
-        /// <summary>BMP280 model reading the world at the part's height (I²C address from SDO / the parameter).</summary>
-        public static Bmp280 Barometer(string fullRef, IReadOnlyDictionary<string, string> parameters, Context ctx)
-        {
-            // [ambient] its temperature is its die's: the object it sits on, warmed by what is near it
-            Func<double> temperature = ctx.TemperatureOf is { } of ? () => of(fullRef) : ctx.AmbientC;
-            Func<double> pressure = ctx.PressureOf is { } air ? () => air(fullRef) : () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef));
-            return new Bmp280(I2cWiring.Address("bmp280", parameters), pressure, temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
-        }
+        /// <summary>A BMP280's model, on the run's clock; what is round it comes from <see cref="Sandbox.Sensing.FeltModules"/>.</summary>
+        public static Bmp280 Barometer(string fullRef, IReadOnlyDictionary<string, string> parameters, Context ctx) =>
+            new Bmp280(I2cWiring.Address(AvionicsParts.Bmp280Id, parameters), ctx.Seed ^ Automation.J.StableHash(fullRef)) { Clock = ctx.Now };
 
         /// <summary>[havacilik-i2c] An MS5611's or MS5837's model, on the run's clock (its conversions take their time).</summary>
         public static Ms56xx PressureModule(string fullRef, PartDefinition def, IReadOnlyDictionary<string, string> parameters, Context ctx)

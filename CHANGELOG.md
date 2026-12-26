@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A MOSFET is judged by its rated drain current.** The figure stood only in its description. Tests: PassiveLimitTests [akac-akimi]
 - **The MS5611, MS5837 and ADXL375 answer a program.** The barometer, the depth sensor and the ±200 g accelerometer were in the library, but on no board's bus: a sketch that read them got nothing. They now answer on I²C in a circuit, on a vehicle and in a world, the MS5611 on SPI too: the air's pressure at their height, the water's over them in open water and in a vessel, 1 g at rest and none falling. Tests: FeltModulesTests [havacilik-i2c]
 - **A module's interrupt pin interrupts the board.** The INT of an MCP2515 and of a GY-521, the DRDY of a GY-271 and the INT1 of an ADXL375 were not driven: a sketch with `attachInterrupt` waited for ever. Each is now an output of its own in the circuit, on a bench, a vehicle and in a world, and turns at the moment its chip does: a CAN message as its frame ends, a measurement at the rate the sketch set. Two GY-521 fit on one I²C line: AD0 chooses the address. Tests: InterruptPinTests [kesme-ucu]
+- **Pressure and high-g modules are among the sensors.** `sensor.list` has a BMP280, MS5611 and MS5837 (`pressure_pa`, `temperature_c`) and an ADXL375 (`linear_acceleration`) on a bench, a vehicle and in a world, with what the chip's last measurement gives a program. In a world they are also on the sensor panel, in the data log, in a render's channels and on ROS (`sensor_msgs/FluidPressure`). Tests: BarometerTests, RosBridgeTests [basinc-oku]
 
 ### Changed
 
@@ -136,6 +137,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A module on a Nucleo's A2–A5 answers.** The board's last four pins were not looked at: an SPI module selected from one of them was not on the bus, and an LED strip there stayed dark. Tests: BoardPinReachTests [nucleo-uc]
 - **A compass and a high-g accelerometer keep their own time.** Every reading of the compass was a new measurement; it now measures in 6 ms, or at its set rate, and the registers hold the last one until then. An ADXL375 that was read every millisecond took 500 of its 800 samples a second. Tests: InterruptPinTests [kesme-ucu]
 - **Modules at one I²C address all answer.** Only the first one did: with that one unpowered the other was not there either, and of two displays at one address one stayed dark. Now all of them take what is written, and a bit that is read is 1 only where each of them lets the line go. Fault finding tells of the shared address and which part to set to another. Tests: I2cAddressTests [i2c-adres]
+- **A BMP280 takes its time to measure.** It had its result at once; it now takes the data sheet's 5.5 … 37.5 ms, and a sketch that reads before that gets the measurement before, as on the board. Its filter, standby times, status bit and noise are the sheet's too, one read never mixes two measurements, and under water it feels the water. Tests: BarometerTests [bmp-olcumu]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

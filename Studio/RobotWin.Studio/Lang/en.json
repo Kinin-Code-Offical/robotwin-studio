@@ -7822,6 +7822,8 @@
   "yumuşak geçiş 0→1": "smooth transition 0→1",
   "yumuşamaya yaklaşıyor": "approaching softening",
   "yön {0:0.0}° (manyetik)\nalan {1:0.000} {2:0.000} {3:0.000} G": "heading {0:0.0}° (magnetic)\nfield {1:0.000} {2:0.000} {3:0.000} G",
+  "basınç {0:0} Pa\nsıcaklık {1:0.00} °C": "pressure {0:0} Pa\ntemperature {1:0.00} °C",
+  "ivme  {0,7:0.0} {1,7:0.0} {2,7:0.0} m/s²": "accel {0,7:0.0} {1,7:0.0} {2,7:0.0} m/s²",
   "yönelim w": "orientation w",
   "yönelim x": "orientation x",
   "yönelim y": "orientation y",

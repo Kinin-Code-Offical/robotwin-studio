@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
     /// <summary>
     /// [sensorlog] Every reading the world's sensors publish while it runs, one CSV table per sensor: what the sensor
     /// measured, beside the truth where the simulation knows it (an IMU's real specific force and rate, a GPS fix's real
-    /// error), and a label column with the fault scenario active on that sensor at that moment ("normal" or the fault's
+    /// error, the pressure round a barometer), and a label column with the fault scenario active on that sensor at that moment ("normal" or the fault's
     /// id) — a labelled data set for sensor fusion and fault detection, made from the same run.
     /// </summary>
     public sealed class SensorLog
@@ -67,6 +67,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 case CompassReading c:
                     header = "time_s,bx_gauss,by_gauss,bz_gauss,heading_deg,label";
                     row = string.Join(",", t, N(c.Field.X), N(c.Field.Y), N(c.Field.Z), N(c.HeadingDeg), label);
+                    break;
+                case PressureReading p when p.Powered:
+                    header = "time_s,pressure_pa,temperature_c,true_pressure_pa,label";
+                    row = string.Join(",", t, N(p.Pressure), N(p.TemperatureC), N(p.TruePressure), label);
+                    break;
+                case AccelerometerReading a when a.Powered:
+                    header = "time_s,ax,ay,az,true_ax,true_ay,true_az,label";
+                    row = string.Join(",", t, N(a.Accel.X), N(a.Accel.Y), N(a.Accel.Z), N(a.TrueAccel.X), N(a.TrueAccel.Y), N(a.TrueAccel.Z), label);
                     break;
                 case EncoderReading e:
                     header = "time_s,count,counts_per_rev,angle_rad,rpm,label";

@@ -3,14 +3,14 @@ using System;
 namespace RobotTwin.CoreSim.Firmware.Devices
 {
     /// <summary>
-    /// Bosch BMP280 barometric pressure / temperature sensor on I²C (0x76/0x77) or SPI (4-wire, bit 7
-    /// of the register byte = read). Full register map: chip id 0x58 at 0xD0, soft reset 0xE0 (0xB6),
-    /// status 0xF3, ctrl_meas 0xF4 (oversampling, sleep/forced/normal), config 0xF5, data 0xF7–0xFC
-    /// and the factory trimming 0x88–0x9F. Raw ADC values are produced so that the datasheet's own
-    /// compensation formulas (applied by the sketch's library) return the true pressure and
-    /// temperature of the world at the sensor; noise follows the datasheet's RMS per oversampling.
+    /// Bosch BMP280 barometric pressure / temperature sensor on I²C (0x76/0x77) or SPI (4-wire, bit 7 of the register byte = read), by its
+    /// data sheet (BST-BMP280-DS001, rev. 1.14): chip id 0x58 at 0xD0, soft reset 0xE0 (0xB6), status 0xF3, ctrl_meas 0xF4, config 0xF5, data
+    /// 0xF7–0xFC, trimming 0x88–0x9F. Raw values are made so that the sheet's own compensation gives what is round the chip.
+    /// [bmp-olcumu] A measurement takes its typical time (§3.8.1): forced mode makes one and sleeps, normal mode waits t_sb and makes the next;
+    /// what the registers hold until it ends is the one before. The IIR filter (§3.3.3) runs over both values, the noise is Table 8's and 9's
+    /// without it, and a burst read sees one measurement (§3.10). Not modelled: the ±1 hPa of offset, the drift, 3-wire SPI.
     /// </summary>
-    public sealed class Bmp280 : II2cDevice, ISpiDevice, ISuppliedDevice
+    public sealed class Bmp280 : ClockedSensor, II2cDevice, ISpiDevice, IPressureChip
     {
         // Datasheet example trimming values (section 3.12): a real part has its own; these are valid ones.
         private const ushort T1 = 27504;
@@ -18,29 +18,42 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         private const ushort P1 = 36477;
         private const short P2 = -10685, P3 = 3024, P4 = 2855, P5 = 140, P6 = -7, P7 = 15500, P8 = -14600, P9 = 6000;
 
+        private const byte CtrlMeas = 0xF4, Config = 0xF5, Press = 0xF7, Temp = 0xFA;
+        private const int Skipped = 0x80000;   // what a value that is not measured reads
+        private static readonly double[] StandbyMs = { 0.5, 62.5, 125, 250, 500, 1000, 2000, 4000 };
+        private static readonly double[] NoisePa = { 3.3, 2.6, 2.1, 1.6, 1.3 };              // Table 8, filter off, ×1 … ×16
+        private static readonly double[] NoiseC = { 0.005, 0.004, 0.003, 0.003, 0.002 };     // Table 9
+
         private readonly byte[] _reg = new byte[256];
-        private readonly Func<double> _pressurePa;
-        private readonly Func<double> _temperatureC;
-        private readonly Random _noise;
         private int _pointer;
         private bool _pointerSet;
         private bool _spiFirst;
         private bool _spiRead;
         private int _spiWritePhase;
+        private double _starts, _ends = double.PositiveInfinity;   // the measurement it is at, or waits for in its standby
+        private int _next = -1;                                    // ctrl_meas written during a measurement: it holds when that one ends
+        private double _filteredPa = double.NaN, _filteredC = double.NaN;
+        private bool _burst;                                       // the data is being read
+        private (int Pressure, int Temperature)? _shadow;
 
-        public Bmp280(byte address, Func<double> pressurePa, Func<double> temperatureC, int seed = 1)
+        public Bmp280(byte address = 0x76, int seed = 280) : base(seed)
         {
             Address = address;
-            _pressurePa = pressurePa;
-            _temperatureC = temperatureC;
-            _noise = new Random(seed);
             Reset();
         }
 
         public byte Address { get; }
 
+        /// <summary>The pressure at its port (Pa) and its die's temperature (°C): what a measurement that ends now finds.</summary>
+        public double Pressure { get; set; } = 101325;
+
+        public double TemperatureC { get; set; } = 25;
+
         /// <summary>Number of completed measurements (forced or normal mode).</summary>
         public int Measurements { get; private set; }
+
+        /// <summary>What it measured last, as a program compensates it (Pa; °C); NaN: that one was skipped.</summary>
+        public PressureTold? Last { get; private set; }
 
         private bool _supplied = true;
 
@@ -50,7 +63,12 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             get => _supplied;
             set
             {
-                if (_supplied && !value) Reset();
+                if (_supplied && !value)
+                {
+                    Reset();
+                    Last = null;
+                }
+
                 _supplied = value;
             }
         }
@@ -58,6 +76,7 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         public void Reset()
         {
             Array.Clear(_reg, 0, _reg.Length);
+            (_ends, _next, _filteredPa, _filteredC, _burst, _shadow) = (double.PositiveInfinity, -1, double.NaN, double.NaN, false, null);
             _reg[0xD0] = 0x58;
             void U16(int a, int v)
             {
@@ -77,15 +96,15 @@ namespace RobotTwin.CoreSim.Firmware.Devices
             U16(0x9A, P7);
             U16(0x9C, P8);
             U16(0x9E, P9);
-            // Data registers read 0x80000 until the first measurement.
-            _reg[0xF7] = 0x80;
-            _reg[0xFA] = 0x80;
+            Store((Skipped, Skipped));   // until the first measurement
         }
 
         // ------------------------------------------------------------------ I²C
 
         public bool Start(bool read)
         {
+            if (!Powered) return false;
+            Settle();
             if (!read) _pointerSet = false;
             return true;
         }
@@ -103,14 +122,14 @@ namespace RobotTwin.CoreSim.Firmware.Devices
 
         public byte Read(bool ack) => ReadRegister(_pointer++);
 
-        public void Stop()
-        {
-        }
+        public void Stop() => EndBurst();
 
         // ------------------------------------------------------------------ SPI
 
         public void Select(bool selected)
         {
+            Settle();
+            if (!selected) EndBurst();
             _spiFirst = selected;
             _spiWritePhase = 0;
         }
@@ -138,76 +157,140 @@ namespace RobotTwin.CoreSim.Firmware.Devices
         private byte ReadRegister(int a)
         {
             a &= 0xFF;
-            if (a == 0xF7 && (_reg[0xF4] & 3) == 3) Measure();   // normal mode: data are fresh at every burst read
+            Settle();
+            if (a >= Press && a < Temp + 3) _burst = true;
+            if (a == 0xF3) return (byte)(Measuring ? 0x08 : 0);
             return _reg[a];
         }
 
         private void WriteRegister(int a, byte v)
         {
             a &= 0xFF;
+            Settle();
             switch (a)
             {
                 case 0xE0:
                     if (v == 0xB6) Reset();
                     return;
-                case 0xF4:
-                    _reg[0xF4] = v;
-                    int mode = v & 3;
-                    if (mode == 1 || mode == 2)
+                case CtrlMeas:
+                    if (Measuring)
                     {
-                        Measure();
-                        _reg[0xF4] = (byte)(v & 0xFC);   // forced: back to sleep when done
+                        if (_next < 0) _next = v;   // §3.6.4: it is carried out when the measurement has ended, and those after it are not
+                        return;
                     }
-                    else if (mode == 3) Measure();
+
+                    Control(v, Now);
                     return;
-                case 0xF5:
-                    _reg[0xF5] = (byte)(v & 0xFD);
+                case Config:
+                    if ((v & 0x1C) != (_reg[Config] & 0x1C)) _filteredPa = _filteredC = double.NaN;
+                    _reg[Config] = (byte)(v & 0xFD);
                     return;
             }
         }
 
-        private static readonly double[] NoisePa = { 0, 2.62, 1.69, 1.13, 0.80, 0.62 };   // RMS by osrs_p (×1, ×2, ×4, ×8, ×16)
+        // ------------------------------------------------------------------ measuring
 
-        private void Measure()
+        private int Mode => _reg[CtrlMeas] & 3;
+
+        private bool Measuring => Now >= _starts && Now < _ends && !double.IsPositiveInfinity(_ends);
+
+        /// <summary>Oversampling (0: skipped, 1, 2, 4, 8, 16) of three bits of ctrl_meas.</summary>
+        private static int Samples(int bits) => bits == 0 ? 0 : 1 << Math.Min(4, bits - 1);
+
+        private int PressureSamples => Samples((_reg[CtrlMeas] >> 2) & 7);
+        private int TemperatureSamples => Samples((_reg[CtrlMeas] >> 5) & 7);
+        private int Filter => 1 << Math.Min(4, (_reg[Config] >> 2) & 7);
+
+        /// <summary>Typical time of a measurement (s): Table 13's 5.5 ms at ×1/×1 … 37.5 ms at ×16/×2.</summary>
+        public double MeasurementTime => (1 + 2 * TemperatureSamples + (PressureSamples > 0 ? 2 * PressureSamples + 0.5 : 0)) * 1e-3;
+
+        public double? ConversionEnds => double.IsPositiveInfinity(_ends) ? (double?)null : _ends;
+
+        private void Control(byte v, double now)
+        {
+            _reg[CtrlMeas] = v;
+            _starts = now;
+            _ends = Mode == 0 ? double.PositiveInfinity : After(now, MeasurementTime);
+        }
+
+        /// <summary>Ends the measurements that are due, with the pressure and temperature it has now.</summary>
+        public void Settle()
+        {
+            double now = Now;
+            if (now < _ends || double.IsPositiveInfinity(_ends)) return;
+            double period = StandbyMs[(_reg[Config] >> 5) & 7] * 1e-3 + MeasurementTime;
+            if (Mode == 3 && now - _ends > 100 * period) _ends += Math.Floor((now - _ends) / period - 90) * period;   // not looked at for long: the filter's memory is shorter
+            while (now >= _ends)
+            {
+                double ended = _ends;
+                Measure(ended);
+                if (_next >= 0)
+                {
+                    byte v = (byte)_next;
+                    _next = -1;
+                    Control(v, ended);
+                }
+                else if (Mode == 3)
+                {
+                    _starts = ended + StandbyMs[(_reg[Config] >> 5) & 7] * 1e-3;
+                    _ends = After(_starts, MeasurementTime);
+                }
+                else Control((byte)(_reg[CtrlMeas] & 0xFC), ended);   // forced: back to sleep when done
+
+                if (Clock != null) continue;
+                if (Mode == 3) _ends = now;   // without a clock each look finds a new one
+                break;
+            }
+        }
+
+        private void Measure(double at)
         {
             Measurements++;
-            int osrsT = (_reg[0xF4] >> 5) & 7, osrsP = (_reg[0xF4] >> 2) & 7;
-            double t = _temperatureC();
-            double p = _pressurePa();
-            if (osrsT > 0)
+            int osrT = TemperatureSamples, osrP = PressureSamples, filter = Filter;
+            double Filtered(double before, double now) => filter == 1 || double.IsNaN(before) ? now : (before * (filter - 1) + now) / filter;
+            // a step of 16 bits and one more for each doubling, the 20 bits whole behind the filter; the sheet's noise has that step's in it
+            int Cut(int osr) => filter > 1 ? 0 : 4 - (int)Math.Round(Math.Log(osr, 2));
+            static double Sigma(double told, double step) => Math.Sqrt(Math.Max(0, told * told - step * step / 12));
+
+            int adcT = Skipped, adcP = Skipped;
+            double celsius = TemperatureC;
+            if (osrT > 0)
             {
-                t += Gauss() * 0.005;
-                int adcT = InverseTemperature(t);
-                Store(0xFA, adcT, osrsT);
-                if (osrsP > 0)
-                {
-                    int tFine = TFine(adcT);
-                    p += Gauss() * NoisePa[Math.Min(5, osrsP)];
-                    Store(0xF7, InversePressure(p, tFine), osrsP);
-                }
-                else Store(0xF7, 0x80000, 1);
+                int cut = Cut(osrT);
+                _filteredC = Filtered(_filteredC, celsius + Sigma(NoiseC[(int)Math.Round(Math.Log(osrT, 2))], filter > 1 ? 0 : 0.005 / osrT) * Gauss());
+                adcT = Rounded(InverseTemperature(_filteredC), cut);
             }
-            else
+
+            if (osrP > 0)
             {
-                Store(0xFA, 0x80000, 1);
-                Store(0xF7, 0x80000, 1);
+                int cut = Cut(osrP);
+                _filteredPa = Filtered(_filteredPa, Pressure + Sigma(NoisePa[(int)Math.Round(Math.Log(osrP, 2))], filter > 1 ? 0 : 2.62 / osrP) * Gauss());
+                adcP = Rounded(InversePressure(_filteredPa, TFine(osrT > 0 ? adcT : InverseTemperature(celsius))), cut);
             }
+
+            if (_burst) _shadow = (adcP, adcT);
+            else Store((adcP, adcT));
+            Last = new PressureTold(at, osrP > 0 ? CompensatePressure(adcP, TFine(osrT > 0 ? adcT : InverseTemperature(celsius))) / 256.0 : double.NaN,
+                osrT > 0 ? CompensateTemperature(adcT) / 100.0 : double.NaN, Pressure);
         }
 
-        /// <summary>20-bit result at oversampling ×1 has 16 bits; each doubling adds one bit (datasheet 3.4).</summary>
-        private void Store(int msb, int adc, int osrs)
+        private static int Rounded(int raw, int cut) => Math.Min((1 << 20) - 1, (raw + ((1 << cut) >> 1)) >> cut << cut);
+
+        private void EndBurst()
         {
-            int bits = 16 + Math.Min(4, Math.Max(0, osrs - 1));
-            adc &= ~((1 << (20 - bits)) - 1);
-            _reg[msb] = (byte)(adc >> 12);
-            _reg[msb + 1] = (byte)(adc >> 4);
-            _reg[msb + 2] = (byte)((adc & 0xF) << 4);
+            _burst = false;
+            if (_shadow is { } held) Store(held);
+            _shadow = null;
         }
 
-        private double Gauss()
+        private void Store((int Pressure, int Temperature) adc)
         {
-            double u1 = 1.0 - _noise.NextDouble(), u2 = _noise.NextDouble();
-            return Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2);
+            foreach (var (msb, raw) in new[] { (Press, adc.Pressure), (Temp, adc.Temperature) })
+            {
+                _reg[msb] = (byte)(raw >> 12);
+                _reg[msb + 1] = (byte)(raw >> 4);
+                _reg[msb + 2] = (byte)((raw & 0xF) << 4);
+            }
         }
 
         // ---- datasheet compensation (8.2, integer versions) and their inverses

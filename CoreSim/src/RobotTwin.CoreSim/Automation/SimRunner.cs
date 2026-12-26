@@ -492,7 +492,7 @@ namespace RobotTwin.CoreSim.Automation
         private readonly SignalLines _signals = new SignalLines();   // [kesme-ucu]
 
         /// <summary>[havacilik-i2c] The pressure and high-g modules on its buses.</summary>
-        private readonly Sandbox.Sensing.FeltModules _felt = new Sandbox.Sensing.FeltModules();
+        private protected readonly Sandbox.Sensing.FeltModules _felt = new Sandbox.Sensing.FeltModules();
 
         /// <summary>Firmware replacing a board's own (board refdes or object id → Intel HEX text), applied on reset.</summary>
         public Dictionary<string, string> FirmwareOverrides { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1899,7 +1899,7 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("columns", out var cs) ? cs : "16", out var cc) ? cc : 16,
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address),
                     "mpu6050" => SeededMpu(fullRef, address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
-                    "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
+                    AvionicsParts.Bmp280Id => Firmware.SpiWiring.Barometer(fullRef, parameters, BusContext()),
                     AvionicsParts.Ms5611Id or AvionicsParts.Ms5837Id => Firmware.SpiWiring.PressureModule(fullRef, def, parameters, BusContext()),
                     AvionicsParts.Adxl375Id => new Firmware.Devices.Adxl375(address, J.StableHash(fullRef) ^ (Seed * 7919 + 375))
                         { Clock = () => Simulator?.Time ?? 0, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false") },
@@ -1934,6 +1934,16 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[havacilik-i2c] What the pressure and high-g modules on the buses feel, once what carries them has moved at <paramref name="moved"/> (s).</summary>
         protected void Feel(double moved, Func<string, Sandbox.Sensing.CarriedSensors.Motion>? motion = null) =>
             _felt.Advance(moved, Gravity, motion ?? (_ => Sandbox.Sensing.CarriedSensors.Motion.None), PressureRound, TemperatureOf);
+
+        /// <summary>[basinc-oku] The pressure and high-g modules of the run, by designator.</summary>
+        internal IEnumerable<(string RefDes, string PartId, string Type)> FeltParts()
+        {
+            foreach (var (r, def, _) in AllParts())
+                if (Sandbox.Sensing.FeltModules.TypeOf(def.Id) is { } type) yield return (r, def.Id, type);
+        }
+
+        /// <summary>[basinc-oku] What one of <see cref="FeltParts"/> measured last; null: nothing yet, or no board can ask it.</summary>
+        internal Sandbox.Sensing.SensorReading? Felt(string refDes) => _felt.Latest(refDes, refDes, refDes);
 
         /// <summary>[ambient] Temperature of the part with this designator (°C): the object it is on; the ambient air here.</summary>
         protected virtual double TemperatureOf(string fullRef) => AmbientC;
@@ -2016,10 +2026,6 @@ namespace RobotTwin.CoreSim.Automation
             return new Firmware.SpiWiring.Context
             {
                 PinVolts = (r, p) => Simulator == null ? 0 : c.PinVoltage(Simulator, r, p),
-                AmbientC = () => AmbientC,
-                AltitudeOf = AltitudeOf,
-                PressureOf = PressureOf,
-                TemperatureOf = TemperatureOf,
                 Seed = Seed * 7919 + 17,
                 Now = () => Simulator?.Time ?? 0,   // [d8-8]
                 Can = Can

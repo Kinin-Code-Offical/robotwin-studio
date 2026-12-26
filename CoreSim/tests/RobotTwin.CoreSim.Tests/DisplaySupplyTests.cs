@@ -80,7 +80,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             bool on = true;
             var imu = new Mpu6050();
-            var air = new Bmp280(0x76, () => 101325, () => 20);
+            var air = new Bmp280();
             var can = new Mcp2515(null, () => 0);
             var watch = new SupplyWatch();
             foreach (var chip in new object[] { imu, air, can, new object() }) watch.Add(chip, () => on);

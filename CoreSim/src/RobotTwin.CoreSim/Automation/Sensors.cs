@@ -368,6 +368,7 @@ namespace RobotTwin.CoreSim.Automation
                 var mounted = new HashSet<string>(v.Mechanics.Sensors.Select(l => l.Mount.RefDes), StringComparer.OrdinalIgnoreCase);
                 foreach (var s in ModuleSensor.Of(v.Carried, v.Pictures, VehicleRunner.VehicleId, v.Mechanics.FootOf))
                     if (s.Type != "imu" || !mounted.Contains(s.Name)) yield return s;   // [arac-lidar] an IMU at its mount is there already
+                foreach (var s in ModuleSensor.Felt(v, VehicleRunner.VehicleId, v.Mechanics.FootOf)) yield return s;   // [basinc-oku]
                 foreach (var s in EncoderSensor.Of(v, VehicleRunner.VehicleId)) yield return s;   // [arac-okuma]
                 yield return new ImuSensor(v, new SensorSpec { Name = "imu", Type = "imu", Object = VehicleRunner.VehicleId });
                 yield return new GpsSensor(v, new SensorSpec { Name = "gps", Type = "gps", Object = VehicleRunner.VehicleId });
@@ -376,6 +377,7 @@ namespace RobotTwin.CoreSim.Automation
             else if (_runner is CircuitRunner c)
             {
                 foreach (var s in ModuleSensor.Of(c.Carried, c.Pictures, null)) yield return s;   // [arac-lidar]
+                foreach (var s in ModuleSensor.Felt(c, null)) yield return s;   // [basinc-oku]
                 foreach (var s in EncoderSensor.Of(c, null)) yield return s;   // [arac-okuma]
             }
         }
