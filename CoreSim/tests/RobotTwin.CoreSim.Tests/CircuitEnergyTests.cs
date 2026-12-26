@@ -331,7 +331,7 @@ namespace RobotTwin.CoreSim.Tests
             var (own, wired) = (told.Single(x => (string)x!["name"]! == ids[0])!, told.Single(x => (string)x!["name"]! == ids[1])!);
             _out.WriteLine(own.ToJsonString());
             _out.WriteLine(wired.ToJsonString());
-            foreach (var (field, part) in new[] { ("speed_rpm", 0.02), ("current_a", 0.03) })
+            foreach (var (field, part) in new[] { ("speed_rpm", 0.005), ("current_a", 0.01) })
                 Assert.InRange(Math.Abs((double)own[field]! / (double)wired[field]!), 1 - part, 1 + part);
             Assert.InRange((double)own["winding_c"]!, (double)wired["winding_c"]! - 1.5, (double)wired["winding_c"]! + 1.5);
         }

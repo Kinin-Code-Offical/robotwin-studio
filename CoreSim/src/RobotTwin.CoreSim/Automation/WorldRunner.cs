@@ -94,7 +94,7 @@ namespace RobotTwin.CoreSim.Automation
 
             /// <summary>[actuator-state] Voltage mode: the winding's current at the rotor's speed, (V − k·ω·G) / R (A).</summary>
             public double Current => Motor == null || Joint == null || Motor.Failure == FailureMode.Open ? 0
-                : (Value - Motor.MotorConstant * (Turning ? Joint.DriveRun : Joint.Speed) * Motor.GearRatio) / Math.Max(1e-9, Motor.Resistance);
+                : (Value - Motor.HotConstant * (Turning ? Joint.DriveRun : Joint.Speed) * Motor.GearRatio) / Math.Max(1e-9, Motor.HotResistance);
         }
 
         private readonly Dictionary<string, PortCommand> _ports = new Dictionary<string, PortCommand>(StringComparer.OrdinalIgnoreCase);
@@ -1885,16 +1885,17 @@ namespace RobotTwin.CoreSim.Automation
                     // the gearbox multiplies by the ratio squared. [rotor-satir] The rotor is solved with the bodies, as a
                     // circuit's is; its line's slope and its viscous friction over the step are as more of its inertia (implicit:
                     // stable for any step however light the rotor), and its dry friction and its gears' loss are the shaft's.
+                    // [sicak-sargi] Its winding and its magnets are as warm as they are, as in a circuit.
                     var m = cmd.Motor!;
                     m.Bench = cmd.Value;   // [surulen-motor]
-                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.Failure == FailureMode.Open ? 0 : m.MotorConstant * g;
+                    double h = Physics?.Step ?? 1e-3, g = m.GearRatio, k = m.Failure == FailureMode.Open ? 0 : m.HotConstant * g, ohms = Math.Max(1e-6, m.HotResistance);
                     if (!cmd.Turning) joint.DriveRun = joint.SpinGiven = joint.Speed;
                     cmd.Turning = true;
-                    double rotor = Math.Max(1e-12, m.Inertia * g * g), slope = k * k / Math.Max(1e-6, m.Resistance);
+                    double rotor = Math.Max(1e-12, m.Inertia * g * g), slope = k * k / ohms;
                     joint.DriveInertia = rotor + h * (slope + m.ViscousFriction * g * g);
                     joint.DriveSpin = m.OutputSpin;
                     joint.Drive = JointDrive.Velocity;
-                    joint.TargetSpeed = (rotor * joint.DriveRun + h * k * cmd.Value / Math.Max(1e-6, m.Resistance)) / joint.DriveInertia;
+                    joint.TargetSpeed = (rotor * joint.DriveRun + h * k * cmd.Value / ohms) / joint.DriveInertia;
                     joint.Damping = 0;
                     joint.MaxTorque = double.PositiveInfinity;
                     joint.Friction = Physics?.Scene.GearFriction(joint, m.GearEfficiency, m.CoulombFriction * g) ?? 0;   // [disli-verim]

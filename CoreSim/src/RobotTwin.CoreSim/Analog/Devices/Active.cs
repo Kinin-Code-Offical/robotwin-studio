@@ -907,7 +907,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             LoadTorque = 0;
             _wPrev = Jammed ? 0 : speed * GearRatio;
             _wDotPrev = 0;
-            _benchAmperes = _bench is double volts && !double.IsNaN(volts) && Failure != FailureMode.Open ? (volts - MotorConstant * _wPrev) / Math.Max(1e-9, Resistance) : 0;
+            _benchAmperes = _bench is double volts && !double.IsNaN(volts) && Failure != FailureMode.Open ? (volts - HotConstant * _wPrev) / Math.Max(1e-9, HotResistance) : 0;
         }
 
         private double _shaftImpulse, _shaftSeconds;   // [rotor-satir] what the shaft took over the bodies' steps since the circuit's last
