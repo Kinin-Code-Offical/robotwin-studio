@@ -108,6 +108,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(expected, Analyze(sch).Where(d => d.Code == "DRIVER_ASLEEP").Select(d => d.InEnglish().Title));   // and before it runs
         }
 
+        /// <summary>
+        /// [surucu-gerilim] A motor driver is held against the highest supply its data sheet runs it from: told above it, burnt 15 % above it.
+        /// A TB6612FNG for 13.5 V drove a motor from 24 V without a word.
+        /// </summary>
+        [Theory]
+        [InlineData("tb6612fng", 9, 14.5, 16)]
+        [InlineData("tb6612-ch", 9, 14.5, 16)]
+        [InlineData("l298n-ch", 24, 48, 54)]
+        [InlineData("drv8833", 7.4, 11.5, 13)]
+        [InlineData("a4988", 24, 37, 42)]
+        [InlineData("drv8825", 24, 47, 53)]
+        [InlineData("tmc2209", 12, 31, 35)]
+        public void AMotorDriverKnowsTheHighestSupplyItTakes(string driver, double well, double tooHigh, double burns)
+        {
+            foreach (var (volts, told, broken) in new[] { (well, false, false), (tooHigh, true, false), (burns, false, true) })
+            {
+                string v = volts.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                Schematic sch;
+                if (MotionParts.IsDriver(Lib.Get(Lib.FindPreset(driver)!.PartId)!.Id)) sch = Stepper(driver, driver == "tmc2209" ? "" : "RST-VDD SLP-VDD", v);
+                else
+                {
+                    sch = new Schematic();
+                    var (vm, u) = (Add(sch, "dc-source", 0), Add(sch, driver, 40));
+                    vm.Parameters["voltage"] = v;
+                    Tie(sch, vm, "+", "VM");
+                    Tie(sch, vm, "-", "GND");
+                    Tie(sch, u, "VM", "VM");
+                    Tie(sch, u, "GND", "GND");
+                }
+
+                var (list, _, compiled, _) = Simulate(sch, 0.05, damage: true);
+                Assert.Equal(told ? 1 : 0, list.Count(d => d.Code == "OVER_RATING" && d.Severity == DiagnosisSeverity.Error && d.InEnglish().Title.EndsWith("motor supply above its rating", StringComparison.Ordinal)));
+                var failed = list.Where(d => d.Code == "FAILED").Select(d => d.InEnglish()).ToList();
+                Assert.Equal(broken, failed.Count > 0);
+                Assert.All(failed, d => Assert.StartsWith("Motor supply " + volts.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " V (at most ", d.Detail));
+                Assert.All(failed, d => Assert.Equal("Lower the motor supply or use a higher-voltage driver. Then repair (replace) the part.", d.Suggestion));
+            }
+        }
+
         [Fact]
         public void LedStraightAcrossABatteryNeedsAResistor()
         {

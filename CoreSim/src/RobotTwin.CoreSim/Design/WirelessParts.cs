@@ -186,7 +186,7 @@ namespace RobotTwin.CoreSim.Design
                     var halves = new List<AveragedPwmDriver>();
                     foreach (var (input, output, pair) in new[] { ("AIN1", "AOUT1", "AIN2"), ("AIN2", "AOUT2", "AIN1"), ("BIN1", "BOUT1", "BIN2"), ("BIN2", "BOUT2", "BIN1") })
                     {
-                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, ResistanceTempCo = 0.0019, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot, ShutdownHysteresis = 45 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
+                        var d = c.Add(new AveragedPwmDriver(c.Sub(output), vm, c.Pin(output), gnd) { Resistance = r / 2, CurrentRating = imax, MaxSupply = c.Num("vmax", 10.8), ResistanceTempCo = 0.0019, TransitionTime = 340e-9, OverCurrentTrip = trip, ShutdownTempC = hot, ShutdownHysteresis = 45 });   // [anahtarlama-kaybi] tR 180 + tF 160 ns
                         halves.Add(d);
                         d.ControlNode = c.Pin(input);
                         d.PartnerNode = c.Pin(pair);
@@ -207,6 +207,7 @@ namespace RobotTwin.CoreSim.Design
             drv.Parameters.Add(new ParameterDefinition("model", "Model", "DRV8833", ""));
             drv.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci (HS+LS)", "0.36", "Ω"));
             drv.Parameters.Add(new ParameterDefinition("imax", "Sürekli akım / kanal", "1.5", "A"));
+            drv.Parameters.Add(new ParameterDefinition("vmax", "En yüksek motor beslemesi", "10.8", "V"));
             drv.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "2", "V"));
             drv.Parameters.Add(new ParameterDefinition("iocp", "Aşırı akımda kapanma", "3.3", "A"));
             drv.Parameters.Add(new ParameterDefinition("tsd", "Isıl kapanma", "160", "°C"));

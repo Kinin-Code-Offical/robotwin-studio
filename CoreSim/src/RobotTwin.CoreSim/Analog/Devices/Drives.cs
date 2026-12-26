@@ -31,6 +31,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Continuous current rating; far above it the switch fails short.</summary>
         public double CurrentRating { get; set; } = 5.0;
 
+        /// <summary>[surucu-gerilim] The highest supply its data sheet runs it from (V); 15 % above that its transistors give in and it fails short. 0: not told.</summary>
+        public double MaxSupply { get; set; }
+
+        /// <summary>[surucu-gerilim] What it is fed (V).</summary>
+        public double SupplyVoltage { get; private set; }
+
+        /// <summary>[surucu-gerilim] Of the outputs of one chip, the one that speaks for what they share.</summary>
+        internal bool SpeaksForItsChip => Chip.Length == 0 || ReferenceEquals(Chip[0], this);
+
         public double ThermalResistance { get; set; } = 80.0;
         public ThermalState Thermal { get; } = new ThermalState(80.0, 0.05);
 
@@ -573,7 +582,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             Thermal.Reset(25.0);
             OutputCurrent = OutputVoltage = Power = 0.0;
-            SwitchingLoss = SwitchingFrequencyNow = InputPower = _switchDraw = 0.0;
+            SwitchingLoss = SwitchingFrequencyNow = InputPower = _switchDraw = SupplyVoltage = 0.0;
             _edgeHigh = false;
             _lastRise = -1;
             _edgePeriod = 0.0;
@@ -714,7 +723,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [anahtarlama-kaybi] the switching loss: twice a period the switch crosses the supply carrying the current it
             // conducts, ½·V·I·(tr + tf) each period, taken from the supply.
             double conducting = Math.Max(1e-9, Conduction);
-            double vSupply = Math.Max(0.0, ctx.V(Input, Ground));
+            double vSupply = SupplyVoltage = Math.Max(0.0, ctx.V(Input, Ground));
             double iSwitched = Math.Abs(OutputCurrent) / conducting;
             SwitchingFrequencyNow = ctx.IsDc || ShutDown ? 0.0 : SwitchingFrequencyAt(ctx);
             _switchDraw = vSupply > 0.0 ? 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow : 0.0;
@@ -736,6 +745,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 Fail(FailureMode.Short, EventCodes.DriverOvercurrent, $"{Math.Abs(OutputCurrent):F1} A ile sürücü yandı (sınır {CurrentRating:G3} A)",
                     Invariant($"driver burnt out at {Math.Abs(OutputCurrent):F1} A (limit {CurrentRating:G3} A)"), ctx);
+            }
+            else if (MaxSupply > 0 && vSupply > MaxSupply * 1.15)
+            {
+                Fail(FailureMode.Short, EventCodes.DriverOvervoltage, $"motor beslemesi {vSupply:F1} V (en çok {MaxSupply:G3} V): köprü kısa devre oldu",
+                    Invariant($"motor supply {vSupply:F1} V (at most {MaxSupply:G3} V): the bridge failed short"), ctx);
             }
         }
 

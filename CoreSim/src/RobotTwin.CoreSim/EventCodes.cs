@@ -95,6 +95,7 @@ namespace RobotTwin.CoreSim
         public const string PinDriverBurnt = "pin_driver_burnt";
         public const string DriverOverheated = "driver_overheated";
         public const string DriverOvercurrent = "driver_overcurrent";
+        public const string DriverOvervoltage = "driver_overvoltage";
         public const string DriverCurrentShutdown = "driver_current_shutdown";
         public const string DriverThermalShutdown = "driver_thermal_shutdown";
         public const string LampFilamentBroken = "lamp_filament_broken";
@@ -334,6 +335,7 @@ namespace RobotTwin.CoreSim
             [PinDriverBurnt] = "A microcontroller pin's driver burnt out.",
             [DriverOverheated] = "A motor driver's switches overheated and failed short.",
             [DriverOvercurrent] = "A motor driver burnt out on a current past its rating.",
+            [DriverOvervoltage] = "A motor driver's supply passed its rating and its bridge gave in.",
             [DriverCurrentShutdown] = "A motor driver turned its bridge off on too much current; it tries again by itself.",
             [DriverThermalShutdown] = "A motor driver turned its outputs off on its own temperature; it goes on once it has cooled.",
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",

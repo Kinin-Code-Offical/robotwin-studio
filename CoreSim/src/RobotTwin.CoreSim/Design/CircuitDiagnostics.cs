@@ -514,6 +514,11 @@ namespace RobotTwin.CoreSim.Design
                     break;
                 case AveragedPwmDriver drv:
                     yield return new DeviceLoad("I", "Çıkış akımı", "A", drv.CurrentRating, LoadJudged.ByMean, d => ((AveragedPwmDriver)d).OutputCurrent, lasting: true);
+                    if (drv.MaxSupply > 0 && drv.SpeaksForItsChip)   // [surucu-gerilim]
+                        yield return new DeviceLoad("VM", "Motor beslemesi", "V", drv.MaxSupply, LoadJudged.ByPeak, d => ((AveragedPwmDriver)d).SupplyVoltage);
+                    break;
+                case StepperDriver step:
+                    yield return new DeviceLoad("VM", "Motor beslemesi", "V", step.MaxVmot, LoadJudged.ByPeak, d => ((StepperDriver)d).SupplyVoltage);
                     break;
                 case Battery b when b.CapacityAh > 0:
                     yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => ((Battery)d).Current, lasting: true);
@@ -851,6 +856,9 @@ namespace RobotTwin.CoreSim.Design
                 case DcMotor motor:
                     return reason + Peak("T", string.Empty) +
                            " Sargı akımı I²·R kadar ısı üretir; motor kilitlenince (stall) akım en yüksek değerine çıkar ve sargı yanar.";
+                case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
+                case StepperDriver sd when sd.SupplyVoltage > sd.MaxVmot * 1.15:
+                    return reason + "Köprünün transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden geçer.";
                 case AveragedPwmDriver drv:
                     return reason + Peak("I", string.Empty) + " Motor sürücü sürekli akım sınırının üstünde zorlandı.";
                 case Battery b:
@@ -909,6 +917,9 @@ namespace RobotTwin.CoreSim.Design
                     return "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
                 case DcMotor _:
                     return "Motorun kilitlenmesini önleyin, akım sınırlı sürücü kullanın ve anma geriliminde çalıştırın.";
+                case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
+                case StepperDriver sd when sd.SupplyVoltage > sd.MaxVmot * 1.15:
+                    return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın. Sonra parçayı onarın (değiştirin).";
                 case AveragedPwmDriver _:
                     return "Motorun kilitlenme akımına dayanabilen bir sürücü seçin (ör. BTS7960 / VNH5019) ya da akım sınırlama ekleyin.";
                 case Battery _:
@@ -1616,6 +1627,9 @@ namespace RobotTwin.CoreSim.Design
                 case Bjt _:
                 case Mosfet _:
                     return "Daha yüksek değerli bir transistör seçin veya yükü azaltın.";
+                case AveragedPwmDriver _ when s.Key == "VM":   // [surucu-gerilim]
+                case StepperDriver _ when s.Key == "VM":
+                    return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın.";
                 case LinearRegulator _ when s.Key == "T":
                     return "Soğutucu ekleyin veya giriş-çıkış farkını azaltın.";
                 case LinearRegulator _:

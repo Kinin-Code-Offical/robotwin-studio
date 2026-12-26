@@ -549,6 +549,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[surucu-uyku] It holds its own SLEEP and RESET low until something makes them high (a DRV8825; an A4988 has no such resistors).</summary>
         private bool PullsDown => Chip == StepperChip.Drv8825;
 
+        /// <summary>[surucu-gerilim] The highest motor supply its data sheet runs it from (V); 15 % above that it burns out.</summary>
+        public double MaxVmot => Chip switch { StepperChip.Drv8825 => 45, StepperChip.Tmc2209 => 29, _ => 35 };
+
+        /// <summary>[surucu-gerilim] Its motor supply (V).</summary>
+        public double SupplyVoltage => _vmot;
+
         private double MinimumVmot => Chip switch { StepperChip.Drv8825 => 8.2, StepperChip.Tmc2209 => 4.75, _ => 8.0 };
 
         private double ShutdownC => Chip == StepperChip.A4988 ? 165 : 150;
@@ -923,6 +929,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= BurntC)
                 Fail(FailureMode.Open, EventCodes.DriverOverheated, $"step sürücüsü {Thermal.TemperatureC:F0} °C'de yandı",
                     Invariant($"the stepper driver burnt out at {Thermal.TemperatureC:F0} °C"), ctx);
+            if (ctx.EnableDamage && !IsFailed && _vmot > MaxVmot * 1.15)
+                Fail(FailureMode.Open, EventCodes.DriverOvervoltage, $"motor beslemesi {_vmot:F1} V (en çok {MaxVmot:G3} V): step sürücüsü yandı",
+                    Invariant($"motor supply {_vmot:F1} V (at most {MaxVmot:G3} V): the stepper driver burnt out"), ctx);
         }
 
         /// <summary>[yanan-acilir] Where the chip burns out (°C), well past its shutdown.</summary>

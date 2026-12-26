@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim.Design
             d.Parameters.Add(new ParameterDefinition("model", "Model", "L298N", ""));
             d.Parameters.Add(new ParameterDefinition("reg5v", "5 V regülatör (köprü)", "true", "", new[] { "true", "false" }));
             d.Parameters.Add(new ParameterDefinition("imax", "Sürekli akım / kanal", "2", "A"));
+            d.Parameters.Add(new ParameterDefinition("vmax", "En yüksek motor beslemesi", "46", "V"));
             d.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "2.3", "V"));
             d.Parameters.Add(new ParameterDefinition("rth", "Isıl direnç (soğutuculu)", "20", "K/W"));
             d.Parameters.Add(new ParameterDefinition("tsd", "Isıl kapanma", "150", "°C"));
@@ -117,6 +118,7 @@ namespace RobotTwin.CoreSim.Design
             d.Parameters.Add(new ParameterDefinition("model", "Model", "TB6612FNG", ""));
             d.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci (HS+LS)", "0.5", "Ω"));
             d.Parameters.Add(new ParameterDefinition("imax", "Sürekli akım / kanal", "1.2", "A"));
+            d.Parameters.Add(new ParameterDefinition("vmax", "En yüksek motor beslemesi", "13.5", "V"));
             d.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "2.3", "V"));
             d.Parameters.Add(new ParameterDefinition("rth", "Isıl direnç", "92", "K/W"));
             d.Parameters.Add(new ParameterDefinition("tsd", "Isıl kapanma", "175", "°C"));
@@ -131,6 +133,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 Resistance = resistance,
                 CurrentRating = rating,
+                MaxSupply = c.Num("vmax", 0),   // [surucu-gerilim] L298: 46 V (its board's regulator less), TB6612FNG: 13.5 V
                 TransitionTime = transition,
                 Conduction = 0,
                 LogicHigh = c.Num("logic", 2.3)
