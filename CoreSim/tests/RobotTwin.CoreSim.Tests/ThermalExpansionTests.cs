@@ -48,6 +48,40 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [isi-uyku] A 10 mm part that warms from 20 to 60 °C on a table over eight seconds, as an LED does: it wakes each time its surface
+        /// has grown by 5 µm, not at every step of its size (a fifth of a micrometre), and its shape follows the heat awake or asleep.
+        /// </summary>
+        [Fact]
+        public void ASmallPartThatWarmsUpStaysAtRest()
+        {
+            var w = new WorldDocument();
+            var part = w.AddBody("box", 0.01, 0.01, 0.01, new WorldPose(), "pla");
+            w.Environment.AmbientC = 20;
+            var p = WorldPhysics.Build(w, new ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            var body = p.Scene.Bodies.Single(b => !b.IsStatic);
+            for (int i = 0; i < 1500; i++) p.Advance(1e-3, null);
+            Assert.True(p.Scene.IsSleeping(body), "it rests before it warms");
+            double drawn = body.Shape!.Volume, alpha = RobotTwin.CoreSim.Analysis.Fem.StructuralMaterial.For("pla").Alpha;
+            int woken = 0, awake = 0;
+            bool was = true;
+            for (int i = 0; i < 8000; i++)
+            {
+                p.SetTemperature(part.Id, 20 + 40 * i / 8000.0);
+                p.Advance(1e-3, null);
+                bool asleep = p.Scene.IsSleeping(body);
+                if (was && !asleep) woken++;
+                if (!asleep) awake++;
+                was = asleep;
+            }
+
+            double grown = alpha * 40 * body.Shape!.BoundingRadius, k = 1 + alpha * (p.TemperatureOf(part.Id) - 20);
+            _out.WriteLine($"its surface grew {grown * 1e6:F1} µm: woken {woken} times, awake {awake / 80.0:F0} % of the time");
+            Assert.InRange(woken, (int)(grown / 5e-6) - 1, (int)(grown / 5e-6) + 1);
+            Assert.True(awake < 3000, $"awake for {awake} of 8000 ms");
+            Assert.InRange(body.Shape.Volume / drawn, k * k * k - 7e-5, k * k * k + 7e-5);   // (its size goes by steps of 2e-5)
+        }
+
+        /// <summary>
         /// [isi-genlesme] A wheel of 96 corners a side stays one as it warms: seen from the side, all round, its rim stands where the drawn
         /// one's does times 1 + α·ΔT. Built again from the 64 corners it touches things with, it was 0.1 % smaller at 50 °C instead of 0.6 % larger.
         /// </summary>

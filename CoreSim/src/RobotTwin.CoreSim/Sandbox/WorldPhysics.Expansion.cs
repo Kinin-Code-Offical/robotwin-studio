@@ -16,10 +16,16 @@ namespace RobotTwin.CoreSim.Sandbox
     public sealed partial class WorldPhysics
     {
         private readonly List<(WorldJoint World, SceneJoint Scene)> _fitJoints = new List<(WorldJoint, SceneJoint)>();
-        private readonly Dictionary<SceneBody, (CollisionShape Drawn, double Scale)> _drawn = new Dictionary<SceneBody, (CollisionShape, double)>();
+        private readonly Dictionary<SceneBody, (CollisionShape Drawn, double Scale, double Felt)> _drawn = new Dictionary<SceneBody, (CollisionShape, double, double)>();   // (its size now, and as it was last woken for it)
 
         /// <summary>[d5-5] How much a part's size has to move before its shape is built again (relative).</summary>
         private const double ExpansionStep = 2e-5;
+
+        /// <summary>
+        /// [isi-uyku] How far (m) a part's surface has to have grown before what lies still wakes for it, as far as a plug may creep under a sleeping
+        /// wire. Every step of its size woke it before, a fifth of a micrometre on a 10 mm LED: a table of warm LEDs never came to rest.
+        /// </summary>
+        private const double GrowthWakes = 5e-6;
 
         /// <summary>[d20-17] A plain bearing's running clearance on its diameter, as a share of the bore (H7/f7-like: 0.25 %).</summary>
         internal const double BushClearance = 0.0025;
@@ -44,12 +50,13 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var b in n.Solids)
             {
                 if (b.Shape is not { } shape || b.Pieces != null) continue;
-                if (!_drawn.TryGetValue(b, out var drawn)) _drawn[b] = drawn = (shape, 1);
+                if (!_drawn.TryGetValue(b, out var drawn)) _drawn[b] = drawn = (shape, 1, 1);
                 if (Math.Abs(scale - drawn.Scale) < ExpansionStep) continue;
                 if (drawn.Drawn.Grown(scale) is not { } grown) continue;
                 b.Shape = grown;
-                _drawn[b] = (drawn.Drawn, scale);
-                Scene.WakeAlone(b);
+                bool wakes = Math.Abs(scale - drawn.Felt) * drawn.Drawn.BoundingRadius >= GrowthWakes;
+                _drawn[b] = (drawn.Drawn, scale, wakes ? scale : drawn.Felt);
+                if (wakes) Scene.WakeAlone(b);
             }
         }
 
