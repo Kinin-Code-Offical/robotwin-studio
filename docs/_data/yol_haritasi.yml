@@ -7054,7 +7054,9 @@ asamalar:
     alan: Dünya
     oncelik: P3
     kim: Ana oturum
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-26
+    kanit: 'SoilTests.ASecondPassSinksNoFurther (0,05–2 m/s, 5–20 mm ızgara: iz Bekker''e %2 içinde, ikinci geçiş daha derin değil), AWheelLetGoOnSandRollsAsFarAsItsEnergyPresses (%1 içinde), TheSandsGripUnderASlippingWheelIsWhatJanosiAndHanamotoSay (%5 içinde), ADrivenWheelPullsAsBekkerAndWongSay (%10–60 kaymada yükün ellide biri içinde)'
     not: '0.14''teki e-toprak''ın devamı (7 Aralık). 0.14''te: toprağın bütün davranışları, Bekker ve Janosi–Hanamoto kıyasları, Kum ve toprak şablonu.'
   - id: fem-temas-2
     baslik: 'FEM temasında kısmi kayma (Cattaneo)'

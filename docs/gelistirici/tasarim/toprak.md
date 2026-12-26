@@ -86,20 +86,23 @@ Başsız koşucu ve uygulama aynı çekirdek katmanını kullanır.
 - Toprağın durumu, nem, iz, kazma, topaklar, gevşeme, suyun toprağa geçmesi, nem probu, API ve nemin görünüşü tamam.
 - Testler (`SoilTests`):
   - Durağan tekerleğin batması Bekker'e %8,4 içinde.
-  - Aynı yükle ikinci geçiş %6,9 daha derin. 8 Aralık: tekerleğin izi oturan batmayı izlediğinden (7 Aralık) 1 m/s'de
-    ilk geçiş Bekker'in üçte biri, ikinci geçiş ortalamada %25–28 daha derin; 0,2 m/s'de %14–18. Test atlanıyor,
-    düzeltme e-toprak-2'de.
+  - Yuvarlanan tekerlek 0,05–2 m/s'de, 5–20 mm ızgarada Bekker'in dediği izi bırakır (14,80 mm); aynı yükle ikinci geçiş
+    daha derine batmaz. 26 Aralık'a kadar 1 m/s'de iz Bekker'in yarısıydı, ikinci geçiş %42 daha derindi: toprağın
+    ezilirken geri itişi, zeminin itişi geriye yatırılarak veriliyordu; yatık yüzey yerinde duran bir rampa gibi tekerleği
+    kendi hızıyla yukarı atıyor, tekerlek 300 N'luk darbelerle sekiyordu. Artık direnç tekerleğin miline ayrı bir itiştir.
+  - Kumda serbest bırakılan tekerlek, enerjisi izi basmaya yettiği kadar gider: ½(m + I/r²)v² = R_c·x, %1 içinde (0,5–1,5 m/s).
+    Katmanın kendi yuvarlanma katsayısı aynı kum için ikinci kez sayılıyordu ve tekerlek dörtte bir erken duruyordu.
   - 5 mm'lik şeridin taşıma gücü elle hesaba %0,5 içinde.
   - Kenarına 40 N basılan bıçak kuma gömülür; kazılan hacim topaklarda ve zeminde, kayıp yok.
   - 200 cm³'lük yığın 34,0°'de durur.
   - Kum 10 s'de 5 mm su alır, kil almaz.
-  - Tutulan kaymada (0,2 m/s) zeminin temasa verdiği tutunma Janosi–Hanamoto'nun %10'da −%8, %30'da −%12, %60'ta −%2 altında.
+  - Tutulan kaymada (0,2 m/s) zeminin temasa verdiği tutunma Janosi–Hanamoto'ya %3 içinde (%10, %30 ve %60 kaymada).
 - Kalan:
   - Tekerleğe binen çekişin bütünü (H − R_c). 7 Aralık: sıkıştırma direnci iki kez sayılıyordu: izin önündeki sıkışmamış kum
     tekerleğin tırmandığı bir rampa (R_c'nin kendisi) ve ayrıca √(z/D)·W'lik bir yuvarlanma torku (Bekker'in R_c'sinin 2,3 katı).
     Artık iz basılırken yalnız rampa sayılıyor; iz basılmayan zeminde tork Bekker'in R_c = b·(k_c/b + k_φ)·z^(n+1)/(n+1)'i.
     Sekiz dürtmeli başlangıcın ortancası: %10 kaymada 0,29 N (Bekker–Wong 0,28 N; önce −0,27 N), %60'ta 3,34 N (2,88 N, +%16)
-    (`ADrivenWheelPullsAsBekkerAndWongSay`). 23 Aralık: çekiş bütün kayma aralığında Bekker–Wong'a yükün yirmide biri içinde; duran tekerlek
+    (`ADrivenWheelPullsAsBekkerAndWongSay`). 26 Aralık: çekiş %10–60 kaymada Bekker–Wong'a yükün %1'i içinde; duran tekerlek
     her ızgarada 14,81 mm batıyor (Bekker 14,80 mm).
   - Uygulamada bir gösterim şablonu.
 

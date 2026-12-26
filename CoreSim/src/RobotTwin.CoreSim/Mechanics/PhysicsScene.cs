@@ -1276,6 +1276,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!wb.IsStatic && !Asleep(wb.Slot)) Impulse(MomentumSource.Wheels, wb.Position, (wb.Force - wf) * h, (wb.Torque - wt) * h);   // [enerji-momentum]
                 }
 
+            if (_soil.Count > 0) PushSoilResistance(h);   // [toprak-gecis] Mechanics/PhysicsScene.Terrain.cs
             foreach (var p in Propellers)
                 if (p.Body != null && !p.Detached)
                 {

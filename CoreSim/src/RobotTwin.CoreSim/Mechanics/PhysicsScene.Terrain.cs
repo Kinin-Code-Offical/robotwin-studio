@@ -18,10 +18,11 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Level = double.NegativeInfinity, Dug, Rut;
             public bool Round;   // a round body's floor is as deep as it pressed it (Rut), under whatever is dug or heaped there
             /// <summary>
-            /// [toprak-izgara] A rolling body presses its rut ahead of its middle, and the soil there presses back against its way: the ground's push leans back by
-            /// Bekker's compaction resistance over the load. A ramp at the rut's end did it on a grid as fine as the wheel, and none on a coarser one.
+            /// [toprak-izgara] A rolling body presses its rut ahead of its middle, and the soil there presses back against its way, toward its axle: by Bekker's
+            /// compaction resistance over the load, along this. A ramp at the rut's end did it on a grid as fine as the wheel, and none on a coarser one.
+            /// [toprak-gecis] A push of its own: leant back, the ground's push was a ramp that stood still, and threw the wheel up at its speed.
             /// </summary>
-            public Vec3 Lean, Up = Vec3.UnitZ;
+            public Vec3 Against;
             public double Stands = 1;   // the share of that resistance a body holds against as it stands, as a couple that sticks
             public double Bottom = double.NaN;   // where its lowest point was a step ago
             public double Load;   // [e-toprak] the ground load, settled as the sinkage is (a landing's blow is no load the soil sinks under)
@@ -33,6 +34,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>The speed (m/s) from which on a body on loose ground rolls, and no longer stands.</summary>
         private const double RollsAt = 0.01;
+
+        /// <summary>[toprak-gecis] How many time constants a rolling body settles by while it rolls the length it touches the ground along (to 95 %).</summary>
+        private const double RollsIn = 3;
 
         /// <summary>Time constant (s) with which a body settles into / rises out of loose ground.</summary>
         public double SoilSettleTime { get; set; } = 0.04;
@@ -76,12 +80,26 @@ namespace RobotTwin.CoreSim.Mechanics
             if (s == null || !s.Round && s.Level == double.NegativeInfinity || Terrain is not TerrainSurface ts) return null;
             double share = ts.LooseFraction(p.X, p.Y, out _), under = share <= 1e-4 ? 0 : OwnFloor(s, p.X, p.Y) * share;
             if (s.Round && share <= 1e-4 || !s.Round && under <= 0) return null;
-            var up = s.Round ? ts.Map.UnpressedNormal(p.X, p.Y) : ts.Map.PaintedNormal(p.X, p.Y);
-            double sep = (p.Z - ts.Map.Height(p.X, p.Y) + under) * up.Z + s.Sink * share;
-            normal = up;
-            if (!s.Round) return sep;
-            normal = (up + s.Lean * share).Normalized();
-            return sep + (normal - up).Dot(p - Narrow.GroundCentre);   // (as deep under it as the level floor: it touches ahead of its middle, not lower)
+            normal = s.Round ? ts.Map.UnpressedNormal(p.X, p.Y) : ts.Map.PaintedNormal(p.X, p.Y);
+            return (p.Z - ts.Map.Height(p.X, p.Y) + under) * normal.Z + s.Sink * share;
+        }
+
+        /// <summary>[toprak-gecis] What the soil a rolling body presses ahead of it pushes back with, at its axle, for a substep: no more than stops it.</summary>
+        private void PushSoilResistance(double h)
+        {
+            foreach (var kv in _soil)
+            {
+                var (b, s) = (kv.Key, kv.Value);
+                if (!s.Round || !s.Active || s.Against.LengthSquared == 0 || b.IsStatic || Asleep(b.Slot)) continue;
+                double on = -b.Velocity.Dot(s.Against.Normalized());
+                if (!(on > 0)) continue;
+                var push = s.Against * s.Load;
+                double most = b.Mass * on / h, size = push.Length;
+                if (size > most) push *= most / size;
+                b.Force += push;
+                Meter(b.Slot, MeterWheel, push, Vec3.Zero);
+                Impulse(MomentumSource.Wheels, b.Position, push * h, Vec3.Zero);
+            }
         }
 
         /// <summary>[toprak-izgara] How far under the grid's ground at a point the floor lies that a body made itself (m).</summary>
@@ -102,8 +120,10 @@ namespace RobotTwin.CoreSim.Mechanics
             double share = surface.LooseFraction(x, y, out _);
             if (share <= 1e-4) return props;
             double mu = (1 - share) * props.StaticFriction + share * s.Traction;
-            double muK = Math.Min(mu, (1 - share) * props.KineticFriction + share * s.Traction * 0.95);
-            double crr = Math.Max(props.RollingResistance, share * s.Rolling * s.Stands);
+            double muK = Math.Min(mu, (1 - share) * props.KineticFriction + share * s.Traction);   // (Janosi–Hanamoto's is what it has while it slips)
+            // [toprak-gecis] (a round body in its rut has Bekker's resistance as a push at its axle: the layer's own, of the same loose ground, was counted
+            // on top of it, and a wheel rolling free on sand stopped a quarter short)
+            double crr = Math.Max((s.Round ? 1 - share : 1) * props.RollingResistance, share * s.Rolling * s.Stands);
             return new ContactProperties(mu, muK, props.Restitution, crr, props.Stiffness);
         }
 
@@ -126,8 +146,6 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var c = ref _contacts[i];
                 if (c.B >= 0) continue;
                 double push = c.Pn;
-                // [toprak-izgara] (what of the push that leans back, and of the friction along it, bears its weight)
-                if (_soil.TryGetValue(Bodies[c.A], out var st) && st.Lean.LengthSquared > 0) push = (c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2).Dot(st.Up);
                 if (push <= 0) continue;
                 var p = _state[c.SA].X + c.RA;   // [weld] RA is from the solver body's centre
                 load[c.A] = load.TryGetValue(c.A, out var prev) ? (prev.N + push, prev.P + p * push) : (push, p * push);
@@ -281,6 +299,9 @@ namespace RobotTwin.CoreSim.Mechanics
                         double lies = 0.25 * (2 * was + ts.PressedAt(centre.X + edge.X, centre.Y + edge.Y) + ts.PressedAt(centre.X - edge.X, centre.Y - edge.Y));
                         double aside = body.Velocity.Dot(axis), on = Math.Sqrt(Math.Max(0, body.Velocity.LengthSquared - Math.Pow(body.Velocity.Dot(down), 2) - aside * aside));
                         double left = Math.Max(0, 1 - on * dt / SoilModel.ContactLength(radius, sink)) * Math.Max(0, 1 - Math.Abs(aside) * dt / width);
+                        // [toprak-gecis] and presses that as deep as its load asks, by its own round: what it loses as it rolls on is only what it
+                        // stands deeper than that (losing it toward the grid's ground it stood 7 mm deep at 1 m/s, of Bekker's 14.8)
+                        lies = Math.Max(lies, Math.Min(st.Rut, sink));
                         was = lies + Math.Max(0, st.Rut - lies) * left;
                         st.Round = true;
                         st.Level = double.NegativeInfinity;
@@ -310,17 +331,19 @@ namespace RobotTwin.CoreSim.Mechanics
                 // dropped by the rut's step each step, the body fell onto it, and the blows, 100–400 N on a 15 N wheel,
                 // pressed the rut to the sinkage's cap)
                 st.Sink = Math.Max(0, st.Sink - gained);
-                st.Sink += (sink - st.Sink) * k;
+                // [toprak-gecis] the soil gives way as it is pressed, not as time goes by: what a rolling body stands on has its load by the
+                // time it has rolled over it, however fast
+                double given = speed > 0 ? 1 - (1 - k) * Math.Exp(-RollsIn * speed * dt / SoilModel.ContactLength(radius, st.Rut + st.Sink)) : k;
+                st.Sink += (sink - st.Sink) * given;
                 st.Rolling += (rolling - st.Rolling) * k;
                 st.Traction += (traction - st.Traction) * k;
                 if (st.Round)
                 {
                     double rolls = Math.Min(1, speed / RollsAt);
                     st.Stands = 1 - rolls;
-                    st.Lean = way * (-Math.Min(1, st.Rolling) * rolls);
-                    st.Up = -down;
+                    st.Against = way * (-Math.Min(1, st.Rolling) * rolls);
                 }
-                else (st.Stands, st.Lean) = (1, Vec3.Zero);
+                else (st.Stands, st.Against) = (1, Vec3.Zero);
 
                 st.X = at.X;
                 st.Y = at.Y;

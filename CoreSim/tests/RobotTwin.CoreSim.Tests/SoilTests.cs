@@ -71,33 +71,91 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        [Fact(Skip = "e-toprak-2: yuvarlanan tekerleğin izi oturan batmayı izliyor; 1 m/s'de ilk geçiş Bekker'in üçte biri, aynı yükle ikinci geçiş ortalamada %25–28 daha derin (8 kaydırılmış başlangıç), 0,2 m/s'de %14–18")]
-        public void ASecondPassSinksNoFurther()
+        /// <summary>
+        /// [toprak-gecis] A wheel that rolls leaves the rut it would stand in, whatever its speed, and a second pass with the same load sinks no
+        /// further. The soil's push leant back like a ramp that stood still and threw the wheel up at its own speed: at 1 m/s it hopped from blow to
+        /// blow, its first rut was half of Bekker's, and the second pass went two fifths deeper.
+        /// </summary>
+        [Theory]
+        [InlineData(0.05, 0.01)]
+        [InlineData(0.2, 0.01)]
+        [InlineData(1.0, 0.01)]
+        [InlineData(1.0, 0.02)]
+        [InlineData(2.0, 0.005)]
+        public void ASecondPassSinksNoFurther(double pace, double cell)
         {
             const double r = 0.05, b = 0.04, mass = 1.5;
-            var (_, run, s) = Ground("sand");
-            var wheel = Wheel(s, -1.2, r, b, mass);
-            double Deepest() => -Enumerable.Range(0, 80).Min(k => run.At(run.Offset, -0.4 + 0.01 * k, 0));
-            void Roll(double vx)
+            var m = new TerrainMap(3, 1, cell, 0, 0, "sand");
+            var run = new TerrainRun(m);
+            m.Run = run;
+            var s = new PhysicsScene { Terrain = new TerrainSurface(m), AirDensity = 0 };
+            var wheel = Wheel(s, -0.5, r, b, mass);
+            Run(s, 0.5);
+            double least = double.PositiveInfinity, most = 0;
+            double Pass(double vx, double to)
             {
-                wheel.Velocity = new Vec3(vx, 0, 0);
-                wheel.AngularVelocity = new Vec3(0, vx / r, 0);
-                for (int i = 0; i < 1600; i++)
+                while (vx > 0 ? wheel.Position.X < to : wheel.Position.X > to)
                 {
                     // held at speed: a driven wheel's own rolling, not its coasting, is what passes
-                    wheel.Velocity = new Vec3(vx, 0, wheel.Velocity.Z);
+                    double vz = wheel.Velocity.Z;
+                    wheel.Velocity = new Vec3(vx, 0, vz);
                     wheel.AngularVelocity = new Vec3(0, vx / r, 0);
                     s.Step(1e-3);
+                    if (Math.Abs(wheel.Position.X) > 0.1) continue;
+                    double push = mass * ((wheel.Velocity.Z - vz) / 1e-3 + G);
+                    least = Math.Min(least, push);
+                    most = Math.Max(most, push);
                 }
+
+                return Enumerable.Range(0, 21).Average(k => run.PressedAt(-0.1 + 0.01 * k, 0));
             }
 
-            Roll(1.0);
-            double first = Deepest();
-            Roll(-1.0);
-            double second = Deepest();
-            _out.WriteLine($"rut after the first pass {first * 1000:F2} mm, after the second {second * 1000:F2} mm");
-            Assert.True(first > 0.001, "the first pass leaves a rut");
-            Assert.True(second - first < 0.2 * first, "the second pass, the same load, sinks less than a fifth more");
+            double due = TerrainLayers.Find("sand")!.SoilAt(0)!.Value.Sinkage(mass * G, r, b), first = Pass(pace, 0.5), second = Pass(-pace, -0.5);
+            _out.WriteLine($"{pace} m/s on a {cell * 1000:F0} mm grid: rut {first * 1000:F2} mm after the first pass, {second * 1000:F2} mm after the second (Bekker {due * 1000:F2} mm); "
+                + $"the ground bears {least:F2} to {most:F2} N of the wheel's {mass * G:F2}");
+            Assert.InRange(first, 0.98 * due, 1.02 * due);
+            Assert.InRange(second - first, -1e-6, 0.01 * first);
+            Assert.InRange(least, 0.95 * mass * G, mass * G);   // (it rolls: a wheel that hops is borne by nothing and then by twenty times its weight)
+            Assert.InRange(most, mass * G, 1.05 * mass * G);
+        }
+
+        /// <summary>
+        /// [toprak-gecis] A wheel let go on sand rolls as far as its energy lasts against Bekker's compaction resistance, ½(m + I/r²)v² = R_c·x, and all of
+        /// that energy is in the rut. The layer's own rolling resistance, of the same sand, was counted on top, and it stopped a quarter short.
+        /// </summary>
+        [Theory]
+        [InlineData(0.5)]
+        [InlineData(1.0)]
+        [InlineData(1.5)]
+        public void AWheelLetGoOnSandRollsAsFarAsItsEnergyPresses(double pace)
+        {
+            const double r = 0.05, b = 0.04, mass = 1.5;
+            var (_, _, s) = Ground("sand");
+            var wheel = Wheel(s, -1.5, r, b, mass);
+            wheel.LinearDrag = wheel.AngularDrag = 0;
+            Run(s, 1);
+            for (int i = 0; i < 300; i++)
+            {
+                wheel.Velocity = new Vec3(pace, 0, wheel.Velocity.Z);
+                wheel.AngularVelocity = new Vec3(0, pace / r, 0);
+                s.Step(1e-3);
+            }
+
+            double Energy() => wheel.KineticEnergy + mass * G * wheel.Position.Z;
+            s.TakeWheelWork();
+            var sand = TerrainLayers.Find("sand")!.SoilAt(0)!.Value;
+            double resists = sand.CompactionResistance(sand.Sinkage(mass * G, r, b), b), from = wheel.Position.X, had = Energy(), moving = wheel.KineticEnergy, pressed = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                s.Step(1e-3);
+                pressed -= s.TakeWheelWork();
+            }
+
+            double went = wheel.Position.X - from, due = moving / resists, spent = had - Energy();
+            _out.WriteLine($"let go at {pace} m/s: {went * 1000:F1} mm, {due * 1000:F1} mm by hand against {resists:F2} N; {spent * 1000:F2} mJ gone, {pressed * 1000:F2} mJ of it in the rut");
+            Assert.InRange(went, due - 0.002, due + 0.002);
+            Assert.InRange(pressed, 0.99 * spent, 1.01 * spent);
+            Assert.True(wheel.Velocity.Length < 1e-3, "and stands there");
         }
 
         [Fact]
@@ -240,16 +298,14 @@ namespace RobotTwin.CoreSim.Tests
                 _out.WriteLine($"slip {slip:P0}: the sand's grip {grip:F3} (Janosi–Hanamoto {expected:F3} at the {z * 1000:F1} mm it sank, "
                     + $"{on} of {n} steps on the sand); the pull on the wheel {pull:F2} N, {pull / (expected * load):P0} of the grip's");
                 Assert.True(on > n / 2, $"the wheel was on the sand {on} of {n} steps");
-                // against the closed form at the slip held (the soil's own slip and load are the step's, after the contact acted),
-                // from 32 starts 0.1 µm apart (Windows, 8 Dec): 0.93–0.96 at 10 % slip, 0.89–1.01 at 30 %, 1.01–1.05 at 60 %; the
-                // bounds hold that spread with room for Linux's (its wheel left the sand for some steps at 60 %). The whole
-                // pull, H − R_c, is still to be brought to Bekker–Wong
-                Assert.InRange(grip, expected * 0.85, expected * 1.10);
+                // against the closed form at the slip held (the soil's own slip and load are the step's, after the contact acted). While the
+                // wheel hopped in its rut it was 0.89 to 1.05 of it, by the start; rolling, 0.97 to 1.00 [toprak-gecis]
+                Assert.InRange(grip, expected * 0.95, expected * 1.05);
             }
         }
 
         /// <summary>
-        /// [e-toprak] The whole pull on a driven wheel, H − R_c, is Bekker–Wong's within a twentieth of its load, the median of eight nudged
+        /// [e-toprak] The whole pull on a driven wheel, H − R_c, is Bekker–Wong's within a fiftieth of its load, the median of three nudged
         /// starts, and grows with slip. Sunk 15 mm as such a wheel sinks it does not yet get along by itself at 10 % slip: the rut takes more than the
         /// sand holds (it was told to sink 10 mm on this grid, and pulled); at 60 % it does.
         /// </summary>
@@ -262,7 +318,7 @@ namespace RobotTwin.CoreSim.Tests
             {
                 var pulls = new List<double>();
                 var bars = new List<double>();
-                for (int k = 0; k < 8; k++)
+                for (int k = 0; k < 3; k++)
                 {
                     var (_, run, s) = Ground("sand");
                     var wheel = Wheel(s, -1.5, r, b, mass, k);
@@ -288,17 +344,23 @@ namespace RobotTwin.CoreSim.Tests
 
                 pulls.Sort();
                 bars.Sort();
-                drawbar = 0.5 * (bars[3] + bars[4]);
-                return 0.5 * (pulls[3] + pulls[4]);
+                drawbar = bars[1];
+                return pulls[1];
             }
 
-            double low = Median(0.1, out double lowBar), high = Median(0.6, out double highBar);
-            _out.WriteLine($"10 % slip: pull {low:F2} N (Bekker–Wong {lowBar:F2} N); 60 %: {high:F2} N ({highBar:F2} N)");
-            // (a small difference of two large forces: measured by the load they come of, 14.7 N)
-            Assert.InRange(low - lowBar, -0.05 * mass * G, 0.05 * mass * G);
-            Assert.InRange(high - highBar, -0.05 * mass * G, 0.05 * mass * G);
-            Assert.True(high > low + 0.1 * mass * G, "the pull grows with slip");
-            Assert.True(low < 0 && high > 0, "it gets along by itself at 60 % slip, not at 10 %");
+            var pulled = new List<double>();
+            foreach (double slip in new[] { 0.1, 0.2, 0.3, 0.45, 0.6 })
+            {
+                double pull = Median(slip, out double bar);
+                _out.WriteLine($"{slip:P0} slip: pull {pull:F2} N (Bekker–Wong {bar:F2} N)");
+                // (a small difference of two large forces: measured by the load they come of, 14.7 N)
+                Assert.InRange(pull - bar, -0.02 * mass * G, 0.02 * mass * G);
+                if (pulled.Count > 0) Assert.True(pull > pulled[^1] - 0.01 * mass * G, "the pull grows with slip");
+                pulled.Add(pull);
+            }
+
+            Assert.True(pulled[^1] > pulled[0] + 0.1 * mass * G, "and by much");
+            Assert.True(pulled[0] < 0 && pulled[^1] > 0, "it gets along by itself at 60 % slip, not at 10 %");
         }
 
         [Fact]
