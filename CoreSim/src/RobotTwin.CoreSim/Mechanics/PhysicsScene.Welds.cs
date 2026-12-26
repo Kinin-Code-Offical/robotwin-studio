@@ -50,6 +50,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 X, V, W;
             public Quat Q;
             public Mat3 InvIWorld;
+
+            /// <summary>[kirbac-geri] Its own state as the step began, where it went on from that and not from its parts.</summary>
+            public (Vec3 X, Vec3 V, Vec3 W, Quat Q)? Begun;
             public readonly List<Vec3> Offset = new List<Vec3>();
             public readonly List<Quat> Rel = new List<Quat>();
             public readonly List<Vec3> P0 = new List<Vec3>();
@@ -216,7 +219,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (WeldsEnabled && SameWelds(count))
             {
                 // [kaynak-obek] the same welds as at the last step: the groups stay, each from its own state or from its parts
-                foreach (var g in _weldGroups) Gather(g, false);
+                foreach (var g in _weldGroups)
+                    if (!(_mends && SitsOut(Bodies[g.Rep]))) Gather(g, false);   // [kirbac-geri] (theirs has gone through the step already)
                 return;
             }
 
@@ -295,8 +299,10 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (k < _asleep.Length) _asleep[k] = false;
 
             int m = g.Members.Count;
+            g.Begun = null;
             if (!made && Untouched(g))
             {
+                g.Begun = (g.X, g.V, g.W, g.Q);
                 // the momenta the weld-load balance starts from; the parts are where the group put them, and as fast
                 g.InvIWorld = GroupInertia(g).Inverse();
                 g.P0.Clear();
@@ -385,6 +391,24 @@ namespace RobotTwin.CoreSim.Mechanics
             SyncGroupMembers(g, true);
             // The parts' momenta once they move together: the start of the weld-load balance.
             if (!held) StartBalance(g);
+        }
+
+        /// <summary>[kirbac-geri] A group whose parts were put back where the step began goes on from what it went on from then: its own state, or theirs.</summary>
+        private void TakeBackGroup(WeldGroup g)
+        {
+            if (g.Begun is not { } was)
+            {
+                g.Marks[0].Mass = double.NaN;   // (gathered anew)
+                return;
+            }
+
+            (g.X, g.V, g.W, g.Q) = was;
+            for (int n = 0; n < g.Members.Count; n++)
+            {
+                var b = Bodies[g.Members[n]];
+                ref var mark = ref g.Marks[n];
+                (mark.X, mark.Q, mark.V, mark.W) = (b.Position, b.Orientation, b.Velocity, b.AngularVelocity);
+            }
         }
 
         /// <summary>The parts' momenta as they move with the group: each one's angular momentum from its inertia in the group's axes.</summary>

@@ -277,16 +277,17 @@ namespace RobotTwin.CoreSim.Mechanics
         private JointChain? OneChain(int k)
         {
             JointChain? only = null;
+            int chains = 0;
             for (int c = 0; c < _jointChainCount; c++)
             {
                 var ch = _jointChains[c];
                 if (ch.Count == 0 || k >= 0 && ch.Island != k) continue;
-                ch.Alone = false;
-                if (only != null) return null;
+                ch.Alone = false;   // (every one of them: a third that had been alone kept its mark, and its contacts and loads were left out of the pass)
                 only = ch;
+                chains++;
             }
 
-            if (only == null || !_answers || Roped(k) || _flexBlockCount > 0 || _answerChain[only.Bodies[0]] is var at && at < 0) return null;
+            if (chains > 1 || only == null || !_answers || Roped(k) || _flexBlockCount > 0 || _answerChain[only.Bodies[0]] is var at && at < 0) return null;
             var (cf, ct, _) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
             if (ct - cf != only.TouchCount) return null;
             var (pf, pt, pi) = IslandRange(k, _pointCount, _islPointStart, _islPointIndex);

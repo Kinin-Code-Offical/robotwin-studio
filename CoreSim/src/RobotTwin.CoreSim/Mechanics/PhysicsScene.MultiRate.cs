@@ -42,13 +42,33 @@ namespace RobotTwin.CoreSim.Mechanics
         private int[] _rateOf = Array.Empty<int>();
         private bool[] _asleepSaved = Array.Empty<bool>();
         private int[] _rateParent = Array.Empty<int>();
+        private int _passRate;   // the rate whose islands take their substeps now (0: all go at one)
+        private bool _firstPass;
+
+        /// <summary>
+        /// [kenarda-duran] It stands aside while others take their substeps, those at another rate or those that live a step again: what turns with it or pushes it waits for its own.
+        /// What has no rate (what stands still or sleeps) goes with the first.
+        /// </summary>
+        private bool Aside(RigidBody? b)
+        {
+            if (_again != null) return !(b is SceneBody one && _again.Contains(one));
+            if (_passRate == 0) return false;
+            int rate = b != null && b.Slot >= 0 && b.Slot < Bodies.Count ? _rateOf[b.Slot] : 0;
+            return rate > 0 ? rate != _passRate : !_firstPass;
+        }
+
+        private bool Aside(SceneJoint j)
+        {
+            if (_passRate == 0 && _again == null) return false;
+            return Aside(j.ParentBody is { } p && (j.ChildBody.IsStatic || _again == null && _rateOf[j.ChildSlot] == 0 || _again != null && !_again.Contains(j.ChildBody)) ? p : j.ChildBody);
+        }
 
         /// <summary>The substep count the whole scene would take (every body's limit in it): what a one-rate step does.</summary>
         private int FinestSubsteps(double dt, int n)
         {
             double h = dt / n, least = h;
             foreach (var b in Bodies)
-                if (!b.IsStatic && LimitOf(b) < least) least = LimitOf(b);   // [adaptif-adim] its error's limit too
+                if (!b.IsStatic && !SitsOut(b) && LimitOf(b) < least) least = LimitOf(b);   // [adaptif-adim] its error's limit too
             return least < h ? n * (int)Math.Ceiling(h / Math.Max(1e-9, least) - 1e-9) : n;
         }
 
@@ -170,20 +190,25 @@ namespace RobotTwin.CoreSim.Mechanics
             Array.Copy(_asleep, _asleepSaved, _asleep.Length);
             double start = Time;
             int substeps = 0;
+            _firstPass = true;
             foreach (int m in rates)
             {
+                _passRate = m;
                 var pair = _warmByRate[m];
                 for (int i = 0; i < count; i++) _asleep[i] = _asleepSaved[i] || (!Bodies[i].IsStatic && _rateOf[i] != m);
                 var (sceneWarm, sceneNext) = (_warm, _warmNext);
                 (_warm, _warmNext) = pair;
+                _keepsWarm = _stepContacts != null;
                 double h = coarse / m;
                 _h = h;
                 Time = start;
                 substeps += Substeps(h, n * m);
                 _warmByRate[m] = (_warm, _warmNext);
                 (_warm, _warmNext) = (sceneWarm, sceneNext);
+                _firstPass = false;
             }
 
+            _passRate = 0;
             Array.Copy(_asleepSaved, _asleep, _asleep.Length);
             Time = start + dt;
             MultiRateFactor = most;

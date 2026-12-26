@@ -22,13 +22,22 @@ namespace RobotTwin.CoreSim.Mechanics
         internal const double Meets = 0.01;
 
         /// <summary>
-        /// [darbe-devami] What met something in the substep before (ended at <see cref="_struckUntil"/>), and in this one. A blow lasts a substep or two: the first stops the glass splinter a steel
+        /// [darbe-devami] Whether a body met something in the substep before (<see cref="SceneBody.StruckUntil"/>). A blow lasts a substep or two: the first stops the glass splinter a steel
         /// block comes down with, the next the block on it, though the two had touched all along. Written down as no blow, that was five times the block's weight for the splinter to carry at rest.
         /// </summary>
-        private HashSet<SceneBody> _struckBefore = new HashSet<SceneBody>(), _struckNow = new HashSet<SceneBody>();
-        private double _struckUntil = double.NaN;
+        private bool WasStruck(int body)
+        {
+            if (body < 0) return false;
+            var b = Bodies[body];
+            return Math.Abs(Time - b.StruckUntil) < 1e-3 * _h || Math.Abs(Time - b.StruckBefore) < 1e-3 * _h;
+        }
 
-        private bool WasStruck(int body) => body >= 0 && _struckBefore.Contains(Bodies[body]);
+        private void Strike(SceneBody b)
+        {
+            double until = Time + _h;
+            if (b.IsStatic || b.StruckUntil == until) return;
+            (b.StruckBefore, b.StruckUntil) = (b.StruckUntil, until);
+        }
 
         private Dictionary<long, StepContact>? _stepContacts;
         private double _stepFrom;
@@ -36,17 +45,26 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[darbe-defteri] What each contact booked as heat in the step's substeps (J).</summary>
         private readonly List<(int A, int B, double Heat)> _stepHeats = new List<(int, int, double)>();
 
+        /// <summary>
+        /// [duran-isi] The part of it that went into one that stands still, by whom, and into which of its cells: only what moves is put back to what it was as the step began,
+        /// and a plate a part broke on, or was let slide on again, was warmed once for every time the step was lived.
+        /// </summary>
+        private readonly List<(SceneBody Still, SceneBody By, double Heat, int Cell)> _stillHeats = new List<(SceneBody, SceneBody, double, int)>();
+
         /// <summary>Whether the contacts of every substep are kept for <see cref="CopyStepContacts"/> (off: nothing is kept or spent).</summary>
         public bool KeepStepContacts
         {
-            get => _stepContacts != null;
+            get => _stepContactsAsked;
             set
             {
+                _stepContactsAsked = value;
                 if (value) _stepContacts ??= new Dictionary<long, StepContact>();
                 else _stepContacts = null;
                 if (!value) HasStepContacts = false;
             }
         }
+
+        private bool _stepContactsAsked;   // [kirbac-geri] (a scene of jointed parts keeps them for itself too: Mechanics/PhysicsScene.LateArcs.cs)
 
         /// <summary>[ai-katman] Whether the last step's contacts were kept: <see cref="KeepStepContacts"/> was on for it.</summary>
         public bool HasStepContacts { get; private set; }
@@ -65,9 +83,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private void AddStepContacts()
         {
-            HasStepContacts = true;
+            HasStepContacts = _stepContactsAsked;
             double when = Math.Max(0, Math.Min(_pairStep, Time - _stepFrom));
-            if (!(Math.Abs(Time - _struckUntil) < 1e-3 * _h)) _struckBefore.Clear();
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
@@ -116,17 +133,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 s.Depth = Math.Max(s.Depth, -c.Sep);
                 if (fresh && -c.Vn0 > Meets)
                 {
-                    if (!Bodies[c.A].IsStatic) _struckNow.Add(Bodies[c.A]);
-                    if (c.B >= 0 && !Bodies[c.B].IsStatic) _struckNow.Add(Bodies[c.B]);
+                    Strike(Bodies[c.A]);
+                    if (c.B >= 0) Strike(Bodies[c.B]);
                 }
 
                 if (s.Fresh || fresh) s.Closing = Math.Max(s.Closing, -c.Vn0);
                 else if (WasStruck(c.A) || WasStruck(c.B)) s.Passing = Math.Max(s.Passing, -c.Vn0);
             }
 
-            (_struckBefore, _struckNow) = (_struckNow, _struckBefore);
-            _struckNow.Clear();
-            _struckUntil = Time + _h;
+            KeepWarm();   // [kirbac-geri] Mechanics/PhysicsScene.LateArcs.cs
         }
 
         /// <summary>[cam-kosesi] Where a body touches another as the step ends, whether anything presses there or not: its contacts no further apart than <paramref name="within"/> (m).</summary>

@@ -23,18 +23,39 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The last step once more for <paramref name="again"/>, taken back to where it began (<see cref="TakeBack"/>): with what pushed them in it, and all they come to touch that had
         /// stood aside with them (added to the set).
         /// </summary>
-        internal void StepAgain(HashSet<SceneBody> again)
+        internal void StepAgain(HashSet<SceneBody> again) => LiveAgain(again, false);
+
+        /// <summary>
+        /// [kirbac-geri] The step under way is lived again from what it began with, before it ends (Mechanics/PhysicsScene.LateArcs.cs): all that is worked out once a step (who sleeps, which
+        /// joints are held, what the welds and joints bore, the next step's length) is worked out as it ends, from the last life.
+        /// </summary>
+        private bool _mends;
+
+        private bool[] _asleepOnce = Array.Empty<bool>();
+
+        /// <param name="asBegun">Whether what presses on them starts from what it pushed as the step began, else from what it came to in the step (a blow's own end).</param>
+        private void LiveAgain(HashSet<SceneBody> again, bool asBegun)
         {
             if (_stepContacts == null || !(_pairStep > 0)) return;
+            var outer = _again;   // (a step that is lived again after a break is itself taken back)
+            double ends = Time;
+            if (asBegun)
+            {
+                if (_asleepOnce.Length < _asleep.Length) _asleepOnce = new bool[_asleep.Length];
+                Array.Copy(_asleep, _asleepOnce, _asleep.Length);
+            }
+
             bool Lives(int slot) => slot >= 0 && slot < Bodies.Count && again.Contains(Bodies[slot]);
             for (int more = 0; ; more++)
             {
                 MergeWarm();
                 foreach (long key in _stepContacts.Where(s => Lives(s.Value.A) || Lives(s.Value.B)).Select(s => s.Key).ToList())
                 {
-                    if (_stepContacts[key].Fresh) _warm.Remove(key);   // (it is met anew)
+                    if (_stepContacts[key].Fresh && !asBegun) _warm.Remove(key);   // (it is met anew)
                     _stepContacts.Remove(key);
                 }
+
+                if (asBegun) TakeBackWarm(Lives);
 
                 // the others' last contacts, and what their next ones start from
                 var kept = new List<Contact>();
@@ -51,29 +72,37 @@ namespace RobotTwin.CoreSim.Mechanics
                 var next = again.Select(b => (Body: b, b.Force, b.Torque)).ToList();   // (what pushes them in the step to come)
                 foreach (var b in again) (b.Force, b.Torque) = (b.StepFrom.Force, b.StepFrom.Moment);
                 Time = _stepFrom;
-                _again = again;
+                (_again, _mends) = (again, asBegun);
                 try
                 {
                     Step(_pairStep);
                 }
                 finally
                 {
-                    _again = null;
+                    (_again, _mends) = (outer, false);
+                }
+
+                if (asBegun)
+                {
+                    Array.Copy(_asleepOnce, _asleep, _asleepOnce.Length);
+                    Time = ends;
                 }
 
                 foreach (var (b, force, torque) in next) (b.Force, b.Torque) = (force, torque);
-                foreach (var b in again) MeterPairMean(b);
+                if (!asBegun)
+                    foreach (var b in again) MeterPairMean(b);
                 if (_contacts.Length < _contactCount + kept.Count) Array.Resize(ref _contacts, 2 * (_contactCount + kept.Count));
                 foreach (var c in kept) _contacts[_contactCount++] = c;
                 foreach (var (key, push) in from) _warm[key] = push;
 
                 var met = new List<SceneBody>();
                 foreach (var s in _stepContacts.Values)
-                    if (s.B >= 0 && Lives(s.A) != Lives(s.B) && Bodies[Lives(s.A) ? s.B : s.A] is { IsStatic: false } other) met.Add(other);
+                    if (s.B >= 0 && Lives(s.A) != Lives(s.B) && Bodies[Lives(s.A) ? s.B : s.A] is { IsStatic: false } other && !(asBegun && SitsOut(other))) met.Add(other);
                 if (met.Count == 0 || more == 8) return;
                 var contacts = new List<ContactSample>();
                 CopyStepContacts(contacts);
-                again.UnionWith(TakeBack(again.Concat(met).ToList(), contacts));
+                again.UnionWith(TakeBack(again.Concat(met).ToList(), contacts, asBegun));
+                if (asBegun) TakeBackBegun(again);
             }
         }
     }

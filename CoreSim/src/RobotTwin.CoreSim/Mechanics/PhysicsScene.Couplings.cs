@@ -419,7 +419,8 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var c in Couplings) c.A.MeshFriction = 0;
             foreach (var c in Couplings)
             {
-                double carried = (c.Impulse - c.ImpulseHi) / h;
+                // ([kenarda-duran] over the substep its push is of: one whose island goes at another rate rubbed as many times too hard as this one is shorter)
+                double carried = (c.Impulse - c.ImpulseHi) / (c.WarmStep > 0 ? c.WarmStep : h);
                 // The mesh's friction for the next substep: Coulomb, proportional to the torque (force) it carries on the
                 // driving joint. On either joint it is the same, the two move together.
                 if (c.Efficiency < 1) c.A.MeshFriction += (1 / c.Efficiency - 1) * Math.Abs(carried * c.Ratio);
@@ -430,6 +431,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var c in Couplings)
             {
+                if (_mends && SitsOut(c.A) && SitsOut(c.B)) continue;   // [kirbac-geri]
                 (c.GivenA, c.GivenB, c.Given) = (0, 0, false);
                 c.A.Totalled = c.B.Totalled = false;
             }

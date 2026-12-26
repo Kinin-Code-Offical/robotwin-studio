@@ -40,6 +40,13 @@ namespace RobotTwin.CoreSim.Mechanics
         public double SlipAngle => Math.Atan(DeflectionY / RelaxationLength);
         public bool Sliding { get; private set; }
 
+        private (double X, double Y, double Along, double Across, bool Sliding) _stepFrom;
+
+        /// <summary>[kirbac-geri] Its tread as the step begins, for a step that is taken back.</summary>
+        internal void KeepState() => _stepFrom = (DeflectionX, DeflectionY, LongitudinalForce, LateralForce, Sliding);
+
+        internal void TakeBackState() => (DeflectionX, DeflectionY, LongitudinalForce, LateralForce, Sliding) = _stepFrom;
+
         public void Reset()
         {
             DeflectionX = DeflectionY = LongitudinalForce = LateralForce = 0;

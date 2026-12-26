@@ -111,12 +111,14 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < Bodies.Count; i++)
             {
                 var b = Bodies[i];
+                if (_mends && SitsOut(b)) continue;   // [kirbac-geri]
                 b.AdaptiveSamples = 0;
                 b.AdaptiveV = b.Velocity;
                 b.AdaptiveW = b.AngularVelocity;
                 if (b.IsStatic || Asleep(i)) b.AdaptiveHasA = false;   // woken, it starts afresh
             }
 
+            if (_mends) return;
             LastFinestSubstep = 0;
             LastCoarsestSubstep = 0;
         }

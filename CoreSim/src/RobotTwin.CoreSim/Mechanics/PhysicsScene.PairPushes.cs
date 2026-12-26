@@ -132,6 +132,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 p.MoreTorque = twist;
                 p.Body.PairMore = (p.Body.PairMore.Push + force * h, p.Body.PairMore.Twist + twist * h, p.Body.PairMore.Work, p.Site);
                 Impulse(MomentumSource.Outside, p.Body.Position, force * h, twist * h);
+                Given(p.Body, 5, p.Body.Position, force * h, twist * h);
             }
         }
 
@@ -177,15 +178,22 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [kirik-zaman] A body whose step is taken back has had from the pairs, by the way it went, more than their first forces tell, and the other of the pair has it still: it comes again
         /// spread through the step, with what else pushed it, and what it did is out of the books.
         /// </summary>
-        private void TakeBackPairs(SceneBody b)
+        private (Vec3 Push, Vec3 Twist) TakeBackPairs(SceneBody b, bool mended)
         {
             var (push, twist, work, site) = b.PairMore;
-            if (site == null) return;
+            if (site == null) return default;
             if (work != 0) BookPairWork(site, -work);
+            if (mended)
+            {
+                b.PairMore = default;   // [kirbac-geri] (its fields still stand, and push it again)
+                return (push, twist);
+            }
+
             b.StepFrom.Force += push / _pairStep;
             b.StepFrom.Moment += twist / _pairStep;
             b.PairMean = (b.PairMean.Force + push / _pairStep, b.PairMean.Moment + twist / _pairStep, site);
             b.PairMore = default;
+            return default;
         }
 
         /// <summary>[kirik-zaman] The work of that, over the way the body went when the step came again.</summary>
@@ -234,6 +242,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 p.MoreForce = f;
                 p.MoreTorque = t;
                 Impulse(MomentumSource.Outside, p.Body.Position, f * h, t * h);
+                Given(p.Body, 5, p.Body.Position, f * h, t * h);
             }
         }
     }

@@ -66,7 +66,11 @@ namespace RobotTwin.CoreSim.Mechanics
         private double _workFrom, _travelFrom;
 
         /// <summary>[kirik-firlatma] What it has booked as the step begins, for a step that is taken back.</summary>
-        internal void KeepBooks() => (_workFrom, _travelFrom) = (WorkSince, Travel);
+        internal void KeepBooks() => (_workFrom, _travelFrom, _begun) = (WorkSince, Travel, (Impulse, WarmStep, Saturated));
+
+        private (double Push, double Step, bool Saturated) _begun;
+
+        internal void TakeBackPushes() => (Impulse, WarmStep, Saturated) = _begun;   // [kirbac-geri]
 
         internal void TakeBackBooks()
         {

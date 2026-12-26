@@ -143,6 +143,119 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worstP < 1e-10 && worstL < 1e-9, $"momentum off by {worstP:E1}, angular momentum by {worstL:E1}");
         }
 
+        /// <summary>
+        /// [kirbac-geri] Two weights fly apart and snap the two light links between them straight: the links come round at hundreds of rad/s within a millisecond, and what the weights had goes on,
+        /// through them, into the weights' way back. With links of 5 g a step gave up to twelve times what there was at 2 m/s, and at 5 m/s some went on to a thousand million times as much.
+        /// </summary>
+        [Theory]
+        [InlineData(JointKind.Ball, 2, 0.005)]
+        [InlineData(JointKind.Ball, 5, 0.02)]
+        [InlineData(JointKind.Ball, 5, 0.005)]
+        [InlineData(JointKind.Hinge, 2, 0.005)]
+        [InlineData(JointKind.Hinge, 5, 0.02)]
+        [InlineData(JointKind.Hinge, 5, 0.005)]
+        public void LinksSnappedStraightBetweenTwoWeightsGiveBackWhatTheyTook(JointKind kind, double speed, double link)
+        {
+            double worst = 0, worstP = 0, worstL = 0, open = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var (s, _) = Snapped(seed, kind, speed, link);
+                Vec3 P() => s.Bodies.Aggregate(Vec3.Zero, (sum, x) => sum + x.LinearMomentum);
+                Vec3 L() => s.Bodies.Aggregate(Vec3.Zero, (sum, x) => sum + x.Position.Cross(x.LinearMomentum) + x.SpinMomentum);
+                for (int i = 0; i < 20; i++) s.Step(1e-3);   // (the weights' first jerk on links that stand still is a blow)
+                double began = s.KineticEnergy(), scale = s.Bodies.Sum(x => x.LinearMomentum.Length);
+                Vec3 p0 = P(), l0 = L();
+                for (int i = 20; i < 400; i++)
+                {
+                    s.Step(1e-3);
+                    double off = Math.Abs(s.KineticEnergy() / began - 1);
+                    Assert.True(off < 0.05, $"seed {seed}, step {i}: energy off by {off:P1}");   // NaN too
+                    worst = Math.Max(worst, off);
+                    foreach (var j in s.Joints) open = Math.Max(open, (j.ChildBody.ToWorld(j.AnchorC) - j.ParentBody!.ToWorld(j.AnchorP)).Length);
+                }
+
+                worstP = Math.Max(worstP, (P() - p0).Length / scale);
+                worstL = Math.Max(worstL, (L() - l0).Length / (0.1 * scale));
+            }
+
+            _out.WriteLine($"{kind}, {speed} m/s, {link * 1e3} g: energy off by {worst:P2} at most, joints open by {open * 1e6:G3} µm, momentum by {worstP:E1}, angular momentum by {worstL:E1}");
+            Assert.True(open < 1e-5, $"a joint open by {open * 1e6:G3} µm");
+            Assert.True(worstP < 1e-10 && worstL < 1e-9, $"momentum off by {worstP:E1}, angular momentum by {worstL:E1}");
+        }
+
+        /// <summary>[kirbac-geri] What the air (on a sail each weight carries) or the weights' damping takes is booked once, though the step was taken back and lived again: the motion's loss is theirs.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhatTheAirTakesIsBookedOnceThoughTheStepComesAgain(bool damped)
+        {
+            double worst = 0, most = 0;
+            int again = 0;
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var (s, parts) = Snapped(seed, JointKind.Ball, 5, 0.005);
+                s.AirDensity = damped ? 0 : 1.2;
+                foreach (var x in new[] { parts[0], parts[3] })
+                {
+                    if (damped) x.LinearDamping = 10;
+                    else x.DragArea = new Vec3(1, 1, 1);
+                }
+
+                for (int i = 0; i < 2; i++) s.Step(1e-3);   // (the jerk on links that stand still is a blow)
+                s.TakeAirWork();
+                s.TakeDampingWork();
+                int before = s.StepsTakenBack;
+                double began = s.KineticEnergy(), given = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    s.Step(1e-3);
+                    given += s.TakeAirWork() - s.TakeDampingWork();
+                }
+
+                worst = Math.Max(worst, Math.Abs(s.KineticEnergy() - began - given) / began);
+                most = Math.Max(most, -given / began);
+                again += s.StepsTakenBack - before;
+            }
+
+            _out.WriteLine($"{(damped ? "the damping" : "the air")} took {most:P0} at most, {again} steps came again; the books are off by {worst:P2} at most");
+            Assert.True(again > 40, $"{again} steps came again");
+            Assert.True(worst < 0.02, $"the books are off by {worst:P2}");
+        }
+
+        /// <summary>Two weights of 200 to 600 g going apart, and two links of 100 mm folded any way between them; in a hinge all turn in one plane. No part meets another.</summary>
+        private static (PhysicsScene Scene, SceneBody[] Parts) Snapped(int seed, JointKind kind, double speed, double link)
+        {
+            var random = new Random(900 + seed);
+            double Between(double a, double b) => a + (b - a) * random.NextDouble();
+            Vec3 Way() => new Vec3(Between(-1, 1), Between(-1, 1), Between(-1, 1) + 1e-6).Normalized();
+            var s = new PhysicsScene { GroundEnabled = false, AirDensity = 0, Gravity = Vec3.Zero, MultiRate = true };
+            const double length = 0.1;
+            Vec3 first = Way(), second = Way(), one = first * length, two = one + second * length;
+            var axis = kind == JointKind.Hinge ? first.Cross(second).Normalized() : Vec3.UnitZ;
+            SceneBody Add(string name, Vec3 at, Vec3 along, double mass, Vec3 size)
+            {
+                var b = s.AddBody(SceneBody.Box(name, size, mass, at + along * (length / 2), "steel"));
+                var turn = Vec3.UnitX.Cross(along);
+                b.Orientation = Quat.FromAxisAngle(turn.Normalized(), Math.Atan2(turn.Length, along.X));
+                b.LinearDrag = b.AngularDrag = 0;
+                return b;
+            }
+
+            var a = Add("link a", Vec3.Zero, first, link * Between(0.7, 1.4), new Vec3(0.09, 0.01, 0.012));
+            var b = Add("link b", one, second, link * Between(0.7, 1.4), new Vec3(0.09, 0.012, 0.01));
+            Vec3 Out() => kind == JointKind.Hinge ? axis.Cross(Way()).Normalized() : Way();
+            var left = Add("left", Vec3.Zero, Out(), Between(0.2, 0.6), new Vec3(0.05, 0.04, 0.04));
+            var right = Add("right", two, Out(), Between(0.2, 0.6), new Vec3(0.05, 0.04, 0.04));
+            s.AddJoint(kind, a, left, Vec3.Zero, axis);
+            s.AddJoint(kind, b, a, one, axis);
+            s.AddJoint(kind, right, b, two, axis);
+            for (int i = 0; i < 4; i++)
+                for (int k = i + 1; k < 4; k++) s.NoCollide.Add((s.Bodies[i], s.Bodies[k]));
+            var apart = two.Normalized();
+            (left.Velocity, right.Velocity) = (apart * -speed, apart * speed);
+            return (s, new[] { left, a, b, right });
+        }
+
         /// <summary>A lopsided weight on a shaft that does not move (a vibration motor's) keeps its speed; at 4000 rad/s it had come to four times its energy in 0.2 s.</summary>
         [Theory]
         [InlineData(1000)]

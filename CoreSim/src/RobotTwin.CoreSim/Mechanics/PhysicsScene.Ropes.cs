@@ -11,7 +11,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// the capstan's: the tighter side at most e^(μθ) times the slacker, μ its <see cref="Friction"/> with the rope and θ the
     /// angle the rope lies on it. [tel-halka] With no axis it is an eye: a hole the rope runs through, whichever way it goes on from there.
     /// </summary>
-    public sealed class TetherWrap
+    public sealed partial class TetherWrap
     {
         public TetherWrap(SceneBody? body, Vec3 localCentre, Vec3 localAxis, double radius, int side = 1, double friction = double.PositiveInfinity)
         {

@@ -143,5 +143,58 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{parts} parts: {fastest * 1e3:G3} mm/s at most after the change");
             Assert.InRange(fastest, 0, 1e-7);
         }
+
+        /// <summary>
+        /// [kenarda-duran] While the islands of one rate take their substeps the others stand aside, and what drives those waits for theirs. Every pass turned every wheel and every
+        /// propeller and gave every motor's push once more: beside a small part at a rate of its own a car's wheel went round twice as fast, a motor was read at twice its torque
+        /// and the ground had given it twice, and what a rotor gained was handed to a stator that stood aside, and lost.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void WhatDrivesAPartGoesOnceAStepHoweverManyRatesTheIslandsTake(int rates)
+        {
+            var s = new PhysicsScene { AirDensity = 1.2, GroundEnabled = false, Gravity = Vec3.Zero, MultiRate = true };
+            SceneBody Part(string name, double x)
+            {
+                var b = s.AddBody(SceneBody.Box(name, new Vec3(0.05, 0.05, 0.05), 0.5, new Vec3(x, 0, 0), "steel"));
+                b.LinearDrag = b.AngularDrag = 0;
+                return b;
+            }
+
+            const double torque = 0.01, spin = 2e-6, turns = 20;
+            var pushed = Part("pushed", 0);   // a motor's torque from what stands still
+            var hinge = s.AddJoint(JointKind.Hinge, pushed, null, pushed.Position, Vec3.UnitZ, "wall");
+            hinge.MotorTorque = torque;
+            var stator = Part("stator", 1);   // a drive with a rotor of its own, floating
+            var shaft = Part("shaft", 1.1);
+            var drive = s.AddJoint(JointKind.Hinge, shaft, stator, new Vec3(1.05, 0, 0), Vec3.UnitX, "drive");
+            (drive.DriveInertia, drive.DriveSpin) = (1e-6, spin);
+            var cart = Part("cart", 2);
+            var wheel = new Wheel { Body = cart, Mount = new Vec3(0, 0, -0.03), AngularVelocity = turns };
+            s.Wheels.Add(wheel);
+            var craft = Part("craft", 3);
+            var prop = new Propeller { Body = craft, AngularVelocity = turns, ThrustCoefficient = 0, TorqueCoefficient = 0 };
+            s.Propellers.Add(prop);
+            for (int i = 1; i < rates; i++) Part($"finer{i}", 5 + i).SubstepLimit = 5e-4 / Math.Pow(2, i);
+
+            const int steps = 40;
+            for (int i = 0; i < steps; i++)
+            {
+                drive.DriveRun = 100.0 * (i + 1) / steps;   // its rotor gathers speed
+                s.Step(1e-3);
+                Assert.Equal(torque, hinge.MotorPush.Z, 1e-12);
+            }
+
+            var momentum = s.BodiesMomentum().Angular;
+            var ground = s.AngularMomentumFrom(MomentumSource.Ground);
+            _out.WriteLine($"{Math.Max(1, s.MultiRateGroups.Count)} rates: the wheel turned {wheel.Angle:F4} rad, the propeller {prop.Angle:F4}, the ground gave {ground.Z:E3} N·m·s; about the drive's axis {momentum.X:E2} of the rotor's {spin * 100:E1}");
+            Assert.Equal(rates, Math.Max(1, s.MultiRateGroups.Count));
+            Assert.Equal(turns * steps * 1e-3, wheel.Angle, 1e-9);
+            Assert.Equal(turns * steps * 1e-3, prop.Angle, 1e-9);
+            Assert.Equal(torque * steps * 1e-3, ground.Z, 1e-9);
+            Assert.InRange(Math.Abs(momentum.X), 0, 1e-12);
+        }
     }
 }

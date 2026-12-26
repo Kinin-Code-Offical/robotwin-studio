@@ -649,9 +649,10 @@ namespace RobotTwin.CoreSim.Mechanics
             public double H;   // [adim-degisimi] the substep they were pushed in
             public double Began, Borne;   // [agir-yuk] the contact's
             public double Carried;   // [sikisan-parca]
+            public int A, B;   // [kirbac-geri] whose contact it is
 
             /// <summary>The same forces' impulses in a substep of another length.</summary>
-            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne, Carried = Carried * (h / H) };
+            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne, Carried = Carried * (h / H), A = A, B = B };
         }
 
         private enum RowType : byte
@@ -851,7 +852,17 @@ namespace RobotTwin.CoreSim.Mechanics
         internal void Report(PhysicsEvent e)
         {
             _events.Add(e);
-            Reported?.Invoke(e);
+            if (!_holdsEvents) Reported?.Invoke(e);
+        }
+
+        private int _eventsFrom;   // [kirbac-geri] how many there were as the step began
+        private bool _holdsEvents;   // while it may still be taken back they are told no one
+
+        private void TellEvents()
+        {
+            _holdsEvents = false;
+            if (Reported == null) return;
+            for (int i = _eventsFrom; i < _events.Count; i++) Reported(_events[i]);
         }
 
         /// <summary>[yuk-tetik] Told each event as it happens, whoever takes the list afterwards.</summary>
@@ -1030,12 +1041,25 @@ namespace RobotTwin.CoreSim.Mechanics
             _h = h;
             _pairStep = dt;   // [cift-itis]
             _stepFrom = Time;   // [darbe-yuku]
+            if (MultiRate && Joints.Count > 0) _stepContacts ??= new Dictionary<long, StepContact>();   // [kirbac-geri] so that the step can be taken back
             if (_again == null)   // [kirik-zaman] (the others' stay: Mechanics/PhysicsScene.Again.cs)
             {
                 _stepContacts?.Clear();
                 _stepHeats.Clear();
+                _stillHeats.Clear();
+                _beganFrom.Clear();
+                foreach (var set in _warmFrom)
+                {
+                    set.Clear();
+                    _warmSpare.Push(set);
+                }
+
+                _warmFrom.Clear();
+                _keepsWarm = _stepContacts != null;
+                if (_stepContacts != null) KeepChains();
             }
 
+            if (!_mends) (_eventsFrom, _holdsEvents) = (_events.Count, true);   // [kirbac-geri]
             int count = Bodies.Count;
             EnsureBodyArrays(count);
             long apart = count;   // [carpismaz-onbellek] who stands where, and which joints keep their two parts apart
@@ -1055,6 +1079,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ForceTurn = Vec3.Zero;
                 b.PeakContactForce = 0;
                 b.RollerLoad = b.RollerPull = 0;
+                b.StepContactImpulse = Vec3.Zero;
                 b.PeakImpactForce = 0;
                 b.PeakAcceleration = 0;
                 b.StepFromVelocity = b.Velocity;   // [ai-katman]
@@ -1075,16 +1100,24 @@ namespace RobotTwin.CoreSim.Mechanics
                 j.StepForceImpulse = Vec3.Zero;
                 j.StepMotorImpulse = Vec3.Zero;
                 j.StepTorqueImpulse = Vec3.Zero;
-                if (_stepContacts != null) j.KeepBooks();   // [darbe-defteri]
+                if (_stepContacts == null) continue;
+                j.KeepBooks();   // [darbe-defteri]
+                j.KeepPushes();   // [kirbac-geri]
             }
 
             if (_stepContacts != null)
                 foreach (var c in Couplings)
-                    if (!SitsOut(c.A) || !SitsOut(c.B)) c.KeepBooks();   // [bag-defteri]
+                {
+                    if (SitsOut(c.A) && SitsOut(c.B)) continue;
+                    c.KeepBooks();   // [bag-defteri]
+                    c.KeepPushes();   // [kirbac-geri]
+                }
 
+            KeepTurns();   // [kirbac-geri] Mechanics/PhysicsScene.LateArcs.cs
             foreach (var t in Tethers)
             {
                 if (SitsOut(t.A, t.B)) continue;   // [d20-8]
+                if (_stepContacts != null) t.KeepPushes();   // [kirbac-geri]
                 t.StepImpulse = 0;
                 foreach (var w in t.Wraps) w.GivenA = w.GivenB = 0;
             }
@@ -1093,9 +1126,10 @@ namespace RobotTwin.CoreSim.Mechanics
             if (moved || apart != _apartKey || NoCollide.Version != _apartVersion || !_apartKeyed) KeyApart(apart);
 
             PeakContactForce = 0;
-            BeginSleep(dt); // [phys]
+            if (!_mends) BeginSleep(dt); // [phys]
             for (int i = 0; _again != null && i < count; i++) _asleep[i] |= SitsOut(Bodies[i]);   // [kirik-zaman]
-            foreach (var b in Bodies) ClearWeldAccumulators(b);
+            foreach (var b in Bodies)
+                if (!(_mends && SitsOut(b))) ClearWeldAccumulators(b);
             if (_again == null) ChooseHeld(dt);   // [tutulan-eklem] joints at rest ride with their body (Mechanics/PhysicsScene.HeldJoints.cs)
             BuildWelds(count);   // [weld] welded parts move as one rigid body (Mechanics/PhysicsScene.Welds.cs)
             PhaseTimes.Other += Lap();
@@ -1116,6 +1150,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 PhaseTimes.Substeps += Substeps(h, n);
             }
 
+            if (_mends) return;
+            StepLateArcs();   // [kirbac-geri] Mechanics/PhysicsScene.LateArcs.cs
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken || JointAsleep(j)) continue; // [phys] sleeping joints keep their last loads
@@ -1171,7 +1207,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 b.StepAcceleration = b.IsStatic ? Vec3.Zero : (b.Velocity - b.StepFromVelocity) / dt;
-                b.StepSpinChange = b.IsStatic || _stepContacts == null ? Vec3.Zero : (b.AngularVelocity - b.StepFrom.Spin) / dt;   // [parca-gerilme]
+                b.StepSpinChange = b.IsStatic || !_stepContactsAsked ? Vec3.Zero : (b.AngularVelocity - b.StepFrom.Spin) / dt;   // [parca-gerilme]
                 b.StepContactImpulse = Vec3.Zero;
                 (b.RollerLoad, b.RollerPull) = (b.RollerLoad / dt, b.RollerPull / dt);
                 PeakContactForce = Math.Max(PeakContactForce, b.PeakContactForce);
@@ -1184,6 +1220,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 UpdateSoil(dt); // [terrain] sinkage / traction of bodies on loose ground
             }
             else _soilLoad.Clear();   // [kirik-zaman] (the ground has had the step's)
+            TellEvents();
 
             PhaseTimes.Other += Lap();
             PhaseTimes.Steps++;
@@ -1259,6 +1296,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 if (!j.Enabled || j.Broken) continue;
+                if (Aside(j)) continue;   // [kenarda-duran]
                 if (j.Magnets != null)   // [adim-enerji] at the angle it is at
                 {
                     if (JointAsleep(j)) continue;
@@ -1274,7 +1312,7 @@ namespace RobotTwin.CoreSim.Mechanics
             MeterBegin(count);   // [cf-enerji-defteri] the work of what pushes the bodies (Mechanics/PhysicsScene.Energy.cs)
             if (_pairPushes.Count + _pairFields.Count > 0) SharePairPushes(h);   // [cift-itis] Mechanics/PhysicsScene.PairPushes.cs
             foreach (var w in Wheels)
-                if (w.Body != null && !w.Detached)
+                if (w.Body != null && !w.Detached && !Aside(w.Body))
                 {
                     var wb = w.Body;
                     Vec3 wf = wb.Force, wt = wb.Torque;
@@ -1285,7 +1323,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (_soil.Count > 0) PushSoilResistance(h);   // [toprak-gecis] Mechanics/PhysicsScene.Terrain.cs
             foreach (var p in Propellers)
-                if (p.Body != null && !p.Detached)
+                if (p.Body != null && !p.Detached && !Aside(p.Body))
                 {
                     var pb = p.Body;
                     Vec3 pf = pb.Force, pt = pb.Torque;
@@ -1329,6 +1367,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     Impulse(MomentumSource.Gravity, b.Position, g * (b.Mass * h), Vec3.Zero);   // [enerji-momentum]
                     Impulse(MomentumSource.Outside, b.Position, b.ExternalForce * h, b.ExternalTorque * h);
+                    if (_stepContacts != null)   // [kirbac-geri]
+                    {
+                        Given(b, 4, b.Position, g * (b.Mass * h), Vec3.Zero);
+                        Given(b, 5, b.Position, b.ExternalForce * h, b.ExternalTorque * h);
+                    }
                 }
 
                 Vec3 airF = b.Force, airT = b.Torque;   // [cf-enerji-defteri] what the air adds
@@ -1366,7 +1409,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (!_spinHeld[i] && b.LockRotation == 0) _freeSpin[i] = b.SpinUntwisted(h);   // [acisal-momentum]
                     b.IntegrateVelocity(h, _spinHeld[i], CarriedSpin(i));
                     _spinGiven[i] = b.AngularVelocity;
-                    if (b.LinearDrag > 0) Impulse(MomentumSource.Damping, b.Position, (b.Velocity - v0) * b.Mass - b.Force * h, Vec3.Zero);   // [enerji-momentum] the drag's share
+                    if (b.LinearDrag > 0) Damped(b, (b.Velocity - v0) * b.Mass - b.Force * h, Vec3.Zero);   // [enerji-momentum] the drag's share
                 }
             }
 
@@ -1403,7 +1446,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         if (b.LinearDamping > 0) st.V *= 1 / (1 + b.LinearDamping * h);
                         if (b.AngularDamping > 0) st.W *= 1 / (1 + b.AngularDamping * h);
                         MeterDamping(b, dv, dw, st.V, st.W);   // [cf-enerji-defteri] what it took
-                        Impulse(MomentumSource.Damping, b.Position, (st.V - dv) * b.Mass, b.InverseInertiaWorld().Inverse() * (st.W - dw));   // [enerji-momentum]
+                        Damped(b, (st.V - dv) * b.Mass, b.InverseInertiaWorld().Inverse() * (st.W - dw));
                     }
                     st.V = RigidBody.Unlocked(st.V, b.LockPosition);
                     st.W = RigidBody.Unlocked(st.W, b.LockRotation);
@@ -3238,12 +3281,12 @@ namespace RobotTwin.CoreSim.Mechanics
         internal Func<SceneBody, Vec3, int>? ContactHeatCell { get; set; }
 
         /// <summary>[temas-isisi-yeri] Contact heat (J) into a body, at a world point on it as it stands now.</summary>
-        private void Warm(SceneBody body, double heat, Vec3 at)
+        private void Warm(SceneBody body, double heat, Vec3 at, SceneBody? by = null)
         {
             body.ContactHeat += heat;
-            if (body.ContactHeatCells is not { } cells || ContactHeatCell is not { } cellOf) return;
-            int c = cellOf(body, at);
-            if (c >= 0 && c < cells.Length) cells[c] += heat;
+            int c = body.ContactHeatCells != null && ContactHeatCell is { } cellOf ? cellOf(body, at) : -1;
+            if (body.ContactHeatCells is { } cells && c >= 0 && c < cells.Length) cells[c] += heat;
+            if (by != null && body.IsStatic && _stepContacts != null) _stillHeats.Add((body, by, heat, c));   // [duran-isi]
         }
 
         /// <summary>[contact-heat] All the heat contacts have made (J), the ground's share included.</summary>
@@ -3282,8 +3325,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var b = c.B >= 0 ? Bodies[c.B] : null;
             double share = Math.Max(0, Math.Min(1, ContactHeatShare!(a, b)));
             double qa = q * share;
-            Warm(a, qa, at);
-            if (b != null) Warm(b, q - qa, at);
+            Warm(a, qa, at, b);
+            if (b != null) Warm(b, q - qa, at, a);
         }
 
         private void StoreAndReport(double h)
@@ -3293,7 +3336,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne, Carried = c.Carried }; // [phys] Ps
+                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne, Carried = c.Carried, A = c.A, B = c.B }; // [phys] Ps
 
                 // Net contact impulse per body (averaged over the step later); an impact is
                 // spread over the physical contact time π·√(m/k) of the material pair.

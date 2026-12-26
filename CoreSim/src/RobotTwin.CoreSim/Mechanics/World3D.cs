@@ -919,6 +919,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The wheel came off (structural failure); it no longer touches anything.</summary>
         public bool Detached { get; set; }
 
+        private (double Angle, double Speed) _stepFrom;
+
+        /// <summary>[kirbac-geri] How it stands as the step begins, for a step that is taken back.</summary>
+        internal void KeepTurn()
+        {
+            _stepFrom = (Angle, AngularVelocity);
+            Tyre.KeepState();
+        }
+
+        internal void TakeBackTurn()
+        {
+            (Angle, AngularVelocity) = _stepFrom;
+            Tyre.TakeBackState();
+        }
+
         internal void Apply(PhysicsScene scene, double h)
         {
             var body = Body!;
@@ -1066,6 +1081,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>Aerodynamic drag torque on the motor shaft.</summary>
         public double DragTorque => TorqueCoefficient * DensityRatio * _torqueRatio * AngularVelocity * Math.Abs(AngularVelocity);
+
+        private double _stepFrom;
+
+        /// <summary>[kirbac-geri] How it stands as the step begins, for a step that is taken back.</summary>
+        internal void KeepTurn() => _stepFrom = Angle;
+
+        internal void TakeBackTurn() => Angle = _stepFrom;
 
         internal void Apply(PhysicsScene scene, double dt)
         {

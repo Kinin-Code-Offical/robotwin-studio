@@ -637,7 +637,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var (n, coupling, low, high) in _calmCouplings)
                 if (_blow[n] > 0) (coupling.Impulse, coupling.ImpulseHi) = (low, high);
             foreach (var (n, key, pn, pt, pr, ps) in _calmContacts)
-                if (_blow[n] > 0 && _warm.TryGetValue(key, out var w)) _warm[key] = new WarmImpulse { Pn = pn, Pt = pt, Pr = pr, Ps = ps, H = w.H, Began = w.Began, Borne = w.Borne, Carried = w.Carried };
+                if (_blow[n] > 0 && _warm.TryGetValue(key, out var w)) _warm[key] = new WarmImpulse { Pn = pn, Pt = pt, Pr = pr, Ps = ps, H = w.H, Began = w.Began, Borne = w.Borne, Carried = w.Carried, A = w.A, B = w.B };
         }
     }
 }

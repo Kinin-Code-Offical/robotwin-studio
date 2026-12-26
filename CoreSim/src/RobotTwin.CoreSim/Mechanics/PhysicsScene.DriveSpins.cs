@@ -34,6 +34,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var j in Joints)
             {
                 j.SpinPush = 0;
+                if (Aside(j)) continue;   // [kenarda-duran]
                 if (j.DriveSpin == 0 || !j.Enabled || j.Broken || j.Kind != JointKind.Hinge) continue;
                 double run = j.DriveInertia > 0 ? j.DriveRun : j.SpinGiven, gained = j.DriveSpin * (run - j.SpinGiven);
                 var axis = j.WorldAxis;
@@ -60,12 +61,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private Vec3 CarriedSpin(int solver) => _carries && solver < _carried.Length ? _carried[solver] : Vec3.Zero;
 
-        /// <summary>The momentum of the drives' rotors, as far as the bodies and the ground have given it.</summary>
-        private Vec3 DriveSpins()
+        /// <summary>The momentum of the drives' rotors (of these bodies' only), as far as the bodies and the ground have given it.</summary>
+        private Vec3 DriveSpins(System.Collections.Generic.HashSet<SceneBody>? of = null)
         {
             var sum = Vec3.Zero;
             foreach (var j in Joints)
-                if (j.DriveSpin != 0 && j.SpinGiven != 0 && j.Kind == JointKind.Hinge) sum += j.WorldAxis * (j.DriveSpin * j.SpinGiven);
+                if ((of == null || of.Contains(j.ChildBody) || j.ParentBody != null && of.Contains(j.ParentBody)) && j.DriveSpin != 0 && j.SpinGiven != 0 && j.Kind == JointKind.Hinge) sum += j.WorldAxis * (j.DriveSpin * j.SpinGiven);
             return sum;
         }
     }

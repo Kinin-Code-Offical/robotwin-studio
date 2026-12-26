@@ -120,9 +120,16 @@ namespace RobotTwin.CoreSim.Mechanics
                 b.ForceTravel += travel;
                 b.ForceTurn += turn;
                 int k = i * MeterKinds;
-                _airWork += _meterF[k + MeterAir].Dot(travel) + _meterT[k + MeterAir].Dot(turn);
-                _propWork += _meterF[k + MeterProp].Dot(travel) + _meterT[k + MeterProp].Dot(turn);
-                _wheelWork += _meterF[k + MeterWheel].Dot(travel) + _meterT[k + MeterWheel].Dot(turn);
+                double air = _meterF[k + MeterAir].Dot(travel) + _meterT[k + MeterAir].Dot(turn), prop = _meterF[k + MeterProp].Dot(travel) + _meterT[k + MeterProp].Dot(turn);
+                double wheel = _meterF[k + MeterWheel].Dot(travel) + _meterT[k + MeterWheel].Dot(turn);
+                (_airWork, _propWork, _wheelWork) = (_airWork + air, _propWork + prop, _wheelWork + wheel);
+                b.StepWork = (b.StepWork.Air + air, b.StepWork.Prop + prop, b.StepWork.Wheel + wheel, b.StepWork.Damping);   // [kirbac-geri] for a step that is taken back
+                if (_stepContacts != null && b.Sheet == null)
+                {
+                    Given(b, 0, _mx0[i], _meterF[k + MeterAir] * h, _meterT[k + MeterAir] * h);
+                    Given(b, 1, _mx0[i], _meterF[k + MeterProp] * h, _meterT[k + MeterProp] * h);
+                    Given(b, 2, _mx0[i], _meterF[k + MeterWheel] * h, _meterT[k + MeterWheel] * h);
+                }
             }
 
             foreach (var j in Joints)
@@ -150,13 +157,28 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>How far a point of a body went in the substep.</summary>
         private Vec3 Travel(int i, Vec3 point) => _mTravel[i] + _mTurn[i].Cross(point - Bodies[i].Position);
 
+        /// <summary>[kirbac-geri] What one of <see cref="SceneBody.Givers"/> gave a body in the step so far.</summary>
+        private static void Given(SceneBody b, int giver, Vec3 at, Vec3 linear, Vec3 angular)
+        {
+            b.StepGiven[2 * giver] += linear;
+            b.StepGiven[2 * giver + 1] += at.Cross(linear) + angular;
+        }
+
+        private void Damped(SceneBody b, Vec3 linear, Vec3 angular)
+        {
+            Impulse(MomentumSource.Damping, b.Position, linear, angular);   // [enerji-momentum]
+            Given(b, 3, b.Position, linear, angular);
+        }
+
         /// <summary>Kinetic energy a body's damping takes as it scales its velocity and spin from these to its solver state's.</summary>
         private void MeterDamping(SceneBody b, Vec3 v, Vec3 w, Vec3 v1, Vec3 w1)
         {
             var frame = b.Orientation * b.PrincipalAxes;
             Vec3 a = frame.InverseRotate(w), c = frame.InverseRotate(w1), I = b.Inertia;
-            _dampingWork += 0.5 * b.Mass * (v.LengthSquared - v1.LengthSquared)
-                            + 0.5 * (I.X * (a.X * a.X - c.X * c.X) + I.Y * (a.Y * a.Y - c.Y * c.Y) + I.Z * (a.Z * a.Z - c.Z * c.Z));
+            double took = 0.5 * b.Mass * (v.LengthSquared - v1.LengthSquared)
+                          + 0.5 * (I.X * (a.X * a.X - c.X * c.X) + I.Y * (a.Y * a.Y - c.Y * c.Y) + I.Z * (a.Z * a.Z - c.Z * c.Z));
+            _dampingWork += took;
+            b.StepWork.Damping += took;
         }
 
         /// <summary>A joint's end stops (a hinge's or slider's limits, a configurable joint's linear limit and swing cone).</summary>

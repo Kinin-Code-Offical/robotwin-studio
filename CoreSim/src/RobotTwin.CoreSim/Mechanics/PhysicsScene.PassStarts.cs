@@ -22,6 +22,19 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly double[] AxisHad = new double[MostLaws * MostAxes];   // what its axes push with as a pass begins
             public byte[] DoesFirst = Array.Empty<byte>();   // and what its contacts do
             public uint LoadsOn;   // the loads last solved for in this pass (none: 0)
+
+            private readonly PassStart[] _begun = { new PassStart(), new PassStart() };
+
+            /// <summary>[kirbac-geri] What its passes go by as a step begins, for one that is taken back.</summary>
+            public void KeepStarts()
+            {
+                for (int i = 0; i < 2; i++) _begun[i].Take(Began[i]);
+            }
+
+            public void TakeBackStarts()
+            {
+                for (int i = 0; i < 2; i++) Began[i].Take(_begun[i]);
+            }
         }
 
         /// <summary>What a chain's pass came to, and by how much that was more than it began with.</summary>
@@ -39,6 +52,29 @@ namespace RobotTwin.CoreSim.Mechanics
             public double[] Loads = Array.Empty<double>();   // by how much more each pushed: along its normal and about it
             public Vec3[] Rubs = Array.Empty<Vec3>();   // and across it, sliding and rolling
             public byte[] Began = Array.Empty<byte>(), Slid = Array.Empty<byte>();   // what each did as it began, and in the end (<see cref="Does"/>)
+
+            public void Take(PassStart o)
+            {
+                (Axes, Touches, Step, Wide) = (o.Axes, o.Touches, o.Step, o.Wide);
+                if (!(Step > 0)) return;   // (not known: nothing goes by the rest)
+                Same(ref Speeds, o.Speeds);
+                Same(ref Keys, o.Keys);
+                Same(ref Loads, o.Loads);
+                Same(ref Rubs, o.Rubs);
+                Same(ref Began, o.Began);
+                Same(ref Slid, o.Slid);
+                Array.Copy(o.Slopes, Slopes, Slopes.Length);
+                Array.Copy(o.Laws, Laws, Laws.Length);
+                Array.Copy(o.Pushes, Pushes, Pushes.Length);
+                Array.Copy(o.Begins, Begins, Begins.Length);
+                Array.Copy(o.Ends, Ends, Ends.Length);
+
+                static void Same<T>(ref T[] to, T[] from)
+                {
+                    if (to.Length != from.Length) to = new T[from.Length];
+                    Array.Copy(from, to, from.Length);
+                }
+            }
         }
 
         /// <summary>How an axis is taken to go against a push as a pass begins.</summary>

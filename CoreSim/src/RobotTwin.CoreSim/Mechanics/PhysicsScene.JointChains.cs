@@ -397,6 +397,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (all)
                 {
                     for (int k = 0; k < _jointChainCount; k++) Mark(_jointChains[k]);
+                    ChainsAsBegun();
                     return;
                 }
             }
@@ -543,6 +544,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 Mark(chain);
             }
+
+            ChainsAsBegun();
 
             // [disli-zincir] What gears, belts and screws join is one chain, when a chain's answer is worked out for that many: a screw between its nut's slide
             // and its motor's shaft, solved in turn with either's joints, took thirteen passes to settle. All of it or none: a train of a
@@ -858,8 +861,10 @@ namespace RobotTwin.CoreSim.Mechanics
             // [rotor-girdap] a frame turns by what its fast rotors carry, and they by its turn: what the joints aim at and what they push
             // follow each other, half as far off each time, and settle here
             bool first = ch.Aimed == 0;
+            double moved = ch.AimMoved;
             SolveJointChainOnce(ch, useBias, biasRate, impulseScale);
             if (!useBias || first) return;
+            if (MultiRate && ch.Aimed > 2 && !ch.Gyrates) SeeArcsSettle(ch, moved);   // [kirbac-geri] Mechanics/PhysicsScene.LateArcs.cs
             double enough = Math.Max(SettledSpeed, ch.AimMoved) * 0.01;   // (what the pass's own rows leave of the aims is more)
             for (int round = 0; round < 24 && ch.Gyrates && ch.AimMoved > enough; round++) SolveJointChainOnce(ch, true, biasRate, impulseScale);
             if (ch.TouchCount == 0) return;

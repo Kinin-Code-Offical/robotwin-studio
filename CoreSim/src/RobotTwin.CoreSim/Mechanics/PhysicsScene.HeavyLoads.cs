@@ -90,6 +90,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private readonly Dictionary<long, (double Began, double Force, double Until)> _began = new Dictionary<long, (double, double, double)>();
 
+        private readonly Dictionary<long, (double Began, double Force, double Until)> _beganFrom = new Dictionary<long, (double, double, double)>();   // [kirbac-geri] and as the step began, of those that touched since
+        private int _beganRoom = 64;
+
         private static long TouchKey(int a, int b) => PairKey(a, b < 0 ? int.MaxValue : b);
 
         /// <summary>How deep two bodies were in each other as they came to touch (m); infinite when they did not touch in the last substep.</summary>
@@ -103,7 +106,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private void KeepBegan(double h)
         {
             double until = Time + h;
-            if (_began.Count > 64 + 4 * _contactCount) _began.Clear();
+            if (_began.Count > _beganRoom)
+            {
+                // [kenarda-duran] what no longer touches goes, and only that: the islands of one rate had cleared what those of another had touched
+                foreach (long key in new List<long>(_began.Keys))
+                    if (_began[key].Until < _stepFrom - 1e-9) _began.Remove(key);
+                _beganRoom = 64 + 2 * _began.Count;
+            }
+
             for (int i = 0; i < _contactCount;)
             {
                 int a = _contacts[i].A, b = _contacts[i].B;
@@ -114,7 +124,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     force += _contacts[i].Pn / h;
                 }
 
-                _began[TouchKey(a, b)] = (Math.Min(deep, began), force, until);
+                long key = TouchKey(a, b);
+                if (_stepContacts != null && _began.TryGetValue(key, out var was) && was.Until <= _stepFrom + 1e-9) _beganFrom[key] = was;
+                _began[key] = (Math.Min(deep, began), force, until);
             }
         }
 

@@ -65,6 +65,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private void KeepStepStart(SceneBody b)
         {
             b.StepFrom = (b.Position, b.Orientation, b.AngularVelocity, b.ContactHeat, b.Fallen, b.ExternalForce, b.ExternalTorque);
+            b.StepWork = default;
+            Array.Clear(b.StepGiven, 0, b.StepGiven.Length);
+            b.KeepBegun();
             b.PairMore = default;
             if (_again == null) b.PairMean = default;
             if (b.ContactHeatCells is not { } cells) return;
@@ -78,7 +81,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// pieces the same blow comes again, on them (<see cref="StepAgain"/>). What their contacts and joints booked in that step is out of the books again.
         /// [tasiyan-geri] What is moved by hand goes back with them, whatever stands on it.
         /// </summary>
-        internal HashSet<SceneBody> TakeBack(IEnumerable<SceneBody> from, IReadOnlyList<ContactSample> contacts)
+        /// <param name="mended">What broke in the step had not yet as it began.</param>
+        internal HashSet<SceneBody> TakeBack(IEnumerable<SceneBody> from, IReadOnlyList<ContactSample> contacts, bool mended = false)
         {
             var reached = new HashSet<SceneBody>();
             if (_stepContacts == null) return reached;
@@ -94,7 +98,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             foreach (var c in contacts) Pair(c.A, c.B);
             foreach (var j in Joints)
-                if (j.Enabled && !j.Broken) Pair(j.ParentBody, j.ChildBody);
+                if (j.Enabled && (!j.Broken || mended && j.BrokeNow)) Pair(j.ParentBody, j.ChildBody);
             foreach (var t in Tethers)
             {
                 if (!t.Enabled) continue;
@@ -125,17 +129,27 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var b in Bodies)
                 if (b.IsStatic && b.IsKinematic) (b.Position, b.Orientation) = (b.StepFrom.Position, b.StepFrom.Orientation);
 
-            Vec3 linear = Vec3.Zero, angular = Vec3.Zero, weight = Vec3.Zero, moment = Vec3.Zero, push = Vec3.Zero, twist = Vec3.Zero;
+            Vec3 linear = Vec3.Zero, angular = DriveSpins(reached), given = Vec3.Zero, givenTurn = Vec3.Zero;
             foreach (var b in all)
             {
-                TakeBackPairs(b);   // [kirik-zaman] Mechanics/PhysicsScene.PairPushes.cs
+                TakeBackPairs(b, mended);   // [kirik-zaman] Mechanics/PhysicsScene.PairPushes.cs
+                (_airWork, _propWork, _wheelWork) = (_airWork - b.StepWork.Air, _propWork - b.StepWork.Prop, _wheelWork - b.StepWork.Wheel);   // [kirbac-geri]
+                _dampingWork -= b.StepWork.Damping;
+                b.StepWork = default;
+                for (int g = 0; g < SceneBody.Givers.Length; g++)
+                {
+                    Vec3 gave = b.StepGiven[2 * g], turned = b.StepGiven[2 * g + 1];
+                    _momLinear[(int)SceneBody.Givers[g]] -= gave;
+                    _momAngular[(int)SceneBody.Givers[g]] -= turned;
+                    (given, givenTurn) = (given + gave, givenTurn + turned);
+                }
+
+                Array.Clear(b.StepGiven, 0, b.StepGiven.Length);
+                if (!mended) b.StruckUntil = b.StruckBefore = double.NaN;   // (a blow told anew has none before it)
                 if (b.Sheet == null)
                 {
                     var (p, l) = Own(b, b.Mass, b.Inertia);
-                    (linear, angular, weight) = (linear + p, angular + l, weight + Gravity * (b.Mass * _pairStep));
-                    moment += b.Position.Cross(Gravity * (b.Mass * _pairStep));
-                    push += b.StepFrom.Force * _pairStep;
-                    twist += (b.Position.Cross(b.StepFrom.Force) + b.StepFrom.Moment) * _pairStep;
+                    (linear, angular) = (linear + p, angular + l);
                 }
 
                 b.Position = b.StepFrom.Position;
@@ -151,26 +165,37 @@ namespace RobotTwin.CoreSim.Mechanics
                     (linear, angular) = (linear - p, angular - l);
                 }
 
-                Wake(b);
+                if (!mended) Wake(b);   // [kirbac-geri] (who sleeps in the step was settled as it began)
             }
 
-            // [darbe-defteri] what gave them their momentum in it gives it again: the weight its share, what pushed them its own, the ground the rest
-            _momLinear[(int)MomentumSource.Gravity] -= weight;
-            _momAngular[(int)MomentumSource.Gravity] -= moment;
-            _momLinear[(int)MomentumSource.Outside] -= push;
-            _momAngular[(int)MomentumSource.Outside] -= twist;
-            _momLinear[(int)MomentumSource.Ground] -= linear - weight - push;
-            _momAngular[(int)MomentumSource.Ground] -= angular - moment - twist;
+            bool Reached(SceneBody? b) => b != null && reached.Contains(b);
+            foreach (var j in Joints)
+                if (Reached(j.ChildBody) || Reached(j.ParentBody)) j.TakeBackBooks();
+            angular -= DriveSpins(reached);   // [rotor-tepki] with what their drives' rotors had of theirs
+            foreach (var w in Wheels)
+                if (Reached(w.Body as SceneBody)) w.TakeBackTurn();   // [kirbac-geri]
+            foreach (var p in Propellers)
+                if (Reached(p.Body as SceneBody)) p.TakeBackTurn();
+
+            // [darbe-defteri] what gave them their momentum in it gives it again: their weight, what pushed them and the rest each its own, the ground what is left
+            _momLinear[(int)MomentumSource.Ground] -= linear - given;
+            _momAngular[(int)MomentumSource.Ground] -= angular - givenTurn;
             TakeBackHolds(reached);   // [kirik-firlatma] Mechanics/PhysicsScene.Holds.cs
 
             // [darbe-defteri] each its own (the whole of the motion's loss was taken off the contacts' heat, a bent part's hinge's with it)
-            bool Reached(SceneBody? b) => b != null && reached.Contains(b);
             foreach (var (a, b, heat) in _stepHeats)
                 if (a < Bodies.Count && b < Bodies.Count && (Reached(Bodies[a]) || b >= 0 && Reached(Bodies[b]))) ContactHeatTotal -= heat;
             _stepHeats.RemoveAll(s => s.A < Bodies.Count && s.B < Bodies.Count && (Reached(Bodies[s.A]) || s.B >= 0 && Reached(Bodies[s.B])));
 
-            foreach (var j in Joints)
-                if (Reached(j.ChildBody) || Reached(j.ParentBody)) j.TakeBackBooks();
+            foreach (var (still, by, heat, cell) in _stillHeats)
+            {
+                if (!Reached(by)) continue;
+                still.ContactHeat -= heat;
+                if (still.ContactHeatCells is { } warmed && cell >= 0 && cell < warmed.Length) warmed[cell] -= heat;
+            }
+
+            _stillHeats.RemoveAll(s => Reached(s.By));
+
             foreach (var c in Couplings)
                 if (Reached(c.A.ChildBody) || Reached(c.A.ParentBody) || Reached(c.B.ChildBody) || Reached(c.B.ParentBody)) c.TakeBackBooks();
             return reached;

@@ -149,7 +149,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < count; i++)
             {
                 var b = Bodies[i];
-                if (b.TurnLimit == double.PositiveInfinity) continue;
+                if (b.TurnLimit == double.PositiveInfinity || _again != null) continue;   // (a step lived again is no more time gone)
                 if ((b.TurnKept -= dt) > 0) continue;
                 b.TurnLimit = 2 * b.TurnLimit < MaxSubstep ? 2 * b.TurnLimit : double.PositiveInfinity;
                 b.TurnKept = TurnKeep;
