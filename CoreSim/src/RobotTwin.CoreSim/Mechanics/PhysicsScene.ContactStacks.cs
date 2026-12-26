@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -41,6 +42,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// other: held rigidly each on its own, five boxes under 200 kg shook at 0.1 m/s and ten threw the load 78 mm into the air.
         /// </summary>
         private const int MostHeavyPoints = 1024;
+
+        /// <summary>And of one that is struck and does not come to an end with its friction: up to so many its loads alone are tried as one before its faces go each on its own.</summary>
+        private const int MostStruckPoints = 256;
 
         /// <summary>
         /// A stack's eigenvalues under this share of its largest are its rank's lack (a patch's coplanar points) and left
@@ -93,6 +97,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>[agir-kule] What it is solved by when it has more than <see cref="MaxStack"/> points; nothing otherwise.</summary>
             public LargeStack? Large, Kept;
+
+            /// <summary>[agir-kule] A large one that is struck harder than it is loaded.</summary>
+            public bool Struck;
 
             /// <summary>The points whose friction is at its cone's edge in the system being solved.</summary>
             public bool[] Slides = new bool[MostChainPoints];
@@ -400,7 +407,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     fresh.Chains.Clear();
                     fresh.Least = fresh.Heaviest = 0;
                     fresh.Soft = 0;
-                    fresh.Large = null;
+                    (fresh.Large, fresh.Struck) = (null, false);
                     fresh.Room(r == u ? Math.Max(points, _unitRows[r]) : _unitRows[r]);
                     fresh.Full.Ready = fresh.Full.Ok = fresh.Normals.Ready = fresh.Normals.Ok = false;
                     _rootStack[r] = _stackCount++;
@@ -433,7 +440,11 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             for (int i = 0; i < _stackCount; i++)
-                if (_stackPool[i].N > MaxStack && !HangsAny(_stackPool[i])) TakeLarge(_stackPool[i]);   // [agir-kule]
+                if (_stackPool[i].N > MaxStack && !HangsAny(_stackPool[i]))   // [agir-kule]
+                {
+                    TakeLarge(_stackPool[i]);
+                    _stackPool[i].Struck = Struck(_stackPool[i]);
+                }
         }
 
         /// <summary>
@@ -591,22 +602,34 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// One pass over a stack: normals and friction as one system; where a point would slide, the normals as one and the
-        /// friction point by point; where neither can be, point by point and rigidly.
+        /// friction point by point; where neither can be, point by point and rigidly. False where it is not to be solved as one at all (<see cref="Struck(ContactStack)"/>).
         /// </summary>
-        private void SolveStack(ContactStack st, bool useBias, double biasRate, double softness, double invH, bool relax)
+        private bool SolveStack(ContactStack st, bool useBias, double biasRate, double softness, double invH, bool relax)
         {
             if (relax)
             {
                 bool met = false;
                 for (int q = 0; q < st.N && !met; q++) met = !_contacts[st.Contacts[q]].Ahead;
-                if (!met) return;   // [degmeden-sekme]
+                if (!met) return true;   // [degmeden-sekme]
             }
 
-            if (StackSystem(st, true, useBias, biasRate, softness, invH, relax)) return;
-            if (!StackSystem(st, false, useBias, biasRate, softness, invH, relax))
+            if (Solved(true)) return true;
+            if (st.Struck && st.N > MostStruckPoints || !Solved(false))
+            {
+                if (st.Struck) return false;   // (its faces each on its own)
                 for (int q = 0; q < st.N; q++)
                     SolvePointNormal(ref _contacts[st.Contacts[q]], false, biasRate, 1, 0, invH, relax);
+            }
+
             for (int q = 0; q < st.N; q++) ConeFriction(ref _contacts[st.Contacts[q]]);
+            return true;
+
+            bool Solved(bool friction)
+            {
+                bool ends = StackSystem(st, friction, useBias, biasRate, softness, invH, relax);
+                if (st.Large != null) Interlocked.Add(ref _stackSolves, (long)st.Large.Rounds * st.N);
+                return ends;
+            }
         }
 
         /// <summary>
@@ -907,7 +930,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!StackActiveSet(st, w, m, round == 0))
                 {
                     if (friction) break;   // swept below
-                    if (!SweepNormals(st, w, n)) return false;   // [agir-yuk]
+                    if (st.Struck || !SweepNormals(st, w, n)) return false;   // [agir-yuk]
                     settled = swept = true;
                     break;
                 }
@@ -919,12 +942,12 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 // [yigin-oturma] taken for its loads and then, point by point, for its friction, a gram's block between the floor and a ball that
                 // struck it was nowhere near rest after its passes: the ball was still pushed when it was 1.6 mm off, and came back twice as fast
-                if ((!settled || !ChainHolds(st, w, m)) && !SweepCones(st, w)) return false;
+                if ((!settled || !ChainHolds(st, w, m)) && (st.Struck || !SweepCones(st, w))) return false;
             }
             else if (!settled || !ChainHolds(st, w, m) && !swept)
             {
                 // [agir-yuk] what it asks is more than a resting stack could: it is swept instead
-                if (!SweepNormals(st, w, n)) return false;
+                if (st.Struck || !SweepNormals(st, w, n)) return false;
             }
 
             bool answered = _answers && st.Answered && st.Chains.Count == 0;

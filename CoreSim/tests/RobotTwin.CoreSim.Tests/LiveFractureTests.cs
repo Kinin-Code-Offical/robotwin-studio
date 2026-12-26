@@ -259,12 +259,11 @@ namespace RobotTwin.CoreSim.Tests
             double fallen = Math.Sqrt(2 * 9.81 * 1);
             while (p.Breaks.Count == 0 && p.Scene.Time < 1) p.Advance(p.Step, null);
             Assert.NotEmpty(p.Breaks);
-            // it has only given what the breaks took and what the pieces under it go with: 0.89 to 0.97 from 48 places a few millimetres apart, at a sixteenth of the substep
-            Assert.InRange(-it.Velocity.Z / fallen, 0.88, 1.0);
+            Assert.InRange(-it.Velocity.Z / fallen, 0.95, 1.0);   // it has only given what the breaks took and what the pieces under it go with
             while (it.Position.Z > 0.1 && p.Scene.Time < 1) p.Advance(p.Step, null);
             double left = -it.Velocity.Z / fallen;
             _out.WriteLine($"{p.Breaks.Count} breaks, {p.Breaks.Sum(b => b.Energy) * 1000:F1} mJ; the ball has {left:P0} of its speed");
-            Assert.InRange(left, 0.74, 0.98);   // (0.76 to 0.92 from the same places)
+            Assert.InRange(left, 0.8, 0.98);
             Assert.InRange(p.Breaks.Count, 2, 40);
             for (int i = 0; i < 300; i++) p.Advance(p.Step, null);
             while (Math.Abs(p.Scene.Time / WorldPhysics.ThermalStep - Math.Round(p.Scene.Time / WorldPhysics.ThermalStep)) > 0.01) p.Advance(p.Step, null);   // the contacts' heat is booked every 50 ms

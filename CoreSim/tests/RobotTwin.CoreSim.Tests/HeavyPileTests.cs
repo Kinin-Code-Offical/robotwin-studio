@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -210,6 +211,25 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(most < 1e-6, $"{most:G3} J came from nowhere");
             Assert.True(speed < 1e-6, $"{speed * 1000:G3} mm/s in the second half");
             Assert.True(creep < 1e-7, $"{which} creeps at {creep * 1e6:G3} um/s");
+        }
+
+        [Theory]
+        [InlineData(15.0, 0.02, 0.004)]
+        [InlineData(17.0, 0.05, -0.006)]
+        public void WhatABlowShattersIsNotOnePile(double speed, double aside, double above)
+        {
+            // a steel ball through a free glass strip: some fifty splinters about it, that no load holds together. Taken for one pile, their thousand points slid, opened and closed without
+            // an end, and the step that breaks it took twenty seconds
+            var w = new WorldDocument();
+            (w.Environment.Gravity, w.Environment.Fracture, w.Sdk.Aero.Drag) = (0, true, false);
+            var ball = w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = -0.05, Y = aside, Z = 10 + above }, "ÇELİK");
+            w.AddBody("box", 0.004, 0.3, 0.03, new WorldPose { Z = 10 }, "CAM");
+            w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = ball.Id, Kind = TimedLoadKind.Velocity, X = speed, Start = 0 } };
+            var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, Design.PartLibrary.Default).GeometryOf, null);
+            while (p.Scene.Time < 0.01) p.Advance(p.Step, null);
+            _out.WriteLine($"{speed} m/s: {p.Breaks.Count} breaks, {p.Scene.LargeStackWork} points solved in large stacks");
+            Assert.InRange(p.Breaks.Count, 20, 100);
+            Assert.InRange(p.Scene.LargeStackWork, 0, 3_000_000);
         }
     }
 }

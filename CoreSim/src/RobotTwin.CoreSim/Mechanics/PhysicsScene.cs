@@ -3063,13 +3063,16 @@ namespace RobotTwin.CoreSim.Mechanics
                         var st = _stackPool[sk];
                         if (st.Left == 0)
                         {
-                            SolveStack(st, useBias, biasRate, massScale > 0 ? impulseScale / massScale : 0, invH, relax);
-                            st.Left = st.N;
+                            if (SolveStack(st, useBias, biasRate, massScale > 0 ? impulseScale / massScale : 0, invH, relax)) st.Left = st.N;
+                            else TakeApart(st);
                         }
 
-                        st.Left--;
-                        RollAndSpin(ref _contacts[idx]);   // a stack's points have no squeeze film
-                        continue;
+                        if (st.Left > 0)
+                        {
+                            st.Left--;
+                            RollAndSpin(ref _contacts[idx]);   // a stack's points have no squeeze film
+                            continue;
+                        }
                     }
                 }
 

@@ -22,6 +22,11 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A body with more faces than this is one that many others touch.</summary>
         private const int ManyFaces = 4;
 
+        private long _stackSolves;
+
+        /// <summary>[agir-kule] How often a large stack was solved for a set of its points, by the points of each (for tests).</summary>
+        internal long LargeStackWork => _stackSolves;
+
         [ThreadStatic] private static PatchWork? _largeWork;
 
         private static PatchWork LargeWork(int points) => _largeWork != null && _largeWork.S >= 3 * points ? _largeWork : _largeWork = new PatchWork(Math.Max(300, 6 * points), false);
@@ -43,6 +48,29 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int r = 0; r < _unitCount; r++)
                 if (_unitChained.Length > r && _unitChained[r]) _unitRoom[r] = MostChainPoints;
                 else if (!_unitFree[r]) _unitRoom[r] = MaxStack;
+        }
+
+        /// <summary>
+        /// Whether a stack is struck harder than it is loaded. Where its faces then come to no end together it is not swept as a heap at rest is: how the blow goes through it is for the
+        /// blow's own rounds. The splinters of a glass strip about the ball that shattered it, a thousand points that slide, open and close, took twenty seconds for that one step.
+        /// </summary>
+        private bool Struck(ContactStack st)
+        {
+            double blow = 0, bears = 0;
+            for (int q = 0; q < st.N; q++)
+            {
+                ref readonly var c = ref _contacts[st.Contacts[q]];
+                bears = Math.Max(bears, c.Carried);
+                if (c.Vn0 < -BlowSpeed && c.Sep < 1e-5 - 2 * c.Vn0 * _h) blow = Math.Max(blow, -c.Vn0 * c.MassN);
+            }
+
+            return blow > bears;
+        }
+
+        /// <summary>A stack that came to no end: its faces are solved each on its own from here on, this substep.</summary>
+        private void TakeApart(ContactStack st)
+        {
+            for (int q = 0; q < st.N; q++) _stackOf[st.Contacts[q]] = -1;
         }
 
         private bool HangsAny(ContactStack st)
