@@ -15,7 +15,11 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             /// <summary>The columns the dense work goes by, and the tiles it is shared in.</summary>
             private const int Block = 64, Tile = 48;
 
-            /// <summary>The multiply–adds from which two halves go side by side, and from which a dense step is shared.</summary>
+            /// <summary>
+            /// The multiply–adds from which two halves go side by side, and from which a dense step is shared. [carpan-bellek] Halves side by side keep
+            /// what each leaves at once: where all that takes more than <see cref="MostLeft"/>, the pieces of <see cref="InTurn"/> and more take
+            /// theirs one after the other, each on all the cores (the same sums, half as much kept).
+            /// </summary>
             private const double Apart = 2e6, Shared = 4e5;
 
             private readonly SparseMatrix _a;
@@ -24,6 +28,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             private readonly CancellationToken _cancel;
             private readonly ParallelOptions _on;
             private readonly bool _alone;
+            private readonly double _inTurn;
             private readonly ConcurrentBag<int[]> _maps = new ConcurrentBag<int[]>();
             private volatile bool _failed;
 
@@ -32,6 +37,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 (_a, _fronts, _order, _position, _cancel) = (a, fronts, order, position, cancel);
                 _on = new ParallelOptions { MaxDegreeOfParallelism = cores > 0 ? cores : Environment.ProcessorCount };
                 _alone = cores == 1;
+                _inTurn = Left(fronts, double.PositiveInfinity) > MostLeft ? InTurn : double.PositiveInfinity;
             }
 
             /// <summary>False when the matrix is not positive definite.</summary>
@@ -41,45 +47,82 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 return !_failed;
             }
 
-            private readonly List<double[]> _rooms = new List<double[]>();
-
-            /// <summary>An array of that many zeros at least: the nearest in size of those given back, made anew where none is near.</summary>
-            private double[] Room(int size)
+            /// <summary>
+            /// [carpan-bellek] What a front leaves on those beyond it: the lower triangle, in rows of tiles, each only as long as it reaches. A row of tiles
+            /// is as long in every front, so one given back serves the next that has as many: kept whole as squares, and in the pool wherever the next
+            /// front's was of another size, a part's rests took four times what its factor does (a shaft of 255 000 unknowns, 2.9 GB: 13.5 GB in all).
+            /// </summary>
+            private readonly struct Rest
             {
-                if (size == 0) return Array.Empty<double>();
-                double[]? best = null;
-                lock (_rooms)
+                public Rest(int count) => (Count, Rows) = (count, new double[Tall(count)][]);
+
+                public int Count { get; }
+
+                public double[][] Rows { get; }
+
+                /// <summary>Row <paramref name="i"/>'s tiles, and where in them it begins.</summary>
+                public (double[] In, int From) Row(int i) => (Rows[i / Tile], i % Tile * (i / Tile + 1) * Tile);
+            }
+
+            /// <summary>The rows of tiles so many unknowns take, and the entries of them all.</summary>
+            private static int Tall(int count) => (count + Tile - 1) / Tile;
+
+            public static long Entries(int count) => (long)Tile * Tile * Tall(count) * (Tall(count) + 1) / 2;
+
+            private readonly ConcurrentDictionary<int, ConcurrentBag<double[]>> _rooms = new ConcurrentDictionary<int, ConcurrentBag<double[]>>();
+
+            /// <summary>The rows of tiles up to <paramref name="to"/>, zeros, where they are not there yet.</summary>
+            private void Reach(Rest s, int to)
+            {
+                for (int t = to - 1; t >= 0 && s.Rows[t] == null; t--)
                 {
-                    foreach (var a in _rooms)
-                        if (a.Length >= size && a.Length / 2 <= size && (best == null || a.Length < best.Length)) best = a;
-                    if (best != null) _rooms.Remove(best);
+                    if (_rooms.TryGetValue(t, out var given) && given.TryTake(out var room)) Array.Clear(room, 0, room.Length);
+                    else room = new double[Tile * Tile * (t + 1)];
+                    s.Rows[t] = room;
+                }
+            }
+
+            private void Back(Rest s, int t)
+            {
+                _rooms.GetOrAdd(t, _ => new ConcurrentBag<double[]>()).Add(s.Rows[t]);
+                s.Rows[t] = null!;
+            }
+
+            /// <summary>[carpan-bellek] The most entries the fronts' rests take at once, halves of pieces under <paramref name="inTurn"/> multiply–adds side by side.</summary>
+            public static long Left(Front[] fronts, double inTurn)
+            {
+                var most = new long[fronts.Length];
+                for (int i = 0; i < fronts.Length; i++)
+                {
+                    var f = fronts[i];
+                    long halves = 0, under = 0;
+                    foreach (int h in f.Halves)
+                    {
+                        under = f.Work < inTurn ? under + most[h] : Math.Max(under, halves + most[h]);
+                        halves += Entries(fronts[h].Beyond.Length);
+                    }
+
+                    most[i] = Math.Max(under, halves + Entries(f.Beyond.Length));
                 }
 
-                if (best == null) return new double[size];
-                Array.Clear(best, 0, size);
-                return best;
+                return most[most.Length - 1];
             }
 
-            private void Back(double[] room)
-            {
-                lock (_rooms) _rooms.Add(room);
-            }
-
-            /// <summary>Takes a front's own unknowns out, its halves' first; what that leaves on those beyond it (the lower triangle, square).</summary>
-            private double[] Take(int at)
+            /// <summary>Takes a front's own unknowns out, its halves' first; what that leaves on those beyond it.</summary>
+            private Rest Take(int at)
             {
                 _cancel.ThrowIfCancellationRequested();
                 var f = _fronts[at];
-                var rests = new double[f.Halves.Length][];
-                if (f.Halves.Length == 2 && !_alone && Math.Min(_fronts[f.Halves[0]].Work, _fronts[f.Halves[1]].Work) > Apart)
+                var rests = new Rest[f.Halves.Length];
+                if (f.Halves.Length == 2 && !_alone && Math.Min(_fronts[f.Halves[0]].Work, _fronts[f.Halves[1]].Work) > Apart && f.Work < _inTurn)
                     Parallel.Invoke(_on, () => rests[0] = Take(f.Halves[0]), () => rests[1] = Take(f.Halves[1]));
                 else
                     for (int h = 0; h < rests.Length; h++) rests[h] = Take(f.Halves[h]);
-                if (_failed) return Array.Empty<double>();
+                if (_failed) return default;
 
                 int own = f.Own, rest = f.Beyond.Length, all = own + rest;
                 var l = f.L = new double[all * own];
-                var s = Room(rest * rest);
+                var s = new Rest(rest);
                 if (!_maps.TryTake(out var map)) map = new int[_order.Length];
                 for (int i = 0; i < own; i++) map[f.From + i] = i;
                 for (int i = 0; i < rest; i++) map[f.Beyond[i]] = own + i;
@@ -95,30 +138,40 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                     }
                 }
 
-                // and what its halves left, one after the other
+                // and what its halves left, one after the other: rows of tiles given back as they have gone in, the front's own made as they are reached
                 for (int h = 0; h < rests.Length; h++)
                 {
                     var left = rests[h];
                     var to = Array.ConvertAll(_fronts[f.Halves[h]].Beyond, p => map[p]);
-                    int wide = to.Length;
-                    Rows(wide * (double)wide, 0, wide, i =>
+                    for (int t = 0; t < left.Rows.Length; t += AtOnce)
                     {
-                        int row = to[i], from = i * wide, j = 0;
-                        for (; j <= i && to[j] < own; j++) l[row * own + to[j]] += left[from + j];
-                        for (; j <= i; j++) s[(row - own) * rest + (to[j] - own)] += left[from + j];
-                    });
-                    Back(left);
-                    rests[h] = Array.Empty<double>();
+                        int first = t * Tile, tiles = Math.Min(left.Rows.Length, t + AtOnce), end = Math.Min(to.Length, tiles * Tile);
+                        Reach(s, Tall(Math.Max(0, to[end - 1] + 1 - own)));
+                        Rows((end - first) * (double)end, first, end, i =>
+                        {
+                            var (from, a) = left.Row(i);
+                            int row = to[i], j = 0;
+                            for (; j <= i && to[j] < own; j++) l[row * own + to[j]] += from[a + j];
+                            if (j > i) return;
+                            var (into, b) = s.Row(row - own);
+                            for (b -= own; j <= i; j++) into[b + to[j]] += from[a + j];
+                        });
+                        for (int k = t; k < tiles; k++) Back(left, k);
+                    }
                 }
 
                 _maps.Add(map);
+                Reach(s, s.Rows.Length);
                 if (Dense(l, own, all, s, rest)) return s;
                 _failed = true;
-                return Array.Empty<double>();
+                return default;
             }
 
+            /// <summary>The rows of tiles of a half's rest that go in together.</summary>
+            private const int AtOnce = 12;
+
             /// <summary>The first <paramref name="own"/> unknowns of a dense matrix taken out of it, in blocks: their columns become the factor's, the rest loses their share.</summary>
-            private bool Dense(double[] l, int own, int all, double[] s, int rest)
+            private bool Dense(double[] l, int own, int all, Rest s, int rest)
             {
                 for (int k = 0; k < own; k += Block)
                 {
@@ -144,7 +197,7 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
                 {
                     _cancel.ThrowIfCancellationRequested();
                     int from = k, wide = Math.Min(own - k, 4 * Block);
-                    Tiles(0, rest, rest, wide, (r, rows, c, columns) => TakeTile(s, r * rest + c, rest, l, (own + r) * own + from, (own + c) * own + from, own, rows, columns, wide));
+                    Tiles(0, rest, rest, wide, (r, rows, c, columns) => TakeTile(s.Rows[r / Tile], c, r + Tile, l, (own + r) * own + from, (own + c) * own + from, own, rows, columns, wide));
                 }
 
                 return true;

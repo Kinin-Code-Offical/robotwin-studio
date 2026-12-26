@@ -125,6 +125,36 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.Equal(x, quarter.Select(v => 4 * v));
         }
 
+        /// <summary>
+        /// [carpan-bellek] What the pieces leave one another while a part is factored is no more than its plan says, and less than its factor; one large
+        /// piece after another they leave less than side by side. (Kept as whole squares, it was four times the factor of a wide part.)
+        /// </summary>
+        [Theory]
+        [InlineData("ball")]
+        [InlineData("block")]
+        [InlineData("plate")]
+        public void MakingItTakesLessRoomThanItHas(string kind)
+        {
+            var mesh = kind switch
+            {
+                "ball" => TetMesh.FromSolid(new SphereSolid(Vec3.Zero, 0.01), 0.01 / 7, 2),
+                "block" => TetMesh.Box(Vec3.Zero, new Vec3(0.02, 0.02, 0.04), 12, 12, 20),
+                _ => TetMesh.Box(Vec3.Zero, new Vec3(0.1, 0.08, 0.003), 50, 40, 1)
+            };
+            var model = new ElasticModel(mesh, StructuralMaterial.For("ÇELİK"));
+            model.Assemble();
+            var held = model.ThreeTwoOne();
+            var plan = NestedCholesky.Layout.Of(model.Stiffness!, mesh.Nodes, held)!;
+            var (beside, inTurn) = plan.Left;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            var factor = NestedCholesky.Factor(model.Stiffness!, plan, cores: 1)!;   // (one core: all of it is this thread's)
+            double took = (GC.GetAllocatedBytesForCurrentThread() - before) / 8.0 - factor.Entries;
+            _out.WriteLine($"{kind}: {model.DofCount} unknowns, factor {factor.Entries / 1e6:0.0} M, besides {took / 1e6:0.0} M; planned {inTurn / 1e6:0.0} M in turn, {beside / 1e6:0.0} side by side");
+            Assert.InRange(took, 0, 1.3 * inTurn + 1e6);
+            Assert.True(took < 0.6 * factor.Entries);
+            Assert.True(inTurn <= beside);
+        }
+
         /// <summary>What it cannot take it declines: a stiffness that gives way (nothing holds the part), and one past the room it is allowed.</summary>
         [Fact]
         public void ItDeclinesWhatItCannotFactor()

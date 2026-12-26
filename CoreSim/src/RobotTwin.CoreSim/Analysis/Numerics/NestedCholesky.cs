@@ -35,6 +35,14 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 #endif
         }
 
+        /// <summary>
+        /// [carpan-bellek] What the pieces leave one another while it is made may take a sixteenth of the memory besides (600 MB at least); and the
+        /// multiply–adds from which a piece's halves go one after the other where it would take more.
+        /// </summary>
+        private static readonly long MostLeft = Math.Max(75_000_000, Memory() / 16 / sizeof(double));
+
+        private const double InTurn = 4e10;
+
         /// <summary>The widest dense matrix.</summary>
         private const int MostWide = 12_000;
 
@@ -93,6 +101,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
             public long Entries => Stored(_fronts);
 
             public double MultiplyAdds => _fronts[_fronts.Length - 1].Work;
+
+            /// <summary>[carpan-bellek] The entries its pieces leave one another at once, all halves side by side or the large ones' in turn.</summary>
+            public (long Beside, long InTurn) Left => (Numeric.Left(_fronts, double.PositiveInfinity), Numeric.Left(_fronts, NestedCholesky.InTurn));
 
             public bool Fits(long most) => Entries <= (most > 0 ? most : MaxEntries) && !_fronts.Any(f => f.Own + f.Beyond.Length > MostWide);
 
