@@ -1872,7 +1872,7 @@ namespace RobotTwin.CoreSim.Automation
             var c = Compiled!;
             // an Uno's A4/A5, an ESP32's IO21/IO22, [rp2040] a Pico's GP4/GP5 (Arduino-Pico's Wire)
             // [stm32] the board's PIN_WIRE_SDA/SCL: a Blue Pill's PB7/PB6, a Nucleo's PB9/PB8 (D14/D15)
-            var stm = Stm32Parts.BoardByPins(n => c.PinNode(boardRef, n) > 0);
+            var stm = Stm32Parts.BoardByPins(n => c.PinNode(boardRef, n) >= 0);   // [topraktaki-uc] (0: wired to the ground)
             int Sda() => NodeOfAny(boardRef, "SDA", "A4", "IO21", "GP4", stm?.Sda ?? "PB7");
             int Scl() => NodeOfAny(boardRef, "SCL", "A5", "IO22", "GP5", stm?.Scl ?? "PB6");
             int sda = Sda(), scl = Scl();
@@ -1934,8 +1934,8 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[rp2040] A HAL-model board's pin for a GPIO number: an ESP32's IOn, a Pico's GPn.</summary>
         protected string GpioPin(string boardRef, int gpio) =>
-            Compiled!.PinNode(boardRef, "GP0") > 0 ? "GP" + gpio
-            : Stm32Parts.BoardByPins(n => Compiled.PinNode(boardRef, n) > 0) is { } stm ? stm.PinName(gpio) ?? "-"   // [stm32] the variant's digital pin
+            Compiled!.PinNode(boardRef, "GP0") >= 0 ? "GP" + gpio
+            : Stm32Parts.BoardByPins(n => Compiled.PinNode(boardRef, n) >= 0) is { } stm ? stm.PinName(gpio) ?? "-"   // [stm32] the variant's digital pin
             : "IO" + gpio;
 
         /// <summary>[spi] An AVR board's pin by its Arduino number (D0–D13, A0–A5), for its SPI bus.</summary>
@@ -1966,7 +1966,7 @@ namespace RobotTwin.CoreSim.Automation
                 r =>
                 {
                     if (Simulator == null) return false;
-                    double vcc = c.PinNode(r, "VDD") > 0 ? c.PinVoltage(Simulator, r, "VDD") - c.PinVoltage(Simulator, r, "DGND") : c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND");
+                    double vcc = c.PinNode(r, "VDD") >= 0 ? c.PinVoltage(Simulator, r, "VDD") - c.PinVoltage(Simulator, r, "DGND") : c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND");
                     return vcc > 2.5;
                 },
                 ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);

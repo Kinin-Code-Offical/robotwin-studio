@@ -107,9 +107,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddConductance(A1, A2, 1.0 / r);
             // the input circuit: each feed from A1 behind its resistor, each input to A2 through its own
             foreach (int feed in new[] { S11, S21, S33 })
-                if (feed > 0) ctx.AddConductance(A1, feed, 1.0 / FeedResistance);
+                if (feed >= 0) ctx.AddConductance(A1, feed, 1.0 / FeedResistance);
             foreach (int input in new[] { S12, S22, S34 })
-                if (input > 0) ctx.AddConductance(input, A2, 1.0 / InputResistance);
+                if (input >= 0) ctx.AddConductance(input, A2, 1.0 / InputResistance);
         }
 
         public override void Accept(AcceptContext ctx)
@@ -118,11 +118,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [cf-enerji-defteri] its electronics' draw and the input circuit's resistors become heat in its housing
             double heat = supply * supply * Math.Max(0.01, Power) / (RatedVoltage * RatedVoltage);
             foreach (int feed in new[] { S11, S21, S33 })
-                if (feed > 0) heat += ctx.V(A1, feed) * ctx.V(A1, feed) / FeedResistance;
+                if (feed >= 0) heat += ctx.V(A1, feed) * ctx.V(A1, feed) / FeedResistance;
             foreach (int input in new[] { S12, S22, S34 })
-                if (input > 0) heat += ctx.V(input, A2) * ctx.V(input, A2) / InputResistance;
+                if (input >= 0) heat += ctx.V(input, A2) * ctx.V(input, A2) / InputResistance;
             Dissipation = heat;
-            bool High(int pin) => pin > 0 && ctx.V(pin, A2) > 0.6 * Math.Max(1, supply);
+            bool High(int pin) => pin >= 0 && ctx.V(pin, A2) > 0.6 * Math.Max(1, supply);
             Channel1 = High(S12);
             Channel2 = High(S22);
             bool reset = High(S34);
