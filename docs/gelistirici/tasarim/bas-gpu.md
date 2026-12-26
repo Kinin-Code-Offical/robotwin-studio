@@ -1,6 +1,6 @@
 # Başsız resim ekran kartında
 
-26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). Tasarım; kod henüz yok.
+26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). İşlemcideki adım (sırada 1) yapıldı; kart henüz yok.
 
 ## Bugün
 
@@ -35,15 +35,17 @@ hesabı bugünkü C# kodunda kalır.
 
 ## Nasıl
 
-1. **Dalga dalga izleme.** Bugün her nokta kendi ışınlarını iç içe çağırır. Yerine nokta kaydı gelir: bir dalgada her noktanın bütün
-   ışınları sıraya yazılır, sıra topluca cevaplanır, cevaplar işlenir ve bir sonraki dalganın ışınları çıkar. Dalgalar: görünen yüzey →
-   güneş, lamba ve gökyüzü ışınları → bunların bulduğu yüzeylerin kendi güneş ışını → yansıma ve kırılma. Derinlik sınırı bugünküdür.
-   - Zar (`Dice`) noktanın ve ışının sırasından gelir, geliş sırasından değil: resim çekirdek sayısından ve dalga boyundan bağımsız kalır.
-   - İşlemci yolu da aynı dalgaları kullanır; yalnız sırayı cevaplayan değişir.
+1. **Gökyüzü payı ayrı toplanır.** İlk taslak bütün izlemeyi dalgalara bölüyordu; gerekmiyor. Resim zaten iki geçiştir: görünen yüzeyin
+   gökyüzünden aldığı ışık (`irradiance`) ayrı tutulur, komşu noktalara ortalanır ve en sonda eklenir. Işınların çoğu bu payındır, sonuçları
+   yalnız toplanır, hiçbiri bir sonrakini belirlemez. İlk geçiş bu yüzden noktanın yerini, normalini ve zarını (`Dice`) sıraya yazar;
+   sırayı işlemci ya da kart topluca cevaplar.
+   - Yansımada ve camın arkasında görülen yüzeylerin gökyüzü ışınları azdır; işlemcide, bugünkü yerinde kalır.
+   - Zar noktanın sırasından gelir, geliş sırasından değil: resim çekirdek sayısından ve cevaplayandan bağımsız kalır.
 2. **Kartın çekirdeği.** Girdi: ışın (başlangıç, yön, uzaklık, atlanacak cisim) ve dünyanın iki tablosu: cisimlerin çarpışma şekilleri
    (bugünkü çekirdek) ve model ağları (dört kutulu ağaç, bir kez yüklenir, kullanıldıkça kalır; duruşları her resimde gider). Çıktı:
    uzaklık, yüzey, üçgen ve üçgendeki yer. Noktanın yeri ve yüz normali işlemcide, çift duyarlıkla üçgenden yeniden hesaplanır; gölge
    ışınları böylece kendi yüzeyine takılmaz.
+   Gökyüzü ışınında kart işi bitirir: çarptığı yüzeyin ortalama rengi, oradan güneşe bir ışın ve gökyüzünün rengi. Geri noktanın toplamı döner.
 3. **Gölge ışınları** ilk çarpmada durur; cam ışığı geçirdiği için yalnız opak yüzeyde. Camın arkası işlemcide sürer.
 4. **Ne zaman kart.** Bir dalgada 20 000 ışından azı işlemcide kalır (yükleme ve okuma daha uzun sürer). Kart yoksa, Linux'ta ve
    Ayarlar "İşlemci" diyorsa her şey bugünkü yolda.
@@ -53,14 +55,16 @@ hesabı bugünkü C# kodunda kalır.
 - Hazır dünyaların hepsinde kartlı ve kartsız resim arasında kanal başına ortalama fark 0,5 / 255'in, 8 / 255'ten çok ayrılan nokta payı
   binde 2'nin altında (tek duyarlık kenarlarda öteki yüzeyi seçebilir).
 - Aynı kart, aynı tohum, aynı kamera: aynı resim, bit bit.
-- Dalgalı işlemci yolu bugünkü resmi 1 / 255 içinde verir ve ondan yavaş değildir.
+- Gökyüzü payını ayrı toplayan işlemci yolu bugünkü resmi bit bit verir ve ondan yavaş değildir.
 - factory-cell 1280×720: kartla 0,45 s'nin altında (bugün işlemcide 0,92 s). Tutmazsa darboğaz yazılır, madde açık kalır.
 - Resmin künyesinde aygıtın adı (`provenance`); API'de `device: "cpu" | "gpu" | "auto"` (render.frame, render.video).
 
 ## Sıra
 
-1. Dalgalı izleme, yalnız işlemcide (kart olmadan da ölçülebilir; kazanç yoksa burada durulur).
-2. Gökyüzü ışınlarında dokusuz ortalama renk, önce işlemcide (resim farkı ve kazanç ölçülür).
+1. Gökyüzü ışınlarında dokusuz ortalama renk, önce işlemcide. **Yapıldı [resim-hizi]:** gölge ışını da artık çarptığı yüzeyin desenini
+   hesaplamıyor. Resim farkı ortalamada en çok 0,063 / 255, tek noktada en çok 6. Yedi dünyanın toplamı 7,71 → 6,38 s (car 0,93 → 0,69 s,
+   su-bardagi 1,55 → 1,07 s, factory-cell 0,79 → 0,78 s).
+2. Gökyüzü payının sıraya yazılması, işlemcide.
 3. Model ağları kartta ve gökyüzü ışınları orada: ışınların çoğu bunlar.
 4. Birincil ışınlar ve yansıma, kazandırıyorsa.
 5. API, Ayarlar ve ölçüm sayfası.
