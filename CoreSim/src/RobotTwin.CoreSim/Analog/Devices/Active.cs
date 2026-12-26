@@ -930,7 +930,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             foreach (var dev in circuit.Devices)
                 if (dev is Resistor r && r.Resistance < 1.0 && (r.A == A || r.A == B || r.B == A || r.B == B)) { ends.Add(r.A); ends.Add(r.B); }
             foreach (var dev in circuit.Devices)
-                if (dev is AveragedPwmDriver d && d.PartnerNode >= 0 && d.Output > 0 && ends.Contains(d.Output))
+                if (dev is AveragedPwmDriver d && d.Coasts && d.Output > 0 && ends.Contains(d.Output))
                 {
                     _bridges.Add(d);
                     d.FeedsMotor = true;

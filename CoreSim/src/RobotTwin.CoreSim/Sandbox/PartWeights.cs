@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // power and drivers
             ["buck-module|"] = 11, ["buck-module|mp1584-module"] = 2, ["buck-module|xl4015-module"] = 21,
             ["boost-module|"] = 4, ["boost-module|xl6009-module"] = 13,
-            ["motor-driver|"] = 2, ["motor-driver|l298n-ch"] = 28, ["drv8833|"] = 2,
+            ["motor-driver|"] = 2, ["motor-driver|l298n-ch"] = 28, ["drv8833|"] = 2, ["l298n|"] = 28, ["tb6612fng|"] = 2.5,
             ["multimeter|"] = 340, ["ground|"] = 6, ["power-rail|"] = 6,            // a handheld meter with its batteries; a binding post on its foot
             ["a4988|"] = 3.5, ["drv8825-stepper|"] = 3.5, ["tmc2209|"] = 3.5,       // on their headers, the heat sink stuck on
             ["relay|"] = 10,

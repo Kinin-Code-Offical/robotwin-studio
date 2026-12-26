@@ -293,7 +293,7 @@ namespace RobotTwin.CoreSim.Pcb
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
             "ESP32-DEVKITC", "ESP32-DEVKIT-V1", "RPI-PICO", "STM32-BLUEPILL", "STM32-NUCLEO64"
-        }.Concat(Modules.Select(m => m.Id)).Append(CarrierId).Concat(Regulators.Select(m => ModulePrefix + m));
+        }.Concat(Modules.Select(m => m.Id)).Append(CarrierId).Concat(Regulators.Select(m => ModulePrefix + m)).Append(L298nId).Append(Tb6612Id);
 
         /// <summary>
         /// [modul-alan] Breakout boards that stand on a pin header: the header's pads with the board they carry as their
@@ -317,12 +317,35 @@ namespace RobotTwin.CoreSim.Pcb
 
         /// <summary>True for a board standing on its own pin header, not a header alone.</summary>
         public static bool IsModule(string? id) =>
-            id != null && Array.Exists(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) || IsCarrier(id) || RegulatorOf(id) != null;
+            id != null && Array.Exists(Modules, m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) || IsCarrier(id) || RegulatorOf(id) != null || IsBridge(id);
 
         private const string ModulePrefix = "MODULE-";
 
         /// <summary>[surucu-ayak] A stepper driver's carrier: two rows of eight 12.7 mm apart, numbered round like a DIP.</summary>
         public const string CarrierId = "MODULE-2x8-STEPSTICK";
+
+        /// <summary>[cift-kopru] The L298N board, 43 × 43 mm: a hole under each screw of its three terminals and under its six control pins.</summary>
+        public const string L298nId = "MODULE-L298N";
+
+        /// <summary>[cift-kopru] The TB6612FNG board, 20.3 × 20.3 mm: two rows of eight 17.78 mm apart, numbered round like a DIP.</summary>
+        public const string Tb6612Id = "MODULE-TB6612FNG";
+
+        public static bool IsBridge(string? id) => string.Equals(id, L298nId, StringComparison.OrdinalIgnoreCase) || string.Equals(id, Tb6612Id, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>What each hole of the L298N board carries, in the order of its numbers.</summary>
+        internal static readonly string[] L298nPads = { "12V", "GND", "5V", "ENA", "IN1", "IN2", "IN3", "IN4", "ENB", "OUT1", "OUT2", "OUT3", "OUT4" };
+
+        /// <summary>What each pin of the TB6612FNG board carries, down one row and up the other.</summary>
+        internal static readonly string[] Tb6612Pads = { "VM", "VCC", "GND", "AO1", "AO2", "BO2", "BO1", "GND2", "GND3", "PWMB", "BIN2", "BIN1", "STBY", "AIN1", "AIN2", "PWMA" };
+
+        /// <summary>Where the L298N board's holes lie, from its middle (mm, y down as in a footprint; the heat sink stands at the far edge).</summary>
+        internal static (double X, double Y) L298nHole(int pad) => pad switch
+        {
+            <= 3 => (-12.0 + 5.08 * (pad - 1), 17.0),            // 12V, GND, 5V along the near edge
+            <= 9 => (3.2 + 2.54 * (pad - 4), 18.6),              // ENA … ENB beside them
+            <= 11 => (-17.5, 3.54 - 5.08 * (pad - 10)),          // OUT1, OUT2 on the left
+            _ => (17.5, -1.54 + 5.08 * (pad - 12))               // OUT3, OUT4 on the right
+        };
 
         /// <summary>[surucu-ayak] The regulator modules, a hole in each corner of their boards.</summary>
         private static readonly string[] Regulators = { "LM2596", "MP1584", "XL4015", "MT3608", "XL6009" };
@@ -348,6 +371,32 @@ namespace RobotTwin.CoreSim.Pcb
                 }
 
                 return two.Rect(-1.4, -1.4, 14.1, 19.2);
+            }
+
+            if (string.Equals(id, Tb6612Id, StringComparison.OrdinalIgnoreCase))
+            {
+                var two = new Footprint { Description = "TB6612FNG motor sürücü kartı, 2×8, 17,78 mm", Height = 5.7 };
+                for (int i = 0; i < 8; i++)
+                {
+                    two.Tht((i + 1).ToString(CultureInfo.InvariantCulture), 0, i * 2.54, 1.7, 1.0, i == 0 ? PadShape.Rect : PadShape.Oval);
+                    two.Tht((16 - i).ToString(CultureInfo.InvariantCulture), 17.78, i * 2.54, 1.7, 1.0, PadShape.Oval);
+                }
+
+                return two.Rect(-1.4, -1.4, 19.2, 19.2);
+            }
+
+            if (string.Equals(id, L298nId, StringComparison.OrdinalIgnoreCase))
+            {
+                var bridge = new Footprint { Description = "L298N motor sürücü kartı, 43 × 43 mm", Height = 29.1 };
+                var (ox, oy) = L298nHole(1);
+                for (int pad = 1; pad <= L298nPads.Length; pad++)
+                {
+                    var (hx, hy) = L298nHole(pad);
+                    bool screw = pad is <= 3 or > 9;
+                    bridge.Tht(pad.ToString(CultureInfo.InvariantCulture), hx - ox, hy - oy, screw ? 2.6 : 1.7, screw ? 1.3 : 1.0, pad == 1 ? PadShape.Rect : PadShape.Oval);
+                }
+
+                return bridge.Rect(-21.7 - ox, -21.7 - oy, 21.7 - ox, 21.7 - oy);
             }
 
             if (RegulatorOf(id) is not { } model) return null;

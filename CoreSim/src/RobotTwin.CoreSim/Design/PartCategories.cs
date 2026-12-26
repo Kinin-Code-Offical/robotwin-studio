@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Design
             // Elektromekanik
             ["heater"] = "Isıtma & soğutma", ["peltier"] = "Isıtma & soğutma", ["fan"] = "Isıtma & soğutma", ["solenoid-valve"] = "Hidrolik", ["solenoid"] = "Eyleyiciler", ["electromagnet"] = "Eyleyiciler", ["pump"] = "Hidrolik",
             ["dc-motor"] = "Motor", ["motor-encoder"] = "Motor", ["servo"] = "Servo", ["buzzer"] = "Ses", ["lamp"] = "Aydınlatma", ["led-strip"] = "Aydınlatma",
-            ["drv8833"] = "Motor sürücü", ["motor-driver"] = "Motor sürücü", ["esc"] = "Motor sürücü",
+            ["drv8833"] = "Motor sürücü", ["l298n"] = "Motor sürücü", ["tb6612fng"] = "Motor sürücü", ["motor-driver"] = "Motor sürücü", ["esc"] = "Motor sürücü",
             ["stepper"] = "Motor", ["a4988"] = "Motor sürücü", ["drv8825-stepper"] = "Motor sürücü", ["tmc2209"] = "Motor sürücü",
             // Kartlar
             ["arduino-uno"] = "Arduino", ["arduino-nano"] = "Arduino", ["esp32-devkitc"] = "ESP32", ["esp32-devkit-v1"] = "ESP32", ["rpi-pico"] = "Raspberry Pi", ["rpi-pico-w"] = "Raspberry Pi", ["stm32-bluepill"] = "STM32", ["stm32-nucleo-f401re"] = "STM32", ["flight-controller"] = "Uçuş kontrolcüsü",

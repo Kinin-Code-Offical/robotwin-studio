@@ -78,6 +78,30 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int PartnerNode { get; set; } = -1;
 
         /// <summary>
+        /// [cift-kopru] The input that turns its bridge on (an L298N's ENA, a TB6612FNG's STBY; −1: always on). While it is low both the
+        /// bridge's outputs are off and the motor coasts: PWM on it is fast decay.
+        /// </summary>
+        public int EnableNode { get; set; } = -1;
+
+        /// <summary>[cift-kopru] A TB6612FNG's PWM input (−1: none): while it is low a bridge told to drive brakes, both its outputs low.</summary>
+        public int PwmNode { get; set; } = -1;
+
+        /// <summary>[cift-kopru] The chip's logic supply (−1: not looked at): under <see cref="LogicOff"/> all its outputs are off, until it is over <see cref="LogicOn"/>.</summary>
+        public int LogicNode { get; set; } = -1;
+
+        public double LogicOff { get; set; } = 1.9;
+        public double LogicOn { get; set; } = 2.2;
+
+        /// <summary>[cift-kopru] The logic supply's voltage at the last step (V).</summary>
+        public double LogicSupply { get; private set; }
+
+        /// <summary>[cift-kopru] Off for want of a logic supply.</summary>
+        public bool LogicMissing => LogicNode >= 0 && !_awake;
+
+        /// <summary>[cift-kopru] Its output may stand open for a part of the time.</summary>
+        internal bool Coasts => PartnerNode >= 0 || EnableNode >= 0;
+
+        /// <summary>
         /// [bridge] Share of the time the output conducts at all (high or low; 1 = a plain half bridge). While it is off the
         /// motor's current is taken to have fallen to zero (through the freewheel diodes) within each pause, as it does at
         /// the hundreds of hertz of analogWrite for a small motor: averaged, the output is its high/low mix behind R / share.
@@ -90,7 +114,29 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public double SaturationVoltage { get; set; }
 
-        private double _partner, _own;
+        /// <summary>
+        /// [cift-kopru] <see cref="SaturationVoltage"/> is that of one transistor, dropped by the low one as by the high one (or by the diode
+        /// beside it): the outputs of a full bridge. Without it the drop is a one-way channel's, the high side's share of the time.
+        /// </summary>
+        public bool DropsBothWays { get; set; }
+
+        private double _partner, _own, _enable, _pwm;
+        private double _enableHigh = double.NaN, _enableLow = double.NaN, _pwmHigh = double.NaN, _pwmLow = double.NaN;
+        private bool _awake;   // asleep until its logic supply has come up
+
+        /// <summary>What the bridge's input lets through of the time: nothing without a logic supply.</summary>
+        private double Enabled(double alpha, AcceptContext ctx)
+        {
+            if (LogicNode >= 0)
+            {
+                LogicSupply = ctx.V(LogicNode, Ground);
+                _awake = LogicSupply >= (_awake ? LogicOff : LogicOn);
+                if (!_awake) return _enable = 0.0;
+            }
+
+            if (EnableNode < 0) return 1.0;
+            return _enable += (ShareHigh(_enablePin, EnableNode, ref _enableHigh, ref _enableLow, ctx) - _enable) * alpha;
+        }
 
         /// <summary>
         /// [darbe-payi] What the input reads while the pin that drives it is high, and while it is low (0 … 1, NaN until seen). The share of
@@ -126,9 +172,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         private int _side = 1;
 
+        /// <summary>What its bipolar switches drop at the share they are switched at (V), against the current.</summary>
+        private double SaturationDrop => DropsBothWays ? SaturationVoltage : _duty * SaturationVoltage;
+
         private int Side(StampContext ctx)
         {
-            double drop = _duty * SaturationVoltage;
+            double drop = SaturationDrop;
             if (drop <= 0.0 || Failure != FailureMode.None || _gate != Gate.Driven || Conduction <= 1e-9) return 1;
             double i = ctx.Unknown(BranchBase), over = ctx.V(Output) - _duty * ctx.V(Input) - (1.0 - _duty) * ctx.V(Ground);
             return _side switch
@@ -299,7 +348,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     return OverCurrentTrip > 0.0 && Conduction > 1e-9 && Math.Abs(i) > Most * (1 + 1e-9) ? (Gate.Limited, Math.Sign(i)) : (_gate, _way);
                 default:
                     // a limited switch drops more than one fully on would; once it does not, the load no longer asks for that much
-                    double on = _duty * (ctx.V(Input) - SaturationVoltage) + (1.0 - _duty) * ctx.V(Ground) - HotResistance / Math.Max(1e-9, Conduction) * i;
+                    double on = _duty * ctx.V(Input) - SaturationDrop + (1.0 - _duty) * ctx.V(Ground) - HotResistance / Math.Max(1e-9, Conduction) * i;
                     return (v - on) * _way > 0.0 ? (Gate.Driven, _way) : (_gate, _way);
             }
         }
@@ -359,7 +408,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private AnalogCircuit? _circuit;
         private int _seenDevices = -1;
-        private DigitalPin? _pin, _partnerPin;
+        private DigitalPin? _pin, _partnerPin, _enablePin, _pwmPin;
         private double _switchDraw;   // the supply current the switching loss takes (A), from the last step
         private bool _edgeHigh;
         private double _lastRise = -1, _edgePeriod;
@@ -373,6 +422,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _seenDevices = _circuit.Devices.Count;
             _pin = DigitalPin.Driving(_circuit, ControlNode);
             _partnerPin = DigitalPin.Driving(_circuit, PartnerNode);
+            _enablePin = DigitalPin.Driving(_circuit, EnableNode);
+            _pwmPin = DigitalPin.Driving(_circuit, PwmNode);
         }
 
         /// <summary>The frequency the switch runs at: its input pin's PWM, else edges seen on the input, else its own.</summary>
@@ -382,7 +433,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ControlNode >= 0)
             {
                 FindPins();
-                double f = Math.Max(Pwm(_pin), Pwm(_partnerPin));
+                double f = Math.Max(Math.Max(Pwm(_pin), Pwm(_partnerPin)), Math.Max(Pwm(_enablePin), Pwm(_pwmPin)));
                 if (f > 0.0) return f;
                 // edges from anything else (a signal generator): their period, forgotten after two periods without one
                 double level = ctx.V(ControlNode, Ground) / LogicHigh;
@@ -520,8 +571,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _edgeHigh = false;
             _lastRise = -1;
             _edgePeriod = 0.0;
-            _own = _partner = 0.0;
-            if (PartnerNode >= 0) Conduction = 0.0;   // [bridge] both inputs low at the start: coasting
+            _own = _partner = _enable = _pwm = 0.0;
+            _awake = false;
+            if (Coasts) Conduction = 0.0;   // [bridge] its inputs low at the start: coasting
             Armed = false;
             Throttle = LastPulseWidth = 0.0;
             _pulseHigh = false;
@@ -611,7 +663,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRowNode(k, Ground, -(1.0 - d));
             ctx.AddMatrix(k, k, HotResistance / share);
             if (_gate == Gate.Freewheeling && Failure == FailureMode.None) ctx.AddRhs(k, -_way * BodyDiodeVoltage);
-            else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -_side * d * SaturationVoltage);
+            else if (SaturationVoltage > 0 && Failure != FailureMode.Short) ctx.AddRhs(k, -_side * (DropsBothWays ? SaturationVoltage : d * SaturationVoltage));
         }
 
         public override void Accept(AcceptContext ctx)
@@ -633,7 +685,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _own += (own - _own) * alpha;
                 _partner += (other - _partner) * alpha;
                 double high = Math.Max(0.0, _own - _partner), share = Math.Max(_own, _partner);
-                Conduction = share;
+                if (PwmNode >= 0)
+                {
+                    _pwm += (ShareHigh(_pwmPin, PwmNode, ref _pwmHigh, ref _pwmLow, ctx) - _pwm) * alpha;
+                    high *= _pwm;
+                }
+
+                Conduction = share * Enabled(alpha, ctx);
                 Duty = share > 1e-9 ? high / share : 0.0;
             }
             else if (ControlNode >= 0 && !ctx.IsDc)
@@ -642,7 +700,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 double target = ShareHigh(_pin, ControlNode, ref _ownHigh, ref _ownLow, ctx);
                 double a = 1.0 - Math.Exp(-ctx.Dt / ControlTimeConstant);
                 Duty = _duty + (target - _duty) * a;
-                Conduction = 1.0;
+                Conduction = Enabled(a, ctx);
             }
             else if (ControlNode < 0) Conduction = 1.0;   // commanded through the API: a plain half bridge
 

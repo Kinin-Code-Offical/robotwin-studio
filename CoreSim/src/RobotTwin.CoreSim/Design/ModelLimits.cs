@@ -43,6 +43,12 @@ namespace RobotTwin.CoreSim.Design
             ["dc-motor"] = new[] { "Fırça ve komütasyon dalgalanması, mıknatısın ısınması ve sargının doyması yok." },
             ["servo"] = new[] { "İç denetleyici ve dişli boşluğu sadeleştirilmiş; potansiyometre gürültüsü yok." },
             ["stepper"] = new[] { "Mıknatısın sıcaklıkla zayıflaması ve sargıların doyması yok; rezonans yalnızca mekanikten gelir." },
+            ["l298n"] = new[]
+            {
+                "Anahtarlama periyodu üzerinden ortalamalı: motor akımının dalgalanması yok.",
+                "Akım ölçme ayakları (sense) toprağa bağlıdır; boştaki akım beslemeyle orantılı sayılır."
+            },
+            ["tb6612fng"] = new[] { "Anahtarlama periyodu üzerinden ortalamalı: motor akımının dalgalanması yok." },
             ["a4988"] = new[] { "Kıyıcı (chopper) PWM'i ortalamalı: faz akımının dalgalanması ve azalma kiplerinin (yavaş/karışık) ayrıntısı yok." },
             ["drv8825-stepper"] = new[] { "Kıyıcı (chopper) PWM'i ortalamalı: faz akımının dalgalanması ve azalma kiplerinin (yavaş/karışık) ayrıntısı yok." },
             ["tmc2209"] = new[]

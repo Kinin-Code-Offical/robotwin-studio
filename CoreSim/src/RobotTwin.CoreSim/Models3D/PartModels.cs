@@ -150,6 +150,7 @@ namespace RobotTwin.CoreSim.Models3D
 
             // Boards and modules, aligned to their footprint pads.
             if (fp.StartsWith("HDR", StringComparison.Ordinal) && Gen.TryBreakout(b, r)) return;   // [modul-model]
+            if (Gen.TryBridge(b, r)) return;   // [cift-kopru] the L298N and TB6612FNG boards (GenBridges.cs)
             if (Gen.TryDriverOnBoard(b, r)) return;   // [surucu-ayak]
             switch (id)
             {

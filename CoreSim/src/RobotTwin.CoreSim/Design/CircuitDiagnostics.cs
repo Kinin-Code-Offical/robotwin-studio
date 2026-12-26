@@ -889,6 +889,7 @@ namespace RobotTwin.CoreSim.Design
                 if (na == null || nb == null) continue;
 
                 double istall = motor ? SiValue.Parse(p.TryGetValue("istall", out var s) ? s : "1.5", 1.5) : 0.0;
+                var told = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // both leads of a motor may hang on one driver
                 foreach (var net in new[] { na, nb })
                 {
                     if (motor && m.McuPins.TryGetValue(net, out var mcu))
@@ -903,10 +904,10 @@ namespace RobotTwin.CoreSim.Design
                     {
                         var d = m.Def(c.RefDes);
                         if (d == null) continue;
-                        if (motor && (d.Id == "motor-driver" && c.Pin == "OUT" || d.Id == "flight-controller" && c.Pin.StartsWith("M", StringComparison.Ordinal)))
+                        if (motor && (d.Id == "motor-driver" && c.Pin == "OUT" || d.Id == "flight-controller" && c.Pin.StartsWith("M", StringComparison.Ordinal) || BridgeParts.IsOutput(d.Id, c.Pin)))
                         {
                             double imax = d.Id == "flight-controller" ? 4.0 : m.Num(c.RefDes, "imax", 1.2);
-                            if (istall > imax)
+                            if (istall > imax && told.Add(c.RefDes))
                             {
                                 list.Add(new Diagnosis(DiagnosisSeverity.Warning, "DRIVER_STALL", $"{part.RefDes}: kilitlenme akımı sürücü sınırının üstünde",
                                     $"Motorun kilitlenme (stall) akımı {SiValue.Format(istall, "A")}, {c.RefDes} sürücüsünün sürekli akımı {SiValue.Format(imax, "A")}. Kalkışta ve motor zorlanınca sürücü aşırı ısınır.",
@@ -939,9 +940,20 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>[surucu-koruma] A driver chip that turned its outputs off to save itself: the motor stands or jerks, and nothing is broken.</summary>
         private static void CheckDriverChips(Model m, List<Diagnosis> list)
         {
+            foreach (var (part, def, _) in m.Parts.Values)   // [cift-kopru]
+                if (def.Id == BridgeParts.Tb6612Id && !m.Conns(m.Net(part.RefDes, "STBY")).Any(c => !c.RefDes.Equals(part.RefDes, StringComparison.OrdinalIgnoreCase)))
+                    list.Add(new Diagnosis(DiagnosisSeverity.Warning, "DRIVER_ASLEEP", $"{part.RefDes}: STBY bağlı değil",
+                        "STBY'ı çip içeriden toprağa çeker: HIGH olmadıkça bütün çıkışlar açık kalır, motorlar dönmez.",
+                        "STBY'ı VCC'ye bağlayın ya da kartın bir pinine bağlayıp yazılımda HIGH yapın.", part.RefDes));
+
             if (m.Sim == null || m.Compiled == null) return;
             foreach (var (part, _, _) in m.Parts.Values)
             {
+                if (m.Sim.Time > 0 && m.Compiled.DevicesOf(part.RefDes).OfType<AveragedPwmDriver>().FirstOrDefault(d => d.LogicMissing) is { } dead)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_NO_LOGIC", $"{part.RefDes}: mantık beslemesi yok",
+                        I($"Sürücünün mantık beslemesi {Math.Max(0, dead.LogicSupply):0.0} V; en az {dead.LogicOn:0.0} V olmadan bütün çıkışlarını kapalı tutar."),
+                        "TB6612FNG'de VCC'ye 3,3–5 V verin. L298N kartında 5 V köprüsünü takın ya da 5V ucuna 5 V verin.", part.RefDes));
+
                 AveragedPwmDriver? tripped = null, hot = null;
                 foreach (var d in m.Compiled.DevicesOf(part.RefDes))
                 {
