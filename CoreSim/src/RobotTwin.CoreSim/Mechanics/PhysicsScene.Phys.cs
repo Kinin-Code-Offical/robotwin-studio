@@ -144,7 +144,7 @@ namespace RobotTwin.CoreSim.Mechanics
             t.DropBehind();
             if (t.Count == 1)
             {
-                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius * RollsBy(a, b, t.N0), h);
+                AddContact(a, b, t.P0, t.N0, t.S0, t.F0, t.Props, radius * RollsBy(a, b, t.N0, t.S0, radius), h);
                 nw.Contacts[nw.Count - 1].Runs = RunsBy(in nw.Contacts[nw.Count - 1], radius, halfWidth, h);
                 return;
             }
@@ -209,18 +209,21 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [devrilme-direnci] How much of a cylinder's turning on its rim is rolling: about its axle, where the rim runs along what it stands on. Tipping over the corner takes
         /// it nowhere along the rim, and rolling resistance held that back too: a can fell 1 to 2 % slower than the closed form.
+        /// [dik-silindir] And as far as its other side is off what it stands on: one that stands on its whole end rolls nowhere. A cylinder in a pile was held from giving way
+        /// to its load that way, and the pile crept 1.2 mm a minute.
         /// </summary>
-        private double RollsBy(int a, int b, Vec3 n)
+        private double RollsBy(int a, int b, Vec3 n, double sep, double radius)
         {
             var axle = Bodies[a].Orientation.Rotate(Vec3.UnitZ);
             axle -= n * axle.Dot(n);
             double level = axle.Length;
-            if (level < 1e-9) return 1;
+            double off = Math.Min(1, (sep + 2 * radius * level) / TreadDeflection);
+            if (level < 1e-9 || !(off > 0)) return 0;
             var turn = _state[SolverIndex(a)].W - (b >= 0 && SolverIndex(b) is var o && o >= 0 ? _state[o].W : Vec3.Zero);
             turn -= n * turn.Dot(n);
             double rolls = turn.Dot(axle) / level;
             const double Still = 1e-3;   // rad/s: at rest it is held from rolling as it was
-            return Math.Sqrt((rolls * rolls + Still * Still) / (turn.LengthSquared + Still * Still));
+            return off * Math.Sqrt((rolls * rolls + Still * Still) / (turn.LengthSquared + Still * Still));
         }
 
         /// <summary>A tread's friction contact: its own normal load and its points'.</summary>

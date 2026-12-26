@@ -141,5 +141,75 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(up < 2e-5, $"thrown up by {up * 1e6:F1} um");
             Assert.True(down < 5e-4, $"sank by {down * 1e6:F0} um");
         }
+
+        /// <summary>
+        /// [agir-kule] [dik-silindir] Posts of light things of any size, turn and material side by side, a heavy plate on them: nothing gains energy, everything
+        /// rests, and no part creeps. A cylinder that stood on its whole end was held against rolling as if it stood on its rim, and crept at 20 um/s for it.
+        /// </summary>
+        [Theory]
+        [InlineData(3)]
+        [InlineData(8)]
+        [InlineData(17)]
+        [InlineData(24)]
+        [InlineData(39)]
+        [InlineData(4)]
+        [InlineData(27)]
+        public void AHeavyPlateRestsOnAnyHeap(int seed)
+        {
+            var random = new Random(seed);
+            double Between(double a, double b) => a + (b - a) * random.NextDouble();
+            string[] materials = { "steel", "wood", "PLA", "rubber", "aluminium" };
+            var s = Ground(true);
+            int wide = 1 + random.Next(3), layers = 1 + random.Next(5), n = 0;
+            double z = 0;
+            for (int k = 0; k < layers; k++)
+            {
+                double h = Between(0.02, 0.05);
+                for (int x = 0; x < wide; x++)
+                    for (int y = 0; y < wide; y++)
+                    {
+                        double mass = Between(0.05, 1);
+                        string material = materials[random.Next(5)];
+                        var at = new Vec3(0.09 * (x - 0.5 * (wide - 1)) + Between(-0.004, 0.004), 0.09 * (y - 0.5 * (wide - 1)) + Between(-0.004, 0.004), z + 0.5 * h);
+                        bool round = random.Next(4) == 0;
+                        var b = round
+                            ? SceneBody.Cylinder($"part {n}", Between(0.02, 0.035), h, mass, at, material)
+                            : SceneBody.Box($"part {n}", new Vec3(Between(0.05, 0.075), Between(0.05, 0.075), h), mass, at, material);
+                        if (!round) b.Orientation = Quat.FromAxisAngle(Vec3.UnitZ, Between(-0.3, 0.3));
+                        s.AddBody(b);
+                        n++;
+                    }
+
+                z += h;
+            }
+
+            double load = 30 * Math.Pow(30, random.NextDouble());
+            s.AddBody(SceneBody.Box("plate", new Vec3(0.09 * wide, 0.09 * wide, 0.04), load, new Vec3(0, 0, z + 0.02), materials[random.Next(5)]));
+
+            double Energy() => s.KineticEnergy() + s.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass * 9.81 * b.Position.Z);
+            double first = Energy(), most = 0, speed = 0;
+            const int Steps = 1000;
+            var began = new Vec3[s.Bodies.Count];
+            for (int i = 0; i < Steps; i++)
+            {
+                if (i == Steps / 4) for (int j = 0; j < began.Length; j++) began[j] = s.Bodies[j].Position;
+                s.Step(1e-3);
+                most = Math.Max(most, Energy() - first);
+                if (i >= Steps / 2) speed = Math.Max(speed, s.Bodies.Max(b => b.Velocity.Length));
+            }
+
+            double creep = 0;
+            string which = "";
+            for (int j = 0; j < began.Length; j++)
+            {
+                double v = (s.Bodies[j].Position - began[j]).Length / (0.75e-3 * Steps);
+                if (v > creep) (creep, which) = (v, s.Bodies[j].Id);
+            }
+
+            _out.WriteLine($"heap {seed}: {wide}x{wide}x{layers}, {load:F0} kg on top: {speed * 1000:G3} mm/s in the second half, {which} creeps at {creep * 1e6:G3} um/s, energy at most +{most:G3} J");
+            Assert.True(most < 1e-6, $"{most:G3} J came from nowhere");
+            Assert.True(speed < 1e-6, $"{speed * 1000:G3} mm/s in the second half");
+            Assert.True(creep < 1e-7, $"{which} creeps at {creep * 1e6:G3} um/s");
+        }
     }
 }
