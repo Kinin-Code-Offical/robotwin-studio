@@ -1,6 +1,6 @@
 # Başsız resim ekran kartında
 
-26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). İşlemcideki adımlar (sırada 1 ve 2) ve gökyüzü ışınlarının kartı (3 ve 5) yapıldı; görünen yüzey ve yansıma (4) işlemcide.
+26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). İşlemcideki adımlar (sırada 1 ve 2) ve gökyüzü ışınlarının kartı (3 ve 5) yapıldı, ölçütler tuttu; görünen yüzey ve yansıma (4) işlemcide kaldı.
 
 ## Bugün
 
@@ -69,8 +69,9 @@ hesabı bugünkü C# kodunda kalır.
 3. Model ağları kartta ve gökyüzü ışınları orada: ışınların çoğu bunlar. **Yapıldı** (`Automation/SkyRaysGpu.cs`). Kart her ışının neye,
    nerede çarptığını ve oradan güneşi görüp görmediğini bulur; rengi işlemci verir. Kart bir sonraki 131 bin noktayı ararken çekirdekler
    öncekinin renklerini hesaplar. 11 milyon ışın yaklaşık 50 ms sürer.
-4. Birincil ışınlar ve yansıma, kazandırıyorsa. **Açık.** Darboğaz artık burası: factory-cell'de 0,47 s'nin yaklaşık 0,25 s'si görünen
-   yüzey, güneş ve yansıma; 0,08 s'si gökyüzü ışınlarının rengi; 0,05 s'si ortalama.
+4. Birincil ışınlar ve yansıma. **Gerekmedi:** ölçüt onlarsız tuttu. Sürenin çoğu artık burada (factory-cell'de 0,47 s'nin yaklaşık
+   0,25 s'si görünen yüzey, güneş ve yansıma; 0,08 s'si gökyüzü ışınlarının rengi; 0,05 s'si ortalama); daha büyük resimler
+   yavaş kalırsa sıradaki adım budur.
 5. API ve Ayarlar. **Yapıldı:** `render.frame`, `render.record` ve `analysis.frame` `device` alır, cevap neyin çizdiğini söyler; Ayarlar'daki
    Hesap aygıtı buna da geçer.
 
@@ -94,4 +95,5 @@ hesabı bugünkü C# kodunda kalır.
   (**ayna-pay**: resim ortalamada 0,3 / 255 değişir, tek tük benek sayısı aynı kalır).
 - Dik yüzeyin geri verdiği gökyüzü ışığı ufkun rengiydi, gelenin yaklaşık iki katı; şimdi gökyüzünün önündeki yarısının ortalaması
   (**duvar-gok**, sayısal tümlevle yüzde 1 içinde).
-- 0,45 s sınırı tutmadı (en kısa 0,45–0,47 s, ortanca 0,49 s): madde görünen yüzey karta geçene kadar açık kalır.
+- Resmin çalışma dizileri (1280×720'de çeyrek GB) artık resimden resme saklanıyor. Aynı anda ölçülen 30'ar resimde ortancalar: factory-cell
+  0,48 → 0,37 s, car 0,45 → 0,41 s, su-bardagi 0,58 → 0,55 s, displays 0,48 → 0,43 s. **0,45 s ölçütü tuttu.**

@@ -6562,9 +6562,9 @@ asamalar:
     alan: API ve Headless
     oncelik: P2
     kim: Ana oturum
-    durum: kismen
+    durum: bitti
     tarih: 2026-12-26
-    not: 'Gerçekçi resmin gökyüzü ışınları (ışınların çoğu) kartta aranıyor, rengi işlemci veriyor (SkyRaysGpu). İki yolun resmi en çok 2/255 ayrılıyor, aynı kart aynı resmi bit bit veriyor (GpuPictureTests: yedi dünya, iki yön). Yedi hazır dünyanın 1280 × 720 resmi 6,7 s yerine kartla 3,6 s, kartsız 3,9 s; işlemci işi üçte bire indi. render.frame, render.record ve analysis.frame device alıyor. Kalan: görünen yüzey ve yansıma işlemcide; robot hücresi 0,47 s, ölçüt 0,45 s altı. Tasarım: docs/gelistirici/tasarim/bas-gpu.md'
+    kanit: 'Gerçekçi resmin gökyüzü ışınları (ışınların çoğu) kartta aranıyor, rengi işlemci veriyor (SkyRaysGpu). İki yolun resmi en çok 2/255 ayrılıyor, aynı kart aynı resmi bit bit veriyor (GpuPictureTests: yedi dünya, iki yön). Yedi hazır dünyanın 1280 × 720 resmi 6,7 s yerine kartla 3,6 s, kartsız 3,9 s; işlemci işi üçte bire indi. render.frame, render.record ve analysis.frame device alıyor. Robot hücresinin resmi dolu makinede ortanca 0,37 s (ölçüt 0,45 s altı). Tasarım: docs/gelistirici/tasarim/bas-gpu.md'
   - id: ai-katman
     baslik: 'Resimde fiziksel katmanlar ve sayıları'
     ayrinti: 'Çarpışma geometrisi, temas noktaları ve kuvvetleri, kuvvet ve tork okları, kütle merkezi ve atalet eksenleri, eklemler ve hareket sınırları başsız resme çizilir; her okun nesnesi, noktası, yönü, büyüklüğü, birimi ve ölçeği resimle birlikte sayı olarak verilir.'

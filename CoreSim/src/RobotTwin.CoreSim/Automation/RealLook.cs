@@ -1113,16 +1113,12 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         public byte[] Picture(int w, int h, Func<int, int, (Vec3 From, Vec3 Ray, double Reach, double Start)> ray, double exposure, bool oneCore)
         {
-            var light = Light(w, h, ray, oneCore);
             var data = new byte[w * h * 3];
-            Many(h, oneCore, v =>
+            Draw(w, h, ray, oneCore, (k, light) =>
             {
-                for (int k = v * w; k < (v + 1) * w; k++)
-                {
-                    data[k * 3] = Display(light[k].R, exposure);
-                    data[k * 3 + 1] = Display(light[k].G, exposure);
-                    data[k * 3 + 2] = Display(light[k].B, exposure);
-                }
+                data[k * 3] = Display(light.R, exposure);
+                data[k * 3 + 1] = Display(light.G, exposure);
+                data[k * 3 + 2] = Display(light.B, exposure);
             });
             return data;
         }
@@ -1140,10 +1136,10 @@ namespace RobotTwin.CoreSim.Automation
         private const int CardFrom = 200_000;
 
         /// <summary>[bas-gpu] The sky's light over every place that asked for it, its rays followed by the card; false where the card gave up.</summary>
-        private bool Answered(SkyRaysGpu card, SkyAsked[] asked, Vec3[] point, Vec3[] face, Rgb[] sky, Vec3 eye, Action<int, Action<int>> each)
+        private bool Answered(SkyRaysGpu card, SkyAsked[] asked, int count, Vec3[] point, Vec3[] face, Rgb[] sky, Vec3 eye, Action<int, Action<int>> each)
         {
             var which = new List<int>();
-            for (int k = 0; k < asked.Length; k++)
+            for (int k = 0; k < count; k++)
                 if (asked[k].Rays == SkyRays) which.Add(k);
             bool Clear(int thing) => thing < _surfaces.Count ? _meshLooks.TryGetValue(_surfaces[thing].Key, out var look) && look.Clear > 0 : _looks[_solids[thing - _surfaces.Count]].Clear > 0;
             try
@@ -1204,24 +1200,49 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The light at each pixel, before the exposure and the display's tones.</summary>
         internal Rgb[] Light(int w, int h, Func<int, int, (Vec3 From, Vec3 Ray, double Reach, double Start)> ray, bool oneCore)
         {
-            var rest = new Rgb[w * h];
-            var sky = new Rgb[w * h];
-            var colour = new Rgb[w * h];
-            var sheen = new Rgb[w * h];
-            var mirrored = new Rgb[w * h];
-            var rough = new double[w * h];
-            var normal = new Vec3[w * h];
-            var point = new Vec3[w * h];
-            var pixel = new double[w * h];   // a pixel's width there, 0 where the sky is
+            var picture = new Rgb[w * h];
+            Draw(w, h, ray, oneCore, (k, light) => picture[k] = light);
+            return picture;
+        }
+
+        /// <param name="put">Takes each pixel's light, by rows on any core.</param>
+        private void Draw(int w, int h, Func<int, int, (Vec3 From, Vec3 Ray, double Reach, double Start)> ray, bool oneCore, Action<int, Rgb> put)
+        {
+            // (a quarter of a gigabyte for a picture of 1280 × 720: kept from one to the next, each row cleared as it is begun)
+            var lent = new List<Action>();
+            T[] Lend<T>() where T : struct
+            {
+                var a = System.Buffers.ArrayPool<T>.Shared.Rent(w * h);
+                lent.Add(() => System.Buffers.ArrayPool<T>.Shared.Return(a));
+                return a;
+            }
+
+            try
+            {
+                Draw(w, h, ray, oneCore, put, Lend<Rgb>(), Lend<Rgb>(), Lend<Rgb>(), Lend<Rgb>(), Lend<Rgb>(), Lend<double>(), Lend<Vec3>(), Lend<Vec3>(), Lend<double>(), Lend<SkyAsked>);
+            }
+            finally
+            {
+                foreach (var back in lent) back();
+            }
+        }
+
+        /// <param name="pixel">A pixel's width there, 0 where the sky is.</param>
+        private void Draw(int w, int h, Func<int, int, (Vec3 From, Vec3 Ray, double Reach, double Start)> ray, bool oneCore, Action<int, Rgb> put, Rgb[] rest, Rgb[] sky, Rgb[] colour, Rgb[] sheen,
+            Rgb[] mirrored, double[] rough, Vec3[] normal, Vec3[] point, double[] pixel, Func<SkyAsked[]> asks)
+        {
             void Each(Action<int> row) => Many(h, oneCore, row);
 
             // [bas-gpu] with a card the whole picture's sky is asked for at once, once every place is known
             var card = Card != null && _scene is { Terrain: null } && (Always || (long)w * h * SkyRays >= CardFrom) ? Card : null;
-            var all = card != null ? new SkyAsked[w * h] : null;
+            var all = card != null ? asks() : null;
             Each(v =>
             {
                 var asked = all ?? new SkyAsked[w];
                 int row = all != null ? v * w : 0;
+                if (all != null) Array.Clear(all, row, w);
+                foreach (var part in new[] { rest, sky, colour, sheen, mirrored }) Array.Clear(part, v * w, w);
+                Array.Clear(pixel, v * w, w);
                 for (int u = 0; u < w; u++)
                 {
                     int k = v * w + u;
@@ -1260,11 +1281,10 @@ namespace RobotTwin.CoreSim.Automation
 
             if (card != null)
             {
-                if (Answered(card, all!, point, normal, sky, ray(w / 2, h / 2).From, (count, one) => Many(count, oneCore, one))) DrawnOn = card.Name;
+                if (Answered(card, all!, w * h, point, normal, sky, ray(w / 2, h / 2).From, (count, one) => Many(count, oneCore, one))) DrawnOn = card.Name;
                 else Each(v => Over(v, all!, v * w));
             }
 
-            var picture = new Rgb[w * h];
             const int reachPx = 3;
             // (how much a neighbour counts by how far it is: asked 45 million times a picture)
             var near = new double[2 * reachPx * reachPx + 1];
@@ -1315,11 +1335,9 @@ namespace RobotTwin.CoreSim.Automation
                         shine *= 1 / shineWeight;
                     }
 
-                    picture[k] = rest[k] + sum * colour[k] + shine * mirrored[k];
+                    put(k, rest[k] + sum * colour[k] + shine * mirrored[k]);
                 }
             });
-
-            return picture;
         }
     }
 }
