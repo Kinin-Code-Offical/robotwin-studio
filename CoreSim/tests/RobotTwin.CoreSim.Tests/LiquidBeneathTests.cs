@@ -23,7 +23,9 @@ namespace RobotTwin.CoreSim.Tests
         private static string Text(double v) => v.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>A glass tank with a floor of its own or, of the pieces given, one with a hole or a seam in it.</summary>
-        private static WorldDocument Tank(double wide = Side, double across = Side, params (double X, double Y, double Wide, double Across)[] floor)
+        private static WorldDocument Tank(double wide = Side, double across = Side, params (double X, double Y, double Wide, double Across)[] floor) => Tank(0.08, wide, across, floor);
+
+        private static WorldDocument Tank(double high, double wide, double across, params (double X, double Y, double Wide, double Across)[] floor)
         {
             var w = new WorldDocument();
             w.Environment.AmbientC = 20;
@@ -32,8 +34,8 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var f in floor) Plate(f.X, f.Y, 0, f.Wide, f.Across, Floor);
             foreach (int side in new[] { -1, 1 })
             {
-                Plate(side * (wide / 2 + 0.005), 0, Floor, 0.01, across + 0.02, 0.08);
-                Plate(0, side * (across / 2 + 0.005), Floor, wide, 0.01, 0.08);
+                Plate(side * (wide / 2 + 0.005), 0, Floor, 0.01, across + 0.02, high);
+                Plate(0, side * (across / 2 + 0.005), Floor, wide, 0.01, high);
             }
 
             return w;
@@ -133,6 +135,69 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(load, theory - off, theory + off);
             Assert.InRange(all, 0.98, 1.02);
             if (row != null) ValidationRecord.Row(row, theory, load, "", 3);
+        }
+
+        /// <summary>
+        /// [dip-basinci] [dip-alani] The deeper it lies the more each part in a hundred of the pressure under it counts: a plate of 6 mm under 15 cm of water has 4 % more under it than over it,
+        /// and was lifted by 0.45 and 0.30 of what it displaces, by where in the tank it lay.
+        /// </summary>
+        [Theory]
+        [Trait("Speed", "Slow")]
+        [InlineData(0, 0)]
+        [InlineData(0.0018, 0.0011)]
+        public void AThinPlateDeepUnderWaterIsLiftedByWhatItDisplaces(double x, double y)
+        {
+            const double density = 7850, side = 0.03, tall = 0.006, wide = 0.066, deep = 0.15;
+            var w = Tank(0.18, wide, wide);
+            Pour(w, 0, wide, wide, deep);
+            w.AddBody("box", side, side, tall, new WorldPose { X = x, Y = y, Z = Floor + 0.0001 }, "steel").MassKg = density * side * side * tall;
+            var p = Build(w);
+            var plate = p.Scene.Bodies.Single(b => !b.IsStatic);
+            double lift = Pushes(p, 400, 900)[plate] / (Water * 9.81 * side * side * tall);
+            _out.WriteLine($"a plate at {x * 1e3:0.0}, {y * 1e3:0.0} mm is lifted by {lift:0.00} of what the water it displaces weighs");
+            Assert.InRange(lift, 0.5, 1.3);
+        }
+
+        /// <summary>
+        /// What stands under water on one edge, held, is lifted by what it displaces and turned by nothing: Archimedes at any lean. [egik-aralik] Leaning less than some 6 degrees
+        /// the gap's plane goes through the body, and the gap pressed it down by up to five times what the water lifts it by; [kama-moment] what the particles under its open side
+        /// leave of the pressure's push was given evenly, and it went on leaning. Both as a pressure over the body's face.
+        /// </summary>
+        [Theory]
+        [InlineData(0.020, 0.006, 2.5)]
+        [InlineData(0.020, 0.006, 5)]
+        [InlineData(0.020, 0.006, 10)]
+        [InlineData(0.030, 0.0016, 2.5)]
+        [InlineData(0.020, 0.020, 5)]
+        [InlineData(0.020, 0.020, 10)]
+        public void WhatLeansOnTheFloorUnderWaterIsLiftedByWhatItDisplacesAndTurnedByNothing(double side, double tall, double leans)
+        {
+            var w = Tank();
+            Pour(w, 0, Side, Side, 0.045);
+            double angle = leans * Math.PI / 180, up = Floor + 0.00005 + side / 2 * Math.Sin(angle) + tall / 2 * Math.Cos(angle);
+            var middle = new Vec3(0, 0, up);
+            var foot = middle - new Vec3(Math.Sin(angle), 0, Math.Cos(angle)) * (tall / 2);
+            w.AddBody("box", side, side, tall, new WorldPose { X = foot.X, Y = foot.Y, Z = foot.Z, Pitch = leans }, "steel").MassKg = 1000;
+            var p = Build(w);
+            var body = p.Scene.Bodies.Single(b => !b.IsStatic);
+            var liquid = p.Liquids.Single().Body;
+            var (at, way) = (body.Position, body.Orientation);
+            var edge = way.Rotate(new Vec3(side / 2, 0, -tall / 2)) + at;
+            Assert.InRange(edge.Z - Floor, 0.00004, 0.00006);
+            double lift = 0, turn = 0;
+            for (int i = 1; i <= 700; i++)
+            {
+                p.Advance(1e-3, null);
+                (body.Position, body.Orientation, body.Velocity, body.AngularVelocity) = (at, way, Vec3.Zero, Vec3.Zero);
+                if (i <= 300) continue;
+                if (liquid.LastForces.TryGetValue(body, out var f)) lift += f.Z / 400;
+                if (liquid.LastTorques.TryGetValue(body, out var t)) turn += t.Y / 400;
+            }
+
+            double face = side * side, over = lift / face - Water * 9.81 * tall, turns = turn / (face * side / 2);
+            _out.WriteLine($"{side * 1e3:0} x {tall * 1e3:0.0} mm leaning {leans} deg: lifted by {over:+0;-0} Pa more than what it displaces ({Water * 9.81 * tall:0} Pa), turned by {turns:+0;-0} Pa");
+            Assert.InRange(over, -60, 60);
+            Assert.InRange(turns, -60, 60);
         }
 
         /// <summary>Two blocks, one on the other: the water's push comes up through the gap between them as well, equal and opposite on the two.</summary>

@@ -19,9 +19,19 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// The pressure the liquid's own pull holds it together with, by σ over the spacing: the particles bear it over what their depth asks for, and a wall, which the liquid
-        /// pulls by as much, does not. Measured in a still tank at 3 and 4.5 mm: 1.57 and 1.55.
+        /// pulls by as much, does not. And by how much more their pushes come to than their pressures say. [dip-basinci] Measured in 23 still tanks: water, ethanol, honey and
+        /// glycerol, 3 to 6 mm, 17 to 190 mm deep; what is left is 3 Pa of 170 to 1950.
         /// </summary>
-        private const double OwnPressure = 1.56;
+        private const double OwnPressure = 1.66, PushedOver = 1.0187;
+
+        /// <summary>
+        /// From how far round a rim's pressure is read (spacings). The first row over a floor reads 10 Pa too much and the second as much too little: read from two spacings, by the first
+        /// row mostly, the pressure was off by up to 27 Pa from place to place, and a 6 mm plate under 15 cm of water was lifted by half of what it should.
+        /// </summary>
+        private const double RimReach = 3;
+
+        /// <summary>How far a face may turn from the gap's plane and still look at the other (the cosine).</summary>
+        private const double LooksAt = 0.6;
 
         /// <summary>
         /// One gap between two bodies (the second null: the ground), in cells on the plane they touch at. [bilye-yuruyor] The second is the flatter of the two there, and the plane is
@@ -43,6 +53,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public readonly List<(Vec3 Way, double Off)> Face = new List<(Vec3, double)>();   // which way it is pressed there, by the area of the plane (in U, V, N), and how far off the plane
             public readonly Dictionary<(int U, int V), int> Of = new Dictionary<(int U, int V), int>();
             public readonly List<(int U, int V, Vec3 Out)> Beyond = new List<(int U, int V, Vec3 Out)>();   // the cells round it, and the way out there (in U, V)
+            public double Wide;                // how far its rim goes from its middle
             public int[] Side = Array.Empty<int>();       // four a cell, the next ones: in the gap, or past its count the ones beyond
             public double[] Rim = Array.Empty<double>();   // the pressure there, beyond (infinite: a crack, nothing goes that way)
             public sbyte[] Room = Array.Empty<sbyte>();   // beyond: whether a particle finds room there, 0 not asked yet
@@ -50,6 +61,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Heavy;               // the density of what is in it
             public bool Fresh, Lost;           // no pressure found in it yet; it is no longer where its cells were found
             public double Due, By;             // the pressure's push in it and what of that its particles press, evened over a few steps (N)
+            public Vec3 DueAt, ByAt;           // and their moments about the plane's middle (along U and V, N·m)
         }
 
         private readonly List<Beneath> _beneath = new List<Beneath>();
@@ -163,18 +175,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double Across(SceneBody body, Vec3 at, Vec3 way, double nearest, double most, ref Vec3 normal)
         {
-            if (nearest < 0.02 * Spacing) return nearest;
-            if (!body.RaycastSolid(body.WireShape!, body.Orientation.InverseRotate(at - body.Position), body.Orientation.InverseRotate(way), most, out double t, out var there)) return double.PositiveInfinity;
+            // (right by the face it looks from a little farther back, for a point just past its edge is as near to it. [egik-aralik] And from outside of the body: the plane goes through a
+            // block that leans, by the edge it leans on, and looked from in there the face met was its top, which was pressed the other way)
+            double back = nearest < 0.02 * Spacing ? 0.04 * Spacing + Math.Max(0, -nearest) / LooksAt : 0;
+            if (!body.RaycastSolid(body.WireShape!, body.Orientation.InverseRotate(at - way * back - body.Position), body.Orientation.InverseRotate(way), most + back, out double t, out var there)) return double.PositiveInfinity;
             normal = body.Orientation.Rotate(there);
-            return t;
+            return t - back;
         }
 
         /// <summary>How far a point is from either face, where they look at each other.</summary>
         private static bool Apart(PhysicsScene scene, Beneath gap, Vec3 at, double most, out double a, out double b, out Vec3 na, out Vec3 nb)
         {
             (b, nb) = (0, gap.N);
-            if (!NearTo(gap.A, at, most, out a, out na) || na.Dot(gap.N) > -0.6) return false;
-            if (gap.B != null) return NearTo(gap.B, at, most, out b, out nb) && nb.Dot(gap.N) > 0.6;
+            if (!NearTo(gap.A, at, most, out a, out na) || na.Dot(gap.N) > -LooksAt) return false;
+            if (gap.B != null) return NearTo(gap.B, at, most, out b, out nb) && nb.Dot(gap.N) > LooksAt;
             nb = scene.GroundNormal(at.X, at.Y);
             b = (at.Z - scene.GroundHeight(at.X, at.Y)) * nb.Z;
             return b < most;
@@ -269,6 +283,8 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             // the next time it begins in the middle of what it is now: the one may have slid along the other
+            gap.Wide = 0;
+            foreach (var (u, v, _) in gap.Beyond) gap.Wide = Math.Max(gap.Wide, gap.Cell * Math.Sqrt(u * u + v * v));
             sum /= all;
             int middle = 0;
             for (int k = 1; k < all; k++)
@@ -292,22 +308,108 @@ namespace RobotTwin.CoreSim.Mechanics
                 gap.Face.Add(face);
             }
 
+            // [dip-alani] By lines across it, along whichever way its edge crosses more of them, each cut where the edge goes. Told by sixteen points, the face of a 30 mm block was 0.99 to
+            // 1.02 of itself, and that by all the water's weight over it: in 15 cm of water a sixth of what lifts a 12 mm block
             double ShareOf(int u, int v)
             {
-                int hits = 0;
-                for (int a = 0; a < 4; a++)
-                    for (int b = 0; b < 4; b++)
-                        if (InGap(scene, gap, CellAt(gap, u + (a - 1.5) / 4, v + (b - 1.5) / 4), out _)) hits++;
-                return hits / 16.0;
+                Span<bool> hit = stackalloc bool[25];
+                for (int k = 0; k < 25; k++) hit[k] = In(k % 5 * 0.25, k / 5 * 0.25);
+                int alongU = 0, alongV = 0;
+                for (int i = 0; i < 5; i++)
+                    for (int j = 0; j < 4; j++)
+                    {
+                        if (hit[5 * i + j] != hit[5 * i + j + 1]) alongU++;
+                        if (hit[5 * j + i] != hit[5 * j + 5 + i]) alongV++;
+                    }
+
+                bool byU = alongU >= alongV;
+                double share = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    double line = 0, at = i * 0.25;
+                    for (int j = 0; j < 4; j++)
+                    {
+                        bool from = byU ? hit[5 * i + j] : hit[5 * j + i], to = byU ? hit[5 * i + j + 1] : hit[5 * j + 5 + i];
+                        if (from == to)
+                        {
+                            if (from) line += 0.25;
+                            continue;
+                        }
+
+                        double low = j * 0.25, high = low + 0.25;
+                        for (int k = 0; k < 4; k++)
+                        {
+                            double half = 0.5 * (low + high);
+                            if ((byU ? In(half, at) : In(at, half)) == from) low = half;
+                            else high = half;
+                        }
+
+                        double edge = 0.5 * (low + high) - j * 0.25;
+                        line += from ? edge : 0.25 - edge;
+                    }
+
+                    share += line * (i is 0 or 4 ? 0.125 : 0.25);
+                }
+
+                return share;
+
+                bool In(double x, double y) => InGap(scene, gap, CellAt(gap, u + x - 0.5, v + y - 0.5), out _);
             }
         }
 
-        /// <summary>What a particle's place bears over the air (Pa), without what the liquid's own pull holds it together with.</summary>
+        /// <summary>What a particle's place bears over the air (Pa), without what the liquid's own pull holds it together with; at its surface that is all there is.</summary>
         private double PressureAt(int i)
         {
             if (_id[i] >= _lastLam.Length) return 0;
             double room = _members == null ? 1 : Room(_of[i]), sigma = _members == null ? Sigma : _members[_of[i]].Sigma;
-            return -_lastLam[_id[i]] * RestDensity / (room * room * _lastLamStep * _lastLamStep) - OwnPressure * sigma / Spacing;
+            return Math.Max(0, -_lastLam[_id[i]] * RestDensity / (room * room * _lastLamStep * _lastLamStep) - OwnPressure * sigma / Spacing) * PushedOver;
+        }
+
+        private readonly List<(Vec3 At, double U, double V, double N, int Of, double Bears)> _round = new List<(Vec3 At, double U, double V, double N, int Of, double Bears)>();
+
+        /// <summary>The particles a gap's rim is read from: all it has round it, and sees. What is under a cup's floor or behind its wall is another water's.</summary>
+        private void LookRound(PhysicsScene scene, Beneath gap, Gap by)
+        {
+            _round.Clear();
+            double far = RimReach * Spacing, most = (gap.Wide + far) * (gap.Wide + far);
+            LookBetween(scene, gap.A, gap.B);
+            int touching = 0;
+            for (int i = 0; i < Count; i++)
+            {
+                double x = _x[3 * i] - gap.C.X, y = _x[3 * i + 1] - gap.C.Y, z = _x[3 * i + 2] - gap.C.Z;
+                if (x * x + y * y + z * z >= most) continue;
+                double n = x * gap.N.X + y * gap.N.Y + z * gap.N.Z;
+                while (touching < by.Of.Count && by.Of[touching] < i) touching++;
+                if (Math.Abs(n) >= far) continue;
+                double u = x * gap.U.X + y * gap.U.Y + z * gap.U.Z, v = x * gap.V.X + y * gap.V.Y + z * gap.V.Z;
+                double nearest = far * far - n * n;
+                (int U, int V) from = default;
+                bool any = false;
+                foreach (var (ru, rv, _) in gap.Beyond)
+                {
+                    double du = u - ru * gap.Cell, dv = v - rv * gap.Cell, d2 = du * du + dv * dv;
+                    if (d2 < nearest) (nearest, from, any) = (d2, (ru, rv), true);
+                }
+
+                if (!any) continue;
+                var at = new Vec3(_x[3 * i], _x[3 * i + 1], _x[3 * i + 2]);
+                if (touching < by.Of.Count && by.Of[touching] == i || Sees(gap, CellAt(gap, from.U, from.V), at)) _round.Add((at, u, v, n, i, PressureAt(i)));
+            }
+        }
+
+        private bool Sees(Beneath gap, Vec3 from, Vec3 to)
+        {
+            var way = to - from;
+            double far = way.Length;
+            if (far < 1e-9) return true;
+            way /= far;
+            if (Stands(gap.A) || gap.B != null && Stands(gap.B)) return false;
+            foreach (var body in _between)
+                if (body != gap.A && body != gap.B && Stands(body)) return false;
+            return true;
+
+            bool Stands(SceneBody body) => body.WireShape is { HasSolid: true } shape &&
+                body.RaycastSolid(shape, body.Orientation.InverseRotate(from - body.Position), body.Orientation.InverseRotate(way), far, out _, out _);
         }
 
         private double HeavyAt(int i) => _members == null ? RestDensity : _members[_of[i]].RestDensity;
@@ -325,6 +427,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Span<double> whose = stackalloc double[Kinds];
             whose.Clear();
             int around = gap.Beyond.Count;
+            LookRound(scene, gap, by);
             for (int r = 0; r < around; r++) Rim(r, whose);
             if (wet == 0) return;
             heavy /= all;
@@ -337,21 +440,21 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var (u, v, way) = gap.Beyond[r];
                 var q = CellAt(gap, u, v);
-                double far = 2 * Spacing, near = 1.5 * Spacing, sum = 0, p = 0;
+                double near = 1.5 * Spacing, sum = 0, p = 0, reach = 1 / (RimReach * RimReach * Spacing * Spacing);
                 bool touches = false;
-                for (int k = 0; k < by.At.Count; k++)
+                for (int k = 0; k < by.At.Count && !touches; k++) touches = (by.At[k] - q).LengthSquared < near * near;
+                double qu = u * gap.Cell, qv = v * gap.Cell;
+                for (int k = 0; k < _round.Count && touches; k++)
                 {
-                    double d2 = (by.At[k] - q).LengthSquared;
-                    if (d2 >= far * far) continue;
-                    touches |= d2 < near * near;
-                    int i = by.Of[k];
-                    double w = 1 - d2 / (far * far), rho = HeavyAt(i);
-                    w *= w;
+                    var s = _round[k];
+                    double w = 1 - ((s.U - qu) * (s.U - qu) + (s.V - qv) * (s.V - qv) + s.N * s.N) * reach;
+                    if (w <= 0) continue;
+                    double rho = HeavyAt(s.Of);
                     sum += w;
-                    p += w * (PressureAt(i) + rho * g.Dot(q - by.At[k]));   // (at the rim's own height)
+                    p += w * (s.Bears + rho * g.Dot(q - s.At));   // (at the rim's own height)
                     heavy += w * rho;
                     all += w;
-                    whose[_members == null ? 0 : _of[i]] += w;
+                    whose[_members == null ? 0 : _of[s.Of]] += w;
                 }
 
                 if (!touches)
@@ -410,10 +513,19 @@ namespace RobotTwin.CoreSim.Mechanics
             // What the particles in it press is theirs, and what they leave of the pressure's push the gap's: none of it at a ball, which has them all round where it stands, all of it
             // under a block that lies flat, and what goes between while the one lifts off or lands. Told by how wide it is, a light block hung half a particle over the floor.
             double cell = gap.Cell * gap.Cell, due = 0;
-            for (int k = 0; k < n; k++) due += Math.Max(0, gap.Phi[k] + Height(gap.At[k].U, gap.At[k].V)) * gap.Share[k] * cell;
+            var dueAt = Vec3.Zero;
+            for (int k = 0; k < n; k++)
+            {
+                double f = Math.Max(0, gap.Phi[k] + Height(gap.At[k].U, gap.At[k].V)) * gap.Share[k] * cell;
+                due += f;
+                dueAt += new Vec3(gap.At[k].U, gap.At[k].V, 0) * (gap.Cell * f);
+            }
+
             double begins = gap.Due > 0 ? 0.2 : 1;
             gap.Due += begins * (due - gap.Due);
-            gap.By += begins * (PressedIn(gap, by) - gap.By);
+            gap.DueAt += (dueAt - gap.DueAt) * begins;
+            gap.By += begins * (PressedIn(gap, by, out var byAt) - gap.By);
+            gap.ByAt += (byAt - gap.ByAt) * begins;
             double part = gap.Due > 0 ? 1 - Math.Max(0, gap.By / gap.Due) : 0;
             if (part < 0.02) return;
             var of = _members == null ? this : _members[kind];
@@ -434,6 +546,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (gap.B != null) Feel(of, gap.B, q, gap.N, f * -1, area);
             }
 
+            // [kama-moment] What they leave is at the shut end of a wedge, not evenly all over it: given evenly, a block of stone let go in water stayed leaning on its edge.
+            double wideU = 0, wideV = 0, lowU = 0, lowV = 0;
+            foreach (var (u, v) in gap.At) (wideU, wideV, lowU, lowV) = (Math.Max(wideU, u), Math.Max(wideV, v), Math.Min(lowU, u), Math.Min(lowV, v));
+            Vec3 evenly = gap.DueAt / gap.Due, left = (gap.DueAt - gap.ByAt) / (gap.Due - gap.By);
+            double leftU = Math.Max(lowU * gap.Cell, Math.Min(wideU * gap.Cell, left.X)), leftV = Math.Max(lowV * gap.Cell, Math.Min(wideV * gap.Cell, left.Y));
+            var couple = (gap.U * (leftU - evenly.X) + gap.V * (leftV - evenly.Y)).Cross(gap.N * push.Dot(gap.N));
+            onA += couple;
+            onB += couple;
             Give(of, gap.A, push, onA);
             if (gap.B != null) Give(of, gap.B, push * -1, onB * -1);
 
@@ -446,9 +566,10 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
-        /// <summary>What the particles in a gap press the two apart with (N): the one of them that goes, or what both feel on the mean.</summary>
-        private double PressedIn(Beneath gap, Gap by)
+        /// <summary>What the particles in a gap press the two apart with (N) and its moment about the plane's middle: the one of them that goes, or what both feel on the mean.</summary>
+        private double PressedIn(Beneath gap, Gap by, out Vec3 where)
         {
+            Vec3 atA = Vec3.Zero, atB = Vec3.Zero;
             int ofA = gap.A.IsStatic ? -1 : _near.IndexOf(gap.A), ofB = gap.B == null || gap.B.IsStatic ? -1 : _near.IndexOf(gap.B);
             double onA = 0, onB = 0;
             for (int k = 0; k < by.At.Count; k++)
@@ -465,11 +586,13 @@ namespace RobotTwin.CoreSim.Mechanics
                     double inside = Inside(d.Dot(gap.U), d.Dot(gap.V), face.Dot(gap.U), face.Dot(gap.V));
                     if (inside == 0) continue;
                     double push = (_imp[3 * ws] * gap.N.X + _imp[3 * ws + 1] * gap.N.Y + _imp[3 * ws + 2] * gap.N.Z) * by2 * inside;
-                    if (b == ofA) onA -= push;
-                    else if (b == ofB) onB += push;
+                    var turns = new Vec3(d.Dot(gap.U), d.Dot(gap.V), 0) * push;
+                    if (b == ofA) (onA, atA) = (onA - push, atA - turns);
+                    else if (b == ofB) (onB, atB) = (onB + push, atB + turns);
                 }
             }
 
+            where = ofA < 0 ? atB : ofB < 0 ? atA : (atA + atB) * 0.5;
             return ofA < 0 ? onB : ofB < 0 ? onA : 0.5 * (onA + onB);
 
             // how much of the square a particle bears on, a spacing wide along the face and the narrower on the plane the more the face leans, is in the gap: a row at a cylinder's

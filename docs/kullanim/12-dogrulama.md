@@ -616,6 +616,9 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde
 | <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,7 m/s / 98 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / bir iki damla dışında hepsi bardakta |
 | <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 24,26 mm | +0,2 mm | +0,7 % | ±1 mm |
 | <!--v:liq.on-the-floor-->Su dolu tankın tabanında yatan taş blok (30 × 30 × 20 mm, 2500 kg/m³), 4,5 mm parçacık: tabana bastığı, ağırlığının payı olarak (Arşimet) | 0,601 | 0,557 | −0,044 | −7,28 % | ±0,1 |
+| <!--v:liq.ball-honey-->80 mm'lik bardakta balın içinde batan 20 mm bilye (2500 kg/m³), 4,5 mm parçacık: hızı (Stokes, bardağın duvarı için Faxén) | 11,9 mm/s | 12,4 mm/s | +0,5 mm/s | +4,3 % | ±10 % |
+| <!--v:liq.tap-tray-->150 mm yukarıdaki musluk (1,5 L/dk) bir tepsiye akıyor: tepsiyi ittiği kuvvet (ρQv + tuttuğu suyun ağırlığı) | 99,7 mN | 101,2 mN | +1,5 mN | +1,5 % | ±5 % |
+| <!--v:liq.ball-light-->Suyun içinde bırakılan 20 mm'lik hafif top (100 kg/m³), 4 mm parçacık: 10 ms sonraki hızı; 40 ms'de çıktığı (eklenen kütle, Cd 0,5). Sonrasında su bu boyda bir topa fazla koyu gelir | 0,140 m/s; 10,3 mm | 0,142 m/s; 7,4 mm | — | +%2; −%28 | −%15 / +%10; −%40 / +%5 |
 | <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,3° / 116° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->Aynı mavna dik dururken: uzun ekseni etrafındaki metasantr yüksekliği (KB + B²/(12T) − KG) | 125,00 mm | 125,00 mm | 0 mm | ≈0 % | ±%1 |
