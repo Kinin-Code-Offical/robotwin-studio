@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
@@ -27,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>12 V on VMOT, 5 V logic, 2 µs STEP pulses at a rate (none at 0), MS pins high for 1/16.</summary>
         private static Rig Build(double stepRate, bool sixteenth = false, double currentLimit = 1.0, bool forward = true, StepperChip chip = StepperChip.A4988,
-            double disableAt = double.NaN)
+            double disableAt = double.NaN, int wiring = 0)
         {
             var c = new AnalogCircuit();
             int vmot = c.Node("vmot"), vdd = c.Node("vdd"), step = c.Node("step"), dir = c.Node("dir"), en = c.Node("en");
@@ -48,7 +49,16 @@ namespace RobotTwin.CoreSim.Tests
 
             var driver = c.Add(new StepperDriver("U1", chip, vmot, 0, a1, a2, b1, b2, chip == StepperChip.Drv8825 ? -1 : vdd, step, dir, en, ms1, ms2,
                 chip == StepperChip.Tmc2209 ? -1 : ms3, chip == StepperChip.Tmc2209 ? -1 : slp, chip == StepperChip.Tmc2209 ? -1 : rst) { CurrentLimit = currentLimit });
-            var motor = c.Add(new StepperMotor("M1", a1, a2, b1, b2) { Resistance = 1.5, Inductance = 2.8e-3, TorqueConstant = 0.40 / (Math.Sqrt(2) * 1.7), DetentTorque = 0.022, Inertia = 54e-7 });
+            // [adim-kaybi] its windings the other way round, on each other's outputs, or both, over wires of their own
+            int[] leads = wiring switch { 1 => new[] { a2, a1, b1, b2 }, 2 => new[] { b1, b2, a1, a2 }, 3 => new[] { b2, b1, a1, a2 }, _ => new[] { a1, a2, b1, b2 } };
+            for (int k = 0; k < 4 && wiring > 0; k++)
+            {
+                int end = c.Node("lead" + k);
+                c.Add(new Resistor("W" + k, leads[k], end, 0.05));
+                leads[k] = end;
+            }
+
+            var motor = c.Add(new StepperMotor("M1", leads[0], leads[1], leads[2], leads[3]) { Resistance = 1.5, Inductance = 2.8e-3, TorqueConstant = 0.40 / (Math.Sqrt(2) * 1.7), DetentTorque = 0.022, Inertia = 54e-7 });
             var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 5e-5 });
             sim.Initialize();
             return new Rig { Sim = sim, Motor = motor, Driver = driver };
@@ -99,6 +109,89 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(micro.Motor.FullSteps, 198, 201.5);
             Assert.InRange(slow.Motor.FullSteps, 148.5, 151.5);
             Assert.InRange(fast.Motor.FullSteps, 298.5, 301.5);
+        }
+
+        /// <summary>
+        /// [adim-kaybi] What the motor says it has lost is what the driver counted less what the shaft turned, for forty motors driven at
+        /// random: slow and fast, whole steps and sixteenths, weak and strong currents, free, rubbed and dragged, either way, its
+        /// windings on either output and either way round. Nothing said that a motor had lost any.
+        /// </summary>
+        [Fact]
+        public void TheStepsItLosesAreCounted()
+        {
+            var lines = new string[40];
+            int slipped = 0, kept = 0;
+            Parallel.For(0, lines.Length, i =>
+            {
+                var random = new Random(7100 + i);
+                double rate = 60 * Math.Pow(50, random.NextDouble()), current = 0.3 + 1.05 * random.NextDouble(), load = random.Next(2) == 0 ? 0 : 0.25 * random.NextDouble();
+                bool fine = random.Next(3) == 0, forward = random.Next(2) == 0;
+                var r = Build(rate * (fine ? 16 : 1), fine, current, forward, wiring: i % 4);
+                var (home, way) = new[] { (0, 1), (2, -1), (1, -1), (1, 1) }[i % 4];   // (full steps) where its field stands at the driver's 0, and which way it turns
+                if (i % 3 == 0) r.Motor.LoadTorque = 0.3 * load;   // (a load that hangs on it: it runs away with the shaft once that has slipped)
+                else r.Motor.CoulombFriction += load;
+                Run(r, i % 3 == 0 ? 0.1 : 0.4);
+                r.Sim.Circuit.Devices.OfType<VoltageSource>().Single(v => v.Id == "VS").Waveform = 0.0;
+                r.Motor.LoadTorque = 0;
+                r.Motor.CoulombFriction = 0.005;
+                Run(r, 0.6);
+                // at rest: the driver's place (half a step on from its home) less the shaft's
+                double off = home + way * (r.Driver.Position / (double)StepperDriver.Resolution + 0.5) - r.Motor.FullSteps;
+                lines[i] = FormattableString.Invariant($"{rate,6:0}/s{(fine ? " 1/16" : "")} {current:0.00} A {load:0.00} N·m {(forward ? "+" : "-")} wired {i % 4}: off {off:0.00}, told {r.Motor.LostSteps}, slipped {r.Motor.SlippedSteps}");
+                Assert.True(Math.Abs(off - r.Motor.LostSteps) < 1.9, lines[i]);
+                Assert.True(r.Motor.SlippedSteps >= Math.Abs(r.Motor.LostSteps), lines[i]);
+                if (r.Motor.SlippedSteps > 0) Interlocked.Increment(ref slipped);
+                else Interlocked.Increment(ref kept);
+            });
+            foreach (string line in lines) _out.WriteLine(line);
+            Assert.True(slipped > 8 && kept > 8, $"{slipped} slipped, {kept} followed");
+        }
+
+        /// <summary>[adim-kaybi] Driven by no such chip, its field is where its currents put it: 100 steps a second from two sine currents, followed freely and not at all with more friction than they can turn.</summary>
+        [Theory]
+        [InlineData(0.005, 0)]
+        [InlineData(0.3, 1)]
+        public void AFieldWithoutAChipIsKnownByItsCurrents(double friction, int lost)
+        {
+            var c = new AnalogCircuit();
+            int a = c.Node("a"), b = c.Node("b");
+            c.Add(new CurrentSource("IA", a, 0, new SineWaveform(0, 1, 25, phaseDegrees: 90)));
+            c.Add(new CurrentSource("IB", b, 0, new SineWaveform(0, 1, 25)));
+            var motor = c.Add(new StepperMotor("M1", a, 0, b, 0) { Resistance = 1.5, Inductance = 2.8e-3, TorqueConstant = 0.166, DetentTorque = 0.022, Inertia = 54e-7, CoulombFriction = friction });
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 5e-5 });
+            sim.Initialize();
+            for (int i = 0; i < 100; i++) sim.Step(0.005);
+            sim.Step(0.0001);
+            _out.WriteLine($"friction {friction}: the field went 50.0 steps, the shaft {motor.FullSteps:0.00}, told {motor.LostSteps}");
+            Assert.InRange(motor.FullSteps, lost > 0 ? -1 : 48.5, lost > 0 ? 1 : 51.5);
+            Assert.InRange(motor.LostSteps, 48 * lost, 52 * lost);
+        }
+
+        /// <summary>[adim-kaybi] Switched off, its shaft is turned by hand: no step of the driver's is lost, and switched on again it holds where it stands.</summary>
+        [Fact]
+        public void TurnedByHandWhileSwitchedOffItLosesNone()
+        {
+            var r = Build(0, disableAt: 0.05);
+            Run(r, 0.1);
+            r.Motor.CoulombFriction = 0.05;
+            r.Motor.LoadTorque = -0.1;   // more than the magnets' 0.022 N·m and the hand's own rubbing
+            Run(r, 0.02);
+            r.Motor.LoadTorque = 0;
+            Run(r, 0.1);
+            double by = r.Motor.FullSteps;
+            Assert.True(by > 8, $"{by}");
+            Assert.Equal(0, r.Motor.Rpm, 6);
+            r.Sim.Circuit.Devices.OfType<VoltageSource>().Single(v => v.Id == "VEN").Waveform = 0.0;
+            Run(r, 0.3);
+            _out.WriteLine($"turned to {by:0.00}, on again it stands at {r.Motor.FullSteps:0.00}, told {r.Motor.LostSteps}, slipped {r.Motor.SlippedSteps}");
+            Assert.InRange(r.Motor.FullSteps, by - 2.1, by + 2.1);
+            Assert.Equal((0, 0), (r.Motor.LostSteps, r.Motor.SlippedSteps));
+            r.Motor.LoadTorque = -0.6;   // now it is pulled over the top
+            Run(r, 0.02);
+            r.Motor.LoadTorque = 0;
+            Run(r, 0.3);
+            Assert.Equal(Math.Round((r.Motor.FullSteps - by) / 4) * -4, r.Motor.LostSteps);
+            Assert.True(r.Motor.LostSteps < 0);
         }
 
         [Fact]

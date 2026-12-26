@@ -1493,6 +1493,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (circuit == null || node < 0) return null;
             var pins = new Dictionary<int, DigitalPin>();
+            foreach (var d in circuit.Devices)
+                if (d is DigitalPin p && p.Pin >= 0 && !pins.ContainsKey(p.Pin)) pins[p.Pin] = p;
+            return Nearest(circuit, node, pins, 1000, 6, out var found) ? found : null;
+        }
+
+        /// <summary>
+        /// [adim-kaybi] What of <paramref name="ends"/> (by its node) is nearest to <paramref name="node"/>: on it, or through wires, traces and
+        /// series resistors of up to <paramref name="ohms"/> each, <paramref name="most"/> of them; not through the ground.
+        /// </summary>
+        internal static bool Nearest<T>(AnalogCircuit circuit, int node, IReadOnlyDictionary<int, T> ends, double ohms, int most, out T found)
+        {
+            found = default!;
+            if (node < 0) return false;
             var links = new Dictionary<int, List<int>>();
             void Link(int a, int b)
             {
@@ -1502,20 +1515,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             foreach (var d in circuit.Devices)
             {
-                if (d is DigitalPin p && p.Pin >= 0 && !pins.ContainsKey(p.Pin)) pins[p.Pin] = p;
-                else if (d is Resistor r && r.A >= 0 && r.B >= 0 && r.Resistance <= 1000)
-                {
-                    Link(r.A, r.B);
-                    Link(r.B, r.A);
-                }
+                if (d is not Resistor r || r.A < 0 || r.B < 0 || r.Resistance > ohms) continue;
+                Link(r.A, r.B);
+                Link(r.B, r.A);
             }
 
             var seen = new HashSet<int> { node };
             var ring = new List<int> { node };
-            for (int depth = 0; depth <= 6 && ring.Count > 0; depth++)
+            for (int depth = 0; depth <= most && ring.Count > 0; depth++)
             {
                 foreach (int n in ring)
-                    if (pins.TryGetValue(n, out var found)) return found;
+                    if (ends.TryGetValue(n, out var at))
+                    {
+                        found = at;
+                        return true;
+                    }
+
                 var next = new List<int>();
                 foreach (int n in ring)
                     if (links.TryGetValue(n, out var l))
@@ -1524,7 +1539,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ring = next;
             }
 
-            return null;
+            return false;
         }
 
         /// <summary>

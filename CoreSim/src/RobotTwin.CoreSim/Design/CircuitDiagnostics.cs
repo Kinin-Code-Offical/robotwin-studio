@@ -1543,6 +1543,23 @@ namespace RobotTwin.CoreSim.Design
                             I($"Kalan şarj %{b.StateOfCharge * 100:0}; iç direnç yükseliyor ve gerilim düşüyor."), "Pili değiştirin veya şarj edin.", kv.Key));
                     }
 
+                    if (device is StepperMotor { SlippedSteps: > 0, IsFailed: false } stepper)   // [adim-kaybi]
+                    {
+                        int off = Math.Abs(stepper.LostSteps);
+                        double degrees = off * 90.0 / stepper.RotorTeeth;
+                        list.Add(new Diagnosis(off > 0 ? DiagnosisSeverity.Error : DiagnosisSeverity.Warning, "STEPS_LOST", $"{kv.Key}: adım kaçırdı",
+                            off > 0
+                                ? I($"Mil, verilen darbelerin gösterdiği yerden {off} tam adım ({degrees:0.#}°) uzakta; koşu başından beri {stepper.SlippedSteps} adım kaydı. Yük, hız ya da hızlanma, motorun o hızdaki torkundan fazlasını istedi.")
+                                : I($"Koşu başından beri {stepper.SlippedSteps} adım kaydı ve geri geldi. Yük, hız ya da hızlanma, motorun o hızdaki torkundan fazlasını istedi."),
+                            "Darbeleri daha yavaş hızlandırın, mikro adım kullanın, sürücünün akım sınırını (motorun anma akımına kadar) ya da besleme gerilimini yükseltin.", Called(kv.Key))
+                        {
+                            TitleEnglish = $"{kv.Key}: lost steps",
+                            DetailEnglish = off > 0
+                                ? I($"Its shaft stands {off} full steps ({degrees:0.#}°) from where the pulses say; {stepper.SlippedSteps} steps have slipped since the run began. The load, the speed or the acceleration asked for more torque than it has at that speed.")
+                                : I($"{stepper.SlippedSteps} steps have slipped since the run began, and come back. The load, the speed or the acceleration asked for more torque than it has at that speed.")
+                        });
+                    }
+
                     if (device is BenchSupply psu && psu.Regulation == SupplyRegulation.ConstantCurrent)
                     {
                         list.Add(new Diagnosis(DiagnosisSeverity.Info, "PSU_CC", $"{kv.Key}: güç kaynağı akım sınırında (CC)",

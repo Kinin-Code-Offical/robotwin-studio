@@ -823,6 +823,8 @@ A coupler, gear or pulley that goes on the motor's Ø5 D-cut shaft is fixed to i
 
 The driver counts STEP edges, microsteps down to 1/16 with MS1–MS3, and drives the phase currents to the current limit as far as VMOT allows, so the torque falls as the speed rises. The motor's torque turns the rotor in the physics. The shaft's inertia and the screw's load and friction reach the motor itself: overloaded, or started too fast without a ramp, it loses steps as a real one does. So does a lightly loaded motor in full steps near its rotor's own swing (100 to 200 full steps a second for a NEMA 17): start above it, or wire MS1 for half steps.
 
+The motor counts the steps it loses: the event log tells the first, and **Fault finding** how many steps and degrees its shaft stands from where the pulses say. On the oscilloscope and in a recording it is the `LOST` channel.
+
 Two more drivers sit beside the A4988, with the same pinout:
 - **DRV8825:** 1/32 microstepping with M0–M2. It makes its own 3.3 V logic and has no VDD pin (that pin is FAULT). VMOT 8.2–45 V.
 - **TMC2209:** 1/8, 1/16, 1/32 or 1/64 with MS1/MS2. It spreads each step to 1/256 between two STEP edges (MicroPlyer), so the motor turns quietly and smoothly. VM 4.75–29 V.

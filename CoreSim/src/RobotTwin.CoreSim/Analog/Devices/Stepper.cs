@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using static System.FormattableString;
 
 namespace RobotTwin.CoreSim.Analog.Devices
@@ -95,6 +96,79 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double FullSteps => Angle * 2 * RotorTeeth / Math.PI;
 
         /// <summary>
+        /// [adim-kaybi] How many full steps its shaft stands behind (+) or ahead (−) of where its windings' field asked it to be, in
+        /// the fours of a tooth: thrown over the top of the magnets' pull it falls to the next tooth's place and stays wrong by it.
+        /// </summary>
+        public int LostSteps => 4 * _teeth;
+
+        /// <summary>[adim-kaybi] All the steps it has slipped in this run, either way.</summary>
+        public int SlippedSteps { get; private set; }
+
+        private double _lag;              // how far the field is ahead of the rotor (electrical rad, its whole turns kept)
+        private double _from;             // what is taken off the driver's angle for that: the whole turns between the two when it took hold
+        private int _teeth;               // the whole turns of it the rotor has given up
+        private bool _follows;            // its windings are driven: there is a field to follow
+        private double _slippedAt = double.NegativeInfinity;
+
+        private AnalogCircuit? _circuit;
+        private bool _sought;             // looked for its driver since its current began
+        private StepperDriver? _driver;   // the chip whose outputs its leads come from; none: transistors, a relay, a bench
+        private double _home;             // the field's angle at the driver's own angle 0, and which way it turns with it
+        private int _way;
+
+        public override void Setup(AnalogCircuit circuit) => _circuit = circuit;
+
+        /// <summary>
+        /// [adim-kaybi] Counts the teeth its rotor lets go by: the angle its field was asked to be at less the rotor's. The angle is its
+        /// driver's own count, or, where no such chip drives it, that of its windings' currents. (Not theirs where there is a driver: a shaft
+        /// dragged faster than its supply can hold makes currents of its own, and they turn with it.)
+        /// </summary>
+        private void CountSlips(AcceptContext ctx)
+        {
+            if (_ia * _ia + _ib * _ib < 2.5e-5 && !(_driver?.Enabled ?? false))
+            {
+                _follows = _sought = false;   // (5 mA: switched off; what turns its shaft now is not a step lost)
+                _driver = null;
+                return;
+            }
+
+            if (!_sought)
+            {
+                _sought = true;
+                _driver = StepperDriver.Of(_circuit, this, out _home, out _way);
+            }
+
+            double lag;
+            if (_driver != null)
+            {
+                if (!_driver.Enabled || _driver.IsFailed)
+                {
+                    _follows = false;
+                    return;
+                }
+
+                lag = _home + _way * _driver.FieldAt(ctx.Time) - RotorTeeth * Angle;
+                if (!_follows) _from = 2 * Math.PI * (Math.Round(lag / (2 * Math.PI)) - _teeth);
+                lag -= _from;
+            }
+            else
+            {
+                double from = _follows ? _lag : 2 * Math.PI * _teeth;
+                lag = from + Math.IEEERemainder(Math.Atan2(_ib, _ia) - RotorTeeth * Angle - from, 2 * Math.PI);
+            }
+
+            _lag = lag;
+            _follows = true;
+            if (Math.Abs(lag - 2 * Math.PI * _teeth) < 1.1 * Math.PI) return;   // (over the top by a little it may still swing back)
+            int teeth = (int)Math.Round(lag / (2 * Math.PI));
+            SlippedSteps += 4 * Math.Abs(teeth - _teeth);
+            _teeth = teeth;
+            if (ctx.Time - _slippedAt > 0.5)   // told as it begins: a stalled motor slips hundreds of times a second
+                ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.StepsLost, "adım kaçırdı: rotoru sargılarının alanını izleyemedi", "lost steps: its rotor could not follow its windings' field"));
+            _slippedAt = ctx.Time;
+        }
+
+        /// <summary>
         /// [stepper] In a world the rotor is a physics body: its angle and speed come from there (<see cref="Drive"/>, or
         /// <see cref="Follow"/> where it <see cref="Swings"/>), the torque this model computes goes to it, and the shaft's inertia,
         /// friction and load are the physics' own.
@@ -166,6 +240,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _unplugged = false;
             ForgetShaft();
             Angle = 0;
+            _lag = _from = 0;
+            _teeth = SlippedSteps = 0;
+            _follows = _sought = false;
+            _driver = null;
+            _slippedAt = double.NegativeInfinity;
             Torque = 0;
             FrictionLoss = 0;
             Thermal.Reset(25.0);
@@ -325,6 +404,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Torque = torque;
             if (ctx.IsDc) return;
             if (Swings) Swung(wasA, wasB, was, pulled, ctx.Dt);
+            CountSlips(ctx);
             Thermal.Advance((ia * ia + ib * ib) * r + FrictionLoss, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
                 Fail(FailureMode.Open, EventCodes.StepperWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)):F2} A)",
@@ -344,6 +424,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "RPM", Rpm);
             sink.Write(Id, "ANGLE", Angle);
             sink.Write(Id, "STEPS", FullSteps);
+            sink.Write(Id, "LOST", LostSteps);
             sink.Write(Id, "TORQUE", Torque);
             sink.Write(Id, "T", Thermal.TemperatureC);
             // [cf-enerji-defteri] its windings' copper and, turning itself, its bearings' friction: what heats it (the
@@ -483,6 +564,38 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (Chip != StepperChip.Tmc2209 || double.IsNaN(_edgeTime) || _interval <= 0) return Position;
             double f = Math.Max(0, Math.Min(1, (time - _edgeTime) / _interval));
             return _from + (Position - _from) * f;
+        }
+
+        /// <summary>[adim-kaybi] The electrical angle (rad) whose cosine and sine it drives its two phases at.</summary>
+        internal double FieldAt(double time) => Math.PI / 4 + PositionAt(time) * (Math.PI / 2) / Resolution;
+
+        /// <summary>
+        /// [adim-kaybi] The driver whose outputs the motor's four leads come from, through their wires, or null. Its field's angle is then
+        /// <paramref name="home"/> + <paramref name="way"/> × <see cref="FieldAt"/>, whichever winding is on which output and whichever way round.
+        /// </summary>
+        internal static StepperDriver? Of(AnalogCircuit? circuit, StepperMotor motor, out double home, out int way)
+        {
+            home = 0;
+            way = 1;
+            if (circuit == null) return null;
+            var ends = new Dictionary<int, (StepperDriver Driver, int Phase, int Sign)>();
+            foreach (var d in circuit.Devices)
+            {
+                if (d is not StepperDriver s) continue;
+                (ends[s._out1[0]], ends[s._out1[1]], ends[s._out2[0]], ends[s._out2[1]]) = ((s, 0, 1), (s, 0, -1), (s, 1, 1), (s, 1, -1));
+            }
+
+            if (ends.Count == 0) return null;
+            var at = new (StepperDriver Driver, int Phase, int Sign)[4];
+            int[] leads = { motor.A1, motor.A2, motor.B1, motor.B2 };
+            for (int k = 0; k < 4; k++)
+                if (!DigitalPin.Nearest(circuit, leads[k], ends, 10, 12, out at[k]) || at[k].Driver != at[0].Driver) return null;
+            var (a, b) = (at[0], at[2]);
+            if (at[1].Phase != a.Phase || at[1].Sign == a.Sign || at[3].Phase != b.Phase || at[3].Sign == b.Sign || a.Phase == b.Phase) return null;
+            // the winding on phase 1 carries the cosine, the one on phase 2 the sine; its field stands at atan2(i_B, i_A)
+            way = a.Sign * b.Sign * (a.Phase == 0 ? 1 : -1);
+            home = a.Phase == 0 ? (a.Sign > 0 ? 0 : Math.PI) : b.Sign > 0 ? Math.PI / 2 : -Math.PI / 2;
+            return a.Driver;
         }
 
         public (double I1, double I2) Targets() => Enabled ? Currents(Position) : (0, 0);

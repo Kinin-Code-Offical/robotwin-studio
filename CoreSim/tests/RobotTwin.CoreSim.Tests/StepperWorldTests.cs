@@ -133,9 +133,13 @@ namespace RobotTwin.CoreSim.Tests
                 using var r = new WorldRunner(WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, rate), new RunnerOptions { Firmware = false, SideBySide = false });
                 var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
                 for (int i = 0; i < 30; i++) r.Step(0.01);
-                double follows = r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100) / (rate * r.Time);
-                _out.WriteLine($"{rate} steps/s: {follows:P0} of them");
+                double turned = r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100), follows = turned / (rate * r.Time);
+                _out.WriteLine($"{rate} steps/s: {follows:P0} of them, {rate * r.Time - turned:F1} lost, {st.LostSteps} told");
                 Assert.InRange(follows, least, most);
+                // [adim-kaybi] and the motor says so, once, and fault finding with it
+                Assert.InRange(st.LostSteps, rate * r.Time - turned - 4, rate * r.Time - turned + 4);
+                Assert.Equal(follows > 0.9 ? 0 : 1, r.DrainEvents().Count(e => e.Code == EventCodes.StepsLost));
+                Assert.Equal(follows > 0.9 ? 0 : 1, r.Diagnose().Count(d => d.Code == "STEPS_LOST" && d.Severity == RobotTwin.CoreSim.Design.DiagnosisSeverity.Error));
             }
         }
 
@@ -157,7 +161,8 @@ namespace RobotTwin.CoreSim.Tests
                 var st = r.Compiled!.Circuit.Devices.OfType<RobotTwin.CoreSim.Analog.Devices.StepperMotor>().Single();
                 for (int i = 0; i < 100; i++) r.Step(0.01);
                 double lost = 150 - r.Physics!.Shafts().Single(x => x.Device == st).Shaft.Angle / (Math.PI / 100);
-                _out.WriteLine($"1/{parts} steps, 150 full steps/s: {lost:F1} of 150 lost");
+                _out.WriteLine($"1/{parts} steps, 150 full steps/s: {lost:F1} of 150 lost, {st.LostSteps} told, {st.SlippedSteps} slipped");
+                Assert.InRange(st.LostSteps, lost - 3, lost + 3);
                 if (parts == 1) Assert.True(Math.Abs(lost) > 3);   // (four full steps at a time: how often is chance)
                 else Assert.InRange(lost, -2, 2);
             }
@@ -225,6 +230,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("Yukari 40 mm", serial);
             Assert.InRange(Math.Abs(driver.Steps), 990, 1000);   // the sketch's 1000 steps up
             Assert.InRange(Math.Abs(Math.Abs(stepper.FullSteps) - Math.Abs(driver.Steps)), 0, 2);   // ramped, it lost none
+            Assert.Equal(0, stepper.SlippedSteps);   // [adim-kaybi]
             Assert.InRange(top, 0.0385, 0.0405);   // 40 mm up
         }
 

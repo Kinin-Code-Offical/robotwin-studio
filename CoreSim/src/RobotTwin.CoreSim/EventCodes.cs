@@ -135,6 +135,7 @@ namespace RobotTwin.CoreSim
         public const string ShortedPartOpened = "shorted_part_opened";
         public const string GroundCopperMelted = "ground_copper_melted";
         public const string StepperWindingBurnt = "stepper_winding_burnt";
+        public const string StepsLost = "steps_lost";
         public const string EmatchFired = "ematch_fired";
         public const string MeterFuseBlown = "meter_fuse_blown";
 
@@ -373,6 +374,7 @@ namespace RobotTwin.CoreSim
             [ShortedPartOpened] = "A part that had failed short went on carrying until its own wires melted, and is open now.",
             [ConverterBurnt] = "A switching regulator burnt out: too much current went on through its inductor and diode.",
             [StepperWindingBurnt] = "A stepper motor's winding burnt open.",
+            [StepsLost] = "A stepper motor began to lose steps: its rotor could not follow its windings' field, and its shaft stands elsewhere than the pulses counted.",
             [EmatchFired] = "An electric match fired and its bridge wire opened.",
             [MeterFuseBlown] = "A multimeter's current-input fuse blew.",
 

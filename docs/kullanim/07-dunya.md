@@ -820,6 +820,8 @@ Motorun Ø5 D kesitli miline geçen kaplin, dişli ya da kasnak mile sabitlenir.
 
 Sürücü STEP kenarlarını sayar, MS1–MS3 ile 1/16'ya kadar mikro adım atar ve faz akımlarını akım sınırına göre VMOT'un yettiği kadar sürer. Bu yüzden hız arttıkça tork düşer. Motorun torku fizikteki rotoru döndürür. Milin ataleti, vidanın yükü ve sürtünmesi motorun kendisine yansır: aşırı yük ya da rampasız hızlı başlangıçta motor gerçekteki gibi adım kaçırır. Az yüklü bir motor, rotorunun kendi salınımına yakın hızda tam adımla sürülünce de kaçırır (NEMA 17'de saniyede 100–200 tam adım): bu hızın üstünde başlatın ya da MS1'i bağlayıp yarım adım kullanın.
 
+Motor kaçırdığı adımları sayar: ilkinde olay günlüğüne yazar, **Arıza tespiti** milin darbelerin gösterdiği yerden kaç adım ve kaç derece uzakta olduğunu söyler. Osiloskopta ve kayıtta `LOST` kanalıdır.
+
 A4988'in yanında iki sürücü daha var; ayakları aynıdır:
 - **DRV8825:** M0–M2 ile 1/32 mikro adım. Kendi 3,3 V mantığını yapar, VDD ayağı yoktur (o ayak FAULT). VMOT 8,2–45 V.
 - **TMC2209:** MS1/MS2 ile 1/8, 1/16, 1/32 ya da 1/64. Her adımı iki STEP kenarı arasında 1/256'ya yayar (MicroPlyer), bu yüzden motor sessiz ve düzgün döner. VM 4,75–29 V.
