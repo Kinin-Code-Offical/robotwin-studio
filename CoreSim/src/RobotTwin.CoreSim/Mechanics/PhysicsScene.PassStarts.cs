@@ -17,24 +17,12 @@ namespace RobotTwin.CoreSim.Mechanics
     {
         private sealed partial class JointChain
         {
-            public readonly PassStart[] Began = { new PassStart(), new PassStart() };   // by pass: the first, the relaxation
+            public ChainMemory Memory = new ChainMemory();   // [zincir-bellek] Mechanics/PhysicsScene.ChainMemory.cs
+            public PassStart[] Began => Memory.Began;
             public bool Starts;   // nothing of this pass has been solved yet
             public readonly double[] AxisHad = new double[MostLaws * MostAxes];   // what its axes push with as a pass begins
             public byte[] DoesFirst = Array.Empty<byte>();   // and what its contacts do
             public uint LoadsOn;   // the loads last solved for in this pass (none: 0)
-
-            private readonly PassStart[] _begun = { new PassStart(), new PassStart() };
-
-            /// <summary>[kirbac-geri] What its passes go by as a step begins, for one that is taken back.</summary>
-            public void KeepStarts()
-            {
-                for (int i = 0; i < 2; i++) _begun[i].Take(Began[i]);
-            }
-
-            public void TakeBackStarts()
-            {
-                for (int i = 0; i < 2; i++) Began[i].Take(_begun[i]);
-            }
         }
 
         /// <summary>What a chain's pass came to, and by how much that was more than it began with.</summary>
@@ -68,12 +56,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 Array.Copy(o.Pushes, Pushes, Pushes.Length);
                 Array.Copy(o.Begins, Begins, Begins.Length);
                 Array.Copy(o.Ends, Ends, Ends.Length);
+            }
 
-                static void Same<T>(ref T[] to, T[] from)
-                {
-                    if (to.Length != from.Length) to = new T[from.Length];
-                    Array.Copy(from, to, from.Length);
-                }
+            public static void Same<T>(ref T[] to, T[] from)
+            {
+                if (to.Length != from.Length) to = new T[from.Length];
+                Array.Copy(from, to, from.Length);
             }
         }
 

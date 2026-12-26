@@ -122,7 +122,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
             foreach (var c in Couplings)
             {
-                Join(c.A.ChildBody.Slot, c.B.ChildBody.Slot);
+                if (c.A.Mover is { } a && c.B.Mover is { } b) Join(a.Slot, b.Slot);
                 if (c.A.ParentBody != null) Join(c.A.ChildBody.Slot, c.A.ParentBody.Slot);
                 if (c.B.ParentBody != null) Join(c.B.ChildBody.Slot, c.B.ParentBody.Slot);
             }
@@ -199,9 +199,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 var (sceneWarm, sceneNext) = (_warm, _warmNext);
                 (_warm, _warmNext) = pair;
                 _keepsWarm = _stepContacts != null;
-                double h = coarse / m;
+                double h = dt / (n * m);   // (as a step at one rate has it: what goes at others changes nothing here)
                 _h = h;
                 Time = start;
+                if (LivesTwice) NoteLived(n * m);
                 substeps += Substeps(h, n * m);
                 _warmByRate[m] = (_warm, _warmNext);
                 (_warm, _warmNext) = (sceneWarm, sceneNext);

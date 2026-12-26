@@ -1056,7 +1056,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 _warmFrom.Clear();
                 _keepsWarm = _stepContacts != null;
-                if (_stepContacts != null) KeepChains();
+                KeepChains();   // [zincir-bellek] Mechanics/PhysicsScene.ChainMemory.cs
             }
 
             if (!_mends) (_eventsFrom, _holdsEvents) = (_events.Count, true);   // [kirbac-geri]
@@ -1086,6 +1086,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (_stepContacts != null) KeepStepStart(b);   // [canli-kirilma] Mechanics/PhysicsScene.Parting.cs
             }
 
+            if (_stepContacts != null && _again == null) KeepBooksFrom();   // [tasan-defter] Mechanics/PhysicsScene.WildLives.cs
             BeginCouplingLoads();   // [bag-yuku]
             foreach (var j in Joints)
             {
@@ -1142,11 +1143,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (MultiRate || adaptive)
                 {
                     // one rate: every body at the finest substep any of them needs
-                    n = FinestSubsteps(dt, n);
+                    n = _sameCount > 0 && _mends ? _sameCount : FinestSubsteps(dt, n);
                     h = dt / n;
                     _h = h;
                 }
 
+                if (LivesTwice) NoteLived(n);
                 PhaseTimes.Substeps += Substeps(h, n);
             }
 

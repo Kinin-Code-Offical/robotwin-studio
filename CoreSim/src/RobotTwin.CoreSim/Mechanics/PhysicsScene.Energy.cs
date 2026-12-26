@@ -47,13 +47,17 @@ namespace RobotTwin.CoreSim.Mechanics
             if (c.B >= 0 && Bodies[c.B].IsStatic)
             {
                 ref var sb = ref _state[c.SB];
-                _surfaceWork += p.Dot(sb.V + sb.W.Cross(c.RB)) + couple.Dot(sb.W);
+                double work = p.Dot(sb.V + sb.W.Cross(c.RB)) + couple.Dot(sb.W);
+                _surfaceWork += work;
+                Bodies[c.A].StepWork.Surface += work;   // [bant-isi] for a step that is taken back
             }
 
             if (Bodies[c.A].IsStatic)
             {
                 ref var sa = ref _state[c.SA];
-                _surfaceWork -= p.Dot(sa.V + sa.W.Cross(c.RA)) + couple.Dot(sa.W);
+                double work = p.Dot(sa.V + sa.W.Cross(c.RA)) + couple.Dot(sa.W);
+                _surfaceWork -= work;
+                if (c.B >= 0) Bodies[c.B].StepWork.Surface -= work;
             }
         }
 
@@ -123,7 +127,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double air = _meterF[k + MeterAir].Dot(travel) + _meterT[k + MeterAir].Dot(turn), prop = _meterF[k + MeterProp].Dot(travel) + _meterT[k + MeterProp].Dot(turn);
                 double wheel = _meterF[k + MeterWheel].Dot(travel) + _meterT[k + MeterWheel].Dot(turn);
                 (_airWork, _propWork, _wheelWork) = (_airWork + air, _propWork + prop, _wheelWork + wheel);
-                b.StepWork = (b.StepWork.Air + air, b.StepWork.Prop + prop, b.StepWork.Wheel + wheel, b.StepWork.Damping);   // [kirbac-geri] for a step that is taken back
+                b.StepWork = (b.StepWork.Air + air, b.StepWork.Prop + prop, b.StepWork.Wheel + wheel, b.StepWork.Damping, b.StepWork.Surface);   // [kirbac-geri] for a step that is taken back
                 if (_stepContacts != null && b.Sheet == null)
                 {
                     Given(b, 0, _mx0[i], _meterF[k + MeterAir] * h, _meterT[k + MeterAir] * h);

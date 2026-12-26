@@ -54,8 +54,9 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Window;
 
             /// <summary>[capraz] How weak each closing unit is now and was a substep before (the square of its sine), and how many of them held before it then.</summary>
-            public double[] Pivot = Array.Empty<double>(), LastPivot = Array.Empty<double>();
-            public int[] Before = Array.Empty<int>();
+            public double[] Pivot = Array.Empty<double>();
+            public double[] LastPivot => Memory.LastPivot;
+            public int[] Before => Memory.Before;
 
             /// <summary>[capraz] How a closing unit's error goes with its lever and how fast it is mended besides (1/s); whether any does in this substep.</summary>
             public double[] Lean = Array.Empty<double>(), Mend = Array.Empty<double>(), Off = Array.Empty<double>();
@@ -396,8 +397,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (all)
                 {
-                    for (int k = 0; k < _jointChainCount; k++) Mark(_jointChains[k]);
-                    ChainsAsBegun();
+                    for (int k = 0; k < _jointChainCount; k++)
+                    {
+                        Mark(_jointChains[k]);
+                        _jointChains[k].Memory.Step = _chainStep;
+                    }
+
                     return;
                 }
             }
@@ -534,6 +539,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 // the first rigid row in the pass's order, or (a chain of ball joints) its first point block
                 chain.Leader = leaderRow != int.MaxValue ? leaderRow : -(1 + 3 * leaderPoint);
+                Remember(chain);   // [zincir-bellek] Mechanics/PhysicsScene.ChainMemory.cs
                 FindClosingUnits(chain);
                 chain.Window = ChangePointWindow(chain);
                 if (!FactorJointChain(chain))
@@ -544,8 +550,6 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 Mark(chain);
             }
-
-            ChainsAsBegun();
 
             // [disli-zincir] What gears, belts and screws join is one chain, when a chain's answer is worked out for that many: a screw between its nut's slide
             // and its motor's shaft, solved in turn with either's joints, took thirteen passes to settle. All of it or none: a train of a
@@ -680,18 +684,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.Dropped = new bool[count];
                 c.Closes = new bool[count];
                 c.Pivot = new double[count];
-                c.LastPivot = new double[count];
                 c.Lean = new double[count];
                 c.Off = new double[count];
                 c.Mend = new double[count];
-                c.Before = new int[count];
-                c.WasLaid = new bool[count];
             }
 
-            Array.Clear(c.LastPivot, 0, count);
-            Array.Clear(c.WasLaid, 0, count);
             AsTheyLie(c);
-            foreach (var was in c.Began) (was.Axes, was.Touches, was.Step) = (0, 0, 0);
             return c;
         }
 

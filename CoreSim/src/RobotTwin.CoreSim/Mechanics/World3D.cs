@@ -1082,12 +1082,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Aerodynamic drag torque on the motor shaft.</summary>
         public double DragTorque => TorqueCoefficient * DensityRatio * _torqueRatio * AngularVelocity * Math.Abs(AngularVelocity);
 
-        private double _stepFrom;
+        private (double Angle, double Spun, double For, double Braked) _stepFrom;
 
         /// <summary>[kirbac-geri] How it stands as the step begins, for a step that is taken back.</summary>
-        internal void KeepTurn() => _stepFrom = Angle;
+        internal void KeepTurn() => _stepFrom = (Angle, _spun, _spunFor, _braked);
 
-        internal void TakeBackTurn() => Angle = _stepFrom;
+        internal void TakeBackTurn() => (Angle, _spun, _spunFor, _braked) = _stepFrom;
 
         internal void Apply(PhysicsScene scene, double dt)
         {

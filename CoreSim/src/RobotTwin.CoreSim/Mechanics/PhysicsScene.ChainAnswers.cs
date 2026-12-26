@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int k = 0; k < _jointChainCount; k++)
             {
                 var ch = _jointChains[k];
-                ch.BodyCount = ch.AxisCount = ch.YieldCount = ch.BesideCount = 0;
+                ch.BodyCount = ch.AxisCount = ch.YieldCount = ch.YieldFound = ch.BesideCount = 0;   // [bayat-eksen] (another chain's axes that gave: one without any was struck as that one)
                 ch.Starts = true;
                 if (ch.Count == 0) continue;
                 for (int i = 0; i < ch.Count; i++)

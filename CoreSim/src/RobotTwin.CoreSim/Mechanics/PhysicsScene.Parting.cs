@@ -96,9 +96,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 lb.Add(a);
             }
 
+            bool Whole(SceneJoint j) => j.Enabled && (!j.Broken || mended && j.BrokeNow);
             foreach (var c in contacts) Pair(c.A, c.B);
             foreach (var j in Joints)
-                if (j.Enabled && (!j.Broken || mended && j.BrokeNow)) Pair(j.ParentBody, j.ChildBody);
+                if (Whole(j)) Pair(j.ParentBody, j.ChildBody);
+            foreach (var c in Couplings)   // [disli-geri] what turns with it through a gear, though nothing else joins the two
+                if (Whole(c.A) && Whole(c.B)) Pair(c.A.Mover, c.B.Mover);
+            if (mended)   // [miknatis-geri] two that pull each other where they are now, and not by what they had as the step began
+                foreach (var f in _pairFields) Pair(f.A, f.B);
             foreach (var t in Tethers)
             {
                 if (!t.Enabled) continue;
@@ -130,11 +135,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (b.IsStatic && b.IsKinematic) (b.Position, b.Orientation) = (b.StepFrom.Position, b.StepFrom.Orientation);
 
             Vec3 linear = Vec3.Zero, angular = DriveSpins(reached), given = Vec3.Zero, givenTurn = Vec3.Zero;
+            bool wild = false;
             foreach (var b in all)
             {
+                wild |= RunsAway(b);
                 TakeBackPairs(b, mended);   // [kirik-zaman] Mechanics/PhysicsScene.PairPushes.cs
                 (_airWork, _propWork, _wheelWork) = (_airWork - b.StepWork.Air, _propWork - b.StepWork.Prop, _wheelWork - b.StepWork.Wheel);   // [kirbac-geri]
-                _dampingWork -= b.StepWork.Damping;
+                (_dampingWork, _surfaceWork) = (_dampingWork - b.StepWork.Damping, _surfaceWork - b.StepWork.Surface);
                 b.StepWork = default;
                 for (int g = 0; g < SceneBody.Givers.Length; g++)
                 {
@@ -194,7 +201,9 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (still.ContactHeatCells is { } warmed && cell >= 0 && cell < warmed.Length) warmed[cell] -= heat;
             }
 
+            var warm = wild ? _stillHeats.Where(s => Reached(s.By)).Select(s => s.Still).ToHashSet() : null;
             _stillHeats.RemoveAll(s => Reached(s.By));
+            if (warm != null) LayBooksAnew(reached, warm);   // [tasan-defter] Mechanics/PhysicsScene.WildLives.cs
 
             foreach (var c in Couplings)
                 if (Reached(c.A.ChildBody) || Reached(c.A.ParentBody) || Reached(c.B.ChildBody) || Reached(c.B.ParentBody)) c.TakeBackBooks();

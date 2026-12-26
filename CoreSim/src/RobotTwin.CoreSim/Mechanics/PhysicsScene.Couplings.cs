@@ -427,11 +427,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 r.Coupling.Given = true;
             }
 
-            foreach (var c in Couplings) c.A.MeshFriction = 0;
+            // ([kenarda-duran] what sleeps, or waits for its own rate's turn, rubs on as it did: weighed anew it rubbed as many times too hard as this substep was shorter
+            // than its own, or without the blow its last one had taken)
+            foreach (var c in Couplings)
+                if (!JointAsleep(c.A)) c.A.MeshFriction = 0;
             foreach (var c in Couplings)
             {
-                // ([kenarda-duran] over the substep its push is of: one whose island goes at another rate rubbed as many times too hard as this one is shorter)
-                double carried = (c.Impulse - c.ImpulseHi) / (c.WarmStep > 0 ? c.WarmStep : h);
+                if (JointAsleep(c.A)) continue;
+                double carried = (c.Impulse - c.ImpulseHi) / h;
                 // The mesh's friction for the next substep: Coulomb, proportional to the torque (force) it carries on the
                 // driving joint. On either joint it is the same, the two move together.
                 if (c.Efficiency < 1) c.A.MeshFriction += (1 / c.Efficiency - 1) * Math.Abs(carried * c.Ratio);

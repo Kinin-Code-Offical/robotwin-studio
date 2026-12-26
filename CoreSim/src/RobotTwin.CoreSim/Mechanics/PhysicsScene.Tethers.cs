@@ -142,7 +142,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     // [dr-ip-makara] wrapped round parts: rows of their own (Mechanics/PhysicsScene.Ropes.cs); both its ends may
                     // be fixed and a pulley it carries still move
                     t.Impulse = 0;
-                    if (!PrepareRope(t, a, b, h)) t.RopeImpulse = Array.Empty<double>();
+                    if (!PrepareRope(t, a, b, h) && !TetherAsleep(t, a, b)) t.RopeImpulse = Array.Empty<double>();   // ([kenarda-duran] what waits keeps its pull)
                     continue;
                 }
 

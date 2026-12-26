@@ -57,14 +57,13 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (asBegun) TakeBackWarm(Lives);
 
-                // the others' last contacts, and what their next ones start from
+                // the others' last contacts, and what their next ones start from: [bekleyen-temas] of all of them, at whatever rate they went (the contacts are those of the last pass alone)
                 var kept = new List<Contact>();
-                var from = new List<(long Key, WarmImpulse Push)>();
+                var from = _warm.Where(w => !Lives(w.Value.A) && !Lives(w.Value.B)).ToList();
                 for (int i = 0; i < _contactCount; i++)
                 {
                     var c = _contacts[i];
                     if (Lives(c.A) || Lives(c.B)) continue;
-                    if (_warm.TryGetValue(c.Key, out var w)) from.Add((c.Key, w));
                     c.Film = 0;   // (its patch's is worked out anew)
                     kept.Add(c);
                 }

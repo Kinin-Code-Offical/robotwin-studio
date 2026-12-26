@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("jointed heap", 300, 0)]
         [InlineData("car", 300, 0)]
         [InlineData("rope and hold", 300, 0)]
+        [InlineData("belt", 300, 0)]
         public void AStepLivedAgainTheSameWayComesOutTheSame(string what, int steps, double most)
         {
             PhysicsScene once = Build(what), twice = Build(what);
@@ -52,6 +53,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(once.Time, twice.Time, 1e-12);
             Assert.Equal(once.PendingEvents.Select(e => (e.Time, e.Source, e.Kind)), twice.PendingEvents.Select(e => (e.Time, e.Source, e.Kind)));   // told once
             Assert.Equal(once.ContactHeatTotal, twice.ContactHeatTotal, 1e-12);
+            Assert.Equal(once.TakeSurfaceWork(), twice.TakeSurfaceWork(), 1e-12);   // [bant-isi]
             foreach (var (a, b) in once.Bodies.Zip(twice.Bodies)) Assert.Equal(a.ContactHeat, b.ContactHeat, 1e-12);   // [duran-isi] what stands still too
             foreach (MomentumSource source in Enum.GetValues(typeof(MomentumSource)))
             {
@@ -69,6 +71,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("esnek-govdeler")]
         [InlineData("buhar-kapak")]
         [InlineData("sarkac")]
+        [InlineData("su-alti-robotu")]   // [pervane-geri] a propeller under water goes by its speed a substep ago
         public void AWorldWhoseStepsAreLivedTwiceIsTheSameWorld(string name)
         {
             WorldRunner Runner(bool twice)
@@ -108,7 +111,46 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(108)]
         [InlineData(118)]
         [InlineData(133)]
-        public void ARandomMachineLivesItsStepsTwiceTheSameAndAllThatPushesItIsBooked(int seed) => LivesTwiceAndIsBooked(seed, seed + 1);
+        public void ARandomMachineLivesItsStepsTwiceTheSameAndAllThatPushesItIsBooked(int seed) => LivesTwiceAndIsBooked(seed, seed + 1, false);
+
+        /// <summary>
+        /// And as worlds go, each island in substeps of its own. [zincir-bellek] What a chain of joints goes by from one substep to the next lay in the list of all chains, and that was made anew at
+        /// each island's turn: 8 forgot it every time.
+        /// </summary>
+        [Theory]
+        [InlineData(6)]
+        [InlineData(8)]
+        [InlineData(48)]
+        [InlineData(51)]
+        public void AMachineAtRatesOfItsOwnLivesItsStepsTwiceTheSame(int seed) => LivesTwiceAndIsBooked(seed, seed + 1, true);
+
+        /// <summary>
+        /// [tasan-defter] A chain that whips so fast that the step's first life runs away, to no number at all, is lived again at a finer substep and goes on well: 1093 used to fly apart. The books
+        /// of the life that ran away go with it: what the ground gave 1104 was "not a number" ever after. [bayat-eksen] And 1104 has a chain without an axis of its own, which was struck
+        /// by what another chain's axes had given: out of a table too small for it.
+        /// </summary>
+        [Theory]
+        [InlineData(1093, 200)]
+        [InlineData(1104, 40)]
+        public void AStepThatRanAwayIsLivedAgainAndLeavesTheBooksWhole(int seed, int steps)
+        {
+            var s = Machine(seed);
+            s.MultiRate = true;
+            var began = s.BodiesMomentum().Linear;
+            double heat = 0;
+            for (int i = 0; i < steps; i++)
+            {
+                s.Step(1e-3);
+                Assert.True(s.Bodies.All(b => b.Velocity.Length < 200), $"{seed}: {s.Bodies.Max(b => b.Velocity.Length):G4} m/s after step {i}");
+                heat = s.ContactHeatTotal;
+            }
+
+            var held = s.BodiesMomentum().Linear - began;
+            foreach (MomentumSource source in Enum.GetValues(typeof(MomentumSource))) held -= s.MomentumFrom(source);
+            _out.WriteLine($"{seed}: {s.StepsTakenBack} steps taken back, {held.Length:G3} N·s in no book, {heat:G3} J of heat");
+            Assert.InRange(held.Length, 0, 1e-9);
+            Assert.True(double.IsFinite(heat) && s.Bodies.All(b => double.IsFinite(b.ContactHeat)), "heat of no number");
+        }
 
         [Theory]
         [Trait("Speed", "Slow")]
@@ -116,14 +158,14 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(35)]
         [InlineData(70)]
         [InlineData(105)]
-        public void ManyRandomMachinesLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35);
+        public void ManyRandomMachinesLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35, false);
 
-        private static void LivesTwiceAndIsBooked(int from, int to)
+        private static void LivesTwiceAndIsBooked(int from, int to, bool rates)
         {
             for (int seed = from; seed < to; seed++)
             {
                 PhysicsScene once = Machine(seed), twice = Machine(seed);
-                twice.LivesTwice = true;
+                (once.MultiRate, twice.MultiRate, twice.LivesTwice) = (rates, rates, true);
                 var began = once.BodiesMomentum().Linear;
                 for (int i = 0; i < 250; i++)
                 {
@@ -150,7 +192,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private static PhysicsScene Machine(int seed)
+        internal static PhysicsScene Machine(int seed)
         {
             var random = new Random(seed);
             double Between(double a, double b) => a + (b - a) * random.NextDouble();
@@ -290,6 +332,15 @@ namespace RobotTwin.CoreSim.Tests
                         s.AddJoint(random.Next(2) == 0 ? JointKind.Hinge : JointKind.Ball, other, one, at + q.Rotate(new Vec3(0.0225, 0, 0)), q.Rotate(Vec3.UnitZ), $"j{i}");
                     }
 
+                    return s;
+                }
+
+                case "belt":
+                {
+                    s.ContactHeatShare = (_, _) => 0.5;
+                    var belt = s.AddBody(SceneBody.Box("belt", new Vec3(1, 0.2, 0.02), 1, new Vec3(0, 0, -0.01), "rubber"));
+                    (belt.IsStatic, belt.SurfaceVelocity) = (true, new Vec3(0.5, 0, 0));
+                    for (int i = 0; i < 3; i++) s.AddBody(SceneBody.Box($"box {i}", new Vec3(0.05, 0.05, 0.03), 0.2, new Vec3(-0.3 + 0.1 * i, 0, 0.016), "wood"));
                     return s;
                 }
 

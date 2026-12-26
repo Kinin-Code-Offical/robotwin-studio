@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool Laid;   // whether any of its units are laid along ways of their joint's own
             public int[] WayFrom = Array.Empty<int>(), WayCount = Array.Empty<int>();   // by unit: the first of the units it is laid over (−1: it is its own) and how many they are
             public double[] Way = Array.Empty<double>();   // and its share of each, three a unit
-            public bool[] WasLaid = Array.Empty<bool>();   // the first units of joints found so before: asked together at once
+            public bool[] WasLaid => Memory.WasLaid;   // the first units of joints found so before: asked together at once
             public int AimedFrom;   // whose units' aims were worked out last, and when
             public long AimedTick;
             public Vec3 AimedBy;

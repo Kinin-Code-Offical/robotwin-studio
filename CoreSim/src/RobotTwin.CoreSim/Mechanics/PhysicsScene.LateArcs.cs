@@ -8,11 +8,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[kirbac-geri] A chain it is in did not settle in the step.</summary>
         internal bool ArcsLate;
 
+        /// <summary>In how many substeps it lived the step (0: it stood still), noted where every step is lived twice (<see cref="PhysicsScene.LivesTwice"/>).</summary>
+        internal int LivedIn;
+
         /// <summary>[darbe-devami] When the last substep in which it met something ended (s), and the one before that.</summary>
         internal double StruckUntil = double.NaN, StruckBefore = double.NaN;
 
         /// <summary>[kirbac-geri] The work of the air, the propellers, the wheel model and its damping on it in the step (J), for a step that is taken back.</summary>
-        internal (double Air, double Prop, double Wheel, double Damping) StepWork;
+        internal (double Air, double Prop, double Wheel, double Damping, double Surface) StepWork;
 
         /// <summary>[kirbac-geri] And the momentum they gave it (N·s, N·m·s about the origin), in the order of <see cref="Givers"/>, each linear and angular.</summary>
         internal readonly Vec3[] StepGiven = new Vec3[2 * 6];
@@ -33,6 +36,9 @@ namespace RobotTwin.CoreSim.Mechanics
         private (Vec3 Point, Vec3 Coupled, double Step, double Wrapped, double Angle, double Speed, double At, double Force, double Torque, double Set, int Flows, bool Broken, double Bearing, double Mesh) _begun;
 
         internal bool BrokeNow => Broken && !_begun.Broken;
+
+        /// <summary>The one of its two parts that can move, its own first (none: neither).</summary>
+        internal SceneBody? Mover => !ChildBody.IsStatic ? ChildBody : ParentBody is { IsStatic: false } p ? p : null;
 
         /// <summary>[kirbac-geri] What it pushed and how it stood as the step begins.</summary>
         internal void KeepPushes()
@@ -162,10 +168,38 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             bool finer = _arcsLate;
             if (finer) LiveFiner();
-            if (LivesTwice && _again == null) RepeatStep(Bodies);
+            if (LivesTwice && _again == null) RepeatAsLived();
             if (!finer) return;
             foreach (var b in Bodies)
                 while (b.TurnLimit < MinSubstep) b.TurnLimit *= 2;
+        }
+
+        /// <summary>Those of each rate once more in as many substeps as they took (<see cref="SceneBody.LivedIn"/>), the slowest first, as they went.</summary>
+        private void RepeatAsLived()
+        {
+            var rates = new SortedDictionary<int, List<SceneBody>>();
+            foreach (var b in Bodies)
+            {
+                if (!rates.TryGetValue(b.LivedIn, out var some)) rates[b.LivedIn] = some = new List<SceneBody>();
+                some.Add(b);
+            }
+
+            foreach (var (count, some) in rates)
+            {
+                _sameCount = count;
+                if (count > 0) RepeatStep(some);
+            }
+
+            _sameCount = 0;
+        }
+
+        private int _sameCount;   // how many substeps those that live a step again take (0: what their limits ask for)
+
+        /// <summary>Whoever goes in the substeps to come takes this many of them for the step.</summary>
+        private void NoteLived(int count)
+        {
+            for (int i = 0; i < Bodies.Count; i++)
+                if (!Asleep(i) && !Bodies[i].IsStatic) Bodies[i].LivedIn = count;
         }
 
         private void LiveFiner()
@@ -223,25 +257,6 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (lives(w.A) || lives(w.B)) _warm.TryAdd(key, w);
         }
 
-        private (long Signature, bool Known) _chainsFrom;   // the chains of joints as the step began, by what they were laid out from,
-        private bool _chainsBack;   // and whether what their passes started from then is still to be put back
-
-        private void KeepChains()
-        {
-            _chainsFrom = (_jointChainSignature, _jointChainKnown);
-            _chainsBack = false;
-            for (int k = 0; k < _jointChainCount; k++) _jointChains[k].KeepStarts();
-        }
-
-        /// <summary>The chains are found: the same ones as when the step began start as they did then.</summary>
-        private void ChainsAsBegun()
-        {
-            if (!_chainsBack) return;
-            _chainsBack = false;
-            if (_jointChainSignature != _chainsFrom.Signature || !_chainsFrom.Known) return;
-            for (int k = 0; k < _jointChainCount; k++) _jointChains[k].TakeBackStarts();
-        }
-
         /// <summary>What a step hands to the next, as it was when this one began.</summary>
         private void TakeBackBegun(HashSet<SceneBody> again)
         {
@@ -260,9 +275,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (Slot(g.Rep)) TakeBackGroup(g);
             foreach (var p in _pairPushes)
                 if (Reached(p.Body)) p.Given = false;
-            _chainsBack = true;
-            if (_jointChainSignature != _chainsFrom.Signature || !_chainsFrom.Known) _jointChainKnown = false;   // (laid out in the step: laid out again)
-
+            foreach (var m in _chainMemories.Values)
+                if (Reached(m.Body)) m.TakeBack();
             foreach (int slot in new List<int>(_soilLoad.Keys))
                 if (Slot(slot)) _soilLoad.Remove(slot);
 
