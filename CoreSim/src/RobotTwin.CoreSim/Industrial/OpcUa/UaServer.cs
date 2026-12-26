@@ -122,6 +122,15 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
             }
         }
 
+        /// <summary>The bytes there is room for in the messages its connections are reading (tests).</summary>
+        internal long RoomForMessages
+        {
+            get
+            {
+                lock (_gate) return _connections.Sum(c => (long)Volatile.Read(ref c.Room));
+            }
+        }
+
         public int Sessions
         {
             get
@@ -581,6 +590,9 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 }
             }
 
+            /// <summary>The bytes there is room for in the message being read (tests).</summary>
+            internal int Room;
+
             /// <summary>A message's bytes, room made as they come: sixty connections that announced 16 MB and sent nothing took a gigabyte.</summary>
             private byte[]? ReadBody(int count)
             {
@@ -589,6 +601,7 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 while (got < count)
                 {
                     if (got == b.Length) System.Array.Resize(ref b, (int)Math.Min(count, 2L * b.Length));
+                    Volatile.Write(ref Room, b.Length);
                     int n = _stream.Read(b, got, b.Length - got);
                     if (n <= 0) return null;
                     got += n;

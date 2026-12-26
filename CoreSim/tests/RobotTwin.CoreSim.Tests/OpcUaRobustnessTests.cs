@@ -232,13 +232,13 @@ namespace RobotTwin.CoreSim.Tests
                         break;
                     case "announced":
                         // many that announce 16 MB and send nothing: no room is made for it
-                        long before = GC.GetTotalMemory(true);
                         var waiting = Enumerable.Range(0, 40).Select(_ => new Client(server.Port, server.EndpointUrl)).ToList();
                         foreach (var x in waiting) x.Tcp.GetStream().Write(new byte[] { (byte)'M', (byte)'S', (byte)'G', (byte)'F', 0, 0, 0, 1 });
-                        Thread.Sleep(200);
-                        long made = GC.GetTotalMemory(false) - before;
+                        const long first = 40 * 65536;
+                        for (var clock = Stopwatch.StartNew(); server.RoomForMessages < first && clock.Elapsed.TotalSeconds < 30;) Thread.Sleep(10);
+                        long made = server.RoomForMessages;
                         waiting.ForEach(x => x.Dispose());
-                        Assert.True(made < 450_000_000, $"{made / 1e6:0} MB");   // (of 640; the tests run beside it in the process are in it too)
+                        Assert.InRange(made, first, first + 65536);   // (of 640 MB announced; the server's own count: the process's memory has the tests beside it in it)
                         break;
                 }
             }
