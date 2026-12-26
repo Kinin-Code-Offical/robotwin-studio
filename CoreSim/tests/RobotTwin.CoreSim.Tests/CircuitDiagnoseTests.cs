@@ -113,6 +113,45 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)held["margin_percent"]!, 15, 19);
         }
 
+        /// <summary>
+        /// [surekli-yuk] What a fuse, a resistor, a pack and a driver bear "for as long as one likes" is held against what lasts a
+        /// second: a motor runs up in a tenth of one, and every world with a motor was told its battery and its driver were
+        /// overloaded. A pack has the rate it is sold with ([pil-c]).
+        /// </summary>
+        [Fact]
+        public void AContinuousRatingIsForALoadThatLasts()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            // 8.4 V over 1.5 ohm: 5.5 A out of a pack good for 4 A, through a resistor good for 30 W
+            Ok(s, "circuit.edit", "{'ops':[{'op':'add_part','part':'bat-2s-lipo','ref':'BT1','params':{'capacity':0.8,'crate':5}},{'op':'add_part','part':'ground','ref':'G1'},"
+                + "{'op':'add_part','part':'switch','ref':'S1'},{'op':'add_part','part':'resistor','ref':'R1','params':{'resistance':1.46,'power':30}},"
+                + "{'op':'connect','a':'BT1.-','b':'G1.GND'},{'op':'connect','a':'BT1.+','b':'S1.A'},{'op':'connect','a':'S1.B','b':'R1.A'},{'op':'connect','a':'R1.B','b':'G1.GND'}]}");
+            Ok(s, "circuit.run", "{'firmware':false}");
+            JsonObject Rating(string part, string quantity) =>
+                Ok(s, "circuit.part", "{'ref':'" + part + "'}")["devices"]![0]!["ratings"]!.AsArray().Select(x => x!.AsObject()).Single(x => (string)x["quantity"]! == quantity);
+            void Press(double seconds)
+            {
+                Ok(s, "control.set", "{'id':'S1','value':true}");
+                Ok(s, "sim.step", FormattableString.Invariant($"{{'dt':{seconds}}}"));
+                Ok(s, "control.set", "{'id':'S1','value':false}");
+                Ok(s, "sim.step", "{'dt':1.1}");
+            }
+
+            Ok(s, "sim.step", "{'dt':1}");
+            Press(0.2);
+            Assert.DoesNotContain(Found(s), f => Has(f, "OVER_RATING", "BT1") || Has(f, "OVER_RATING", "R1"));
+            var pack = Rating("BT1", "Discharge current");
+            Assert.Equal(4.0, (double)pack["rating"]!, 6);
+            Assert.InRange((double)pack["peak_used"]!, 1.3, 1.45);
+            Assert.InRange((double)pack["lasting_used"]!, 0.25, 0.30);
+
+            Press(1.2);
+            Assert.Single(Found(s, "{'ref':'BT1','severity':'error'}"), f => Has(f, "OVER_RATING", "BT1"));
+            Assert.Single(Found(s, "{'ref':'R1','severity':'error'}"), f => Has(f, "OVER_RATING", "R1"));
+            Assert.InRange((double)Rating("BT1", "Discharge current")["lasting_used"]!, 1.3, 1.45);
+        }
+
         /// <summary>A vehicle's circuit is judged as a circuit of its own is; a run gone back to an earlier moment has that moment's loads.</summary>
         [Fact]
         public void AVehicleAndARunGoneBack()
@@ -130,9 +169,9 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "sim.step", "{'dt':0.2}");
             string at = (string)Ok(s, "sim.checkpoint")["id"]!;
             Ok(s, "control.set", "{'id':'S1','value':true}");
-            Ok(s, "sim.step", "{'dt':0.3}");
+            Ok(s, "sim.step", "{'dt':1.2}");
             Ok(s, "control.set", "{'id':'S1','value':false}");
-            Ok(s, "sim.step", "{'dt':0.3}");
+            Ok(s, "sim.step", "{'dt':1.5}");
             Assert.Single(Found(s, "{'ref':'R1'}"), f => Has(f, "OVER_RATING", "R1"));   // its largest load since the run began
             var now = Ok(s, "circuit.part", "{'ref':'R1'}")["devices"]![0]!["ratings"]![0]!;
             Assert.InRange((double)now["used"]!, 0, 0.01);

@@ -173,6 +173,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int Cells { get; }
         public double CapacityAh { get; set; }
 
+        /// <summary>[pil-c] The continuous discharge rate told on the pack (1/h: a 25C pack gives 25 times its capacity); 0: its chemistry's.</summary>
+        public double DischargeRate { get; set; }
+
         /// <summary>Internal resistance of the fresh pack in ohms.</summary>
         public double InternalResistance
         {

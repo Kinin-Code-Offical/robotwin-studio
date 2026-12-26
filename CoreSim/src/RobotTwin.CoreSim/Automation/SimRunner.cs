@@ -2374,14 +2374,17 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 var ratings = new JsonArray();
+                var lasting = CircuitDiagnostics.Loads(d).Where(l => l.Lasting).ToDictionary(l => l.Key);
                 foreach (var s in d.IsFailed ? Enumerable.Empty<DeviceStress>() : Stress.Now(d, AmbientC))
                 {
                     var peak = Stress.PeaksOf(d.Id).FirstOrDefault(x => x.Stress.Key == s.Key);
-                    ratings.Add(new JsonObject   // [ariza-api]
+                    var one = new JsonObject   // [ariza-api]
                     {
                         ["quantity"] = CatalogueEnglish.Say(s.Quantity), ["unit"] = s.Unit, ["value"] = J.N(s.Value), ["rating"] = J.N(s.Rating), ["used"] = J.N(s.Ratio),
                         ["peak_used"] = J.N(Math.Max(s.Ratio, peak?.Stress.Ratio ?? 0))
-                    });
+                    };
+                    if (lasting.TryGetValue(s.Key, out var load) && Stress.Counted(d, load) is { } counted) one["lasting_used"] = J.N(counted.Ratio);   // [surekli-yuk]
+                    ratings.Add(one);
                 }
 
                 list.Add(new JsonObject

@@ -72,6 +72,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bat.Name = "LiPo 3S 850 mAh";
             bat.MassKg = 0.075;
             bat.Parameters["capacity"] = "0.85";
+            bat.Parameters["crate"] = "45";   // [pil-c] what packs of this size are sold for
             // The flight board stands on its header pins on a strip of foam tape (pins in the foam, not in the floor).
             var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = 0.1316, Y = -0.01275, Z = z0 + 0.002, Yaw = 90 });
             esp.Pose.Z = OnPins(z0 + 0.002);

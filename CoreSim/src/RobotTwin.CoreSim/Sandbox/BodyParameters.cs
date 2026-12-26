@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "address", "aim", "aim.axis", "air3d", "air3d.box", "air3d.cells", "air3d.speed", "airfoil", "autostart", "backlash", "bore", "burst", "capacity", "cforce", "cforce.local",
             "close.at", "closed", "cloth", "cloth.bend", "cloth.cells", "cloth.pin", "cloth.seam", "cloth.seam_efficiency", "cloth.shear", "cloth.strength", "cloth.stretch", "collision.assembly", "collision.pieces", "collision.shape", "collision.tolerance",
             "color", "control", "control.arm", "control.chord", "control.deflection", "control.gain", "control.horn",
-            "control.linkage", "control.offset", "control.rod", "control.servo", "control.torque", "ctorque", "ctorque.local",
+            "control.linkage", "control.offset", "control.rod", "control.servo", "control.torque", "crate", "ctorque", "ctorque.local",
             "dihedral", "downwash", "fault_at", "fault_value", "feed_period", "firmware", "flex", "flex.damping", "flex.layer",
             "flex.layer.share", "flex.radius", "flex.segments", "follow.parent", "follow.parent.rest", "follow.pos",
             "follow.pos.axes", "follow.pos.offset", "follow.rot", "follow.rot.offset", "format", "framesize", "gas", "ghost",

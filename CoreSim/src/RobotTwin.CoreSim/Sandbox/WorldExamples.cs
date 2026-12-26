@@ -206,6 +206,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bat.Name = "LiPo 3S 850 mAh";
             bat.MassKg = 0.075;
             bat.Parameters["capacity"] = "0.85";   // 88 × 28 mm: clears the 5" prop discs
+            bat.Parameters["crate"] = "45";   // [pil-c] what packs of this size are sold for
             // The pack lies along x in the middle; the flight board (turned lengthwise) and the IMU sit on their header
             // pins in foam tape in the strips beside it.
             var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = -0.01345, Y = 0.0162, Z = OnPins(deck), Yaw = 90 });
@@ -457,6 +458,7 @@ void loop() {
             bat.Name = "LiPo 3S 850 mAh";
             bat.MassKg = 0.075;
             bat.Parameters["capacity"] = "0.85";
+            bat.Parameters["crate"] = "45";   // [pil-c] what packs of this size are sold for
             // The 52 mm DevKit lies lengthwise in the 45 mm pod (turned 90°, centred: its origin is off the board centre).
             var esp = w.AddComponent(lib, "esp32-devkit-v1", new WorldPose { X = 0.1316, Y = -0.01275, Z = OnPins(z0 + 0.002), Yaw = 90 });   // on its pins in foam tape
             esp.Name = "Uçuş kartı (ESP32)";

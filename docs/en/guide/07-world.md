@@ -1144,6 +1144,8 @@ Point the **Computer (USB)** object at a board and press **Plug in USB**. While 
 
 **USB-C rechargeable lithium batteries** (**Parts → Power**): an 18650 cell with a USB-C input, a 2S 18650 pack (7.4 V) and USB-C AA cells with a steady 1.5 V. Real electronics run inside: a protection board (cuts at 2.4 V over-discharge, over-charge and over-current; a flat pack wakes only when a charger is connected) and a constant-current / constant-voltage charger (1 A up to 4.2 V, then the current tapers). Point the **Computer + USB cable** object at the battery and plug it in: the battery charges; unplugged, charging stops.
 
+**A pack's discharge rate:** the C number on its label times its capacity is the current it gives for as long as it lasts (25C × 2.2 Ah = 55 A). Type it into the battery's **Continuous discharge rate**; at 0 its chemistry's usual rate is taken (lithium-ion 5C, NiMH 2C, alkaline 0.5C). Fault finding judges the pack by it.
+
 ### Radio environment
 
 Wi-Fi, BLE and Bluetooth signals weaken with distance, obstacles and bodies. The **RF** tab below lists devices, signal strength (RSSI), channel and packets per second. **Fading (log-normal, σ = 4 dB)**, **Waves** and **Link lines** switch the radio visualisation on and off. IR remotes work only in line of sight; their keys are in the inspector's **IR remote buttons (NEC)** section. The maths: [Radio](../physics/06-radio.md).

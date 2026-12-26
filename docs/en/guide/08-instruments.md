@@ -163,7 +163,7 @@ Validation (`AcAnalysisTests`): a 1 kΩ / 1 µF low-pass is −3.01 dB and −45
 The **Fault finding** tab finds design mistakes in your circuit.
 
 - **Analyse**: scans the circuit by rules: supply short, LED without a resistor, reversed LED, reversed electrolytic capacitor, floating inputs, missing ground, driving a motor straight from a pin, missing flyback diode, regulator problems…
-- **Live in simulation**: watches during simulation how close parts get to their limits, whether the battery is overloaded, whether the supply enters CC mode, and the multimeter fuse.
+- **Live in simulation**: watches during simulation how close parts get to their limits, whether the battery is overloaded (batteries, motor drivers, fuses and resistors by a load that lasts a second: a motor's start does not count), whether the supply enters CC mode, and the multimeter fuse.
 - **Why?**: explains why a part burned.
 
 Programs get the same findings, in English, from [the API](15-ai-agents.md)'s `circuit.diagnose`. `circuit.energy` tells them where the circuit's energy went, part by part: what

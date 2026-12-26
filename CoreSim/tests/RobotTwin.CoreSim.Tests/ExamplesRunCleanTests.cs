@@ -56,6 +56,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Empty(wrong);
         }
 
+        /// <summary>
+        /// [surekli-yuk] No ready world with a motor or a servo is told that its pack, its driver or its board's fuse is overloaded: they ran
+        /// up in a tenth of a second and settled well within their ratings.
+        /// </summary>
+        [Theory]
+        [InlineData("car", 2)]
+        [InlineData("mecanum", 2)]
+        [InlineData("prop-stand", 2)]
+        [InlineData("su-alti-robotu", 2)]
+        [InlineData("servo-arm", 3)]
+        public void AReadyWorldIsWithinItsRatings(string name, double seconds)
+        {
+            var host = new ApiHostOptions();
+            host.FirmwareSearchPath.Add(AvrHeadlessBuildTests.FirmwareFolder());
+            using var s = new ApiSession(host);
+            JsonNode Ok(string method, string p) => JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + p.Replace('\'', '"') + "}"))!["result"]!;
+            Ok("world.load", "{'example':'" + name + "','world':true}");
+            Ok("sim.step", FormattableString.Invariant($"{{'dt':0.01,'steps':{seconds * 100}}}"));
+            var moved = Ok("actuator.list", "{}").AsArray().Select(a => $"{(string)a!["label"]!}: {(double)a["angle_rad"]!:0.0} rad").ToList();
+            _out.WriteLine(name + ": " + string.Join(", ", moved));
+            Assert.Contains(moved, m => !m.EndsWith(" 0.0 rad", StringComparison.Ordinal) && !m.EndsWith(" 0,0 rad", StringComparison.Ordinal));   // they ran at all
+            var over = Ok("circuit.diagnose", "{'severity':'error'}")["findings"]!.AsArray().Select(f => f!.ToJsonString()).ToList();
+            foreach (string f in over) _out.WriteLine(name + ": " + f);
+            Assert.Empty(over);
+        }
+
         /// <summary>A block between the fingers is the arm's own load: its next move is not stopped by the place it took the block from.</summary>
         [Fact]
         public void TheScaraCellCarriesItsBlocksWithoutAWarning()

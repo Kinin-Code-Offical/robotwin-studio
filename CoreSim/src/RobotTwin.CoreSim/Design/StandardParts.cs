@@ -124,7 +124,7 @@ namespace RobotTwin.CoreSim.Design
             int cellMinus = protect ? c.Internal("cell-") : minus;
             var b = c.Add(new Battery(c.RefDes, cellPlus, cellMinus, chem, cells, c.Num("capacity", 2.5))
             {
-                InitialStateOfCharge = c.Num("soc", 1)
+                InitialStateOfCharge = c.Num("soc", 1), DischargeRate = Math.Max(0, c.Num("crate", 0))
             });
             double rint = c.Num("rint", 0);
             if (rint > 0) b.InternalResistance = rint;
@@ -687,7 +687,7 @@ namespace RobotTwin.CoreSim.Design
                 P("model", "Model", "AA Alkalin"),
                 P("chemistry", "Kimya", "Alkaline", "", Enum.GetNames(typeof(BatteryChemistry))),
                 P("cells", "Hücre sayısı", "1"), P("capacity", "Pil kapasitesi", "2.5", "Ah"), P("soc", "Şarj durumu", "1", "0-1"),
-                P("rint", "İç direnç", "0", "Ω"),
+                P("rint", "İç direnç", "0", "Ω"), P("crate", "Sürekli deşarj oranı", "0", "C"),
                 P("charge", "USB-C şarj akımı", "0", "A"),
                 P("usb", "USB-C şarj kablosu", "false", "", "false", "true", "cable"),
                 P("usbplugged", "USB-C takılı (dünyada)", "false", "", "false", "true"),
@@ -701,9 +701,9 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "bat-9v", "9 V Pil", "battery", Power, "Alkalin 6LR61, 550 mAh", "model=9V;cells=6;capacity=0.55;rint=1.7");
             Preset(lib, "bat-4nimh", "4×AA NiMH 4.8 V", "battery", Power, "Şarj edilebilir 2000 mAh", "model=4×NiMH;chemistry=NiMH;cells=4;capacity=2");
             Preset(lib, "bat-18650", "18650 Li-ion 3.7 V", "battery", Power, "1S Li-ion 3000 mAh", "model=18650;chemistry=LithiumIon;cells=1;capacity=3");
-            Preset(lib, "bat-2s-lipo", "LiPo 2S 7.4 V", "battery", Power, "2S LiPo 2200 mAh", "model=2S LiPo;chemistry=LithiumIon;cells=2;capacity=2.2;rint=0.04");
-            Preset(lib, "bat-3s-lipo", "LiPo 3S 11.1 V", "battery", Power, "3S LiPo 2200 mAh", "model=3S LiPo;chemistry=LithiumIon;cells=3;capacity=2.2;rint=0.06");
-            Preset(lib, "bat-1s-lipo-300", "LiPo 1S 3.7 V 300 mAh", "battery", Power, "Mikro drone pili", "model=1S LiPo 300;chemistry=LithiumIon;cells=1;capacity=0.3;rint=0.15");
+            Preset(lib, "bat-2s-lipo", "LiPo 2S 7.4 V", "battery", Power, "2S LiPo 2200 mAh", "model=2S LiPo;chemistry=LithiumIon;cells=2;capacity=2.2;rint=0.04;crate=25");
+            Preset(lib, "bat-3s-lipo", "LiPo 3S 11.1 V", "battery", Power, "3S LiPo 2200 mAh", "model=3S LiPo;chemistry=LithiumIon;cells=3;capacity=2.2;rint=0.06;crate=25");
+            Preset(lib, "bat-1s-lipo-300", "LiPo 1S 3.7 V 300 mAh", "battery", Power, "Mikro drone pili", "model=1S LiPo 300;chemistry=LithiumIon;cells=1;capacity=0.3;rint=0.15;crate=25");
             Preset(lib, "bat-cr2032", "CR2032 3 V", "battery", Power, "Lityum düğme pil 220 mAh", "model=CR2032;chemistry=LithiumCoin;cells=1;capacity=0.22");
             Preset(lib, "bat-12v-sla", "Kurşun Asit 12 V 7 Ah", "battery", Power, "Bakımsız akü", "model=12V SLA;chemistry=LeadAcid;cells=6;capacity=7");
             Preset(lib, "bat-lifepo4-4s", "LiFePO4 4S 12.8 V", "battery", Power, "4S LiFePO4 6 Ah", "model=LiFePO4 4S;chemistry=LiFePO4;cells=4;capacity=6");

@@ -144,6 +144,39 @@ namespace RobotTwin.CoreSim.Design
             public DeviceStress? Now;
             public Peak? Peak;
 
+            // [surekli-yuk] the last second in tenths, for a load whose rating is told for as long as one likes
+            private const int Tenths = 10;
+            private double[]? _sums, _spans;
+            private int _next;
+            private double _sum, _span, _most;
+            private bool _whole;
+
+            /// <summary>[surekli-yuk] It bore <paramref name="value"/> for <paramref name="dt"/> more seconds.</summary>
+            public void Bore(LoadJudged judged, double value, double dt)
+            {
+                if (!(dt > 0)) return;
+                _sums ??= new double[Tenths];
+                _spans ??= new double[Tenths];
+                _sum += (judged == LoadJudged.ByRms ? value * value : value) * dt;
+                _span += dt;
+                if (_span < 0.0999 * StressTracker.Second) return;
+                (_sums[_next], _spans[_next]) = (_sum, _span);
+                _next = (_next + 1) % Tenths;
+                (_sum, _span) = (0, 0);
+                if (_spans.Sum() < 0.999 * StressTracker.Second) return;
+                _whole = true;
+                _most = Math.Max(_most, Mean(judged));
+            }
+
+            private double Mean(LoadJudged judged)
+            {
+                double sum = _sum + _sums!.Sum(), span = _span + _spans!.Sum(), mean = span > 0 ? sum / span : 0;
+                return judged == LoadJudged.ByRms ? Math.Sqrt(mean) : mean;
+            }
+
+            /// <summary>[surekli-yuk] The most it bore through a whole second; before a second has gone by, its mean till now. NaN: nothing yet.</summary>
+            public double Lasting(LoadJudged judged) => _whole ? _most : _sums == null ? double.NaN : Mean(judged);
+
             /// <summary>Its value, and it begins anew; NaN when no step was taken.</summary>
             public double Close(LoadJudged judged)
             {
@@ -161,7 +194,8 @@ namespace RobotTwin.CoreSim.Design
 
             public void Forget()
             {
-                Sum = Most = Over = 0;
+                Sum = Most = Over = _sum = _span = _most = 0;
+                (_sums, _spans, _next, _whole) = (null, null, 0, false);
                 (Now, Peak) = (null, null);
             }
         }
@@ -239,6 +273,12 @@ namespace RobotTwin.CoreSim.Design
         private double _lastTime = double.NaN;
 
         public double SmoothingTime { get; set; } = 20e-3;
+
+        /// <summary>
+        /// [surekli-yuk] How long a load has to last to count against a rating told for as long as one likes (s): a battery, a motor
+        /// driver, a fuse and a resistor bear several times their rating for the tenths of a second a motor takes to run up.
+        /// </summary>
+        public const double Second = 1.0;
 
         public void Clear()
         {
@@ -343,11 +383,21 @@ namespace RobotTwin.CoreSim.Design
                     double value = w.Close(load.Judged);
                     if (double.IsNaN(value)) value = Math.Abs(load.Of(device));
                     if (!double.IsFinite(value)) continue;
+                    if (load.Lasting) w.Bore(load.Judged, value, dt);
                     w.Keep(load.At(w.Now is { } before ? before.Value + (value - before.Value) * a : value * a), time);
                 }
 
                 if (CircuitDiagnostics.Heat(device, ambientC) is { } heat) row.Heat.Keep(heat, time);
             }
+        }
+
+        /// <summary>[surekli-yuk] The most a load of a device came to that counts against its rating (<see cref="DeviceLoad.Lasting"/>); null: it was not looked at.</summary>
+        internal DeviceStress? Counted(AnalogDevice device, DeviceLoad load)
+        {
+            var w = WindowsOf(device.Id).FirstOrDefault(x => x.Key == load.Key);
+            if (w == null || !load.Lasting) return w?.Peak?.Stress;
+            double value = w.Lasting(load.Judged);
+            return double.IsNaN(value) ? (DeviceStress?)null : load.At(value);
         }
 
         public IEnumerable<Peak> PeaksOf(string deviceId) => WindowsOf(deviceId).Where(w => w.Peak != null).Select(w => w.Peak!);
@@ -368,8 +418,8 @@ namespace RobotTwin.CoreSim.Design
     /// <summary>[ariza-api] A load a device has a rating for; <see cref="WhenBorne"/>: told only while there is any.</summary>
     internal readonly struct DeviceLoad
     {
-        public DeviceLoad(string key, string quantity, string unit, double rating, LoadJudged judged, Func<AnalogDevice, double> of, bool whenBorne = false) =>
-            (Key, Quantity, Unit, Rating, Judged, Of, WhenBorne) = (key, quantity, unit, rating, judged, of, whenBorne);
+        public DeviceLoad(string key, string quantity, string unit, double rating, LoadJudged judged, Func<AnalogDevice, double> of, bool whenBorne = false, bool lasting = false) =>
+            (Key, Quantity, Unit, Rating, Judged, Of, WhenBorne, Lasting) = (key, quantity, unit, rating, judged, of, whenBorne, lasting);
 
         public string Key { get; }
         public string Quantity { get; }
@@ -378,6 +428,9 @@ namespace RobotTwin.CoreSim.Design
         public LoadJudged Judged { get; }
         public Func<AnalogDevice, double> Of { get; }
         public bool WhenBorne { get; }
+
+        /// <summary>[surekli-yuk] Its rating is a continuous one, set by how warm the part gets: a load counts by its mean over a second (<see cref="StressTracker.Second"/>).</summary>
+        public bool Lasting { get; }
 
         public DeviceStress At(double value) => new DeviceStress(Key, Quantity, Unit, value, Rating, Rating > 0 ? Math.Abs(value) / Rating : 0.0);
     }
@@ -416,12 +469,12 @@ namespace RobotTwin.CoreSim.Design
                     yield return new DeviceLoad("V", "Gerilim", "V", lamp.RatedVoltage * 1.1, LoadJudged.ByRms, d => ((Lamp)d).Voltage);
                     break;
                 case HeatedWire w:
-                    if (w.FuseRating > 0) yield return new DeviceLoad("I", "Akım", "A", w.FuseRating, LoadJudged.ByRms, d => ((HeatedWire)d).Current);
+                    if (w.FuseRating > 0) yield return new DeviceLoad("I", "Akım", "A", w.FuseRating, LoadJudged.ByRms, d => ((HeatedWire)d).Current, lasting: true);
                     break;
                 case Buzzer _:
                     break;
                 case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
-                    yield return new DeviceLoad("P", "Güç", "W", r.PowerRating, LoadJudged.ByMean, d => ((Resistor)d).Power);
+                    yield return new DeviceLoad("P", "Güç", "W", r.PowerRating, LoadJudged.ByMean, d => ((Resistor)d).Power, lasting: true);
                     break;
                 case Capacitor c:
                     if (c.VoltageRating > 0) yield return new DeviceLoad("V", "Gerilim", "V", c.VoltageRating, LoadJudged.ByPeak, d => ((Capacitor)d).Voltage);
@@ -448,20 +501,20 @@ namespace RobotTwin.CoreSim.Design
                     if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
                     break;
                 case Fuse f:
-                    yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current);
+                    yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current, lasting: true);
                     break;
                 case DigitalPin p:
                     yield return new DeviceLoad("I", "Pin akımı", "A", p.AbsoluteMaxCurrent, LoadJudged.ByPeak, d => ((DigitalPin)d).Current);
                     break;
                 case AveragedPwmDriver drv:
-                    yield return new DeviceLoad("I", "Çıkış akımı", "A", drv.CurrentRating, LoadJudged.ByMean, d => ((AveragedPwmDriver)d).OutputCurrent);
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", drv.CurrentRating, LoadJudged.ByMean, d => ((AveragedPwmDriver)d).OutputCurrent, lasting: true);
                     break;
                 case Battery b when b.CapacityAh > 0:
-                    yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => ((Battery)d).Current);
+                    yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => ((Battery)d).Current, lasting: true);
                     break;
                 case Multimeter dmm:
                     if (dmm.MilliAmpNode >= 0 && !dmm.UsesAmpJack && MultimeterSpec.IsCurrent(dmm.Mode))
-                        yield return new DeviceLoad("IMA", "mA girişi", "A", MultimeterSpec.MilliAmpFuse, LoadJudged.ByRms, d => ((Multimeter)d).MilliAmpFuseBlown ? 0 : ((Multimeter)d).LastCurrent);
+                        yield return new DeviceLoad("IMA", "mA girişi", "A", MultimeterSpec.MilliAmpFuse, LoadJudged.ByRms, d => ((Multimeter)d).MilliAmpFuseBlown ? 0 : ((Multimeter)d).LastCurrent, lasting: true);
                     break;
             }
         }
@@ -486,9 +539,10 @@ namespace RobotTwin.CoreSim.Design
             };
         }
 
-        /// <summary>Continuous discharge current a pack is rated for (C-rate × capacity).</summary>
+        /// <summary>Continuous discharge current a pack is rated for (C-rate × capacity): its own rate, else what its chemistry's cells bear.</summary>
         public static double MaxDischargeCurrent(Battery b)
         {
+            if (b.DischargeRate > 0) return b.DischargeRate * b.CapacityAh;   // [pil-c]
             double c;
             switch (b.Chemistry)
             {
@@ -1443,10 +1497,15 @@ namespace RobotTwin.CoreSim.Design
                     foreach (var s in stress?.Now(device, ambientC) ?? Stresses(device, ambientC)) byKey[s.Key] = s;
                     if (stress != null)
                     {
+                        var lasting = Loads(device).Where(l => l.Lasting).ToDictionary(l => l.Key);   // [surekli-yuk]
                         foreach (var peak in stress.PeaksOf(device.Id))
                         {
+                            if (lasting.ContainsKey(peak.Stress.Key)) continue;
                             if (!byKey.TryGetValue(peak.Stress.Key, out var now) || peak.Stress.Ratio > now.Ratio) byKey[peak.Stress.Key] = peak.Stress;
                         }
+
+                        foreach (var load in lasting.Values)
+                            if (stress.Counted(device, load) is { } counted) byKey[load.Key] = counted;
                     }
 
                     foreach (var s in byKey.Values)
