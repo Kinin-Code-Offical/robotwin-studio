@@ -6966,8 +6966,9 @@ asamalar:
     alan: Fizik
     oncelik: P3
     kim: Ana oturum
-    durum: yapilacak
-    not: '24 Aralık: denendi, birkaç tel şiddetle titredi, geri alındı (CableRestTests bu dizilişleri kuruyor).'
+    durum: bitti
+    tarih: 2026-12-26
+    kanit: 'Kenardan sarkan tel kuramın (Euler–Eytelwein) 0,8 katında tutunur, 1,15 katında kayar; μ 0,3 ve 0,5, dört ayrı diziliş. 5800 rastgele dizilişte 4 s sonra kıpırdayan tel 20 iken 10. Sürtünme çözümün sonunda, itmelerin kullanılmamış payıyla bir kez verilir. CableRestTests'
   - id: per-simd-2
     baslik: 'Vektör komutları: FEM birleştirmesi ve esnek gövdeler'
     ayrinti: 'FEM birleştirmesinin ve esnek gövdelerin sıcak döngülerinin vektörlenmesi; altın izler korunarak.'

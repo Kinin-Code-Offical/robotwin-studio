@@ -499,7 +499,7 @@ namespace RobotTwin.CoreSim.Automation
         /// Types that measure the computer (a step's phase times) or are a step's scratch, worked out again before they are
         /// read (the narrow phase's work lists, a contact patch's eigen-decomposition for the substep, the frames published for drawing).
         /// </summary>
-        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory", "ChipMark", "ChipAhead", "ClothTurns", "PlateFilm" };
+        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory", "ChipMark", "ChipAhead", "ClothTurns", "PlateFilm", "WireGrip", "WirePieceGrip" };
 
         private static Type Element(Type t) => t.IsArray ? Element(t.GetElementType()!) : t;
 

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Warm small parts let a world rest: a part wakes for its own growth once its surface has gone 5 µm, not at every fifth of a micrometre. A second of the ready lights, 21 wires and 17 LEDs and resistors on a table, costs a third of what it did, and all of it is asleep after six seconds. [isi-uyku]
 - A sheet of paper coming down on its own air is worked out faster: the film under it is solved in a third of the time, and the second in which it nears the floor takes a fifth less (650 to 505 ms). Tests: PlateFilmTests [kagit-hiz]
 - Sheets of cloth are worked out side by side where they push no part in common: a world of four tablecloths runs two and a half to three times as fast, and to the bit as before [kumas-yan-yana]
 - **A render solves its parts beside one another.** One part at a time left most of the processor idle between its heavy stretches; up to four go together now, their factors sharing the memory one alone may take, and each comes out as it did alone, to the last bit, on any number of cores (a car of 54 parts 177 to 110 s). The pieces of a broken part go the same way. [render-serit]
@@ -27,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A wire is rubbed where its middle lies over an edge, not at its bits alone: it hangs from a table's edge by as much of its length as friction holds (52 % at a coefficient of 0.5), where a third used to pull it off, and fewer wires quiver against an edge. [tel-kenar-surtunme]
+- A taut wire no longer sinks into a part of many corners. Its side was kept off the 64 corners at most that touch other parts, which end up to a few millimetres short of the part's own faces; cloth met such a part's faces short too. [eksik-kose]
+- A wire that friction holds stays where it lies. The last length pass of each step slid its lying bits with nothing to rub them, so slack wires crept over a table at up to 3 mm/s for as long as they were awake and drew light resistors and LEDs along. [tel-tutus]
 - The world's panel writes a skew part's whole inertia when it is set by hand, not its diagonal alone, and a joint's point set to 0, 0, 0 stays there.
 - A hole keeps the name it was given when its size or kind is changed in the part's panel. [adsiz-adlar]
 - In English the ready circuits open wholly in English: the RC filter's nets kept their Turkish names. [ornek-dili]

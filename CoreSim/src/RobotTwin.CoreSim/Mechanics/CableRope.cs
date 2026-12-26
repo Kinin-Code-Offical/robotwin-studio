@@ -1947,6 +1947,10 @@ namespace RobotTwin.CoreSim.Mechanics
             Pin(ahead);
             Array.Clear(_lambda, 0, _lambda.Length);
             Array.Clear(_bendLambda, 0, _bendLambda.Length);
+            if (_grip.Length != _x.Length) _grip = new WireGrip[_x.Length];
+            else Array.Clear(_grip, 0, _grip.Length);
+            if (_pieceGrip.Length != Segments) _pieceGrip = new WirePieceGrip[Segments];
+            else Array.Clear(_pieceGrip, 0, _pieceGrip.Length);
             if (_passages != null)
                 foreach (var hole in _passages) hole.Lambda = 0;
             for (int it = 0; it < Iterations; it++)
@@ -1960,6 +1964,8 @@ namespace RobotTwin.CoreSim.Mechanics
             Collide(scene, h);
             // Collisions shift particles; one more length pass keeps the chain inextensible.
             SolveStretch(h);
+            HoldGrips(h);   // [tel-tutus]
+            HoldPieceGrips(h);   // [tel-kenar-surtunme]
             // That pass pulls a taut wire's chords back across the corners it wraps: the segments are kept out once
             // more (a hair of stretch is left to the next substep instead of a wire cutting through a part).
             HoldPassages(h);   // [gecit]
@@ -2667,7 +2673,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         var before = x;
                         x += n * pen;
                         _x[i] = x;
-                        ApplyFriction(i, n, pen, Vec3.Zero, h);
+                        ApplyFriction(i, n, pen, Vec3.Zero, null);
                         x = _x[i];
                         if (_w[i] > 0) _mxGround += (x - before) * (1.0 / _w[i]);   // [enerji-momentum]
                     }
@@ -2707,12 +2713,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private readonly List<Touch> _touches = new List<Touch>();
 
-        /// <summary>[tel-durulur] Off: the wire is solved as if nothing lay against it, as before (for the tests that hold the two apart).</summary>
-        internal static bool Settles = true;
-
         private void NoteTouch(int piece, SceneBody body, CollisionShape shape)
         {
-            if (!Settles || !Stands(body)) return;
+            if (!Stands(body)) return;
             for (int n = 0; n < _touches.Count; n++)
             {
                 var t = _touches[n];
@@ -3199,6 +3202,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double ti = pi ? 0 : 1 - where, tj = pj ? 0 : where;
             if (pi || pj) (ti, tj) = (pi ? 0 : Math.Max(0.5, ti), pj ? 0 : Math.Max(0.5, tj));
             double all = ti * ti + tj * tj;
+            KeepPieceGrip(i, j, b, push, where, ti / all, tj / all, h);
             var di = push * (ti / all);
             var dj = push * (tj / all);
             if (!pi)
@@ -3468,7 +3472,7 @@ namespace RobotTwin.CoreSim.Mechanics
             var before = x;
             x += n * pen;
             _x[i] = x;
-            ApplyFriction(i, n, pen, b.SeenFaceVelocity(x) * h, h);
+            ApplyFriction(i, n, pen, b.SeenFaceVelocity(x) * h, b);
             x = _x[i];
             if (_w[i] > 0) BookContact(b, (x - before) * (1.0 / _w[i]));   // [enerji-momentum]
             // [phys] Newton's third law: the push that kept this bit of wire out of the body (and the friction that
@@ -3478,14 +3482,133 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>Positional Coulomb friction: tangential slip relative to the surface is cancelled up to μ·penetration.</summary>
-        private void ApplyFriction(int i, Vec3 n, double pen, Vec3 surfaceMove, double h)
+        private void ApplyFriction(int i, Vec3 n, double pen, Vec3 surfaceMove, SceneBody? on)
         {
             var move = _x[i] - _p[i] - surfaceMove;
             var t = move - n * move.Dot(n);
-            double tl = t.Length;
+            double tl = t.Length, max = Friction * pen;
+            if (max > tl) KeepGrip(i, n, surfaceMove, on, max - tl);
             if (tl < 1e-12) return;
-            double max = Friction * pen;
             _x[i] -= tl <= max ? t : t * (max / tl);
+        }
+
+        /// <summary>[tel-tutus] What friction a bit has not used yet in the substep's solve (m), and the face that gives it.</summary>
+        private struct WireGrip
+        {
+            public double Left;
+            public Vec3 N, Move;
+            public SceneBody? On;   // (null: the ground)
+        }
+
+        private WireGrip[] _grip = Array.Empty<WireGrip>();
+
+        private void KeepGrip(int i, Vec3 n, Vec3 surfaceMove, SceneBody? on, double left)
+        {
+            ref var g = ref _grip[i];
+            if (g.Left > 0 && !ReferenceEquals(g.On, on))
+            {
+                if (g.Left >= left) return;
+                g.Left = 0;
+            }
+
+            g.Left += left;
+            g.N = n;
+            g.Move = surfaceMove;
+            g.On = on;
+        }
+
+        /// <summary>
+        /// [tel-tutus] The length pass after the contacts slid a lying bit with nothing to rub it: 0.4 µm in every substep, always
+        /// the way the wire's stiffness pushes, so a wire that friction could hold ten times over crept over the table at 1 mm/s,
+        /// drew a light part along and never let it come to rest. What the bit's contacts have left of their friction holds it there too.
+        /// </summary>
+        private void HoldGrips(double h)
+        {
+            for (int i = 0; i < _grip.Length; i++)
+            {
+                ref var g = ref _grip[i];
+                if (g.Left <= 0 || IsPinned(i)) continue;
+                var move = _x[i] - _p[i] - g.Move;
+                var t = move - g.N * move.Dot(g.N);
+                double tl = t.Length;
+                if (tl < 1e-12) continue;
+                var back = tl <= g.Left ? -t : t * (-g.Left / tl);
+                _x[i] += back;
+                if (_w[i] <= 0) continue;
+                var push = back * (1.0 / _w[i]);
+                if (g.On == null)
+                {
+                    _mxGround += push;   // [enerji-momentum]
+                    continue;
+                }
+
+                BookContact(g.On, push);
+                if (_coupleDt > 0 && !g.On.IsStatic && !Inside(g.On)) Push(g.On, push * (-1.0 / (h * h) * (h / _coupleDt)), _x[i]);
+            }
+        }
+
+        /// <summary>[tel-kenar-surtunme] The friction of the place where a piece's middle meets a part (m), where that is, and how its two bits go with it.</summary>
+        private struct WirePieceGrip
+        {
+            public double Left, Where, First, Second;
+            public Vec3 N, Move;
+            public SceneBody? On;
+        }
+
+        private WirePieceGrip[] _pieceGrip = Array.Empty<WirePieceGrip>();
+
+        private void KeepPieceGrip(int i, int j, SceneBody b, Vec3 push, double where, double first, double second, double h)
+        {
+            double pen = push.Length, left = Friction * pen;
+            if (left < 1e-15) return;
+            ref var g = ref _pieceGrip[i];
+            if (g.Left > 0 && !ReferenceEquals(g.On, b))
+            {
+                if (g.Left >= left) return;
+                g.Left = 0;
+            }
+
+            g.Left += left;
+            (g.Where, g.First, g.Second) = (where, first, second);
+            g.N = push / pen;
+            g.Move = b.SeenFaceVelocity(_x[i] * (1 - where) + _x[j] * where) * h;
+            g.On = b;
+        }
+
+        /// <summary>
+        /// [tel-kenar-surtunme] A wire over an edge meets it with the middle of a piece, which nothing rubbed: 21 to 35 % of its length hung
+        /// from a table before it slid off, where friction 0.5 holds 52 % (Euler–Eytelwein round the corner). Given once, after the
+        /// solve, by all that pushed the piece out in it: rubbed in every pass, some wires shook for good.
+        /// </summary>
+        private void HoldPieceGrips(double h)
+        {
+            for (int i = 0; i < _pieceGrip.Length; i++)
+            {
+                ref var g = ref _pieceGrip[i];
+                if (g.Left <= 0) continue;
+                int j = i + 1;
+                double w = g.Where;
+                var move = (_x[i] - _p[i]) * (1 - w) + (_x[j] - _p[j]) * w - g.Move;
+                var t = move - g.N * move.Dot(g.N);
+                double tl = t.Length;
+                if (tl < 1e-12) continue;
+                var back = tl <= g.Left ? -t : t * (-g.Left / tl);
+                var push = Vec3.Zero;
+                if (!IsPinned(i))
+                {
+                    _x[i] += back * g.First;
+                    push += back * (g.First / _w[i]);
+                }
+
+                if (!IsPinned(j))
+                {
+                    _x[j] += back * g.Second;
+                    push += back * (g.Second / _w[j]);
+                }
+
+                BookContact(g.On!, push);   // [enerji-momentum]
+                if (_coupleDt > 0 && !g.On!.IsStatic && !Inside(g.On)) Push(g.On, push * (-1.0 / (h * h) * (h / _coupleDt)), _x[i] * (1 - w) + _x[j] * w);
+            }
         }
 
         private double Penetration(PhysicsScene scene)

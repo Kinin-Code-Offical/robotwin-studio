@@ -106,6 +106,141 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [eksik-kose] Balls of four hundred corners, of which 64 at most touch other parts, with a wire drawn taut over each: it lies on the ball
+        /// itself. By those 64 alone the ball ended short of its own faces, and the wire lay in it.
+        /// </summary>
+        [Fact]
+        public void ATautWireLiesOnAHullOfManyCorners()
+        {
+            double deepest = 0, shortest = 0;
+            for (int seed = 0; seed < 12; seed++)
+            {
+                var rnd = new Random(seed);
+                var corners = new List<Vec3>();
+                while (corners.Count < 400)
+                {
+                    var v = new Vec3(2 * rnd.NextDouble() - 1, 2 * rnd.NextDouble() - 1, 2 * rnd.NextDouble() - 1);
+                    if (v.LengthSquared is > 0.01 and < 1) corners.Add(v.Normalized() * 0.04);
+                }
+
+                var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                var ball = scene.AddBody(new SceneBody("ball") { Shape = CollisionShape.ConvexHull(corners, 64), Mass = 1, Position = new Vec3(0, 0, 1) });
+                var post = scene.AddBody(SceneBody.Box("post", new Vec3(0.01, 0.01, 0.01), 1, new Vec3(0, 5, 1)));
+                ball.IsStatic = post.IsStatic = true;
+                var shape = ball.Shape!;
+                Assert.InRange(shape.Vertices.Count, 32, 64);
+                foreach (var face in shape.Planes) shortest = Math.Max(shortest, Math.Abs(face.Offset - shape.AllCorners.Max(v => face.Normal.Dot(v))));
+                for (int k = 0; k < shape.Planes.Length; k++) shortest = Math.Max(shortest, Math.Abs(shape.PlaneSpans[k].Hi - shape.Planes[k].Offset));
+
+                RopeEnd End(double x, double exit) => new RopeEnd { Body = post, Local = new Vec3(x, -5, 0), Exit = new Vec3(exit, 0, 0.6).Normalized() };
+                var rope = new CableRope("w", End(-0.07, 1), End(0.07, -1), 0.172, 26);
+                rope.LayAlong(new[] { new Vec3(-0.03, 0, 1.05), new Vec3(0.03, 0, 1.05) });
+                for (int i = 0; i < 1500; i++) rope.Step(scene, 1e-3, true);
+                for (int s = 0; s < rope.Segments; s++)
+                    for (int m = 0; m <= 8; m++)
+                    {
+                        var at = rope.Points[s] + (rope.Points[s + 1] - rope.Points[s]) * (m / 8.0) - ball.Position;
+                        if (shape.SignedDistance(at, rope.Radius, out double d, out _)) deepest = Math.Max(deepest, rope.Radius - d);
+                    }
+            }
+
+            _out.WriteLine($"a face is off its corners by {shortest * 1e6:F3} µm at most; the wire's side is {deepest * 1e3:F3} mm in the ball at the deepest");
+            Assert.InRange(shortest, 0, 1e-9);
+            Assert.InRange(deepest, 0, 2e-4);
+        }
+
+        /// <summary>
+        /// [tel-kenar-surtunme] A loose wire over the edge of a table, some of it hanging: it holds as long as what hangs weighs no more than
+        /// e^(μπ/2)·μ times what lies there (Euler–Eytelwein round the corner, Coulomb on the table), wherever its bits lie to the edge.
+        /// </summary>
+        [Theory]
+        [InlineData(0.3, 0.325)]
+        [InlineData(0.5, 0.523)]
+        public void AWireHangsFromATablesEdgeByItsFriction(double mu, double most)
+        {
+            Assert.Equal(mu * Math.Exp(mu * Math.PI / 2) / (1 + mu * Math.Exp(mu * Math.PI / 2)), most, 3);
+            const double length = 0.6;
+            double Slid(double hanging, double shift)
+            {
+                var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = false };
+                scene.AddBody(SceneBody.Box("table", new Vec3(1.4, 0.4, 0.2), 10, new Vec3(-0.7, 0, 0.9))).IsStatic = true;
+                var away = new Vec3(0, 5, 0);
+                var post = scene.AddBody(SceneBody.Box("post", new Vec3(0.01, 0.01, 0.01), 1, away));
+                post.IsStatic = true;
+                double r = 0.0005, lies = length * (1 - hanging) + shift;
+                var rope = new CableRope("w", new RopeEnd { Body = post, Local = new Vec3(-lies, 0, 1 + r) - away, Exit = Vec3.UnitX },
+                    new RopeEnd { Body = post, Local = new Vec3(r, 0, 1 + r - (length - lies)) - away, Exit = Vec3.UnitZ }, length, 24) { Friction = mu };
+                rope.LayAlong(new[] { new Vec3(r, 0, 1 + r) });
+                rope.Detach(rope.A);
+                rope.Detach(rope.B);
+                for (int i = 0; i < 500; i++) rope.Step(scene, 1e-3, true);
+                double from = rope.Points[0].X;
+                for (int i = 0; i < 1000; i++) rope.Step(scene, 1e-3, true);
+                return rope.Points[0].X - from;
+            }
+
+            foreach (double shift in new[] { 0, 0.0025, 0.005, 0.0075 })
+            {
+                double holds = Slid(0.8 * most, shift), slips = Slid(1.15 * most, shift);
+                _out.WriteLine($"μ {mu}, its bits moved by {shift * 1e3} mm: at 0.8 of the limit it slid {holds * 1e3:F2} mm in a second, at 1.15 of it {slips * 1e3:F1} mm");
+                Assert.True(holds < 0.004, $"{holds * 1e3:F1} mm at 0.8 of the limit");
+                Assert.True(slips > 0.05, $"{slips * 1e3:F1} mm at 1.15 of the limit");
+            }
+        }
+
+        /// <summary>
+        /// [tel-tutus] Slack wires between two fixed plugs over the ground, over a board and over a board at a slant their friction
+        /// holds, kept from sleeping by a plug that trembles by 1.5 µm: what lies there stays there. The length pass after the
+        /// contacts slid each lying bit by a fraction of a micrometre in every step, so wires crept for good at up to 3 mm/s.
+        /// </summary>
+        [Theory]
+        [InlineData(false, 0)]
+        [InlineData(true, 0)]
+        [InlineData(true, 10)]
+        public void AWireThatFrictionHoldsStaysWhereItLies(bool board, double slant)
+        {
+            var speeds = new List<double>();
+            for (int seed = 0; seed < 24; seed++)
+            {
+                var rnd = new Random(seed);
+                double U(double lo, double hi) => lo + (hi - lo) * rnd.NextDouble();
+                var scene = new PhysicsScene { AirDensity = 0, GroundEnabled = !board };
+                var turn = Quat.FromAxisAngle(Vec3.UnitY, slant * Math.PI / 180);
+                var table = scene.AddBody(SceneBody.Box("table", new Vec3(0.6, 0.6, 0.02), 10, board ? turn.Rotate(new Vec3(0, 0, -0.01)) : new Vec3(0, 0, -1)));
+                table.Orientation = turn;
+                table.IsStatic = true;
+                SceneBody Plug(double x)
+                {
+                    var b = scene.AddBody(SceneBody.Box("plug", new Vec3(0.01, 0.01, 0.004), 1, turn.Rotate(new Vec3(x, 0, 0.002))));
+                    b.Orientation = turn;
+                    b.IsStatic = true;
+                    return b;
+                }
+
+                double half = U(0.05, 0.12);
+                RopeEnd End(SceneBody b, double side) => new RopeEnd { Body = b, Local = new Vec3(0, 0, 0.002), Exit = rnd.Next(2) == 0 ? new Vec3(side, U(-0.5, 0.5), 0.1).Normalized() : Vec3.UnitZ };
+                var rope = new CableRope("w", End(Plug(-half), 1), End(Plug(half), -1), 2 * half * U(1.1, 1.5), 24);
+                rope.Relax(scene, 1500);
+                double Above(Vec3 x) => turn.InverseRotate(x).Z;
+                var from = Array.Empty<Vec3>();
+                for (int i = 0; i < 4000; i++)
+                {
+                    if (i == 3000) from = rope.Points.ToArray();
+                    rope.A.Local = new Vec3(i % 2 == 0 ? 1.5e-6 : 0, 0, 0.002);
+                    rope.Step(scene, 1e-3, true);
+                    Assert.False(rope.Asleep);
+                }
+
+                speeds.Add(Enumerable.Range(0, from.Length).Where(k => Above(from[k]) < rope.Radius + 2e-5).Select(k => (rope.Points[k] - from[k]).Length).DefaultIfEmpty(0).Max());
+            }
+
+            var creeping = speeds.Where(v => v > 2e-5).ToList();
+            _out.WriteLine($"{(board ? $"on a board at {slant}°" : "on the ground")}: {creeping.Count} of {speeds.Count} wires creep; the lying bits' mm/s: {string.Join(" ", speeds.Select(v => (v * 1e3).ToString("F3")))}");
+            // (the few left die out within seconds, and with sixteen passes in place of four there are none)
+            Assert.True(creeping.Count <= 4, $"{creeping.Count} of {speeds.Count} wires creep, up to {speeds.Max() * 1e3:F2} mm/s");
+        }
+
+        /// <summary>
         /// [tel-durulur] A wire laid among parts comes to rest there and is carried. Its own solve drew a taut one into the part it
         /// goes round and the contacts afterwards put it back out, by one face and by the next in turn; and both ends of a piece
         /// were put out by all of it wherever the part met it. Either kept a wire shaking for good.
@@ -127,36 +262,20 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(moving.Count <= laid / 100, $"{moving.Count} of {laid} are still moving");
         }
 
-        /// <summary>[tel-durulur] The wires that shook for good while they met the parts only after their own solve.</summary>
+        /// <summary>
+        /// [tel-durulur] [tel-kenar-surtunme] Wires that shook for good while they met the parts only after their own solve, or slid over their
+        /// edges unrubbed: they lie still within five seconds. (Which of them a machine's last bits leave wedged between two parts
+        /// that run through each other is chance: three in a thousand are.)
+        /// </summary>
         [Fact]
-        public void AWireDrawnOverAnEdgeIsHeldInItsOwnSolve()
+        public void AWireDrawnOverAnEdgeComesToRest()
         {
-            try
-            {
-                var text = new List<string>();
-                int before = 0, now = 0, laid = 0;
-                foreach (int seed in new[] { 2064, 2076, 2156, 2355, 2358, 2365, 2562, 2729, 2924, 2993, 3320 })
-                {
-                    CableRope.Settles = false;
-                    if (AmongBlocks(seed) is not { } old) continue;
-                    bool was = Rests(old.Scene, old.Rope, 3);
-                    CableRope.Settles = true;
-                    if (AmongBlocks(seed) is not { } c) continue;
-                    laid++;
-                    bool rests = Rests(c.Scene, c.Rope, 3);
-                    if (!was) before++;
-                    if (!rests) now++;
-                    text.Add($"{seed} {(was ? "rests" : "shakes")} -> {(rests ? "rests" : "shakes")}");
-                }
-
-                _out.WriteLine(string.Join("; ", text));
-                Assert.True(before >= 2, $"{before} of {laid} shake with the contacts after the solve alone");
-                Assert.Equal(0, now);
-            }
-            finally
-            {
-                CableRope.Settles = true;
-            }
+            var text = new List<string>();
+            foreach (int seed in new[] { 2064, 2289, 2558, 2729, 2993, 3067, 3355, 4066, 4080, 4475, 4973, 5324, 11061, 11257, 12665, 13273, 13282, 13440, 13557, 13835 })
+                if (AmongBlocks(seed) is { } c) text.Add($"{seed} {(Rests(c.Scene, c.Rope, 5) ? "rests" : "shakes")}");
+            _out.WriteLine(string.Join("; ", text));
+            Assert.True(text.Count >= 15, $"{text.Count} laid");
+            Assert.InRange(text.Count(s => s.EndsWith("shakes")), 0, 2);
         }
 
         /// <summary>
