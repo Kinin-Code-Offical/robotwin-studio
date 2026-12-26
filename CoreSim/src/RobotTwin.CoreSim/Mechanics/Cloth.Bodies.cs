@@ -345,26 +345,26 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (ref readonly var t in Touches)
             {
                 if (!(t.Press > 0) || t.Self) continue;
-                double carries = t.Press * bears * t.Weight;
-                _bears[t.A] = Math.Max(_bears[t.A], carries);
+                double carries = t.Press * bears;
+                _bears[t.A] = Math.Max(_bears[t.A], carries * t.Shares.X);
                 if (t.B < 0) continue;
-                _bears[t.B] = Math.Max(_bears[t.B], carries);
-                _bears[t.C] = Math.Max(_bears[t.C], carries);
+                _bears[t.B] = Math.Max(_bears[t.B], carries * t.Shares.Y);
+                _bears[t.C] = Math.Max(_bears[t.C], carries * t.Shares.Z);
             }
 
             foreach (ref readonly var t in Touches)
                 if (t.Press > 0 && t.On >= 0)
                 {
                     var l = _loose[t.On];
-                    double each = l.Body.Mass / l.Count * t.Weight;
-                    Bear(t.A);
+                    double each = l.Body.Mass / l.Count;
+                    Bear(t.A, t.Shares.X);
                     if (t.B < 0) continue;
-                    Bear(t.B);
-                    Bear(t.C);
+                    Bear(t.B, t.Shares.Y);
+                    Bear(t.C, t.Shares.Z);
 
-                    void Bear(int k)
+                    void Bear(int k, double share)
                     {
-                        if (_between[k] == 3) _bears[k] += each;
+                        if (_between[k] == 3) _bears[k] += each * share;
                     }
                 }
         }
@@ -377,7 +377,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var t = ref all[i];
                 double was = t.K;
-                t.K = Stiff * invH2 * (t.B < 0 ? _bears[t.A] : t.Self ? Math.Max(_bears[t.A], _bears[t.B]) : _bears[t.A] + _bears[t.B] + _bears[t.C]);
+                t.K = Stiff * invH2 * (t.B < 0 ? _bears[t.A] : t.Self ? Math.Max(_bears[t.A], _bears[t.B]) : (_bears[t.A] * t.Shares.X + _bears[t.B] * t.Shares.Y + _bears[t.C] * t.Shares.Z) / t.Shares.LengthSquared);
                 if (t.Ks > 0 && t.Sunk > 0)
                 {
                     double bore = t.Sunk * t.Ks / t.K;

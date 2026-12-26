@@ -107,20 +107,51 @@ namespace RobotTwin.CoreSim.Tests
         /// the row past the edge fell for a step and was caught again, at 12–20 mm/s for ever.
         /// </summary>
         [Theory]
-        [InlineData(0.304, 0)]
-        [InlineData(0.31, 10)]
-        [InlineData(0.32, 0)]
-        [InlineData(0.34, 10)]
-        public void AClothALittleOverATablesEdgeLiesStill(double wide, double yaw)
+        [InlineData(0.304, 0, false)]
+        [InlineData(0.31, 10, false)]
+        [InlineData(0.32, 0, true)]
+        [InlineData(0.34, 10, false)]
+        [InlineData(0.4, 0, true)]   // [kumas-nokta] a point of it just over the table's corner
+        public void AClothALittleOverATablesEdgeLiesStill(double wide, double yaw, bool box)
         {
             var w = new WorldDocument();
+            if (box) w.AddBody("box", 0.1, 0.1, 0.1, new WorldPose { Z = 0.23 }, "PLA");
             w.AddBody("box", 0.3, 0.3, 0.2, new WorldPose(), "AHŞAP").IsStatic = true;
             w.AddBody("box", wide, wide, 0.0004, new WorldPose { Z = 0.21, Yaw = yaw }, "PAMUK").Parameters[WorldPhysics.ClothKey] = "true";
             var p = Built(w);
-            Run(p, 4);
             var c = p.Cloths.Single();
+            for (int i = 0; i < 80 && !c.Asleep; i++) Run(p, 0.1);
             _out.WriteLine($"{wide * 1e3:0} mm at {yaw}°: {Fastest(c) * 1e3:0.000} mm/s, asleep {c.Asleep}");
             Assert.True(c.Asleep);
+        }
+
+        /// <summary>
+        /// [kumas-nokta] A stiff sheet on a narrow ledge stands while its middle is over the ledge and tips over once it is past its edge, whatever its cells: it is pushed where
+        /// the ledge is. Pushed at its triangles' middles, one of eleven cells stood with its middle 8 mm past a ledge of 20 mm.
+        /// </summary>
+        [Theory]
+        [InlineData("6")]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void AStiffSheetTipsOnceItsMiddleIsPastItsLedge(string cells)
+        {
+            foreach (double ledge in new[] { 0.02, 0.03 })
+            {
+                Assert.True(Stands(ledge, ledge / 2 - 1e-3), $"{ledge * 1e3:0} mm: tips with its middle 1 mm within the edge");
+                Assert.False(Stands(ledge, ledge / 2 + 1e-3), $"{ledge * 1e3:0} mm: stands with its middle 1 mm past the edge");
+            }
+
+            bool Stands(double ledge, double off)
+            {
+                var w = new WorldDocument();
+                w.AddBody("box", ledge, 0.2, 0.2, new WorldPose(), "AHŞAP").IsStatic = true;
+                var sheet = w.AddBody("box", 0.3, 0.06, 0.002, new WorldPose { Z = 0.2006, X = off }, "PLA");
+                sheet.Parameters[WorldPhysics.ClothKey] = "true";
+                sheet.Parameters["cloth.cells"] = cells;
+                var p = Built(w);
+                Run(p, 2);
+                return p.Cloths.Single().Positions.Min(q => q.Z) > 0.15;
+            }
         }
 
         /// <summary>

@@ -255,10 +255,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 Squared(at4, of4);
             }
 
+            Span<double> share = stackalloc double[3];
             foreach (ref readonly var t in Touches)
             {
                 if (t.Off) continue;
-                double w = t.Weight * t.Weight;
                 if (t.Self)
                 {
                     foreach (int k in stackalloc[] { t.A, t.B })
@@ -273,10 +273,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 int many = t.B < 0 ? 1 : 3;
                 (at4[0], at4[1], at4[2]) = (t.A, t.B, t.C);
+                (share[0], share[1], share[2]) = (t.Shares.X, t.Shares.Y, t.Shares.Z);
                 for (int i = 0; i < many; i++) of4[i] = Own(at4[i], t.Out);
                 for (int i = 0; i < many; i++)
                     for (int j = 0; j <= i; j++)
                     {
+                        double w = share[i] * share[j];
                         Outer(at4[i], at4[j], of4[i] * ((t.K - t.Kt) * w), of4[j]);
                         if (i == j && !_pinned[at4[i]]) Diagonal(at4[i], t.Kt * w);
                         else if (i != j) Along(at4[i], at4[j], t.Kt * w);

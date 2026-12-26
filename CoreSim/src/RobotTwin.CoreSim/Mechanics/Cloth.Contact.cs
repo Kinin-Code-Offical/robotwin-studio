@@ -34,7 +34,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             /// <summary>What its springs answer a way with.</summary>
             public readonly Vec3 Against(Vec3 way) => way * Kt + Out * ((K - Kt) * Out.Dot(way));
-            public readonly double Weight => B < 0 || Self ? 1 : 1.0 / 3;
+
+            /// <summary>What each of its particles has of its way, and takes of its push: a triangle's by where in it the two meet.</summary>
+            public Vec3 Shares;
         }
 
         private const double Stiff = 100;   // the contact spring against the particle's own m/h²
@@ -184,6 +186,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double l = apart.Length;
                 if (l < 1e-12) return false;
                 inside = 2 * SelfRadius - l;
+                t.Shares = Whole;
                 Place(ref t, _p[t.A], apart / l, inside, _p[t.A] - _x[t.A] - (_p[t.B] - _x[t.B]));
                 return true;
             }
@@ -215,29 +218,38 @@ namespace RobotTwin.CoreSim.Mechanics
                     surface = Carried(b, p, h);
                 }
 
+                t.Shares = Whole;
                 Place(ref t, p, nrm, inside, _p[t.A] - _x[t.A] - surface);
                 if (t.On >= 0) t.Deep = t.Sunk + nrm.Dot(surface - p + _x[t.A]) + Math.Min(0, inside + nrm.Dot(p - _x[t.A] - _v[t.A] * h));
                 return true;
             }
 
             var body = t.Body!;
-            var mid = (_p[t.A] + _p[t.B] + _p[t.C]) / 3;
-            surface = Carried(body, mid, h);
-            // [kumas-uyku] how far its middle came in, which is what its springs push out: taken from its fastest corner, one that rocked on a table's edge was thrown up at
-            // each touch by more than it had come down with, and a cloth over a box never came to rest
-            var moved = mid - (_x[t.A] + _x[t.B] + _x[t.C]) / 3 - surface;
             double about = 0.1 * r;   // one that is only just out is still there
-            if (Into(body, t.A, t.B, t.C, r + about) is not { } push) return false;
+            if (Into(body, t.A, t.B, t.C, r + about, out var meets) is not { } push) return false;
             nrm = push / push.Length;
             inside = push.Length - about;
             // [kumas-kenar] one that bears stays until it bears no more: let go whenever a corner was as deep, the row past a table's edge fell for a step, was caught and let go
             // again, and a cloth that reached a little over the edge quivered at 12–20 mm/s for ever
             if (!(t.Press > 0) && (AtCorner(body, t.A, r) >= inside - 0.02 * r || AtCorner(body, t.B, r) >= inside - 0.02 * r || AtCorner(body, t.C, r) >= inside - 0.02 * r)) return false;
-            Place(ref t, mid, nrm, inside, moved);
+            // [kumas-nokta] it is pushed where the two meet: in the triangle's middle, one whose corner lay over a table's corner rocked about that middle for ever
+            t.Shares = meets.Shares;
+            inside = meets.Deep - about;
+            var at = Of(_p, t);
+            surface = Carried(body, at, h);
+            // [kumas-uyku] how far that point came in, which is what its springs push out: taken from its fastest corner, one that rocked on a table's edge was thrown up at
+            // each touch by more than it had come down with, and a cloth over a box never came to rest
+            var moved = at - Of(_x, t) - surface;
+            Place(ref t, at, nrm, inside, moved);
             // a body that can go is yet to make its way: what there is between them is where both would be, gone on as they went
-            if (t.On >= 0) t.Deep = t.Sunk - nrm.Dot(moved) + Math.Min(0, inside + nrm.Dot(moved + surface - (_v[t.A] + _v[t.B] + _v[t.C]) * (h / 3)));
+            if (t.On >= 0) t.Deep = t.Sunk - nrm.Dot(moved) + Math.Min(0, inside + nrm.Dot(moved + surface - Of(_v, t) * h));
             return true;
         }
+
+        private static readonly Vec3 Whole = new Vec3(1, 0, 0);
+
+        /// <summary>A triangle's particles' values where it is touched.</summary>
+        private static Vec3 Of(Vec3[] v, in Touch t) => v[t.A] * t.Shares.X + v[t.B] * t.Shares.Y + v[t.C] * t.Shares.Z;
 
         /// <summary>How far one of a triangle's particles is in: on a flat face the triangle is in no further, and the particle's own touch holds it.</summary>
         private double AtCorner(SceneBody body, int k, double r) =>
@@ -251,17 +263,24 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The least move out of a body for one of its triangles; null when they do not touch.</summary>
-        private Vec3? Into(SceneBody body, int a, int b, int c, double r) =>
-            Into(body, body.Orientation.InverseRotate(_p[a] - body.Position), body.Orientation.InverseRotate(_p[b] - body.Position), body.Orientation.InverseRotate(_p[c] - body.Position), r);
+        private Vec3? Into(SceneBody body, int a, int b, int c, double r, out (Vec3 Shares, double Deep) meets)
+        {
+            Vec3 la = body.Orientation.InverseRotate(_p[a] - body.Position), lb = body.Orientation.InverseRotate(_p[b] - body.Position), lc = body.Orientation.InverseRotate(_p[c] - body.Position);
+            meets = default;
+            if (Into(body, la, lb, lc, r, out var solid) is not { } push) return null;
+            meets = Meets(solid!, la, lb, lc, body.Orientation.InverseRotate(push), r);
+            return push;
+        }
 
         /// <summary>The same with the triangle in the body's own frame.</summary>
-        private static Vec3? Into(SceneBody body, Vec3 la, Vec3 lb, Vec3 lc, double r)
+        private static Vec3? Into(SceneBody body, Vec3 la, Vec3 lb, Vec3 lc, double r, out CollisionShape? solid)
         {
             Vec3? local = null;
+            solid = body.WireShape;
             if (body.Pieces is { Length: > 0 } pieces)
             {
                 foreach (var piece in pieces)
-                    if (TrianglePush(piece, la, lb, lc, r) is { } q && (local == null || q.LengthSquared > local.Value.LengthSquared)) local = q;
+                    if (TrianglePush(piece, la, lb, lc, r) is { } q && (local == null || q.LengthSquared > local.Value.LengthSquared)) (local, solid) = (q, piece);
             }
             else
             {
@@ -329,7 +348,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private Vec3 Went(in Touch t)
         {
             var w = Went(t.A);
-            return t.B < 0 ? w : t.Self ? w - Went(t.B) : (w + Went(t.B) + Went(t.C)) / 3;
+            return t.B < 0 ? w : t.Self ? w - Went(t.B) : w * t.Shares.X + Went(t.B) * t.Shares.Y + Went(t.C) * t.Shares.Z;
         }
 
         private Vec3 Went(int k) => _pinned[k] ? Vec3.Zero : new Vec3(_cx[k], _cx[_x.Length + k], _cx[2 * _x.Length + k]);
@@ -379,7 +398,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // on one flat face of a body that is nowhere hollow a triangle is in no further than its deepest particle, which has its own touch
                 var (one, face) = _on[a];
                 if (one == body && _on[b].Body == body && _on[c].Body == body && face.Dot(_on[b].Face) > 1 - 1e-12 && face.Dot(_on[c].Face) > 1 - 1e-12) continue;
-                if (_touchAt.ContainsKey((a, c, body)) || Into(body, la, lb, lc, r) is not { } push || push.LengthSquared < slight * slight) continue;
+                if (_touchAt.ContainsKey((a, c, body)) || Into(body, la, lb, lc, r, out _) is not { } push || push.LengthSquared < slight * slight) continue;
                 Add(scene, a, b, c, body, h, slight);
             }
         }
@@ -428,8 +447,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (ref readonly var t in Touches)
             {
                 if (t.Off) continue;
-                _presses[_pressCount++] = new Press { A = t.A, B = t.B, C = t.C, On = t.On, Weight = t.Weight, Kt = t.Kt, Kn = t.K - t.Kt, Out = t.Out, Arm = t.Arm };
-                double w = t.Weight;
+                _presses[_pressCount++] = new Press { A = t.A, B = t.B, C = t.C, On = t.On, Shares = t.Shares, Kt = t.Kt, Kn = t.K - t.Kt, Out = t.Out, Arm = t.Arm };
                 var push = t.Push;
                 if (t.On >= 0)
                 {
@@ -438,21 +456,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     var taken = t.Against(l.First + l.FirstTurn.Cross(t.Arm));
                     push -= taken;
                     var way = _p[t.A] - _x[t.A];
-                    if (t.B >= 0) way = (way + _p[t.B] - _x[t.B] + _p[t.C] - _x[t.C]) / 3;
+                    if (t.B >= 0) way = Of(_p, t) - Of(_x, t);
                     _work += taken.Dot(way);
                 }
 
-                push *= w;
-                Of(t.A, t, push, w * w);
+                On(t.A, t, push, t.Shares.X);
                 if (t.B < 0) continue;
-                Of(t.B, t, t.Self ? -push : push, w * w);
-                if (!t.Self) Of(t.C, t, push, w * w);
+                On(t.B, t, push, t.Self ? -1 : t.Shares.Y);
+                if (!t.Self) On(t.C, t, push, t.Shares.Z);
             }
 
-            void Of(int k, in Touch t, Vec3 push, double ww)
+            void On(int k, in Touch t, Vec3 push, double w)
             {
                 int at = _pad + k, m = _run;
-                double along = t.Kt * ww, into = (t.K - t.Kt) * ww;
+                double along = t.Kt * w * w, into = (t.K - t.Kt) * w * w;
+                push *= w;
                 var o = t.Out;
                 _force[at] += push.X;
                 _force[at + m] += push.Y;
@@ -470,8 +488,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private struct Press
         {
             public int A, B, C, On;
-            public double Weight, Kt, Kn;
-            public Vec3 Out, Arm;
+            public double Kt, Kn;
+            public Vec3 Out, Arm, Shares;
 
             public readonly Vec3 Against(Vec3 way) => way * Kt + Out * (Kn * Out.Dot(way));
         }
@@ -487,10 +505,9 @@ namespace RobotTwin.CoreSim.Mechanics
             var all = _presses.AsSpan(0, _pressCount);
             foreach (ref readonly var t in all)
             {
-                double w = t.Weight;
                 var s = new Vec3(d[x + t.A], d[y + t.A], d[z + t.A]);
                 if (t.C < -1) s -= new Vec3(d[x + t.B], d[y + t.B], d[z + t.B]);
-                else if (t.B >= 0) s = (s + new Vec3(d[x + t.B] + d[x + t.C], d[y + t.B] + d[y + t.C], d[z + t.B] + d[z + t.C])) * w;
+                else if (t.B >= 0) s = s * t.Shares.X + new Vec3(d[x + t.B], d[y + t.B], d[z + t.B]) * t.Shares.Y + new Vec3(d[x + t.C], d[y + t.C], d[z + t.C]) * t.Shares.Z;
                 var f = t.Against(s);
                 if (t.On >= 0)
                 {
@@ -498,21 +515,21 @@ namespace RobotTwin.CoreSim.Mechanics
                     _loose[t.On].T += t.Arm.Cross(f);
                 }
 
-                All(t, f * w);
+                All(t, f);
             }
 
             if (_loose.Count == 0) return;
             foreach (var l in _loose)
                 if (l.Count > 0) (l.F, l.T) = Give(l);
             foreach (ref readonly var t in all)
-                if (t.On >= 0) All(t, t.Against(_loose[t.On].F + _loose[t.On].T.Cross(t.Arm)) * -t.Weight);
+                if (t.On >= 0) All(t, t.Against(_loose[t.On].F + _loose[t.On].T.Cross(t.Arm)) * -1);
 
             void All(in Press t, Vec3 f)
             {
-                Put(t.A, f);
+                Put(t.A, f * t.Shares.X);
                 if (t.B < 0) return;
-                Put(t.B, t.C < -1 ? -f : f);
-                if (t.C >= 0) Put(t.C, f);
+                Put(t.B, f * (t.C < -1 ? -1 : t.Shares.Y));
+                if (t.C >= 0) Put(t.C, f * t.Shares.Z);
 
                 void Put(int k, Vec3 f)
                 {
@@ -548,10 +565,16 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                Ask(t.A, out1);
-                if (t.B < 0) continue;
-                Ask(t.B, out1);
-                Ask(t.C, out1);
+                if (t.B < 0)
+                {
+                    Ask(t.A, out1);
+                    continue;
+                }
+
+                out1 /= t.Shares.LengthSquared;   // the least that takes the point where it is touched so far
+                Ask(t.A, out1 * t.Shares.X);
+                Ask(t.B, out1 * t.Shares.Y);
+                Ask(t.C, out1 * t.Shares.Z);
             }
 
             for (int k = 0; k < _x.Length; k++) _x[k] += _low[k] + _high[k];
@@ -560,7 +583,7 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (ref readonly var t in Touches)
             {
                 if (!(t.Inside > slop) || t.Self) continue;
-                var gone = t.B < 0 ? Gone(t.A) : (Gone(t.A) + Gone(t.B) + Gone(t.C)) / 3;
+                var gone = t.B < 0 ? Gone(t.A) : Gone(t.A) * t.Shares.X + Gone(t.B) * t.Shares.Y + Gone(t.C) * t.Shares.Z;
                 double by = Math.Min(t.Inside - slop, most), left = by - t.Out.Dot(gone);
                 if (left > 1e-9 && t.Body is { IsStatic: false } b)
                 {
