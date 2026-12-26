@@ -470,7 +470,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         // [sifira-inis] when each winding's current, carried down by the diodes, reaches zero (∞: not on its way there)
         private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity }, _heldAt = { double.PositiveInfinity, double.PositiveInfinity };
         private bool _stepHigh, _hot;
-        private bool _logicMade;   // a DRV8825's own 3.3 V, there while VMOT is
         private double _vmot, _edgeTime = double.NaN, _interval, _from;
 
         public StepperDriver(string id, StepperChip chip, int vmot, int gnd, int out1A, int out1B, int out2A, int out2B, int vdd, int step, int dir, int enable, int ms1, int ms2, int ms3, int sleep, int reset) : base(id)
@@ -546,6 +545,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         // the regulator over the step under way: its gain with the integral's share, what it stands on, and how far short of its target the last step ended
         private readonly double[] _gain = new double[2], _base = new double[2], _short = new double[2];
+
+        /// <summary>[surucu-uyku] It holds its own SLEEP and RESET low until something makes them high (a DRV8825; an A4988 has no such resistors).</summary>
+        private bool PullsDown => Chip == StepperChip.Drv8825;
 
         private double MinimumVmot => Chip switch { StepperChip.Drv8825 => 8.2, StepperChip.Tmc2209 => 4.75, _ => 8.0 };
 
@@ -730,22 +732,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 }
             }
 
-            // Logic: the carrier's pull-downs on the microstep pins and EN, pull-ups on SLEEP and RESET, its supply's draw.
+            // Logic: the pull-downs on the microstep pins and EN, the supply's draw. [surucu-uyku] An A4988's carrier pulls SLEEP up and leaves
+            // RESET to its user (left open, nothing makes it high); a DRV8825 pulls both down inside, with STEP and DIR.
             if (Vdd > 0) ctx.AddConductance(Vdd, Gnd, 8e-3 / 5.0);
             foreach (int pin in new[] { Ms1, Ms2, Ms3, Enable })
                 if (pin > 0) ctx.AddConductance(pin, Gnd, 1e-5);
-            foreach (int pin in new[] { Sleep, ResetPin })
-            {
-                if (pin <= 0) continue;
-                if (Vdd > 0) ctx.AddConductance(pin, Vdd, 1e-4);
-                else
-                {
-                    // The DRV8825's own 3.3 V through the carrier's 10 kΩ (its Norton equivalent), [devre-isi] made from VMOT.
-                    ctx.AddConductance(pin, Gnd, 1e-4);
-                    if (_logicMade) ctx.AddCurrent(Vmot, pin, 3.3e-4);
-                }
-            }
-
+            if (Sleep > 0) ctx.AddConductance(Sleep, PullsDown ? Gnd : Vdd, PullsDown ? 1e-6 : 1e-4);
+            if (ResetPin > 0) ctx.AddConductance(ResetPin, Gnd, PullsDown ? 1e-5 : 1e-7);
+            if (PullsDown && Step > 0) ctx.AddConductance(Step, Gnd, 1e-5);
+            if (PullsDown && Dir > 0) ctx.AddConductance(Dir, Gnd, 1e-5);
             ctx.AddConductance(Vmot, Gnd, Vdd > 0 ? 1e-4 : 5e-4);   // quiescent draw (the DRV8825 runs its logic from VMOT)
         }
 
@@ -800,13 +795,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double vdd = Vdd > 0 ? ctx.V(Vdd, Gnd) : 3.3;
             _vmot = ctx.V(Vmot, Gnd);
-            bool logic = Vdd <= 0 && _vmot > 3.3;
-            if (logic != _logicMade)
-            {
-                _logicMade = logic;
-                ctx.RequestDiscontinuity();
-            }
-
             bool High(int pin, bool was)
             {
                 if (pin <= 0) return false;
@@ -923,14 +911,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // what it draws from VMOT standing
             // ... and in its carrier's resistors on the logic pins
             double Down(int pin) => pin > 0 ? 1e-5 * ctx.V(pin, Gnd) * ctx.V(pin, Gnd) : 0;
-            double Up(int pin)
-            {
-                if (pin <= 0) return 0;
-                double v = ctx.V(pin, Gnd);
-                return Vdd > 0 ? 1e-4 * (v - vdd) * (v - vdd) : 1e-4 * v * v + (_logicMade ? 3.3e-4 * (_vmot - v) : 0);
-            }
-
-            _loss = lost + Down(Ms1) + Down(Ms2) + Down(Ms3) + Down(Enable) + Up(Sleep) + Up(ResetPin) + (Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0) + _vmot * _vmot * (Vdd > 0 ? 1e-4 : 5e-4);
+            double Across(int a, int b, double g) => a > 0 ? g * ctx.V(a, b) * ctx.V(a, b) : 0;
+            _loss = lost + Down(Ms1) + Down(Ms2) + Down(Ms3) + Down(Enable) + Across(Sleep, PullsDown ? Gnd : Vdd, PullsDown ? 1e-6 : 1e-4)
+                + Across(ResetPin, Gnd, PullsDown ? 1e-5 : 1e-7) + (PullsDown ? Down(Step) + Down(Dir) : 0) + (Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0) + _vmot * _vmot * (Vdd > 0 ? 1e-4 : 5e-4);
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(_loss, ctx.Dt, ctx.AmbientTempC);
             // Thermal shutdown, back on 15 °C cooler.

@@ -31,6 +31,7 @@ namespace RobotTwin.CoreSim.Tests
             c.Add(new VoltageSource("VD", vdd, 0, 5.0));
             c.Add(new VoltageSource("VS", step, 0, new PulseWaveform(0, 5, 1 / rate, 5e-6, 0.002)));
             c.Add(new VoltageSource("VDIR", dir, 0, 5.0));
+            foreach (var (name, pin) in new[] { ("RST", rst), ("SLP", slp) }) c.Add(new Resistor("W" + name, vdd, pin, 0.05));   // [surucu-uyku]
             var driver = c.Add(new StepperDriver("U1", chip, vmot, 0, a1, a2, b1, b2, chip == StepperChip.Drv8825 ? -1 : vdd, step, dir, en, ms1, ms2,
                 chip == StepperChip.Tmc2209 ? -1 : ms3, chip == StepperChip.Tmc2209 ? -1 : slp, chip == StepperChip.Tmc2209 ? -1 : rst) { CurrentLimit = 1.0 });
             var motor = c.Add(new StepperMotor("M1", a1, a2, b1, b2) { MechanicallyDriven = true });

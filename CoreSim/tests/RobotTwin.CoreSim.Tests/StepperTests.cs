@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Tests
             c.Add(new VoltageSource("VD", vdd, 0, 5.0));
             c.Add(new VoltageSource("VS", step, 0, stepRate > 0 ? new PulseWaveform(0, 5, 1 / stepRate, 2e-6, 0.002) : (Waveform)0.0));
             c.Add(new VoltageSource("VDIR", dir, 0, forward ? 5.0 : 0.0));
+            foreach (var (name, pin) in new[] { ("RST", rst), ("SLP", slp) }) c.Add(new Resistor("W" + name, vdd, pin, 0.05));   // [surucu-uyku]
             if (!double.IsNaN(disableAt))
                 c.Add(new VoltageSource("VEN", en, 0, new PiecewiseLinearWaveform(new[] { (0.0, 0.0), (disableAt, 0.0), (disableAt + 1e-6, 5.0) })));
             if (sixteenth)

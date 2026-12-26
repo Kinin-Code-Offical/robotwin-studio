@@ -1365,6 +1365,26 @@ namespace RobotTwin.CoreSim.Design
                         "STBY'ı çip içeriden toprağa çeker: HIGH olmadıkça bütün çıkışlar açık kalır, motorlar dönmez.",
                         "STBY'ı VCC'ye bağlayın ya da kartın bir pinine bağlayıp yazılımda HIGH yapın.", part.RefDes));
 
+            foreach (var (part, def, _) in m.Parts.Values)   // [surucu-uyku]
+            {
+                bool down = def.Id == MotionParts.Drv8825Id;
+                if (!down && def.Id != MotionParts.A4988Id) continue;
+                string? rst = m.Net(part.RefDes, "RST"), slp = m.Net(part.RefDes, "SLP");
+                bool Held(string? net) => m.Conns(net).Any(c => !c.RefDes.Equals(part.RefDes, StringComparison.OrdinalIgnoreCase));
+                bool reset = !Held(rst) && (down || rst == null || rst != slp), sleep = down && !Held(slp);
+                if (!reset && !sleep) continue;
+                string pins = reset && sleep ? "RST, SLP" : reset ? "RST" : "SLP";
+                list.Add(new Diagnosis(DiagnosisSeverity.Warning, "DRIVER_ASLEEP", $"{part.RefDes}: {pins} bağlı değil",
+                    down ? "Çip RST ile SLP'yi içeriden toprağa çeker: ikisi de HIGH olmadıkça çıkışları kapalı kalır, motor dönmez."
+                        : "Bu kartta RST'yi HIGH yapan bir şey yoktur: boştayken çip sıfırlamada kalır, motor dönmez.",
+                    down ? "RST ile SLP'yi 3,3–5 V'a ya da kartın bir pinine bağlayın." : "RST'yi yanındaki SLP'ye ya da VDD'ye bağlayın.", part.RefDes)
+                {
+                    TitleEnglish = $"{part.RefDes}: {pins} not connected",
+                    DetailEnglish = down ? "The chip pulls RST and SLP to ground inside: unless both are HIGH its outputs stay off and the motor doesn't turn."
+                        : "Nothing on this board makes RST HIGH: left open, the chip stays in reset and the motor doesn't turn."
+                });
+            }
+
             if (m.Sim == null || m.Compiled == null) return;
             foreach (var (part, _, _) in m.Parts.Values)
             {

@@ -73,6 +73,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Wire(drv, "1B", motor, "A-", green);
             Wire(drv, "2A", motor, "B+", red);
             Wire(drv, "2B", motor, "B-", blue);
+            Wire(vdd, "+", drv, "RST", red);   // [surucu-uyku] left open, it keeps the chip in reset
             // The mechanics, placed: the coupler over the motor's shaft (42–64 mm up) and the screw's foot in it.
             Put("coupler-5-8", 0, 0, 0.048);
             Put("screw-t8x8-300", 0, 0, 0.062);

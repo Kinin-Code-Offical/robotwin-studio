@@ -49,6 +49,65 @@ namespace RobotTwin.CoreSim.Tests
             return (InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib, compiled, sim, stress)), sim, compiled, stress);
         }
 
+        /// <summary>A stepper motor on a driver's carrier, 12 V for it and 5 V for its logic, and the wires given ("RST-SLP", "RST-VDD") on its reset and sleep pins.</summary>
+        private static Schematic Stepper(string driver, string wires, string volts = "12", string imax = "", string motor = "nema17-17hs4401")
+        {
+            var sch = new Schematic();
+            SchematicPart vm = Add(sch, "dc-source", 0), logic = Add(sch, "dc-source", 0, 40), u = Add(sch, driver, 40), m = Add(sch, motor, 80);
+            vm.Parameters["voltage"] = volts;
+            logic.Parameters["voltage"] = "5";
+            if (imax.Length > 0) u.Parameters["imax"] = imax;
+            Tie(sch, vm, "+", "VM");
+            Tie(sch, vm, "-", "GND");
+            Tie(sch, logic, "+", "V5");
+            Tie(sch, logic, "-", "GND");
+            var pins = Lib.Get(u.PartId)!.Pins.Where(p => p.X > 0).OrderBy(p => p.Y).Select(p => p.Name).ToArray();   // supply, ground, B, B, A, A, logic supply (or a fault's), ground
+            Tie(sch, u, pins[0], "VM");
+            Tie(sch, u, pins[1], "GND");
+            foreach (var (pin, lead) in new[] { (pins[2], "B-"), (pins[3], "B+"), (pins[4], "A+"), (pins[5], "A-") })
+            {
+                Tie(sch, u, pin, "OUT" + pin);
+                Tie(sch, m, lead, "OUT" + pin);
+            }
+
+            if (driver != "drv8825") Tie(sch, u, pins[6], "V5");
+            foreach (string wire in wires.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string net = wire.EndsWith("VDD", StringComparison.Ordinal) ? "V5" : "RS";
+                Tie(sch, u, wire.Substring(0, 3), net);
+                if (net == "RS") Tie(sch, u, "SLP", net);
+            }
+
+            return sch;
+        }
+
+        /// <summary>
+        /// [surucu-uyku] What a carrier does with RST and SLP left open is its chip's: an A4988 stays in reset until RST is wired (to the
+        /// SLP beside it, which it pulls up), a DRV8825 pulls both down inside, a TMC2209 has neither. All three ran with nothing on them.
+        /// </summary>
+        [Theory]
+        [InlineData("a4988", "", false, "RST")]
+        [InlineData("a4988", "RST-SLP", true, null)]
+        [InlineData("a4988", "RST-VDD", true, null)]
+        [InlineData("drv8825", "", false, "RST, SLP")]
+        [InlineData("drv8825", "RST-SLP", false, "RST, SLP")]
+        [InlineData("drv8825", "RST-VDD", false, "SLP")]
+        [InlineData("drv8825", "RST-VDD SLP-VDD", true, null)]
+        [InlineData("tmc2209", "", true, null)]
+        public void AStepperDriversOpenResetAndSleepPinsKeepItOff(string driver, string wires, bool runs, string? told)
+        {
+            var sch = Stepper(driver, wires);
+            var (list, _, compiled, _) = Simulate(sch, 0.1);
+            var chip = compiled.Circuit.Devices.OfType<StepperDriver>().Single();
+            var motor = compiled.Circuit.Devices.OfType<StepperMotor>().Single();
+            Assert.Equal(runs, chip.Enabled);
+            Assert.InRange(Math.Abs(motor.CurrentA), runs ? 0.5 : 0, runs ? 1.5 : 1e-6);
+            string part = sch.Parts.Single(p => p.PartId == Lib.Get(p.PartId)!.Id && MotionParts.IsDriver(p.PartId)).RefDes;
+            var expected = told == null ? Array.Empty<string>() : new[] { $"{part}: {told} not connected" };
+            Assert.Equal(expected, list.Where(d => d.Code == "DRIVER_ASLEEP").Select(d => d.InEnglish().Title));
+            Assert.Equal(expected, Analyze(sch).Where(d => d.Code == "DRIVER_ASLEEP").Select(d => d.InEnglish().Title));   // and before it runs
+        }
+
         [Fact]
         public void LedStraightAcrossABatteryNeedsAResistor()
         {
