@@ -49,6 +49,10 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("cooling-ball")]
         [InlineData("terminal-speed")]
         [InlineData("magnet-in-tube")]
+        [InlineData("mutual-inductance")]
+        [InlineData("heat-conduction")]
+        [InlineData("friction-heat")]
+        [InlineData("gear-pair")]
         public void ABenchmarkWorldMeetsItsExpectedResults(string stem)
         {
             var bench = JsonNode.Parse(File.ReadAllText(Path.Combine(Root(), "benchmarks", stem + ".json")))!;
@@ -119,6 +123,22 @@ namespace RobotTwin.CoreSim.Tests
                     case "magnet-in-tube":
                         ValidationRecord.At("bench.magnet-in-tube", 3, ValidationRecord.Text("{0} m/s ({1})", "{0} m/s ({1})",
                             ValidationRecord.Num(Mean("speed at 1 s (m/s)"), "0.0000"), ValidationRecord.Pct(Diff("speed at 1 s (m/s)") * 100, "+0.00")));
+                        break;
+                    case "mutual-inductance":
+                        ValidationRecord.At("bench.mutual-inductance", 3, ValidationRecord.Text("{0} mV ({1}), {2} mV ({3}); dik bobinde 0", "{0} mV ({1}), {2} mV ({3}); 0 across",
+                            ValidationRecord.Num(Mean("30 mm away (V)") * 1000, "0.0000"), ValidationRecord.Pct(Diff("30 mm away (V)") * 100, "+0.00"),
+                            ValidationRecord.Num(Mean("60 mm away (V)") * 1000, "0.0000"), ValidationRecord.Pct(Diff("60 mm away (V)") * 100, "+0.00")));
+                        break;
+                    case "heat-conduction":
+                        ValidationRecord.At("bench.heat-conduction", 3, ValidationRecord.Text("{0} °C", "{0} °C", ValidationRecord.Num(Mean("hot cube at the end (°C)"), "0.000")));
+                        break;
+                    case "friction-heat":
+                        ValidationRecord.At("bench.friction-heat", 3, ValidationRecord.Text("disk {0} K ({1}), yatak {2} K; sürtünmesiz çift soğuk", "disc {0} K ({1}), seat {2} K; the pair without friction cold",
+                            ValidationRecord.Num(Mean("disc (K)"), "0.0000"), ValidationRecord.Pct(Diff("disc (K)") * 100, "+0.00"), ValidationRecord.Num(Mean("seat (K)"), "0.0000")));
+                        break;
+                    case "gear-pair":
+                        ValidationRecord.At("bench.gear-pair", 3, ValidationRecord.Text("{0} s ve {1} s; ayrılan çark kıpırdamaz", "{0} s and {1} s; the gear taken apart does not move",
+                            ValidationRecord.Num(Mean("driver, a quarter turn (s)"), "0.0000"), ValidationRecord.Num(Mean("driven, a quarter turn back (s)"), "0.0000")));
                         break;
                     case "heated-block":
                         ValidationRecord.At("bench.heated-block", 3, ValidationRecord.Text("{0} K ({1})", "{0} K ({1})",

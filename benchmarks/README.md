@@ -28,6 +28,10 @@ The exit code is 0 when every run passed. The Python tests run the whole suite (
 | `cooling-ball.json` | A 25 mm aluminium ball at 80 °C in still 25 °C air | Yovanovich's law for any shape with radiation: 74.55 °C after 100 s | 74.59 °C |
 | `terminal-speed.json` | A 40 mm, 2.7 g ball falling from 45 m | √(2·W/(ρ·C_D·A)) = 8.717 m/s, C_D by Clift and Gauvin | 8.703 m/s (−0.16 %) |
 | `magnet-in-tube.json` | A 5.89 g N42 magnet in a Ø26 × 2 mm copper tube | its eddy drag σ·w·2π·a·v·∫B_ρ² dz carries its weight at 0.2479 m/s | 0.2481 m/s (+0.08 %) |
+| `mutual-inductance.json` | Two coils 30 and 60 mm along the axis of a coil driven at 100 Hz, a third across it | ω·M·Î, M from Maxwell's formula for two loops over both windings: 6.2524 and 1.2416 mV; 0 across | 6.2465 and 1.2405 mV (−0.09 %); 0 |
+| `heat-conduction.json` | 5 W through a soldered copper, steel, copper row of 20 mm cubes to 25 °C | Fourier's law through the steel, the solder and the copper, less the air's share: 30.722 °C | 30.731 °C |
+| `friction-heat.json` | A copper disc turning against 0.2 N·m at 100 rad/s for 10 s, and a pair without friction | ΔT = τ·ω·t/(2·m·c) = 1.2987 K; 0 without friction | 1.2971 K (−0.13 %); 0 |
+| `gear-pair.json` | A 20-tooth gear at 90°/s meshing with one of 40, 3 mm clear of another | a quarter turn in 1 s and, the other way, in 2 s; the gear taken apart stands | 1.0000 and 2.0000 s; 0 |
 
 A benchmark file:
 
@@ -57,4 +61,6 @@ silindirin hızı (Q/A) ve emniyet basıncı, A4 kâğıdın üç eğimle düş�
 blok (a = F/m − μ·g), sürtünmesiz ve sürtünmeli 30°'lik rampa, itilerek yuvarlanan bilye (a = F/1,4m), menteşeli makaradan
 geçen dünya ipinde Atwood makinesi, 10 g'lık pulun üstünde 10 kg'lık blok, 20 W'la ısıtılan alüminyum blok (ΔT = P·t/(m·c)) ve zıt ya da aynı kutupları
 karşılıklı N42 diskler (iki diskin kesin kuvveti; ters çevrilen disk çekmeyi itmeye çevirir), durgun havada soğuyan alüminyum
-bilye, havada son hızına ulaşan top ve bakır boruda girdap akımlarının tuttuğu mıknatıs.
+bilye, havada son hızına ulaşan top, bakır boruda girdap akımlarının tuttuğu mıknatıs, bir bobinin 30 ve 60 mm ötedeki eşlerinde
+oluşturduğu gerilim (dik duran eşinde 0), lehimli üç küpten geçen 5 W (Fourier), sürtünen bir menteşenin ısıttığı disk ile yatağı ve
+kavrayan dişli çifti (ayrılan dişli dönüşü aktarmaz).

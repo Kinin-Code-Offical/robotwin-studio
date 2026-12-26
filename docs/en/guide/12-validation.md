@@ -884,6 +884,10 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.cooling-ball-->A 25 mm aluminium ball at 80 °C cooling in still 25 °C air | Yovanovich's law (Nu = 3.545 + 1.023·F·Ra^¼ over √A) and radiation: 74.55 °C after 100 s | 74.58 °C |
 | <!--v:bench.terminal-speed-->A 40 mm, 2.7 g ball falling from 45 m | √(2·W/(ρ·C_D·A)) = 8.717 m/s, C_D 0.462 at Re 22,500 by Clift and Gauvin's curve | 8.703 m/s (−0.16 %) |
 | <!--v:bench.magnet-in-tube-->A 5.89 g N42 magnet falling in an upright copper tube (Ø26 × 2 mm) | σ·w·2π·a·v·∫B_ρ² dz = m·g: 0.2479 m/s | 0.2481 m/s (+0.08 %) |
+| <!--v:bench.mutual-inductance-->Two alike coils (500 turns, Ø40 × 20 mm) 30 and 60 mm along the axis of one driven at 100 Hz, and one lying across it | ω·M·Î, M from Maxwell's formula for two loops integrated over both windings: 6.2524 and 1.2416 mV; 0 across | 6.2465 mV (−0.09 %), 1.2405 mV (−0.09 %); 0 across |
+| <!--v:bench.heat-conduction-->A copper cube taking 5 W, a steel one and a copper one kept at 25 °C, 20 mm each, soldered in a row | P·(L/kA + the solder + inside the copper), less what the air takes: 30.722 °C | 30.731 °C |
+| <!--v:bench.friction-heat-->A 200 g copper disc turning at 100 rad/s with 0.2 N·m of friction and its alike seat, 10 s; beside them a pair without friction | ΔT = τ·ω·t/(2·m·c) = 1.2987 K; 0 without friction | disc 1.2971 K (−0.13 %), seat 1.2971 K; the pair without friction cold |
+| <!--v:bench.gear-pair-->A 20-tooth gear turning at 90°/s meshes with one of 40 teeth and stands 3 mm clear of another | a quarter turn in 1 s and, the other way, in 2 s; the gear taken apart stands | 1.0000 s and 2.0000 s; the gear taken apart does not move |
 
 ## For your own model
 

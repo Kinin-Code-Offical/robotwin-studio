@@ -1,0 +1,98 @@
+{
+  "name": "Heat conduction",
+  "about": {
+    "en": "Three 20 mm cubes soldered in a row: the first, copper, takes 5 W; a steel one hands them on; the last, copper, is kept at 25 °C. Fourier's law through the steel's whole length, L/(k·A) = 0.02 m / (50 W/(m·K) × 400 mm²) = 1 K/W, the two layers of solder (0.0417 each) and the copper from its middle to its face (0.0417 each) make 1.1667 K/W: 5.83 K, of which the still air round the cubes (about 0.013 W/K each) takes back 0.11. The hot cube settles at 30.72 °C.",
+    "tr": "Sırayla lehimlenmiş 20 mm'lik üç küp: ilki bakır, 5 W alır; çelik olan iletir; sonuncusu bakır, 25 °C'de tutulur. Çeliğin bütün boyunca Fourier yasası, L/(k·A) = 0,02 m / (50 W/(m·K) × 400 mm²) = 1 K/W, iki lehim katı (0,0417'şer) ve bakırın ortasından yüzüne yolu (0,0417'şer) toplam 1,1667 K/W eder: 5,83 K; küplerin çevresindeki durgun hava (her birinde yaklaşık 0,013 W/K) bunun 0,11'ini geri alır. Sıcak küp 30,72 °C'de durulur."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        -0.02,
+        0,
+        0.5
+      ],
+      "fixed": true,
+      "material": "copper",
+      "name": "Hot",
+      "params": {
+        "heat.w": 5
+      }
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0,
+        0,
+        0.5
+      ],
+      "fixed": true,
+      "material": "steel",
+      "name": "Bar"
+    },
+    {
+      "op": "add_body",
+      "shape": "box",
+      "size": [
+        0.02,
+        0.02,
+        0.02
+      ],
+      "position": [
+        0.02,
+        0,
+        0.5
+      ],
+      "fixed": true,
+      "material": "copper",
+      "name": "Cold",
+      "params": {
+        "temperature": 25,
+        "heat.hold": 25
+      }
+    },
+    {
+      "op": "join",
+      "a": "Bar",
+      "b": "Hot",
+      "kind": "fixed",
+      "fastening": "lehim"
+    },
+    {
+      "op": "join",
+      "a": "Cold",
+      "b": "Bar",
+      "kind": "fixed",
+      "fastening": "lehim"
+    }
+  ],
+  "experiment": {
+    "name": "Heat conduction",
+    "duration": 400.0,
+    "sample_interval": 0.5,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "hot cube at the end (°C)",
+        "source": "Hot.temperature",
+        "reduce": "final",
+        "theory": 30.722,
+        "accept": "30.665 .. 30.779"
+      }
+    ]
+  }
+}

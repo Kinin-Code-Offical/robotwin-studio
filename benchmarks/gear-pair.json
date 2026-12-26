@@ -1,0 +1,172 @@
+{
+  "name": "Gear pair",
+  "about": {
+    "en": "A 20-tooth gear turned at 90°/s stands on parallel shafts between two of 40 teeth (module 1). One meets it at its pitch circle, 30 mm between the axes: involute teeth pass the turning at exactly 20:40, the other way round, so the driver has made a quarter turn after 1 s and the driven gear after 2. The other stands 35 mm away, its teeth clear of the driver's by 3 mm: taken apart, the gears pass nothing on.",
+    "tr": "90°/s ile döndürülen 20 dişli çark, paralel millerde 40 dişli iki çarkın arasında durur (modül 1). Biriyle adım dairesinde buluşur, eksenler arası 30 mm: evolvent dişler dönüşü tam 20:40 ve ters yönde geçirir; süren çark çeyrek turu 1 saniyede, sürülen 2 saniyede tamamlar. Öteki 35 mm uzakta, dişleri sürenin dişlerinden 3 mm açıktadır: ayrılan dişliler dönüşü aktarmaz."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_part",
+      "part": "shaft-8-100",
+      "name": "Driver",
+      "position": [
+        0,
+        0,
+        0.02
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        0,
+        0,
+        0.025
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        0,
+        0,
+        0.105
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "gear-m1-z20-b8",
+      "name": "Driver gear",
+      "position": [
+        0,
+        0,
+        0.06
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "shaft-8-100",
+      "name": "Driven",
+      "position": [
+        0.03,
+        0,
+        0.02
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        0.03,
+        0,
+        0.025
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        0.03,
+        0,
+        0.105
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "gear-m1-z40-b8",
+      "name": "Driven gear",
+      "position": [
+        0.03,
+        0,
+        0.06
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "shaft-8-100",
+      "name": "Apart",
+      "position": [
+        -0.035,
+        0,
+        0.02
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        -0.035,
+        0,
+        0.025
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "bearing-608zz",
+      "position": [
+        -0.035,
+        0,
+        0.105
+      ],
+      "fixed": true
+    },
+    {
+      "op": "add_part",
+      "part": "gear-m1-z40-b8",
+      "name": "Apart gear",
+      "position": [
+        -0.035,
+        0,
+        0.06
+      ]
+    },
+    {
+      "op": "assemble"
+    },
+    {
+      "op": "joint",
+      "joint": "J1",
+      "motor": {
+        "mode": "speed",
+        "target": 90,
+        "max_force": 5
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Gear pair",
+    "duration": 2.5,
+    "sample_interval": 0.001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "driver, a quarter turn (s)",
+        "source": "Driver.yaw",
+        "reduce": "time >= 90",
+        "theory": 1.0,
+        "accept": "0.998 .. 1.002"
+      },
+      {
+        "name": "driven, a quarter turn back (s)",
+        "source": "Driven.yaw",
+        "reduce": "time <= -90",
+        "theory": 2.0,
+        "accept": "1.996 .. 2.004"
+      },
+      {
+        "name": "gear taken apart (deg)",
+        "source": "Apart.yaw",
+        "reduce": "range",
+        "theory": 0,
+        "accept": "-1e-6 .. 1e-6"
+      }
+    ]
+  }
+}

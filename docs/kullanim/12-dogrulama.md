@@ -884,6 +884,10 @@ Her biri bir şablon ve ölçütleri teorinin değerini ve bir koşunun düşmes
 | <!--v:bench.cooling-ball-->25 °C durgun havada soğuyan 80 °C'lik 25 mm alüminyum bilye | Yovanovich'in bağıntısı (√A üzerinden Nu = 3,545 + 1,023·F·Ra^¼) ve ışınım: 100 s sonra 74,55 °C | 74,58 °C |
 | <!--v:bench.terminal-speed-->45 m'den düşen 40 mm'lik, 2,7 g'lık top | √(2·W/(ρ·C_D·A)) = 8,717 m/s, Clift ve Gauvin'in eğrisinden C_D 0,462 (Re 22 500) | 8,703 m/s (−%0,16) |
 | <!--v:bench.magnet-in-tube-->Dik bakır boruda (Ø26 × 2 mm) düşen 5,89 g'lık N42 mıknatıs | σ·w·2π·a·v·∫B_ρ² dz = m·g: 0,2479 m/s | 0,2481 m/s (+%0,08) |
+| <!--v:bench.mutual-inductance-->100 Hz'de sürülen bobinin (500 sarım, Ø40 × 20 mm) ekseninde 30 ve 60 mm ötede eş iki bobin, biri de eksene dik | ω·M·Î, M Maxwell'in halka bağıntısının iki sargı boyunca integrali: 6,2524 ve 1,2416 mV; dik bobinde 0 | 6,2465 mV (−%0,09), 1,2405 mV (−%0,09); dik bobinde 0 |
+| <!--v:bench.heat-conduction-->5 W alan bakır küp, çelik küp ve 25 °C'de tutulan bakır küp, 20 mm'lik, lehimli | P·(L/kA + lehim + bakırın içi), havanın aldığı düşülmüş: 30,722 °C | 30,731 °C |
+| <!--v:bench.friction-heat-->0,2 N·m sürtünmeyle 100 rad/s dönen 200 g bakır disk ve eş yatağı, 10 s; yanında sürtünmesiz bir çift | ΔT = τ·ω·t/(2·m·c) = 1,2987 K; sürtünmesiz çiftte 0 | disk 1,2971 K (−%0,13), yatak 1,2971 K; sürtünmesiz çift soğuk |
+| <!--v:bench.gear-pair-->90°/s ile dönen 20 dişli çark 40 dişli bir çarkla kavrar, bir başkasının 3 mm açığında durur | çeyrek tur 1 s ve ters yönde 2 s; ayrılan çark durur | 1,0000 s ve 2,0000 s; ayrılan çark kıpırdamaz |
 
 ## Sizin modeliniz için
 

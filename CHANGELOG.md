@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Four more benchmark worlds:** the voltage two coils pick up from a third 30 and 60 mm away (Maxwell's formula within 0.1 %, none in one lying across), 5 W through a soldered row of copper, steel and copper (Fourier's law), a disc and its seat warmed by a turning joint's friction (0.13 %), and a pair of gears, which turn nothing once taken apart. All run through the API in every test round.
 - **Gears, pulleys, bearings, shafts, lead screws and racks through the API too.** `parts.list` lists them, `world.edit`'s `add_part` places them, and they join themselves by where they stand as in the app: a shaft turns in its bearings, a gear is fixed on its shaft, gears whose pitch circles touch mesh. The answer's `mechanism` says what joined and what keeps the machine from working; `fit_belt` puts a closed GT2 belt round two pulleys and says how long it is. [guc-aktarim-api]
 - `render.frame`, `render.record` and `analysis.frame` take `device`: auto, cpu or gpu, and a realistic picture's answer names what drew it. `cpu` gives the same picture on every computer. [bas-gpu]
 - The material editor asks for a brittle material's Weibull modulus, beside its compressive strength. [kucuk-parca]

@@ -1,0 +1,154 @@
+{
+  "name": "Heat from friction",
+  "about": {
+    "en": "A 200 g copper disc turns at 100 rad/s against its alike seat on a hinge with 0.2 N·m of friction: 20 W, half to each. In 10 s each takes 100 J into m·c = 0.2 kg × 385 J/(kg·K) and warms by 1.2987 K, less the tenth of a per cent the air carries off. A second pair turns as fast without friction and stays cold.",
+    "tr": "200 g'lık bakır disk, 0,2 N·m sürtünmeli menteşede eş yatağına karşı 100 rad/s ile döner: 20 W, yarısı birine yarısı ötekine. 10 saniyede her biri 100 J alır; m·c = 0,2 kg × 385 J/(kg·K), 1,2987 K ısınır, binde bir kadarını hava götürür. İkinci çift aynı hızda sürtünmesiz döner ve soğuk kalır."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.04,
+        0.04,
+        0.02
+      ],
+      "position": [
+        0,
+        0,
+        0.5
+      ],
+      "material": "copper",
+      "mass_g": 200,
+      "name": "Seat",
+      "fixed": true
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.04,
+        0.04,
+        0.02
+      ],
+      "position": [
+        0,
+        0,
+        0.53
+      ],
+      "material": "copper",
+      "mass_g": 200,
+      "name": "Disc"
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.04,
+        0.04,
+        0.02
+      ],
+      "position": [
+        0.2,
+        0,
+        0.5
+      ],
+      "material": "copper",
+      "mass_g": 200,
+      "name": "Smooth seat",
+      "fixed": true
+    },
+    {
+      "op": "add_body",
+      "shape": "cylinder",
+      "size": [
+        0.04,
+        0.04,
+        0.02
+      ],
+      "position": [
+        0.2,
+        0,
+        0.53
+      ],
+      "material": "copper",
+      "mass_g": 200,
+      "name": "Smooth disc"
+    },
+    {
+      "op": "join",
+      "a": "Disc",
+      "b": "Seat",
+      "kind": "hinge",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "anchor": [
+        0,
+        0,
+        0.53
+      ],
+      "friction": 0.2,
+      "motor": {
+        "mode": "speed",
+        "target": 5729.578,
+        "max_force": 5
+      }
+    },
+    {
+      "op": "join",
+      "a": "Smooth disc",
+      "b": "Smooth seat",
+      "kind": "hinge",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "anchor": [
+        0.2,
+        0,
+        0.53
+      ],
+      "friction": 0,
+      "motor": {
+        "mode": "speed",
+        "target": 5729.578,
+        "max_force": 5
+      }
+    }
+  ],
+  "experiment": {
+    "name": "Heat from friction",
+    "duration": 10.0,
+    "sample_interval": 0.01,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "disc (K)",
+        "source": "Disc.temperature",
+        "reduce": "range",
+        "theory": 1.2987,
+        "accept": "1.2857 .. 1.3117"
+      },
+      {
+        "name": "seat (K)",
+        "source": "Seat.temperature",
+        "reduce": "range",
+        "theory": 1.2987,
+        "accept": "1.2857 .. 1.3117"
+      },
+      {
+        "name": "smooth disc (K)",
+        "source": "Smooth disc.temperature",
+        "reduce": "range",
+        "theory": 0,
+        "accept": "-0.002 .. 0.002"
+      }
+    ]
+  }
+}

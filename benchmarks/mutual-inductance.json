@@ -1,0 +1,152 @@
+{
+  "name": "Mutual inductance",
+  "about": {
+    "en": "Four alike coils (500 turns on 40 mm, 20 mm long, 100 Ω). 1 V at 100 Hz from a 50 Ω generator drives the first; two stand on its axis 30 and 60 mm away, the fourth lies across it. Each open secondary carries ω·M·Î with M from Maxwell's formula for two coaxial loops, integrated over both windings (1.4941 and 0.2967 mH), Î = 1 V / |150 Ω + jω·10.373 mH|: 6.2524 and 1.2416 mV. The coil lying across takes no flux and gives nothing: turned round, the cause is gone and so is the effect.",
+    "tr": "Eş dört bobin (40 mm üzerinde 500 sarım, 20 mm boy, 100 Ω). İlkini 50 Ω'luk üreteçten 100 Hz'de 1 V sürer; ikisi onun ekseninde 30 ve 60 mm ötede durur, dördüncüsü eksene dik yatar. Açık uçlu her ikincilde ω·M·Î oluşur; M, eş eksenli iki halka için Maxwell'in bağıntısının iki sargı boyunca integrali (1,4941 ve 0,2967 mH), Î = 1 V / |150 Ω + jω·10,373 mH|: 6,2524 ve 1,2416 mV. Dik yatan bobinden akı geçmez, gerilimi de olmaz: neden ortadan kalkınca sonuç da kalkar."
+  },
+  "example": "empty",
+  "edit": [
+    {
+      "op": "add_part",
+      "part": "coil",
+      "name": "Primary",
+      "position": [
+        0,
+        0,
+        0.2
+      ],
+      "fixed": true,
+      "params": {
+        "turns": 500,
+        "diameter": 40,
+        "length": 20,
+        "resistance": 100
+      }
+    },
+    {
+      "op": "add_part",
+      "part": "coil",
+      "name": "Near",
+      "position": [
+        0,
+        0,
+        0.23
+      ],
+      "fixed": true,
+      "params": {
+        "turns": 500,
+        "diameter": 40,
+        "length": 20,
+        "resistance": 100
+      }
+    },
+    {
+      "op": "add_part",
+      "part": "coil",
+      "name": "Far",
+      "position": [
+        0,
+        0,
+        0.14
+      ],
+      "fixed": true,
+      "params": {
+        "turns": 500,
+        "diameter": 40,
+        "length": 20,
+        "resistance": 100
+      }
+    },
+    {
+      "op": "add_part",
+      "part": "coil",
+      "name": "Across",
+      "position": [
+        0,
+        0.01,
+        0.29
+      ],
+      "fixed": true,
+      "params": {
+        "turns": 500,
+        "diameter": 40,
+        "length": 20,
+        "resistance": 100
+      },
+      "rpy_deg": [
+        90,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "add_part",
+      "part": "siggen-sine",
+      "name": "Generator",
+      "position": [
+        0.15,
+        0,
+        0
+      ],
+      "params": {
+        "frequency": 100,
+        "amplitude": 1
+      }
+    },
+    {
+      "op": "connect",
+      "a": "Generator:+",
+      "b": "Primary:1"
+    },
+    {
+      "op": "connect",
+      "a": "Generator:-",
+      "b": "Primary:2"
+    },
+    {
+      "op": "connect",
+      "a": "Generator:-",
+      "b": "Near:2"
+    },
+    {
+      "op": "connect",
+      "a": "Generator:-",
+      "b": "Far:2"
+    },
+    {
+      "op": "connect",
+      "a": "Generator:-",
+      "b": "Across:2"
+    }
+  ],
+  "experiment": {
+    "name": "Mutual inductance",
+    "duration": 0.1,
+    "sample_interval": 0.0001,
+    "repeats": 1,
+    "firmware": false,
+    "metrics": [
+      {
+        "name": "30 mm away (V)",
+        "source": "node:O2/L1.1",
+        "reduce": "max",
+        "theory": 0.00625244,
+        "accept": "0.006221 .. 0.006284"
+      },
+      {
+        "name": "60 mm away (V)",
+        "source": "node:O3/L1.1",
+        "reduce": "max",
+        "theory": 0.00124162,
+        "accept": "0.0012354 .. 0.0012479"
+      },
+      {
+        "name": "across (V)",
+        "source": "node:O4/L1.1",
+        "reduce": "max",
+        "theory": 0,
+        "accept": "-1e-9 .. 1e-9"
+      }
+    ]
+  }
+}
