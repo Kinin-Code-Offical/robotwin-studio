@@ -94,10 +94,6 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [eklemli-sikisma] And so with a small ball on it, on a hinge or a rope that asks nothing of it: on a joint, a part's squeeze was a load all the same, and grew by some
         /// kN a second. (One of 3000 random pairs stood between a ramp and a wall under 280 times its weight, and more each second.)
-        /// <para>
-        /// OPEN [sikisik-mentese]: on a hinge a few of these places still do not stand quite still. Moved by some picometres, 4 of 600 runs keep a speed or are thrown out (0.15.13: 15 of 600);
-        /// the place that keeps 8.4 mm/s here on Linux does so with nothing getting deeper. Bounded at that until its cause is found; a rope's bound is the right one.
-        /// </para>
         /// </summary>
         [Theory]
         [InlineData("hinge")]
@@ -131,7 +127,39 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var w in worst.OrderByDescending(w => w.Times).Take(4)) _out.WriteLine($"{by}: {w.Times:G4} times its spring's push: {w.Seed}");
             _out.WriteLine($"{by}: {fastest:E1} m/s at most");
             Assert.True(worst.Max(w => w.Times) < 1.05, "pushed by more than its overlap gives");
-            Assert.True(fastest < (by == "hinge" ? 0.015 : 1e-3), "one does not stand still");
+            Assert.True(fastest < 1e-3, "one does not stand still");
+        }
+
+        /// <summary>
+        /// [sikisik-mentese] And it stands whatever the last bit of where it was put: these ten pairs, each put down in four places a millionth of a micrometre apart. What a
+        /// jammed part is held by is the friction of its squeeze alone, and how the walls share that no speed tells: the relaxation went by what it had gone a substep before,
+        /// was thrown off by it, let go of all that rubs as a place on the floor lifted, and left off after a round. 25 of 2400 were dropped or thrown out so, at up to 9 m/s;
+        /// of 9200 now none.
+        /// </summary>
+        [Fact]
+        public void WhatHangsOnAJammedPartNeverThrowsIt()
+        {
+            var moved = new System.Collections.Concurrent.ConcurrentBag<(double Speed, int Seed, int Nudge)>();
+            var runs = from seed in new[] { 143, 145, 166, 180, 193, 252, 326, 483, 559, 564 } from nudge in Enumerable.Range(0, 4) select (seed, nudge);
+            System.Threading.Tasks.Parallel.ForEach(runs, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, run =>
+            {
+                var (s, part) = Jam(run.seed);
+                part.Position += new Vec3(1e-12 * run.nudge, 1e-12 * (run.nudge % 3), 0);
+                var ball = s.AddBody(SceneBody.Sphere("ball", 0.003, 0.001, new Vec3(-0.045, 0, 0.003), "steel"));
+                s.AddJoint(JointKind.Hinge, ball, part, ball.Position, Vec3.UnitY).CollideConnected = false;
+                double fastest = 0;
+                for (int i = 0; i < 2000; i++)
+                {
+                    s.Step(1e-3);
+                    if (i >= 1500) fastest = Math.Max(fastest, double.IsNaN(part.Velocity.Length) ? double.PositiveInfinity : part.Velocity.Length);
+                }
+
+                moved.Add((fastest, run.seed, run.nudge));
+            });
+
+            foreach (var m in moved.OrderByDescending(m => m.Speed).Take(6)) _out.WriteLine($"{m.Speed:E1} m/s: {m.Seed}, {m.Nudge}");
+            _out.WriteLine($"{moved.Count(m => m.Speed > 1e-3)} of {moved.Count} moved");
+            Assert.True(moved.Max(m => m.Speed) < 1e-3, "one does not stand still");
         }
 
         /// <summary>

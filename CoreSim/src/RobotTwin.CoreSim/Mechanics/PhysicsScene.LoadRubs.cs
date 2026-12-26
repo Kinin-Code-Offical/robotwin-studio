@@ -17,8 +17,10 @@ namespace RobotTwin.CoreSim.Mechanics
     /// resistance is little, and taken to hold whatever comes it kept a standing cart from pitching at all, and one wheel left its load to the others.
     /// </para>
     /// <para>
-    /// Both only while it stands on the same places: where one comes down or lifts, the loads come first and what rubs after them, as they always did. (A cart
+    /// Both only while it stands on no new place: where one comes down, the loads come first and what rubs after them, as they always did. (A cart
     /// that stood on two wheels and came down on four was held by those two alone while the loads moved: what they pushed against each other stayed in its gears.)
+    /// [sikisik-mentese] Where one lifts, what holds holds on: a part squeezed between two walls with 5 kN, and by that alone held up, left the floor by some
+    /// micrometres; with nothing that rubs the walls had no reason to push, let go of it, and it fell or was thrown out.
     /// </para>
     /// <para>
     /// [kayma-geri] And what cannot hold slides against its push. A car that comes to rest in a bend leans two wheels of one shaft against the other two, each near

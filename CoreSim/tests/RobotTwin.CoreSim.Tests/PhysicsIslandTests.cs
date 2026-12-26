@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 
@@ -128,6 +129,54 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(inTurn.Linear, apart.Linear);
                 Assert.Equal(inTurn.Angular, apart.Angular);
             }
+        }
+
+        /// <summary>
+        /// [eski-deger] What a contact is made of is its own, not what the contact had that was in its place before: one that does not roll kept how hard that one had been to
+        /// roll. Nothing was worked out from it, but two runs alike to the bit were told apart by it, once the touches had been looked for side by side in the one and in turn
+        /// in the other.
+        /// </summary>
+        [Fact]
+        public void ContactsAreTheSameSideBySideAndInTurnToTheLastField()
+        {
+            const BindingFlags inside = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            List<(string Of, long Bits)> Contacts(bool sideBySide)
+            {
+                var scene = new PhysicsScene { ForceNarrowSideBySide = sideBySide, ForceIslandsSideBySide = false };
+                for (int i = 0; i < 12; i++)
+                {
+                    var ball = scene.AddBody(SceneBody.Sphere("ball" + i, 0.01, 0.02, new Vec3(0.05 * i, 0, 0.01 + 0.002 * i), "rubber"));
+                    ball.Velocity = new Vec3(0, 0.3, 0.2 * (i % 3));
+                    scene.AddBody(SceneBody.Box("box" + i, new Vec3(0.02, 0.02, 0.02), 0.02, new Vec3(0.05 * i, 0.1, 0.01 + 0.001 * i), "steel"));
+                }
+
+                for (int i = 0; i < 400; i++) scene.Step(1e-3);
+                var all = (Array)typeof(PhysicsScene).GetField("_contacts", inside)!.GetValue(scene)!;
+                int count = (int)typeof(PhysicsScene).GetField("_contactCount", inside)!.GetValue(scene)!;
+                var bits = new List<(string, long)>();
+                for (int i = 0; i < count; i++) Look(all.GetValue(i)!, "contact", bits);
+                return bits;
+            }
+
+            static void Look(object of, string name, List<(string, long)> to)
+            {
+                foreach (var f in of.GetType().GetFields(inside))
+                    switch (f.GetValue(of))
+                    {
+                        case double v: to.Add((name + "." + f.Name, BitConverter.DoubleToInt64Bits(v))); break;
+                        case int v: to.Add((name + "." + f.Name, v)); break;
+                        case long v: to.Add((name + "." + f.Name, v)); break;
+                        case bool v: to.Add((name + "." + f.Name, v ? 1 : 0)); break;
+                        case Vec3 v: Look(v, name + "." + f.Name, to); break;
+                    }
+            }
+
+            var inTurn = Contacts(false);
+            var apart = Contacts(true);
+            Assert.True(inTurn.Count > 24 * 20);
+            Assert.Equal(inTurn.Count, apart.Count);
+            var odd = inTurn.Zip(apart, (a, b) => (a, b)).Where(x => x.a != x.b).Select(x => x.a.Of).Distinct().ToList();
+            Assert.True(odd.Count == 0, string.Join(", ", odd));
         }
 
         [Fact]

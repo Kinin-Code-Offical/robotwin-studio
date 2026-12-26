@@ -2798,6 +2798,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 c.MassR1 = r1 > 0 ? 1 / r1 : 0;
                 c.MassR2 = r2 > 0 ? 1 / r2 : 0;
             }
+            else c.MassR1 = c.MassR2 = 0;   // [eski-deger] (what was in its place before may have rolled)
 
             SetupSpin(ref c, sa.InvI, invIB, props, rollRadius); // [phys]
             if (c.Drag > 0) c.SpinR = 0;
@@ -2987,7 +2988,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_answers)
                 for (int c = 0; c < _jointChainCount; c++)
                     if (_jointChains[c].TouchCount > 0 && (k < 0 || _jointChains[c].Island == k))
-                        SolveChainRows(_jointChains[c], true, relax && !_jointChains[c].Alone ? 1 : Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
+                        SolveChainRows(_jointChains[c], true, Iterations, useBias, biasRate, massScale, impulseScale, invH, relax);   // [zincir-satir]
             for (int t = cf; t < ct; t++)
             {
                 if (_answers && _touchOf[ci == null ? t : ci[t]] >= 0) continue;

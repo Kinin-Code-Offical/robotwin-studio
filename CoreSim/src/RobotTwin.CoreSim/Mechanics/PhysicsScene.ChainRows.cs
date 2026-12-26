@@ -309,7 +309,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Array.Copy(speed, ch.SpeedMet, m);
                 PushAsBefore(ch, n, w, 1 / invH, relax);
-                if (n > 0 && Changed(speed, ch.SpeedMet, m) < StillMet) StartOver(ch, n, w);
+                if (n > 0 && (Changed(speed, ch.SpeedMet, m) < StillMet || Astray(ch, relax, m))) StartOver(ch, n, w);
             }
 
             starts &= n > 0 && StartsKnown(ch, relax);
@@ -402,6 +402,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));
                 KeepPass(ch, n, 1 / invH, relax);
+                KeepSpeeds(ch, relax, m);
             }
 
             Leave();
@@ -437,6 +438,21 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 to.GivenP[at] += p * _answerSoft;
                 to.GivenL[at] += l * _answerSoft;
+            }
+
+            // [sikisik-mentese] whether that took them farther from where the same pass left them a substep ago than they were
+            static bool Astray(JointChain ch, bool relax, int m)
+            {
+                var was = ch.Began[relax ? 1 : 0];
+                return was.Wide == m && Changed(ch.Speed, was.Speeds, m) > Changed(ch.SpeedMet, was.Speeds, m);
+            }
+
+            static void KeepSpeeds(JointChain ch, bool relax, int m)
+            {
+                var to = ch.Began[relax ? 1 : 0];
+                Grow(ref to.Speeds, m);
+                Array.Copy(ch.Speed, to.Speeds, m);
+                to.Wide = m;
             }
 
             // how much its bodies' speeds changed, by what counts as standing
@@ -798,7 +814,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (relax && Fill(ch, n, w, was, ref full)) goto again;
-            if (ch.HeldCount + ch.RubCount > 0 && StandsOn(ch, n) != stood)
+            if (ch.HeldCount + ch.RubCount > 0 && (StandsOn(ch, n) & ~stood) != 0)
             {
                 (free, rub, ch.Begun) = (~0u, false, 0);
                 Back(ch, n, w, was);

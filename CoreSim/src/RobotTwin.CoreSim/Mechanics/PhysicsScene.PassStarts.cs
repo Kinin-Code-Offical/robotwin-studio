@@ -7,6 +7,11 @@ namespace RobotTwin.CoreSim.Mechanics
     /// off, one of its four gears carries its wheel while its play closes and lets go of it after, and that wheel slides in the one and holds in the other. Each began from
     /// where the other had ended, found itself wrong in a tooth and a wheel, and worked out all that hung on them again, every substep. Each goes on now by what
     /// the same one went a substep ago. What a pass begins from is only where it looks first: what does not hold is found out as it always was.
+    /// <para>
+    /// [sikisik-mentese] And it is left where it leads away. How the walls that squeeze a part share that, and what rubs with it, no speed tells: what a pass went a substep
+    /// ago need not fit what it begins with now, and gave a part that stood 1.6 m/s, for the rounds to stop. Where the speeds are farther after it from those this pass left
+    /// than they were before it, it is taken back.
+    /// </para>
     /// </summary>
     public sealed partial class PhysicsScene
     {
@@ -24,6 +29,8 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public int Axes, Touches;   // how many there were (none: not known)
             public double Step;   // the substep it was solved for
+            public int Wide;   // of its speeds
+            public double[] Speeds = Array.Empty<double>();   // its bodies' in the end
             public readonly double[] Slopes = new double[MostAxes];   // by axis: how it went against a push
             public readonly int[] Laws = new int[MostAxes];   // how many push along it
             public readonly double[] Pushes = new double[MostLaws * MostAxes];   // and by how much more
