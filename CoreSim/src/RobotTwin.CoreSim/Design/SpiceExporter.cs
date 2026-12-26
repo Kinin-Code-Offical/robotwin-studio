@@ -183,7 +183,8 @@ namespace RobotTwin.CoreSim.Design
                     case Inductor inductor:
                     {
                         string mid = inductor.SeriesResistance > 0 ? Internal(device, "dcr") : Node(inductor.B);
-                        Line(Element('L', device), Node(inductor.A), mid, F(inductor.Inductance) + (inductor.InitialCurrent != 0 ? " IC=" + F(inductor.InitialCurrent) : string.Empty));
+                        if (inductor.SaturationCurrent > 0) Saturating(inductor, mid);
+                        else Line(Element('L', device), Node(inductor.A), mid, F(inductor.Inductance) + (inductor.InitialCurrent != 0 ? " IC=" + F(inductor.InitialCurrent) : string.Empty));
                         if (inductor.SeriesResistance > 0) Line(Element('R', device, "DCR"), mid, Node(inductor.B), F(inductor.SeriesResistance));
                         break;
                     }
@@ -420,6 +421,25 @@ namespace RobotTwin.CoreSim.Design
             // ------------------------------------------------------------------ names
 
             /// <summary>A node: its net's name, one of its own for an unconnected pin ("NC_R4_A") and for a node inside a part ("N_BT1_cellp").</summary>
+            /// <summary>
+            /// [bobin-doyma] A core that saturates: its flux over L₀ stands as a voltage on a farad, whose current is then what the
+            /// winding's own voltage is over L₀ (<see cref="CoreSaturation"/>'s closed form written out).
+            /// </summary>
+            private void Saturating(Inductor coil, string mid)
+            {
+                string through = Internal(coil, "i"), flux = Internal(coil, "flux"), farad = Internal(coil, "farad");
+                string sense = Element('V', coil, "I"), charge = Element('V', coil, "DFLUX");
+                double knee = coil.SaturationCurrent * CoreSaturation.KneeOverRated;
+                string x = "(I(" + sense + ")/" + F(knee) + ")", root = F(Math.Sqrt(3));
+                Line(sense, Node(coil.A), through, "0");
+                Line(Element('B', coil, "FLUX"), flux, "0", "V=" + F(knee) + "*(" + F(CoreSaturation.Left) + "*" + x + "+" + F(1 - CoreSaturation.Left)
+                    + "*(atan(" + x + ")/3+(atan(2*" + x + "-" + root + ")+atan(2*" + x + "+" + root + "))/6+" + F(Math.Sqrt(3) / 12) + "*ln((" + x + "*" + x + "+" + root + "*" + x + "+1)/("
+                    + x + "*" + x + "-" + root + "*" + x + "+1))))");
+                Line(charge, flux, farad, "0");
+                Line(Element('C', coil, "FLUX"), farad, "0", "1" + (coil.InitialCurrent != 0 ? " IC=" + F(knee * CoreSaturation.Flux(coil.InitialCurrent / knee)) : string.Empty));
+                Line(Element('H', coil), through, mid, charge, F(coil.Inductance));
+            }
+
             private string Node(int node)
             {
                 if (_nodeOf.TryGetValue(node, out var name)) return name;

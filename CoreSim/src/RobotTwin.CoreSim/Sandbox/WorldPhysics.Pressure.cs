@@ -27,8 +27,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>
         /// The weight (Pa) of the poured liquids standing over a place that a body of radius <paramref name="reach"/> fills: up the
-        /// column of particles there, each layer by its own density, as far as they follow one another. (The pushes on the body's
-        /// own surface do not tell it: on a small one those on two faces fall into one cell and cancel, half of it was left.)
+        /// column of particles there, each layer by its own density, as far as they follow one another.
         /// </summary>
         private double StandingOver(Vec3 at, double reach)
         {

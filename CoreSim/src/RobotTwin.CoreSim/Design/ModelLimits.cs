@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Design
             ["potentiometer"] = new[] { "Silecek temas gürültüsü ve aşınma yok.", "Direnç yolunun ısınması tek noktayla izlenir: en sıcak yerin son sıcaklığı doğrudur, oraya varışı yaklaşıktır." },
             ["capacitor"] = new[] { "Seramikte gerilimle kapasite düşmesi (DC bias) ve dielektrik soğurma yok." },
             ["electrolytic"] = new[] { "Yaşlanma (elektrolitin kuruması) yok." },
-            ["inductor"] = new[] { "Doyma yalnızca bir sınır denetimidir: endüktans akımla azalmaz; çekirdek kaybı ve histerezis yok." },
+            ["inductor"] = new[] { "Doyma ferrit makara çekirdeğinkidir ve doyma akımı verilmişse hesaplanır: ısınınca doyma akımı düşmez; çekirdek kaybı ve histerezis yok." },
             ["diode"] = Junction,
             ["schottky"] = Junction,
             ["zener"] = Junction,

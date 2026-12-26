@@ -337,7 +337,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
     }
 
-    /// <summary>Inductor with series (winding) resistance and optional saturation current check.</summary>
+    /// <summary>Inductor with series (winding) resistance and, when its saturation current is given, a core that saturates.</summary>
     public sealed class Inductor : AnalogDevice, IWinding
     {
         private double _iPrev;
@@ -367,7 +367,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[bobin-akimi] The current its winding carries all day (A rms, its data sheet's); 0: it neither warms nor burns.</summary>
         public double RatedCurrent { get; set; }
 
-        /// <summary>The current at which its core has taken all it can and its inductance begins to fall (A); 0: not told. Fault finding holds the peaks against it.</summary>
+        /// <summary>
+        /// [bobin-doyma] The current at which a tenth of its inductance is gone (A), as its makers give it: beyond it the inductance falls
+        /// away (<see cref="CoreSaturation"/>). 0: not told, and it does not saturate. Fault finding holds the peaks against it.
+        /// </summary>
         public double SaturationCurrent { get; set; }
 
         /// <summary>How much a watt in its winding warms it (K/W); 0: 40 K at its rated current, as its makers rate it.</summary>
@@ -381,7 +384,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Current flowing from A to B.</summary>
         public double Current { get; private set; }
         public double Voltage { get; private set; }
-        public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
+        public double Energy => Saturates ? Inductance * Knee * Knee * CoreSaturation.Energy(_iPrev / Knee) : 0.5 * Inductance * _iPrev * _iPrev;
+
+        private bool Saturates => SaturationCurrent > 0;
+
+        private double Knee => SaturationCurrent * CoreSaturation.KneeOverRated;
+
+        /// <summary>[bobin-doyma] Its inductance at the current it carries now, dλ/di (H).</summary>
+        public double InductanceNow => Slope(Current);
+
+        private double Slope(double i) => Saturates ? Inductance * CoreSaturation.Share(i / Knee) : Inductance;
+
+        private double Flux(double i) => Inductance * Knee * CoreSaturation.Flux(i / Knee);
+
+        public override bool IsNonlinear => Saturates;
+
+        private double _at, _fluxLine, _slopeLine;   // [bobin-doyma] the current its flux was last drawn as a line at, and that line
 
         private double Copper => IsFailed ? 1e12 : SeriesResistance;
 
@@ -455,6 +473,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 _veq = -_req * _iPrev;
             }
 
+            if (Saturates) _veq += _req * _iPrev - _factor * Flux(_iPrev);   // [bobin-doyma] the flux it had, not L·i
             foreach (var (other, m) in _couplings) _veq -= _factor * m * other.PreviousCurrent;   // [dr-bobin-induksiyon]
         }
 
@@ -466,10 +485,30 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // V(A) - V(B) - (Rs + Req) * i - Σ Mreq * i_other = Veq - e
             ctx.AddRowNode(k, A, 1.0);
             ctx.AddRowNode(k, B, -1.0);
-            ctx.AddMatrix(k, k, -(Copper + _req));
+            double line = 0;
+            if (Saturates && !ctx.IsDc)
+            {
+                // [bobin-doyma] a line through the flux at the last guess
+                double i = _at = ctx.Unknown(k);
+                (_fluxLine, _slopeLine) = (Flux(i), Slope(i));
+                line = _factor * (_fluxLine - _slopeLine * i);
+                ctx.AddMatrix(k, k, -(Copper + _factor * _slopeLine));
+            }
+            else ctx.AddMatrix(k, k, -(Copper + _req));
             foreach (var (other, m) in _couplings)
                 if (other.BranchBase >= 0) ctx.AddMatrix(k, other.BranchBase, -_factor * m);
-            ctx.AddRhs(k, _veq - (ctx.IsDc ? 0 : Emf));
+            ctx.AddRhs(k, _veq + line - (ctx.IsDc ? 0 : Emf));
+        }
+
+        internal override bool TellsIfHeld => Saturates;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
+        {
+            if (ctx.IsDc) return true;
+            double i = ctx.Unknown(BranchBase), off = i - _at;
+            if (off == 0) return true;
+            double flux = Flux(i);
+            return _factor * Math.Abs(flux - (_fluxLine + _slopeLine * off)) <= relative * _factor * Math.Abs(flux - _fluxLine) + volts;
         }
 
         public override void Accept(AcceptContext ctx)

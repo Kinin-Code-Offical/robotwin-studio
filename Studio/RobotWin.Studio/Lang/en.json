@@ -9249,7 +9249,7 @@
   "Silecek temas gürültüsü ve aşınma yok.": "No wiper contact noise or wear.",
   "Seramikte gerilimle kapasite düşmesi (DC bias) ve dielektrik soğurma yok.": "No loss of capacitance with voltage in ceramics (DC bias) and no dielectric absorption.",
   "Yaşlanma (elektrolitin kuruması) yok.": "No ageing (the electrolyte drying out).",
-  "Doyma yalnızca bir sınır denetimidir: endüktans akımla azalmaz; çekirdek kaybı ve histerezis yok.": "Saturation is only a limit check: the inductance does not fall with current; no core loss or hysteresis.",
+  "Doyma ferrit makara çekirdeğinkidir ve doyma akımı verilmişse hesaplanır: ısınınca doyma akımı düşmez; çekirdek kaybı ve histerezis yok.": "Saturation is a ferrite drum core's and is computed when the saturation current is given: it does not fall as the core warms up; no core loss or hysteresis.",
   "Işık çıkışı akımla doğru orantılı sayılır: yüksek akımda verimin düşmesi (droop) yok.": "Light output is taken as proportional to the current: no loss of efficiency at high current (droop).",
   "Ebers–Moll tabanlı: yüksek akımda beta düşmesi ve taban direnci yok.": "Ebers–Moll based: no fall of beta at high current and no base resistance.",
   "Seviye 1 (Shichman–Hodges): kısa kanal etkileri, eşik altı iletim ve eşiğin sıcaklıkla kayması yok.": "Level 1 (Shichman–Hodges): no short-channel effects, no subthreshold conduction and no drift of the threshold with temperature.",
