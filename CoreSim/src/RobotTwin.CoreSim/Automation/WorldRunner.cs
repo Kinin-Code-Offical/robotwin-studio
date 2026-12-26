@@ -1670,7 +1670,8 @@ namespace RobotTwin.CoreSim.Automation
                         ["object"] = ObjectOfDevice(d.Id),
                         ["type"] = "driver",
                         ["modes"] = J.Strs(new[] { "duty", "release" }),
-                        ["commanded"] = DriverOverridden(d)
+                        ["commanded"] = DriverOverridden(d),
+                        ["duty"] = J.N(d.HighShare)
                     });
                 }
             }
@@ -1732,7 +1733,7 @@ namespace RobotTwin.CoreSim.Automation
                 case "duty":
                     if (motor == null) throw new ApiException(ApiException.Unsupported, o.Name + ": not a DC motor");
                     cmd.Mode = PortMode.Voltage;
-                    cmd.Value = Math.Max(-1, Math.Min(1, Need(value, "value"))) * supply;
+                    cmd.Value = Math.Max(-1, Math.Min(1, J.Num(p, "value") ?? J.ReqNum(p, "duty"))) * supply;
                     break;
                 case "speed":
                     cmd.Mode = PortMode.Speed;

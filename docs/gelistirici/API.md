@@ -544,8 +544,8 @@ Genişletmek (C#): başka modüller parça sensörlerini `SensorRegistry.Registe
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri; şu an ne yaptığı: `angle_rad`, `speed_rad_s`, `speed_rpm`; motorun `voltage_v`, `current_a`, `winding_c`, `jammed`; servonun 0 … 180° ölçeğinde `angle_deg` ve `target_deg`) ve her PWM sürücü eleman için; araç: tekerlek/pervane motorları (sürücüleri, `two_way` (H köprüsü geri de döndürür), `duty` (eksisi geri), `voltage_v`, `current_a`, çıkış milinde `speed_rpm`, `winding_c`, `jammed`, tekerleğin `detached`, pervanenin `broken` alanıyla) ve sürücüler |
-| `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | aşağıya bakın |
+| `actuator.list` | – | dünya: her hareketli çıkış için bir tane (`type` motor / servo / joint, `modes`, motor sabitleri; şu an ne yaptığı: `angle_rad`, `speed_rad_s`, `speed_rpm`; motorun `voltage_v`, `current_a`, `winding_c`, `jammed`; servonun 0 … 180° ölçeğinde `angle_deg` ve `target_deg`) ve her PWM sürücü eleman için (`duty`: çıkışının beslemede durduğu sürenin payı); araç: tekerlek/pervane motorları (sürücüleri, `two_way` (H köprüsü geri de döndürür), `duty` (eksisi geri), `voltage_v`, `current_a`, çıkış milinde `speed_rpm`, `winding_c`, `jammed`, tekerleğin `detached`, pervanenin `broken` alanıyla) ve sürücüler |
+| `actuator.set` | `name`, `mode`, `value` (ya da `duty` kipinde `duty`, `angle` kipinde `angle`), `max_torque?`, `supply?`=6 V | aşağıya bakın |
 | `actuator.release` | `name?` (yoksa hepsi) | `true`; denetim devreye/yazılıma geri döner |
 | `pin.write` | `board?` (nesne kimliği/adı/refdes; tek kart varsa gerekmez), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin durumu |
 | `pin.read` | `board?`, `pin` | `voltage`, `level`, `mode`, `current`, `pwm_frequency`, `pwm_duty`, `overridden` |

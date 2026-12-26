@@ -109,6 +109,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Conduction { get; set; } = 1.0;
 
         /// <summary>
+        /// [koprunun-payi] The share of all its time that the output stands at its supply: <see cref="Duty"/> is the share of the time it
+        /// conducts. Held by hand it conducts all along.
+        /// </summary>
+        public double HighShare => ControlNode < 0 && PulseNode < 0 ? _duty : _duty * Conduction;
+
+        /// <summary>
         /// [bipolar] What the switches drop whatever the current (V): a bipolar bridge's saturation (L298N: 1.4 V across its
         /// two transistors, then 1.15 Ω, the datasheet's typical 2.55 V at 1 A and 3.7 V at 2 A). A MOSFET bridge has none.
         /// </summary>

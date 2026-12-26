@@ -598,8 +598,8 @@ Extending (C#): other modules register part sensors with
 
 | Method | Params | Result |
 |---|---|---|
-| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants; what it does now: `angle_rad`, `speed_rad_s`, `speed_rpm`; a motor's `voltage_v`, `current_a`, `winding_c`, `jammed`; a servo's `angle_deg` and `target_deg` on its 0 … 180° scale) and per PWM driver device; vehicle: wheel/prop motors (with their driver, `two_way` (an H-bridge turns it back too), `duty` (below nought backwards), `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`) and drivers |
-| `actuator.set` | `name`, `mode`, `value`, `max_torque?`, `supply?`=6 V | see below |
+| `actuator.list` | – | world: one per moving port (`type` motor / servo / joint, `modes`, motor constants; what it does now: `angle_rad`, `speed_rad_s`, `speed_rpm`; a motor's `voltage_v`, `current_a`, `winding_c`, `jammed`; a servo's `angle_deg` and `target_deg` on its 0 … 180° scale) and per PWM driver device (`duty`: the share of the time its output stands at its supply); vehicle: wheel/prop motors (with their driver, `two_way` (an H-bridge turns it back too), `duty` (below nought backwards), `voltage_v`, `current_a`, `speed_rpm` at the output shaft, `winding_c`, `jammed`, and a wheel's `detached` or a propeller's `broken`) and drivers |
+| `actuator.set` | `name`, `mode`, `value` (or `duty` with mode `duty`, `angle` with mode `angle`), `max_torque?`, `supply?`=6 V | see below |
 | `actuator.release` | `name?` (all when omitted) | `true` — back to the circuit/firmware |
 | `pin.write` | `board?` (object id/name/refdes; optional with one board), `pin` ("D5", "A0", "IO21"), `mode`: `high` `low` `input` `pullup` `pwm` (`duty` 0–1, `frequency`=490) `servo` (`angle` 0–180°, 50 Hz) `release` | pin state |
 | `pin.read` | `board?`, `pin` | `voltage`, `level`, `mode`, `current`, `pwm_frequency`, `pwm_duty`, `overridden` |

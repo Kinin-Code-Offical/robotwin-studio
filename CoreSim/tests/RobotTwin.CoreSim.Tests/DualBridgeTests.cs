@@ -371,6 +371,65 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [koprunun-payi] A vehicle's motor is listed with the share of the supply its bridge gives it, whichever pin the board's PWM is on. A bridge
+        /// that lets its motor coast in the pauses (a DRV8833's inputs, an L298N's ENA) was listed at full duty at any, and the speed loop
+        /// that takes over from a sketch began there.
+        /// </summary>
+        [Theory]
+        [InlineData("drv8833", "AIN1", "AIN2", null)]
+        [InlineData("drv8833", null, "AIN2", "AIN1")]
+        [InlineData("l298n", "ENA", "IN2", "IN1")]
+        [InlineData("tb6612fng", "PWMA", "AIN2", "AIN1")]
+        public void AMotorsDutyIsWhatItsBridgeGivesIt(string part, string? pwm, string low, string? high)
+        {
+            foreach (bool back in new[] { false, true })
+            {
+                var sch = new Schematic();
+                Tie(sch, sch.AddPart(Lib, "bat-2s-lipo", new GridPoint(-30, 0)), ("+", "VBAT"), ("-", "GND"));
+                var uno = sch.AddPart(Lib, "arduino-uno", new GridPoint(0, 0));
+                uno.Parameters["usb"] = "false";
+                Tie(sch, uno, ("VIN", "VBAT"), ("GND1", "GND"), ("5V", "5V"), ("D5", "P"), ("D7", "I1"), ("D8", "I2"));
+                var drv = sch.AddPart(Lib, part, new GridPoint(40, 0));
+                string[] ins = part == "l298n" ? new[] { "IN1", "IN2", "IN3", "IN4" } : new[] { "AIN1", "AIN2", "BIN1", "BIN2" };
+                Tie(sch, drv, ("GND", "GND"), (ins[0], "I1"), (ins[1], "I2"), (ins[2], "I1"), (ins[3], "I2"));
+                if (part == "l298n") Tie(sch, drv, ("12V", "VBAT"), ("ENA", "P"), ("ENB", "P"), ("OUT1", "OA1"), ("OUT2", "OA2"), ("OUT3", "OB1"), ("OUT4", "OB2"));
+                else if (part == "drv8833") Tie(sch, drv, ("VM", "VBAT"), ("AOUT1", "OA1"), ("AOUT2", "OA2"), ("BOUT1", "OB1"), ("BOUT2", "OB2"));
+                else Tie(sch, drv, ("VM", "VBAT"), ("VCC", "5V"), ("STBY", "5V"), ("PWMA", "P"), ("PWMB", "P"), ("AO1", "OA1"), ("AO2", "OA2"), ("BO1", "OB1"), ("BO2", "OB2"));
+                foreach (var h in new[] { "OA", "OB" }) Tie(sch, sch.AddPart(Lib, "motor-n20", new GridPoint(60, h == "OA" ? 0 : 20)), ("A", h + "1"), ("B", h + "2"));
+                sch.Assembly = AssemblyDocument.AutoConfigure(sch, Lib, new AssemblyDocument { Kind = VehicleKind.Rover, Arena = "empty" });
+                using var r = new VehicleRunner(sch, null, new RunnerOptions());
+                void Pin(string input, string mode, double duty = 0)
+                {
+                    bool first = input == ins[0];
+                    string to = input is "ENA" or "PWMA" ? "D5" : first != back ? "D7" : "D8";
+                    r.WritePin(null, to, mode, duty, 490, 90);
+                }
+
+                // a DRV8833 has no speed pin: either input pulsed and the other low (it coasts between), or pulsed low from high (it brakes)
+                if (pwm != null) Pin(pwm, "pwm", 0.6);
+                if (high != null) Pin(high, "high");
+                Pin(low, pwm == null ? "pwm" : "low", 0.4);
+                r.Step(1);
+                var motor = r.ListActuators().First(a => (string)a!["type"]! == "wheel_motor" || a["duty"] != null && a["speed_rpm"] != null)!;
+                double duty = (double)motor["duty"]!, rpm = (double)motor["speed_rpm"]!;
+                double speed = r.Mechanics!.Body.Velocity.Length;
+                r.DriveDifferential(back ? -speed : speed, 0, new System.Text.Json.Nodes.JsonObject());
+                double least = speed, most = speed;
+                for (int k = 0; k < 30; k++)
+                {
+                    r.Step(0.01);
+                    double now = r.Mechanics.Body.Velocity.Length;
+                    (least, most) = (Math.Min(least, now), Math.Max(most, now));
+                }
+
+                _out.WriteLine($"{part} {pwm ?? low}{(back ? " back" : "")}: duty {duty:F3}, {rpm:F0} rpm, {speed:F3} m/s; held there {least:F3} … {most:F3}");
+                Assert.Equal(back ? -0.6 : 0.6, duty, 0.03);
+                Assert.InRange(least, 0.97 * speed, speed);
+                Assert.InRange(most, speed, 1.02 * speed);
+            }
+        }
+
         /// <summary>Each board's holes lie on its own footprint, one for every pin, and its model ends in them.</summary>
         [Theory]
         [InlineData("l298n", 43.4, 13)]

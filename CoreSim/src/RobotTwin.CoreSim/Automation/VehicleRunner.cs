@@ -271,7 +271,7 @@ namespace RobotTwin.CoreSim.Automation
             public int Sign = 1;
 
             /// <summary>The share of the supply on the motor now, + where it turns the motor forwards.</summary>
-            public double Share => Second == null ? First.Duty : Sign * (First.Duty - Second.Duty);
+            public double Share => Second == null ? First.HighShare : Sign * (First.HighShare - Second.HighShare);
         }
 
         /// <summary>The motor's drive; an H-bridge's two outputs in the circuit's order, whichever way round the motor hangs on them.</summary>
@@ -351,7 +351,7 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             foreach (var d in Compiled!.Circuit.Devices.OfType<AveragedPwmDriver>())
-                list.Add(new JsonObject { ["name"] = d.Id, ["type"] = "driver", ["modes"] = J.Strs(new[] { "duty", "release" }), ["commanded"] = DriverOverridden(d) });
+                list.Add(new JsonObject { ["name"] = d.Id, ["type"] = "driver", ["modes"] = J.Strs(new[] { "duty", "release" }), ["commanded"] = DriverOverridden(d), ["duty"] = J.N(d.HighShare) });
             return list;
         }
 
@@ -463,10 +463,23 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (DryRun) return;
             if (!_held.TryGetValue(drive.First, out var h) || !DriverOverridden(drive.First))
-                _held[drive.First] = h = new HeldSpeed { Motor = wheel.Motor!, Drive = drive, Share = drive.Share, At = Mechanics!.Time, Pace = UsualSpeed / Math.Max(1e-3, wheel.Wheel.Radius) };
+                _held[drive.First] = h = new HeldSpeed { Motor = wheel.Motor!, Drive = drive, Share = ShareNow(drive, wheel.Motor!), At = Mechanics!.Time, Pace = UsualSpeed / Math.Max(1e-3, wheel.Wheel.Radius) };
             h.Target = drive.Second == null ? Math.Max(0, speed) : speed * drive.Sign * h.Drive.Sign;
             if (h.Target == 0) h.Share = 0;
             SetShare(h.Drive, h.Share);
+        }
+
+        /// <summary>
+        /// [koprunun-payi] The share a speed loop takes over at, so that the motor does not feel it: what stands on its leads, with what the
+        /// bridge drops, of the supply. A bridge that lets its motor coast in the pauses turns it faster at the same share than one held.
+        /// </summary>
+        private double ShareNow(MotorDrive d, DcMotor m)
+        {
+            double supply = DriverOverridden(d.First) || Simulator == null ? 0 : Simulator.NodeVoltage(d.First.Input) - Simulator.NodeVoltage(d.First.Ground);
+            if (supply < 0.5) return d.Share;
+            double drop = m.Voltage * m.Current > 1e-3 ? (d.Second != null && d.First.DropsBothWays ? 2 : 1) * d.First.SaturationVoltage : 0;
+            double volts = (d.First.Output == m.A ? 1 : -1) * (m.Voltage + Math.Sign(m.Voltage) * drop);
+            return d.Second == null ? Math.Max(0, Math.Min(1, volts / supply)) : d.Sign * Math.Max(-1, Math.Min(1, volts / supply));
         }
 
         /// <summary>How fast the motor held turns its wheel (rad/s), + ahead; a one-way driver's, however fast it turns.</summary>

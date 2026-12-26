@@ -55,8 +55,24 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(0.4, (double)Ok(s, "actuator.set", "{\"name\":\"" + id + "\",\"mode\":\"duty\",\"value\":0.4}")["duty"]!, 6);
             Assert.Equal(0.3, (double)Ok(s, "actuator.set", "{\"name\":\"" + id + "\",\"duty\":0.3}")["duty"]!, 6);   // its own mode when none is given
             Assert.True((bool)Now()["commanded"]!);
+            Assert.Equal(0.3, (double)Now()["duty"]!, 6);   // and it is listed with what it is held at
             Ok(s, "actuator.set", "{\"name\":\"" + id + "\",\"mode\":\"release\"}");
             Assert.False((bool)Now()["commanded"]!);
+        }
+
+        /// <summary>[eyleyici-duty] A world's motor takes its duty by the name the call's own help gives it, as a driver and a vehicle do; it asked for a 'value'.</summary>
+        [Fact]
+        public void AMotorTakesItsDutyByName()
+        {
+            using var s = Load("line-follower");
+            string id = (string)Ok(s, "actuator.list").AsArray().First(a => (string)a!["type"]! == "motor")!["name"]!;
+            double Volts(string args) => (double)Ok(s, "actuator.set", "{\"name\":\"" + id + "\",\"mode\":\"duty\"," + args + "}")["value"]!;
+            Assert.Equal(3.7, Volts("\"duty\":0.5,\"supply\":7.4"), 9);
+            Assert.Equal(-3.7, Volts("\"value\":-0.5,\"supply\":7.4"), 9);
+            Assert.Equal(7.4, Volts("\"duty\":3,\"supply\":7.4"), 9);   // no more than all of it
+            Assert.Equal("duty", (string)Refused(s, "actuator.set", "{\"name\":\"" + id + "\",\"mode\":\"duty\"}", "required")["param"]!);
+            Ok(s, "sim.step", "{\"dt\":0.05,\"actions\":[{\"actuator\":\"" + id + "\",\"mode\":\"duty\",\"duty\":0.5}]}");
+            Assert.True((bool)Ok(s, "actuator.list").AsArray().First(a => (string)a!["name"]! == id)!["commanded"]!);
         }
 
         [Fact]

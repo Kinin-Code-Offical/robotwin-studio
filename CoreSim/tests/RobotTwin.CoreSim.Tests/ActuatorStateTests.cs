@@ -64,6 +64,35 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)a["angle_deg"]!, 40, 50);
         }
 
+        /// <summary>[koprunun-payi] A vehicle's motor and its driver are listed at the duty of the pin that feeds them, and a speed loop that takes over does not jerk.</summary>
+        [Theory]
+        [InlineData(0.25)]
+        [InlineData(0.9)]
+        public void ASpeedLoopTakesOverFromThePinsWithoutAJerk(double duty)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"obstacle-avoider\",\"arena\":\"empty\",\"firmware\":false}");
+            foreach (string pin in new[] { "D5", "D6" })
+                Ok(s, "pin.write", FormattableString.Invariant($"{{\"pin\":\"{pin}\",\"mode\":\"pwm\",\"duty\":{duty}}}"));
+            Ok(s, "sim.step", "{\"dt\":1.5}");
+            var running = Ok(s, "actuator.list").AsArray().Where(a => a!["duty"] != null).ToList();
+            Assert.Equal(new[] { "driver", "driver", "wheel-motor", "wheel-motor" }, running.Select(a => (string)a!["type"]!).OrderBy(x => x));
+            Assert.All(running, a => Assert.Equal(duty, (double)a!["duty"]!, 6));
+
+            double Rpm() => (double)Ok(s, "actuator.list").AsArray().First(a => a!["speed_rpm"] != null)!["speed_rpm"]!;
+            double before = Rpm(), least = before, most = before;
+            Ok(s, "drive.differential", FormattableString.Invariant($"{{\"v\":{before * 2 * Math.PI / 60 * 0.033}}}"));
+            for (int k = 0; k < 40; k++)
+            {
+                Ok(s, "sim.step", "{\"dt\":0.01}");
+                (least, most) = (Math.Min(least, Rpm()), Math.Max(most, Rpm()));
+            }
+
+            _out.WriteLine($"duty {duty}: {before:F1} rpm, held there {least:F1} … {most:F1}");
+            Assert.InRange(least, 0.98 * before, before);
+            Assert.InRange(most, before, 1.02 * before);
+        }
+
         [Fact]
         public void ARoverTurnsAtTheAskedRateAndItsWheelMotorsSayHowTheyRun()
         {

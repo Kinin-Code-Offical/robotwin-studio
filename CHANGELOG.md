@@ -88,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A built vehicle's cables reach.** Their length was taken from the straight line between the parts, so six of the ten cables of a four-wheeled car were too short for the way round its plate and pulled on it. They are now long enough for the way they take, still in 5 cm steps. Tests: WireWayTests [tel-kose]
 - **`world.check` checks the cables of every run.** Without `cable_ropes` it answered that they were in order whatever they ran through. Tests: WireWayTests [tel-kose]
 - **The ready worlds' plugs stand in the open.** The quadcopter's speed controllers held their leads inside the motors, the gamepad car's board stood on its pack's plug, and the underwater robot's cell had its leads in the float. All 308 cables of the ready worlds now have a free way, and a test keeps it so. Tests: WireWayTests [tel-kose]
+- **A vehicle's motor is listed at the duty its bridge gives it.** On a bridge that lets its motor coast in the pauses (a DRV8833's inputs, an L298N's ENA) `actuator.list` said a duty of 1 at any PWM; and `drive.differential`, taking over from a sketch, began there. It now begins at what stands on the motor's leads, and the car keeps its speed within 2 % while it does. A driver's channel is listed with its duty too. Tests: DualBridgeTests, ActuatorStateTests [koprunun-payi]
+- **`actuator.set` takes `duty` for a world's motor.** Its help told of it, and drivers and vehicles took it, but a motor in a world asked for `value`. Tests: ApiChoiceTests [eyleyici-duty]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 
