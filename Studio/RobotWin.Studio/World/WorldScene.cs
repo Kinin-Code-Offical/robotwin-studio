@@ -555,7 +555,7 @@ namespace RobotWin.Studio.World
         {
             var boxes = new List<Rect3D>();
             foreach (var it in _items.Values)
-                if (it.Visual.Content.Bounds is { IsEmpty: false } bb) boxes.Add(it.Visual.Transform.TransformBounds(bb));
+                if (PictureBounds(it) is { IsEmpty: false } bb) boxes.Add(it.Visual.Transform.TransformBounds(bb));
             static bool Slab(Rect3D r) => Math.Max(r.SizeX, r.SizeY) > 0.25 && r.SizeZ < 0.06 * Math.Max(r.SizeX, r.SizeY);
             static Point3D Mid(Rect3D r) => new Point3D(r.X + r.SizeX / 2, r.Y + r.SizeY / 2, r.Z + r.SizeZ / 2);
             var standing = boxes.Where(r => !Slab(r)).ToList();
@@ -580,7 +580,7 @@ namespace RobotWin.Studio.World
             // a pool or a tank whose open water a part stands in is of the subject (the camera stood in the water, and the picture was its reflections)
             var held = kept.Aggregate(Rect3D.Empty, Rect3D.Union);
             foreach (var it in _items.Values)
-                if (WorldPhysics.IsOpenWater(it.Object) && it.Visual.Content.Bounds is { IsEmpty: false } wb && it.Visual.Transform.TransformBounds(wb) is var pool
+                if (WorldPhysics.IsOpenWater(it.Object) && PictureBounds(it) is { IsEmpty: false } wb && it.Visual.Transform.TransformBounds(wb) is var pool
                     && pool.IntersectsWith(held) && Math.Max(pool.SizeX, pool.SizeY) < 8 * Math.Max(held.SizeX, Math.Max(held.SizeY, held.SizeZ))) kept.Add(pool);
             // a ground painted in its own layers (sand, clay, mats) is what a terrain template is about: the "Kum ve toprak"
             // cover showed the car on grass, its strips outside the frame
@@ -713,7 +713,7 @@ namespace RobotWin.Studio.World
             }
 
             var b = Rect3D.Empty;
-            foreach (var it in _items.Values) b.Union(it.Visual.Content.Bounds is { IsEmpty: false } bb ? it.Visual.Transform.TransformBounds(bb) : Rect3D.Empty);
+            foreach (var it in _items.Values) b.Union(PictureBounds(it) is { IsEmpty: false } bb ? it.Visual.Transform.TransformBounds(bb) : Rect3D.Empty);
             if (b.IsEmpty) return;
             // [ui-sablon-kadraj] a tall scene (a rocket, a pendulum's frame) is aimed at its middle, a flat one a third up
             double aimZ = b.SizeZ > 0.6 * Math.Max(b.SizeX, b.SizeY) ? b.SizeZ / 2 : b.SizeZ / 3;
@@ -864,7 +864,8 @@ namespace RobotWin.Studio.World
         public void RevealSelected()
         {
             if (Selected == null || !_items.TryGetValue(Selected, out var it) || ActualWidth < 10) return;
-            var b = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
+            var b = it.Visual.Transform.TransformBounds(PictureBounds(it));
+            if (b.IsEmpty) return;
             var c = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             var (s, _, visible) = Project(c);
             if (visible && s.X >= 40 && s.Y >= 40 && s.X <= ActualWidth - 40 && s.Y <= ActualHeight - 40) return;
@@ -875,7 +876,8 @@ namespace RobotWin.Studio.World
         public void FrameSelected()
         {
             if (Selected == null || !_items.TryGetValue(Selected, out var it)) return;
-            var b = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
+            var b = it.Visual.Transform.TransformBounds(PictureBounds(it));
+            if (b.IsEmpty) return;
             _target = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             _distance = Math.Max(0.12, Math.Max(b.SizeX, Math.Max(b.SizeY, b.SizeZ)) * 3);
             UpdateCamera();
@@ -891,7 +893,7 @@ namespace RobotWin.Studio.World
             var b = Rect3D.Empty;
             foreach (var it in _items.Values)
             {
-                if (!it.Visual.Content.Bounds.IsEmpty) b.Union(new MatrixTransform3D(it.Current).TransformBounds(it.Visual.Content.Bounds));
+                if (PictureBounds(it) is { IsEmpty: false } bb) b.Union(new MatrixTransform3D(it.Current).TransformBounds(bb));
             }
 
             if (b.IsEmpty) return;
@@ -2013,9 +2015,9 @@ namespace RobotWin.Studio.World
                 // [buhar-hacim] a plain body smokes only if it chars (plastic, wood): a red-hot steel block does not, and under water
                 // its painted smoke covered the steam and whatever stood before it
                 bool chars = failed || it.Object.Kind is WorldObjectKind.Component or WorldObjectKind.Board || softening is not { MeltingPoint: > 400 };
-                if (chars && (failed || heat > 0.55))
+                if (chars && (failed || heat > 0.55) && PictureBounds(it) is { IsEmpty: false } own)
                 {
-                    var bb = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
+                    var bb = it.Visual.Transform.TransformBounds(own);
                     var top = new Point3D(bb.X + bb.SizeX / 2, bb.Y + bb.SizeY / 2, bb.Z + bb.SizeZ);
                     if (Shell.AppSettings.Current.Effects) _effects.EmitSmoke(top, failed ? 6 : 10 * heat, dt, failed);
                 }
@@ -2025,8 +2027,8 @@ namespace RobotWin.Studio.World
         /// <summary>Spark burst where a part failed.</summary>
         public void Burst(string objectId)
         {
-            if (!Shell.AppSettings.Current.Effects || !_items.TryGetValue(objectId, out var it)) return;
-            var bb = it.Visual.Transform.TransformBounds(it.Visual.Content.Bounds);
+            if (!Shell.AppSettings.Current.Effects || !_items.TryGetValue(objectId, out var it) || PictureBounds(it) is not { IsEmpty: false } own) return;
+            var bb = it.Visual.Transform.TransformBounds(own);
             _effects.Burst(new Point3D(bb.X + bb.SizeX / 2, bb.Y + bb.SizeY / 2, bb.Z + bb.SizeZ), false);
         }
 

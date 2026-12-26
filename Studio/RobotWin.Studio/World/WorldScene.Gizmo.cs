@@ -140,9 +140,9 @@ namespace RobotWin.Studio.World
         private (Point3D Origin, Vector3D X, Vector3D Y, Vector3D Z) GizmoFrame(WorldObject o, bool forScale = false)
         {
             var origin = new Point3D(o.Pose.X, o.Pose.Y, o.Pose.Z);
-            if (GizmoCenter && _items.TryGetValue(o.Id, out var it) && !it.Visual.Content.Bounds.IsEmpty)
+            if (GizmoCenter && _items.TryGetValue(o.Id, out var it) && PictureBounds(it) is { IsEmpty: false } own)
             {
-                var b = new MatrixTransform3D(ExplodedMatrix(o.Id, it.Current)).TransformBounds(it.Visual.Content.Bounds);
+                var b = new MatrixTransform3D(ExplodedMatrix(o.Id, it.Current)).TransformBounds(own);
                 origin = new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ / 2);
             }
 

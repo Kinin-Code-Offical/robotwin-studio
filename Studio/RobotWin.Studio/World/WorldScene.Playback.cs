@@ -97,6 +97,13 @@ namespace RobotWin.Studio.World
             }
         }
 
+        /// <summary>
+        /// [gizli-cizim] An item's bounds in its own frame. A liquid's own box and a part whose stresses are shown are put away while the liquid or the
+        /// stress mesh is drawn instead: theirs are the put-away picture's (framing such a one ended in an error). Empty when it has none.
+        /// </summary>
+        private Rect3D PictureBounds(Item it) =>
+            (it.Visual.Content ?? (_liquidHidden.TryGetValue(it.Object.Id, out var liquid) ? liquid : null) ?? (_hidden.TryGetValue(it.Object.Id, out var away) ? away : null))?.Bounds ?? Rect3D.Empty;
+
         /// <summary>World-space bounds of an object's visible model as currently posed (null when it has none).</summary>
         public System.Windows.Media.Media3D.Rect3D? WorldBoundsOf(string id)
         {

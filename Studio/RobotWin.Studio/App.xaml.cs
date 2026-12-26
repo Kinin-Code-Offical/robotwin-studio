@@ -598,7 +598,7 @@ namespace RobotWin.Studio
                         // and ended. Left to the handler for unexpected errors the window stayed, off screen, with no picture
                         // to take and nobody to close it, until whoever started it gave up (five minutes in the contrast audit)
                         timer.Stop();
-                        Console.Error.WriteLine("Görüntü hazırlanamadı: " + ex.Message);
+                        Console.Error.WriteLine("Görüntü hazırlanamadı: " + (ex is NullReferenceException or IndexOutOfRangeException or InvalidOperationException ? ex.ToString() : ex.Message));   // (one that says nothing of itself: where it was)
                         Shutdown(3);
                         return;
                     }
@@ -1441,7 +1441,7 @@ namespace RobotWin.Studio
             }
 
             // [b56-arayuz-kucukler] a closed render window leaves memory; two versions of a circuit compared as drawings
-            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("variant-reach", Shell.VariantReachSelfTest.Check()), ("broken-board", Shell.BrokenBoardSelfTest.Check()), ("english-examples", Shell.EnglishExamplesSelfTest.Check()), ("command-ends", Shell.CommandEndsSelfTest.Check()), ("screens", Shell.ScreensSelfTest.Check()), ("panel-alarms", Shell.PanelAlarmsSelfTest.Check()), ("plc-library", Shell.PlcLibrarySelfTest.Check()), ("vehicle-sensors", Shell.VehicleSensorsSelfTest.Check()) })
+            foreach (var (name, found) in new[] { ("closed-window", Shell.ClosedWindowSelfTest.Render(Pump)), ("version-drawing", Shell.ClosedWindowSelfTest.Compare(Pump)), ("variant-reach", Shell.VariantReachSelfTest.Check()), ("broken-board", Shell.BrokenBoardSelfTest.Check()), ("english-examples", Shell.EnglishExamplesSelfTest.Check()), ("command-ends", Shell.CommandEndsSelfTest.Check()), ("screens", Shell.ScreensSelfTest.Check()), ("panel-alarms", Shell.PanelAlarmsSelfTest.Check()), ("plc-library", Shell.PlcLibrarySelfTest.Check()), ("vehicle-sensors", Shell.VehicleSensorsSelfTest.Check()), ("put-away", Shell.PutAwaySelfTest.Check()) })
             {
                 log.AppendLine($"{name,-15} {(found.Length == 0 ? "OK" : "FAIL " + found)}");
                 if (found.Length > 0) failures++;
