@@ -22,11 +22,11 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void APeltierModulePumpsItsQmaxAtNoTemperatureDifference()
         {
-            // TEC1-12706: Vmax 15.4 V, Imax 6.4 A, ΔTmax 66 K at Th 50 °C → S 47.7 mV/K, R 1.91 Ω, K 0.59 W/K
-            var (s, r, k) = Peltier.FromDatasheet(15.4, 6.4, 66, 50);
-            Assert.Equal(0.0477, s, 4);
-            Assert.Equal(1.915, r, 3);
-            Assert.Equal(0.594, k, 3);
+            // TEC1-12706: Vmax 14.4 V, Imax 6.4 A, ΔTmax 66 K, Qmax 50 W at Th 25 °C → S 48.3 mV/K, R 2.06 Ω, K 0.54 W/K
+            var (s, r, k, _) = Peltier.FromDatasheet(14.4, 6.4, 66, 50, 25);
+            Assert.Equal(0.0483, s, 4);
+            Assert.Equal(2.059, r, 3);
+            Assert.Equal(0.544, k, 3);
             using var api = new ApiSession();
             Ok(api, "circuit.new");
             Ok(api, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"psu-12v\"},{\"op\":\"add_part\",\"part\":\"tec1-12706\"},{\"op\":\"connect\",\"a\":\"V1.+\",\"b\":\"TEC1.+\"},{\"op\":\"net\",\"pins\":[\"TEC1.-\",\"V1.-\"],\"name\":\"GND\"}]}");
@@ -34,8 +34,8 @@ namespace RobotTwin.CoreSim.Tests
             Ok(api, "sim.step", "{\"dt\":0.01,\"steps\":5}");
             var sig = Ok(api, "circuit.part", "{\"ref\":\"TEC1\"}")["devices"]![0]!["signals"]!;
             double i = (double)sig["I"]!, qc = (double)sig["QC"]!, qh = (double)sig["QH"]!, p = (double)sig["PIN"]!;
-            Assert.InRange(i, 6.0, 6.4);   // 12 V over 1.91 Ω, less the supply's own drop
-            Assert.InRange(qc, 45, 56);    // the datasheet's Qmax 50 W
+            Assert.InRange(i, 5.6, 5.85);   // 12 V over 2.06 Ω, less the supply's own drop
+            Assert.InRange(qc, 47, 50);    // the datasheet's Qmax is 50 W, at 6.4 A
             Assert.Equal(qc + p, qh, 6);   // the hot face takes the pumped heat and all the power
         }
 

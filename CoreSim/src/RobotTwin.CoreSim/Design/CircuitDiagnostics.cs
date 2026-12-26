@@ -491,6 +491,13 @@ namespace RobotTwin.CoreSim.Design
                 case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
                     yield return new DeviceLoad("P", "Güç", "W", r.PowerRating, LoadJudged.ByMean, d => ((Resistor)d).Power, lasting: true);
                     break;
+                case Potentiometer { PowerRating: > 0 } pot:   // [pot-gucu]
+                    yield return new DeviceLoad("P", "Güç", "W", pot.PowerRating, LoadJudged.ByMean, d => ((Potentiometer)d).TrackPower, lasting: true);
+                    break;
+                case Inductor { RatedCurrent: > 0 } coil:   // [bobin-akimi]
+                    yield return new DeviceLoad("I", "Akım", "A", coil.RatedCurrent, LoadJudged.ByRms, d => ((Inductor)d).Current, lasting: true);
+                    if (coil.SaturationCurrent > 0) yield return new DeviceLoad("ISAT", "Doyma akımı", "A", coil.SaturationCurrent, LoadJudged.ByPeak, d => ((Inductor)d).Current);
+                    break;
                 case Capacitor c:
                     if (c.VoltageRating > 0) yield return new DeviceLoad("V", "Gerilim", "V", c.VoltageRating, LoadJudged.ByPeak, d => ((Capacitor)d).Voltage);
                     if (c.Polarized) yield return new DeviceLoad("VR", "Ters gerilim", "V", 1.5, LoadJudged.ByPeak, d => Math.Max(0, -((Capacitor)d).Voltage), true);
@@ -882,6 +889,10 @@ namespace RobotTwin.CoreSim.Design
                            "P = V²/R = I²·R: direncin üzerindeki gerilimi azaltın veya daha büyük değer / daha yüksek güçlü direnç kullanın.";
                 }
 
+                case Potentiometer _:   // [pot-gucu]
+                    return reason + "Akım yolun yalnız bir parçasından geçince ısı o parçada toplanır. Orta uç bir uca yaklaştıkça aradaki direnç azalır ve akım artar.";
+                case Inductor _:   // [bobin-akimi]
+                    return reason + "Sargının direncinde I²·R kadar güç ısıya döner; anma akımı aşılınca telin lakı yanar.";
                 case Led led:
                     return reason + Peak("I", $"LED akımı {SiValue.Format(led.Current, "A", 3)}.") +
                            $" LED nominal {SiValue.Format(led.RatedCurrent, "A")} için yapılmıştır; akım sınırlama direnci olmadan ya da çok küçük dirençle jonksiyon aşırı ısınır ve LED kalıcı olarak söner.";
@@ -959,6 +970,10 @@ namespace RobotTwin.CoreSim.Design
                     return $"En az {SiValue.Format(need, "W")}'lık direnç kullanın (2× güvenlik payı) ya da direnç değerini artırarak akımı düşürün. Sonra parçayı onarın (değiştirin).";
                 }
 
+                case Potentiometer _:   // [pot-gucu]
+                    return DivideIt + " Sonra parçayı onarın (değiştirin).";
+                case Inductor _:   // [bobin-akimi]
+                    return CarryIt + " Sonra parçayı onarın (değiştirin).";
                 case Led _:
                 {
                     var (vs, src) = SupplyFor(m, m.Net(refDes, "A"));
@@ -1952,6 +1967,10 @@ namespace RobotTwin.CoreSim.Design
         private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
         private const string DriveIt = "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
 
+        private const string DivideIt = "Yükü potansiyometreden geçirmeyin: onu gerilim bölücü olarak kullanın ya da araya seri direnç koyun.";
+
+        private const string CarryIt = "Akımı azaltın ya da anma akımı daha yüksek bir bobin seçin.";
+
         private const string LowerIt = "Besleme gerilimini düşürün ya da araya bir regülatör koyun.";
 
         private const string FeedIt = "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.";
@@ -1968,6 +1987,12 @@ namespace RobotTwin.CoreSim.Design
                     return "Daha kalın bir tel kullanın ya da akımı azaltın.";
                 case Resistor _ when s.Key == "P":
                     return $"En az {SiValue.Format(StandardPower(2 * Math.Abs(s.Value)), "W")}'lık direnç kullanın ya da direnç değerini artırın.";
+                case Potentiometer _:   // [pot-gucu]
+                    return DivideIt;
+                case Inductor _ when s.Key == "ISAT":   // [bobin-akimi]
+                    return "Doyma akımı daha yüksek bir bobin seçin: çekirdeği doyunca endüktansı düşer ve akım hızla büyür.";
+                case Inductor _:
+                    return CarryIt;
                 case Capacitor _ when s.Key == "VR":
                     return "Kondansatörü doğru yönde bağlayın.";
                 case Capacitor _:

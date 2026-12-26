@@ -1040,16 +1040,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         private bool _pastRating;
+        private double _carried;          // [akac-akimi] how long it has carried more than its rated current without a pause (s)
 
         /// <summary>
         /// [gecerlilik-uyari] Past its rated drain-source voltage or drain current its model is past where it was fitted (the
-        /// data sheet's safe area): said once going past, once coming back under 95 % of them.
+        /// data sheet's safe area): said once going past, once coming back under 95 % of them. [akac-akimi] The current is its
+        /// lasting one: a sheet lets a pulse of ten milliseconds or less be several times as strong.
         /// </summary>
         private void CheckRatings(double p, AcceptContext ctx)
         {
             if (IsFailed) return;
             double v = MaxDrainSourceVoltage > 0 ? p * Vds / MaxDrainSourceVoltage : 0;
             double i = MaxDrainCurrent > 0 ? Math.Abs(DrainCurrent) / MaxDrainCurrent : 0;
+            _carried = i > 1 && !ctx.IsDc ? _carried + ctx.Dt : 0;
+            if (!_pastRating && _carried < 10e-3) i = Math.Min(i, 1);
             double worst = Math.Max(v, i);
             bool past = _pastRating ? worst > 0.95 : worst > 1;
             if (past == _pastRating) return;

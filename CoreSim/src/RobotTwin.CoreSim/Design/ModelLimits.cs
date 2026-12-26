@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Design
         private static readonly Dictionary<string, string[]> ByPart = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
             ["resistor"] = new[] { "Isıl gürültü ile bacakların endüktansı ve kapasitesi yok." },
-            ["potentiometer"] = new[] { "Silecek temas gürültüsü ve aşınma yok." },
+            ["potentiometer"] = new[] { "Silecek temas gürültüsü ve aşınma yok.", "Direnç yolunun ısınması tek noktayla izlenir: en sıcak yerin son sıcaklığı doğrudur, oraya varışı yaklaşıktır." },
             ["capacitor"] = new[] { "Seramikte gerilimle kapasite düşmesi (DC bias) ve dielektrik soğurma yok." },
             ["electrolytic"] = new[] { "Yaşlanma (elektrolitin kuruması) yok." },
             ["inductor"] = new[] { "Doyma yalnızca bir sınır denetimidir: endüktans akımla azalmaz; çekirdek kaybı ve histerezis yok." },

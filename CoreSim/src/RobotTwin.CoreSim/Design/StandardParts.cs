@@ -205,10 +205,14 @@ namespace RobotTwin.CoreSim.Design
                 c => c.Add(new Potentiometer(c.RefDes, c.Pin("A"), c.Pin("W"), c.Pin("B"), c.Num("resistance", 10000))
                 {
                     Position = c.Num("position", 0.5),
-                    Taper = c.Text("taper") == "log" ? PotTaper.Logarithmic : PotTaper.Linear
+                    Taper = c.Text("taper") == "log" ? PotTaper.Logarithmic : PotTaper.Linear,
+                    PowerRating = c.Num("power", 0.05),   // [pot-gucu]
+                    RiseAtRating = c.Text("track") == "cermet" ? 55 : 30,
+                    Spread = c.Text("track") == "cermet" ? 4 : 0.2
                 }),
                 P("resistance", "Direnç değeri", "10k", "Ω"), P("position", "Konum", "0.5", "0-1"),
-                P("taper", "Eğri", "linear", "", "linear", "log"), P("tolerance", "Tolerans", "20", "%"))
+                P("taper", "Eğri", "linear", "", "linear", "log"), P("tolerance", "Tolerans", "20", "%"),
+                P("power", "Güç", "0.05", "W"), P("track", "Direnç yolu", "carbon", "", "carbon", "cermet"))
                 .Pin("A", "1", -3, 0).Pin("W", "2", 0, -2.5).Pin("B", "3", 3, 0).Size(2, 1.5);
 
             Def(lib, "ntc", "NTC Termistör", Passive, "TH", SymbolKind.Thermistor, "RADIAL-2.5", "resistance",
@@ -282,10 +286,13 @@ namespace RobotTwin.CoreSim.Design
             Def(lib, "inductor", "Bobin", Passive, "L", SymbolKind.Inductor, "AXIAL-500", "inductance",
                 c => c.Add(new Inductor(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("inductance", 100e-6))
                 {
-                    SeriesResistance = Math.Max(1e-3, c.Num("dcr", 0.1))
+                    SeriesResistance = Math.Max(1e-3, c.Num("dcr", 0.1)),
+                    RatedCurrent = c.Num("current", 1),   // [bobin-akimi]
+                    SaturationCurrent = c.Num("isat", 0),
+                    ThermalResistance = c.Num("rth", 0)
                 }),
-                P("inductance", "Endüktans", "100u", "H"), P("dcr", "DC direnç", "0.1", "Ω"), P("current", "Akım", "1", "A"),
-                P("tolerance", "Tolerans", "20", "%"))
+                P("inductance", "Endüktans", "100u", "H"), P("dcr", "DC direnç", "0.1", "Ω"), P("current", "Anma akımı", "1", "A"),
+                P("isat", "Doyma akımı", "0", "A"), P("rth", "Rth", "0", "K/W"), P("tolerance", "Tolerans", "20", "%"))
                 .TwoPin();
 
             double[] e12 = { 10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82 };
@@ -311,7 +318,7 @@ namespace RobotTwin.CoreSim.Design
                 Preset(lib, "pot-" + value, "Potansiyometre " + name, "potentiometer", Passive, "Döner, doğrusal", "resistance=" + value);
             }
 
-            Preset(lib, "trimpot-10k", "Trimpot 10 kΩ (3296)", "potentiometer", Passive, "Çok turlu ayar trimpotu", "resistance=10k;footprint=TRIM-3296");
+            Preset(lib, "trimpot-10k", "Trimpot 10 kΩ (3296)", "potentiometer", Passive, "Çok turlu ayar trimpotu", "resistance=10k;power=0.5;track=cermet;footprint=TRIM-3296");
             Preset(lib, "ntc-10k", "NTC 10 kΩ (B3950)", "ntc", Passive, "Sıcaklık ölçümü için NTC", "resistance=10k;beta=3950");
             Preset(lib, "ldr-gl5528", "LDR GL5528", "ldr", Passive, "5 mm fotodirenç, 10-20 kΩ @10 lux", "resistance=15k;gamma=0.7");
             // [sigorta-kutusu] a fuse box: a supply in, four fused ways out, each its own fuse (an empty slot rated 0)
@@ -361,9 +368,16 @@ namespace RobotTwin.CoreSim.Design
                     "Alüminyum elektrolitik", $"capacitance={value};voltage={volts};esr={esr};footprint={fp}");
             }
 
-            foreach (var (value, label) in new[] { ("10u", "10 µH"), ("100u", "100 µH"), ("1m", "1 mH"), ("10m", "10 mH") })
+            // [datasheet] Bourns RLB0914 (40 K at its rated current, 10 % less inductance at its saturation current); 10 mH: RLB1314 (20 K, no saturation current told)
+            foreach (var (value, label, dcr, amps, isat, rth, about) in new[]
             {
-                Preset(lib, "ind-" + value, "Bobin " + label, "inductor", Passive, "Radyal/eksenel güç bobini", "inductance=" + value);
+                ("10u", "10 µH", "0.048", "2.7", "6.7", "114", "Radyal güç bobini, 2,7 A, 48 mΩ"),
+                ("100u", "100 µH", "0.28", "1.1", "2.1", "118", "Radyal güç bobini, 1,1 A, 0,28 Ω"),
+                ("1m", "1 mH", "2.1", "0.42", "0.65", "108", "Radyal güç bobini, 0,42 A, 2,1 Ω"),
+                ("10m", "10 mH", "12", "0.1", "0", "167", "Radyal bobin, 0,1 A, 12 Ω")
+            })
+            {
+                Preset(lib, "ind-" + value, "Bobin " + label, "inductor", Passive, about, $"inductance={value};dcr={dcr};current={amps};isat={isat};rth={rth}");
             }
         }
 
@@ -537,6 +551,7 @@ namespace RobotTwin.CoreSim.Design
                     Threshold = c.Num("vth", 2),
                     MaxDrainSourceVoltage = c.Num("vds", 60),
                     MaxGateSourceVoltage = c.Num("vgsmax", 20),
+                    MaxDrainCurrent = c.Num("idmax", 0),   // [akac-akimi]
                     ThermalResistance = c.Num("rth", 62),
                     GateSourceCapacitance = c.Num("cgs", 0),
                     GateDrainCapacitance = c.Num("cgd", 0)
@@ -547,7 +562,7 @@ namespace RobotTwin.CoreSim.Design
             ParameterDefinition[] fetParams =
             {
                 P("model", "Model", "IRLZ44N"), P("vth", "Eşik gerilimi", "1.5", "V"), P("rdson", "Rds(on)", "0.022", "Ω"),
-                P("vgsrdson", "Rds(on) Vgs", "5", "V"), P("idrdson", "Rds(on) Id", "0", "A"), P("vds", "Maks. Vds", "55", "V"), P("vgsmax", "Maks. Vgs", "16", "V"),
+                P("vgsrdson", "Rds(on) Vgs", "5", "V"), P("idrdson", "Rds(on) Id", "0", "A"), P("vds", "Maks. Vds", "55", "V"), P("vgsmax", "Maks. Vgs", "16", "V"), P("idmax", "Maks. Id", "0", "A"),
                 P("rth", "Rth", "62", "K/W"), P("cgs", "Cgs", "1.5n", "F"), P("cgd", "Cgd", "0.2n", "F"), P("pinout", "Bacak sırası", "GDS"),
                 P("vthspread", "Vth dağılımı", "25", "%")
             };
@@ -558,21 +573,21 @@ namespace RobotTwin.CoreSim.Design
                 .Pin("G", "1", -3, 0).Pin("S", "3", 1, -3).Pin("D", "2", 1, 3).Size(2, 2);
 
             // [datasheet] R_ds(on) at the datasheet's own test current (idrdson): DatasheetChecks compares them
-            Preset(lib, "irlz44n", "IRLZ44N", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 55 V 47 A (Arduino ile sürülebilir)", "model=IRLZ44N;idrdson=25");
+            Preset(lib, "irlz44n", "IRLZ44N", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 55 V 47 A (Arduino ile sürülebilir)", "model=IRLZ44N;idrdson=25;idmax=47");
             Preset(lib, "irfz44n", "IRFZ44N", "nmos", Semiconductor, "N-MOSFET, 55 V 49 A (10 V kapı gerekir)",
-                "model=IRFZ44N;vth=3;rdson=0.0175;vgsrdson=10;idrdson=25;vgsmax=20;cgs=1.3n;cgd=0.2n");
+                "model=IRFZ44N;idmax=49;vth=3;rdson=0.0175;vgsrdson=10;idrdson=25;vgsmax=20;cgs=1.3n;cgd=0.2n");
             Preset(lib, "irf540n", "IRF540N", "nmos", Semiconductor, "N-MOSFET, 100 V 33 A",
-                "model=IRF540N;vth=3;rdson=0.044;vgsrdson=10;idrdson=16;vds=100;vgsmax=20;cgs=1.8n;cgd=0.15n");
+                "model=IRF540N;idmax=33;vth=3;rdson=0.044;vgsrdson=10;idrdson=16;vds=100;vgsmax=20;cgs=1.8n;cgd=0.15n");
             Preset(lib, "2n7000", "2N7000", "nmos", Semiconductor, "Küçük sinyal N-MOSFET, 60 V 200 mA (TO-92)",
-                "model=2N7000;vth=2.1;rdson=1.8;vgsrdson=10;idrdson=0.5;vds=60;vgsmax=20;rth=312;cgs=20p;cgd=5p;pinout=SGD;footprint=TO92");
+                "model=2N7000;idmax=0.2;vth=2.1;rdson=1.8;vgsrdson=10;idrdson=0.5;vds=60;vgsmax=20;rth=312;cgs=20p;cgd=5p;pinout=SGD;footprint=TO92");
             Preset(lib, "bs170", "BS170", "nmos", Semiconductor, "Küçük sinyal N-MOSFET, 60 V 500 mA (TO-92)",
-                "model=BS170;vth=2.1;rdson=1.2;vgsrdson=10;idrdson=0.2;vds=60;vgsmax=20;rth=312;cgs=24p;cgd=5p;pinout=DGS;footprint=TO92");
+                "model=BS170;idmax=0.5;vth=2.1;rdson=1.2;vgsrdson=10;idrdson=0.2;vds=60;vgsmax=20;rth=312;cgs=24p;cgd=5p;pinout=DGS;footprint=TO92");
             Preset(lib, "ao3400", "AO3400 (SOT-23)", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 30 V 5.7 A",
-                "model=AO3400;vth=1.05;rdson=0.024;vgsrdson=4.5;idrdson=5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
+                "model=AO3400;idmax=5.7;vth=1.05;rdson=0.024;vgsrdson=4.5;idrdson=5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
             Preset(lib, "irf9540n", "IRF9540N", "pmos", Semiconductor, "P-MOSFET, -100 V -23 A",
-                "model=IRF9540N;vth=3;rdson=0.117;vgsrdson=10;idrdson=11;vds=100;vgsmax=20;cgs=1.2n;cgd=0.15n");
+                "model=IRF9540N;idmax=23;vth=3;rdson=0.117;vgsrdson=10;idrdson=11;vds=100;vgsmax=20;cgs=1.2n;cgd=0.15n");
             Preset(lib, "ao3401", "AO3401 (SOT-23)", "pmos", Semiconductor, "Lojik seviye P-MOSFET, -30 V -4 A",
-                "model=AO3401;vth=0.9;rdson=0.06;vgsrdson=4.5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
+                "model=AO3401;idmax=4;vth=0.9;rdson=0.06;vgsrdson=4.5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
         }
 
         // ------------------------------------------------------------------ integrated circuits
@@ -1055,11 +1070,11 @@ namespace RobotTwin.CoreSim.Design
             Def(lib, "peltier", "Peltier modülü (TEC)", Electromechanical, "TEC", SymbolKind.Module, "WIRE-2", "imax",
                 c =>
                 {
-                    var (s, r, k) = Peltier.FromDatasheet(c.Num("vmax", 15.4), c.Num("imax", 6.4), c.Num("dtmax", 66), c.Num("th", 50));
-                    c.Add(new Peltier(c.RefDes, c.Pin("+"), c.Pin("-"), s, r, k));
+                    var (s, r, k, warmer) = Peltier.FromDatasheet(c.Num("vmax", 14.4), c.Num("imax", 6.4), c.Num("dtmax", 66), c.Num("qmax", 50), c.Num("th", 25));   // [peltier-qmax]
+                    c.Add(new Peltier(c.RefDes, c.Pin("+"), c.Pin("-"), s, r, k, warmer));
                 },
-                P("vmax", "En yüksek gerilim", "15.4", "V"), P("imax", "En yüksek akım", "6.4", "A"), P("dtmax", "En büyük sıcaklık farkı", "66", "K"),
-                P("qmax", "En büyük ısı pompalama", "50", "W"), P("th", "Sıcak yüz (veri sayfası)", "50", "°C"))
+                P("vmax", "En yüksek gerilim", "14.4", "V"), P("imax", "En yüksek akım", "6.4", "A"), P("dtmax", "En büyük sıcaklık farkı", "66", "K"),
+                P("qmax", "En büyük ısı pompalama", "50", "W"), P("th", "Sıcak yüz (veri sayfası)", "25", "°C"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
 
             // [cf-aktuator] a small DC liquid pump (Analog/Devices/Pump.cs, Sandbox/WorldPhysics.Pumps.cs): its rated current at
@@ -1129,7 +1144,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "heater-24v-40w", "Isıtıcı kartuş 24 V 40 W", "heater", Electromechanical, "Ø6 × 20 mm", "voltage=24");
             Preset(lib, "heater-pad-12v-10w", "Silikon ısıtıcı ped 12 V 10 W", "heater", Electromechanical, "50 × 50 mm, yapışkanlı", "power=10;max_temp=220;rth=200;body=pad-50");
             Preset(lib, "tec1-12706", "Peltier TEC1-12706", "peltier", Electromechanical, "40 × 40 mm, 12 V, 6 A, ΔTmax 66 K, Qmax 50 W");
-            Preset(lib, "tec1-12703", "Peltier TEC1-12703", "peltier", Electromechanical, "40 × 40 mm, 12 V, 3 A, Qmax 27 W", "imax=3;qmax=27;dtmax=66;vmax=15.4");
+            Preset(lib, "tec1-12703", "Peltier TEC1-12703", "peltier", Electromechanical, "40 × 40 mm, 12 V, 3 A, Qmax 27 W", "imax=3;qmax=27;dtmax=66;vmax=15.4;th=50");
             Preset(lib, "fan-4010-5v", "Fan 40 × 10 mm 5 V", "fan", Electromechanical, "6000 dev/dk, 0,10 A, 10,2 m³/h");
             Preset(lib, "pump-12v-240lh", "Sıvı pompası 12 V 240 L/h", "pump", Electromechanical, "Fırçalı DC, 0,4 A, en çok 3 m basar");
             Preset(lib, "pump-5v-mini", "Mini dalgıç pompa 5 V", "pump", Electromechanical, "120 L/h, 0,2 A, en çok 0,8 m basar", "voltage=5;current=0.2;flow=120;head=0.8;hose.d=6");

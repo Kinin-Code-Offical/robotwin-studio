@@ -77,7 +77,7 @@ namespace RobotTwin.CoreSim.Tests
             w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "-" }, new CableEnd { ObjectId = tec.Id, Pin = "-" }, 16);
             using var r = new Automation.WorldRunner(w, new Automation.RunnerOptions { Clock = 0 });
 
-            var (s, ohm, k) = Peltier.FromDatasheet(15.4, 6.4, 66, 50);
+            var (s, cool, k, warmer) = Peltier.FromDatasheet(14.4, 6.4, 66, 50, 25);
             const double area = 0.04 * 0.04, glue = 0.7 * 2000 * area, face = 0.022 * 600 / 2, block = 2700 * area * 0.01 * 900, air = 0.05, dt = 1e-3;
             double a = 25, c = 25, h = 25, b2 = 25, t = 0;
             for (int second = 10; second <= 30; second += 10)
@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Tests
                 r.Step(10);
                 for (; t < second - dt / 2; t += dt)
                 {
-                    double i = (12 - s * (h - c)) / (ohm + 0.03);   // (its leads and their terminals: 30 mΩ)
+                    double ohm = cool * (1 + warmer * ((h + c) / 2 - 25)), i = (12 - s * (h - c)) / (ohm + 0.03);   // (its leads and their terminals: 30 mΩ)
                     double qc = s * i * (c + 273.15) - i * i * ohm / 2 - k * (h - c), qh = s * i * (h + 273.15) + i * i * ohm / 2 - k * (h - c);
                     double fromBelow = glue * (a - c), toAbove = glue * (h - b2);
                     a -= dt * (fromBelow + air * (a - 25)) / block;

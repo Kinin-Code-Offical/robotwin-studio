@@ -103,6 +103,7 @@ namespace RobotTwin.CoreSim
         public const string DriverThermalShutdown = "driver_thermal_shutdown";
         public const string LampFilamentBroken = "lamp_filament_broken";
         public const string ResistorBurnt = "resistor_burnt";
+        public const string InductorBurnt = "inductor_burnt";   // [bobin-akimi]
         public const string CapacitorOvervoltage = "capacitor_overvoltage";
         public const string CapacitorReversed = "capacitor_reversed";
         public const string FuseBlown = "fuse_blown";
@@ -347,7 +348,8 @@ namespace RobotTwin.CoreSim
             [DriverCurrentShutdown] = "A motor driver turned its bridge off on too much current; it tries again by itself.",
             [DriverThermalShutdown] = "A motor driver turned its outputs off on its own temperature; it goes on once it has cooled.",
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",
-            [ResistorBurnt] = "A resistor burnt open on more power than its rating.",
+            [ResistorBurnt] = "A resistor, or a potentiometer's track, burnt open on more power than its rating.",
+            [InductorBurnt] = "An inductor's winding burnt open on more current than its rating.",
             [CapacitorOvervoltage] = "A capacitor's dielectric broke down on an overvoltage.",
             [CapacitorReversed] = "An electrolytic capacitor burst on a reverse voltage.",
             [FuseBlown] = "A fuse blew.",

@@ -364,10 +364,39 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double InitialCurrent { get; set; }
 
+        /// <summary>[bobin-akimi] The current its winding carries all day (A rms, its data sheet's); 0: it neither warms nor burns.</summary>
+        public double RatedCurrent { get; set; }
+
+        /// <summary>The current at which its core has taken all it can and its inductance begins to fall (A); 0: not told. Fault finding holds the peaks against it.</summary>
+        public double SaturationCurrent { get; set; }
+
+        /// <summary>How much a watt in its winding warms it (K/W); 0: 40 K at its rated current, as its makers rate it.</summary>
+        public double ThermalResistance { get; set; }
+
+        /// <summary>The temperature at which its wire's enamel burns and the winding gives way.</summary>
+        public double MaxTempC { get; set; } = 250;
+
+        public ThermalState? Thermal { get; private set; }
+
         /// <summary>Current flowing from A to B.</summary>
         public double Current { get; private set; }
         public double Voltage { get; private set; }
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
+
+        private double Copper => IsFailed ? 1e12 : SeriesResistance;
+
+        public override void Setup(AnalogCircuit circuit)
+        {
+            if (!(RatedCurrent > 0) || !(SeriesResistance > 0) || Thermal != null) return;
+            double rth = ThermalResistance > 0 ? ThermalResistance : 40 / (RatedCurrent * RatedCurrent * SeriesResistance);
+            Thermal = new ThermalState(rth, 180 / rth);   // a drum of ferrite and copper: about three minutes
+        }
+
+        public override void Repair()
+        {
+            base.Repair();
+            Thermal?.Reset(25);
+        }
 
         internal override double Stored => Energy;
 
@@ -399,6 +428,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vPrev = 0.0;
             Current = InitialCurrent;
             Voltage = 0.0;
+            Thermal?.Reset(25);
         }
 
         public override void BeginStep(StepInfo step)
@@ -436,7 +466,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // V(A) - V(B) - (Rs + Req) * i - Σ Mreq * i_other = Veq - e
             ctx.AddRowNode(k, A, 1.0);
             ctx.AddRowNode(k, B, -1.0);
-            ctx.AddMatrix(k, k, -(SeriesResistance + _req));
+            ctx.AddMatrix(k, k, -(Copper + _req));
             foreach (var (other, m) in _couplings)
                 if (other.BranchBase >= 0) ctx.AddMatrix(k, other.BranchBase, -_factor * m);
             ctx.AddRhs(k, _veq - (ctx.IsDc ? 0 : Emf));
@@ -446,23 +476,29 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double i = ctx.Unknown(BranchBase);
             double terminal = ctx.V(A, B);
-            double vInductance = terminal - SeriesResistance * i + Emf;   // the inductive part, its own and the mutual
+            double vInductance = terminal - Copper * i + Emf;   // the inductive part, its own and the mutual
             _through.Accept(_iPrev, i);
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vInductance;
             Current = i;
             Voltage = terminal;
+            if (Thermal == null || ctx.IsDc) return;
+            Thermal.Advance(HeatNow, ctx.Dt, ctx.AmbientTempC);
+            if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC >= MaxTempC)
+                Fail(FailureMode.Open, EventCodes.InductorBurnt, $"sargısı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, anma {RatedCurrent:G3} A)",
+                    Invariant($"its winding burnt out at {Thermal.TemperatureC:F0} °C ({Math.Abs(i):F2} A, rated {RatedCurrent:G3} A)"), ctx);
         }
 
         protected internal override bool ReportsHeat => SeriesResistance > 0.0;
 
-        protected internal override double HeatNow => Current * Current * SeriesResistance;   // [devre-isi]
+        protected internal override double HeatNow => Current * Current * Copper;   // [devre-isi]
 
         public override void Report(ISignalSink sink)
         {
             sink.Write(Id, "V", Voltage);
             sink.Write(Id, "I", Current);
             sink.Write(Id, "E", Energy);
+            if (Thermal != null) sink.Write(Id, "T", Thermal.TemperatureC);
         }
     }
 
@@ -800,9 +836,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
     }
 
     /// <summary>Three-terminal potentiometer: A - wiper - B.</summary>
+    /// <remarks>
+    /// [pot-gucu] Its track turns power into heat where the current runs, not all along it: the heat spreads along the track's
+    /// board over <see cref="Spread"/> of its length and leaves to the air. The hottest place is an end or the wiper; there it
+    /// burns, and the half that carried more (or the wiper's contact) is open from then on.
+    /// </remarks>
     public sealed class Potentiometer : AnalogDevice
     {
         private double _position = 0.5;
+        private double _rise;             // [pot-gucu] how much warmer than the room its hottest place is (K)
+        private double _around = 25;
+        private Piece _gone;              // what burnt away
+
+        private enum Piece { Nothing, HalfA, HalfB, Wiper }
+
+        /// <summary>A place's heat settles in a few seconds (s), as a resistor's of its size does.</summary>
+        private const double Settles = 4;
+
+        /// <summary>The wiper touches the track over this part of its length.</summary>
+        private const double Touches = 0.02;
 
         public Potentiometer(string id, int a, int wiper, int b, double resistance) : base(id)
         {
@@ -828,14 +880,80 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double WiperVoltage { get; private set; }
 
+        /// <summary>[pot-gucu] The power its whole track may turn into heat (W, its data sheet's); 0: it neither warms nor burns.</summary>
+        public double PowerRating { get; set; }
+
+        /// <summary>How much warmer than the room its track is at that power (K): from where its sheet begins to derate it to where nothing is left.</summary>
+        public double RiseAtRating { get; set; } = 30;
+
+        /// <summary>How far the heat spreads along the track, of its length: 0.2 for carbon on a phenolic board, 4 for cermet on a ceramic one.</summary>
+        public double Spread { get; set; } = 0.2;
+
+        /// <summary>The track's temperature at which it burns through.</summary>
+        public double MaxTempC { get; set; } = 250;
+
+        /// <summary>The temperature of its track's hottest place (°C).</summary>
+        public double TrackTempC => _around + _rise;
+
+        /// <summary>The power (W) that would warm the whole track as much as its hottest place gets: what its rating is held against.</summary>
+        public double TrackPower { get; private set; }
+
         /// <summary>[spice-aygit] The resistances from A to the wiper and from the wiper to B, with the wiper's own.</summary>
         internal (double A, double B) Halves
         {
             get
             {
                 double f = Fraction();
-                return (Math.Max(Resistance * f, 0.0) + WiperResistance, Math.Max(Resistance * (1.0 - f), 0.0) + WiperResistance);
+                double a = Math.Max(Resistance * f, 0.0) + WiperResistance, b = Math.Max(Resistance * (1.0 - f), 0.0) + WiperResistance;
+                return (_gone is Piece.HalfA or Piece.Wiper ? Burnt : a, _gone is Piece.HalfB or Piece.Wiper ? Burnt : b);
             }
+        }
+
+        private const double Burnt = 1e12;
+
+        public override void Reset()
+        {
+            _rise = 0;
+            TrackPower = 0;
+        }
+
+        /// <summary>A new one, turned to where the old one stood.</summary>
+        public override void Repair()
+        {
+            base.Repair();
+            _gone = Piece.Nothing;
+            _rise = 0;
+        }
+
+        /// <summary>
+        /// The track as a strip that loses its heat to the air all along and lets nothing out at its ends: ga and gb are what
+        /// its two halves turn into heat, per length and times the whole length (W), p what the wiper's contact does. The
+        /// steady temperature at the two ends and at the wiper, over the rise a watt spread evenly makes, is this closed form.
+        /// </summary>
+        private void Warm(double ia, double ib, AcceptContext ctx)
+        {
+            double x = _position, f = Fraction(), track = Math.Max(0, Resistance);
+            double ga = x > 0 ? ia * ia * track * f / x : 0, gb = x < 1 ? ib * ib * track * (1 - f) / (1 - x) : 0;
+            double p = (ia * ia + ib * ib) * WiperResistance;
+            double a = x / Spread, b = (1 - x) / Spread, sa = Math.Sinh(a), sb = Math.Sinh(b), ca = Math.Cosh(a), cb = Math.Cosh(b);
+            double s = sa * cb + ca * sb, point = p / Spread / s;
+            double atA = ga + (gb - ga) * sb / s + point * cb, atB = gb + (ga - gb) * sa / s + point * ca;
+            double atWiper = ga + (gb - ga) * sb * ca / s + point * ca * cb;
+            TrackPower = Math.Max(atWiper, Math.Max(atA, atB));
+            _around = ctx.AmbientTempC;
+            if (ctx.IsDc || IsFailed) return;
+
+            // where the heat is made it warms at once, and settles the sooner the more of it runs off along the track
+            double kelvinPerWatt = RiseAtRating / PowerRating, here = Math.Max(Math.Max(ga, gb) + p / Touches, 1e-300);
+            double settled = TrackPower * kelvinPerWatt, soon = Settles * Math.Min(1, TrackPower / here);
+            _rise = settled + (_rise - settled) * Math.Exp(-ctx.Dt / Math.Max(soon, 1e-9));
+            if (!ctx.EnableDamage || TrackTempC < MaxTempC) return;
+            _gone = point * ca * cb > Math.Max(ga, gb) ? Piece.Wiper : ga >= gb ? Piece.HalfA : Piece.HalfB;
+            Fail(FailureMode.Open, EventCodes.ResistorBurnt,
+                _gone == Piece.Wiper ? $"orta ucun değdiği yer {TrackTempC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)) * 1000:F0} mA)"
+                                     : $"direnç yolu {TrackTempC:F0} °C'de yandı ({Math.Max(Math.Abs(ia), Math.Abs(ib)) * 1000:F0} mA, {PowerRating:G3} W'lık parça)",
+                _gone == Piece.Wiper ? Invariant($"where its wiper touches burnt at {TrackTempC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)) * 1000:F0} mA)")
+                                     : Invariant($"its track burnt through at {TrackTempC:F0} °C ({Math.Max(Math.Abs(ia), Math.Abs(ib)) * 1000:F0} mA in a {PowerRating:G3} W part)"), ctx);
         }
 
         private double Fraction()
@@ -860,6 +978,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             var (ra, rb) = Halves;
             double a = ctx.V(A, Wiper), b = ctx.V(Wiper, B);
             _lost = a * a / ra + b * b / rb;
+            if (PowerRating > 0) Warm(a / ra, b / rb, ctx);
         }
 
         protected internal override double HeatNow => _lost;
@@ -868,6 +987,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             sink.Write(Id, "V", WiperVoltage);
             sink.Write(Id, "POS", _position);
+            sink.Write(Id, "P", _lost);
+            if (PowerRating > 0) sink.Write(Id, "T", TrackTempC);
         }
     }
 
