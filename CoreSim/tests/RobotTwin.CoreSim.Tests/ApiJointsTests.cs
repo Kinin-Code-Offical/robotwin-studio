@@ -130,6 +130,7 @@ namespace RobotTwin.CoreSim.Tests
 
             // another target while it runs, by itself and as an action of a step; a start again goes back to the world's own
             Ok(s, "joint.target", "{'joint':'J','value':-30}");
+            Assert.NotNull(Call(s, "sim.step", "{'dt':0.001,'steps':1,'actions':[{'method':'joint.target','params':{'joint':'J','value':70}},{'method':'joint.target','params':{'joint':'none','value':1}}]}")["error"]);   // refused: it goes on to where it was sent
             Run(s, 1.5);
             Assert.InRange((double)Joint(s)["angle_deg"]!, -30.1, -29.9);
             Ok(s, "sim.step", "{'dt':0.001,'steps':1000,'actions':[{'method':'joint.target','params':{'joint':'J','value':20}}]}");

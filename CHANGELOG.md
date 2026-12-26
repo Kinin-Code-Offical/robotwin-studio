@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A vehicle's arms, grippers and forks through the API.** `circuit.edit`'s `link` joints a bar to the vehicle or to another bar with a hinge, a slider or fast, and a servo of the circuit turns it; `circuit.vehicle` lists them. A run always knew such links, but nothing could make one. A servo renamed keeps its arm, and the project's assembly, which has no links, says which ones it left out. Tests: VehicleLinksTests [arac-kollari]
 - **A vehicle's own ground through the API.** `circuit.edit` has the edit `environment`, and `world.load`'s `environment` works for a vehicle too: its size, floor material and friction, gravity, wind and air, a slope, hills or a height map, tapes to follow, patches of ice or carpet, ramps, boxes, cans and balls that stand fast or can be pushed. `circuit.vehicle` tells the ground it stands on, a ready arena's too. Tests: VehicleGroundTests [arac-alani]
 - **Patches of ice or carpet on a world's floor through the API.** `patches` in `world.edit`'s and `world.load`'s `environment`. `world.describe` tells them, and the wind, the air density, the walls' height and the track's scale, which could be set and not read. Tests: VehicleGroundTests [arac-alani]
+- **Buttons, knobs and sensors worked by hand through the API.** `control.list` tells what of a running circuit, vehicle or world a hand works, and `control.set` works it: a button pressed, a switch closed, a potentiometer turned, the light, temperature or distance a sensor of a bare circuit sees, the load on a motor. Only a world's loose switches could be, so a sketch with a start button could not be tried on its circuit. It is one of `sim.step`'s actions and is replayed with the session's inputs. Tests: HandWorkedTests [elle-isletme]
 
 ### Changed
 
@@ -47,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A vehicle is drawn as it is put together.** `render.frame` and a realistic `render.record` show its motors, wheels, boards, sensors and propellers by their own models, each where the run has it: a wheel as far round as it has turned, a tilted sensor tilted, a battery thrown off where it fell. It was the dark box the physics holds it by. A picture given no place holds the whole vehicle; it stood inside it. Tests: VehiclePictureTests [arac-resmi]
 - **`style: "real"` for masks and depth.** `depth`, `segmentation`, `instance`, `points` and `normal` take it and are then of the shapes the real picture shows; `render.pick` answers by them too, and takes `style` and `hide`. `geometry.raycast` works in a vehicle's arena. Tests: VehiclePictureTests, RealLookTests [arac-resmi]
 - **What stands in a vehicle's arena is drawn as what it is made of.** A rubber ball, a paper box and a wooden ramp were all one orange. `object.list` gives their names, and they are found by them. Tests: VehicleGroundTests [arac-alani]
+- **`switch.set` and `switch.get` work in a circuit and a vehicle, and for a button on a board in a world.** A limit switch and a safety relay in a world, whose contacts the run moves, said they were turned and were back a step later; they are refused now. Tests: HandWorkedTests [elle-isletme]
 
 ### Fixed
 
@@ -104,6 +106,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A wheel without a motor rolls.** One on a vehicle's first axle stood locked and dragged, so a cart without motors stayed where it was on any slope. Tests: VehicleGroundTests [arac-alani]
 - **A vehicle's camera sees the tapes laid on its own ground.** Its line modules read them, and its pictures showed a bare floor. Tests: VehicleGroundTests [arac-alani]
 - **A vehicle on the ready arena `ramps` can be drawn.** Every picture of it failed: its rays go on several threads, and each emptied and filled the list of the floor's patches the others were reading. Tests: VehicleGroundTests [arac-alani]
+- **A step refused for one of its actions sends no joint anywhere.** `joint.target` was applied while the actions were still being tried. Tests: ApiJointsTests [elle-isletme]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

@@ -1183,6 +1183,38 @@
    "type": "object"
   }
  },
+ "control.list": {
+  "help": "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor",
+  "params": {
+   "additionalProperties": false,
+   "properties": {},
+   "type": "object"
+  }
+ },
+ "control.set": {
+  "help": "{id, value: bool | number (in its unit)} → its row of control.list — works it: a button pressed (true) or let go, a switch closed or opened, a knob turned, a sensor given its light, temperature or distance. It stays so until the next (an action of sim.step too: {method: \"control.set\", params: {id, value}})",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "id",
+     "type": "string"
+    },
+    "value": {
+     "description": "value: bool",
+     "type": [
+      "boolean",
+      "number"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "value"
+   ],
+   "type": "object"
+  }
+ },
  "dataset.generate": {
   "help": "{path (a folder), frames=10, width=320, height=240, eye?[x,y,z], target?[x,y,z] | object?: id, view?: name, fov_deg?: number, randomize?: {camera_m=0.05, light=true, colours=true, noise=0.02}, outputs?: [rgb, depth, instance, pose6d, grasp, physics] (rgb and instance by default), format: coco|yolo|numpy|hdf5|parquet|rosbag = coco, grasp_max_m=0.085, predict_s=1, seed=1, min_area_px=20} → {path, frames, images[], categories[], boxes, objects[], files[]} — labelled pictures of the world for training (the world is not changed)",
   "params": {

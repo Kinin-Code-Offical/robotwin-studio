@@ -512,6 +512,19 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        /// <summary>[elle-isletme] A world has its own light, warmth, distances and loads; a roller or a tongue is pressed by what is there.</summary>
+        protected override string? GivenBy(PartDefinition def, HandWorked hand) =>
+            hand.Kind is HandWorked.Knob || hand.Kind is HandWorked.Level && hand.Quantity.Length == 0
+            || hand.TwoState && def.Id != CellParts.LimitId && def.Id != CellParts.DoorSwitchId ? null : "what is around it in the world";
+
+        internal override string ShortRef(string id) => World.Find(ObjectOfDevice(id)) is { Kind: WorldObjectKind.Component } o ? o.Id : id;
+
+        public override void Work(string id, HandWorked hand, double value)
+        {
+            base.Work(id, hand, value);
+            if (!DryRun && hand.Closed is { } closed) Physics?.SetSwitch(ObjectOfDevice(id), closed);   // (its close.at / open.at no longer moves it)
+        }
+
         protected override HashSet<int> Reach(int node) => Circuit!.Joined(node);
 
         protected override Func<bool> StillJoined(params (Func<int> A, Func<int> B)[] pairs) => Circuit!.StillJoined(pairs);

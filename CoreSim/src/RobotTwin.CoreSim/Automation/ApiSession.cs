@@ -617,23 +617,7 @@ namespace RobotTwin.CoreSim.Automation
                 return a;
             });
             Add("machine.get", "{id} → {key: value} — the machine's state now (pressure bar, vacuum kPa, position m, flow L/min, thrust N …)", p => Machine(ObjectId(J.ReqStr(p, "id"))));
-            // [d9-6] a world's button, switch or emergency stop worked by hand, as a click in the world does (and kept so)
-            Add("switch.set", "{id, closed: bool} → {id, closed} — a button, switch or emergency stop of the world (an emergency stop pressed: closed=false)", p =>
-            {
-                var w = WorldOnly("switch.set");
-                string id = ObjectId(J.ReqStr(p, "id"));
-                bool closed = J.Get(p, "closed") is { } c ? (bool)c : throw ApiException.BadParam("closed", "true or false");
-                if (w.Physics?.SetSwitch(id, closed) != true) throw ApiException.BadParam("id", "it has no contacts to work by hand (a button, a switch or an emergency stop)");
-                _inputs.Note(w.Time, InputEvent.Switch, id, closed ? 1 : 0);   // [api-girdi-oynat]
-                return new JsonObject { ["id"] = id, ["closed"] = w.Physics.SwitchState(id) };
-            });
-            Add("switch.get", "{id} → {id, closed}", p =>
-            {
-                var w = WorldOnly("switch.get");
-                string id = ObjectId(J.ReqStr(p, "id"));
-                var state = w.Physics?.SwitchState(id) ?? throw ApiException.BadParam("id", "it has no contacts");
-                return new JsonObject { ["id"] = id, ["closed"] = state };
-            });
+            AddControlMethods();   // [elle-isletme]
             // [h12] a PLC seen whole: its inputs and outputs, every variable, whether it runs and why not
             // [h12] the world's cables: current, voltage, heat, burnt; plugs and the rope's pull
             Add("cable.list", "→ [{id, name, a, b, awg, length_m, current_a, drop_v, power_w, burnt, plug_a, plug_b, tension_a_n, tension_b_n, slid_a_m, slid_b_m, resistance_ohm, temperature_c, insulation, melted, arcing, physics}]", p =>
@@ -1483,7 +1467,7 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>Methods a sim.step action may call: commands that can be tried without effect first.</summary>
         private static readonly string[] ActionMethods =
-            { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose", "joint.target" };
+            { "actuator.set", "actuator.release", "pin.write", "drive.differential", "drive.stop", "flight.arm", "flight.set", "flight.motors", "serial.write", "object.set_pose", "joint.target", "control.set" };
 
         /// <summary>[h13] "mode": fast or accurate; null when not given.</summary>
         private static bool? FastMode(JsonObject? p) => J.Str(p, "mode") switch

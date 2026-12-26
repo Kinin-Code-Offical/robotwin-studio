@@ -259,6 +259,15 @@ class ApiTests(unittest.TestCase):
         self.sim.step(0.005, steps=200)
         self.assertAlmostEqual(self.sim.joints()[0]["angle_deg"], 45, delta=0.1)
 
+    def test_parts_worked_by_hand(self):
+        self.sim.load(example="empty", world=True)
+        self.sim.edit([{"op": "add_part", "part": "button", "name": "Start", "position": [0, 0, 0]},
+                       {"op": "add_part", "part": "potentiometer", "name": "Speed", "position": [0.1, 0, 0]}])
+        self.assertEqual({c["name"]: (c["kind"], c["value"]) for c in self.sim.controls()}, {"Start": ("button", False), "Speed": ("knob", 0.5)})
+        self.assertTrue(self.sim.control("Start", True)["value"])
+        self.assertAlmostEqual(self.sim.control("Speed", 0.2)["value"], 0.2)
+        self.assertTrue(self.sim.call("switch.get", id="Start")["closed"])
+
 
 @unittest.skipUnless(HAVE_SERVER, "RobotWin.Headless not built")
 class EnvTests(unittest.TestCase):

@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (j.MimicOf != null) throw ApiException.BadParam("joint", j.Id + " follows " + j.MimicOf + ": send that one");
                 if (j.Drive == WorldJoint.DrivePosition && (value < j.Lower || value > j.Upper))
                     throw ApiException.BadParam("value", FormattableString.Invariant($"outside the joint's limits ({(object?)j.Lower ?? "none"} … {(object?)j.Upper ?? "none"})"));
-                if (!physics.SetJointTarget(j.Id, value)) throw new ApiException(ApiException.Unsupported, j.Id + " is not in the running world");
+                if (!w.DryRun && !physics.SetJointTarget(j.Id, value)) throw new ApiException(ApiException.Unsupported, j.Id + " is not in the running world");
                 return new JsonObject { ["joint"] = j.Id, ["mode"] = j.Drive, ["target"] = J.N(value) };
             });
         }

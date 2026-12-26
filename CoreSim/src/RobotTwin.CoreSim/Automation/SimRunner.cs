@@ -1642,6 +1642,48 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Every part of the run with its full designator (for I²C discovery and part queries).</summary>
         protected abstract IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts();
 
+        /// <summary>[elle-isletme] What a hand works of the running circuit, by the part's designator; what the run itself gives is not among it.</summary>
+        public IEnumerable<(string Id, PartDefinition Part, HandWorked Hand)> Hands()
+        {
+            if (Compiled == null) yield break;
+            foreach (var (id, def, parameters) in AllParts())
+                if (HandWorked.Of(def, parameters, Compiled.DevicesOf(id)) is { } hand && GivenBy(def, hand) == null) yield return (id, def, hand);
+        }
+
+        /// <summary>What of the run gives a value a hand would give on a bench; null: nothing does.</summary>
+        protected virtual string? GivenBy(PartDefinition def, HandWorked hand) => null;
+
+        /// <summary>[elle-isletme] What a hand works by its designator, or null; <paramref name="why"/> tells of a part that is there and is not worked by hand.</summary>
+        public (string Id, PartDefinition Part, HandWorked Hand)? HandOf(string id, out string? why)
+        {
+            why = null;
+            if (Compiled == null) return null;
+            foreach (var (r, def, parameters) in AllParts())
+            {
+                if (!string.Equals(r, id, StringComparison.OrdinalIgnoreCase)) continue;
+                var hand = HandWorked.Of(def, parameters, Compiled.DevicesOf(r));
+                if (hand != null && GivenBy(def, hand) is not { } by) return (r, def, hand);
+                why = hand == null ? "nothing of a " + def.Id + " is" : (hand.TwoState ? "it is worked by " : "its " + hand.Kind + " is given by ") + GivenBy(def, hand);
+                return null;
+            }
+
+            return null;
+        }
+
+        /// <summary>The shortest name a part is found by: its object's in a world where it stands by itself.</summary>
+        internal virtual string ShortRef(string id) => id;
+
+        /// <summary>Whether a part's first contact is closed, whoever moves it; null: it has none.</summary>
+        internal bool? ContactOf(string id) => Compiled?.DevicesOf(id).Select(d => d is Analog.Devices.Switch s ? s.Closed : d is Relay r ? r.Energized : (bool?)null).FirstOrDefault(c => c != null);
+
+        /// <summary>[elle-isletme] A hand gives a part its value; it stays so until it is given another.</summary>
+        public virtual void Work(string id, HandWorked hand, double value)
+        {
+            if (DryRun) return;
+            hand.Value = value;
+            Simulator?.NotifyDiscontinuity();
+        }
+
         /// <summary>[arac-okuma] The designators of its parts.</summary>
         internal IEnumerable<string> Designators => AllParts().Select(p => p.FullRef);
 

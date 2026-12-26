@@ -142,6 +142,13 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        protected override string? GivenBy(PartDefinition def, HandWorked hand)
+        {
+            if (Mechanics == null) return null;
+            if (Mechanics.Sensors.Any(s => s.Source == hand.Device || s.Ranger == hand.Device)) return "what stands before it on the vehicle";
+            return Mechanics.Wheels.Any(w => w.Motor == hand.Device) || Mechanics.Props.Any(p => p.Motor == hand.Device) ? "what it turns on the vehicle" : null;
+        }
+
         protected override void AdvanceMechanics(double dt)
         {
             if (Mechanics == null) return;

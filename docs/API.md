@@ -308,7 +308,7 @@ A field an edit does not take (`positon`) is refused with the likely one; an unk
 `actions` items: `{actuator, mode, value, ...}` (as `actuator.set`), `{pin, board?, mode, duty?, frequency?, angle?}`
 (as `pin.write`), `{drive: {v, w, ...}}`, `{flight: {...}}` (as `flight.set`), or `{method, params}` with one of
 `actuator.set`, `actuator.release`, `pin.write`, `drive.differential`, `drive.stop`, `flight.arm`, `flight.set`,
-`flight.motors`, `serial.write`, `object.set_pose`, `joint.target`. All are tried before the first is applied: one bad action and
+`flight.motors`, `serial.write`, `object.set_pose`, `joint.target`, `control.set`. All are tried before the first is applied: one bad action and
 none is.
 
 `observe` names: any sensor name, `pose:<object>`, `machine:<object>`, `pin:<board>.<pin>` (or `pin:<pin>`),
@@ -336,8 +336,10 @@ In Python: `sim.machines()` and `sim.machine("Silindir")`; in a step, `observe=[
 
 | Method | Params | Result |
 |---|---|---|
-| `switch.set` | `id` (id or name), `closed` | `{id, closed}`: works a button, a switch or an emergency stop in the world by hand, as a click on it does, and keeps it so (an emergency stop pressed is `closed: false`: its NC contacts open) |
-| `switch.get` | `id` | `{id, closed}` |
+| `control.list` | – | `[{id, name?, part, kind, value, unit?, min?, max?, quantity?, model?}]` — what of the run is worked by hand, on a circuit's, a vehicle's and a world's boards alike. `kind`: `button` (`value`: pressed), `switch` (`value`: closed), `knob` (0 … 1); in a circuit and a vehicle, where nothing of the run gives it, also `temperature` (°C, of an NTC, LM35, TMP36), `light` (lx, of a photoresistor), `distance` (m, of an HC-SR04), `level` (an analog module's output) and `load` (N·m, on a motor's shaft). What the run gives itself is not listed: in a world what a sensor sees comes from what stands around it |
+| `control.set` | `id`, `value` (true or false for a button and a switch, a number in its unit for the others) | its row of `control.list`: works the part and keeps it so until the next. An emergency stop is pressed with `true` and opens both of its contacts |
+| `switch.set` | `id` (id or name), `closed` | `{id, closed}`: works a button, a switch or an emergency stop by its contact, as a click on it does, and keeps it so (an emergency stop pressed is `closed: false`: its NC contacts open). A relay's contacts, and a limit switch's in a world, are moved by the run and are refused |
+| `switch.get` | `id` | `{id, closed}`: a relay's and a limit switch's contact too |
 | `gamepad.list` | – | the world's wireless controllers: `[{id, name, model, powered, pairing, paired_with, status}]` (`paired_with`: the board it is connected to) |
 | `gamepad.get` | `id?` (needed when the world has more than one) | `{id, name, model, powered, pairing, paired_with, status, throttle, brake, left, right, buttons, lightbar, player_leds, rumble{weak, strong, on}}`: its report now and what its board shows on it |
 | `gamepad.set` | `id?`, `throttle?` (R2) and `brake?` (L2) 0 … 1, `left?` and `right?` `[x, y]` −1 … 1 (left and up −1), `buttons?` (the held ones: `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `ps`, `create`, `options`, `touchpad`; `a`, `b`, `x`, `y`, `home`, `select`, `start` too), `release?` (all let go first), `power?`, `pairing?` | holds the controller as a hand holds it in the app: the radio carries its report to the board it is paired with at its report rate, and the report stays until the next call (what is not given stays; a trigger counts as pressed past 10 % of its travel, one named in `buttons` without a travel is pressed all the way); `unknown_button` names the likely one; the reply as `gamepad.get`. `analysis.run` with `inputs`: `"session"` replays them at the instants they went in at |

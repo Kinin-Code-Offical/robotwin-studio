@@ -340,6 +340,20 @@ class RobotWinClient:
         """
         return self.call("joint.target", joint=joint, value=value)
 
+    # ------------------------------------------------------------------ worked by hand
+
+    def controls(self) -> List[dict]:
+        """What of the run is worked by hand: its buttons, switches and knobs, and what a sensor of a bare circuit sees."""
+        return self.call("control.list")
+
+    def control(self, id: str, value: Any) -> dict:
+        """Works a part by hand and keeps it so: True presses a button or closes a switch, a number is in the part's unit.
+
+        >>> sim.control("S1", True)
+        >>> sim.control("T1", 60)
+        """
+        return self.call("control.set", id=id, value=value)
+
     # ------------------------------------------------------------------ machines
 
     def machines(self) -> List[dict]:

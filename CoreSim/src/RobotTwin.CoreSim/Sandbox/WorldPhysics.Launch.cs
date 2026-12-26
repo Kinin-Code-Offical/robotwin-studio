@@ -46,10 +46,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Closes or opens a switch or button in the world (and keeps it so). False when the object has none.</summary>
         public bool SetSwitch(string objectId, bool closed)
         {
-            if (_circuit?.ComponentRef(objectId) is not { } r) return false;
-            var switches = _circuit.Compiled.DevicesOf(r).OfType<Switch>().ToList();
-            if (switches.Count == 0) return false;
-            foreach (var s in switches) s.Closed = closed;
+            if (_circuit?.ComponentRef(objectId) is not { } r || _circuit.World.Find(objectId)?.PartId is not { } part) return false;
+            if (Design.HandWorked.ContactsOf(part, _circuit.Compiled.DevicesOf(r)) is not { } hand) return false;   // [elle-isletme] a safety relay's contacts turned too, for one step
+            hand.Closed = closed;
             _switchOverride[objectId] = closed;
             return true;
         }
