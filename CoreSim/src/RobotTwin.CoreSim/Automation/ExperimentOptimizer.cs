@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed class OptimizeSpec
     {
-        public string Name { get; set; } = "Optimizasyon";
+        public string Name { get; set; } = NewNames.Of("Optimizasyon");   // [api-metin]
         public string? WorldFile { get; set; }
         public double Duration { get; set; } = 5;
         public double SampleInterval { get; set; } = 0.01;

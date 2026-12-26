@@ -476,7 +476,7 @@ namespace RobotTwin.CoreSim.Design
         public const int FormatVersion = 1;
 
         public int Version { get; set; } = FormatVersion;
-        public string Title { get; set; } = "Yeni Devre";
+        public string Title { get; set; } = NewNames.Of("Yeni Devre");   // [api-metin]
 
         /// <summary>
         /// [assembly] Stable id of the project (empty in files saved before it existed; see <see cref="EnsureProjectId"/>).

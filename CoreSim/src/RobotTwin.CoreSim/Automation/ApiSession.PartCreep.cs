@@ -68,7 +68,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 var check = PartStudyRunner.Check(mesh, study);
-                if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
+                if (!check.Ready) throw ApiException.BadParam("fixed", CatalogueEnglish.Say(check.Errors[0]));
                 var r = PartStudyRunner.Run(mesh, study);
 
                 // the read point: the one given, or the loaded faces' middle

@@ -39,10 +39,10 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>The main board's name when the schematic does not give one.</summary>
         public const string DefaultMainName = "Ana kart";
 
-        public static string MainName(Schematic s) => string.IsNullOrWhiteSpace(s.MainBoardName) ? DefaultMainName : s.MainBoardName!;
+        public static string MainName(Schematic s) => string.IsNullOrWhiteSpace(s.MainBoardName) ? NewNames.Of(DefaultMainName) : s.MainBoardName!;
 
         /// <summary>The board a part sits on.</summary>
-        public static string BoardOf(Schematic s, SchematicPart p) => string.IsNullOrWhiteSpace(p.BoardName) ? MainName(s) : p.BoardName!.Trim();
+        public static string BoardOf(Schematic s, SchematicPart p) => IsMain(s, p.BoardName?.Trim()) ? MainName(s) : p.BoardName!.Trim();
 
         /// <summary>Every board: the main one first, then the others in the order they were made or named by a part.</summary>
         public static List<string> Names(Schematic s)
@@ -61,7 +61,9 @@ namespace RobotTwin.CoreSim.Design
 
         public static bool IsMulti(Schematic s) => Names(s).Count > 1;
 
-        public static bool IsMain(Schematic s, string? name) => string.IsNullOrWhiteSpace(name) || string.Equals(name, MainName(s), StringComparison.OrdinalIgnoreCase);
+        /// <summary>Whether it is the main board's name; one nobody named is called in the language asked for, and by its written name too.</summary>
+        public static bool IsMain(Schematic s, string? name) => string.IsNullOrWhiteSpace(name) || string.Equals(name, MainName(s), StringComparison.OrdinalIgnoreCase)
+            || string.IsNullOrWhiteSpace(s.MainBoardName) && string.Equals(name, DefaultMainName, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Whether a part belongs on the board named <paramref name="name"/> (null: the main one).</summary>
         public static bool IsOn(Schematic s, SchematicPart p, string? name) =>
@@ -109,6 +111,7 @@ namespace RobotTwin.CoreSim.Design
             if (to.Length == 0 || !names.Contains(was, StringComparer.OrdinalIgnoreCase)) return false;
             if (!string.Equals(was, to, StringComparison.OrdinalIgnoreCase) && names.Contains(to, StringComparer.OrdinalIgnoreCase)) return false;
             bool main = IsMain(s, from);
+            if (!main && IsMain(s, to)) return false;   // [api-metin] the main board's written name too, where nobody named it
             foreach (var p in s.Parts)
                 if (!string.IsNullOrWhiteSpace(p.BoardName) && string.Equals(p.BoardName!.Trim(), was, StringComparison.OrdinalIgnoreCase)) p.BoardName = main ? null : to;
             if (main)

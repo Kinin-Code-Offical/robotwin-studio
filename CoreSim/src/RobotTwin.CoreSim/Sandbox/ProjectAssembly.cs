@@ -147,7 +147,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var sch = package.Schematic;
             string pid = sch.EnsureProjectId();
             sch.EnsurePartUids();   // [integrity] objects follow their parts by identity
-            var w = new WorldDocument { Title = TitleOf(sch) + " — montaj", IsAssembly = true, ProjectId = pid };
+            var w = new WorldDocument { Title = TitleOf(sch) + NewNames.Of(" — montaj"), IsAssembly = true, ProjectId = pid };
             Add(w, package, library, form, null, geometry);
             return w;
         }
@@ -803,7 +803,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 env = a.Arena == "custom" && a.World != null
                     ? System.Text.Json.JsonSerializer.Deserialize<WorldSpec>(System.Text.Json.JsonSerializer.Serialize(a.World, RobotWinFormats.Json), RobotWinFormats.Json)!
                     : WorldSpec.FromPreset(a.Arena);
-                env.Name = a.Arena == "custom" ? (string.IsNullOrWhiteSpace(env.Name) ? "Özel alan" : env.Name) : Arena.Create(a.Arena).Name;
+                env.Name = a.Arena == "custom" ? (string.IsNullOrWhiteSpace(env.Name) ? Words("Özel alan") : env.Name) : Arena.Create(a.Arena).Name;
             }
             catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is System.Text.Json.JsonException)
             {

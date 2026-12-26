@@ -20,7 +20,7 @@ namespace RobotTwin.CoreSim.Automation
     /// </summary>
     public sealed class ExperimentSpec
     {
-        public string Name { get; set; } = "Deney";
+        public string Name { get; set; } = NewNames.Of("Deney");   // [api-metin]
 
         /// <summary>The world file (.rwworld JSON) when the spec stands on its own; the host's open world otherwise.</summary>
         public string? WorldFile { get; set; }

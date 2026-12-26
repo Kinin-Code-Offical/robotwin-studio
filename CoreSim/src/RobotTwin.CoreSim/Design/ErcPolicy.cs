@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Design
                     ErcRuleSeverity.Info => ErcSeverity.Info,
                     _ => v.Severity
                 };
-                var shown = level == v.Severity ? v : new ErcViolation(level, v.Code, v.Message, v.Location, v.RefDes, v.Net) { Sheet = v.Sheet };
+                var shown = level == v.Severity ? v : new ErcViolation(level, v.Code, v.Message, v.Location, v.RefDes, v.Net) { Sheet = v.Sheet, InEnglish = v.InEnglish };
                 if (held.FirstOrDefault(e => Matches(e, v)) is { } ex) result.Excluded.Add((shown, ex));
                 else result.Shown.Add(shown);
             }

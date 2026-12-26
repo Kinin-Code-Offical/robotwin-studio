@@ -848,8 +848,13 @@ namespace RobotTwin.CoreSim.Sandbox
         private static string Title(WorldDocument montaj)
         {
             string title = montaj.Title ?? string.Empty;
-            const string suffix = " — montaj";
-            if (title.EndsWith(suffix, StringComparison.Ordinal)) title = title.Substring(0, title.Length - suffix.Length);
+            foreach (string suffix in new[] { " — montaj", CatalogueEnglish.Of(" — montaj") })   // [api-metin] as the app or the API titled it
+                if (title.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    title = title.Substring(0, title.Length - suffix.Length);
+                    break;
+                }
+
             return title.Trim().Length > 0 ? title.Trim() : "Robot";
         }
 

@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public sealed class WorldSpec
     {
-        public string Name { get; set; } = "Özel dünya";
+        public string Name { get; set; } = NewNames.Of("Özel dünya");   // [api-metin]
         public double Width { get; set; } = 3.0;
         public double Depth { get; set; } = 2.0;
         public double Friction { get; set; } = 0.9;
@@ -219,7 +219,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var a = new Arena
             {
-                Name = string.IsNullOrWhiteSpace(Name) ? "Özel dünya" : Name,
+                Name = string.IsNullOrWhiteSpace(Name) ? NewNames.Of("Özel dünya") : Name,
                 Width = Math.Max(0.5, Width),
                 Depth = Math.Max(0.5, Depth),
                 Friction = Math.Max(0.01, Friction),

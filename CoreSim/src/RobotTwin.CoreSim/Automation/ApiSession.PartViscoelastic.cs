@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Automation
                 PutLoads(p, mesh, study);
                 if (study.Moments.Count > 1) throw ApiException.BadParam("loads", "a simulation's loads at one moment: give its time");
                 var check = PartStudyRunner.Check(mesh, study);
-                if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
+                if (!check.Ready) throw ApiException.BadParam("fixed", CatalogueEnglish.Say(check.Errors[0]));
                 var r = PartStudyRunner.Run(mesh, study);
                 double eMat = StructuralMaterial.For(material).E;
 

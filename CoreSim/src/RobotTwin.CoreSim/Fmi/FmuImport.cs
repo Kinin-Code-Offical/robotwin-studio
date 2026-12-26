@@ -72,7 +72,7 @@ namespace RobotTwin.CoreSim.Fmi
                 model.PinMap[name] = name;
             }
 
-            string Info(FmuVariable v) => string.Join(", ", new[] { v.Description, v.Unit.Length > 0 ? "birim " + v.Unit : string.Empty, v.Type.ToString() }.Where(x => x.Length > 0));
+            string Info(FmuVariable v) => string.Join(", ", new[] { v.Description, v.Unit, v.Type.ToString() }.Where(x => x.Length > 0));
             var signals = Pins(d, out string reference);
             foreach (var (v, name) in signals)
                 Pin(name, v.Causality == FmuCausality.Input ? PinElectricalType.Input : PinElectricalType.Output, v.Causality == FmuCausality.Input ? PinSide.Left : PinSide.Right, Info(v));

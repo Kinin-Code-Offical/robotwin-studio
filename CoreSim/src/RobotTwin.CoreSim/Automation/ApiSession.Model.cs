@@ -349,7 +349,7 @@ namespace RobotTwin.CoreSim.Automation
 
             if (J.Num(op, "infill", 0, 1) is { } infill)
             {
-                if (infill < 1 && !ModelMaterials.Get(o.Material).Printed) throw ApiException.BadParam("infill", o.Material + " is not printed: it is solid");
+                if (infill < 1 && !ModelMaterials.Get(o.Material).Printed) throw ApiException.BadParam("infill", CatalogueEnglish.Of(o.Material) + " is not printed: it is solid");
                 o.Infill = infill;
             }
 

@@ -137,7 +137,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(force, remote, force * 1e-3);
             string Error(string p) => Send(s, "part.crack", p)["error"]!.ToJsonString();
             Assert.Contains("cycles.swing", Error(Crack("{\"kind\":\"torque\",\"faces\":\"+x\",\"torque\":[1,0,0]}", ",\"cycles\":{\"delta_force\":1}")));
-            Assert.Contains("ivme", Error(Crack("{\"kind\":\"acceleration\",\"acceleration\":[0,0,-9.81]}")));
+            Assert.Contains("no acceleration", Error(Crack("{\"kind\":\"acceleration\",\"acceleration\":[0,0,-9.81]}")));
         }
 
         [Fact]

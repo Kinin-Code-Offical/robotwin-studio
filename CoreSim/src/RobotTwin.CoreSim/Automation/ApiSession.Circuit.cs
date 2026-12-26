@@ -426,6 +426,7 @@ namespace RobotTwin.CoreSim.Automation
         private static string KnownBoard(Schematic doc, string name)
         {
             var names = MultiBoard.Names(doc);
+            if (name.Trim().Length > 0 && MultiBoard.IsMain(doc, name.Trim())) return MultiBoard.MainName(doc);
             return names.FirstOrDefault(n => string.Equals(n, name.Trim(), StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("board", name, names);
         }
 

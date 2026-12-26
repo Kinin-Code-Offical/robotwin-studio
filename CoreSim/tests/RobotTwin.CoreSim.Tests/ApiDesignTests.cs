@@ -256,6 +256,20 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [api-metin] Two of the rules' messages were half Turkish ("connected directly toprağa", "R1: Direnç '4k7x' does not read"),
+        /// and a project read back from its file was told in Turkish altogether.
+        /// </summary>
+        [Fact]
+        public void TheRulesSayEveryWordInEnglish()
+        {
+            using var s = new ApiSession();
+            Call(s, "circuit.new");
+            Edit(s, "{\"op\":\"add_part\",\"part\":\"lm358\",\"ref\":\"U1\"}", "{\"op\":\"net\",\"pins\":[\"U1.OUT\"],\"name\":\"GND\"}");
+            var erc = (JsonArray)Call(s, "circuit.erc")!["violations"]!;
+            Assert.Contains(erc, v => (string)v!["message"]! == "Output U1.OUT connected directly to ground — output short circuit.");
+        }
+
         private static bool Turkish(string text) => text.IndexOfAny("çğışöüÇĞİŞÖÜ".ToCharArray()) >= 0;
 
         [Fact]

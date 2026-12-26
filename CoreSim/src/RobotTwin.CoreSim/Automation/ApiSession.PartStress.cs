@@ -235,7 +235,7 @@ namespace RobotTwin.CoreSim.Automation
         private static PartStudyResult RunStudy(PolyMesh mesh, PartStudy study)
         {
             var check = PartStudyRunner.Check(mesh, study);
-            if (!check.Ready) throw ApiException.BadParam(study.Loads.Count == 0 && !study.Gravity ? "loads" : "fixed", check.Errors[0]);
+            if (!check.Ready) throw ApiException.BadParam(study.Loads.Count == 0 && !study.Gravity ? "loads" : "fixed", CatalogueEnglish.Say(check.Errors[0]));
             try
             {
                 return PartStudyRunner.Run(mesh, study);

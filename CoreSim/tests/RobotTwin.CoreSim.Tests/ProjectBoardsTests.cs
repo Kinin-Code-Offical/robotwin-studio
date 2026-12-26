@@ -72,7 +72,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = FrontPanel();
             var draft = Ok(s, "circuit.netlist");
-            Assert.Equal(new[] { "Ana kart", "Front panel" }, ((JsonArray)draft["boards"]!).Select(b => (string)b!["name"]!));
+            Assert.Equal(new[] { "Main board", "Front panel" }, ((JsonArray)draft["boards"]!).Select(b => (string)b!["name"]!));
             Assert.Equal("Front panel", (string)((JsonArray)draft["parts"]!).Single(p => (string)p!["ref"]! == "D1")!["board"]!);   // the board there was, as it is written
             Assert.Equal("W1", (string)draft["harnesses"]![0]!["name"]!);
 

@@ -628,7 +628,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public const int FormatVersion = 1;
         public const string Extension = ".rwworld";
 
-        public string Title { get; set; } = "Yeni Dünya";
+        public string Title { get; set; } = NewNames.Of("Yeni Dünya");   // [api-metin]
 
         /// <summary>[sonsuz-taban] A new world with nothing in it: its floor is endless. (A file without the setting has a bounded floor.)</summary>
         public static WorldDocument Empty(string title)
@@ -657,7 +657,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public AssemblySource? SourceOf(string projectId) =>
             AssemblySources.FirstOrDefault(s => string.Equals(s.ProjectId, projectId, StringComparison.OrdinalIgnoreCase));
-        public WorldSpec Environment { get; set; } = new WorldSpec { Name = "Atölye", Width = 4, Depth = 3, Walls = false, Track = "none" };
+        public WorldSpec Environment { get; set; } = new WorldSpec { Name = NewNames.Of("Atölye"), Width = 4, Depth = 3, Walls = false, Track = "none" };
         /// <summary>
         /// [api-0.13] Sensors added to the world through the API (sensor.add, world.load's "sensors") as they were asked for:
         /// the project's own, saved with it and added again when it is loaded. One added with "temporary": true is the run's

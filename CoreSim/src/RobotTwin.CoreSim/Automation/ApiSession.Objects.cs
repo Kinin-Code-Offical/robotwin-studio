@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Automation
             if (J.Num(op, "infill", 0.01, 1) is { } infill)
             {
                 if (o.Kind != WorldObjectKind.Body && o.Kind != WorldObjectKind.Model) throw ApiException.BadParam("infill", o.Name + " is a part, with a mass of its own");
-                if (infill < 1 && !MechatronicSystem.IsPrinted(o.Material)) throw ApiException.BadParam("infill", o.Material + " is not printed: it is solid");
+                if (infill < 1 && !MechatronicSystem.IsPrinted(o.Material)) throw ApiException.BadParam("infill", CatalogueEnglish.Of(o.Material) + " is not printed: it is solid");
                 o.Infill = infill;
                 if (infill < 1 && o.MassKg is { } mass) Warn(FormattableString.Invariant($"{o.Name} weighs the {mass * 1000:0.###} g it was given, whatever its infill (\"mass_g\": 0 works it out)"));
             }

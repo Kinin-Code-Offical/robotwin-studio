@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
@@ -46,6 +47,72 @@ namespace RobotTwin.CoreSim.Tests
             using var turkish = Empty("tr");
             Assert.Equal(new[] { "Box", "Box 2", "Sphere", "Ramp", "Resistor" }, Made(english, Things));
             Assert.Equal(new[] { "Kutu", "Kutu 2", "Küre", "Rampa", "Direnç" }, Made(turkish, Things));
+        }
+
+        /// <summary>[api-metin] A circuit, a part and an experiment begun without a title.</summary>
+        [Fact]
+        public void ADocumentBegunWithoutATitleHasAnEnglishOne()
+        {
+            using var s = new ApiSession();
+            Assert.Equal("New Circuit", (string)Ok(s, "circuit.new")["title"]!);
+            Assert.Equal("New Model", (string)Ok(s, "model.new")["title"]!);
+            Assert.Equal("Kart", (string)Ok(s, "circuit.new", "{'title':'Kart'}")["title"]!);
+            Assert.Equal("Yeni Devre", new Schematic().Title);
+            Assert.Equal("Deney", new ExperimentSpec().Name);
+
+            using var turkish = Empty("tr");
+            Assert.Equal("Yeni Devre", (string)Ok(turkish, "circuit.new")["title"]!);
+        }
+
+        /// <summary>The ready arena a vehicle stands in is told in the session's language ("Oval pist" has no letter that gives it away).</summary>
+        [Theory]
+        [InlineData("line-follower", null, "Oval track")]
+        [InlineData("obstacle-avoider", null, "Obstacle area")]
+        [InlineData("line-follower", "tr", "Oval pist")]
+        public void AVehiclesArenaIsNamedInTheSessionsLanguage(string example, string? language, string arena)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{'example':'" + example + "','firmware':false" + (language == null ? "" : ",'language':'" + language + "'") + "}");
+            Assert.Equal(arena, (string)Ok(s, "world.describe")["vehicle"]!["arena"]!);
+            Ok(s, "world.reset");
+            Assert.Equal(arena, (string)Ok(s, "world.describe")["vehicle"]!["arena"]!);
+        }
+
+        /// <summary>
+        /// The main board nobody named was "Ana kart" in every answer. It is told in the session's language; its written name, which a
+        /// script may hold, still finds it.
+        /// </summary>
+        [Fact]
+        public void TheMainBoardNobodyNamedIsToldInTheSessionsLanguage()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            var draft = Ok(s, "circuit.edit", "{'ops':[{'op':'add_part','part':'resistor','ref':'R1'},{'op':'add_part','part':'resistor','ref':'R2','board':'Ana kart'}]}");
+            Assert.Equal(new[] { "Main board", "Main board" }, ((JsonArray)draft["parts"]!).Select(p => (string)p!["board"]!));
+            foreach (string name in new[] { "Main board", "Ana kart" }) Assert.Equal("Main board", (string)Ok(s, "pcb.layout", "{'board':'" + name + "'}")["name"]!);
+        }
+
+        /// <summary>An assembly begun from a circuit was titled "… — montaj".</summary>
+        [Fact]
+        public void AnAssemblyIsTitledInTheSessionsLanguage()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new", "{'title':'Lamp'}");
+            Ok(s, "circuit.edit", "{'ops':[{'op':'add_part','part':'arduino-uno'}]}");
+            Ok(s, "assembly.sync");
+            Assert.Equal("Lamp — assembly", (string)Ok(s, "assembly.open")["title"]!);
+        }
+
+        /// <summary>A study refused before it is solved says why in English.</summary>
+        [Fact]
+        public void AStudyThatCannotBeSolvedSaysWhyInEnglish()
+        {
+            using var s = new ApiSession();
+            Ok(s, "model.new");
+            string id = (string)((JsonArray)Ok(s, "model.edit", "{'ops':[{'op':'add_shape','kind':'box','at':[0,0,0]}]}")["objects"]!)[0]!["id"]!;
+            var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"part.stress\",\"params\":{\"object\":\"" + id + "\",\"loads\":[{\"faces\":\"+x\",\"force\":[0,0,-10]}]}}")!)!;
+            string message = (string)r["error"]!["message"]!;
+            Assert.Contains("No fixed face", message);
         }
 
         [Fact]

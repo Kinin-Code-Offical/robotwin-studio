@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!dry) Known(draft);
             var package = Known(CopyOf(draft));
             var world = draft.Montaj != null ? WorldDocument.FromBytes(draft.Montaj)
-                : new WorldDocument { Title = ProjectAssembly.TitleOf(package.Schematic) + " — montaj", IsAssembly = true, ProjectId = package.Schematic.ProjectId };
+                : new WorldDocument { Title = ProjectAssembly.TitleOf(package.Schematic) + NewNames.Of(" — montaj"), IsAssembly = true, ProjectId = package.Schematic.ProjectId };
             string was = world.ToJson();   // (its file has the time it was written in it)
             world.IsAssembly = true;   // one begun with assembly.open too
             if (string.IsNullOrEmpty(world.ProjectId)) world.ProjectId = package.Schematic.ProjectId;

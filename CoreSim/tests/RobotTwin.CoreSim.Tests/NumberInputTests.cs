@@ -97,6 +97,7 @@ namespace RobotTwin.CoreSim.Tests
             var bad = ElectricalRulesChecker.Check(s, PartLibrary.Default).Where(v => v.Code == "value-unreadable").ToList();
             Assert.Single(bad);
             Assert.Contains("R1", bad[0].Message);
+            Assert.Equal("R1: Resistance 'abc' does not read as a value; the simulation uses a default value in its place.", bad[0].English);   // [api-metin]
             s.Parts[0].Parameters["resistance"] = "4k7";
             Assert.DoesNotContain(ElectricalRulesChecker.Check(s, PartLibrary.Default), v => v.Code == "value-unreadable");
         }

@@ -68,12 +68,9 @@ namespace RobotTwin.CoreSim.Automation
                 var board = DraftBoard(p);
                 var checkedNow = DrcPolicy.Apply(board, BoardEditing.Check(board, NetCurrents(p, board), J.Bool(p, "refill", true), J.Bool(p, "dfm", false)));
                 var v = checkedNow.Shown;
-                // the board's own words inside a message (a layer, "montaj deliği"), which a message takes for names
-                var words = board.CopperLayers().Select(PcbLayers.DisplayName).Append("montaj deliği").Select(w => (Said: w, English: CatalogueEnglish.Of(w))).OrderByDescending(w => w.Said.Length).ToList();
-                string Say(string message) => words.Aggregate(CatalogueEnglish.Say(message), (m, w) => m.Replace(w.Said, w.English));
                 JsonObject Marker(DrcViolation x) => new JsonObject
                 {
-                    ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = CatalogueEnglish.Say(x.Rule), ["message"] = Say(x.Message),
+                    ["severity"] = x.Severity == DrcSeverity.Error ? "error" : "warning", ["rule"] = CatalogueEnglish.Say(x.Rule), ["message"] = CatalogueEnglish.Say(x.Message),
                     ["x"] = J.N(x.X), ["y"] = J.N(x.Y), ["net"] = x.Net, ["layer"] = x.Layer is { } l ? BoardEditing.LayerName(l) : null
                 };
                 return new JsonObject

@@ -936,7 +936,7 @@ namespace RobotTwin.CoreSim.Formats
                 double x0 = Math.Round(Gs(inst.X)), y0 = Math.Round(Gs(inst.Y));
                 result.Schematic.Sheets.Add(new SchematicSheet
                 {
-                    Uid = sheetUid[inst.NamePath]!, Name = inst.Name.Length > 0 ? inst.Name : "Sayfa", Sheet = sheetUid.TryGetValue(inst.ParentNamePath, out var parent) ? parent : null,
+                    Uid = sheetUid[inst.NamePath]!, Name = inst.Name.Length > 0 ? inst.Name : NewNames.Of("Sayfa"), Sheet = sheetUid.TryGetValue(inst.ParentNamePath, out var parent) ? parent : null,
                     Position = new GridPoint(x0, y0), Width = Math.Max(4, Math.Round(Gs(inst.X + inst.Width)) - x0), Height = Math.Max(3, Math.Round(Gs(inst.Y + inst.Height)) - y0)
                 });
             }

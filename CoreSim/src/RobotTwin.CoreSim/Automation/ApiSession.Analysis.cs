@@ -404,7 +404,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 catch (InvalidOperationException e)
                 {
-                    throw ApiException.BadParam("path", e.Message);
+                    throw ApiException.BadParam("path", Told.Of(e).English);
                 }
             });
         }

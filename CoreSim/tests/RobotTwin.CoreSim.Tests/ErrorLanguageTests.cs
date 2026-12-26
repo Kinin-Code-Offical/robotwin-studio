@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -41,6 +42,7 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (Match m in Regex.Matches(code, @"throw new (\w+)\("))
                 {
                     var (text, more) = FirstArgument(code, m.Index + m.Length);
+                    if (text == null && more.Length > 0) (text, more) = FirstArgument(more + ")", 0);   // [api-metin] a code first, then what it says
                     if (text == null || !Turkish.IsMatch(text)) continue;
                     // an exception with a second text says it in English itself
                     if (more.TrimStart().StartsWith("$\"", StringComparison.Ordinal) || more.TrimStart().StartsWith("\"", StringComparison.Ordinal)) continue;
@@ -68,17 +70,20 @@ namespace RobotTwin.CoreSim.Tests
             {
                 if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar)) continue;
                 string code = File.ReadAllText(file);
-                foreach (Match m in Regex.Matches(code, @"\b(?:Notes|notes|LoadNotes|Warnings)\.Add\(\(?|\bNote\((?=[$""s])"))
+                foreach (Match m in Regex.Matches(code, @"\b(?:Notes|notes|LoadNotes|Warnings|Errors|Assumptions)\.Add\(\(?|(?<=if \([^;]*)\blist\.Add\((?=[$""])|\bNote\((?=[$""s])"))
                 {
                     int at = m.Index + m.Length;
                     var format = Regex.Match(code.Substring(at, Math.Min(80, code.Length - at)), @"^string\.Format\([A-Za-z.]+,\s*(?="")");
-                    string? text = FirstArgument(code, at + format.Length).Text;
-                    if (text == null || !Turkish.IsMatch(text)) continue;
-                    text = Regex.Replace(text, @"\{[0-9]+(?::[^}]*)?\}", "7");
-                    read++;
-                    string english = CatalogueEnglish.Say(text);
-                    if (Turkish.IsMatch(english) || english == text)
-                        lacking.Add($"{Path.GetFileName(file)}:{code.Take(m.Index).Count(c => c == '\n') + 1}: {text} -> {english}");
+                    foreach (string way in Ways(Argument(code, at + format.Length)))
+                    {
+                        string? text = FirstArgument(way + ")", 0).Text;
+                        if (text == null || !Turkish.IsMatch(text)) continue;
+                        text = Regex.Replace(text, @"\{[0-9]+(?::[^}]*)?\}", "7");
+                        read++;
+                        string english = CatalogueEnglish.Say(text);
+                        if (Turkish.IsMatch(english) || english == text)
+                            lacking.Add($"{Path.GetFileName(file)}:{code.Take(m.Index).Count(c => c == '\n') + 1}: {text} -> {english}");
+                    }
                 }
             }
 
@@ -86,6 +91,64 @@ namespace RobotTwin.CoreSim.Tests
             foreach (string l in lacking) _out.WriteLine("LACKS " + l);
             Assert.True(read > 120, "only " + read + " notes were found");
             Assert.Empty(lacking);
+        }
+
+        /// <summary>[api-metin] The code of the argument that begins at <paramref name="at"/>.</summary>
+        private static string Argument(string code, int at)
+        {
+            int depth = 0;
+            for (int i = at; i < code.Length; i++)
+            {
+                if (code[i] == '"') i = PastText(code, i);
+                else if (code[i] == '(' || code[i] == '[') depth++;
+                else if (depth == 0 && (code[i] == ')' || code[i] == ',')) return code.Substring(at, i - at);
+                else if (code[i] == ')' || code[i] == ']') depth--;
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>[api-metin] An argument with a choice in it ("… " + (held ? "a" : "b")) both ways, and so on for each choice.</summary>
+        private static IEnumerable<string> Ways(string argument)
+        {
+            var open = new Stack<int>();
+            for (int i = 0; i < argument.Length; i++)
+            {
+                if (argument[i] == '"') i = PastText(argument, i);
+                else if (argument[i] == '(') open.Push(i);
+                else if (argument[i] == ')') open.Pop();
+                else if (argument[i] == '?' && i + 1 < argument.Length && argument[i + 1] == ' ' && argument[i - 1] == ' ')
+                {
+                    int from = open.Count > 0 ? open.Peek() + 1 : 0, depth = 0, colon = -1, to = i + 1;
+                    for (; to < argument.Length; to++)
+                    {
+                        if (argument[to] == '"') to = PastText(argument, to);
+                        else if (argument[to] == '(') depth++;
+                        else if (argument[to] == ')' && depth-- == 0) break;
+                        else if (argument[to] == ':' && depth == 0 && colon < 0) colon = to;
+                    }
+
+                    if (colon < 0) break;
+                    string before = argument.Substring(0, from == 0 ? 0 : from - 1), after = to < argument.Length ? argument.Substring(to + 1) : string.Empty;
+                    return new[] { argument.Substring(i + 1, colon - i - 1), argument.Substring(colon + 1, to - colon - 1) }.SelectMany(x => Ways(before + x.Trim() + after));
+                }
+            }
+
+            return new[] { argument };
+        }
+
+        /// <summary>The closing quote of the text that opens at <paramref name="i"/>, past what is put into it.</summary>
+        private static int PastText(string code, int i)
+        {
+            bool filled = i > 0 && code[i - 1] == '$';
+            for (i++; i < code.Length && code[i] != '"'; i++)
+            {
+                if (code[i] == '\\') i++;
+                else if (filled && code[i] == '{' && code[i + 1] == '{') i++;
+                else if (filled && code[i] == '{') i = PastHole(code, i, new StringBuilder());
+            }
+
+            return i;
         }
 
         /// <summary>The first argument as it would read, "7" for what is put into it, and what follows it; null when it is not a text.</summary>
@@ -97,7 +160,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = at; i < code.Length; i++)
             {
                 char c = code[i];
-                if (depth == 0 && (c == ')' || c == ',')) return (any ? sb.ToString() : null, c == ',' ? code.Substring(i + 1, Math.Min(200, code.Length - i - 1)) : string.Empty);
+                if (depth == 0 && (c == ')' || c == ',')) return (any ? sb.ToString() : null, c == ',' ? code.Substring(i + 1, Math.Min(900, code.Length - i - 1)) : string.Empty);
                 if (c == '(' || c == '[') depth++;
                 else if (c == ')' || c == ']') depth--;
                 else if (c == '"' && depth == 0)
@@ -146,6 +209,86 @@ namespace RobotTwin.CoreSim.Tests
 
             sb.Append('7');
             return i;
+        }
+
+        /// <summary>[api-metin] A line made of remarks, or of things and how many times each was found: every one of them is said.</summary>
+        [Theory]
+        [InlineData("Kontrollü empedans istenmedi; katman yapısından hesaplanan: Default (0.3 mm): dış 123 Ω · Power (0.8 mm): dış 91 Ω", "Default (0.3 mm): outer 123 Ω · Power (0.8 mm): outer 91 Ω")]
+        [InlineData("Kontrollü empedans istenmedi; katman yapısından hesaplanan: A (0.3 mm): dış 123 Ω, iç 60 Ω · B (0.8 mm): dış 91 Ω, iç 40 Ω · D+/D-: fark 90 Ω (0.2 mm aralık)", "B (0.8 mm): outer 91 Ω, inner 40 Ω")]
+        [InlineData("0 hata, 2 uyarı (Serigrafi kenarda ×1, Serigrafi çakışması ×1)", "0 errors, 2 warnings (Silkscreen at the edge ×1, Silkscreen overlap ×1)")]
+        [InlineData("3 hata, 0 uyarı (Kutu ×3)", "3 errors, 0 warnings (Box ×3)")]
+        [InlineData("0 hata, 1 uyarı (Kısa devre ×1) · 4 işaret kabul edilmiş ya da denetlenmiyor", "0 errors, 1 warnings (Short circuit ×1) · 4 markers accepted or not checked")]
+        public void EveryRemarkOfALineIsSaid(string turkish, string english)
+        {
+            string said = CatalogueEnglish.Say(turkish);
+            _out.WriteLine(said);
+            Assert.Contains(english, said);
+            Assert.DoesNotMatch(new Regex("[çğışÇĞİŞ]"), said);
+        }
+
+        /// <summary>"Erkek Header 1×4" was its own English: the pack had the size half written out. A part's English name is its name only where that is no Turkish.</summary>
+        [Fact]
+        public void EveryPartsNameThatHasAnEnglishIsTold()
+        {
+            var lib = PartLibrary.Default;
+            var names = lib.Parts.Select(p => p.Name).Concat(lib.Presets.Select(p => p.Name)).Distinct().ToList();
+            Assert.True(names.Count > 400, names.Count.ToString());
+            Assert.Empty(names.Where(n => CatalogueEnglish.Of(n) != CatalogueEnglish.Say(n)));
+            Assert.Equal("Male Header 1×4", CatalogueEnglish.Of("Erkek Header 1×4"));
+        }
+
+        /// <summary>
+        /// A short word in a sentence's place was taken for a name: "Output U1.OUT connected directly toprağa". What the engine puts
+        /// there is said; a net called "alt" or an area called "Kutu" stays as it was given.
+        /// </summary>
+        [Theory]
+        [InlineData("U1.OUT çıkışı doğrudan toprağa bağlı — çıkış kısa devre.", "Output U1.OUT connected directly to ground — output short circuit.")]
+        [InlineData("U1.OUT çıkışı doğrudan besleme çıkışına (V1.+) bağlı — çıkış kısa devre.", "Output U1.OUT connected directly to a supply output (V1.+) — output short circuit.")]
+        [InlineData("VCC yolu yasak bölge içinde (yol yasak) · Üst bakır", "VCC track inside rule area (tracks forbidden) · Top copper")]
+        [InlineData("alt yolu 'Kutu' içinde (yol yasak) · İç 2", "alt track inside 'Kutu' (tracks forbidden) · Inner 2")]
+        [InlineData("U1 yasak bölge içinde (parça yasak)", "U1 inside rule area (parts forbidden)")]
+        [InlineData("GND dolgusu (Alt bakır) henüz doldurulmadı", "GND fill (Bottom copper) hasn't been filled yet")]
+        [InlineData("alt viası ↔ montaj deliği: 0.1 mm (en az 0.25 mm)", "alt via ↔ mounting hole: 0.1 mm (min 0.25 mm)")]
+        [InlineData("R1 öbür yüze alındı: alt", "R1 moved to the bottom side")]
+        [InlineData("(hatsız): 3 yol ya da via yer veya ölçü değiştirdi", "(no net): 3 tracks or vias changed place or size")]
+        [InlineData("Sınır tabaka (rüzgârda topluluk, 5 m/s, 100 mm boyunca) ≈ 2 mm, en az iki hücre (y+ ≈ 3).", "Boundary layer (the assembly in the wind, 5 m/s, over 100 mm) ≈ 2 mm, at least two cells (y+ ≈ 3).")]
+        public void WhatTheEnginePutsIntoASentenceIsSaidToo(string turkish, string english) => Assert.Equal(english, CatalogueEnglish.Say(turkish));
+
+        /// <summary>
+        /// Two places side by side were parted at the first space: a board named "Kol 2" that fell to 4.2 V was "Kol fell to 2 4,2 V",
+        /// and a board past the wall "sticks duvardan 54,32 mm past sağ". What stands before a unit is a number. Things counted
+        /// are said each by itself, and a mark inside brackets parts no remarks.
+        /// </summary>
+        [Theory]
+        [InlineData("Kol 2 4,2 V'a düştü, çalışma sınırının altında (en az 5 V)", "Kol 2 fell to 4,2 V, below its operating limit (at least 5 V)")]
+        [InlineData("Kol 2 80 °C'de tuttuğunu bıraktı", "Kol 2 let go at 80 °C")]
+        [InlineData("Kart sağ duvardan 54,32 mm taşıyor", "The board sticks 54,32 mm past the right wall")]
+        [InlineData("R1 sağ duvara 6,02 mm giriyor", "R1 goes 6,02 mm into the right wall")]
+        [InlineData("R1 üst duvara 6,02 mm giriyor (oradaki açıklık gövdesini almıyor)", "R1 goes 6,02 mm into the top wall (the opening there does not take its body)")]
+        [InlineData("R2 sol duvara 11,3 mm kalıyor (pay 16,4 mm)", "R2 is 11,3 mm from the left wall (margin 16,4 mm)")]
+        [InlineData("5 uyarı (DFT · Test erişimi yok ×4, DFM · Asit tuzağı ×1) · test erişimi %0", "5 warnings (DFT · No test access ×4, DFM · Acid trap ×1) · test access 0%")]
+        [InlineData("3 hata, 1 uyarı (Kart kenarı ×2, Yol-ped aralığı ×1, Serigrafi pedde ×1)", "3 errors, 1 warnings (Board edge ×2, Track-to-pad clearance ×1, Silkscreen on pad ×1)")]
+        [InlineData("PCBWay (2 kat, 1 oz): 7 yerde sınır aşılıyor; ilki: Kart kenarı: GND viası kenara -0,04 mm", "")]
+        public void PlacesSideBySideArePartedWhereTheNumberBegins(string turkish, string english)
+        {
+            string said = CatalogueEnglish.Say(turkish);
+            if (english.Length > 0) Assert.Equal(english, said);
+            else Assert.DoesNotContain("Kart kenarı", said);
+        }
+
+        /// <summary>A material nobody knows was answered with a list half in Turkish, some of them twice; each is told once in English, and every one told is taken.</summary>
+        [Fact]
+        public void TheMaterialsToldAreInEnglishAndAreTaken()
+        {
+            using var s = new ApiSession();
+            s.Handle("{\"id\":1,\"method\":\"world.load\",\"params\":{\"example\":\"empty\",\"firmware\":false}}");
+            JsonNode Add(string material) => JsonNode.Parse(s.Handle("{\"id\":2,\"method\":\"world.edit\",\"params\":{\"ops\":[{\"op\":\"add_body\",\"shape\":\"box\",\"material\":\"" + material + "\"}]}}")!)!;
+            string told = (string)Add("unobtainium")["error"]!["message"]!;
+            var names = told.Substring(told.IndexOf("(known: ", StringComparison.Ordinal) + 8).TrimEnd(')').Split(new[] { ", " }, StringSplitOptions.None);
+            Assert.True(names.Length > 30, told);
+            Assert.Equal(names.Length, names.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+            Assert.Empty(names.Where(n => n.Any(c => "çğışöüÇĞİŞÖÜ".IndexOf(c) >= 0)));
+            Assert.Empty(names.Where(n => Add(n)["error"] != null));
         }
 
         private static JsonNode Refused(ApiSession s, string method, JsonObject p)

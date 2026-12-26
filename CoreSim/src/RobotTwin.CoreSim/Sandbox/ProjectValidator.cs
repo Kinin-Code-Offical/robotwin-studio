@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is JsonException || ex is UnauthorizedAccessException
                                            || ex is NotSupportedException || ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                 {
-                    Add("error", "unreadable", Path.GetFileName(file), ex.Message);
+                    Add("error", "unreadable", Path.GetFileName(file), Told.Of(ex).English);
                 }
             }
 
@@ -117,7 +117,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (unknown || custom.Count > 0) return;   // the rules want every part known
             // [sema-api] with the severities and the accepted markers its owner set, as the Circuit page counts them
             foreach (var v in ErcPolicy.Apply(project.Schematic, ElectricalRulesChecker.Check(project.Schematic, library)).Shown.Where(v => v.Severity == ErcSeverity.Error))
-                add("error", "erc", v.RefDes ?? v.Net ?? v.Code, v.Code + ": " + v.Message);
+                add("error", "erc", v.RefDes ?? v.Net ?? v.Code, v.Code + ": " + v.English);
         }
 
         /// <summary>The parts a document brings, by what a part placed from them names: their own id, or the definition they come with.</summary>

@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Automation
                 study.Of(o, axis => PartGrain.Turned(doc, o, axis));   // [katman-calisma] its infill, its layers
                 study.Fixtures.Add(new StudyFixture { Faces = fixedFaces });
                 var check = PartStudyRunner.Check(mesh, study);
-                if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
+                if (!check.Ready) throw ApiException.BadParam("fixed", CatalogueEnglish.Say(check.Errors[0]));
                 var r = PartStudyRunner.Run(mesh, study);
 
                 JsonArray Mm(Vec3 v) => J.Arr(new[] { v.X * 1000, v.Y * 1000, v.Z * 1000 });

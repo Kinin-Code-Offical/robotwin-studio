@@ -599,7 +599,7 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>Floor with a printed track (black tape on white) and box obstacles, inside walls.</summary>
     public sealed class Arena
     {
-        public string Name { get; set; } = "Boş zemin";
+        public string Name { get; set; } = NewNames.Of("Boş zemin");   // [api-metin]
         public double Width { get; set; } = 3.0;
         public double Depth { get; set; } = 2.0;
         public double LineWidth { get; set; } = 0.019;
@@ -731,7 +731,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 case "oval":
                 {
-                    a.Name = "Oval pist";
+                    a.Name = NewNames.Of("Oval pist");
                     var pts = new List<(double, double)>();
                     double r = 0.45, straight = 0.9;
                     for (int i = 0; i <= 160; i++)
@@ -747,7 +747,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 case "eight":
                 {
-                    a.Name = "Sekiz pist";
+                    a.Name = NewNames.Of("Sekiz pist");
                     var pts = new List<(double, double)>();
                     for (int i = 0; i <= 240; i++)
                     {
@@ -761,7 +761,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 case "obstacles":
-                    a.Name = "Engelli alan";
+                    a.Name = NewNames.Of("Engelli alan");
                     a.StartX = -1.0;
                     a.StartY = -0.6;
                     a.Obstacles.Add(new Obstacle(0.6, 0.3, 0.2, 0.4, 0.15));
@@ -771,7 +771,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     break;
                 case "ramps":
                     // Rampa ve itilebilir nesneler: eğim, farklı zeminler, hareketli kutu ve top.
-                    a.Name = "Rampalı alan";
+                    a.Name = NewNames.Of("Rampalı alan");
                     a.Width = 4;
                     a.Depth = 3;
                     a.FloorMaterial = "wood";
@@ -785,7 +785,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     a.Regions.Add(new SurfaceRegion(-1.3, -1.0, 0.8, 0.8, "ice"));
                     break;
                 default:
-                    a.Name = "Boş zemin";
+                    a.Name = NewNames.Of("Boş zemin");
                     a.Width = 6;
                     a.Depth = 6;
                     break;

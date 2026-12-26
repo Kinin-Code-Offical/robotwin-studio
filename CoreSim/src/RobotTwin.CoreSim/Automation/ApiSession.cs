@@ -1104,6 +1104,7 @@ namespace RobotTwin.CoreSim.Automation
                 using var asWritten = NewNames.In(null);   // an example is built as it is written, and put into the language whole
                 if (asWorld != true && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
+                    using var said = NewNames.In(english);   // [api-metin] the arena it stands in is made with the run
                     runner = VehicleRun(english ? ExampleText.InEnglish(sch) : sch, null, options, p);
                 }
                 else if (asWorld != true && (asWorld == false || !WorldCatalog.Names.Contains(example, StringComparer.OrdinalIgnoreCase)) && CircuitExamples.Build(example, options.Library) is { } circuit)

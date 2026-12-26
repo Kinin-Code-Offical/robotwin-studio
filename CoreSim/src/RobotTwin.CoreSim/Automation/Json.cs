@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Automation
             var all = names.ToList();
             var (close, _) = Likely(typed, all);
             string text = "Material '" + Shown(typed) + "' is not known" + (close != null ? " — did you mean '" + close + "'?" : string.Empty)
-                          + " (known: " + string.Join(", ", all.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + ")";
+                          + " (known: " + string.Join(", ", all.Select(CatalogueEnglish.Of).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase)) + ")";
             return new ApiException(InvalidParams, text, "unknown_material", param) { Received = typed }.Suggesting(close, Array.Empty<string>());
         }
 

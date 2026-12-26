@@ -51,22 +51,70 @@ namespace RobotTwin.CoreSim
         private static string Say(string message, int depth)
         {
             if (Find(message) is { } known) return known;
+            string Part(string part) => depth > 0 && Speaks(part) ? Say(part, depth - 1) : part;
+            // a list of things counted ("214 kumanda raporu, 2 anahtar", "DFT · Test erişimi yok ×4"): each by itself, if every one of them is known
+            var counted = message.Split(new[] { ", " }, StringSplitOptions.None).Select(x => x.Length > 0 && char.IsDigit(x[0]) ? Find(x)
+                : Times.Match(x) is { Success: true } m && Find(m.Groups[1].Value) is { } named ? named + m.Groups[2].Value : null).ToArray();
+            if ((counted.Length > 1 || Times.IsMatch(message)) && counted.All(x => x != null)) return string.Join(", ", counted);
+            var remarks = depth > 0 ? Remarks(message) : Array.Empty<string>();
+            bool remarked = remarks.Length > 1;
+            if (remarked)
+            {
+                // [api-metin] a sentence of several remarks as the pack has it; then remarks that are sentences by themselves, each
+                // said: one of the pack's that has no such mark would take all that follow it for a name
+                foreach (var s in Sentences.Value)
+                    if (s.Remarks && s.Fill(message, Part) is { } whole) return whole;
+                var said = remarks.Select(Part).ToArray();
+                if (remarks.Zip(said, (a, b) => a != b).All(changed => changed)) return string.Join(" · ", said);
+            }
+
             foreach (var s in Sentences.Value)
-                if (s.Fill(message, part => depth > 0 && part.Count(c => c == ' ') >= (part.Length > 0 && char.IsDigit(part[0]) ? 1 : 2) ? Say(part, depth - 1) : part) is { } english) return english;
+                if (!(remarked && s.Remarks) && s.Fill(message, Part) is { } english) return english;
             // remarks put side by side ("R1.1 ↔ montaj deliği: 0,1 mm (en az 0,2 mm) · Üst bakır"): each by itself
-            if (depth > 0 && message.Contains(" · ", StringComparison.Ordinal))
-                return string.Join(" · ", message.Split(new[] { " · " }, StringSplitOptions.None).Select(x => Say(x, depth - 1)));
-            // a list of things counted ("214 kumanda raporu, 2 anahtar"): each by itself, if every one of them is known
-            var counted = message.Split(new[] { ", " }, StringSplitOptions.None).Select(x => x.Length > 0 && char.IsDigit(x[0]) ? Find(x) : null).ToArray();
-            return counted.Length > 1 && counted.All(x => x != null) ? string.Join(", ", counted) : message;
+            return remarked ? string.Join(" · ", remarks.Select(x => Say(x, depth - 1))) : message;
         }
+
+        /// <summary>[api-metin] What stands side by side in a message; a mark inside brackets ("4 uyarı (DFT · Test erişimi yok ×4)") parts nothing.</summary>
+        private static string[] Remarks(string message)
+        {
+            var parts = new List<string>();
+            int from = 0, inside = 0;
+            for (int i = 0; i < message.Length; i++)
+            {
+                if (message[i] == '(') inside++;
+                else if (message[i] == ')') inside = Math.Max(0, inside - 1);
+                else if (inside == 0 && string.CompareOrdinal(message, i, " · ", 0, 3) == 0)
+                {
+                    parts.Add(message.Substring(from, i - from));
+                    from = i + 3;
+                    i += 2;
+                }
+            }
+
+            parts.Add(message.Substring(from));
+            return parts.ToArray();
+        }
+
+        /// <summary>Whether what stands in a sentence's place is a sentence itself, to be said too, or a name, which stays.</summary>
+        private static bool Speaks(string part) => part.Count(c => c == ' ') >= (part.Length > 0 && char.IsDigit(part[0]) ? 1 : 2) || Times.IsMatch(part) || Own.IsMatch(part)
+            || part.IndexOf(' ') > 0 && Pcb.DrcRuleCatalog.Find(part) != null;   // a rule's name ("Kart kenarı")
+
+        /// <summary>
+        /// [api-metin] What the engine itself puts into a sentence's place ("OUT çıkışı doğrudan toprağa bağlı", "VCC viası ↔ montaj
+        /// deliği"): short like a name, and none. A word somebody may have given a net or a body is not here.
+        /// </summary>
+        private static readonly Regex Own = new Regex(
+            "^(?:toprağa|montaj deliği|yasak bölge|boydan boya|rüzgârda topluluk|(?:sol|sağ|üst|alt) duvardan|\\(hatsız\\)|(?:Üst|Alt) bakır|İç [0-9]+|.+ viası)$", RegexOptions.CultureInvariant);
+
+        /// <summary>[api-metin] A thing and how many times it was found ("Serigrafi kenarda ×2"), alone or the last of a list.</summary>
+        private static readonly Regex Times = new Regex("^(.+)( ×[0-9]+)$", RegexOptions.CultureInvariant);
 
         /// <summary>A sentence of the pack with places for names and numbers.</summary>
         private sealed class Sentence
         {
             private readonly string[] _parts;
             private readonly string _english, _longest;
-            private Regex? _shape;
+            private Regex? _shape, _numbered;
 
             public Sentence(string key, string english)
             {
@@ -74,15 +122,20 @@ namespace RobotTwin.CoreSim
                 _english = english;
                 _longest = _parts.OrderByDescending(x => x.Length).First();
                 Letters = _parts.Sum(x => x.Count(char.IsLetter));
+                Remarks = key.Contains(" · ", StringComparison.Ordinal);
             }
 
             public int Letters { get; }
+
+            /// <summary>Made of remarks side by side.</summary>
+            public bool Remarks { get; }
 
             public string? Fill(string message, Func<string, string> part)
             {
                 if (!message.StartsWith(_parts[0], StringComparison.Ordinal) || !message.EndsWith(_parts[_parts.Length - 1], StringComparison.Ordinal)
                     || message.IndexOf(_longest, StringComparison.Ordinal) < 0) return null;
-                var match = (_shape ??= Shape()).Match(message);
+                var match = (_numbered ??= Shape(true)).Match(message);
+                if (!match.Success) match = (_shape ??= Shape(false)).Match(message);
                 if (!match.Success) return null;
                 return Place.Replace(_english, m =>
                     int.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int k) && k + 1 < match.Groups.Count ? part(match.Groups[k + 1].Value) : m.Value);
@@ -90,8 +143,11 @@ namespace RobotTwin.CoreSim
 
             private static readonly Regex Place = new Regex(@"\{([0-9]+)\}", RegexOptions.CultureInvariant);
 
+            /// <summary>[api-metin] What stands before a unit is a number: "9 V Pil 4,2 V'a düştü" is a battery of 4.2 V, not a "9" of "V Pil 4,2".</summary>
+            private static readonly Regex Unit = new Regex(@"^ (?:(?:[cmµk]?m|m/s|[mµk]?V|[mµk]?A|[mk]?W|°C|[kM]?Ω|[mµ]?s|[mk]?g|m?N|[kM]?Pa|[KM]B|[kM]?Hz|lx|fps)(?!\p{L})|kez )", RegexOptions.CultureInvariant);
+
             /// <summary>A place takes whole words, and may be empty (a file that names no format: "dosya '' içeriyor").</summary>
-            private Regex Shape()
+            private Regex Shape(bool numbered)
             {
                 var sb = new StringBuilder("^");
                 for (int i = 0; i < _parts.Length; i++)
@@ -99,7 +155,7 @@ namespace RobotTwin.CoreSim
                     sb.Append(Regex.Escape(_parts[i]));
                     if (i == _parts.Length - 1) break;
                     bool after = _parts[i].Length > 0 && char.IsLetter(_parts[i][_parts[i].Length - 1]), before = _parts[i + 1].Length > 0 && char.IsLetter(_parts[i + 1][0]);
-                    sb.Append('(').Append(after ? @"(?!\p{L})" : string.Empty).Append(".*?").Append(before ? @"(?<!\p{L})" : string.Empty).Append(')');
+                    sb.Append('(').Append(after ? @"(?!\p{L})" : string.Empty).Append(numbered && Unit.IsMatch(_parts[i + 1]) ? "[-+≈]?[0-9][-+0-9.,eE]*" : ".*?").Append(before ? @"(?<!\p{L})" : string.Empty).Append(')');
                 }
 
                 return new Regex(sb.Append('$').ToString(), RegexOptions.Singleline | RegexOptions.CultureInvariant);

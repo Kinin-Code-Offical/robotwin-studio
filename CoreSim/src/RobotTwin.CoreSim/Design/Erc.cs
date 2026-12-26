@@ -42,6 +42,13 @@ namespace RobotTwin.CoreSim.Design
         public string Code { get; }
 
         public string Message { get; }
+
+        /// <summary>[api-metin] The message in English.</summary>
+        public string English => InEnglish ?? CatalogueEnglish.Say(Message);
+
+        /// <summary>The English a rule gives beside its message, where the pack takes a word of its own for a name; null: the pack's.</summary>
+        internal string? InEnglish { get; set; }
+
         public GridPoint Location { get; }
         public string? RefDes { get; }
         public string? Net { get; }
@@ -143,7 +150,10 @@ namespace RobotTwin.CoreSim.Design
                     if (p.Choices != null || p.Unit.Trim().Length == 0 || !values.TryGetValue(p.Key, out var raw) || !NumberInput.Read(p.DefaultValue, p.Unit).Ok) continue;
                     if (SiValue.TryParse(raw, out _) || NumberInput.Read(raw, p.Unit).Ok) continue;
                     result.Add(new ErcViolation(ErcSeverity.Warning, "value-unreadable",
-                        $"{part.RefDes}: {p.Label} '{raw}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.", part.Position, part.RefDes));
+                        $"{part.RefDes}: {p.Label} '{raw}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.", part.Position, part.RefDes)
+                    {
+                        InEnglish = $"{part.RefDes}: {CatalogueEnglish.Of(p.Label)} '{raw}' does not read as a value; the simulation uses a default value in its place."
+                    });
                 }
             }
 

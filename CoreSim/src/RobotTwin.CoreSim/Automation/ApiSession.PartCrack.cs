@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 (study.Material, study.CrackSetup) = (material, setup);
                 var check = PartStudyRunner.Check(mesh, study);
-                if (!check.Ready) throw ApiException.BadParam("fixed", check.Errors[0]);
+                if (!check.Ready) throw ApiException.BadParam("fixed", CatalogueEnglish.Say(check.Errors[0]));
 
                 PartStudyResult r;
                 try

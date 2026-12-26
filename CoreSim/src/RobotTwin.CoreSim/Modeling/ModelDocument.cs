@@ -638,7 +638,7 @@ namespace RobotTwin.CoreSim.Modeling
         public const int FormatVersion = 1;
         public const string Extension = ".rwmodel";
 
-        public string Title { get; set; } = "Yeni Model";
+        public string Title { get; set; } = NewNames.Of("Yeni Model");   // [api-metin]
         public string Description { get; set; } = string.Empty;
 
         /// <summary>

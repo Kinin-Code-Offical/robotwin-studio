@@ -240,7 +240,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A marker as the API tells it, in English.</summary>
         private static JsonObject Marker(Schematic doc, ErcViolation v, string rule)
         {
-            var row = new JsonObject { ["severity"] = Level(v.Severity), [rule] = v.Code, ["message"] = CatalogueEnglish.Say(v.Message) };
+            var row = new JsonObject { ["severity"] = Level(v.Severity), [rule] = v.Code, ["message"] = v.English };
             if (v.RefDes != null) row["ref"] = v.RefDes;
             if (v.Net != null) row["net"] = v.Net;
             if (v.Sheet != null) row["sheet"] = SheetName(doc, v.Sheet);
@@ -378,7 +378,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["lines"] = new JsonArray(cost.Lines.Select(l => (JsonNode)new JsonObject
                     {
                         ["refs"] = J.Strs(l.Line.References), ["quantity"] = l.Line.Quantity, ["value"] = CatalogueEnglish.Say(l.Line.Value), ["name"] = CatalogueEnglish.Say(l.Line.Name),
-                        ["part"] = l.Line.PresetId ?? l.Line.PartId, ["footprint"] = l.Line.Footprint, ["manufacturer"] = l.Source.Manufacturer, ["mpn"] = l.Source.Mpn, ["supplier"] = l.Source.Supplier,
+                        ["part"] = l.Line.PresetId ?? l.Line.PartId, ["footprint"] = l.Line.Footprint, ["manufacturer"] = l.Source.Manufacturer, ["mpn"] = CatalogueEnglish.Of(l.Source.Mpn), ["supplier"] = l.Source.Supplier,
                         ["supplier_pn"] = l.Source.SupplierPn, ["unit_price"] = l.Priced ? J.N(l.Source.UnitPrice) : null, ["minimum_order"] = l.Source.MinimumOrder, ["order"] = l.Order, ["cost"] = l.Priced ? J.N(l.Cost) : null
                     }).ToArray())
                 };
