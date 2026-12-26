@@ -44,7 +44,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.pendulum-energy-->Pendulum energy conservation | 0 | ≈0 % | ≈0 % | ≈0 % | ±3 % |
 | <!--v:mom.free-collision-->Two free bodies colliding (1 and 3 kg, no gravity): change of their total momentum | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁹ N·s |
 | <!--v:mom.falling-box-->Steel box falling onto the floor, 1.5 s: momentum no source booked, against all booked | 0.000000 % | 0.000000 % | 0 % | — | ±10⁻⁴ % |
-| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.6961 J | 0.6961 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
+| <!--v:mom.blow-break-->Steel ball at 15 m/s into a free glass strip that breaks 47 times: heat booked by the contacts, against what the motion lost | 0.7301 J | 0.7301 J | 0 J | ≈0 % | ±10⁻⁸ of the ball's energy, each step |
 | <!--v:mom.blow-bend-->0.5 kg falling 0.62 m on a clamped PLA bar that bends and breaks: energy booked, against what the motion and the height lost | 5.491 J | 5.491 J | 0 J | ≈0 % | ±0.3 % of the fall's |
 | <!--v:mech.bounce-->Bounce height e²·h | 0.4232 m | 0.4228 m | −0.0004 m | −0.10 % | ±5 % |
 | <!--v:mech.car-torque-->Car acceleration under constant torque | 0.9714 m/s² | 0.9714 m/s² | 0 m/s² | ≈0 % | ±5 % |
@@ -68,7 +68,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.hertz-->A 20 mm ball dropped 0.5 m on a steel block, its blow as Hertz's contact gives it ((4/3)·E*·√R·δ^(3/2), 2.87·(m²/(R·E*²·v))^⅕): steel / rubber | 6738 N for 56.2 µs / 42 N for 1255.2 µs | 6744 N for 56.2 µs / 42 N for 1255.1 µs | +6 N; 0 | +0.1 %; 0 % | ±5 % |
 | <!--v:mech.material-damping-->A 300 × 25 × 2 mm flexible cantilever ringing down (18 Hz, 1 ms step): its damping ratio over the model's own (0.0095–0.010) against its material's η/2, PLA / steel | 0.0150 / 0.0003 | 0.0148 / 0.0003 | 0 / 0 | −2 % / — | ±40 % ± 0.001 |
 | <!--v:mech.contact-heat-->Friction and impacts heat the surfaces: a 1 kg steel box sliding to a stop on concrete from 3 m/s / a steel ball's bounce on concrete (½mv²(1 − e²), e 0.624) / a box at rest for 2 s / a 0.2 kg aluminium block from 5 m/s on concrete, its mean warming (its effusivity share 92.3 % of the heat) | 4.5000 J; 98.885 mJ; 0; 12.79 mK | 4.5000 J; 98.922 mJ; 6·10⁻¹⁴ J; 12.74 mK | — | 0 %; +0.04 %; —; −0.4 % | ±2 %; ±3 %; < 10⁻⁶ J; −5 / +2 % |
-| <!--v:mech.stack-heat-->A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.999 / 1.000 / 1.001 | — | −0.06 / +0.02 / +0.06 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
+| <!--v:mech.stack-heat-->A stack of 1 / 2 / 10 boxes (1 kg, 5 cm) dropped 25 mm together, settling for 1 s: the contacts' heat / the energy the stack lost | 1 | 0.999 / 1.000 / 1.001 | — | −0.06 / +0.05 / +0.08 % (the integrator's free flight in its bounces) | 2 / 1.5 / 0.5 % |
 | <!--v:mech.ramp-heat-->A 1 kg steel block sliding 0.82 m down a 30° steel ramp (μk 0.57 against tan 30° = 0.577), 1.000 → 1.050 m/s: the potential energy it lost less its gain in speed / the heat | equal | 3.9709 / 3.9708 J | −0.0001 J | ≈0 % | ±2 % |
 | <!--v:mech.off-centre-->Off-centre hit: momentum and angular momentum | conserved | 6·10⁻¹⁶ (‖L‖ 0.225) | — | ≈0 | 1 % |
 | <!--v:mech.flat-drop-->A 10 cm box dropped flat from 1 m, bouncing and settling for 1.5 s (at 0°, 45°, on another face): the largest sideways speed / spin / how far it rests from where it fell (the contact patch one system) | 0 / 0 / 0 | 7.8·10⁻¹⁴ m/s / 2.0·10⁻¹³ rad/s / 1.4·10⁻¹⁴ m (point by point: 0.26 m/s / 0.83 rad/s / 102 mm) | — | — | 10⁻⁹ |
@@ -84,7 +84,7 @@ Every feature stands in one of three states. **Validated:** compared with proble
 | <!--v:mech.wheel-precession-->A 0.5 kg wheel at 2000 rad/s on a 0.2 m axle pivoted at its end, 1 s at 0.1 / 0.5 ms: how fast it turns round the pivot (m·g·r/(I·ω)); how far it dips | 0.800 rad/s; ~5 mm (2·τ·I/L²) | 0.812 / 0.812 rad/s; 5.3 / 5.3 mm | +0.011 / +0.012 rad/s | +1.4 % / +1.4 % | ±5 %; < 10 mm |
 | <!--v:mech.wheel-burnout-->A rubber wheel on a sliding carriage spun against the floor (burnout) by 1.5 N·m for 0.2 s: the tread's slip heat against the motor's work less what the wheel and carriage hold | 69.916 J | 69.915 J | 0 J | ≈0 % | ±3 % |
 | <!--v:mech.chain-rest-->A weight hung from two hinged 10 g links, 2 s: how far the joints open at rest (1:1 / 100:1 / 1000:1 / 17 000:1 / 100 000:1; the joint chain one system) | 0 | at most 0.0000 mm at every ratio | +0.0000 mm | — | 0.01 mm |
-| <!--v:mech.chain-swing-->The same 1000:1 weight let go from 60°, 2 s: the hinges' largest opening / the swing's energy change | 0 / 0 | 0.000 mm / −0.13 % (one by one: 18 mm / −80 %) | — | −0.13 % | 0.05 mm / −0.5 … +0.1 % |
+| <!--v:mech.chain-swing-->The same 1000:1 weight let go from 60°, 2 s: the hinges' largest opening / the swing's energy change | 0 / 0 | 0.000 mm / −0.13 % (one by one: 26 mm / −88 %) | — | −0.13 % | 0.05 mm / −0.5 … +0.1 % |
 | <!--v:mech.parallelogram-->A 10 kg bar on two 10 g cranks (a parallelogram, a closed loop), from 45°, 2 s: the hinges' opening / the bar's tilt / energy | 0 / 0 / 0 | 0.0000 mm / 0.0000° / −0.09 % (one by one: 3.8 mm / −20 %) | — | −0.09 % | 0.05 mm / 0.01° / −1 … +0.1 % |
 | <!--v:scale.slide-->1 / 10 / 100 g, a block's slide down a 30° wooden slope / theory | 1 | 1.0000 / 0.9993 / 1.0000 | — | at most −0.07 % | ±2 % |
 | <!--v:scale.stop-->1 / 10 / 100 g, a steel block's stopping distance on concrete / theory (from 1.5·√k m/s) | 1 | 0.9985 / 0.9987 / 0.9985 | — | at most −0.15 % | ±2 % |
@@ -209,7 +209,7 @@ Slow creep and drift only show over time: an impulse solver that loses a little 
 | <!--v:rest.creep-20-fine--><!--v:rest.creep-20-coarse-->Box on a 20° slope, distance moved in 30 s | 0 | 0.000 mm | 0.000 mm |
 | <!--v:rest.creep-25-fine--><!--v:rest.creep-25-coarse-->On 25° (the limit is 26.6°) | 0 | 0.000 mm | 0.000 mm |
 | <!--v:rest.slide-theory--><!--v:rest.slide-fine--><!--v:rest.slide-coarse-->Sliding acceleration on 30° | 2.356 m/s² | 2.357 m/s² | 2.361 m/s² |
-| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.099 mm | 0.097 mm |
+| <!--v:rest.stack-fine--><!--v:rest.stack-coarse-->Top of a twenty-block stack, 20 s (ten blocks at 2 ms) | 0 | 0.014 mm | 0.001 mm |
 | <!--v:rest.heavy-on-light-->A light block under one 100 times heavier, pressed in by | 0 | 0.00 mm | — |
 | <!--v:rest.pyramid-->A 120-block pyramid fifteen wide, each row on the gaps of the one under it: its top's drift in 5 s / the most a block sank | 0 / 0 | 0.000 / 0.000 mm | — |
 | <!--v:rest.fourbar-swing-->A crank-rocker four-bar (ground 200, crank 50, coupler 200, rocker 150 mm) turned 60 times in a minute: the rocker's swing | 41.810° | 41.810° | — |
@@ -796,7 +796,7 @@ The same scenario, with the same sizes, masses, friction and step, run in other 
 | <!--v:cmp.dp-mode2-->Double pendulum of two rods, mode 2 (θ2/θ1 = −2.10): period | 0.47890 s | +0.12 % | +0.10 % | +0.10 % |
 | <!--v:cmp.free-body-->Torque-free asymmetric body, 5 s: angular momentum / energy drift | 0 | 3.7·10⁻¹⁵ / 7.2·10⁻¹⁵ | 5.3·10⁻⁴ / 2.1·10⁻⁴ | 6.1·10⁻⁴ / 3.7·10⁻⁴ |
 | <!--v:cmp.stack-top-->Stack of 6 boxes, 3 s: top height (0.55 m rigid) | 0.55 m | 0.54996 m | 0.54726 m | 0.54993 m |
-| <!--v:cmp.stack-speed-->The same stack's largest speed | 0 | 4.8·10⁻¹⁵ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
+| <!--v:cmp.stack-speed-->The same stack's largest speed | 0 | 9.1·10⁻¹⁵ m/s | 1.4·10⁻⁵ m/s | 5.9·10⁻⁵ m/s |
 | 64 boxes falling into a pile, time for 1 simulated second (same computer) | — | 132 ms | 152 ms | 136 ms |
 
 The double pendulum's modes come from the eigenvalues of M⁻¹K; each mode starts alone along its eigenvector at 1° (at a 1 ms step the periods are timed in whole steps). CoppeliaSim and Gazebo solve their physics with these engines (Bullet, ODE, DART, MuJoCo), so the jointed chain is checked here in their stead. The rolling resistance comes from RobotWin's material pair (rubber on rubber 0.015); the other two engines have none, and their percentages are against their own analytic answers. In the time row RobotWin spreads a large scene over the cores; MuJoCo and PyBullet run on one thread.
@@ -856,7 +856,7 @@ one `junit.xml` and a table of every metric beside its theory.
 | <!--v:bench.free-fall-->A 50 mm cube falling 0.5 m | √(2h/g) = 0.31928 s | 0.31929 s (+0.003 %; in a vacuum 0.31903 s, the 1 ms step's integration) |
 | <!--v:bench.pendulum-->The pendulum template from 30° | 2π√(I/(m·g·h)) · 2K(sin 15°)/π = 1.1091 s | 1.1088 s (−0.03 %) |
 | <!--v:bench.hydraulic-->A PLC-driven Ø40 mm cylinder | Q/A = 0.14308 m/s, the relief valve's 110 bar | 0.14308 m/s, 110 bar |
-| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.74, 1.80, 2.33 s; 19°, 28°, 59° |
+| <!--v:bench.paper-drop-->An A4 sheet from 1.5 m at three tips | lands after 1.43 s, tips past 12°, lies still | 1.74, 1.79, 2.17 s; 19°, 28°, 59° |
 | <!--v:bench.pushed-block-->A 1 kg steel block pushed with 5 N, μ = 0.3 | a = F/m − μ·g: 0.2 m in 0.44097 s | 0.4407 s (−0.05 %) |
 | <!--v:bench.incline-->A block on two 30° ramps: frictionless and μ = 0.2 | a = g·(sin θ − μ·cos θ): 0.4 m in 0.40386 and 0.49954 s | 0.4036 s (−0.05 %); 0.4993 s (−0.04 %) |
 | <!--v:bench.rolling-sphere-->A 1 kg Ø50 mm steel ball pushed with 5 N | a = F/(1.4·m): 0.3 m in 0.40988 s (rolling resistance up to +0.2 %) | 0.4100 s (+0.04 %) |
