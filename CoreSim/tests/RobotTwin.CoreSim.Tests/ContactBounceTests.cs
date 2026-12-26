@@ -237,6 +237,70 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(with > without && with < 1e-3);
         }
 
+        /// <summary>
+        /// [role-gecis] A relay's common contact leaves one side, flies 0.7 mm at 0.5 m/s and only then meets the other: for 1.4 ms it
+        /// touches neither, and the operate time ends as it arrives. When the coil lets it go on its way it turns back. (Both
+        /// changed at the same moment.)
+        /// </summary>
+        [Fact]
+        public void ARelayLeavesOneSideBeforeItMeetsTheOther()
+        {
+            var c = new AnalogCircuit();
+            int coil = c.Node("coil"), vcc = c.Node("vcc"), no = c.Node("no"), nc = c.Node("nc");
+            var drive = c.Add(new VoltageSource("VC", coil, 0, 0));
+            c.Add(new VoltageSource("V1", vcc, 0, 12.0));
+            var relay = c.Add(new Relay("K1", coil, 0, vcc, no, nc) { DropOutCurrent = 0.045 });
+            c.Add(new Resistor("RNO", no, 0, 1000));
+            c.Add(new Resistor("RNC", nc, 0, 1000));
+            var sim = new AnalogSimulator(c);
+            sim.Initialize();
+            Assert.Equal(1.4e-3, relay.TransferTime, 9);
+            var one = sim.Circuit.Devices.OfType<Switch>().Single(s => s.Id == "K1#no");
+            var other = sim.Circuit.Devices.OfType<Switch>().Single(s => s.Id == "K1#nc");
+
+            // the times at which each contact opened and closed over the next `seconds`, counted from now
+            (List<double> No, List<double> Nc) Watch(double seconds)
+            {
+                var (a, b, from, noWas, ncWas) = (new List<double>(), new List<double>(), sim.Time, one.Touching, other.Touching);
+                while (sim.Time < from + seconds - 1e-9)
+                {
+                    sim.Step(1e-5);
+                    Assert.False(one.Touching && other.Touching);
+                    if (one.Touching != noWas) a.Add(sim.Time - from);
+                    if (other.Touching != ncWas) b.Add(sim.Time - from);
+                    (noWas, ncWas) = (one.Touching, other.Touching);
+                }
+
+                return (a, b);
+            }
+
+            Watch(5e-3);
+            drive.Waveform = new DcWaveform(5);
+            var on = Watch(20e-3);
+            double pull = -0.1 / 70 * Math.Log(1 - 0.05 / (5.0 / 70));   // the coil's current is there after L/R·ln(1/(1 − I/I0)); then the operate time
+            _out.WriteLine($"pulls: NC opens {on.Nc[0] * 1e3:F2} ms, NO closes {on.No[0] * 1e3:F2} ms (its coil's current is up at {pull * 1e3:F2} ms)");
+            Assert.InRange(on.No.Single(), pull + 5e-3 - 2e-5, pull + 5e-3 + 1.5e-4);
+            Assert.InRange(on.No[0] - on.Nc.Single(), 1.38e-3, 1.42e-3);
+            Assert.True(relay.Energized);
+
+            drive.Waveform = new DcWaveform(0);
+            var off = Watch(20e-3);
+            _out.WriteLine($"lets go: NO opens {off.No[0] * 1e3:F2} ms, NC closes {off.Nc[0] * 1e3:F2} ms");
+            Assert.InRange(off.Nc.Single() - off.No.Single(), 1.38e-3, 1.42e-3);
+
+            // the coil is cut while the contact is on its way: it goes back, in as long as it had flown
+            drive.Waveform = new DcWaveform(5);
+            var first = Watch(on.Nc[0]);
+            drive.Waveform = new DcWaveform(0);
+            var back = Watch(20e-3);
+            _out.WriteLine($"cut on its way: NC opened {string.Join(" ", first.Nc.Select(t => (t * 1e3).ToString("F2")))}, closed again {string.Join(" ", back.Nc.Select(t => (t * 1e3).ToString("F2")))} ms after the cut");
+            Assert.Empty(first.No);
+            Assert.Empty(back.No);
+            Assert.Equal(2, first.Nc.Count + back.Nc.Count);
+            Assert.True(other.Touching && !relay.Energized);
+            Assert.InRange(back.Nc[^1], 0.9e-3, 1.1e-3);   // half a millisecond until the coil's current is too weak for it there, and as long back
+        }
+
         private static JsonNode Ok(ApiSession s, string method, string args = "{}")
         {
             var r = JsonNode.Parse(s.Handle("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + args.Replace('\'', '"') + "}")!)!;

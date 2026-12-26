@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Design
             },
             ["button"] = new[] { SlidingContact },
             ["switch"] = new[] { SlidingContact, NoWelding },
-            ["relay"] = new[] { SlidingContact, NoWelding, "NC ile NO kontağı aynı anda değişir: aradaki geçiş süresi yok." },
+            ["relay"] = new[] { SlidingContact, NoWelding },
             ["limit-switch"] = new[] { SlidingContact },
             ["lamp"] = new[] { "Flaman düz bir tel sayılır: sarmalın kendini örtmesi ve dolgu gazının iletimi yok; ömrü (tungstenin buharlaşması) yok." },
             ["hc-sr04"] = new[] { "Yumuşak ve gözenekli yüzeylerin sesi yutması ile birden çok kez seken yankılar yok." },

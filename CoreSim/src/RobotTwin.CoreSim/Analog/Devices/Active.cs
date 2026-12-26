@@ -1206,6 +1206,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private double _pendingSince = -1.0;
         private bool _setupDone;
 
+        // [role-gecis] its moving contact on its way: whether it has left the one it rested on, how long it has flown (s), whether the coil still sends it over
+        private bool _away, _over;
+        private double _flown;
+
         public Relay(string id, int coilA, int coilB, int common, int normallyOpen, int normallyClosed) : base(id)
         {
             CoilA = coilA;
@@ -1231,6 +1235,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[ark-gerilimi] How far apart its open contacts stand (m): what the arc of the load such a relay is sold for, 10 A at 30 V DC, needs to go out.</summary>
         public double ContactGap { get; set; } = 0.7e-3;
 
+        /// <summary>
+        /// [role-gecis] How long its common contact touches neither of the others on its way over (s): the gap at the speed its
+        /// contacts part with. The operate time ends as it arrives (makers count to the closing contact's first touch), so the other
+        /// one opens this much earlier.
+        /// </summary>
+        public double TransferTime => Math.Min(OperateTime, ContactGap / Math.Max(1e-6, _no?.OpeningSpeed ?? 0.5));
+
         /// <summary>[kontak-sicramasi] How long the contact the coil closes bounces (s, on average); the one its spring closes 2.6 times as long (measured: 0.4–1.1 ms against 2.3–2.9).</summary>
         public double BounceTime { get; set; }
 
@@ -1250,8 +1261,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            _energized = false;
+            _energized = _away = _over = false;
             _pendingSince = -1.0;
+            _flown = 0;
             if (_no != null) _no.Closed = false;
             if (_nc != null) _nc.Closed = true;
         }
@@ -1276,29 +1288,55 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [parca-degistir] its coil and its contacts are its own: a relay whose contacts had burnt away said it was whole
             if (!IsFailed && (_no!.IsFailed || _nc!.IsFailed || _coilR!.IsFailed)) FailsWith(_no.IsFailed ? _no : _nc!.IsFailed ? _nc : _coilR!);
             double i = Math.Abs(ctx.Unknown(_coil!.BranchBase));   // [role-calisma] the coil itself takes this current after its relay
-            bool want = _energized ? i > DropOutCurrent : i >= PullInCurrent;
-            if (want == _energized)
+            // [role-gecis] the nearer its armature comes to the coil the less current holds it, from pull-in to drop-out along its way
+            double way = _away ? Math.Min(1, _flown / Math.Max(1e-9, TransferTime)) : 0;
+            bool want = _energized ? i > DropOutCurrent + (PullInCurrent - DropOutCurrent) * way : i >= PullInCurrent - (PullInCurrent - DropOutCurrent) * way;
+            bool over = _over;
+            _over = want != _energized;
+            if (ctx.IsDc)
+            {
+                if (_over) SetContacts(want, ctx);
+                return;
+            }
+
+            if (_away)
+            {
+                // [role-gecis] between the two: on to the other one, or back to where it came from when the coil thought better of it
+                _flown += over ? ctx.Dt : -ctx.Dt;
+                if (over && _flown >= TransferTime - 1e-12) SetContacts(!_energized, ctx);
+                else if (!over && _flown <= 1e-12)
+                {
+                    (_energized ? _no : _nc)!.Closed = true;
+                    _away = false;
+                    ctx.RequestDiscontinuity();
+                }
+
+                return;
+            }
+
+            if (!_over)
             {
                 _pendingSince = -1.0;
                 return;
             }
 
-            if (ctx.IsDc)
-            {
-                SetContacts(want, ctx);
-                return;
-            }
-
             if (_pendingSince < 0.0) _pendingSince = ctx.Time;
-            if (ctx.Time - _pendingSince >= OperateTime) SetContacts(want, ctx);
+            if (ctx.Time - _pendingSince < OperateTime - TransferTime - 1e-12) return;
+            (_energized ? _no : _nc)!.Closed = false;
+            _away = true;
+            _flown = 0;
+            ctx.RequestDiscontinuity();
         }
 
         public override double NextBreakpoint(double time) =>
-            _pendingSince >= 0.0 && _pendingSince + OperateTime > time ? _pendingSince + OperateTime : double.PositiveInfinity;
+            _away ? time + Math.Max(1e-9, _over ? TransferTime - _flown : _flown)
+            : _pendingSince >= 0.0 && _pendingSince + OperateTime - TransferTime > time ? _pendingSince + OperateTime - TransferTime : double.PositiveInfinity;
 
         private void SetContacts(bool energized, AcceptContext ctx)
         {
             _energized = energized;
+            _away = _over = false;
+            _flown = 0;
             _pendingSince = -1.0;
             _no!.Closed = energized;
             _nc!.Closed = !energized;

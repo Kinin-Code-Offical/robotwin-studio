@@ -298,7 +298,8 @@ namespace RobotTwin.CoreSim.Design
             private void Contacts(Relay relay)
             {
                 // The coil with a sense source in it; the size of its current makes or breaks a 1 V level (pull-in and drop-out),
-                // which reaches the armature through R·C = the operate time: its contacts change at 1 − 1/e of the way.
+                // which reaches the armature through R·C = the operate time: its contacts close at 1 − 1/e of the way, and the one it
+                // comes from opens as much before that as it flies between them ([role-gecis]).
                 string wound = Internal(relay, "coil"), sense = Internal(relay, "sense"), pull = Internal(relay, "pull");
                 string unit = Internal(relay, "unit"), want = Internal(relay, "want"), arm = Internal(relay, "arm");
                 string meter = Element('V', relay, "SENSE"), name = ModelName(relay, "S_");
@@ -312,9 +313,10 @@ namespace RobotTwin.CoreSim.Design
                 Line(Element('R', relay, "REST"), want, "0", F(1e4));
                 Line(Element('R', relay, "ARM"), want, arm, F(1e6));
                 Line(Element('C', relay, "ARM"), arm, "0", F(relay.OperateTime / 1e6));
-                string ends = " VH=0.1321 RON=" + F(relay.ContactResistance) + " ROFF=1E+10";
-                Line(Element('S', relay, "NO"), Node(relay.Common), Node(relay.NormallyOpen), arm, "0", Model("SW", name + "_NO", "VT=0.5" + ends), "OFF");
-                Line(Element('S', relay, "NC"), Node(relay.Common), Node(relay.NormallyClosed), "0", arm, Model("SW", name + "_NC", "VT=-0.5" + ends), "ON");
+                double made = 1 - Math.Exp(-1), left = Math.Max(1 - made + 2e-3, 1 - Math.Exp(-(1 - relay.TransferTime / Math.Max(1e-9, relay.OperateTime))));
+                string at = F(0.5 * (made + 1 - left)), ends = " VH=" + F(0.5 * (made - (1 - left))) + " RON=" + F(relay.ContactResistance) + " ROFF=1E+10";
+                Line(Element('S', relay, "NO"), Node(relay.Common), Node(relay.NormallyOpen), arm, "0", Model("SW", name + "_NO", "VT=" + at + ends), "OFF");
+                Line(Element('S', relay, "NC"), Node(relay.Common), Node(relay.NormallyClosed), "0", arm, Model("SW", name + "_NC", "VT=" + F(-0.5 * (1 - made + left)) + ends), "ON");
             }
 
             private void Regulator(LinearRegulator u)

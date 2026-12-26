@@ -148,6 +148,30 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [role-gecis] The written relay's contacts change as far apart as the model's: its armature's level climbs as 1 − e^(−t/τ) to
+        /// the thresholds in the file, or falls as e^(−t/τ). (ngspice-47 solved the file with its coil switched on and off:
+        /// 1.400 ms from the one contact to the other as it pulls, 1.414 ms as it lets go.)
+        /// </summary>
+        [Fact]
+        public void AWrittenRelaysContactFliesFromSideToSide()
+        {
+            string text = SpiceExporter.ExportSpice(Reference("relay").Circuit, Library, out _);
+            (double Shut, double Open) Level(string contact)
+            {
+                string model = text.Split('\n').Single(l => l.StartsWith(".model", StringComparison.Ordinal) && l.Contains(contact + " SW("));
+                double Of(string name) => double.Parse(model.Split(new[] { ' ', '(', ')' }).Single(w => w.StartsWith(name + "=", StringComparison.Ordinal)).Split('=')[1], CultureInfo.InvariantCulture);
+                return (Of("VT") + Of("VH"), Of("VT") - Of("VH"));
+            }
+
+            const double Tau = 8e-3, Flight = 1.4e-3;
+            var (no, nc) = (Level("_NO"), Level("_NC"));   // NC's level is the armature's turned round
+            Assert.Equal(Tau, -Tau * Math.Log(1 - no.Shut), 8);
+            Assert.Equal(Tau - Flight, -Tau * Math.Log(1 + nc.Open), 8);
+            Assert.Equal(Tau - Flight, -Tau * Math.Log(no.Open), 8);
+            Assert.Equal(Tau, -Tau * Math.Log(-nc.Shut), 8);
+        }
+
         [Fact]
         public void AnIslandWithoutAGroundIsReferredToNodeZero()
         {
