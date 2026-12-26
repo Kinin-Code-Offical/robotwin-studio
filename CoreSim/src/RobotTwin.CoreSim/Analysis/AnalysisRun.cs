@@ -853,7 +853,7 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>
         /// 2D lattice-Boltzmann flow in the vertical section through the part along the flow axis:
         /// drag/lift coefficients over time, vortex shedding frequency and the final velocity,
-        /// pressure and vorticity fields. Above lattice Re ≈ 1000 a Smagorinsky model stands in for
+        /// pressure and vorticity fields. Above Re ≈ 15 a cell a Smagorinsky model stands in for
         /// the unresolved turbulence, so the result is a large-eddy estimate there.
         /// </summary>
         /// <summary>
@@ -895,7 +895,9 @@ namespace RobotTwin.CoreSim.Analysis
             double rePhys = s.AeroSpeed * d / AirViscosity;
             double reLat = Math.Min(rePhys, 1000);
             double tau = 3 * u * res / reLat + 0.5;
-            var lbm = new Lbm2D(nx, ny, tau, u) { Smagorinsky = rePhys > reLat ? s.AeroSmagorinsky : 0 };
+            // [kesit-patlama] The eddies the cells do not hold need their model wherever a cell has much of the flow to itself, not only past the lattice's Reynolds number: from 26 to 40 a cell
+            // on, by the shape (830 at 32 cells across, 400 at 12), the air blew up or a part was drawn into the wind. Where it is not needed yet it changes the drag by 2 % (on 8 cells across by 6).
+            var lbm = new Lbm2D(nx, ny, tau, u) { Smagorinsky = rePhys > reLat || reLat > 15 * res ? s.AeroSmagorinsky : 0 };
             double x0 = up0 * dx + length / 2;   // distance from the domain's left edge to the part's centre
             for (int y = 0; y < ny; y++)
             {
