@@ -668,7 +668,7 @@ namespace RobotTwin.CoreSim.Automation
         private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, ref Dice dice, int rays = 1, bool glows = true)
         {
             bool any = Cast(from, dir, reach, past, pastMesh, out var s);
-            var light = any ? Lit(s, dir, depth, rays, glows, ref dice, out var irradiance, out var albedo, out var sheen, out var mirrored) + irradiance * albedo + sheen * mirrored : Sky(dir);
+            var light = any ? Lit(s, dir, depth, rays, glows, ref dice, out var sky, out var albedo, out var sheen, out var mirrored) + SkyOver(s.Point, s.Face, sky, depth) * albedo + sheen * mirrored : Sky(dir);
             if (_steam.Count > 0 && depth <= 4) light = light * Through(from, dir, any ? s.Distance : reach, ref dice, out var sent) + sent;
             return light;
         }
@@ -724,11 +724,12 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>
         /// The light a surface sends back along a ray but two parts given apart so a picture can average them over its neighbours: the
-        /// sky's (its irradiance over π, and the colour it goes on), and what it mirrors (and the share of it that comes back).
+        /// sky's (still to be looked at: <see cref="SkyOver"/>, and the colour it goes on), and what it mirrors (and the share of it that comes back).
         /// </summary>
-        private Rgb Lit(in Surface s, Vec3 dir, int depth, int rays, bool glows, ref Dice dice, out Rgb irradiance, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
+        private Rgb Lit(in Surface s, Vec3 dir, int depth, int rays, bool glows, ref Dice dice, out SkyAsked sky, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
         {
-            irradiance = albedo = sheen = mirrored = default;
+            albedo = sheen = mirrored = default;
+            sky = default;
             var n = s.Normal.Dot(dir) < -1e-3 ? s.Normal : s.Face;
             double nv = Math.Max(1e-3, -n.Dot(dir));
             var glow = glows ? Glow(s) : s.Own;   // [bas-isik] a lit LED or bulb
@@ -786,21 +787,39 @@ namespace RobotTwin.CoreSim.Automation
             else sheen = Sky((dir - n * (2 * dir.Dot(n))).Normalized()) * 0.6;
 
             albedo *= 1 - mirrored.Light;
-            // the sky and what stands between: rays over the hemisphere, close to even for few of them (a Fibonacci spiral turned by the pixel)
+            double turn = dice.Next(), shift = dice.Next();
+            sky = new SkyAsked(n, turn, shift, rays);
+            return light + glow;
+        }
+
+        /// <summary>[bas-gpu] What is still to be looked at of a place's sky: the rays over its half of it hang on nothing but this and the place, and nothing on them.</summary>
+        private readonly struct SkyAsked
+        {
+            public SkyAsked(Vec3 normal, double turn, double shift, int rays) => (Normal, Turn, Shift, Rays) = (normal, (float)turn, (float)shift, rays);
+
+            public readonly Vec3 Normal;
+            public readonly float Turn, Shift;   // (a die's 24 bits: a float holds them whole)
+            public readonly int Rays;            // 0: none are asked
+        }
+
+        /// <summary>The sky and what stands between, over π: rays over the hemisphere, close to even for few of them (a Fibonacci spiral turned by the pixel).</summary>
+        private Rgb SkyOver(Vec3 point, Vec3 face, in SkyAsked p, int depth)
+        {
+            var light = new Rgb();
+            if (p.Rays == 0) return light;
+            Vec3 above = point + face * 1e-4, n = p.Normal;
             var t = n.AnyPerpendicular();
             var b = n.Cross(t);
-            double turn = dice.Next(), shift = dice.Next();
-            for (int i = 0; i < rays; i++)
+            for (int i = 0; i < p.Rays; i++)
             {
-                double u = (i + shift) / rays, phi = 2 * Math.PI * (turn + i * 0.6180339887498949);
+                double u = (i + (double)p.Shift) / p.Rays, phi = 2 * Math.PI * ((double)p.Turn + i * 0.6180339887498949);
                 double r = Math.Sqrt(u), z = Math.Sqrt(Math.Max(0, 1 - u));
                 var d = t * (r * Math.Cos(phi)) + b * (r * Math.Sin(phi)) + n * z;
-                if (d.Dot(s.Face) <= 1e-3) continue;
-                irradiance += depth < 2 ? Shown(Bounce(above, d, depth, ref dice), 2 * GlowMost) : Sky(d);   // (nor here: see the blur above)
+                if (d.Dot(face) <= 1e-3) continue;
+                light += depth < 2 ? Shown(Bounce(above, d), 2 * GlowMost) : Sky(d);   // (nor here: see the blur in Lit)
             }
 
-            irradiance *= 1.0 / rays;
-            return light + glow;
+            return light * (1.0 / p.Rays);
         }
 
         private Rgb Glow(in Surface s) =>
@@ -865,7 +884,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The light that comes to a matt surface from a direction: the sky's, or what a thing there sends on (the sun on it and the sky over it, no further).</summary>
-        private Rgb Bounce(Vec3 from, Vec3 d, int depth, ref Dice dice)
+        private Rgb Bounce(Vec3 from, Vec3 d)
         {
             if (!Cast(from, d, 8, null, null, out var s, Ask.Colour)) return Sky(d);
             if (s.Clear > 0) return Sky(d) * s.Clear;
@@ -1025,6 +1044,7 @@ namespace RobotTwin.CoreSim.Automation
 
             Each(v =>
             {
+                var asked = new SkyAsked[w];
                 for (int u = 0; u < w; u++)
                 {
                     int k = v * w + u;
@@ -1037,7 +1057,7 @@ namespace RobotTwin.CoreSim.Automation
                         continue;
                     }
 
-                    rest[k] = Lit(s, dir, 0, SkyRays, true, ref dice, out sky[k], out colour[k], out sheen[k], out mirrored[k]);
+                    rest[k] = Lit(s, dir, 0, SkyRays, true, ref dice, out asked[u], out colour[k], out sheen[k], out mirrored[k]);
                     if (_steam.Count > 0)
                     {
                         // what the steam before it leaves of the surface's light, and its own: the parts averaged later are dimmed alike
@@ -1052,6 +1072,9 @@ namespace RobotTwin.CoreSim.Automation
                     point[k] = s.Point;
                     pixel[k] = Math.Max(1e-6, s.Distance * 2 / w);
                 }
+
+                // [bas-gpu] most of a picture's rays: they are only added up, so whoever finds what they meet may take a row, or the whole picture, at once
+                for (int u = 0; u < w; u++) sky[v * w + u] = SkyOver(point[v * w + u], normal[v * w + u], asked[u], 0);
             });
 
             var picture = new Rgb[w * h];

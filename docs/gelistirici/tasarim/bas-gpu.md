@@ -1,6 +1,6 @@
 # Başsız resim ekran kartında
 
-26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). İşlemcideki adım (sırada 1) yapıldı; kart henüz yok.
+26 Aralık 2026. Ana oturum. Yol haritası maddesi: **bas-gpu** (0.16). İşlemcideki adımlar (sırada 1 ve 2) yapıldı; kart henüz yok.
 
 ## Bugün
 
@@ -64,7 +64,8 @@ hesabı bugünkü C# kodunda kalır.
 1. Gökyüzü ışınlarında dokusuz ortalama renk, önce işlemcide. **Yapıldı [resim-hizi]:** gölge ışını da artık çarptığı yüzeyin desenini
    hesaplamıyor. Resim farkı ortalamada en çok 0,063 / 255, tek noktada en çok 6. Yedi dünyanın toplamı 7,71 → 6,38 s (car 0,93 → 0,69 s,
    su-bardagi 1,55 → 1,07 s, factory-cell 0,79 → 0,78 s).
-2. Gökyüzü payının sıraya yazılması, işlemcide.
+2. Gökyüzü payının sıraya yazılması, işlemcide. **Yapıldı:** resim bit bit aynı. Bütün resmin payı ikinci bir geçişe bırakılınca %7 yavaşladı
+   (iki geçişin arasında çekirdekler birbirini bekliyor), bu yüzden işlemci sırayı satır satır cevaplar; kart bütün resmi birden alacak.
 3. Model ağları kartta ve gökyüzü ışınları orada: ışınların çoğu bunlar.
 4. Birincil ışınlar ve yansıma, kazandırıyorsa.
 5. API, Ayarlar ve ölçüm sayfası.
