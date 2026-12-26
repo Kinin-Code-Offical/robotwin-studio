@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A run's digest no longer depends on what else its process has run.** Equal parts share their collision shape between all worlds of a process, and what a shape makes of itself at the first question (its core and its skin) counted as part of the state of every run that held it: a second run of the same world made `sim.checkpoint` and `sim.checkpoint_diff` tell a difference in a run nobody had touched, in 11 of 20 ready worlds. Tests: CheckpointSafetyTests [ortak-sekil]
 - **A wheel rolls in sand and mud instead of hopping.** The soil's resistance threw it up as a ramp would: at 1 m/s a 1.5 kg wheel was borne by blows of 300 N and by nothing between them, left half the rut it should and went two fifths deeper on a second pass. It leaves the rut Bekker's formula gives at any speed now (0.05 to 2 m/s), a second pass goes no deeper, and a driven wheel pulls what Bekker and Wong say within a hundredth of its load. [toprak-gecis]
 - A wheel let go on loose ground rolls as far as its energy lasts: the ground's resistance was counted twice, and it stopped a quarter short. [toprak-gecis]
+- What loose ground does to a wheel no longer depends on the step it is worked out by: at 0.1 ms a wheel set on sand stood on top of it, and at 0.1 to 0.4 ms it could hop along for good. It sinks to the same depth at every step from 0.05 to 5 ms. [toprak-adim]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

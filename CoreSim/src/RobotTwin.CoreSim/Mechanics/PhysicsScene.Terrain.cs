@@ -26,6 +26,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double Stands = 1;   // the share of that resistance a body holds against as it stands, as a couple that sticks
             public double Bottom = double.NaN;   // where its lowest point was a step ago
             public double Load;   // [e-toprak] the ground load, settled as the sinkage is (a landing's blow is no load the soil sinks under)
+            public double Now, Off;   // [toprak-adim] what it bears on the ground with by the last few milliseconds (N), and how long it has not touched it (s)
             public bool Active;
         }
 
@@ -37,6 +38,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>[toprak-gecis] How many time constants a rolling body settles by while it rolls the length it touches the ground along (to 95 %).</summary>
         private const double RollsIn = 3;
+
+        /// <summary>[toprak-adim] The time (s) a body's bearing on loose ground is taken over, before it is told from a blow.</summary>
+        private const double BlowTime = 2e-3;
+
+        /// <summary>[toprak-adim] What a body bears on the ground with is taken for no blow up to this much of its own mass (m/s²: its weight).</summary>
+        private const double FirstBears = 9.81;
 
         /// <summary>Time constant (s) with which a body settles into / rises out of loose ground.</summary>
         public double SoilSettleTime { get; set; } = 0.04;
@@ -247,25 +254,27 @@ namespace RobotTwin.CoreSim.Mechanics
                 double carried = kv.Value.N / dt, ahead = 0, made = double.PositiveInfinity, speed = 0;
                 var way = Vec3.Zero;   // [toprak-izgara] the way a round body rolls, along the ground
                 _soil.TryGetValue(body, out var st);
-                if (ts.Map.Run is { } pressing)
+                // [e-toprak] the ground goes down under the settled load, not each substep's
+                // [toprak-adim] A blow is over in milliseconds, and what stands there goes on bearing: it counts as no more than twice what has been borne.
+                // Counted whole, a landing's blow asked for a deeper floor, which sank away from under the body, which fell on it again: at a step
+                // of 0.4 ms a wheel hopped along the sand for good, by up to ten times its load
+                double bears = st?.Now ?? 0;
+                bears += (carried - bears) * Math.Min(1, dt / BlowTime);
+                carried = Borne(st?.Load ?? 0, bears, body, k);
+                if (ts.Map.Run is { } pressing && radius > 0)
                 {
-                    // [e-toprak] with a run the ground keeps its ruts: they follow the settled load, not each substep's
-                    carried = st != null ? st.Load + (carried - st.Load) * k : carried * k;
-                    if (radius > 0)
+                    way = body.Velocity - down * body.Velocity.Dot(down);
+                    if (shape.Kind == ShapeKind.Cylinder)
                     {
-                        way = body.Velocity - down * body.Velocity.Dot(down);
-                        if (shape.Kind == ShapeKind.Cylinder)
-                        {
-                            var axle = body.Orientation.Rotate(Vec3.UnitZ);
-                            way -= axle * way.Dot(axle);
-                        }
-
-                        speed = way.Length;
-                        way = speed > 1e-9 ? way / speed : Vec3.Zero;
-                        made = st != null ? st.Rut + st.Sink : 0;
-                        var front = body.Position + down * radius + way * (0.5 * Math.Max(width, SoilModel.ContactLength(radius, made)) + 2 * ts.Map.CellSize);   // (past the cells its own rut reaches)
-                        ahead = pressing.PressedAt(front.X, front.Y);
+                        var axle = body.Orientation.Rotate(Vec3.UnitZ);
+                        way -= axle * way.Dot(axle);
                     }
+
+                    speed = way.Length;
+                    way = speed > 1e-9 ? way / speed : Vec3.Zero;
+                    made = st != null ? st.Rut + st.Sink : 0;
+                    var front = body.Position + down * radius + way * (0.5 * Math.Max(width, SoilModel.ContactLength(radius, made)) + 2 * ts.Map.CellSize);   // (past the cells its own rut reaches)
+                    ahead = pressing.PressedAt(front.X, front.Y);
                 }
 
                 if (!ts.BodySoil(at.X, at.Y, carried, radius, width, area, slip, out double sink, out double rolling, out double traction, ahead, made)) continue;
@@ -327,6 +336,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 st.Load = carried;
+                (st.Now, st.Off) = (bears, 0);
                 // what the rut took is no longer to sink past it: the floor the body stands on stays where it was (else it
                 // dropped by the rut's step each step, the body fell onto it, and the blows, 100–400 N on a 15 N wheel,
                 // pressed the rut to the sinkage's cap)
@@ -360,7 +370,10 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var kv in _soil)
             {
                 if (kv.Value.Active) continue;
-                kv.Value.Load -= kv.Value.Load * k;   // [toprak-izgara] (thrown off its floor it bears on nothing: averaged over the steps it touched alone, 48 N read as 200)
+                kv.Value.Now -= kv.Value.Now * Math.Min(1, dt / BlowTime);
+                kv.Value.Off += dt;
+                // [toprak-izgara] (thrown off its floor it bears on nothing: averaged over the steps it touched alone, 48 N read as 200)
+                kv.Value.Load = Borne(kv.Value.Load, kv.Value.Now, kv.Key, k);
                 kv.Value.Sink -= kv.Value.Sink * k;
                 // (its pit falls in as it leaves it, not while it is still down there, thrown off its floor for a moment)
                 if ((kv.Value.Round || kv.Value.Level > double.NegativeInfinity) && kv.Key.EffectiveShape is { } left)
@@ -372,7 +385,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     Raise(kv.Value, Math.Max(0, kv.Value.Level - (ts.Map.Height(kv.Value.X, kv.Value.Y) - Offset(ts, kv.Value) - kv.Value.Bottom)) * k);
                 }
 
-                if (kv.Value.Sink + OwnFloor(kv.Value, kv.Value.X, kv.Value.Y) < 1e-5) (gone ??= new List<SceneBody>()).Add(kv.Key);
+                // [toprak-adim] (nor is it gone from the ground for a step it does not touch it: at a step of 0.1 ms the floor had gone down less than this by
+                // then, began again from nothing each time, and a wheel set on sand stood on top of it)
+                if (kv.Value.Off > SoilSettleTime && kv.Value.Sink + OwnFloor(kv.Value, kv.Value.X, kv.Value.Y) < 1e-5) (gone ??= new List<SceneBody>()).Add(kv.Key);
                 else kv.Value.Active = true;
             }
 
@@ -382,6 +397,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             static double Offset(TerrainSurface ground, SoilState s) => ground.Map.Run is { } run ? run.At(run.Offset, s.X, s.Y) : 0;
         }
+
+        /// <summary>[toprak-adim] The load a body's floor settles under, a step on: toward what it bears now, a blow counted as no more than twice what it has borne.</summary>
+        private static double Borne(double load, double now, SceneBody body, double k) => load + Math.Min(now - load, Math.Max(load, FirstBears * body.Mass)) * k;
 
         /// <summary>[toprak-izgara] A flat body's own floor goes down by <paramref name="by"/>, from where it stands if it had none.</summary>
         private static void Lower(SoilState st, TerrainSurface ground, TerrainRun run, Vec3 at, double bottom, double by)

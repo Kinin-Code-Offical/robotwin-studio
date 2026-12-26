@@ -120,6 +120,53 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [toprak-adim] What loose ground does to a wheel does not depend on the step it is worked out by: set on sand or mud it sinks to Bekker's depth and
+        /// stays there, borne by the ground, standing or rolling. At a step of 0.1 ms it stood on top of the sand (its floor began again from nothing at
+        /// every step it did not touch it), and at 0.1, 0.2 or 0.4 ms it hopped for good: each landing's blow, taken for a load, asked for a deeper floor.
+        /// </summary>
+        [Theory]
+        [InlineData("sand", 0.0)]
+        [InlineData("sand", 1.0)]
+        [InlineData("mud", 1.0)]
+        public void AWheelSinksAlikeAtAnyStep(string layer, double pace)
+        {
+            const double r = 0.05, b = 0.04, mass = 1.5;
+            var soil = TerrainLayers.Find(layer)!;
+            double due = soil.SoilAt(soil.Moisture)!.Value.Sinkage(mass * G, r, b);
+            var bad = new List<string>();
+            foreach (double dt in new[] { 0.1e-3, 0.2e-3, 0.25e-3, 0.4e-3, 0.5e-3, 1e-3, 2e-3 })
+            {
+                var m = new TerrainMap(6, 1, 0.01, 0, 0, layer);
+                m.Run = new TerrainRun(m);
+                var s = new PhysicsScene { Terrain = new TerrainSurface(m), AirDensity = 0 };
+                var wheel = Wheel(s, -1.5, r, b, mass);
+                double least = double.PositiveInfinity, most = 0;
+                for (int i = 0, n = (int)Math.Round(1.6 / dt); i < n; i++)
+                {
+                    double t = i * dt, vz = wheel.Velocity.Z;
+                    if (pace > 0 && t > 0.6)
+                    {
+                        wheel.Velocity = new Vec3(pace, 0, vz);
+                        wheel.AngularVelocity = new Vec3(0, pace / r, 0);
+                    }
+
+                    s.Step(dt);
+                    if (t < 1.3) continue;
+                    double push = mass * ((wheel.Velocity.Z - vz) / dt + G);
+                    least = Math.Min(least, push);
+                    most = Math.Max(most, push);
+                }
+
+                double sunk = r - wheel.Position.Z;
+                string line = $"{layer}, {pace} m/s, a step of {dt * 1000:G2} ms: {sunk * 1000:F2} mm deep (Bekker {due * 1000:F2}), borne by {least:F1} to {most:F1} N of {mass * G:F1}";
+                _out.WriteLine(line);
+                if (Math.Abs(sunk - due) > 0.02 * due || least < 0.95 * mass * G || most > 1.05 * mass * G) bad.Add(line);
+            }
+
+            Assert.True(bad.Count == 0, string.Join("\n", bad));
+        }
+
+        /// <summary>
         /// [toprak-gecis] A wheel let go on sand rolls as far as its energy lasts against Bekker's compaction resistance, ½(m + I/r²)v² = R_c·x, and all of
         /// that energy is in the rut. The layer's own rolling resistance, of the same sand, was counted on top, and it stopped a quarter short.
         /// </summary>
