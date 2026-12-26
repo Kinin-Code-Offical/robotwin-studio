@@ -124,6 +124,51 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(WithWires(threads), WithWires(picked));
         }
 
+        /// <summary>
+        /// [baslamamis-is] Whoever waits for a job its thread has not begun does it itself: with more busy threads than cores every job is
+        /// done once, before the wait is over, and what one throws reaches who waits.
+        /// </summary>
+        [Fact]
+        public void AJobHandedOverIsDoneOnceWhoeverBeginsIt()
+        {
+            bool stop = false;
+            var busy = Enumerable.Range(0, Environment.ProcessorCount + 4).Select(_ => new System.Threading.Thread(() => { while (!System.Threading.Volatile.Read(ref stop)) System.Threading.Thread.SpinWait(50); })
+                { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal }).ToList();
+            foreach (var t in busy) t.Start();
+            try
+            {
+                long before = System.Threading.Interlocked.Read(ref StepLane.Stolen);
+                int done = 0, thrown = 0, jobs = 20_000;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                int k = 0;
+                for (; k < jobs && clock.Elapsed.TotalSeconds < 20; k++)
+                {
+                    int mine = k;
+                    var one = StepLane.Take(() => { done++; if (mine % 1000 == 7) throw new InvalidOperationException("x"); });
+                    var two = k % 3 == 0 ? StepLane.Take(() => one.Join()) : null;   // as the bodies' lane waits for the ropes'
+                    if (k % 5 == 0) System.Threading.Thread.SpinWait(200);           // at times the thread is first
+                    two?.Wait();
+                    try
+                    {
+                        one.Wait();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        thrown++;
+                    }
+
+                    Assert.Equal(k + 1, done);
+                }
+
+                Assert.Equal(Enumerable.Range(0, k).Count(i => i % 1000 == 7), thrown);
+                _out.WriteLine($"{k} jobs in {clock.Elapsed.TotalSeconds:0.00} s, {System.Threading.Interlocked.Read(ref StepLane.Stolen) - before} done by who waited");
+            }
+            finally
+            {
+                System.Threading.Volatile.Write(ref stop, true);
+            }
+        }
+
         private static string WithWires(WorldRunner r) => Digest(r) + string.Join(";", r.World.Cables.SelectMany(c => r.Physics!.CablePoints(c.Id) ?? Array.Empty<Vec3>())
             .Select(p => BitConverter.DoubleToInt64Bits(p.X) + " " + BitConverter.DoubleToInt64Bits(p.Y) + " " + BitConverter.DoubleToInt64Bits(p.Z)));
 

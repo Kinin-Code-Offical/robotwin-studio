@@ -13,6 +13,8 @@ namespace RobotTwin.CoreSim.Sandbox
     /// (<see cref="Take"/>, <see cref="Wait"/> gives back) and end by themselves when nobody has asked for a while.
     /// A thread that stays awake is only of use while cores are to spare: with many worlds in one process (a server's sessions, an
     /// experiment's runs) no more than <see cref="Most"/> are out at a time, and whoever finds none <see cref="Free"/> does the part itself.
+    /// [baslamamis-is] And on a computer busy with other programs a lane's thread can be off its core just as its job comes: whoever
+    /// waits for a job nobody has begun does it, instead of waiting until the thread has its turn again (it took up to a quarter of a vertical axis's time).
     /// </summary>
     internal sealed class StepLane
     {
@@ -31,8 +33,8 @@ namespace RobotTwin.CoreSim.Sandbox
         private Action? _job;
         private ExceptionDispatchInfo? _error;
         private volatile bool _under;   // a job is under way (or waits to be begun)
+        private int _open;              // 1: it waits to be begun; whoever makes it 0 does it, the lane's thread or whoever waits for it
         private bool _live;             // under _sleep: its thread runs
-        private bool _kept;             // no thread has the job: whoever waits for it does it
         private Thread? _thread;
         private ThreadPriority _priority;
 
@@ -55,7 +57,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static StepLane Keep(Action job)
         {
             Interlocked.Increment(ref _lent);
-            return new StepLane { _job = job, _under = true, _kept = true };
+            return new StepLane { _job = job, _under = true, _open = 1 };
         }
 
         private void Begin(Action job)
@@ -64,6 +66,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _job = job;
             var priority = Thread.CurrentThread.Priority;   // as urgent as the run it works for, no more
             _under = true;
+            Volatile.Write(ref _open, 1);
             lock (_sleep)
             {
                 bool other = priority != _priority;
@@ -82,15 +85,20 @@ namespace RobotTwin.CoreSim.Sandbox
             _thread.Start();
         }
 
+        /// <summary>How many jobs of the process were done by whoever waited for them, their thread not having begun (tests, measurements).</summary>
+        internal static long Stolen;
+
         /// <summary>Whether the job has ended.</summary>
         public bool Done => !_under;
 
-        /// <summary>Waits for the job, without giving the lane back.</summary>
+        private bool Begins() => Volatile.Read(ref _open) == 1 && Interlocked.Exchange(ref _open, 0) == 1;
+
+        /// <summary>Waits for the job, or does it if nobody has begun it; the lane is not given back.</summary>
         public void Join()
         {
-            if (_kept)
+            if (Begins())
             {
-                _kept = false;
+                Interlocked.Increment(ref Stolen);
                 Do();
                 return;
             }
@@ -121,7 +129,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 long since = Stopwatch.GetTimestamp();
                 int turns = 0;
-                while (!_under)
+                while (!Begins())
                 {
                     if (Stopwatch.GetTimestamp() - since < SpinTicks)
                     {
@@ -132,8 +140,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     lock (_sleep)
                     {
-                        if (_under) break;
-                        if (Monitor.Wait(_sleep, 5000) || _under) continue;
+                        if (Volatile.Read(ref _open) == 1 || Monitor.Wait(_sleep, 5000) || Volatile.Read(ref _open) == 1) continue;
                         _live = false;   // nobody has asked for five seconds
                         _thread = null;
                         return;

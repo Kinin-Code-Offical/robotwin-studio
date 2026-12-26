@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A busy computer holds a run up less: a step handed to another core that has not begun there is done by whoever waits for it. On a loaded computer a quarter of a vertical axis's time could go into waiting for a thread that was off its core [baslamamis-is]
 - A pressed emergency stop on the Circuit page opens both of its contacts, and a residual-current breaker both of its poles; only the first turned. A circuit breaker and a residual-current breaker have an open and close button on the World page. [elle-isletme]
 - On the Assembly page a wheel that came off stayed drawn on its axle, and a module that tore off stayed on the deck while a plain box lay on the floor. The axle is empty now, the module lies where it fell, drawn as the part it is, and a sensor mounted at a tilt is drawn tilted. [montaj-kopan]
 - A load that presses a split between layers shut no longer parts the board: it opens the split as far as its own pressing lets it, however large it grows. And a blow too weak for a new crack still tears off what an earlier one left hanging. Tests: `StoppedCrackTests` [basinc-kapar]
