@@ -147,11 +147,13 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             double heave = 2 * Math.Sqrt(c * c + sn * sn) / steps;
+            // [dalga-ivmesi] the water in its place would ride with the surface, and so does it, but for the water it is in, 3R/8 down,
+            // swinging e^(−3kR/8) as much as the surface does: (K − (m + mₐ)·ω²·e^(−3kR/8))/(K − (m + mₐ)·ω²) of the waves
             double m = buoy.MassKg!.Value, ma = 0.5 * 998.2 * 2.0 / 3 * Math.PI * R * R * R, stiffness = 998.2 * 9.81 * Math.PI * R * R;
-            double rao = 1 / (1 - (m + ma) * omega * omega / stiffness);
-            _out.WriteLine($"heave at the waves' {period:F3} s: {heave * 1000:F2} mm (the waves' {A * 1000:F0} mm × {rao:F3}, a floating body's response below its own heave frequency, {A * rao * 1000:F2} mm)");
+            double swing = (m + ma) * omega * omega, rao = (stiffness - swing * Math.Exp(-2 * Math.PI / Lambda * 3 * R / 8)) / (stiffness - swing);
+            _out.WriteLine($"heave at the waves' {period:F3} s: {heave * 1000:F2} mm (the waves' {A * 1000:F0} mm × {rao:F4}, {A * rao * 1000:F2} mm)");
             ValidationRecord.Row("water.buoy-heave", A * rao * 1000, heave * 1000, "mm", 2, 1);
-            Assert.InRange(heave, 0.9 * A * rao, 1.1 * A * rao);
+            Assert.InRange(heave, 0.99 * A * rao, 1.01 * A * rao);
         }
 
         /// <summary>

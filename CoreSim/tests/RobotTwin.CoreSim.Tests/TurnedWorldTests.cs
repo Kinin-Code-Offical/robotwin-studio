@@ -11,7 +11,8 @@ namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
     /// [su-donuk] [ruzgar-yonu] [temas-hucre] [kanat-sirasi] A world does not know where in the room it stands, which way it faces or in
-    /// what order its parts are written: moved whole, turned whole about the vertical or listed backwards, everything in it goes as it went.
+    /// what order its parts are written: moved whole, turned whole about the vertical or listed backwards, everything in it goes as it went,
+    /// and in a mirror as its image.
     /// </summary>
     public class TurnedWorldTests
     {
@@ -104,6 +105,73 @@ namespace RobotTwin.CoreSim.Tests
                     Assert.True(2 * Math.Acos(Math.Min(1, dot)) < 1e-3, $"{name} {id}, {deg}°: {2 * Math.Acos(Math.Min(1, dot)) * 180 / Math.PI:0.####}°");
                     Assert.True(Math.Abs(a.T - b.T) < 1e-3, $"{name} {id}, {deg}°: {a.T - b.T:0.#####} K");
                 }
+            }
+        }
+
+        /// <summary>A ready world as it is seen in a mirror that stands along its x axis: its places, axes, loads, wind, fields and obstacles.</summary>
+        private static WorldDocument Mirrored(string name)
+        {
+            var w = Turned(name, 0, 0, 0);
+            foreach (var o in w.Objects) (o.Pose.Y, o.Pose.Yaw, o.Pose.Roll) = (-o.Pose.Y, -o.Pose.Yaw, -o.Pose.Roll);
+            foreach (var j in w.Joints)
+            {
+                if (j.Anchor is { } a) j.Anchor = new Vec3(a.X, -a.Y, a.Z);
+                // a way goes to the other side; what turns about a way turns the other way about its image
+                if (j.Kind == WorldJointKind.Slider) j.AxisY = -j.AxisY;
+                else (j.AxisX, j.AxisZ) = (-j.AxisX, -j.AxisZ);
+                (j.SwingAxisX, j.SwingAxisZ) = (-j.SwingAxisX, -j.SwingAxisZ);
+            }
+
+            foreach (var l in w.Loads ?? new List<TimedLoad>())
+            {
+                if (l.Kind is TimedLoadKind.Torque or TimedLoadKind.Twist or TimedLoadKind.Spin) (l.X, l.Z) = (-l.X, -l.Z);
+                else l.Y = -l.Y;
+                if (l.At is { } at) at[1] = -at[1];
+            }
+
+            (w.Sdk.Wind.DirectionDeg, w.Environment.WindY) = (-w.Sdk.Wind.DirectionDeg, -w.Environment.WindY);
+            foreach (var f in w.Sdk.Fields) (f.Y, f.DirY, f.Yaw) = (-f.Y, -f.DirY, -f.Yaw);
+            foreach (var o in w.Environment.Obstacles) (o.Y, o.Yaw) = (-o.Y, -o.Yaw);
+            return w;
+        }
+
+        /// <summary>
+        /// [su-donus] Nothing in a world tells left from right: seen in a mirror it runs as its own image does. (Its parts are bodies: a motor
+        /// or a board is no mirror image of itself.) A boat heading into the waves of its lake lay over by 14° in a second, to the
+        /// side its hull's faces happened to be split.
+        /// </summary>
+        [Theory]
+        [InlineData("lake")]
+        [InlineData("wind-lab")]
+        [InlineData("water-rocket")]
+        [InlineData("sarkac")]
+        [InlineData("kagit-dusurme")]
+        [InlineData("hydraulic-press")]
+        public void AWorldSeenInAMirrorRunsAsItsImage(string name)
+        {
+            Dictionary<string, (Vec3 At, Quat Q)> After(bool mirrored)
+            {
+                var w = mirrored ? Mirrored(name) : Turned(name, 0, 0, 0);
+                w.Sdk.Wind.Turbulence = "none";   // (its gusts are drawn at random, to whichever side)
+                using var r = new WorldRunner(w, new RunnerOptions { Clock = 0 });
+                r.Step(0.5);
+                return r.World.Objects.Where(o => r.Physics!.PoseOf(o.Id) != null).ToDictionary(o => o.Id, o =>
+                {
+                    var p = r.Physics!.PoseOf(o.Id)!.Value;
+                    var (at, q) = (p.Position, p.Orientation);
+                    return mirrored ? (new Vec3(at.X, -at.Y, at.Z), new Quat(q.W, -q.X, q.Y, -q.Z)) : (at, q);
+                });
+            }
+
+            var seen = After(false);
+            var image = After(true);
+            Assert.NotEmpty(seen);
+            foreach (var (id, a) in seen)
+            {
+                var b = image[id];
+                double dot = Math.Abs(a.Q.W * b.Q.W + a.Q.X * b.Q.X + a.Q.Y * b.Q.Y + a.Q.Z * b.Q.Z);
+                Assert.True((a.At - b.At).Length < 1e-6, $"{name} {id}: {(a.At - b.At).Length * 1e3:0.######} mm");
+                Assert.True(2 * Math.Acos(Math.Min(1, dot)) < 1e-3, $"{name} {id}: {2 * Math.Acos(Math.Min(1, dot)) * 180 / Math.PI:0.####}°");
             }
         }
 

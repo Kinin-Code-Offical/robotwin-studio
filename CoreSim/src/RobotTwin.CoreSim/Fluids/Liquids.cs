@@ -205,16 +205,51 @@ namespace RobotTwin.CoreSim.Fluids
             return x >= Min.X && x <= Max.X && y >= Min.Y && y <= Max.Y;
         }
 
+        /// <summary>How many waves are on it: the regular one and the sea's.</summary>
+        private int Waves => Sea.Count + (WaveAmplitude > 0 ? 1 : 0);
+
+        /// <summary>
+        /// One of its waves at a place of its own axes: how high it is, its wave number, its frequency in the water, its way, and its phase
+        /// there and then. [dalga-ivmesi] The current carries the waves with it, as it carries everything: seen from a raft adrift the
+        /// waves are those of still water.
+        /// </summary>
+        private (double A, double K, double Omega, double Cos, double Sin, double Phase) Wave(int i, double x, double y, double t)
+        {
+            (x, y) = (x - Current.X * t, y - Current.Y * t);
+            if (i < Sea.Count)
+            {
+                var c = Sea[i];   // [dalga-spektrum]
+                return (c.Amplitude, c.K, c.Omega, c.Cos, c.Sin, c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);
+            }
+
+            double way = WaveDirectionDeg * Math.PI / 180, cos = Math.Cos(way), sin = Math.Sin(way), k = WaveNumber, w = WaveFrequency;
+            return (WaveAmplitude, k, w, cos, sin, k * (x * cos + y * sin) - w * t);
+        }
+
+        /// <summary>
+        /// [dalga-ivmesi] A wave's orbit at a height, over its height at the surface: along its way cosh k(z+d)/sinh kd, up sinh k(z+d)/sinh kd,
+        /// its pressure cosh k(z+d)/cosh kd (z from the mean level, not over it: linear waves). Deep under it all are e^kz; over a
+        /// near bed the water only goes to and fro.
+        /// </summary>
+        private (double Along, double Up, double Pressure) Orbit(double k, double height)
+        {
+            double d = Math.Max(1e-3, Depth), z = Math.Max(-d, Math.Min(0, height - SurfaceZ));
+            double fall = Math.Exp(k * z), low = Math.Exp(-2 * k * (z + d)), bed = Math.Exp(-2 * k * d);
+            return (fall * (1 + low) / (1 - bed), fall * (1 - low) / (1 - bed), fall * (1 + low) / (1 + bed));
+        }
+
         /// <summary>Free-surface height at a point and time.</summary>
         public double SurfaceAt(double x, double y, double t)
         {
             double z = SurfaceZ;
             (x, y) = Inside(x, y);
-            foreach (var c in Sea) z += c.Amplitude * Math.Cos(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
-            if (WaveAmplitude <= 0) return z;
-            double a = WaveDirectionDeg * Math.PI / 180;
-            double ph = WaveNumber * (x * Math.Cos(a) + y * Math.Sin(a)) - WaveFrequency * t;
-            return z + WaveAmplitude * Math.Cos(ph);
+            for (int i = 0; i < Waves; i++)
+            {
+                var w = Wave(i, x, y, t);
+                z += w.A * Math.Cos(w.Phase);
+            }
+
+            return z;
         }
 
         /// <summary>Surface normal (up) at a point and time.</summary>
@@ -223,21 +258,12 @@ namespace RobotTwin.CoreSim.Fluids
             // the surface's slope: ∂η/∂x and ∂η/∂y, summed over its waves
             double gx = 0, gy = 0;
             (x, y) = Inside(x, y);
-            foreach (var c in Sea)
+            for (int i = 0; i < Waves; i++)
             {
-                double s = -c.Amplitude * c.K * Math.Sin(c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase);   // [dalga-spektrum]
-                gx += s * c.Cos;
-                gy += s * c.Sin;
-            }
-
-            if (WaveAmplitude > 0)
-            {
-                double a = WaveDirectionDeg * Math.PI / 180;
-                double k = WaveNumber;
-                double ph = k * (x * Math.Cos(a) + y * Math.Sin(a)) - WaveFrequency * t;
-                double g = -WaveAmplitude * k * Math.Sin(ph);
-                gx += g * Math.Cos(a);
-                gy += g * Math.Sin(a);
+                var w = Wave(i, x, y, t);
+                double s = -w.A * w.K * Math.Sin(w.Phase);
+                gx += s * w.Cos;
+                gy += s * w.Sin;
             }
 
             return gx == 0 && gy == 0 ? Vec3.UnitZ : TurnOut(new Vec3(-gx, -gy, 1)).Normalized();
@@ -248,28 +274,50 @@ namespace RobotTwin.CoreSim.Fluids
         {
             var v = Current;
             var (x, y) = Inside(p.X, p.Y);
-            foreach (var c in Sea)
+            for (int i = 0; i < Waves; i++)
             {
-                // [dalga-spektrum] each wave's deep-water orbit, decaying with depth below the mean level
-                double ph = c.K * (x * c.Cos + y * c.Sin) - c.Omega * t + c.Phase;
-                double u = c.Amplitude * c.Omega * Math.Exp(c.K * Math.Min(0, p.Z - SurfaceZ));
-                v += new Vec3(u * Math.Cos(ph) * c.Cos, u * Math.Cos(ph) * c.Sin, u * Math.Sin(ph));
+                var w = Wave(i, x, y, t);
+                var o = Orbit(w.K, p.Z);
+                double speed = w.A * w.Omega, along = speed * o.Along * Math.Cos(w.Phase);
+                v += new Vec3(along * w.Cos, along * w.Sin, speed * o.Up * Math.Sin(w.Phase));
             }
 
-            if (WaveAmplitude <= 0) return TurnOut(v);
-            double a = WaveDirectionDeg * Math.PI / 180;
-            double k = WaveNumber, w = WaveFrequency;
-            double ph0 = k * (x * Math.Cos(a) + y * Math.Sin(a)) - w * t;
-            double decay = Math.Exp(k * Math.Min(0, p.Z - SurfaceZ));
-            double u0 = WaveAmplitude * w * decay;
-            return TurnOut(v + new Vec3(u0 * Math.Cos(ph0) * Math.Cos(a), u0 * Math.Cos(ph0) * Math.Sin(a), u0 * Math.Sin(ph0)));
+            return TurnOut(v);
         }
 
-        /// <summary>Absolute pressure at a point (Pa): the surface pressure, plus ρ·g·depth below the surface.</summary>
+        /// <summary>[dalga-ivmesi] How the water at a point is speeding up in its waves (m/s²), as what drifts with its current meets it; none in still water or in a current alone.</summary>
+        public Vec3 AccelerationAt(Vec3 p, double t)
+        {
+            if (Waves == 0) return Vec3.Zero;
+            var a = Vec3.Zero;
+            var (x, y) = Inside(p.X, p.Y);
+            for (int i = 0; i < Waves; i++)
+            {
+                var w = Wave(i, x, y, t);
+                var o = Orbit(w.K, p.Z);
+                double most = w.A * w.Omega * w.Omega, along = most * o.Along * Math.Sin(w.Phase);
+                a += new Vec3(along * w.Cos, along * w.Sin, -most * o.Up * Math.Cos(w.Phase));
+            }
+
+            return TurnOut(a);
+        }
+
+        /// <summary>
+        /// Absolute pressure at a point (Pa): the surface pressure, plus ρ·g·depth below the surface. [dalga-ivmesi] A wave's share of it dies
+        /// out with depth as its orbit does: at half its length down a wave is no longer felt.
+        /// </summary>
         public double PressureAt(Vec3 p, double t)
         {
-            double depth = SurfaceAt(p.X, p.Y, t) - p.Z;
-            return SurfacePressure + (depth > 0 && ContainsXY(p.X, p.Y) && p.Z >= Min.Z ? Liquid.Density * Gravity * depth : 0);
+            if (!(SurfaceAt(p.X, p.Y, t) > p.Z) || !ContainsXY(p.X, p.Y) || p.Z < Min.Z) return SurfacePressure;
+            double head = SurfaceZ - p.Z;
+            var (x, y) = Inside(p.X, p.Y);
+            for (int i = 0; i < Waves; i++)
+            {
+                var w = Wave(i, x, y, t);
+                head += w.A * Math.Cos(w.Phase) * Orbit(w.K, p.Z).Pressure;
+            }
+
+            return SurfacePressure + Liquid.Density * Gravity * Math.Max(0, head);
         }
     }
 }

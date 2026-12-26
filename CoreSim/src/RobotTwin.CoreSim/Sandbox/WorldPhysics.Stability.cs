@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (IsShell(it.Object) && !_flooded.Contains(objectId) && Hull(it) is { } shell)
             {
                 hull = shell;
-                at = HullFrame(it).Centre;
+                at = HullCentre(it);
             }
             else hull = body.EffectiveShape is { } shape ? HydroShape.For(shape) : null;
             if (hull == null) return null;
@@ -86,7 +86,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (IsShell(it.Object) && !_flooded.Contains(objectId) && Hull(it) is { } shell)
             {
                 hull = shell;
-                at = HullFrame(it).Centre;
+                at = HullCentre(it);
             }
             else hull = body.EffectiveShape is { } shape ? HydroShape.For(shape) : null;
             if (hull == null || !(stepDeg > 0)) return null;

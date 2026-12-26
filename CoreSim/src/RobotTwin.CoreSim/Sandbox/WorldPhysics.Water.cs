@@ -141,7 +141,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var dry = new List<(Item Hull, Vec3 Centre, Quat Turn, Vec3 Half)>();
             foreach (var it in _items.Values)
                 if (it.Body is { IsStatic: false } && IsShell(it.Object) && !_flooded.Contains(it.Object.Id))
-                    dry.Add((it, HullFrame(it).Centre, it.Body.Orientation, new Vec3(it.Object.SizeX, it.Object.SizeY, it.Object.SizeZ) * 0.5));
+                    dry.Add((it, HullCentre(it), it.Body.Orientation, new Vec3(it.Object.SizeX, it.Object.SizeY, it.Object.SizeZ) * 0.5));
             bool Inside(Item it)
             {
                 foreach (var (hull, c, q, half) in dry)
@@ -166,13 +166,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (IsShell(it.Object) && !_flooded.Contains(it.Object.Id) && Hull(it) is { } hull)
                     {
                         // a dry hollow hull: its outer box displaces water up to its rim
-                        var (centre, rimLow) = HullFrame(it);
-                        if (rimLow < water.SurfaceAt(at.X, at.Y, t)) _flooded.Add(it.Object.Id);   // water over its rim: it floods
+                        var centre = HullCentre(it);
+                        if (RimUnder(it, centre, water, t)) _flooded.Add(it.Object.Id);   // water over its rim: it floods
                         else
                         {
                             Add(ref sum, Took(it.Body, HydroForces.Apply(it.Body, hull, water, t, dt, Scene.Gravity, centre, false)));
                             _hydro[it.Object.Id] = sum;
-                            if (sum.SubmergedVolume > 0) Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag).Length);
+                            if (sum.SubmergedVolume > 0) Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag + sum.Waves).Length);
                             break;
                         }
                     }
@@ -190,7 +190,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (sum.SubmergedVolume > 0)
                     {
                         _hydro[it.Object.Id] = sum;
-                        Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag).Length);   // [cizge-eksik]
+                        Act(w.Object.Id, it.Object.Id, InteractionKind.Liquid, PhysicsOperator.Waters, (sum.Buoyancy + sum.Drag + sum.Waves).Length);   // [cizge-eksik]
                         break;
                     }
                 }
@@ -204,7 +204,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private HydroReadout Took(SceneBody b, HydroReadout r)
         {
             var was = _took.TryGetValue(b, out var t) ? t : (Vec3.Zero, 0.0);
-            _took[b] = (was.Item1 + r.Buoyancy + r.Drag, was.Item2 + r.AddedMass);
+            _took[b] = (was.Item1 + r.Buoyancy + r.Drag + r.Waves, was.Item2 + r.AddedMass);
             return r;
         }
 
@@ -261,6 +261,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             sum.SubmergedVolume += r.SubmergedVolume;
             sum.Buoyancy += r.Buoyancy;
+            sum.Waves += r.Waves;
             sum.Drag += r.Drag;
             sum.AddedMass += r.AddedMass;
             sum.Fraction = Math.Max(sum.Fraction, r.Fraction);
@@ -280,22 +281,34 @@ namespace RobotTwin.CoreSim.Sandbox
             return h;
         }
 
-        /// <summary>A shell's outer box's centre (world) and its rim's lowest corner's height now.</summary>
-        private static (Vec3 Centre, double RimLow) HullFrame(Item it)
+        /// <summary>A shell's outer box's centre (world).</summary>
+        private static Vec3 HullCentre(Item it)
         {
             var o = it.Object;
             double t = Math.Min(WallOf(o), o.SizeZ / 2);
             var floor = it.Body;
-            var q = floor.Orientation;
-            var centre = floor.Position + q.Rotate(new Vec3(0, 0, o.SizeZ / 2 - t / 2));
-            double low = double.MaxValue;
-            for (int i = 0; i < 4; i++)
-            {
-                var corner = centre + q.Rotate(new Vec3((i & 1) != 0 ? o.SizeX / 2 : -o.SizeX / 2, (i & 2) != 0 ? o.SizeY / 2 : -o.SizeY / 2, o.SizeZ / 2));
-                low = Math.Min(low, corner.Z);
-            }
+            return floor.Position + floor.Orientation.Rotate(new Vec3(0, 0, o.SizeZ / 2 - t / 2));
+        }
 
-            return (centre, low);
+        /// <summary>
+        /// Whether the water stands over a shell's rim anywhere along it. [su-donus] Against the water there: held against the water at the
+        /// hull's middle, a boat lying along a wave's slope, its rim well over the water all round, was swamped.
+        /// </summary>
+        private static bool RimUnder(Item it, Vec3 centre, WaterBody water, double t)
+        {
+            const int Along = 4;
+            var o = it.Object;
+            var q = it.Body.Orientation;
+            for (int side = 0; side < 4; side++)
+                for (int i = 0; i < Along; i++)
+                {
+                    double s = 2.0 * i / Along - 1;   // round the rim, a side at a time, each from its corner on
+                    var (x, y) = side == 0 ? (s, -1.0) : side == 1 ? (1.0, s) : side == 2 ? (-s, 1.0) : (-1.0, -s);
+                    var at = centre + q.Rotate(new Vec3(x * o.SizeX / 2, y * o.SizeY / 2, o.SizeZ / 2));
+                    if (at.Z < water.SurfaceAt(at.X, at.Y, t)) return true;
+                }
+
+            return false;
         }
     }
 }

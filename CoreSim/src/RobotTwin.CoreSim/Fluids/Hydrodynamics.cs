@@ -318,30 +318,61 @@ namespace RobotTwin.CoreSim.Fluids
         private static void Clip(Vec3 p, double dp, Vec3 q, double dq, Span<Vec3> poly, ref int k)
         {
             // Sutherland–Hodgman edge step for the half-space d ≤ 0.
-            if (dp <= 0 && k < 4) poly[k++] = p;
+            if (dp <= 0 && k < poly.Length) poly[k++] = p;
             if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0))
             {
                 double t = dp / (dp - dq);
-                if (k < 4) poly[k++] = p + (q - p) * t;
+                if (k < poly.Length) poly[k++] = p + (q - p) * t;
             }
         }
 
-        /// <summary>Submerged triangles' areas, centroids and outward normals in world space (after <see cref="Submerge"/>), for face-wise damping.</summary>
-        internal void ForEachWetFace(Vec3 planePoint, Vec3 n, Action<Vec3, Vec3, double> face)
+        /// <summary>
+        /// [su-donus] What the water's push against its turning is about <paramref name="com"/>, for ½ρ = 1: over the wet part of every face
+        /// that goes into the water, −∫ r × n (ω × r · n)² dA, exact (after <see cref="Submerge"/>, the corners in the world). Taken at the
+        /// middle of each triangle, a box, whose faces are two triangles each, was pushed to one side of the way it turned (a boat
+        /// pitching over waves rolled and yawed by itself, to the side its faces happened to be split), a square plate turning about its
+        /// middle met a seventh of its water, and a face was wet or dry as a whole.
+        /// </summary>
+        internal Vec3 SpinPush(Vec3 com, Vec3 w, Vec3 planePoint, Vec3 n)
         {
             var world = t_world!;
+            var push = Vec3.Zero;
+            Span<Vec3> wet = stackalloc Vec3[5];
+            Span<Vec3> into = stackalloc Vec3[6];
+            Span<double> depth = stackalloc double[5];
             for (int t = 0; t < T.Length; t += 3)
             {
-                var a = world[T[t]];
-                var b = world[T[t + 1]];
-                var c = world[T[t + 2]];
-                var cen = (a + b + c) / 3;
-                if ((cen - planePoint).Dot(n) > 0) continue;
-                var cr = (b - a).Cross(c - a);
-                double area = cr.Length / 2;
-                if (area <= 0) continue;
-                face(cen, cr / (2 * area), area);
+                Vec3 a = world[T[t]], b = world[T[t + 1]], c = world[T[t + 2]];
+                var cross = (b - a).Cross(c - a);
+                double twice = cross.Length;
+                if (!(twice > 0)) continue;
+                var fn = cross / twice;
+                double va = w.Cross(a - com).Dot(fn), vb = w.Cross(b - com).Dot(fn), vc = w.Cross(c - com).Dot(fn);
+                if (va <= 0 && vb <= 0 && vc <= 0) continue;
+                double da = (a - planePoint).Dot(n), db = (b - planePoint).Dot(n), dc = (c - planePoint).Dot(n);
+                if (da >= 0 && db >= 0 && dc >= 0) continue;
+                int k = 0;
+                Clip(a, da, b, db, wet, ref k);
+                Clip(b, db, c, dc, wet, ref k);
+                Clip(c, dc, a, da, wet, ref k);
+                // of that, what goes into the water
+                for (int i = 0; i < k; i++) depth[i] = -w.Cross(wet[i] - com).Dot(fn);
+                int m = 0;
+                for (int i = 0; i < k; i++) Clip(wet[i], depth[i], wet[(i + 1) % k], depth[(i + 1) % k], into, ref m);
+                var arm = Vec3.Zero;   // ∫ r v² dA
+                for (int j = 1; j + 1 < m; j++)
+                {
+                    Vec3 p = into[0] - com, q = into[j] - com, s = into[j + 1] - com;
+                    double area = (q - p).Cross(s - p).Dot(fn) / 2;
+                    double f = w.Cross(p).Dot(fn), g = w.Cross(q).Dot(fn), h = w.Cross(s).Dot(fn);
+                    double ff = f * f, gg = g * g, hh = h * h, fg = f * g, gh = g * h, hf = h * f;
+                    arm += (p * (3 * ff + gg + hh + 2 * fg + 2 * hf + gh) + q * (3 * gg + ff + hh + 2 * fg + 2 * gh + hf) + s * (3 * hh + ff + gg + 2 * gh + 2 * hf + fg)) * (area / 30);
+                }
+
+                push += fn.Cross(arm);
             }
+
+            return push;
         }
     }
 
@@ -350,6 +381,9 @@ namespace RobotTwin.CoreSim.Fluids
     {
         public double SubmergedVolume, Fraction, Depth, Reynolds;
         public Vec3 Buoyancy, Drag, CenterOfBuoyancy;
+
+        /// <summary>[dalga-ivmesi] What the water speeding up in its waves pushes it with (N).</summary>
+        public Vec3 Waves;
         public double AddedMass;
     }
 
@@ -358,11 +392,12 @@ namespace RobotTwin.CoreSim.Fluids
     /// <list type="bullet">
     /// <item>Buoyancy F_b = −ρ·g·V_sub at the centre of buoyancy (Archimedes) from the exactly clipped
     /// submerged volume; waves tilt the clipping plane to the local surface slope.</item>
+    /// <item>[dalga-ivmesi] The waves' own push (Froude–Krylov) and that on the water it carries: (1 + C_a)·ρ·V_sub times the water's acceleration.</item>
     /// <item>Drag F = −½ρ·C_D(Re)·A·|u|·u relative to the moving water (current + wave orbital velocity),
     /// C_D·A of the shape from the side it is met on (a ball's the same from every side), scaled by the submerged fraction; C_D(Re) follows Schiller–Naumann
     /// 24/Re·(1 + 0.15Re^0.687) in the viscous range (glycerin, honey, small bodies), never below the shape's
     /// Newton-regime value. Limited so it cannot reverse the velocity within a step.</item>
-    /// <item>Rotational damping: each wetted face pushing into the liquid by its rotation gets ½ρ·(ω×r·n)²·A.</item>
+    /// <item>Rotational damping: every wet place of a face pushing into the liquid by its rotation gets ½ρ·(ω×r·n)², summed over the faces.</item>
     /// <item>Added mass m_a = C_a·ρ·V_sub (C_a = 0.5, the sphere value, used for all shapes): implemented by
     /// scaling the hydro and gravity forces by m/(m + m_a), i.e. (m + m_a)·a = F for free motion in the liquid.</item>
     /// </list>
@@ -399,6 +434,12 @@ namespace RobotTwin.CoreSim.Fluids
 
             double ma = AddedMassCoefficient * rho * sub.Volume;
             r.AddedMass = ma;
+            // [dalga-ivmesi] the water of its waves, speeding up, pushes what floats in it as it would the water in its place, and the water it
+            // carries along with it: what floats rides the waves with the water, up and down and to and fro. With its buoyancy
+            // alone a buoy went over the crests a tenth higher than the water did, and stayed where it was while the water swung past.
+            var waves = w.AccelerationAt(sub.Centroid, time) * (rho * sub.Volume + ma);
+            if (waves.LengthSquared > 0) b.AddForceAtPoint(waves, sub.Centroid);
+            r.Waves = waves;
             double meff = b.Mass + ma;
             var rel = b.Velocity + b.AngularVelocity.Cross(sub.Centroid - com) - w.VelocityAt(sub.Centroid, time);
             double sp = rel.Length;
@@ -411,9 +452,12 @@ namespace RobotTwin.CoreSim.Fluids
                 r.Reynolds = re;
                 double fre = Math.Max(1.0, SchillerNaumann(re) / 0.47);
                 double k = 0.5 * rho * cda * fre * sub.Fraction * sp;
-                k = Math.Min(k, meff / Math.Max(1e-6, dt));
+                // [su-donus] where the water is, not at the body's middle: taken there with the speed of the wet part's middle, a rocking hull's
+                // drag pushed it along and gave it speed out of its rocking. No more than stops that place in a step.
+                var arm = (sub.Centroid - com).Cross(rel / sp);
+                k = Math.Min(k, 1 / ((1 / meff + arm.Dot(b.InverseInertiaWorld() * arm)) * Math.Max(1e-6, dt)));
                 fd = rel * -k;
-                b.AddForce(fd);
+                b.AddForceAtPoint(fd, sub.Centroid);
             }
 
             r.Drag = fd;
@@ -427,14 +471,7 @@ namespace RobotTwin.CoreSim.Fluids
                 }
                 else
                 {
-                    var torque = Vec3.Zero;
-                    shape.ForEachWetFace(new Vec3(pos.X, pos.Y, eta), n, (c, fn, area) =>
-                    {
-                        double vn = wv.Cross(c - com).Dot(fn);
-                        if (vn <= 0) return;
-                        var f = fn * (-0.5 * rho * area * vn * vn);
-                        torque += (c - com).Cross(f);
-                    });
+                    var torque = shape.SpinPush(com, wv, new Vec3(pos.X, pos.Y, eta), n) * (0.5 * rho);
                     // Limit to what would stop the spin within a step about the weakest axis.
                     double imin = Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z));
                     double tmax = imin * wv.Length / Math.Max(1e-6, dt);
@@ -445,7 +482,7 @@ namespace RobotTwin.CoreSim.Fluids
 
             // Added mass: (m + m_a)·a = m·g + F_hydro  ⇒  extra = −m_a/(m + m_a)·(m·g + F_hydro).
             if (!addedMass) return r;
-            var free = gravity * b.Mass + fb + fd;
+            var free = gravity * b.Mass + fb + fd + waves;
             b.AddForce(free * (-ma / meff));
             return r;
         }
