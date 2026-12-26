@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Design
                 "TCRT5000 yansıma sensörü + LM393 karşılaştırıcı. AO: fototransistör 10 kΩ pull-up ile (siyah = yüksek, beyaz = düşük). DO: trimpot eşiğinin altına inince LOW (beyaz), sinyal LED'i yanar. En iyi mesafe 2.5 mm, 15 mm'de sinyal çok zayıf.",
                 c => BuildTcrtModule(c),
                 P("model", "Model", "TCRT5000 modül"), P("threshold", "Eşik (trimpot, VCC oranı)", "0.5"), P("rled", "IR LED direnci", "150", "Ω"),
-                P("rload", "Fototransistör yükü", "10k", "Ω"), P("seed", "Parça toleransı tohumu", "1"));
+                P("rload", "Fototransistör yükü", "10k", "Ω"), P("seed", "Parça toleransı tohumu", OwnSeed(Tcrt5000Id)));
             tcrt.Pin("VCC", "1", -4, -3).Pin("GND", "2", -4, -1).Pin("DO", "3", -4, 1).Pin("AO", "4", -4, 3).Size(3, 4);
             Preset(lib, "tcrt5000-module", "TCRT5000 Çizgi Sensörü (gerçek optik, AO/DO)", Tcrt5000Id, LineCategory,
                 "Yükseklik, eğim, bant cinsi (mat/solmuş/parlak) ve ortam IR ışığı okumayı değiştirir");
@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Design
                 "Beş TCRT5000, 15 mm aralıklı; her kanalda LM339 karşılaştırıcı (açık kollektör, 10 kΩ pull-up). Tek trimpot eşiği; kanallar arasında ±%3 tolerans. OUT LOW = beyaz zemin.",
                 c => BuildLineArray(c, 5, digital: true),
                 P("model", "Model", "5 kanal TCRT5000"), P("threshold", "Eşik (trimpot, VCC oranı)", "0.5"), P("rled", "IR LED direnci", "150", "Ω"),
-                P("rload", "Fototransistör yükü", "10k", "Ω"), P("seed", "Parça toleransı tohumu", "5"));
+                P("rload", "Fototransistör yükü", "10k", "Ω"), P("seed", "Parça toleransı tohumu", OwnSeed(Line5Id)));
             five.Pin("VCC", "1", -5, -6).Pin("GND", "2", -5, -4);
             for (int i = 1; i <= 5; i++) five.Pin("OUT" + i, (i + 2).ToString(CultureInfo.InvariantCulture), -5, -4 + 2 * i);
             five.Size(4, 7);
@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Design
             var qtrA = Part(lib, Qtr8aId, "QTR-8A Analog Yansıma Dizisi", LineCategory, "U", "HDR-1x11",
                 "Sekiz QRE1113, 9.525 mm aralıklı. Her çıkış 47 kΩ pull-up'lı fototransistör: siyahta VCC'ye yakın, beyazda düşük. En iyi 3 mm, en çok 6 mm. LEDON LOW = vericiler kapalı.",
                 c => BuildLineArray(c, 8, digital: false),
-                P("model", "Model", "QTR-8A"), P("rload", "Fototransistör yükü", "47k", "Ω"), P("seed", "Parça toleransı tohumu", "8"));
+                P("model", "Model", "QTR-8A"), P("rload", "Fototransistör yükü", "47k", "Ω"), P("seed", "Parça toleransı tohumu", OwnSeed(Qtr8aId)));
             qtrA.Pin("VCC", "1", -5, -10).Pin("GND", "2", -5, -8).Pin("LEDON", "3", -5, -6);
             for (int i = 1; i <= 8; i++) qtrA.Pin("OUT" + i, (i + 3).ToString(CultureInfo.InvariantCulture), -5, -6 + 2 * i);
             qtrA.Size(4, 11);
@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Design
             var qtrRc = Part(lib, Qtr8rcId, "QTR-8RC Dijital (RC) Yansıma Dizisi", LineCategory, "U", "HDR-1x11",
                 "Sekiz QRE1113; her kanalda 2.2 nF kondansatör ve 220 Ω. Okuma: pini HIGH sürüp kondansatörü doldurun, girişe alın ve LOW'a düşme süresini ölçün (beyaz ≈ onlarca µs, siyah ms mertebesi). En çok 9.5 mm.",
                 c => BuildLineArray(c, 8, digital: false, rc: true),
-                P("model", "Model", "QTR-8RC"), P("seed", "Parça toleransı tohumu", "9"));
+                P("model", "Model", "QTR-8RC"), P("seed", "Parça toleransı tohumu", OwnSeed(Qtr8rcId)));
             qtrRc.Pin("VCC", "1", -5, -10).Pin("GND", "2", -5, -8).Pin("LEDON", "3", -5, -6);
             for (int i = 1; i <= 8; i++) qtrRc.Pin("OUT" + i, (i + 3).ToString(CultureInfo.InvariantCulture), -5, -6 + 2 * i);
             qtrRc.Size(4, 11);
@@ -222,6 +222,9 @@ namespace RobotTwin.CoreSim.Design
                 Threshold = Math.Max(0.02, Math.Min(0.98, c.Num("threshold", 0.5))), Offset = (rng.NextDouble() - 0.5) * 0.006
             });
         }
+
+        /// <summary>[qtr-tohum] The tolerance seed a line sensor comes with.</summary>
+        internal static string OwnSeed(string partId) => partId switch { Line5Id => "5", Qtr8aId => "8", Qtr8rcId => "9", _ => "1" };
 
         private static void BuildLineArray(PartBuildContext c, int channels, bool digital, bool rc = false)
         {

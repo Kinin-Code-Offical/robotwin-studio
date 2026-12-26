@@ -44,7 +44,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             _outputs = Enumerable.Range(1, _channels.Count).Select(i => partId == SensingParts.Tcrt5000Id ? "AO" : "OUT" + i.ToString(CultureInfo.InvariantCulture)).ToArray();
             _rng = new Random(seed);
             _drift = new double[_channels.Count];
-            _gain = Enumerable.Range(0, _channels.Count).Select(_ => 1 + (_rng.NextDouble() - 0.5) * 0.1).ToArray();   // ±5 % part spread
+            // ±5 % part spread; [qtr-tohum] with another tolerance seed it is another part
+            var made = p.TryGetValue("seed", out var own) && own.Trim() != SensingParts.OwnSeed(partId) ? new Random(seed ^ Automation.J.StableHash(own.Trim())) : _rng;
+            _gain = Enumerable.Range(0, _channels.Count).Select(_ => 1 + (made.NextDouble() - 0.5) * 0.1).ToArray();
         }
 
         public string Id { get; }

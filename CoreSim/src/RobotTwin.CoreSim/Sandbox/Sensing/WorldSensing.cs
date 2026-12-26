@@ -165,14 +165,15 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>An MPU-6050 on an object (free-standing module or on a board) gets that object's motion.</summary>
         /// <param name="on">Its designator on a board's bus, where it works from its supply; null: no board reads it.</param>
-        public void BindMpu6050(string objectId, Mpu6050 device, string? on = null)
+        /// <param name="shown">Whether the object's reading is its: a board with two of them shows the first.</param>
+        public void BindMpu6050(string objectId, Mpu6050 device, string? on = null, bool shown = true)
         {
             var o = _world.Find(objectId);
             if (o == null) return;
             var model = new ImuModel(ImuSpec.Mpu6050, 6050 + _imus.Count);
             device.AccelNoise = model.AccelSigma;
             device.GyroNoise = model.GyroSigma;
-            _imus.Add(new ImuUnit { Object = o, Device = device, Model = model, OnBus = on });
+            _imus.Add(new ImuUnit { Object = o, Device = device, Model = model, OnBus = on, Shown = shown });
         }
 
         /// <summary>
@@ -186,8 +187,9 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             foreach (var kv in onBus)
             {
                 string objectId = kv.Key.Split('/')[0];
-                if (kv.Value is Mpu6050 imu && bound.Add(objectId + ":imu")) BindMpu6050(objectId, imu, kv.Key);
-                if (kv.Value is Hmc5883l compass && bound.Add(objectId + ":mag")) BindCompass(objectId, compass, compass.HardIron, kv.Key);
+                // [ikinci-imu] a board's second one, at the other address, lay still in a world where the first one moved
+                if (kv.Value is Mpu6050 imu) BindMpu6050(objectId, imu, kv.Key, bound.Add(objectId + ":imu"));
+                if (kv.Value is Hmc5883l compass) BindCompass(objectId, compass, compass.HardIron, kv.Key, bound.Add(objectId + ":mag"));
             }
 
             foreach (var o in _world.Objects)
@@ -198,12 +200,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
         }
 
-        public void BindCompass(string objectId, Hmc5883l device, string? hardIron, string? on = null)
+        public void BindCompass(string objectId, Hmc5883l device, string? hardIron, string? on = null, bool shown = true)
         {
             var o = _world.Find(objectId);
             if (o == null) return;
             device.HardIron = hardIron;
-            _compasses.Add(new CompassUnit { Object = o, Device = device, OnBus = on, HardIron = device.HardIronField, Rng = new Random(Automation.J.StableHash(o.Id)) });
+            _compasses.Add(new CompassUnit { Object = o, Device = device, OnBus = on, Shown = shown, HardIron = device.HardIronField, Rng = new Random(Automation.J.StableHash(o.Id)) });
         }
 
         // ================================================================ stepping
@@ -535,6 +537,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public Mpu6050 Device = null!;
             public ImuModel Model = null!;
             public string? OnBus;
+            public bool Shown = true;
             public double Clock, LastPublish = -1;
             public Random Rng = new Random(6050);
         }
@@ -566,7 +569,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             u.Device.GyroY = g.Y;
             u.Device.GyroZ = g.Z;
             u.Device.TemperatureC = u.Model.TemperatureC;   // [temp] TEMP_OUT reads the chip as it warms
-            if (time - u.LastPublish >= 0.01)
+            if (u.Shown && time - u.LastPublish >= 0.01)
             {
                 u.LastPublish = time;
                 Sensors.Publish(new ImuReading
@@ -585,6 +588,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             public Hmc5883l Device = null!;
             public Vec3 HardIron;
             public string? OnBus;
+            public bool Shown = true;
             public double Next;
             public Random Rng = null!;
         }
@@ -610,7 +614,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
             body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             double heading = (Math.Atan2(body.Y, body.X) * 180 / Math.PI + 360) % 360;   // facing east it has the north on its left, its +Y
-            Sensors.Publish(new CompassReading { ObjectId = c.Object.Id, Name = c.Object.Name, Time = time, Powered = Fed(c.OnBus), Field = body, HeadingDeg = heading });
+            if (c.Shown) Sensors.Publish(new CompassReading { ObjectId = c.Object.Id, Name = c.Object.Name, Time = time, Powered = Fed(c.OnBus), Field = body, HeadingDeg = heading });
         }
 
         // ================================================================ encoders

@@ -189,6 +189,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 return (lo + hi) / 2;
             }
 
+            /// <summary>[sargi-enduktans] The inductance (H) of a winding of <paramref name="turns"/> round it at its ampere-turns and gap: N²·dΦ/d(NI).</summary>
+            public double Inductance(double turns, double ampereTurns, double gap)
+            {
+                double step = Math.Max(1e-3, 1e-3 * Math.Abs(ampereTurns));
+                double Flux(double ni) => FluxDensity(ni, gap) * PoleArea * Math.Sign(ni);
+                return turns * turns * (Flux(ampereTurns + step) - Flux(ampereTurns - step)) / (2 * step);
+            }
+
             /// <summary>The co-energy (J) at <paramref name="ampereTurns"/>: ∫ Φ d(NI).</summary>
             private double CoEnergy(double ampereTurns, double gap)
             {

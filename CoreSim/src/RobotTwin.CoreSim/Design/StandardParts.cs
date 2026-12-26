@@ -964,6 +964,18 @@ namespace RobotTwin.CoreSim.Design
 
         // ------------------------------------------------------------------ motors, servos, outputs
 
+        /// <summary>
+        /// [sargi-enduktans] The inductance (H) of a winding in its iron, as a world takes it (WorldPhysics.Induction): that of the turns in air, halfway
+        /// between its pole and its body's side, or its iron circuit's where that is more.
+        /// </summary>
+        private static double Wound(Mechanics.Magnetics.CoilCircuit iron, double turns, double ampereTurns, double gap, string body, string partId)
+        {
+            double through = iron.Inductance(turns, ampereTurns, gap), pole = Math.Sqrt(iron.PoleArea / Math.PI);
+            if (Automation.ApproximateGeometry.PackageBody(body, partId) is not { } size) return through;
+            double side = Math.Sqrt((size.Max.X - size.Min.X) * (size.Max.Y - size.Min.Y) / Math.PI);
+            return Math.Max(through, Mechanics.Induction.SolenoidSelf(turns, Math.Max(pole, (pole + side) / 2), size.Max.Z - size.Min.Z));
+        }
+
         private static void RegisterElectromechanical(PartLibrary lib)
         {
             Def(lib, "dc-motor", "DC Motor", Electromechanical, "M", SymbolKind.Motor, "WIRE-2", "model",
@@ -1102,15 +1114,25 @@ namespace RobotTwin.CoreSim.Design
             // copper resistance, their pull the coil's current × turns through their magnetic circuit (Mechanics/Magnetics.cs),
             // on the steel in front of their +Z face (a solenoid's plunger: a steel pin there)
             Def(lib, "solenoid", "Doğrusal solenoid (çeker)", Electromechanical, "SOL", SymbolKind.Module, "WIRE-2", "voltage",
-                c => c.Add(new Coil(c.RefDes, c.Pin("+"), c.Pin("-"), Math.Max(0.1, c.Num("resistance", 110.8)), 0) { PowerRating = 13, TempCoefficient = 3930e-6, MaxTempC = 105 }),
+                c =>
+                {
+                    // [sargi-enduktans] its inductance with the plunger out by its stroke, at its rated current; a world goes on from its real gap
+                    double r = Math.Max(0.1, c.Num("resistance", 110.8)), turns = Math.Max(1, c.Num("turns", 1632)), pole = Math.Max(1e-4, c.Num("pole", 9) / 1000);
+                    var iron = Mechanics.Magnetics.CoilCircuit.LedexB12();
+                    iron.PoleArea = Math.PI * pole * pole / 4;
+                    double henry = Wound(iron, turns, turns * c.Num("voltage", 12) / r, Math.Max(0, c.Num("stroke", 5) / 1000), "SOLENOID-B12", "solenoid");
+                    c.Add(new Coil(c.RefDes, c.Pin("+"), c.Pin("-"), r, henry) { PowerRating = 13, TempCoefficient = 3930e-6, MaxTempC = 105 });
+                },
                 P("voltage", "Anma gerilimi", "12", "V"), P("resistance", "Bobin direnci", "110.8", "Ω"), P("turns", "Sarım", "1632", ""),
                 P("pole", "Kutup çapı", "9", "mm"), P("stroke", "Strok", "5", "mm"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
             Def(lib, "electromagnet", "Tutucu elektromıknatıs", Electromechanical, "EM", SymbolKind.Module, "WIRE-2", "voltage",
                 c =>
                 {
-                    double v = Math.Max(0.1, c.Num("voltage", 12)), i = Math.Max(1e-3, c.Num("current", 0.17));
-                    c.Add(new Coil(c.RefDes, c.Pin("+"), c.Pin("-"), v / i, 0) { PowerRating = 1.5 * v * i, TempCoefficient = 3930e-6, MaxTempC = 130 });
+                    double v = Math.Max(0.1, c.Num("voltage", 12)), i = Math.Max(1e-3, c.Num("current", 0.17)), turns = Math.Max(1, c.Num("turns", 800));
+                    var iron = Mechanics.Magnetics.CoilCircuit.Holding(Math.Max(0.005, c.Num("diameter", 20) / 1000), i * turns, Math.Max(0.1, c.Num("hold", 25)));
+                    c.Add(new Coil(c.RefDes, c.Pin("+"), c.Pin("-"), v / i, Wound(iron, turns, i * turns, 0.05, "ELECTROMAGNET-" + (c.Text("diameter") is { Length: > 0 } wide ? wide : "20"), "electromagnet"))   // [sargi-enduktans] with nothing on it
+                    { PowerRating = 1.5 * v * i, TempCoefficient = 3930e-6, MaxTempC = 130 });
                 },
                 P("voltage", "Anma gerilimi", "12", "V"), P("current", "Bobin akımı", "0.17", "A"), P("turns", "Sarım", "800", ""),
                 P("diameter", "Çap", "20", "mm"), P("hold", "Tutma kuvveti", "25", "N"))
@@ -1123,7 +1145,8 @@ namespace RobotTwin.CoreSim.Design
                     double turns = Math.Max(1, c.Num("turns", 500)), d = Math.Max(1e-3, c.Num("diameter", 20) / 1000);
                     double r = c.Num("resistance", 0);
                     if (!(r > 0)) r = 1.72e-8 * turns * Math.PI * d / Mechanics.CableRope.CrossSection(c.Num("awg", 30));
-                    c.Add(new Coil(c.RefDes, c.Pin("1"), c.Pin("2"), Math.Max(1e-3, r), 0) { PowerRating = 2, TempCoefficient = 3930e-6, MaxTempC = 155 });
+                    double henry = Mechanics.Induction.SolenoidSelf(turns, d / 2, Math.Max(1e-3, c.Num("length", 20) / 1000));   // [sargi-enduktans]
+                    c.Add(new Coil(c.RefDes, c.Pin("1"), c.Pin("2"), Math.Max(1e-3, r), henry) { PowerRating = 2, TempCoefficient = 3930e-6, MaxTempC = 155 });
                 },
                 P("turns", "Sarım", "500", ""), P("diameter", "Ortalama çap", "20", "mm"), P("length", "Boy", "20", "mm"),
                 P("awg", "Tel kalınlığı", "30", "AWG"), P("resistance", "Direnç değeri", "0", "Ω"))

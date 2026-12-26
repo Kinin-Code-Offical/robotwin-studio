@@ -1428,8 +1428,9 @@ namespace RobotTwin.CoreSim.Design
             {
                 bool motor = def.MotorLeads != null;
                 bool relay = def.Symbol == SymbolKind.Relay;
-                if (!motor && !relay) continue;
-                var (pa, pb) = def.MotorLeads ?? ("COIL1", "COIL2");
+                bool coil = def.Id is "solenoid" or "solenoid-valve" or "electromagnet" or "coil";   // [sargi-enduktans]
+                if (!motor && !relay && !coil) continue;
+                var (pa, pb) = def.MotorLeads ?? (relay ? ("COIL1", "COIL2") : def.Id == "coil" ? ("1", "2") : ("+", "-"));
                 string? na = m.Net(part.RefDes, pa), nb = m.Net(part.RefDes, pb);
                 if (na == null || nb == null) continue;
 
@@ -1476,10 +1477,10 @@ namespace RobotTwin.CoreSim.Design
                 if (switched && !diode)
                 {
                     list.Add(new Diagnosis(DiagnosisSeverity.Warning, "NO_FLYBACK", $"{part.RefDes}: serbest dolaşım (flyback) diyodu yok",
-                        $"{(motor ? "Motor" : "Röle bobini")} bir transistörle anahtarlanıyor. Transistör kesime gittiğinde bobin akımı aniden kesilemez; L·di/dt gerilim sıçraması transistörü delebilir.",
+                        $"{(motor ? "Motor" : relay ? "Röle bobini" : "Bobin")} bir transistörle anahtarlanıyor. Transistör kesime gittiğinde bobin akımı aniden kesilemez; L·di/dt gerilim sıçraması transistörü delebilir.",
                         $"{part.RefDes} uçlarına ters yönde bir diyot (1N4007 / 1N5819) bağlayın: katot + tarafına.", part.RefDes)
                     {
-                        DetailEnglish = $"{(motor ? "The motor" : "The relay's coil")} is switched by a transistor. When the transistor turns off, the coil's current can't stop at once; the L·di/dt voltage spike can break the transistor down."
+                        DetailEnglish = $"{(motor ? "The motor" : relay ? "The relay's coil" : "The coil")} is switched by a transistor. When the transistor turns off, the coil's current can't stop at once; the L·di/dt voltage spike can break the transistor down."
                     });
                 }
             }
