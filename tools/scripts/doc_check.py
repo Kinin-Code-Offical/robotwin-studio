@@ -201,6 +201,20 @@ def changelog_problems():
             + [f"CHANGELOG.md: gone from {version} as it was released: {l[:80]}" for _, l in then if l not in has])
 
 
+def changelog_headings():
+    """Each kind of change stands once in a version: a rebase that finds no conflict can leave a second "Changed", or new lines under the wrong one."""
+    problems, version, seen = [], "", set()
+    for no, line in enumerate((ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("\n"), 1):
+        line = line.rstrip()
+        if line.startswith("## ["):
+            version, seen = line[4:line.index("]")], set()
+        elif line.startswith("### "):
+            if line in seen:
+                problems.append(f"CHANGELOG.md:{no}: a second \"{line[4:]}\" in {version}")
+            seen.add(line)
+    return problems
+
+
 def api_language_problems():
     """
     [api-iki-dil] docs/API.md and docs/gelistirici/API.md describe the same methods: each row (its first cell a name in
@@ -310,6 +324,7 @@ def main():
 
     problems.extend(roadmap_problems())
     problems.extend(changelog_problems())
+    problems.extend(changelog_headings())
     problems.extend(api_language_problems())
 
     # [b18-kilavuz-goruntu] the guide's pictures nobody looked at since the last release (doc_images.py); told, not a fault
