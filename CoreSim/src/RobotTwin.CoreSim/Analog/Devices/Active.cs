@@ -214,6 +214,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     double drop = OutputResistance + ReactiveImpedance, limit = current >= 0.0 ? SourceLimit : -SinkLimit;
                     double edge = target + ReactiveVoltage - drop * limit * 0.999;
                     if (current >= 0.0 ? outputVoltage > edge : outputVoltage < edge) next = StageMode.Regulating;
+                    // [zayif-surucu] over its target even so, it would have to take current, which it cannot: off. By way of regulating it came
+                    // back to its limit where its current pulls its own supply down, and so on without end
+                    if (SinkLimit <= 0.0 && outputVoltage > target + ReactiveVoltage + 1e-3) next = StageMode.Off;
                     break;
                 case StageMode.Off:
                     if (outputVoltage < target - 1e-3) next = StageMode.Regulating;
@@ -519,6 +522,35 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _stage.BeginStep();
             _back.BeginStep();
+            _looks = 0;
+        }
+
+        private int _looks;
+        private double _over, _stride;
+
+        /// <summary>
+        /// [zayif-surucu] The input over ground the output's line is laid at (V). On a weak input the solution lies on the short slope where the output
+        /// follows the input, and the lines on either side of it threw each other from 4 V to −600: a step not solved by its eighth look
+        /// comes nearer by strides, halved each time it turns back.
+        /// </summary>
+        private double LaidAt(double volts, StampContext ctx)
+        {
+            if (ctx.IsDc || ++_looks <= 8) return _over = volts;
+            double top = OutputVoltage + Dropout + 1.0;
+            volts = Math.Max(-1.0, Math.Min(top, volts));   // past either end the line is the same
+            if (_looks == 9)
+            {
+                _over = Math.Max(-1.0, Math.Min(top, _over));
+                _stride = 0.0;
+                _stage.BeginStep();
+            }
+
+            double by = volts - _over;
+            if (by * _stride < 0.0) _stride *= -0.5;
+            else if (_stride == 0.0) _stride = Math.Sign(by) * 0.5 * (top + 1.0);
+            if (Math.Abs(by) <= Math.Abs(_stride)) return _over = volts;
+            ctx.LimitingApplied = true;
+            return _over += _stride;
         }
 
         /// <summary>
@@ -595,9 +627,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            double vin = ctx.V(Input), vg = ctx.V(Ground);
-            double target = Target(vin, vg, out double dVin, out double dVg);
-            _line = (vin, vg, target, dVin, dVg);
+            double vin = ctx.V(Input), vg = ctx.V(Ground), over = LaidAt(vin - vg, ctx), at = _looks <= 8 ? vin : vg + over;
+            double target = Target(at, vg, out double dVin, out double dVg);
+            _line = (at, vg, target, dVin, dVg);
             _stage.OutputResistance = OutputResistance;
             double z = Reactive(ctx.Dt, ctx.IsDc);
             _stage.ReactiveImpedance = z;
@@ -606,6 +638,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _stage.SinkLimit = 0.0;
             _stage.SetControl(0, Input, dVin);
             _stage.SetControl(1, Ground, dVg);
+            if (at != vin) target += dVin * (vin - at);   // its line there, read at the input as it is
             _stage.Reconcile(ctx, k, Output, target);
             _stage.Stamp(ctx, k, Input, Output, target, 2);
         }

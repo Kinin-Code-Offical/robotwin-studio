@@ -101,6 +101,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double LogicOff { get; set; } = 1.9;
         public double LogicOn { get; set; } = 2.2;
 
+        /// <summary>
+        /// [zayif-surucu] How long (s) a chip whose logic supply gave way stays off at the least. Its sheet gives no figure; a real one's is
+        /// not shorter. Awake again at once, it went on and off for good at steps of nanoseconds on a supply its own current pulls down.
+        /// </summary>
+        private const double WakeTime = 20e-6;
+
+        private double _wakesAt = double.NegativeInfinity;
+
         /// <summary>[cift-kopru] The logic supply's voltage at the last step (V).</summary>
         public double LogicSupply { get; private set; }
 
@@ -145,7 +153,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (LogicNode >= 0)
             {
                 LogicSupply = ctx.V(LogicNode, Ground);
-                _awake = LogicSupply >= (_awake ? LogicOff : LogicOn);
+                if (_awake && LogicSupply < LogicOff) _wakesAt = ctx.Time + WakeTime;
+                _awake = LogicSupply >= (_awake ? LogicOff : LogicOn) && ctx.Time >= _wakesAt - 1e-12;
                 if (!_awake) return _enable = 0.0;
             }
 
@@ -343,7 +352,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         internal override bool TellsIfHeld => true;
 
-        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) => Fits(ctx).Gate == _gate && Side(ctx) == _side;
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) =>
+            Fits(ctx).Gate == _gate && Side(ctx) == _side && (_switchDraw <= 0.0 || DrawsWhole(ctx) == _drawsWhole);
+
+        /// <summary>
+        /// [zayif-surucu] The supply (V) under which what it takes for switching goes down with its voltage. Taken whole from a supply too
+        /// weak for it, it pulled that under nought; there it takes nothing, and so on by turns: no step was short enough.
+        /// </summary>
+        private const double SwitchesFrom = 1.0;
+
+        private bool _drawsWhole = true;
+
+        private bool DrawsWhole(StampContext ctx) => ctx.V(Input) - ctx.V(Ground) >= SwitchesFrom;
 
         public override void BeginStep(StepInfo step) => _turns = 0;
 
@@ -571,6 +591,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override double NextBreakpoint(double time)
         {
             if (ShutDown && _offUntil > time) return _offUntil;
+            if (LogicNode >= 0 && _wakesAt > time) return _wakesAt;
             if (_limitedSince >= 0 && _limitedSince + OverCurrentDeglitch > time) return _limitedSince + OverCurrentDeglitch;
             if (_onAgain >= 0 && _onAgain + OverCurrentDeglitch > time) return _onAgain + OverCurrentDeglitch;   // a short is there again at once: the first step is no longer than the chip waits
             if (PulseNode < 0 || _lastPulse < 0 || Throttle <= 0.0) return double.PositiveInfinity;
@@ -588,6 +609,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _edgePeriod = 0.0;
             _own = _partner = _enable = _pwm = 0.0;
             _awake = false;
+            _wakesAt = double.NegativeInfinity;
             if (Coasts) Conduction = 0.0;   // [bridge] its inputs low at the start: coasting
             Armed = false;
             Throttle = LastPulseWidth = 0.0;
@@ -610,6 +632,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _gate = Gate.Driven;
             _side = 1;
+            _drawsWhole = true;
             _rise = 1.0;
             _offUntil = _onAgain = _limitedSince = -1;
             _lastTrip = double.NegativeInfinity;
@@ -658,9 +681,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return;
             }
 
-            if (_switchDraw > 0.0)
+            if (_switchDraw > 0.0)   // [anahtarlama-kaybi] the supply pays for the switching loss
             {
-                ctx.AddCurrent(Input, Ground, _switchDraw);   // [anahtarlama-kaybi] the supply pays for the switching loss
+                if (_turns < 8 && DrawsWhole(ctx) != _drawsWhole)
+                {
+                    _turns++;
+                    _drawsWhole = !_drawsWhole;
+                    ctx.LimitingApplied = true;
+                }
+
+                if (_drawsWhole) ctx.AddCurrent(Input, Ground, _switchDraw);
+                else ctx.AddConductance(Input, Ground, _switchDraw / SwitchesFrom);
                 _solvedDraw = _switchDraw;
             }
 
@@ -687,8 +718,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             OutputVoltage = ctx.V(Output, Ground);
             // [devre-isi] what it took from its supply less what its output gave, at the solution: its switch's resistance and
             // saturation (or all that a limited switch or a diode drops) and the switching loss the supply paid for
-            double given = ctx.V(Input, Ground);
-            Power = (_solvedShare * given - OutputVoltage) * OutputCurrent + given * _solvedDraw;
+            double given = ctx.V(Input, Ground), draw = _drawsWhole ? _solvedDraw : _solvedDraw * given / SwitchesFrom;
+            Power = (_solvedShare * given - OutputVoltage) * OutputCurrent + given * draw;
             if (PulseNode >= 0 && !ctx.IsDc) DecodePulse(ctx);   // [esc]
             else if (ControlNode >= 0 && PartnerNode >= 0 && !ctx.IsDc)
             {
@@ -726,9 +757,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vSupply = SupplyVoltage = Math.Max(0.0, ctx.V(Input, Ground));
             double iSwitched = Math.Abs(OutputCurrent) / conducting;
             SwitchingFrequencyNow = ctx.IsDc || ShutDown ? 0.0 : SwitchingFrequencyAt(ctx);
-            _switchDraw = vSupply > 0.0 ? 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow : 0.0;
-            SwitchingLoss = vSupply * _switchDraw;
-            InputPower = vSupply * (_solvedShare * OutputCurrent + _solvedDraw);   // duty·i leaves the supply, and the switching draw
+            // [zayif-surucu] a switch on for less than it takes to turn on and off crosses its supply for no longer than that. A bridge just
+            // awake, on for a billionth of the time, was taken to switch the whole of its pulses' current: that pulled a weak supply down,
+            // the chip fell asleep, the supply was back, and so on in steps however short.
+            _switchDraw = vSupply <= 0.0 ? 0.0 : TransitionTime * SwitchingFrequencyNow > conducting ? 0.5 * Math.Abs(OutputCurrent)
+                : 0.5 * iSwitched * TransitionTime * SwitchingFrequencyNow;
+            SwitchingLoss = vSupply * Math.Min(1.0, vSupply / SwitchesFrom) * _switchDraw;
+            InputPower = vSupply * (_solvedShare * OutputCurrent + draw);   // duty·i leaves the supply, and the switching draw
             if (ctx.IsDc) return;
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(DiePower, ctx.Dt, ctx.AmbientTempC);
