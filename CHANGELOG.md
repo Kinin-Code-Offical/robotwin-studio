@@ -127,6 +127,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A material's `weibull` is set through the API.** `world.edit`'s `material` documented it and refused it as an unknown name. Tests: BrittleStrengthTests [weibull-ad]
 - **A relay whose contacts burnt away is told as damaged.** The failure stayed on the contact inside it, so the drawing, the inspector and `circuit.part` showed the relay whole and there was nothing to repair. Tests: ReplacedPartsTests [parca-degistir]
 - **`circuit.part` and `cable.list` tell a failure in English.** `failure` held the Turkish text; that is `failure_tr` now, as everywhere else. Tests: ReplacedPartsTests [parca-degistir]
+- **Water stirred in a glass goes on round.** A round glass is 24 flat faces, and at every seam between them the water was turned by 15° at once and lost what it had into the next face, as in a blow: a second after stirring it had a quarter of its turning left. It keeps 63 % now; the friction of a real glass would leave 93 %, and what is missing is in the known limits. Water at rest is no longer thrown to and fro along the seams, 20 mm/s at the wall before and 3 now. Test: `FacetedGlassTests` [yuz-donusu]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

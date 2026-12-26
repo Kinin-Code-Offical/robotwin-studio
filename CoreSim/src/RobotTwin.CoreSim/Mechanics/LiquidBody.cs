@@ -2012,7 +2012,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
 
                         dist = sd;
-                        nw = bq.Rotate(nlocal);
+                        nw = bq.Rotate(Turned(field, local, nlocal, ref dist));
                         // A corner touches on two or three faces: each push frees it from the nearest one in turn.
                         for (int pass = 0; dist < _touch && pass < 3; pass++)
                         {
@@ -2023,7 +2023,9 @@ namespace RobotTwin.CoreSim.Mechanics
                             dist = _touch;
                             if (!exact) break;
                             local = bq.InverseRotate(p - bx);
-                            if (!body.SignedDistanceSolid(shape, local, reach, out double ed, out var en) || ed >= _touch) break;
+                            if (!body.SignedDistanceSolid(shape, local, reach, out double ed, out var en)) break;
+                            en = Turned(field, local, en, ref ed);
+                            if (ed >= _touch) break;
                             dist = ed;
                             nw = bq.Rotate(en);
                         }
@@ -2230,7 +2232,19 @@ namespace RobotTwin.CoreSim.Mechanics
             Vec3 was = sq.InverseRotate(from - sx), at = bq.InverseRotate(p - bx), n = bq.InverseRotate(new Vec3(_wn[t], _wn[t + 1], _wn[t + 2]));
             double d = _wd[ws];
             // a curved wall's own change over the way, by the same measure at both ends (off: the point a further face is seen from)
-            if (_nearCurved[b] && Distance(_nearField[b], _near[b], _nearShape[b], at + off, _h, out double d1, out var n1)
+            if (_nearField[b] is { Turn: { } } turning)
+            {
+                // [yuz-donusu] its faces' distances along the way, its normal as it turned
+                if (Distance(turning, _near[b], _nearShape[b], at + off, 2 * _h, out double e1, out _) && Distance(turning, _near[b], _nearShape[b], was + off, 2 * _h, out double e0, out _))
+                {
+                    Turned(turning, at + off, n, ref e1);
+                    var before = Turned(turning, was + off, n, ref e0);
+                    d += e0 - off.Dot(before) - (e1 - off.Dot(n));
+                    n = before;
+                }
+                else d -= (at - was).Dot(n);
+            }
+            else if (_nearCurved[b] && Distance(_nearField[b], _near[b], _nearShape[b], at + off, _h, out double d1, out var n1)
                 && Distance(_nearField[b], _near[b], _nearShape[b], was + off, _h, out double d0, out var n0) && n0.Dot(n1) > 0.95)
             {
                 d += d0 - off.Dot(n0) - (d1 - off.Dot(n1));

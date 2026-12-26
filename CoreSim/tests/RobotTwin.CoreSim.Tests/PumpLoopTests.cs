@@ -140,7 +140,9 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(r.Flow, 3.0, 4.0);   // 0.2 m up: near its 4 L/min free flow
             Assert.InRange(lastHalf / (r.Flow / 60000 * half), 0.9, 1.05);   // steady
             Assert.True(lift > 0, "the second tank stands higher, driving the water back");
-            Assert.InRange(cdSeen, 0.45, 0.75);   // the return through two particles across a 12 mm slot in a 10 mm wall
+            // The return through two particles across a 12 mm slot in a 10 mm wall. (Over ten seconds 0.64 to 0.72, by where the first particle stands; the level wanders by a fifth of a
+            // millimetre from second to second, and three seconds of it give 0.61 to 0.77.)
+            Assert.InRange(cdSeen, 0.45, 0.85);
             Assert.True(unaccounted < 0.005 * drawn, "what it drew is its heat and what it gave the water");
         }
     }

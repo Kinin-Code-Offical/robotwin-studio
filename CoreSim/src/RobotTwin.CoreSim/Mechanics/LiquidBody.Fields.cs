@@ -22,6 +22,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public float[] Phi = Array.Empty<float>();
             /// <summary>[sivi-genis-cekim] The share of the surface tension's kernel past the body's walls, looked from around each node.</summary>
             public float[] Pull = Array.Empty<float>();
+            /// <summary>[yuz-donusu] The normal at each node, turned as the faces round it turn into one another; null when none do.</summary>
+            public float[]? Turn;
             public CollisionShape? Shape;
             public CollisionShape[]? Pieces;
             public double Far;
@@ -116,15 +118,29 @@ namespace RobotTwin.CoreSim.Mechanics
                 TwoSided = shape.TwoSided
             };
             f.D = new float[f.Nx * f.Ny * f.Nz];
+            var own = new float[f.TwoSided ? 0 : 3 * f.D.Length];
             Parallel.For(0, f.Nz, z =>
             {
                 for (int y = 0; y < f.Ny; y++)
                 for (int x = 0; x < f.Nx; x++)
                 {
                     var p = lo + new Vec3(x * cell, y * cell, z * cell);
-                    f.D[(z * f.Ny + y) * f.Nx + x] = b.SignedDistanceSolid(shape, p, f.Far, out double d, out _) ? (float)Math.Min(d, f.Far) : (float)f.Far;
+                    int o = (z * f.Ny + y) * f.Nx + x;
+                    if (!b.SignedDistanceSolid(shape, p, f.Far, out double d, out var n))
+                    {
+                        f.D[o] = (float)f.Far;
+                        continue;
+                    }
+
+                    f.D[o] = (float)Math.Min(d, f.Far);
+                    if (own.Length == 0) continue;
+                    own[3 * o] = (float)n.X;
+                    own[3 * o + 1] = (float)n.Y;
+                    own[3 * o + 2] = (float)n.Z;
                 }
             });
+
+            if (own.Length > 0) TurnMap(f, own, p => b.SignedDistanceSolid(shape, p, f.Far, out double d, out var n) ? (d, n) : (f.Far, default));
 
             PullMap(f, b, shape);
             if (f.TwoSided) return f;

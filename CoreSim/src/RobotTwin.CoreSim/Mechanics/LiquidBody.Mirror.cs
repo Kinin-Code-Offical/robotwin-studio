@@ -517,10 +517,23 @@ namespace RobotTwin.CoreSim.Mechanics
             var at = bq.InverseRotate(p - bx);
             var n = bq.InverseRotate(normal);
             var probe = at;
-            for (int face = 0; face < 2; face++)
+            for (int face = 0, tries = 0; face < 2 && tries < 5; face++, tries++)
             {
                 probe += n * (_h - dist);
                 if (!Face(field, _near[b], _nearShape[b], probe, _h - 0.5 * field.Cell, out double d, out n)) return;
+                if (field.Turn != null)
+                {
+                    // [yuz-donusu] a face the first turns into is no other wall
+                    n = Turned(field, probe, n, ref d);
+                    dist = Math.Max(0, d - (probe - at).Dot(n));
+                    if (Known(s0, b, bq.Rotate(n)))
+                    {
+                        face--;
+                        dist = d;
+                        continue;
+                    }
+                }
+
                 dist = Math.Max(0, d - (probe - at).Dot(n));
                 int slot = FreeSlot(s0);
                 if (dist >= _h || slot < 0) return;
@@ -529,6 +542,18 @@ namespace RobotTwin.CoreSim.Mechanics
                 Stood(slot, b, from, p, probe - at);
                 PlanarSlot(slot);
             }
+        }
+
+        /// <summary>Whether particle's slots (from <paramref name="s0"/>) have a face of body b that turns into one of normal n.</summary>
+        private bool Known(int s0, int b, Vec3 n)
+        {
+            for (int s = 1; s < _faces; s++)
+            {
+                int t = 3 * (s0 + s);
+                if (_wb[s0 + s] == b && _wn[t] * n.X + _wn[t + 1] * n.Y + _wn[t + 2] * n.Z >= Shallow) return true;
+            }
+
+            return false;
         }
 
         private int FreeSlot(int s0)
