@@ -139,12 +139,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 own.Add(ch.Jac[i].P);
             }
 
+            double fastest = 0;
+            foreach (int slot in own)
+                if (Moves(slot)) fastest = Math.Max(fastest, _state[slot].W.Length);
+            bool alone = !Touched(own);
             for (int i = 0; i < Bodies.Count; i++)
             {
                 var b = Bodies[i];
                 if (b.IsStatic || !own.Contains(SolverIndex(i))) continue;
                 b.ArcsLate = true;
-                if (limit < b.TurnLimit) (b.TurnLimit, b.TurnKept) = (limit, TurnKeep);
+                AskTurn(b, limit, Math.Max(1e-9, fastest), comesRound: false);
+                if (alone) StaysFine(b, fastest);
             }
 
             _arcsLate = true;

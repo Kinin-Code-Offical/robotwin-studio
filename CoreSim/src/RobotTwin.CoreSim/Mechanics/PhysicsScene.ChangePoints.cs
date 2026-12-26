@@ -14,8 +14,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[agir-yuk] The longest substep (s) a force that throws it asks for in this step, and the acceleration (m/s²) the last step's gave (Mechanics/PhysicsScene.HeavyLoads.cs).</summary>
         internal double LoadLimit = double.PositiveInfinity, LastLoad;
 
-        /// <summary>How long it keeps that substep after it last needed it (s).</summary>
-        internal double TurnKept;
+        /// <summary>
+        /// [yigin-ince-adim] How long it still keeps that substep (s; below nought: how long since it let it go), how long it keeps one after it last needed it, the longest that would
+        /// have done since then, and the finest it asked for since it last went without for long (Mechanics/PhysicsScene.TurnHolds.cs).
+        /// </summary>
+        internal double TurnKept, TurnHold, TurnNext = double.PositiveInfinity, TurnFinest = double.PositiveInfinity;
+
+        /// <summary>[yigin-ince-adim] What it is jointed into turns in the open and keeps its substep for the longest; how long it would once it touches something (s; 0: it does not).</summary>
+        internal double TurnTouching;
     }
 
     /// <summary>
@@ -41,9 +47,6 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>How far a closed linkage's joints may turn in a substep (rad): its energy is off by the square of this.</summary>
         private const double LinkageTurn = 0.02;
-
-        /// <summary>How long a linkage keeps the finest substep it needed (s): several turns of a fast one.</summary>
-        private const double TurnKeep = 0.5;
 
         private readonly Dictionary<long, int> _closingPairs = new Dictionary<long, int>();
         private readonly Dictionary<int, int> _closingRoot = new Dictionary<int, int>();
@@ -141,20 +144,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The substep each closed linkage needs in this step, by halves of the scene's: its joints turn no more than
         /// <see cref="LinkageTurn"/> in one. A slider crank at 100 rad/s is then off by some hundredths of a per cent of its energy; what
         /// is in no loop (a wheel, a rotor, an arm) keeps the scene's, but for what flies about (<see cref="LimitOpenTurns"/>). Its speed rises and falls in every turn, and a substep that went
-        /// with it would take some energy out at each change, always the same way: it keeps the finest it needed for a while.
+        /// with it would take some energy out at each change, always the same way: it keeps the finest it needed for a while (<see cref="AskTurn"/>).
         /// </summary>
         private void LimitTurns(double dt)
         {
             int count = Bodies.Count;
-            for (int i = 0; i < count; i++)
-            {
-                var b = Bodies[i];
-                if (b.TurnLimit == double.PositiveInfinity || _again != null) continue;   // (a step lived again is no more time gone)
-                if ((b.TurnKept -= dt) > 0) continue;
-                b.TurnLimit = 2 * b.TurnLimit < MaxSubstep ? 2 * b.TurnLimit : double.PositiveInfinity;
-                b.TurnKept = TurnKeep;
-            }
-
+            LetTurnsGo(dt);   // [yigin-ince-adim] Mechanics/PhysicsScene.TurnHolds.cs
             LimitOpenTurns();   // [ekli-firil] Mechanics/PhysicsScene.OpenTurns.cs
             if (Joints.Count < 3)
             {
@@ -197,9 +192,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!(turn * MaxSubstep > LinkageTurn)) continue;
                 double limit = MaxSubstep;
                 while (limit * turn > LinkageTurn && limit > 2 * MinSubstep) limit /= 2;
-                if (limit > Bodies[i].TurnLimit) continue;
-                Bodies[i].TurnLimit = limit;
-                Bodies[i].TurnKept = TurnKeep;
+                AskTurn(Bodies[i], limit, turn, comesRound: true);
             }
         }
 
@@ -238,8 +231,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < Bodies.Count; i++)
             {
                 var b = Bodies[i];
-                if (b.IsStatic || limit > b.TurnLimit || !_chainBodies.Contains(SolverIndex(i))) continue;
-                (b.TurnLimit, b.TurnKept) = (limit, TurnKeep);
+                if (!b.IsStatic && _chainBodies.Contains(SolverIndex(i))) AskTurn(b, limit, most, comesRound: false);
             }
         }
 
@@ -440,7 +432,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// Takes <paramref name="n"/> substeps of <paramref name="h"/>, each in halves from where a closed linkage turns faster than the
         /// step began with: a slider crank with a rod as long as its crank goes from 100 to 640 rad/s within a millisecond as its block
         /// passes the crank's axle, and the substep its speed before that asked for took a quarter of its energy there. Finer only: the
-        /// next steps start from the finest, as <see cref="TurnKeep"/> says. The number taken.
+        /// next steps start from the finest, as <see cref="AskTurn"/> says. The number taken.
         /// </summary>
         private int Substeps(double h, int n)
         {
@@ -474,9 +466,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         int linkage = _linkage[fastest];
                         for (int i = 0; i < Bodies.Count; i++)
                         {
-                            if (_linkage[i] != linkage || Bodies[i].IsStatic || Bodies[i].TurnLimit <= own) continue;
-                            Bodies[i].TurnLimit = own;
-                            Bodies[i].TurnKept = TurnKeep;
+                            if (_linkage[i] == linkage && !Bodies[i].IsStatic) AskTurn(Bodies[i], own, turn, comesRound: true);
                         }
                     }
                 }

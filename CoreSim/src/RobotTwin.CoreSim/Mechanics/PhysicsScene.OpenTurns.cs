@@ -28,8 +28,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!(turn * MaxSubstep > OpenTurn) || b.IsStatic || Asleep(b.Slot)) return;
                 double limit = MaxSubstep;
                 while (limit * turn > OpenTurn && limit > 2 * MinSubstep) limit /= 2;
-                if (limit > b.TurnLimit || !OffCentre(SolverIndex(b.Slot), b.AngularVelocity / turn, j.WorldAnchor)) return;
-                (b.TurnLimit, b.TurnKept) = (limit, TurnKeep);
+                if (OffCentre(SolverIndex(b.Slot), b.AngularVelocity / turn, j.WorldAnchor)) AskTurn(b, limit, turn, comesRound: true);
             }
         }
 

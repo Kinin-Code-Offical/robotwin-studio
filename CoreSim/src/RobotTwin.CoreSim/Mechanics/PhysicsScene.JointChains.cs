@@ -204,6 +204,7 @@ namespace RobotTwin.CoreSim.Mechanics
             FindJointChains();
             if (_jointChainCount == 0) return;
             LoosenLoopedChains();
+            LandTurns();   // [yigin-ince-adim] Mechanics/PhysicsScene.TurnHolds.cs
             NoteChainDrives();
             NoteStackChains();
             _aimSubstep++;
