@@ -461,6 +461,114 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_ownsDevice) _device.Dispose();
         }
 
+        /// <summary>
+        /// The convex shapes a ray meets (CollisionShape.RaycastLocal's), for a kernel that has their planes in a buffer named Geom: this one's and the picture's
+        /// (Automation/SkyRaysGpu.cs).
+        /// </summary>
+        internal const string Convex = @"
+#define K_POINTS 0
+#define K_BOX 1
+#define K_SPHERE 2
+#define K_CYLINDER 3
+#define K_HULL 4
+#define K_MESH 5
+
+float3 Rotate(float4 q, float3 v) { float3 u = q.yzw; float3 t = 2.0 * cross(u, v); return v + q.x * t + cross(u, t); }
+float3 InverseRotate(float4 q, float3 v) { return Rotate(float4(q.x, -q.yzw), v); }
+
+bool RayPlanes(int planes, int count, float3 o, float3 d, float maxT, out float t, out float3 n)
+{
+    float tEnter = 0, tExit = maxT;
+    n = float3(0, 0, 1);
+    t = 0;
+    bool entered = false;
+    for (int i = 0; i < count; i++)
+    {
+        float4 pl = Geom[planes + i];
+        float denom = dot(pl.xyz, d), dist = dot(pl.xyz, o) - pl.w;
+        if (abs(denom) < 1e-14)
+        {
+            if (dist > 0) return false;
+            continue;
+        }
+
+        float ti = -dist / denom;
+        if (denom < 0)
+        {
+            if (ti > tEnter) { tEnter = ti; n = pl.xyz; entered = true; }
+        }
+        else if (ti < tExit) tExit = ti;
+        if (tEnter > tExit) return false;
+    }
+
+    if (!entered && count > 0) tEnter = 0;
+    t = tEnter;
+    return t <= maxT;
+}
+
+bool RayConvex(int kind, int planes, int count, float radius, float halfHeight, float3 o, float3 d, float maxT, out float t, out float3 n)
+{
+    t = 0;
+    n = float3(0, 0, 1);
+    if (kind == K_SPHERE)
+    {
+        float b = dot(o, d), c = dot(o, o) - radius * radius;
+        if (c > 0 && b > 0) return false;
+        float3 f = o - d * b;   // b² − c from the ray's closest approach: no difference of two large squares
+        float disc = radius * radius - dot(f, f);
+        if (disc < 0) return false;
+        t = max(0, -b - sqrt(disc));
+        if (t > maxT) return false;
+        n = normalize(o + d * t);
+        return true;
+    }
+
+    if (kind == K_CYLINDER)
+    {
+        float best = 3.4e38;
+        float3 bn = float3(0, 0, 1);
+        float a = d.x * d.x + d.y * d.y;
+        if (a > 1e-14)
+        {
+            float b = o.x * d.x + o.y * d.y;
+            float cr = o.x * d.y - o.y * d.x;   // b² − a·c as a·R² − (o × d)²
+            float disc = a * radius * radius - cr * cr;
+            if (disc >= 0)
+            {
+                float ts = (-b - sqrt(disc)) / a;
+                if (ts >= 0)
+                {
+                    float3 p = o + d * ts;
+                    if (abs(p.z) <= halfHeight && ts < best) { best = ts; bn = normalize(float3(p.x, p.y, 0)); }
+                }
+            }
+        }
+
+        if (abs(d.z) > 1e-14)
+        {
+            [unroll] for (int cap = 0; cap < 2; cap++)
+            {
+                float z = cap == 0 ? halfHeight : -halfHeight;
+                float tc = (z - o.z) / d.z;
+                if (tc < 0 || tc >= best) continue;
+                if ((z > 0 && d.z > 0) || (z < 0 && d.z < 0)) continue;
+                float3 p = o + d * tc;
+                if (p.x * p.x + p.y * p.y <= radius * radius) { best = tc; bn = float3(0, 0, sign(z)); }
+            }
+        }
+
+        if (o.x * o.x + o.y * o.y <= radius * radius && abs(o.z) <= halfHeight) best = 0;
+        if (best > maxT) return false;
+        t = best;
+        n = bn;
+        return true;
+    }
+
+    return count > 0 && RayPlanes(planes, count, o, d, maxT, t, n);
+}
+
+";
+
         private const string Source = @"
 cbuffer P : register(b0)
 {
@@ -484,46 +592,7 @@ RWStructuredBuffer<int> Pieces : register(u4);
 RWStructuredBuffer<Ray> RayList : register(u5);
 RWStructuredBuffer<Hit> Hits : register(u6);
 
-#define K_POINTS 0
-#define K_BOX 1
-#define K_SPHERE 2
-#define K_CYLINDER 3
-#define K_HULL 4
-#define K_MESH 5
-
-float3 Rotate(float4 q, float3 v) { float3 u = q.yzw; float3 t = 2.0 * cross(u, v); return v + q.x * t + cross(u, t); }
-float3 InverseRotate(float4 q, float3 v) { return Rotate(float4(q.x, -q.yzw), v); }
-
-bool RayPlanes(Shape s, float3 o, float3 d, float maxT, out float t, out float3 n)
-{
-    float tEnter = 0, tExit = maxT;
-    n = float3(0, 0, 1);
-    t = 0;
-    bool entered = false;
-    for (int i = 0; i < s.PlaneCount; i++)
-    {
-        float4 pl = Geom[s.PlaneStart + i];
-        float denom = dot(pl.xyz, d), dist = dot(pl.xyz, o) - pl.w;
-        if (abs(denom) < 1e-14)
-        {
-            if (dist > 0) return false;
-            continue;
-        }
-
-        float ti = -dist / denom;
-        if (denom < 0)
-        {
-            if (ti > tEnter) { tEnter = ti; n = pl.xyz; entered = true; }
-        }
-        else if (ti < tExit) tExit = ti;
-        if (tEnter > tExit) return false;
-    }
-
-    if (!entered && s.PlaneCount > 0) tEnter = 0;
-    t = tEnter;
-    return t <= maxT;
-}
-
+" + Convex + @"
 bool BoxHit(Node nd, float3 o, float3 inv, float maxT, out float tEnter)
 {
     float t1 = (nd.LoX - o.x) * inv.x, t2 = (nd.HiX - o.x) * inv.x;
@@ -618,63 +687,8 @@ bool RayShape(Shape s, float3 o, float3 d, float maxT, out float t, out float3 n
         }
     }
 
-    if (s.Kind == K_SPHERE)
-    {
-        float b = dot(o, d), c = dot(o, o) - s.Radius * s.Radius;
-        if (c > 0 && b > 0) return false;
-        float3 f = o - d * b;   // b² − c from the ray's closest approach: no difference of two large squares
-        float disc = s.Radius * s.Radius - dot(f, f);
-        if (disc < 0) return false;
-        t = max(0, -b - sqrt(disc));
-        if (t > maxT) return false;
-        n = normalize(o + d * t);
-        return true;
-    }
-
-    if (s.Kind == K_BOX) return RayPlanes(s, o, d, maxT, t, n);
-    if (s.Kind == K_CYLINDER)
-    {
-        float best = 3.4e38;
-        float3 bn = float3(0, 0, 1);
-        float a = d.x * d.x + d.y * d.y;
-        if (a > 1e-14)
-        {
-            float b = o.x * d.x + o.y * d.y;
-            float cr = o.x * d.y - o.y * d.x;   // b² − a·c as a·R² − (o × d)²
-            float disc = a * s.Radius * s.Radius - cr * cr;
-            if (disc >= 0)
-            {
-                float ts = (-b - sqrt(disc)) / a;
-                if (ts >= 0)
-                {
-                    float3 p = o + d * ts;
-                    if (abs(p.z) <= s.HalfHeight && ts < best) { best = ts; bn = normalize(float3(p.x, p.y, 0)); }
-                }
-            }
-        }
-
-        if (abs(d.z) > 1e-14)
-        {
-            [unroll] for (int cap = 0; cap < 2; cap++)
-            {
-                float z = cap == 0 ? s.HalfHeight : -s.HalfHeight;
-                float tc = (z - o.z) / d.z;
-                if (tc < 0 || tc >= best) continue;
-                if ((z > 0 && d.z > 0) || (z < 0 && d.z < 0)) continue;
-                float3 p = o + d * tc;
-                if (p.x * p.x + p.y * p.y <= s.Radius * s.Radius) { best = tc; bn = float3(0, 0, sign(z)); }
-            }
-        }
-
-        if (o.x * o.x + o.y * o.y <= s.Radius * s.Radius && abs(o.z) <= s.HalfHeight) best = 0;
-        if (best > maxT) return false;
-        t = best;
-        n = bn;
-        return true;
-    }
-
     if (s.Kind == K_MESH) return s.NodeStart >= 0 && RayMesh(s, o, d, maxT, t, n, overflow);
-    return s.PlaneCount > 0 && RayPlanes(s, o, d, maxT, t, n);
+    return RayConvex(s.Kind, s.PlaneStart, s.PlaneCount, s.Radius, s.HalfHeight, o, d, maxT, t, n);
 }
 
 // The nearest body the ray from o along d meets before best (PhysicsScene.Raycast's loop: the bodies in order, each culled by

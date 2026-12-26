@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using RobotTwin.CoreSim.Compute;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotTwin.CoreSim.Sandbox.Sensing;
@@ -62,6 +63,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private readonly SimRunner _runner;
         private readonly SurfaceTree _meshes;
+        private readonly List<VisualSurface> _surfaces;
         private readonly List<SceneBody> _solids;
         private readonly PhysicsScene? _scene;
         private readonly Func<SceneBody, bool> _drawn;
@@ -164,11 +166,15 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>How often light is followed from a mirror or through glass.</summary>
         private const int Deepest = 6;
 
+        /// <summary>[ayna-pay] The least share of a mirrored ray's light that must reach the eye for it to be followed.</summary>
+        private const double Faintest = 0.01;
+
         public RealLook(SimRunner runner, List<VisualSurface> meshes, Func<SceneBody, bool> drawn, Func<SceneBody?, Vec3, (double R, double G, double B)?>? paint, Vec3 sun, double far, double pixel, int seed)
         {
             _pixel = pixel;
             _runner = runner;
             _meshes = new SurfaceTree(meshes);
+            _surfaces = meshes;
             _drawn = drawn;
             _paint = paint;
             _sun = sun;
@@ -359,8 +365,30 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (EvenSky is { } even) return even;
             if (d.Z < 0) return new Rgb(0.20, 0.19, 0.18);
-            double t = Math.Pow(Math.Max(0, Math.Min(1, d.Z)), 0.55);
+            double t = Paling(d.Z);
             return new Rgb(0.58 + (0.26 - 0.58) * t, 0.62 + (0.33 - 0.62) * t, 0.67 + (0.46 - 0.67) * t);
+        }
+
+        /// <summary>z^0.55 for z of 0 to 1, read between 4097 values along √z, where it is all but straight: within 1e-8 of it, and asked of ten million rays a picture.</summary>
+        internal static double Paling(double z)
+        {
+            double x = Math.Sqrt(Math.Max(0, Math.Min(1, z))) * 4096;
+            int i = Math.Min(4095, (int)x);
+            return Pale[i] + (Pale[i + 1] - Pale[i]) * (x - i);
+        }
+
+        private static readonly double[] Pale = Enumerable.Range(0, 4097).Select(i => Math.Pow(i / 4096.0, 1.1)).ToArray();
+
+        /// <summary>
+        /// [duvar-gok] The light a face gets from the whole of the open sky before it, over π: the sky's own as far as it sees it (a wall half), the ground's for
+        /// the rest. The sky's paling is meant over what the face sees of it: 0.784 of the way from the horizon's colour to the top's for one that looks up,
+        /// 0.584 for a wall (the power 0.55 over a sphere, weighed by the cosine), and between them alike.
+        /// </summary>
+        internal Rgb SkyOn(Vec3 n)
+        {
+            if (EvenSky is { } even) return even * _day;
+            double seen = (1 + n.Z) / 2, t = 0.584 + 0.2 * n.Z, rest = 1 - seen;
+            return new Rgb((0.58 + (0.26 - 0.58) * t) * seen + 0.20 * rest, (0.62 + (0.33 - 0.62) * t) * seen + 0.19 * rest, (0.67 + (0.46 - 0.67) * t) * seen + 0.18 * rest) * _day;
         }
 
         /// <summary>[resim-hizi] What is asked of a thing a ray meets.</summary>
@@ -391,18 +419,12 @@ namespace RobotTwin.CoreSim.Automation
                 s.Normal = s.Face = meshHit.Normal.Dot(dir) > 0 ? -meshHit.Normal : meshHit.Normal;
                 s.Distance = meshHit.Distance;
                 s.Mesh = mesh;
+                if (ask == Ask.Colour && Meant(ref s, mesh, meshHit)) return true;
                 if (mesh.Look is { } model) return Made(ref s, mesh, model, meshHit, from, dir, reach, past, pastMesh, ask);
                 var look = _meshLooks[mesh.Key];
                 if (ask == Ask.Shade)
                 {
                     s.Clear = look.Clear;
-                    return true;
-                }
-
-                if (ask == Ask.Colour)
-                {
-                    s.Clear = look.Clear;
-                    s.Colour = mesh.VertexColours != null ? Linear(mesh.ColourAt(meshHit)) : look.Mean(s.Face);
                     return true;
                 }
 
@@ -427,16 +449,45 @@ namespace RobotTwin.CoreSim.Automation
                 return true;
             }
 
-            var painted = _paint?.Invoke(hit.Body, hit.Point);
             if (ask == Ask.Colour)
             {
-                s.Clear = own.Clear;
-                s.Colour = painted is { } p ? Linear(p) : own.Mean(s.Face);
+                Meant(ref s, own);
                 return true;
             }
 
+            var painted = _paint?.Invoke(hit.Body, hit.Point);
             Dress(ref s, own, painted ?? own.Colour, painted != null);
             return true;
+        }
+
+        /// <summary>[resim-hizi] A mesh's colour where a ray met it, its pattern and print meant; false where it takes more to say (a clear label, a lit panel).</summary>
+        private bool Meant(ref Surface s, VisualSurface mesh, in RayHit hit)
+        {
+            Look look;
+            if (mesh.Look is not { } model)
+            {
+                look = _meshLooks[mesh.Key];
+                (s.Clear, s.Colour) = (look.Clear, mesh.VertexColours != null ? Linear(mesh.ColourAt(hit)) : look.Mean(s.Face));
+                return true;
+            }
+
+            s.Part = model.MaterialAt(hit.Triangle);
+            var m = model.Materials[s.Part];
+            if (m.Picture is { Clear: true } || m.Screen != null && mesh.Screens != null) return false;
+            if (m.Own)
+            {
+                look = _meshLooks[mesh.Key];
+                (s.Clear, s.Colour) = (look.Clear, look.Mean(s.Face));
+            }
+            else (s.Clear, s.Shell, s.Colour) = (m.Clear, m.Clear > 0, m.Picture != null ? model.MeanAt(hit, m.Picture) : m.Linear.Colour);
+            return true;
+        }
+
+        /// <summary>The same of a body.</summary>
+        private void Meant(ref Surface s, Look own)
+        {
+            s.Clear = own.Clear;
+            s.Colour = _paint?.Invoke(s.Body, s.Point) is { } painted ? Linear(painted) : own.Mean(s.Face);
         }
 
         /// <summary>
@@ -450,13 +501,6 @@ namespace RobotTwin.CoreSim.Automation
             if (ask == Ask.Shade && (m.Own || m.Picture is not { Clear: true }))
             {
                 (s.Clear, s.Shell) = m.Own ? (_meshLooks[mesh.Key].Clear, false) : (m.Clear, m.Clear > 0);
-                return true;
-            }
-
-            if (ask == Ask.Colour && m.Picture is not { Clear: true } && (m.Screen == null || mesh.Screens == null))
-            {
-                if (m.Own) (s.Clear, s.Colour) = (_meshLooks[mesh.Key].Clear, _meshLooks[mesh.Key].Mean(s.Face));
-                else (s.Clear, s.Shell, s.Colour) = (m.Clear, m.Clear > 0, m.Picture != null ? model.MeanAt(hit, m.Picture) : m.Linear.Colour);
                 return true;
             }
 
@@ -663,12 +707,13 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>The light a ray brings: what it meets, lit; the sky where it meets nothing.</summary>
+        /// <param name="weight">[ayna-pay] How much of it reaches the eye.</param>
         /// <param name="rays">Rays to the sky from what it meets: as many as the picture's own points get where it only came through something clear, else one.</param>
         /// <param name="glows">Whether it sees a lamp shine: not off a rough thing, whose blurred glint of each lamp is worked out from the lamp itself.</param>
-        private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, ref Dice dice, int rays = 1, bool glows = true)
+        private Rgb Trace(Vec3 from, Vec3 dir, double reach, SceneBody? past, VisualSurface? pastMesh, int depth, double weight, ref Dice dice, int rays = 1, bool glows = true)
         {
             bool any = Cast(from, dir, reach, past, pastMesh, out var s);
-            var light = any ? Lit(s, dir, depth, rays, glows, ref dice, out var sky, out var albedo, out var sheen, out var mirrored) + SkyOver(s.Point, s.Face, sky, depth) * albedo + sheen * mirrored : Sky(dir);
+            var light = any ? Lit(s, dir, depth, weight, rays, glows, ref dice, out var sky, out var albedo, out var sheen, out var mirrored) + SkyOver(s.Point, s.Face, sky, depth) * albedo + sheen * mirrored : Sky(dir);
             if (_steam.Count > 0 && depth <= 4) light = light * Through(from, dir, any ? s.Distance : reach, ref dice, out var sent) + sent;
             return light;
         }
@@ -726,14 +771,14 @@ namespace RobotTwin.CoreSim.Automation
         /// The light a surface sends back along a ray but two parts given apart so a picture can average them over its neighbours: the
         /// sky's (still to be looked at: <see cref="SkyOver"/>, and the colour it goes on), and what it mirrors (and the share of it that comes back).
         /// </summary>
-        private Rgb Lit(in Surface s, Vec3 dir, int depth, int rays, bool glows, ref Dice dice, out SkyAsked sky, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
+        private Rgb Lit(in Surface s, Vec3 dir, int depth, double weight, int rays, bool glows, ref Dice dice, out SkyAsked sky, out Rgb albedo, out Rgb sheen, out Rgb mirrored)
         {
             albedo = sheen = mirrored = default;
             sky = default;
             var n = s.Normal.Dot(dir) < -1e-3 ? s.Normal : s.Face;
             double nv = Math.Max(1e-3, -n.Dot(dir));
             var glow = glows ? Glow(s) : s.Own;   // [bas-isik] a lit LED or bulb
-            if (s.Clear > 0) return (s.Shell ? Shell(s, dir, n, nv, depth, rays, glows, ref dice) : Through(s, dir, n, nv, depth, rays, glows, ref dice)) + glow;
+            if (s.Clear > 0) return (s.Shell ? Shell(s, dir, n, nv, depth, weight, rays, glows, ref dice) : Through(s, dir, n, nv, depth, weight, rays, glows, ref dice)) + glow;
             double f0d = Math.Pow((s.Index - 1) / (s.Index + 1), 2);
             var f0 = new Rgb(f0d, f0d, f0d) * (1 - s.Metal) + s.Colour * s.Metal;
             albedo = s.Colour * (1 - s.Metal);
@@ -767,9 +812,12 @@ namespace RobotTwin.CoreSim.Automation
             double q0 = 1 - s.Rough, q1 = 0.0425 - 0.0275 * s.Rough, q2 = 1.04 - 0.572 * s.Rough, q3 = -0.04 + 0.022 * s.Rough;
             double a004 = Math.Min(q0 * q0, Math.Pow(2, -9.28 * nv)) * q0 + q1, ab0 = -1.04 * a004 + q2, ab1 = 1.04 * a004 + q3;
             mirrored = new Rgb(f0.R * ab0 + ab1, f0.G * ab0 + ab1, f0.B * ab0 + ab1);
-            if (depth < Deepest && (s.Rough < 0.6 || s.Metal > 0.5))
+            // [ayna-pay] a ray where less than a hundredth of its light would reach the eye is not followed (matt plastic seen in matt plastic); what is
+            // mirrored faintly is blurred enough with two of them, and the picture means it over its neighbours
+            double kept = weight * mirrored.Light;
+            if (depth < Deepest && (s.Rough < 0.6 || s.Metal > 0.5) && kept >= Faintest)
             {
-                int looks = rays > 1 && s.Rough > 0.15 ? 6 : 1;
+                int looks = rays > 1 && s.Rough > 0.15 ? kept < 0.12 ? 2 : 6 : 1;
                 var seen = new Rgb();
                 for (int i = 0; i < looks; i++)
                 {
@@ -778,7 +826,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (r.Dot(s.Face) <= 1e-3) r = (dir - n * (2 * dir.Dot(n))).Normalized();
                     if (r.Dot(s.Face) <= 1e-3) r = s.Face;
                     // (a rough thing's blur of something small and very bright, a joint right by a lit die: a few rays find it, as specks; no ray counts for more than white)
-                    var one = Trace(above, r.Normalized(), _far, null, null, depth + 1, ref dice, 1, s.Rough <= 0.15);
+                    var one = Trace(above, r.Normalized(), _far, null, null, depth + 1, kept, ref dice, 1, s.Rough <= 0.15);
                     seen += s.Rough > 0.15 ? Shown(one) : one;
                 }
 
@@ -802,21 +850,35 @@ namespace RobotTwin.CoreSim.Automation
             public readonly int Rays;            // 0: none are asked
         }
 
+        private static readonly (double Cos, double Sin)[] Turns = Enumerable.Range(0, SkyRays).Select(i => 2 * Math.PI * i * 0.6180339887498949).Select(a => (Math.Cos(a), Math.Sin(a))).ToArray();
+
         /// <summary>The sky and what stands between, over π: rays over the hemisphere, close to even for few of them (a Fibonacci spiral turned by the pixel).</summary>
-        private Rgb SkyOver(Vec3 point, Vec3 face, in SkyAsked p, int depth)
+        /// <param name="met">What each ray met, where the card has found it (<see cref="SkyRaysGpu"/>); else they are followed here.</param>
+        private Rgb SkyOver(Vec3 point, Vec3 face, in SkyAsked p, int depth, ReadOnlySpan<SkyRaysGpu.Met> met = default)
         {
             var light = new Rgb();
             if (p.Rays == 0) return light;
             Vec3 above = point + face * 1e-4, n = p.Normal;
+            // each ray stands a golden share of a turn on from the last: turned there from the first, not worked out anew
+            double way = 2 * Math.PI * p.Turn, cos = Math.Cos(way), sin = Math.Sin(way);
             var t = n.AnyPerpendicular();
             var b = n.Cross(t);
+            // (most of them go straight to the sky: how steeply they rise is all it asks of them)
+            double tf = t.Dot(face), bf = b.Dot(face), nf = n.Dot(face);
             for (int i = 0; i < p.Rays; i++)
             {
-                double u = (i + (double)p.Shift) / p.Rays, phi = 2 * Math.PI * ((double)p.Turn + i * 0.6180339887498949);
-                double r = Math.Sqrt(u), z = Math.Sqrt(Math.Max(0, 1 - u));
-                var d = t * (r * Math.Cos(phi)) + b * (r * Math.Sin(phi)) + n * z;
-                if (d.Dot(face) <= 1e-3) continue;
-                light += depth < 2 ? Shown(Bounce(above, d), 2 * GlowMost) : Sky(d);   // (nor here: see the blur in Lit)
+                double u = (i + (double)p.Shift) / p.Rays, r = Math.Sqrt(u), z = Math.Sqrt(Math.Max(0, 1 - u));
+                var (c, s) = Turns[i];
+                double x = r * (cos * c - sin * s), y = r * (sin * c + cos * s);
+                if (x * tf + y * bf + z * nf <= 1e-3) continue;
+                if (met.Length > 0 && met[i].What == SkyRaysGpu.Kind.Sky)
+                {
+                    light += Sky(new Vec3(0, 0, x * t.Z + y * b.Z + z * n.Z));
+                    continue;
+                }
+
+                var d = t * x + b * y + n * z;
+                light += depth < 2 ? Shown(met.Length > 0 ? Bounce(above, d, met[i]) : Bounce(above, d), 2 * GlowMost) : Sky(d);   // (nor here: see the blur in Lit)
             }
 
             return light * (1.0 / p.Rays);
@@ -886,11 +948,44 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>The light that comes to a matt surface from a direction: the sky's, or what a thing there sends on (the sun on it and the sky over it, no further).</summary>
         private Rgb Bounce(Vec3 from, Vec3 d)
         {
-            if (!Cast(from, d, 8, null, null, out var s, Ask.Colour)) return Sky(d);
+            return Cast(from, d, SkyReach, null, null, out var s, Ask.Colour) ? Sent(s, d, null) : Sky(d);
+        }
+
+        private const double SkyReach = 8;
+
+        /// <summary>[bas-gpu] The same where the card has found what is there: only its colour is looked up.</summary>
+        private Rgb Bounce(Vec3 from, Vec3 d, in SkyRaysGpu.Met met)
+        {
+            if (met.What == SkyRaysGpu.Kind.Sky) return Sky(d);
+            if (met.What == SkyRaysGpu.Kind.Ask) return Bounce(from, d);
+            var s = new Surface { Distance = met.Distance, Point = from + d * met.Distance, Normal = met.Normal };
+            s.Face = s.Normal;
+            if (met.What == SkyRaysGpu.Kind.Ground)
+            {
+                s.Normal = s.Face = Vec3.UnitZ;
+                Ground(ref s, true);
+            }
+            else if (met.Thing < _surfaces.Count)
+            {
+                s.Mesh = _surfaces[met.Thing];
+                if (!Meant(ref s, s.Mesh, new RayHit { Distance = met.Distance, Triangle = met.Triangle, U = met.U, V = met.V })) return Bounce(from, d);
+            }
+            else
+            {
+                s.Body = _solids[met.Thing - _surfaces.Count];
+                Meant(ref s, _looks[s.Body]);
+            }
+
+            return Sent(s, d, met.Sunlit is { } lit ? lit ? _steam.Count > 0 ? SteamShade(s.Point + s.Face * 1e-4, _sun) : 1 : 0 : null);
+        }
+
+        /// <param name="sun">How much of the sun it sees; null: not looked at yet.</param>
+        private Rgb Sent(in Surface s, Vec3 d, double? sun)
+        {
             if (s.Clear > 0) return Sky(d) * s.Clear;
             double nl = s.Face.Dot(_sun);
-            var got = Sky(s.Face) * 0.55;
-            if (nl > 0 && SunSeen(s.Point + s.Face * 1e-4, _sun) is var seen && seen > 0) got += Day * (nl * seen / Math.PI);
+            var got = SkyOn(s.Face) * 0.55;   // (about as much of it as is not hidden there: no ray asks)
+            if (nl > 0 && (sun ?? SunSeen(s.Point + s.Face * 1e-4, _sun)) is var seen && seen > 0) got += Day * (nl * seen / Math.PI);
             foreach (var lamp in _lamps)
             {
                 // [bas-isik] what a lamp lights there sends on too, where it is worth a ray (a thousandth of the daylight)
@@ -914,12 +1009,12 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>Glass or water: what it mirrors by Fresnel, the rest bent into it and on to what is behind, tinted by it.</summary>
-        private Rgb Through(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, int rays, bool glows, ref Dice dice)
+        private Rgb Through(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, double weight, int rays, bool glows, ref Dice dice)
         {
             double f0 = Math.Pow((s.Index - 1) / (s.Index + 1), 2), f = Schlick(nv, f0);
             var above = s.Point + s.Face * 1e-4;
             var mirror = (dir - n * (2 * dir.Dot(n))).Normalized();
-            var back = depth < Deepest ? Trace(above, mirror, _far, s.Body, s.Mesh, depth + 1, ref dice) : Sky(mirror);
+            var back = depth < Deepest ? Trace(above, mirror, _far, s.Body, s.Mesh, depth + 1, weight, ref dice) : Sky(mirror);
             // the sun's glint on it
             var h = (_sun - dir).Normalized();
             double glint = Math.Pow(Math.Max(0, n.Dot(h)), 1500) * 40;
@@ -947,7 +1042,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            var behind = depth < Deepest ? Trace(from, bent, _far, s.Body, s.Mesh, depth + 1, ref dice, rays, glows) : Sky(bent);
+            var behind = depth < Deepest ? Trace(from, bent, _far, s.Body, s.Mesh, depth + 1, weight, ref dice, rays, glows) : Sky(bent);
             var tint = s.Colour;
             double most = Math.Max(1e-3, Math.Max(tint.R, Math.Max(tint.G, tint.B)));
             var through = new Rgb(1 - (1 - tint.R / most) * (1 - s.Clear), 1 - (1 - tint.G / most) * (1 - s.Clear), 1 - (1 - tint.B / most) * (1 - s.Clear));
@@ -959,17 +1054,17 @@ namespace RobotTwin.CoreSim.Automation
         /// [bas-isik] A clear shell of a part's model (an LED's lens, a bulb, a clear cover): what it mirrors by Fresnel, its own colour as
         /// far as it hides, and the rest straight on through it, tinted by it.
         /// </summary>
-        private Rgb Shell(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, int rays, bool glows, ref Dice dice)
+        private Rgb Shell(in Surface s, Vec3 dir, Vec3 n, double nv, int depth, double weight, int rays, bool glows, ref Dice dice)
         {
             double f = Schlick(nv, Math.Pow((s.Index - 1) / (s.Index + 1), 2)), hides = 1 - s.Clear;
             var above = s.Point + s.Face * 1e-4;
             var mirror = (dir - n * (2 * dir.Dot(n))).Normalized();
-            var back = depth == 0 ? Trace(above, mirror, _far, null, null, depth + 1, ref dice) : Sky(mirror);
+            var back = depth == 0 ? Trace(above, mirror, _far, null, null, depth + 1, weight, ref dice) : Sky(mirror);
             var h = (_sun - dir).Normalized();
             double glint = Math.Pow(Math.Max(0, n.Dot(h)), 600) * 16, day = n.Dot(_sun);
             double sun = depth < 2 && (glint > 1e-3 || day > 0) ? SunSeen(above, _sun) : 0;
             if (glint > 1e-3) back += Day * (glint * sun);
-            var behind = depth < Deepest ? Trace(s.Point + dir * 1e-5, dir, _far, null, null, depth + 1, ref dice, rays, glows) : Sky(dir);
+            var behind = depth < Deepest ? Trace(s.Point + dir * 1e-5, dir, _far, null, null, depth + 1, weight, ref dice, rays, glows) : Sky(dir);
             double most = Math.Max(1e-3, Math.Max(s.Colour.R, Math.Max(s.Colour.G, s.Colour.B)));
             var tint = new Rgb(1 - (1 - s.Colour.R / most) * hides, 1 - (1 - s.Colour.G / most) * hides, 1 - (1 - s.Colour.B / most) * hides);
             var body = s.Colour * (Sky(n) * 0.8 + Day * (Math.Max(0, day) * sun / Math.PI)) * hides;
@@ -999,6 +1094,12 @@ namespace RobotTwin.CoreSim.Automation
 
         private static double Aces(double x) => Math.Max(0, Math.Min(1, x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14)));
 
+        private static void Many(int count, bool oneCore, Action<int> one)
+        {
+            if (oneCore || Environment.ProcessorCount < 2) for (int v = 0; v < count; v++) one(v);
+            else RayCamera.Rows(count, one);
+        }
+
         private static byte Display(double c, double exposure)
         {
             double v = Aces(c * exposure);
@@ -1014,14 +1115,90 @@ namespace RobotTwin.CoreSim.Automation
         {
             var light = Light(w, h, ray, oneCore);
             var data = new byte[w * h * 3];
-            for (int k = 0; k < light.Length; k++)
+            Many(h, oneCore, v =>
             {
-                data[k * 3] = Display(light[k].R, exposure);
-                data[k * 3 + 1] = Display(light[k].G, exposure);
-                data[k * 3 + 2] = Display(light[k].B, exposure);
-            }
-
+                for (int k = v * w; k < (v + 1) * w; k++)
+                {
+                    data[k * 3] = Display(light[k].R, exposure);
+                    data[k * 3 + 1] = Display(light[k].G, exposure);
+                    data[k * 3 + 2] = Display(light[k].B, exposure);
+                }
+            });
             return data;
+        }
+
+        /// <summary>[bas-gpu] The card that finds what the rays to the sky meet; null: they are followed here.</summary>
+        internal SkyRaysGpu? Card { get; set; }
+
+        /// <summary>The card is asked however small the picture is (it was chosen).</summary>
+        internal bool Always { get; set; }
+
+        /// <summary>What drew the last picture: the card's name, or "cpu".</summary>
+        internal string DrawnOn { get; private set; } = "cpu";
+
+        /// <summary>Fewer rays than this are done here before a card has begun.</summary>
+        private const int CardFrom = 200_000;
+
+        /// <summary>[bas-gpu] The sky's light over every place that asked for it, its rays followed by the card; false where the card gave up.</summary>
+        private bool Answered(SkyRaysGpu card, SkyAsked[] asked, Vec3[] point, Vec3[] face, Rgb[] sky, Vec3 eye, Action<int, Action<int>> each)
+        {
+            var which = new List<int>();
+            for (int k = 0; k < asked.Length; k++)
+                if (asked[k].Rays == SkyRays) which.Add(k);
+            bool Clear(int thing) => thing < _surfaces.Count ? _meshLooks.TryGetValue(_surfaces[thing].Key, out var look) && look.Clear > 0 : _looks[_solids[thing - _surfaces.Count]].Clear > 0;
+            try
+            {
+                card.Picture(_surfaces, _solids, eye, _sun, _scene!.GroundEnabled ? 0 : (double?)null, Clear, asking =>
+                {
+                    const int Block = 1024;
+                    int room = Math.Min(asking.Room, which.Count), all = which.Count;
+                    if (all == 0) return;
+                    var places = System.Buffers.ArrayPool<SkyRaysGpu.Place>.Shared.Rent(all);
+                    var met = new[] { System.Buffers.ArrayPool<SkyRaysGpu.Met>.Shared.Rent(room * SkyRays), System.Buffers.ArrayPool<SkyRaysGpu.Met>.Shared.Rent(all > room ? room * SkyRays : 1) };
+                    each((all + Block - 1) / Block, b =>
+                    {
+                        for (int i = b * Block; i < Math.Min(all, (b + 1) * Block); i++)
+                        {
+                            int k = which[i];
+                            places[i] = new SkyRaysGpu.Place(point[k] + face[k] * 1e-4 - eye, asked[k].Normal, asked[k].Normal.AnyPerpendicular(), asked[k].Turn, asked[k].Shift);
+                        }
+                    });
+                    void Ask(int from) => asking.Ask(places.AsSpan(from, Math.Min(room, all - from)), SkyRays, SkyReach, met[from / room & 1].AsSpan(0, Math.Min(room, all - from) * SkyRays));
+
+                    // the card works on the next places while the cores colour what it brought (on a thread of its own: a heavy run may hold the pool)
+                    Ask(0);
+                    for (int from = 0; from < all; from += room)
+                    {
+                        int start = from, n = Math.Min(room, all - from), next = from + room;
+                        var got = met[from / room & 1];
+                        var ahead = next < all ? Task.Factory.StartNew(() => Ask(next), System.Threading.CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default) : null;
+                        try
+                        {
+                            each((n + Block - 1) / Block, b =>
+                            {
+                                for (int i = b * Block; i < Math.Min(n, (b + 1) * Block); i++)
+                                {
+                                    int k = which[start + i];
+                                    sky[k] = SkyOver(point[k], face[k], asked[k], 0, got.AsSpan(i * SkyRays, SkyRays));
+                                }
+                            });
+                        }
+                        finally
+                        {
+                            ahead?.GetAwaiter().GetResult();   // (before the card or its rays are let go)
+                        }
+                    }
+
+                    System.Buffers.ArrayPool<SkyRaysGpu.Place>.Shared.Return(places);
+                    foreach (var m in met) System.Buffers.ArrayPool<SkyRaysGpu.Met>.Shared.Return(m);
+                });
+                return true;
+            }
+            catch (GpuException)
+            {
+                SkyRaysGpu.Lost(card);
+                return false;
+            }
         }
 
         /// <summary>The light at each pixel, before the exposure and the display's tones.</summary>
@@ -1036,15 +1213,15 @@ namespace RobotTwin.CoreSim.Automation
             var normal = new Vec3[w * h];
             var point = new Vec3[w * h];
             var pixel = new double[w * h];   // a pixel's width there, 0 where the sky is
-            void Each(Action<int> row)
-            {
-                if (oneCore || Environment.ProcessorCount < 2) for (int v = 0; v < h; v++) row(v);
-                else RayCamera.Rows(h, row);
-            }
+            void Each(Action<int> row) => Many(h, oneCore, row);
 
+            // [bas-gpu] with a card the whole picture's sky is asked for at once, once every place is known
+            var card = Card != null && _scene is { Terrain: null } && (Always || (long)w * h * SkyRays >= CardFrom) ? Card : null;
+            var all = card != null ? new SkyAsked[w * h] : null;
             Each(v =>
             {
-                var asked = new SkyAsked[w];
+                var asked = all ?? new SkyAsked[w];
+                int row = all != null ? v * w : 0;
                 for (int u = 0; u < w; u++)
                 {
                     int k = v * w + u;
@@ -1057,7 +1234,7 @@ namespace RobotTwin.CoreSim.Automation
                         continue;
                     }
 
-                    rest[k] = Lit(s, dir, 0, SkyRays, true, ref dice, out asked[u], out colour[k], out sheen[k], out mirrored[k]);
+                    rest[k] = Lit(s, dir, 0, 1, SkyRays, true, ref dice, out asked[row + u], out colour[k], out sheen[k], out mirrored[k]);
                     if (_steam.Count > 0)
                     {
                         // what the steam before it leaves of the surface's light, and its own: the parts averaged later are dimmed alike
@@ -1074,13 +1251,28 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 // [bas-gpu] most of a picture's rays: they are only added up, so whoever finds what they meet may take a row, or the whole picture, at once
-                for (int u = 0; u < w; u++) sky[v * w + u] = SkyOver(point[v * w + u], normal[v * w + u], asked[u], 0);
+                if (all == null) Over(v, asked, 0);
             });
+            void Over(int v, SkyAsked[] asked, int row)
+            {
+                for (int u = 0; u < w; u++) sky[v * w + u] = SkyOver(point[v * w + u], normal[v * w + u], asked[row + u], 0);
+            }
+
+            if (card != null)
+            {
+                if (Answered(card, all!, point, normal, sky, ray(w / 2, h / 2).From, (count, one) => Many(count, oneCore, one))) DrawnOn = card.Name;
+                else Each(v => Over(v, all!, v * w));
+            }
 
             var picture = new Rgb[w * h];
             const int reachPx = 3;
+            // (how much a neighbour counts by how far it is: asked 45 million times a picture)
+            var near = new double[2 * reachPx * reachPx + 1];
+            for (int i = 0; i < near.Length; i++) near[i] = Math.Exp(-i / 6.0);
             Each(v =>
             {
+                Span<double> spread = stackalloc double[2 * reachPx * reachPx + 1];
+                spread[0] = 1;
                 for (int u = 0; u < w; u++)
                 {
                     int k = v * w + u;
@@ -1089,21 +1281,32 @@ namespace RobotTwin.CoreSim.Automation
                     if (pixel[k] > 0)
                     {
                         // (a mirror's picture is sharp: only what a rough one blurs anyway is averaged, as wide as it blurs)
-                        double weight = 1, shineWeight = 1, blur = rough[k] < 0.12 ? 0 : 1 / (2 * Math.Pow(4 * rough[k], 2));
+                        double weight = 1, shineWeight = 1, across = normal[k].Dot(point[k]);
+                        bool blurs = rough[k] >= 0.12;
+                        if (blurs)
+                        {
+                            spread[1] = Math.Exp(-1 / (2 * (4 * rough[k]) * (4 * rough[k])));
+                            for (int i = 2; i < spread.Length; i++) spread[i] = spread[i / 2] * spread[i - i / 2];
+                        }
+
                         for (int dv = -reachPx; dv <= reachPx; dv++)
                         for (int du = -reachPx; du <= reachPx; du++)
                         {
                             int x = u + du, y = v + dv;
                             if (du == 0 && dv == 0 || x < 0 || y < 0 || x >= w || y >= h) continue;
                             int q = y * w + x;
-                            if (!(pixel[q] > 0) || normal[q].Dot(normal[k]) < 0.95) continue;
+                            if (!(pixel[q] > 0)) continue;
+                            double c = normal[q].Dot(normal[k]);
+                            if (c < 0.95) continue;
                             // on the same plane, within a pixel or so of it
-                            if (Math.Abs((point[q] - point[k]).Dot(normal[k])) > 1.5 * pixel[k]) continue;
-                            double g = Math.Exp(-(du * du + dv * dv) / 6.0);
+                            if (Math.Abs(point[q].Dot(normal[k]) - across) > 1.5 * pixel[k]) continue;
+                            int far = du * du + dv * dv;
+                            double g = near[far];
                             sum += sky[q] * g;
                             weight += g;
-                            if (blur <= 0 || Math.Abs(rough[q] - rough[k]) > 0.15) continue;
-                            double m = Math.Exp(-(du * du + dv * dv) * blur) * Math.Pow(Math.Max(0, normal[q].Dot(normal[k])), 60);
+                            if (!blurs || Math.Abs(rough[q] - rough[k]) > 0.15) continue;
+                            double c2 = c * c, c4 = c2 * c2, c15 = c4 * c4 * c4 * c2 * c, c30 = c15 * c15;
+                            double m = spread[far] * (c30 * c30);   // (how alike they look, to the 60th power)
                             shine += sheen[q] * m;
                             shineWeight += m;
                         }

@@ -66,7 +66,13 @@ The API reads and writes files only inside --workdir (default: the current folde
 
             // [per-gpu] the GPU as the app has it: Direct3D 11 compute on Windows (an analysis's airflow, its LiDAR and camera
             // rays), the CPU elsewhere or without a card; --compute picks, an API call's device overrides it
-            if (OperatingSystem.IsWindows()) RobotTwin.CoreSim.Compute.GpuCompute.Provider = () => RobotWin.Studio.Render.GpuComputeDevice.TryCreate();
+            if (OperatingSystem.IsWindows())
+            {
+                RobotTwin.CoreSim.Compute.GpuCompute.Provider = () => RobotWin.Studio.Render.GpuComputeDevice.TryCreate();
+                // [cikis-karti] a device still open held the process's end for 14 s
+                AppDomain.CurrentDomain.ProcessExit += (_, _) => RobotWin.Studio.Render.GpuComputeDevice.ReleaseAll();
+            }
+
             RobotTwin.CoreSim.Compute.GpuCompute.Preference = (Arg("--compute") ?? "auto") switch
             {
                 "cpu" => RobotTwin.CoreSim.Compute.ComputeDevice.Cpu,

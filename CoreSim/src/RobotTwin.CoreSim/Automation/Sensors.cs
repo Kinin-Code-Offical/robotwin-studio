@@ -1137,7 +1137,7 @@ namespace RobotTwin.CoreSim.Automation
         public static JsonObject Render(SimRunner runner, Vec3 p, Quat q, int w, int h, double fovDeg, double max, CameraOutput output, string? ignore, string frame,
             Func<SceneBody?, (double R, double G, double B)?>? tint = null, bool shadows = false, Vec3? lightTo = null, double exposure = 1, LensDistortion lens = default,
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
-            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false, int? real = null)
+            Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false, int? real = null, Compute.ComputeDevice? device = null)
         {
             bool lifelike = real != null;   // [arac-resmi] the shapes a realistic picture shows, for its masks and its depth as well
             gpu &= !lifelike;
@@ -1235,7 +1235,7 @@ namespace RobotTwin.CoreSim.Automation
 
             // [per-gpu] a render's first rays, every pixel's at once, on the GPU (the app's: Settings → Hesap aygıtı); the rest of
             // each pixel (glass, meshes drawn in place of hulls, cloths and liquids, shading) as below
-            using var first = gpu && runner is WorldRunner gw && gw.Physics?.Scene is { } gscene && SceneRaysGpu.Shared() is { } rays
+            using var first = gpu && runner is WorldRunner gw && gw.Physics?.Scene is { } gscene && SceneRaysGpu.Shared(device) is { } rays
                 ? !ortho && lens.IsNone && section == null
                     ? rays.CastCamera(gscene, p, q, w, h, f, max, without != null ? shown : null)   // the rays made on the GPU
                     : rays.Cast(gscene, PixelRays(), without != null ? shown : null)
@@ -1522,11 +1522,14 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
+            string? drawnOn = null;
             if (lifelike && output == CameraOutput.Rgb)   // [bas-isik] real surfaces and light (RealLook), by this seed
             {
                 Func<SceneBody?, Vec3, (double R, double G, double B)?>? paint = tintAt == null && tint == null ? null : (b, at) => tintAt?.Invoke(b, at) ?? tint?.Invoke(b);
-                data = new RealLook(runner, surfaces, b => notDrawnAsMesh(b) && (ignore == null || !string.Equals(b.Id, ignore, StringComparison.Ordinal)), paint, light, max, 1 / f, real!.Value)
-                    .Picture(w, h, PixelRay, exposure, SingleCore);
+                var look = new RealLook(runner, surfaces, b => notDrawnAsMesh(b) && (ignore == null || !string.Equals(b.Id, ignore, StringComparison.Ordinal)), paint, light, max, 1 / f, real!.Value)
+                    { Card = SkyRaysGpu.Shared(device), Always = device == Compute.ComputeDevice.Gpu };
+                data = look.Picture(w, h, PixelRay, exposure, SingleCore);
+                drawnOn = look.DrawnOn;
                 for (int v = 0; v < h; v++) rowSeen[v] = new List<int>();
             }
             // an instance id is given as an object is first seen when the runner has no world to number them from: one core then
@@ -1553,6 +1556,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["cx"] = J.N(w / 2.0 - 0.5),   // a pixel's centre is at its whole number (OpenCV, ROS)
                 ["cy"] = J.N(h / 2.0 - 0.5),
             };
+            if (drawnOn != null) reading["device"] = drawnOn;   // [bas-gpu]
             if (!lens.IsNone) reading["distortion"] = LensOf(lens);
             if (ortho)
             {

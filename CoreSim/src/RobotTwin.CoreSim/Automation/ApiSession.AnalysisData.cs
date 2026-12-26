@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddAnalysisDataMethods()
         {
-            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s? (after the event or the peak), eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: " + string.Join("|", OverlayKinds) + ", overlays?: [{kind, alpha}], scale?: {min: number, max: number, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, mode=1 (mode_shape: which), arrow_scale? (contact_forces: m/N), occlude=true (lines hidden behind the parts), range_max?, shadows=true, style?: flat|real (real unless an overlay paints it), seed=1 (style real: its rays)} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
+            Add("analysis.frame", "{time | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s? (after the event or the peak), eye?[x,y,z], target?[x,y,z] | object?, width=320, height=240, fov_deg=60, output?: rgb|depth|segmentation|instance|points, overlay?: " + string.Join("|", OverlayKinds) + ", overlays?: [{kind, alpha}], scale?: {min: number, max: number, palette: heat|viridis|inferno|coolwarm|grey, log}, deform_scale?, mode=1 (mode_shape: which), arrow_scale? (contact_forces: m/N), occlude=true (lines hidden behind the parts), range_max?, shadows=true, style?: flat|real (real unless an overlay paints it), seed=1 (style real: its rays), device=auto|cpu|gpu} → a picture of the replay {…, time, sample_time, interpolated}", AnalysisFrame);
             Add("analysis.thermal", "{object?, time?} → [{object, name, grid, sources, history}] | one part's temperature grid at a time — the heated parts", AnalysisThermal);
             Add("analysis.stress_field", "{object, time} → {nodes[x,y,z…], surface[…], von_mises_pa[…], displacement_m[…]}", AnalysisStressField);
             Add("analysis.heat_field", "{object?, time?} → [{object, name, cells, hottest_c}] | one part's cells: centres (object frame) and °C at a time — the parts with a temperature field inside", AnalysisHeatField);
@@ -251,7 +251,7 @@ namespace RobotTwin.CoreSim.Automation
                 };
             }
 
-            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true, real: RealOf(p, output, painted: asked.Count > 0));
+            var reading = RayCamera.Render(replay, eye, LookAt(eye, target), w, h, fov, max, output, null, "analysis", tint, J.Bool(p, "shadows", true), tintAt: tintAt, gpu: true, real: RealOf(p, output, painted: asked.Count > 0), device: DeviceOf(p));
             // [analiz-katmanlari] the contact forces as arrows, the streamlines as lines, over the colour picture
             var legend = new JsonArray(layers.Select(l => (JsonNode)new JsonObject
             {

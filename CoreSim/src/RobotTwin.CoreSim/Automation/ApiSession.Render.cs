@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it; with depth, segmentation, instance, points or normal: the shapes the real picture shows, not the bodies the physics holds the parts by), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the world's exploded view, or the automatic one), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it; with depth, segmentation, instance, points or normal: the shapes the real picture shows, not the bodies the physics holds the parts by), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), device=auto|cpu|gpu, section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the world's exploded view, or the automatic one), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
@@ -190,6 +190,23 @@ namespace RobotTwin.CoreSim.Automation
             return J.Int(p, "seed") ?? 1;
         }
 
+        /// <summary>[bas-gpu] Where a picture's rays are followed: the card or the CPU as asked, or as the settings say (null).</summary>
+        private static Compute.ComputeDevice? DeviceOf(JsonObject? p)
+        {
+            switch (J.Str(p, "device"))
+            {
+                case null or "auto":
+                    return null;
+                case "cpu":
+                    return Compute.ComputeDevice.Cpu;
+                case "gpu":
+                    if (Mechanics.SceneRaysGpu.Shared(Compute.ComputeDevice.Gpu) == null) throw ApiException.BadParam("device", "no GPU: " + Compute.GpuCompute.LastProblem);
+                    return Compute.ComputeDevice.Gpu;
+                default:
+                    throw ApiException.BadParam("device", "one of auto | cpu | gpu");
+            }
+        }
+
         /// <summary>[arac-resmi] Whether the parts are asked for as they look, or by the bodies the physics holds them by.</summary>
         /// <param name="flat">What it is unasked.</param>
         private static bool Lifelike(JsonObject? p, bool flat) => (J.Str(p, "style") ?? (flat ? "flat" : "real")) switch
@@ -304,15 +321,16 @@ namespace RobotTwin.CoreSim.Automation
             var hidden = HiddenOf(p);
             var look = LookAt(eye, target);
             int? real = RealOf(p, output, painted: tint != null);
+            var device = DeviceOf(p);
             var reading = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                default, cam.OrthoHeight, hidden, section, gpu: true, real: real);
+                default, cam.OrthoHeight, hidden, section, gpu: true, real: real, device: device);
             if (ghosts != null)
             {
                 // [render-kamera] the see-through objects: the picture without them, the picture with them laid over it
                 var without = new HashSet<string>(hidden ?? (IEnumerable<string>)Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
                 without.UnionWith(ghosts);
                 var behind = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, output, null, "render", tint, J.Bool(p, "shadows", false), light, exposure,
-                    default, cam.OrthoHeight, without, section, gpu: true, real: real);
+                    default, cam.OrthoHeight, without, section, gpu: true, real: real, device: device);
                 Blend(reading, behind, ghostAlpha);
                 reading["ghost"] = J.Strs(ghosts);
             }

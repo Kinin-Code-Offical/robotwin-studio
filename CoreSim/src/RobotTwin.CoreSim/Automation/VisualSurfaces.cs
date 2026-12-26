@@ -70,6 +70,15 @@ namespace RobotTwin.CoreSim.Automation
         private readonly Vec3 _position;
         private readonly Quat _orientation = Quat.Identity;
 
+        /// <summary>[bas-gpu] Its triangles' tree, in its own frame where it is <see cref="Placed"/>, else in the world's.</summary>
+        internal MeshBvh Tree => _bvh;
+
+        internal bool Placed => _placed;
+
+        internal Vec3 Position => _position;
+
+        internal Quat Orientation => _orientation;
+
         /// <summary>[bas-isik] What each of its faces is made of, or null for one colour and its object's material.</summary>
         internal LookMesh? Look { get; }
 

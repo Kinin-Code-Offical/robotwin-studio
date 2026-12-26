@@ -300,6 +300,55 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [duvar-gok] What a face gets from the whole open sky before it: the mean of the sky over its half, weighed by the cosine. A wall used to be
+        /// given the horizon's light alone, twice what comes to it.
+        /// </summary>
+        [Fact]
+        public void AFaceGetsTheSkysMeanOverItsHalf()
+        {
+            using var r = World(("box", "PLA", null, 0));
+            var look = Look(r, new Vec3(0.3, 0.2, 1));
+            foreach (double nz in new[] { 1, 0.8, 0.5, 0.2, 0, -0.2, -0.5, -0.8, -1 })
+            {
+                var n = new Vec3(Math.Sqrt(1 - nz * nz), 0, nz);
+                Vec3 t = n.AnyPerpendicular(), b = n.Cross(t);
+                double red = 0, blue = 0;
+                const int rays = 40000;
+                for (int i = 0; i < rays; i++)
+                {
+                    double u = (i + 0.5) / rays, phi = 2 * Math.PI * (i * 0.6180339887498949 % 1), s = Math.Sqrt(u);
+                    var got = look.Sky(t * (s * Math.Cos(phi)) + b * (s * Math.Sin(phi)) + n * Math.Sqrt(1 - u));
+                    (red, blue) = (red + got.R / rays, blue + got.B / rays);
+                }
+
+                var said = look.SkyOn(n);
+                _out.WriteLine($"{nz,4}: red {red:F4} / {said.R:F4}, blue {blue:F4} / {said.B:F4}");
+                Assert.InRange(said.R / red, 0.98, 1.02);
+                Assert.InRange(said.B / blue, 0.98, 1.02);
+            }
+
+            for (double z = 0; z <= 1; z += 0.00037) Assert.InRange(RealLook.Paling(z) - Math.Pow(z, 0.55), -1e-6, 1e-6);
+            Assert.Equal(1, RealLook.Paling(1), 12);
+        }
+
+        /// <summary>[bas-gpu] Where a picture is drawn: asked of the CPU it is drawn there and says so, asked of a card where there is none it is refused.</summary>
+        [Fact]
+        public void APictureSaysWhatDrewIt()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"surfaces\",\"world\":true}");
+            var auto = Ok(s, "render.frame", "{\"width\":64,\"height\":48}");
+            var cpu = Ok(s, "render.frame", "{\"width\":64,\"height\":48,\"device\":\"cpu\"}");
+            Assert.Equal("cpu", (string)cpu["device"]!);
+            Assert.Equal((string)auto["data"]!, (string)cpu["data"]!);
+            foreach (var wrong in new[] { "gpu", "tpu" })
+            {
+                var no = Request(s, "render.frame", "{\"width\":64,\"height\":48,\"device\":\"" + wrong + "\"}");
+                Assert.Contains("device", no["error"]!.ToJsonString());
+            }
+        }
+
+        /// <summary>
         /// [resim-hizi] What a ray to a surface's sky meets sends on its mean colour, not the grain or the letter it met: over the thing the two are the same light. A print with a hole in it is
         /// known for one, so a shadow ray still asks it where the hole is.
         /// </summary>

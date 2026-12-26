@@ -9,17 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `render.frame`, `render.record` and `analysis.frame` take `device`: auto, cpu or gpu, and a realistic picture's answer names what drew it. `cpu` gives the same picture on every computer. [bas-gpu]
 - The material editor asks for a brittle material's Weibull modulus, beside its compressive strength. [kucuk-parca]
 
 ### Changed
 
-- **A render solves its parts beside one another.** One part at a time left most of the processor idle between its heavy stretches; up to four go together now, their factors sharing the memory one alone may take, and each comes out as it did alone, to the last bit (a car of 54 parts 183 to 123 s). [render-serit]
-- **The realistic headless picture is drawn a sixth faster:** a shadow ray no longer works out the pattern of the wall it stops at, and a ray to the sky asks what it meets for its mean colour only (a car 0.96 to 0.73 s, the water glass 1.65 to 1.06 s at 1280×720; the picture changes by less than 0.1 of 255 on average). [resim-hizi]
+- **A render solves its parts beside one another.** One part at a time left most of the processor idle between its heavy stretches; up to four go together now, their factors sharing the memory one alone may take, and each comes out as it did alone, to the last bit, on any number of cores (a car of 54 parts 177 to 110 s). The pieces of a broken part go the same way. [render-serit]
+- **The realistic headless picture is drawn about twice as fast, with a third of the processor's work.** The rays that find what stands before the sky, most of a picture's, are followed by the graphics card where there is one: eleven million of them in about 50 ms. On the processor alone it is faster too: a shadow ray no longer works out the pattern of the wall it stops at, a ray to the sky asks what it meets for its mean colour, and what is mirrored so faintly that it cannot be seen is not followed. Seven ready worlds at 1280×720 took 6.7 s, now 3.6 s with a card and 3.9 s without; the car 0.93 to 0.36 s. The two pictures are within 2 of 255 of each other. [bas-gpu] [resim-hizi] [ayna-pay]
 - **Glass, ceramic, concrete and acrylic wear by what pulls them.** A render, a run's live wear, a flexible strip and a random vibration counted a press as a pull: glass pressed by 100 MPa and let go was given up at once, though it bears that a million million times. All four now read the share of its strength a cycle takes, as the Design page's life map does; a twist counts as the pull across it, not √3 times that. [gevrek-yorulma]
 - A ray finds what it meets in a part's model up to twice as fast: it is asked of four boxes at a time instead of two, one by one. LiDARs, cables' ways and an API picture of parts with fine models gain by it (the robot cell's picture a quarter); what is met is the same to the last bit. A ray along the rim of a flat face can no longer pass it by for a rounding [genis-agac]
 
 ### Fixed
 
+- **RobotWin.Headless ends at once after it used the graphics card.** A picture or an airflow on the card held its closing for 14 s; it takes 0.2 s now. [cikis-karti]
+- **Light sent back by walls in the realistic headless picture is what falls on them.** A wall was taken to get the horizon's light from all sides, nearly twice what the open sky and the ground give it, so what stands beside one was drawn a little too bright. [duvar-gok]
 - **A warm part wears by the strength it then has, in a render as in the running world.** Each moment's stress is weighed against the strength at its own temperature; a print at 45 °C had two thirds of its wear, and which moment's warmth counted hung on the processor's cores, so the last digits differed from one render to the next. The loads written into an exported stress case are the shown moment's own too. [yorulma-isi]
 - Words in side-by-side choices (the tabs of the material editor among them) keep their distance from the frame.
 - In the material editor a new material is offered a name in the app's language, and the yield's label no longer lies on the curve.
