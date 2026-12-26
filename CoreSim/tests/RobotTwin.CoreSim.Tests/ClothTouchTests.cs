@@ -251,17 +251,23 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(bad.Count == 0, string.Join("; ", bad));
         }
 
-        /// <summary>Taken back to a moment in the middle of its touches, a run goes on to the bit as it did: what its grips are strained by comes back too.</summary>
-        [Fact]
-        public void AClothUnderABoxGoesOnToTheBitFromACheckpoint()
+        /// <summary>
+        /// Taken back to a moment in the middle of its touches, or to one it slept through, a run goes on to the bit as it did: what its touches are strained by comes back,
+        /// and what a sleeping sheet bears.
+        /// </summary>
+        [Theory]
+        [InlineData(0.5, 0.15, false)]
+        [InlineData(0.32, 3, true)]
+        public void AClothUnderABoxGoesOnToTheBitFromACheckpoint(double wide, double before, bool sleeps)
         {
             var w = new WorldDocument();
             w.AddBody("box", .1, .1, .1, new WorldPose { Z = 0.23, Yaw = 20 }, "PLA");
             w.AddBody("box", .3, .3, .2, new WorldPose(), "AHŞAP").IsStatic = true;
-            w.AddBody("box", .5, .5, .0004, new WorldPose { Z = 0.21 }, "PAMUK").Parameters[WorldPhysics.ClothKey] = "true";
+            w.AddBody("box", wide, wide, .0004, new WorldPose { Z = 0.21 }, "PAMUK").Parameters[WorldPhysics.ClothKey] = "true";
             using var s = new ApiSession();
             Ok("world.load", new JsonObject { ["world_json"] = w.ToJson() });
-            Step();
+            Step(before);
+            Assert.Equal(sleeps, (bool)Ok("cloth.list", new JsonObject())[0]!["asleep"]!);
             Assert.False((bool)Ok("sim.checkpoint", new JsonObject { ["name"] = "at" })["replayed"]!);
             Step();
             Ok("sim.checkpoint", new JsonObject { ["name"] = "a" });
@@ -271,7 +277,7 @@ namespace RobotTwin.CoreSim.Tests
             var diff = Ok("sim.checkpoint_diff", new JsonObject { ["a"] = "a", ["b"] = "b" });
             Assert.True((bool)diff["equal"]!, diff["parts"]!.ToJsonString());
 
-            void Step() => Ok("sim.step", new JsonObject { ["duration"] = 0.15 });
+            void Step(double seconds = 0.15) => Ok("sim.step", new JsonObject { ["duration"] = seconds });
 
             JsonNode Ok(string method, JsonObject p)
             {

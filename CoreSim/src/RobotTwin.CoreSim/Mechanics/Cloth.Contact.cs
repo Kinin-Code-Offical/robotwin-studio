@@ -17,6 +17,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public SceneBody? Body;         // null: the ground
             public Vec3 Out, At;            // the way out of the surface, and where
             public double Deep, Inside;     // how far it came in over the substep to where it is now (less than nothing: a gap), and all it is in
+            public double Sunk;             // what its spring was strained into the surface before the substep
             public double Gone;             // how far it went since its plane was last looked at
             public Vec3 Slid, Held;         // its way along the surface over the substep; what its grip was strained before it
             public double K, Ks, Kt, Press; // the spring's stiffness into the surface, along it while it holds, along it now, and its force
@@ -44,6 +45,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private const double Moves = 0.025;   // or of twice its inertia's energy
         private const double Fine = 0.02;   // and what of that a solve may leave
 
+        private bool _settled = true;   // whether the last substep's passes came to an end of their own
         private double _slipped;   // what the touches that let go of their place in the last pass held back and no longer do, as an energy (J): the balance is yet to see it
         private readonly List<Touch> _kept = new List<Touch>();
         private Touch[] _touches = new Touch[16];
@@ -106,7 +108,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 Load(pass, by);
                 Find(scene, h, pass);
-                if (pass == Passes) break;
+                _settled = pass < Passes;
+                if (!_settled) break;
             }
 
             foreach (var l in _loose) (l.Speed, l.Spin) = (l.Way / h, l.Turn / h);
@@ -116,6 +119,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 else if (t.Press > 0 && t.Body is { IsStatic: false } b)
                 {
                     b.AddForceAtPoint(t.Push * share, t.At);
+                    Leans(b, t.Push * share, (t.At - b.Position).Cross(t.Push * share));
                     Pushed(b, t.Push * share);
                 }
 
@@ -127,13 +131,17 @@ namespace RobotTwin.CoreSim.Mechanics
                 var (f, turn) = Without(l, invH2);
                 l.Body.AddForce(f * -share);
                 l.Body.AddTorque(turn * -share);
+                Leans(l.Body, f * -share, turn * -share);
                 Pushed(l.Body, f * -share);
             }
 
             void Pushed(SceneBody b, Vec3 push) => _pushed[b] = (b.Velocity, _pushed.TryGetValue(b, out var so) ? so.Force + push : push);
         }
 
-        /// <summary>What pressed on it in the last substep, where it would be now.</summary>
+        /// <summary>
+        /// What pressed on it in the last substep, where it would be now. [kumas-uyku] Each spring goes on with the push it had: from nothing, a cloth that hung over a table's
+        /// edge sank by some micrometres in every substep to be borne, was put out again and strained by it, and never stopped quivering.
+        /// </summary>
         private void Keep(PhysicsScene scene, double h)
         {
             _kept.Clear();
@@ -142,6 +150,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 {
                     var k = t;
                     k.Held = !t.Grips ? Vec3.Zero : t.Held + t.Slid;
+                    k.Sunk = _settled && t.K > 0 ? t.Press / t.K : 0;   // (touches that never settled pressed with what nothing answered to)
                     k.On = LooseAt(k.Body);
                     k.Off = k.Later = false;
                     if (Look(scene, ref k, h)) _kept.Add(k);
@@ -175,7 +184,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 double l = apart.Length;
                 if (l < 1e-12) return false;
                 inside = 2 * SelfRadius - l;
-                Place(ref t, _p[t.A], apart / l, inside, _p[t.A] - _x[t.A] - (_p[t.B] - _x[t.B]), 0);
+                Place(ref t, _p[t.A], apart / l, inside, _p[t.A] - _x[t.A] - (_p[t.B] - _x[t.B]));
                 return true;
             }
 
@@ -206,23 +215,27 @@ namespace RobotTwin.CoreSim.Mechanics
                     surface = Carried(b, p, h);
                 }
 
-                Place(ref t, p, nrm, inside, _p[t.A] - _x[t.A] - surface, 0);
-                if (t.On >= 0) t.Deep = nrm.Dot(surface - p + _x[t.A]) + Math.Min(0, inside + nrm.Dot(p - _x[t.A] - _v[t.A] * h));
+                Place(ref t, p, nrm, inside, _p[t.A] - _x[t.A] - surface);
+                if (t.On >= 0) t.Deep = t.Sunk + nrm.Dot(surface - p + _x[t.A]) + Math.Min(0, inside + nrm.Dot(p - _x[t.A] - _v[t.A] * h));
                 return true;
             }
 
             var body = t.Body!;
             var mid = (_p[t.A] + _p[t.B] + _p[t.C]) / 3;
             surface = Carried(body, mid, h);
-            Vec3 ma = _p[t.A] - _x[t.A] - surface, mb = _p[t.B] - _x[t.B] - surface, mc = _p[t.C] - _x[t.C] - surface, moved = (ma + mb + mc) / 3;
+            // [kumas-uyku] how far its middle came in, which is what its springs push out: taken from its fastest corner, one that rocked on a table's edge was thrown up at
+            // each touch by more than it had come down with, and a cloth over a box never came to rest
+            var moved = mid - (_x[t.A] + _x[t.B] + _x[t.C]) / 3 - surface;
             double about = 0.1 * r;   // one that is only just out is still there
             if (Into(body, t.A, t.B, t.C, r + about) is not { } push) return false;
             nrm = push / push.Length;
             inside = push.Length - about;
-            if (AtCorner(body, t.A, r) >= inside - 0.02 * r || AtCorner(body, t.B, r) >= inside - 0.02 * r || AtCorner(body, t.C, r) >= inside - 0.02 * r) return false;
-            Place(ref t, mid, nrm, inside, moved, Math.Max(-nrm.Dot(ma), Math.Max(-nrm.Dot(mb), -nrm.Dot(mc))) + nrm.Dot(moved));
+            // [kumas-kenar] one that bears stays until it bears no more: let go whenever a corner was as deep, the row past a table's edge fell for a step, was caught and let go
+            // again, and a cloth that reached a little over the edge quivered at 12–20 mm/s for ever
+            if (!(t.Press > 0) && (AtCorner(body, t.A, r) >= inside - 0.02 * r || AtCorner(body, t.B, r) >= inside - 0.02 * r || AtCorner(body, t.C, r) >= inside - 0.02 * r)) return false;
+            Place(ref t, mid, nrm, inside, moved);
             // a body that can go is yet to make its way: what there is between them is where both would be, gone on as they went
-            if (t.On >= 0) t.Deep = -nrm.Dot(moved) + Math.Min(0, inside + nrm.Dot(moved + surface - (_v[t.A] + _v[t.B] + _v[t.C]) * (h / 3)));
+            if (t.On >= 0) t.Deep = t.Sunk - nrm.Dot(moved) + Math.Min(0, inside + nrm.Dot(moved + surface - (_v[t.A] + _v[t.B] + _v[t.C]) * (h / 3)));
             return true;
         }
 
@@ -230,10 +243,10 @@ namespace RobotTwin.CoreSim.Mechanics
         private double AtCorner(SceneBody body, int k, double r) =>
             body.SignedDistanceSolid(body.WireShape!, body.Orientation.InverseRotate(_p[k] - body.Position), 2 * r, out double d, out _) ? r - d : double.NegativeInfinity;
 
-        private static void Place(ref Touch t, Vec3 at, Vec3 nrm, double inside, Vec3 moved, double more)
+        private static void Place(ref Touch t, Vec3 at, Vec3 nrm, double inside, Vec3 moved)
         {
             double along = nrm.Dot(moved);
-            (t.At, t.Out, t.Inside, t.Deep, t.Slid, t.Gone) = (at, nrm, inside, Math.Min(inside, more - along), moved - nrm * along, 0);
+            (t.At, t.Out, t.Inside, t.Deep, t.Slid, t.Gone) = (at, nrm, inside, t.Sunk + Math.Min(inside, -along), moved - nrm * along, 0);
             t.Held -= nrm * nrm.Dot(t.Held);
         }
 

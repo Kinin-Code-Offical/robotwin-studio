@@ -13,23 +13,24 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddClothMethods()
         {
-            Add("cloth.list", "→ [{id, name, nx, ny, particles, kinetic_j, creased}] — the world's cloths", p =>
+            Add("cloth.list", "→ [{id, name, nx, ny, particles, kinetic_j, creased, asleep}] — the world's cloths", p =>
             {
                 var w = WorldOnly("cloth.list");
                 var list = new JsonArray();
                 foreach (var o in w.World.Objects.Where(WorldPhysics.IsCloth))
                 {
-                    var st = w.Physics?.ClothOf(o.Id)?.State();
+                    var sheet = w.Physics?.ClothOf(o.Id);
+                    var st = sheet?.State();
                     list.Add(new JsonObject
                     {
                         ["id"] = o.Id, ["name"] = o.Name, ["nx"] = st?.Nx, ["ny"] = st?.Ny, ["particles"] = st?.Particles,
-                        ["kinetic_j"] = st != null ? J.N(st.KineticJ) : null, ["creased"] = st?.Creased,
+                        ["kinetic_j"] = st != null ? J.N(st.KineticJ) : null, ["creased"] = st?.Creased, ["asleep"] = sheet?.Asleep,
                     });
                 }
 
                 return list;
             });
-            Add("cloth.state", "{id, positions=false, max_points=20000, map=false} → {id, nx, ny, particles, pinned[], stretch{max, mean, where}, shear{max_deg}, bend{max_curvature_1_m, where}, folds[{from, to, angle_deg}], creased, kinetic_j, energy{membrane_j, bending_j}, positions?[x,y,z…], stride?, map?{i[], j[], strain_u[], strain_v[], shear_rad[], force_u_n_m[], force_v_n_m[], force_shear_n_m[]}}", p =>
+            Add("cloth.state", "{id, positions=false, max_points=20000, map=false} → {id, nx, ny, particles, pinned[], stretch{max, mean, where}, shear{max_deg}, bend{max_curvature_1_m, where}, folds[{from, to, angle_deg}], creased, kinetic_j, asleep, energy{membrane_j, bending_j}, positions?[x,y,z…], stride?, map?{i[], j[], strain_u[], strain_v[], shear_rad[], force_u_n_m[], force_v_n_m[], force_shear_n_m[]}}", p =>
             {
                 var w = WorldOnly("cloth.state");
                 string key = J.ReqStr(p, "id");
@@ -48,7 +49,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["shear"] = new JsonObject { ["max_deg"] = J.N(st.ShearMaxDeg) },
                     ["bend"] = new JsonObject { ["max_curvature_1_m"] = J.N(st.BendMaxCurvature), ["where"] = J.V(st.BendAt) },
                     ["folds"] = new JsonArray(st.Folds.Select(f => (JsonNode)new JsonObject { ["from"] = J.V(f.From), ["to"] = J.V(f.To), ["angle_deg"] = J.N(f.AngleDeg) }).ToArray()),
-                    ["creased"] = st.Creased, ["kinetic_j"] = J.N(st.KineticJ),
+                    ["creased"] = st.Creased, ["kinetic_j"] = J.N(st.KineticJ), ["asleep"] = sheet.Asleep,
                 };
                 var (membrane, bending) = sheet.ElasticEnergy();   // [kumas-muhendislik]
                 r["energy"] = new JsonObject { ["membrane_j"] = JsonValue.Create(membrane), ["bending_j"] = JsonValue.Create(bending) };

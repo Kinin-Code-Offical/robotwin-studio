@@ -17,8 +17,12 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public Vec3 Arm, Out;
             public double Slip, K, Kt;   // its friction; how hard it is, and along the surface
+            public double Bears;         // what it bore in the last step (N): its spring goes on from there
 
-            public readonly Vec3 Push(Vec3 way) => Out * (K * Math.Max(0, -Out.Dot(way))) - Across(way) * Kt;
+            /// <summary>What its spring is strained when the body goes so: more than nothing, or it has left.</summary>
+            public readonly double Into(Vec3 way) => Bears / K - Out.Dot(way);
+
+            public readonly Vec3 Push(Vec3 way) => Out * (K * Math.Max(0, Into(way))) - Across(way) * Kt;
 
             public readonly Vec3 Across(Vec3 way) => way - Out * Out.Dot(way);
 
@@ -34,7 +38,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public int Count;                               // the touches on it
             public double Heavy;                            // its mass by the substep squared
             public Mat3 Turns;                              // its inertia, so
-            public Vec3 Own, Speed, Spin;                   // its acceleration from all but the cloth; its speeds after the substeps so far
+            public Vec3 Own, Speed, Spin;                   // its acceleration from all but the cloth and what it stands on; its speeds after the substeps so far
+            public Vec3 Goes;                               // its acceleration with that too, no more than its weight's
             public Vec3 Way, Turn, FreeWay, FreeTurn;       // how it goes over the substep, and would without the cloth
             public Vec3 By, ByTurn, First, FirstTurn;       // the solve's change of its way, and the part of it that is there however the cloth goes
             public Vec3 F, T;
@@ -78,8 +83,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     bool first = c.A == b;
                     var other = first ? c.B : c.A;
                     if (!first && c.B != b || other is { IsStatic: false }) continue;
-                    stands += first ? c.ForceOnA : -c.ForceOnA;
-                    l.Rests.Add(new Rest { Arm = c.Point - b.Position, Out = first ? c.Normal : -c.Normal, Slip = Materials.Pair(b.Material, other == null ? scene.GroundMaterial : other.Material).KineticFriction });
+                    Vec3 push = first ? c.ForceOnA : -c.ForceOnA, off = first ? c.Normal : -c.Normal;
+                    stands += push;
+                    l.Rests.Add(new Rest { Arm = c.Point - b.Position, Out = off, Bears = Math.Max(0, push.Dot(off)), Slip = Materials.Pair(b.Material, other == null ? scene.GroundMaterial : other.Material).KineticFriction });
                 }
 
                 double yields = 1, size = 0;
@@ -97,6 +103,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 _hard[b] = size;
+                l.Goes = own + stands / b.Mass;
+                if (l.Goes.Length > g) l.Goes *= g / l.Goes.Length;
                 if (yields < 0.01) continue;   // as good as fixed
                 double r = b.WireShape!.BoundingRadius, tiny = 1e-9 / (b.Mass * r * r);   // (one kept from turning has no inverse of its inertia's inverse)
                 var turns = b.InverseInertiaWorld() + new Mat3(tiny, 0, 0, 0, tiny, 0, 0, 0, tiny);
@@ -124,8 +132,17 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             foreach (var l in _loose)
             {
-                l.Way = l.FreeWay = (l.Speed + l.Own * h) * h;
+                // [kumas-fren] the solve begins with what it stands on bearing it as it did: from a free fall the first passes had it pressed on the table with a thousand
+                // newtons, and their friction, never undone, stopped a box that slid under a cloth of a few grams
+                l.FreeWay = (l.Speed + l.Own * h) * h;
+                l.Way = l.Rests.Count > 0 ? (l.Speed + l.Goes * h) * h : l.FreeWay;
                 l.Turn = l.FreeTurn = l.Spin * h;
+                for (int i = 0; i < l.Rests.Count; i++)
+                {
+                    var c = l.Rests[i];
+                    c.K = Stiff * l.Heavy / (h * h);
+                    l.Rests[i] = c;
+                }
             }
         }
 
@@ -151,7 +168,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 foreach (var c in l.Rests)
                 {
                     var goes = l.Way + l.By * by + (l.Turn + l.ByTurn * by).Cross(c.Arm);
-                    double into = Math.Max(0, -c.Out.Dot(goes));
+                    double into = Math.Max(0, c.Into(goes));
                     e += 0.5 * (c.K * into * into + c.Kt * c.Across(goes).LengthSquared);
                 }
             }
@@ -167,9 +184,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var c = l.Rests[i];
                 var goes = l.At(c.Arm);
-                double into = -c.Out.Dot(goes), slides = c.Across(goes).Length;
-                c.K = Stiff * l.Heavy * invH2;
-                c.Kt = into > 0 ? slides > 0 ? Math.Min(c.K, c.Slip * c.K * into / slides) : c.K : 0;
+                double into = c.Into(goes), slides = c.Across(goes).Length;
+                c.Kt = into > 0 ? slides > 0 ? Math.Min(c.K, c.Slip * c.Bears / slides) : c.K : 0;
                 l.Rests[i] = c;
                 if (!(into > 0)) continue;
                 var push = c.Push(goes);
@@ -196,7 +212,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < l.Rests.Count; i++)
                 {
                     var c = l.Rests[i];
-                    if (!(c.Out.Dot(l.At(c.Arm)) < 0)) continue;
+                    if (!(c.Into(l.At(c.Arm)) > 0)) continue;
                     for (int k = 0; k < 6; k++) Put(l.Inverse, k, c.Arm, c.Against(Along(k, c.Arm)));
                 }
             }
@@ -362,6 +378,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 ref var t = ref all[i];
                 double was = t.K;
                 t.K = Stiff * invH2 * (t.B < 0 ? _bears[t.A] : t.Self ? Math.Max(_bears[t.A], _bears[t.B]) : _bears[t.A] + _bears[t.B] + _bears[t.C]);
+                if (t.Ks > 0 && t.Sunk > 0)
+                {
+                    double bore = t.Sunk * t.Ks / t.K;
+                    (t.Deep, t.Sunk) = (t.Deep + bore - t.Sunk, bore);
+                }
+
                 if (t.Ks > 0 && t.Ks < t.K) t.Held *= t.Ks / t.K;   // stiffer than it was, it holds with the force it had
                 t.Ks = t.K;
                 t.Kt = t.Grips ? t.K : was > 0 ? Math.Min(t.Kt, t.K) : 0;

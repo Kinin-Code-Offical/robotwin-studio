@@ -316,6 +316,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Holds a particle where it is now, on <paramref name="body"/> (null: the world).</summary>
         public void Pin(int k, SceneBody? body)
         {
+            Wake();
             _pinned[k] = true;
             _gatheredBy.Clear();   // (a triangle pinned to a body does not touch it)
             _pinBody[k] = body;
@@ -328,7 +329,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Moves a pinned particle to a new place in its body's frame (or the world's).</summary>
         public void MovePin(int k, Vec3 local)
         {
-            if (_pinned[k]) _pinLocal[k] = local;
+            if (!_pinned[k] || !((_pinLocal[k] - local).LengthSquared > 0)) return;
+            _pinLocal[k] = local;
+            Wake();
         }
 
         public Vec3 PinLocal(int k) => _pinLocal[k];
@@ -337,6 +340,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public void Unpin(int k)
         {
             if (!_pinned[k]) return;
+            Wake();
             _pinned[k] = false;
             _gatheredBy.Clear();
             _pinBody[k] = null;
@@ -740,7 +744,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The step itself, with the bodies near it as <see cref="LookAbout"/> found them.</summary>
         internal void StepOn(PhysicsScene scene, double dt)
         {
+            if (Resting(scene)) return;   // [kumas-uyku] Mechanics/Cloth.Sleep.cs
             int n = _x.Length;
+            _leaning = _lain + dt >= LiesFor;
+            _leans.Clear();
             int subs = Math.Max(1, (int)Math.Ceiling(dt / MaxSubstep));
             double h = dt / subs;
             Air(scene);
@@ -787,11 +794,14 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (!_pinned[k] || _pinBody[k] is not { IsStatic: false } body) continue;
                 var f = -Elastic(k, _x, out _) + g * _m[k];
-                if (f.LengthSquared > 0 && double.IsFinite(f.X + f.Y + f.Z)) body.AddForceAtPoint(f, _x[k]);
+                if (!(f.LengthSquared > 0) || !double.IsFinite(f.X + f.Y + f.Z)) continue;
+                body.AddForceAtPoint(f, _x[k]);
+                Leans(body, f, (_x[k] - body.Position).Cross(f));
             }
 
             Yield();
             Tear();   // [kumas-muhendislik]
+            LieDown(scene, dt);
         }
 
         private readonly List<(SceneBody B, Vec3 X, Quat Q)> _stood = new List<(SceneBody, Vec3, Quat)>();
