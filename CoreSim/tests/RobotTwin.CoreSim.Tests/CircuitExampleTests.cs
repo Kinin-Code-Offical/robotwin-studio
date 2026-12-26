@@ -79,6 +79,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(high - low, swing * 0.998, swing * 1.002);
         }
 
+        /// <summary>
+        /// The amplifier's output is 1 + 100 kΩ / 10 kΩ times its input. (A wire of its drawing ran over a pin on its way and joined the two inputs: it gave nought.)
+        /// </summary>
+        [Fact]
+        public void TheAmplifierAmplifiesElevenTimes()
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"opamp-amp\"}");
+            Ok(s, "sim.step", "{\"dt\":0.01}");
+            double widest = 0, output = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                Ok(s, "sim.step", "{\"dt\":0.00005}");
+                double input = Volts(s, "U1.IN+");
+                if (System.Math.Abs(input) <= widest) continue;
+                (widest, output) = (System.Math.Abs(input), Volts(s, "VOUT") / input);
+            }
+
+            _out.WriteLine($"{widest:F4} V at the input's crest, {output:F4} times that at the output");
+            Assert.InRange(widest, 0.4, 0.51);
+            Assert.InRange(output, 10.95, 11.01);
+        }
+
+        /// <summary>[giris-kisa] In no ready circuit does a wire join a part's own ends: each is told by fault finding, and so is one laid over a resistor.</summary>
+        [Fact]
+        public void NoReadyCircuitHasAPartsEndsJoined()
+        {
+            var lib = PartLibrary.Default;
+            foreach (string name in CircuitExamples.Names)
+                Assert.DoesNotContain(CircuitDiagnostics.Analyze(CircuitExamples.Build(name, lib)!, lib), d => d.Code == "PINS_JOINED");
+
+            var sch = CircuitExamples.Build("rc-filter", lib)!;
+            var r = sch.Parts.Single(p => p.RefDes == "R1");
+            var ends = sch.PinPositions(lib).Where(x => ReferenceEquals(x.Part, r)).Select(x => x.Position).ToList();
+            sch.Wires.Add(new SchematicWire { Points = { ends[0], ends[1] } });
+            var told = Assert.Single(CircuitDiagnostics.Analyze(sch, lib), d => d.Code == "PINS_JOINED").InEnglish();
+            Assert.Equal("R1: pins A and B joined", told.Title);
+            Assert.StartsWith("Remove the wire", told.Suggestion, System.StringComparison.Ordinal);
+        }
+
         private static double Volts(ApiSession s, string net) => (double)Ok(s, "circuit.voltage", "{\"node\":\"" + net + "\"}");
     }
 }

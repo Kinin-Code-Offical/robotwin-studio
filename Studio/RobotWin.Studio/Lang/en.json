@@ -4730,6 +4730,7 @@
   "Çip beslemesi": "Chip supply",
   "mikrodenetleyici": "microcontroller",
   "Bir çipin toprağından beslemesine alt katmanının diyodu vardır. Besleme ters bağlanınca bu diyot iletir ve akımı yalnız kaynak sınırlar.": "A chip's substrate makes a diode from its ground to its supply. With the supply the wrong way round it conducts, and only the source limits the current.",
+  "Uçları birleştiren kabloyu kaldırın ya da başka yerden geçirin.": "Remove the wire that joins the pins, or route it elsewhere.",
   "Besleme uçlarını yer değiştirin.": "Swap the two supply wires.",
   "Besleme uçlarını yer değiştirin. Sonra parçayı onarın (değiştirin).": "Swap the two supply wires. Then repair (replace) the part.",
   "Çipin transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden toprağa akar.": "The chip's transistors cannot hold this voltage off: they break through and the supply runs to ground through the chip.",

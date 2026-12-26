@@ -680,6 +680,7 @@ namespace RobotTwin.CoreSim.Design
             if (supply != null && m.Sim is { Time: > 0 }) CheckSupplies(supply, m.Sim.Time, list);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
+            CheckJoinedPins(m, list);
             if (!m.Cabled) CheckGround(m, list);
             if (m.Sim != null) CheckRatings(m, list, stress, ambientC);
 
@@ -1732,6 +1733,30 @@ namespace RobotTwin.CoreSim.Design
                             : "Bu pine hiçbir kablo gelmiyor. Devre burada açık: bu koldan akım akmaz ve parça çalışmaz.",
                         "Pini devrenin ilgili noktasına kablo ile bağlayın (pine tıklayıp hedefe tıklayın).", part.RefDes) { Net = net });
                 }
+            }
+        }
+
+        /// <summary>
+        /// [giris-kisa] A part of two ends that are one net, or an amplifier whose two inputs are: a wire that runs over a pin on its way joins it.
+        /// (A source is told as a short circuit.)
+        /// </summary>
+        private static void CheckJoinedPins(Model m, List<Diagnosis> list)
+        {
+            foreach (var (part, def, _) in m.Parts.Values)
+            {
+                if (def.Build == null || def.Symbol is SymbolKind.Connector or SymbolKind.Battery or SymbolKind.VoltageSource or SymbolKind.CurrentSource or SymbolKind.SignalSource or SymbolKind.BenchSupply) continue;
+                bool amplifier = def.Symbol == SymbolKind.OpAmp;
+                if (!amplifier && def.Pins.Count != 2) continue;
+                string a = amplifier ? "IN+" : def.Pins[0].Name, b = amplifier ? "IN-" : def.Pins[1].Name;
+                if (m.Net(part.RefDes, a) is not { } net || !string.Equals(net, m.Net(part.RefDes, b), StringComparison.OrdinalIgnoreCase)) continue;
+                string name = Called(part.RefDes);
+                list.Add(new Diagnosis(DiagnosisSeverity.Warning, "PINS_JOINED", $"{name}: {a} ve {b} uçları birleşik",
+                    amplifier ? "İki girişi aynı hatta: aralarında gerilim olmaz, yükselteç hiçbir şeyi yükseltmez." : "İki ucu aynı hatta: üzerinde gerilim olmaz, parça bir iş görmez.",
+                    "Uçları birleştiren kabloyu kaldırın ya da başka yerden geçirin.", name)
+                {
+                    Net = net, TitleEnglish = $"{name}: pins {a} and {b} joined",
+                    DetailEnglish = amplifier ? "Both its inputs are on one net: there is no voltage between them, and nothing is amplified." : "Both its ends are on one net: there is no voltage across it, and it does nothing."
+                });
             }
         }
 

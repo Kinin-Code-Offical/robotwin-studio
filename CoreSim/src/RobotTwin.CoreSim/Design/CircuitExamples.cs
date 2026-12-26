@@ -383,8 +383,8 @@ namespace RobotTwin.CoreSim.Design
             b.Wire(sig, "+", u, "IN+", verticalFirst: true);
             b.Gnd(sig, "-");
             b.Wire(u, "OUT", rf, "B", verticalFirst: false);
-            b.Wire(rf, "A", u, "IN-", verticalFirst: false);
-            b.Wire(rg, "A", rf, "A", verticalFirst: true);
+            b.Wire(rg, "A", u, "IN-", verticalFirst: true);   // [giris-kisa] left of IN+: straight up from the resistor it ran over that pin and joined the two
+            b.Wire(rf, "A", rg, "A", verticalFirst: false);
             b.Gnd(rg, "B");
             b.Wire(u, "OUT", rl, "A");
             b.Gnd(rl, "B");
