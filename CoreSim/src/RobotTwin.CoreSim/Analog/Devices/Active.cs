@@ -1210,18 +1210,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_nc != null) _nc.Closed = true;
         }
 
-        /// <summary>[kontak-yeni] A replacement relay: its contacts are new too.</summary>
+        /// <summary>[kontak-yeni] A replacement relay: its coil and its contacts are new too.</summary>
         public override void Repair()
         {
             base.Repair();
             _no?.Repair();
             _nc?.Repair();
+            _coilR?.Repair();
+            _coil?.Repair();
         }
 
         public override void Stamp(StampContext ctx) { }
 
         public override void Accept(AcceptContext ctx)
         {
+            // [parca-degistir] its coil and its contacts are its own: a relay whose contacts had burnt away said it was whole
+            if (!IsFailed && (_no!.IsFailed || _nc!.IsFailed || _coilR!.IsFailed)) FailsWith(_no.IsFailed ? _no : _nc!.IsFailed ? _nc : _coilR!);
             double i = Math.Abs(ctx.Unknown(_coil!.BranchBase));   // [role-calisma] the coil itself takes this current after its relay
             bool want = _energized ? i > DropOutCurrent : i >= PullInCurrent;
             if (want == _energized)

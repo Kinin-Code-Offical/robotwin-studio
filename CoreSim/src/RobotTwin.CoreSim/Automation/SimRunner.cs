@@ -1684,6 +1684,22 @@ namespace RobotTwin.CoreSim.Automation
             Simulator?.NotifyDiscontinuity();
         }
 
+        /// <summary>[parca-degistir] Whether a new part has to be put in for a part: something of it has failed.</summary>
+        public bool IsDamaged(string id) => Compiled?.DevicesOf(id).Any(d => d.Damaged) == true;
+
+        /// <summary>[parca-degistir] The parts new ones have to be put in for.</summary>
+        public IReadOnlyList<string> DamagedParts => Compiled == null ? Array.Empty<string>() : Designators.Where(IsDamaged).ToList();
+
+        /// <summary>[parca-degistir] A new part in place of a damaged one; false: it is whole.</summary>
+        public bool PutInNew(string id)
+        {
+            if (!IsDamaged(id)) return false;
+            foreach (var device in Compiled!.DevicesOf(id))
+                if (device.Damaged) device.Repair();
+            Simulator?.NotifyDiscontinuity();
+            return true;
+        }
+
         /// <summary>[arac-okuma] The designators of its parts.</summary>
         internal IEnumerable<string> Designators => AllParts().Select(p => p.FullRef);
 
@@ -2255,12 +2271,13 @@ namespace RobotTwin.CoreSim.Automation
                     ["id"] = d.Id,
                     ["type"] = d.GetType().Name,
                     ["failed"] = d.IsFailed,
-                    ["failure"] = d.IsFailed ? d.Failure.ToString().ToLowerInvariant() + ": " + d.FailureReason : null,
+                    ["failure"] = d.IsFailed ? d.Failure.ToString().ToLowerInvariant() + ": " + d.FailureReasonEnglish : null,   // [parca-degistir] (it was the Turkish text alone)
+                    ["failure_tr"] = d.IsFailed ? d.FailureReason : null,
                     ["signals"] = signals
                 });
             }
 
-            return new JsonObject { ["refdes"] = fullRef, ["temperature"] = J.N(hottest), ["failed"] = devices.Any(d => d.IsFailed), ["devices"] = list };
+            return new JsonObject { ["refdes"] = fullRef, ["temperature"] = J.N(hottest), ["failed"] = devices.Any(d => d.Damaged), ["devices"] = list };
         }
 
         /// <summary>Raw solver signals whose key starts with a prefix (device id) — up to <paramref name="max"/>.</summary>

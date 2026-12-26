@@ -561,6 +561,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("sim_joint_target", "joint.target", "Send a joint's motor to a place, or to a speed", False),
     ("sim_controls", "control.list", "What of the run is worked by hand: buttons, switches, knobs, what a bench sensor sees", True),
     ("sim_control", "control.set", "Press a button, close a switch, turn a knob, give a sensor its light, temperature or distance", False),
+    ("sim_repair", "circuit.repair", "Put new parts in for the damaged ones of the run", False),
     ("checkpoint_list", "sim.checkpoints", "List the saved runs", True),
     ("checkpoint_diff", "sim.checkpoint_diff", "Two saved runs (or one and now) value by value", True),
     ("sensor_record", "sensors.record", "Record sensors on one clock with the ground truth", False),

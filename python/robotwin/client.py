@@ -788,6 +788,14 @@ class RobotWinClient:
     def part(self, ref: str) -> dict:
         return self.call("circuit.part", ref=ref)
 
+    def repair(self, ref: Optional[str] = None) -> List[str]:
+        """Puts new parts in for the damaged ones of the run (or for the one named); the ids of those replaced.
+
+        >>> sim.repair()
+        ['R1', 'K1']
+        """
+        return self.call("circuit.repair", **({} if ref is None else {"ref": ref}))["repaired"]
+
     def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
         return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 

@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddControlMethods()
         {
+            AddRepairMethod();
             Add("control.list", "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), "
                 + "a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor", p =>
             {
@@ -46,6 +47,33 @@ namespace RobotTwin.CoreSim.Automation
                 if (R.HandOf(id, out _) is { } h && h.Hand.Closed is { } worked) return new JsonObject { ["id"] = R.ShortRef(h.Id), ["closed"] = worked };
                 bool closed = R.ContactOf(id) ?? throw (R.Designators.Contains(id, StringComparer.OrdinalIgnoreCase) ? ApiException.BadParam("id", "it has no contacts") : ApiException.Missing("part", id, R.Designators));
                 return new JsonObject { ["id"] = R.ShortRef(id), ["closed"] = closed };
+            });
+        }
+
+        /// <summary>[parca-degistir] New parts in place of the damaged ones.</summary>
+        private void AddRepairMethod()
+        {
+            Add("circuit.repair", "{ref?: \"O3\" | \"O1/R2\" | refdes} → {repaired: [ids]} — puts new parts in for the damaged ones of the running circuit, vehicle or world (a burnt resistor, a blown fuse, "
+                + "a relay's contacts, a meter's fuse), or for the one named; one that is whole stays. What burnt it is still there", p =>
+            {
+                string? key = J.Str(p, "ref");
+                var parts = R.DamagedParts;
+                if (key != null)
+                {
+                    string id = R.PartRef(key);
+                    parts = R.Designators.Where(d => string.Equals(d, id, StringComparison.OrdinalIgnoreCase)).Take(1).ToList();
+                    if (parts.Count == 0) throw ApiException.Missing("part", key, R.Designators.Select(R.ShortRef));
+                }
+
+                var repaired = new JsonArray();
+                foreach (string id in parts)
+                {
+                    if (!R.PutInNew(id)) continue;
+                    _inputs.Note(R.Time, InputEvent.Repair, R.ShortRef(id));   // [api-girdi-oynat]
+                    repaired.Add(R.ShortRef(id));
+                }
+
+                return new JsonObject { ["repaired"] = repaired };
             });
         }
 

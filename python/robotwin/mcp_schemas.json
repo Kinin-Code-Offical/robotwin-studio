@@ -1120,6 +1120,19 @@
    "type": "object"
   }
  },
+ "circuit.repair": {
+  "help": "{ref?: \"O3\" | \"O1/R2\" | refdes} → {repaired: [ids]} — puts new parts in for the damaged ones of the running circuit, vehicle or world (a burnt resistor, a blown fuse, a relay's contacts, a meter's fuse), or for the one named; one that is whole stays. What burnt it is still there",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "description": "ref?: \"O3\"",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
  "circuit.tolerances": {
   "help": "{mode?: nominal|realistic|monte_carlo, seed?: integer, runs?: integer, ambient?=25} → {mode, seed, runs, values[{ref, key, unit, nominal, actual, percent}]} — how far the parts are from their labels in a run; values: what each part really is",
   "params": {

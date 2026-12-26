@@ -129,6 +129,9 @@ namespace RobotTwin.CoreSim.Analog
 
         public bool IsFailed => Failure != FailureMode.None;
 
+        /// <summary>[parca-degistir] Whether a new part has to be put in for it: it has failed, or something of it that is replaced by itself (a meter's fuse).</summary>
+        public virtual bool Damaged => IsFailed;
+
         public string FailureReason { get; protected set; } = string.Empty;
 
         /// <summary>[api-olaylar] The failure's permanent code (<see cref="EventCodes"/>); empty while the part works.</summary>
@@ -136,6 +139,12 @@ namespace RobotTwin.CoreSim.Analog
 
         /// <summary>[api-olaylar] <see cref="FailureReason"/> in English.</summary>
         public string FailureReasonEnglish { get; protected set; } = string.Empty;
+
+        /// <summary>[parca-degistir] A part of it failed, and it with it: its failure is told once, by the part.</summary>
+        protected void FailsWith(AnalogDevice inner)
+        {
+            (Failure, FailureReason, FailureReasonEnglish, FailureCode) = (inner.Failure, inner.FailureReason, inner.FailureReasonEnglish, inner.FailureCode);
+        }
 
         public virtual void Repair()
         {

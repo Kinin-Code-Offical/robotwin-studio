@@ -372,7 +372,7 @@ A world's cables as the app's inspector shows them (a vehicle has none).
 
 | Method | Params | Result |
 |---|---|---|
-| `cable.list` | – | every cable: `id`, `name`, `a` and `b` (`object:pin`), `awg`, `length_m`; in the circuit `current_a` (from end A to end B), `drop_v`, `power_w` (turned to heat), `resistance_ohm` (copper and both contacts), `burnt` (and `failure`); physically `plug_a`, `plug_b` (still in its pin), `tension_a_n`, `tension_b_n` (the rope's pull), `slid_a_m`, `slid_b_m` (how far each plug has slid out of its socket: at 4 mm it is out), `physics` (false: no rope here) |
+| `cable.list` | – | every cable: `id`, `name`, `a` and `b` (`object:pin`), `awg`, `length_m`; in the circuit `current_a` (from end A to end B), `drop_v`, `power_w` (turned to heat), `resistance_ohm` (copper and both contacts), `burnt` (and `failure`, `failure_tr`); physically `plug_a`, `plug_b` (still in its pin), `tension_a_n`, `tension_b_n` (the rope's pull), `slid_a_m`, `slid_b_m` (how far each plug has slid out of its socket: at 4 mm it is out), `physics` (false: no rope here) |
 | `cable.get` | `id` (id or name) | one of them |
 
 In Python: `sim.cables()`, `sim.cable("C1")`.
@@ -663,7 +663,8 @@ Arming in altitude mode centres the throttle (0.5) and holds the current height 
 | `debug.step` | `board?`, `max_s`=1 | goes on to the next line any task of the sketch reaches, stepping the run until then |
 | `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (0x100 for data, else 0), `length`=256 (≤ 4096) | the memory now: `hex` (sixteen bytes a line), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; an ESP32 in the hardware-compatible mode: `from` is an address (its data RAM 0x3FFAE000 by default) and `bytes` are null outside its RAM (the flash and the peripherals are not read) |
 | `circuit.voltage` | `node`: net name, a part's pin (`R1:2`), or `object:pin` in a world | volts; an unknown net (or a pin left unconnected) is `unknown_node` with the nearest name and the nets there are |
-| `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, failure, `signals`: I, V, P, T …), `temperature`, `failed` |
+| `circuit.part` | `ref`: component object id, `object/R2` (part on a board), or a refdes | `devices` (id, type, failed, `failure`, `failure_tr`, `signals`: I, V, P, T …), `temperature`, `failed` |
+| `circuit.repair` | `ref?`: as `circuit.part`'s | `{repaired: [ids]}`: new parts in place of the damaged ones of the running circuit, vehicle or world (a burnt resistor, a blown fuse, a relay's contacts, a meter's fuse), or of the one named; one that is whole stays. What burnt it is still there |
 | `circuit.signals` | `prefix?`, `max?` | raw solver signals, all of them or the first `max` |
 
 ### Measuring a running circuit

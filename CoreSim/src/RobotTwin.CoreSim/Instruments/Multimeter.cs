@@ -474,6 +474,8 @@ namespace RobotTwin.CoreSim.Instruments
 
         public bool AmpFuseBlown { get; private set; }
 
+        public override bool Damaged => IsFailed || MilliAmpFuseBlown || AmpFuseBlown;
+
         /// <summary>Instantaneous voltage across VΩ-COM after the last accepted step.</summary>
         public double LastVoltage { get; private set; }
 

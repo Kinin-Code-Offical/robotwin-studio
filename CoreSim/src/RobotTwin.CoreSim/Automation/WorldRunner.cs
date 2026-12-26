@@ -2064,7 +2064,7 @@ namespace RobotTwin.CoreSim.Automation
 
                 // burnt: its insulation burnt off, or its copper melted through
                 o["burnt"] = r.IsFailed || (hw != null && hw.Insulation > 0 && hw.InsulationState >= 3);
-                if (r.IsFailed) o["failure"] = r.FailureReason;
+                if (r.IsFailed) (o["failure"], o["failure_tr"]) = (r.FailureReasonEnglish, r.FailureReason);
             }
 
             if (rope != null)

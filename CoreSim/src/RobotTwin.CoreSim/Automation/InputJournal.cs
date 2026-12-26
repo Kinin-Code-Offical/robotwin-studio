@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Automation
         public const string Curtain = "curtain";
         public const string Switch = "switch";
         public const string Control = "control";   // [elle-isletme] a value given to a part by hand (Value; a state: 1 or 0)
+        public const string Repair = "repair";     // [parca-degistir] a new part put in for a damaged one
 
         /// <summary>Simulation time (s) from the start of the run.</summary>
         public double Time { get; set; }
@@ -111,7 +112,8 @@ namespace RobotTwin.CoreSim.Automation
                 [InputEvent.Conveyor] = "bant komutu",
                 [InputEvent.Curtain] = "perde kesme",
                 [InputEvent.Switch] = "anahtar",
-                [InputEvent.Control] = "elle ayar"
+                [InputEvent.Control] = "elle ayar",
+                [InputEvent.Repair] = "parça değişimi"
             };
             return string.Join(", ", Events.GroupBy(e => e.Kind).Select(g => g.Count() + " " + (names.TryGetValue(g.Key, out var n) ? n : g.Key)));
         }
@@ -223,6 +225,8 @@ namespace RobotTwin.CoreSim.Automation
                     if (runner.HandOf(runner.PartRef(e.Target), out _) is not { } worked) return false;
                     runner.Work(worked.Id, worked.Hand, e.Value);
                     return true;
+                case InputEvent.Repair:
+                    return runner.PutInNew(runner.PartRef(e.Target));
                 default:
                     return false;
             }

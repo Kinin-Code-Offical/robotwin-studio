@@ -322,7 +322,7 @@ Dünyanın kabloları, uygulamanın denetçisinin gösterdiği gibi (araçta kab
 
 | Yöntem | Parametreler | Sonuç |
 | --- | --- | --- |
-| `cable.list` | – | her kablo: `id`, `name`, `a` ve `b` (`nesne:pin`), `awg`, `length_m`; devrede `current_a` (A ucundan B ucuna), `drop_v`, `power_w` (ısıya dönen), `resistance_ohm` (bakır ve iki temas), `burnt` (ve `failure`); fiziksel olarak `plug_a`, `plug_b` (fiş pininde mi), `tension_a_n`, `tension_b_n` (halatın çekişi), `slid_a_m`, `slid_b_m` (her fişin yuvasından ne kadar kaydığı: 4 mm'de çıkmıştır), `physics` (false: burada halat yok) |
+| `cable.list` | – | her kablo: `id`, `name`, `a` ve `b` (`nesne:pin`), `awg`, `length_m`; devrede `current_a` (A ucundan B ucuna), `drop_v`, `power_w` (ısıya dönen), `resistance_ohm` (bakır ve iki temas), `burnt` (ve `failure`, `failure_tr`); fiziksel olarak `plug_a`, `plug_b` (fiş pininde mi), `tension_a_n`, `tension_b_n` (halatın çekişi), `slid_a_m`, `slid_b_m` (her fişin yuvasından ne kadar kaydığı: 4 mm'de çıkmıştır), `physics` (false: burada halat yok) |
 | `cable.get` | `id` (kimlik ya da ad) | bunlardan biri |
 
 Python'da: `sim.cables()`, `sim.cable("C1")`.
@@ -590,7 +590,8 @@ Sürme düzeyleri:
 | `debug.step` | `board?`, `max_s`=1 | çizimin herhangi bir görevinin vardığı sonraki satıra gider, koşuyu o ana dek ilerletir |
 | `firmware.memory` | `board?`, `space`=`data` \| `flash` \| `eeprom`, `from` (data için 0x100, yoksa 0), `length`=256 (≤ 4096) | belleğin şimdiki hâli: `hex` (satırda on altı bayt), `bytes`, `size`, `sp`, `stack_bytes`, `program_bytes`, `eeprom_used`; donanım uyumlu kipte bir ESP32: `from` bir adrestir (öntanımlı veri RAM'i 0x3FFAE000), RAM'i dışında `bytes` null'dır (flash ve çevre birimleri okunmaz) |
 | `circuit.voltage` | `node`: hat adı, bir parçanın pini (`R1:2`) ya da dünyada `nesne:pin` | volt; bilinmeyen hat (ya da hiçbir yere bağlanmamış pin) `unknown_node` hatası: en yakın ad ve var olan hatlarla |
-| `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `signals`: I, V, P, T …), `temperature`, `failed` |
+| `circuit.part` | `ref`: bileşen nesne kimliği, `nesne/R2` (karttaki parça) ya da bir refdes | `devices` (id, tür, arıza, `failure`, `failure_tr`, `signals`: I, V, P, T …), `temperature`, `failed` |
+| `circuit.repair` | `ref?`: `circuit.part`'ınki gibi | `{repaired: [kimlikler]}`: çalışan devrenin, aracın ya da dünyanın hasarlı parçalarının (yanan direnç, atan sigorta, rölenin kontakları, ölçü aletinin sigortası) ya da adı verilenin yerine yenisini koyar; sağlam olana dokunmaz. Onu yakan şey yerinde durur |
 | `circuit.signals` | `prefix?`, `max?` | çözücünün ham sinyalleri: hepsi ya da ilk `max` tanesi |
 
 ### Çalışan devrede ölçmek
