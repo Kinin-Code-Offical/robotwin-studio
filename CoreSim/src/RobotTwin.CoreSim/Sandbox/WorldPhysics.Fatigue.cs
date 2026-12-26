@@ -17,6 +17,11 @@ namespace RobotTwin.CoreSim.Sandbox
     /// yielding leaves it; a pressing one gives no credit.
     /// </para>
     /// <para>
+    /// [gevrek-yorulma] What breaks without flowing (glass, a ceramic, concrete, acrylic) wears by what opens a crack: there the four directions
+    /// are seven planes, square to the section and turned to either side of it by up to 67.5°, each counted by the stress across it,
+    /// σ·cos²θ + τ·sin 2θ, a press by the share of its strength it takes (<see cref="BrittleStrength.Cycled"/>).
+    /// </para>
+    /// <para>
     /// Limits: the stress is the section's nominal one, with no rise at a notch or a thread; the swings inside a blow are not counted;
     /// a piece begins anew.
     /// </para>
@@ -30,6 +35,13 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             (1, 0), (Math.Sqrt(0.5), Math.Sqrt(0.5)), (0, 1), (Math.Sqrt(0.5), -Math.Sqrt(0.5))
         };
+
+        /// <summary>[gevrek-yorulma] The planes a brittle part's stress is counted across, the twist's share over the √3 that von Mises' plane has.</summary>
+        private static readonly (double Bend, double Twist)[] Planes = Enumerable.Range(-3, 7).Select(i => i * Math.PI / 8)
+            .Select(t => (Math.Cos(t) * Math.Cos(t), Math.Sin(2 * t) / Math.Sqrt(3))).ToArray();
+
+        private readonly (double Bend, double Twist)[] _ways;
+        private readonly BrittleStrength? _breaks;
 
         private sealed class Channel
         {
@@ -51,6 +63,8 @@ namespace RobotTwin.CoreSim.Sandbox
             Name = name;
             Material = material;
             Floor = Least(material);
+            _breaks = BrittleStrength.Of(material);
+            _ways = _breaks != null ? Planes : Ways;
             _sections = sections;
             _born = time;
 
@@ -93,7 +107,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Its life is over.</summary>
         public bool Gone => _worst is { Closed: >= 1 };
 
-        public SolidSection? Section => _worst == null ? null : _sections[_worstKey / 128];
+        public SolidSection? Section => _worst == null ? null : _sections[_worstKey / 256];
 
         /// <summary>How long it lasts at the rate of the cycles that closed (h); ∞ while none did.</summary>
         public double LifeHours => _worst is { Closed: > 0 } w && Seconds > 0 ? Seconds / w.Closed / 3600 : double.PositiveInfinity;
@@ -101,8 +115,8 @@ namespace RobotTwin.CoreSim.Sandbox
         private double With(Channel c)
         {
             double d = c.Closed;
-            var (bend, _) = Ways[KeyOf(c) % 4];
-            c.Flow.Residue((range, mean, count) => d += CycleDamage(Material, range, mean * Math.Max(0, bend), count));
+            var (bend, _) = _ways[KeyOf(c) % 8];
+            c.Flow.Residue((range, mean, count) => d += Took(range, mean, Math.Max(0, bend), count));
             return d;
         }
 
@@ -126,6 +140,14 @@ namespace RobotTwin.CoreSim.Sandbox
             double amplitude = range / 2;
             if (mean > 0) mean = Math.Min(mean, Math.Max(0, m.Yield - amplitude));
             double n = Cycle(m, mean > 0 ? amplitude / (1 - mean / m.Ultimate) : amplitude);
+            return double.IsInfinity(n) ? 0 : count / n;
+        }
+
+        /// <summary>What a cycle along one of the ways takes; <paramref name="with"/>: how much of its mean is a pull (a twist's is none).</summary>
+        private double Took(double range, double mean, double with, double count)
+        {
+            if (!(_breaks is { } b)) return CycleDamage(Material, range, mean * with, count);
+            double n = Fatigue.CyclesToFailure(Material, b.Cycled(mean + range / 2, mean - range / 2));
             return double.IsInfinity(n) ? 0 : count / n;
         }
 
@@ -163,10 +185,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (bend > 0) bend *= _weak[k].Pull;   // (pressed, a weak plane stays shut)
                     bend /= strength;
                     slide *= Math.Sqrt(3) / strength;
-                    for (int w = 0; w < Ways.Length; w++)
+                    for (int w = 0; w < _ways.Length; w++)
                     {
-                        double v = bend * Ways[w].Bend + slide * Ways[w].Twist;
-                        int key = 128 * k + 4 * f + w;
+                        double v = bend * _ways[w].Bend + slide * _ways[w].Twist;
+                        int key = 256 * k + 8 * f + w;
                         if (!_channels.TryGetValue(key, out var c))
                         {
                             if (Math.Abs(v) < Floor) continue;
@@ -178,10 +200,10 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (v == c.Last) continue;
                         c.Last = v;
                         c.Most = Math.Max(c.Most, Math.Abs(v));
-                        double with = Ways[w].Bend;
+                        double with = _ways[w].Bend;
                         void Take(double range, double mean, double count)
                         {
-                            double took = CycleDamage(Material, range, mean * with, count);
+                            double took = Took(range, mean, with, count);
                             if (!(took > 0)) return;
                             c.Closed += took;
                             c.Cycles += count;

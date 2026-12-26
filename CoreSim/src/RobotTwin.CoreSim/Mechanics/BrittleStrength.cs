@@ -32,6 +32,26 @@ namespace RobotTwin.CoreSim.Mechanics
             return Math.Max(0, Math.Max(most / Pulled, Math.Max(both, (most - least) / Pressed)));
         }
 
+        /// <summary>
+        /// [gevrek-yorulma] The fully reversed pull that wears it as a cycle does, seen from one end of it: <paramref name="swing"/> what half the way there pulls, <paramref name="peak"/> what
+        /// that end does (Pa, as pulls that take the same share). What is left of the peak is the mean, by Goodman's line. Where the swing is more than the peak, the rest of it presses a crack
+        /// shut: the peak is all that counts. A cycle wears as its worse end does.
+        /// </summary>
+        internal double Reversed(double swing, double peak)
+        {
+            double mean = peak - swing;
+            return mean <= 0 ? Math.Min(Pulled, peak) : mean >= Pulled ? Pulled : Math.Min(Pulled, swing / (1 - mean / Pulled));
+        }
+
+        /// <summary>[gevrek-yorulma] The same of a cycle between two stresses along one line (a fibre's, a plane's normal one), pull positive.</summary>
+        internal double Cycled(double high, double low)
+        {
+            double pressed = Pulled / Pressed, swing = Math.Abs(high - low) / 2;
+            if (low > high) (high, low) = (low, high);
+            double Pull(double v) => v > 0 ? v : -v * pressed;
+            return Math.Max(Reversed(swing, Pull(high)), Reversed(swing * pressed, Pull(low)));
+        }
+
         /// <summary>The same of a normal stress with a shear beside it: a beam's fibre, a section's edge.</summary>
         public double Beside(double normal, double shear)
         {

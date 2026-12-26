@@ -361,7 +361,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             foreach (var plane in planes)
             {
                 for (int k = 0; k < count; k++) weak.Felt(stress, 6 * k, plane, felt, 6 * k);
-                var w = Worn(mat, felt, count, samples, every, room);
+                var w = Worn(mat, felt, count, samples, every, room, felt: true);
                 if (w.Damage > most.Damage || w.Damage == most.Damage && w.Amplitude > most.Amplitude) most = w;
             }
 
@@ -369,13 +369,13 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         }
 
         /// <summary>A point's wear over the run: what the turns looked at add to the samples' own, as many times as there are turns like them.</summary>
-        private static StressCycles.Worn Worn(StructuralMaterial mat, double[] stress, int count, int[] samples, int every, StressCycles.Room room)
+        private static StressCycles.Worn Worn(StructuralMaterial mat, double[] stress, int count, int[] samples, int every, StressCycles.Room room, bool felt = false)
         {
-            var all = StressCycles.Of(mat, stress, count, room);
+            var all = StressCycles.Of(mat, stress, count, room, felt);
             if (samples.Length == 0) return all;
             var own = room.Own(6 * samples.Length);
             for (int k = 0; k < samples.Length; k++) Array.Copy(stress, 6 * samples[k], own, 6 * k, 6);
-            var slow = StressCycles.Of(mat, own, samples.Length, room);
+            var slow = StressCycles.Of(mat, own, samples.Length, room, felt);
             return new StressCycles.Worn(slow.Damage + every * Math.Max(0, all.Damage - slow.Damage), all.Amplitude, slow.Cycles + every * Math.Max(0, all.Cycles - slow.Cycles));
         }
 

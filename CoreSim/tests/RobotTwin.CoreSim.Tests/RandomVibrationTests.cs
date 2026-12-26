@@ -24,6 +24,75 @@ namespace RobotTwin.CoreSim.Tests
 
         public RandomVibrationTests(ITestOutputHelper output) => _out = output;
 
+        /// <summary>
+        /// [gevrek-yorulma] The plane whose normal stress varies most, of modes that go each their own way: one that pulls along any line is felt across that line as it is, a shear as itself (von
+        /// Mises: √3 times), two pulls square to one another and unrelated as either alone (√2 times); and no direction of 40 000 feels more than the one found, whatever the modes.
+        /// </summary>
+        [Fact]
+        public void ABrittlePartIsJudgedAcrossThePlaneThatIsPulledMost()
+        {
+            double[] Pull(Vec3 n, double s) => new[] { n.X * n.X * s, n.Y * n.Y * s, n.Z * n.Z * s, n.X * n.Y * s, n.Y * n.Z * s, n.Z * n.X * s };
+            double[][,] Moments(params double[] own)
+            {
+                var all = new double[4][,];
+                for (int p = 0; p < 4; p++)
+                {
+                    all[p] = new double[own.Length, own.Length];
+                    for (int i = 0; i < own.Length; i++) all[p][i, i] = own[i] * Math.Pow(100, p);
+                }
+
+                return all;
+            }
+
+            double Rms(double[][] modes, params double[] own) => Math.Sqrt(RandomVibration.WorstPlane(modes, Moments(own), 0).M0);
+            Assert.Equal(3e6, Rms(new[] { Pull(new Vec3(1, 2, -3).Normalized(), 3e6) }, 1), 3e6 * 1e-7);
+            Assert.Equal(3e6, Rms(new[] { new[] { 0, 0, 0, 0, 3e6, 0 } }, 1), 3e6 * 1e-7);
+            Assert.Equal(3e6, Rms(new[] { Pull(Vec3.UnitX, 3e6), Pull(Vec3.UnitY, 3e6) }, 1, 1), 3e6 * 1e-7);
+
+            var rng = new Random(4);
+            double worst = 0;
+            for (int trial = 0; trial < 40; trial++)
+            {
+                var modes = Enumerable.Range(0, 1 + trial % 4).Select(_ => Enumerable.Range(0, 6).Select(_ => (rng.NextDouble() - 0.5) * 1e6).ToArray()).ToArray();
+                double found = Rms(modes, modes.Select(_ => 1.0).ToArray()), most = 0;
+                for (int k = 0; k < 40000; k++)
+                {
+                    double z = (k + 0.5) / 40000, turn = k * Math.PI * (3 - Math.Sqrt(5)), r = Math.Sqrt(1 - z * z);
+                    double x = r * Math.Cos(turn), y = r * Math.Sin(turn);
+                    double sum = modes.Sum(s => Math.Pow(s[0] * x * x + s[1] * y * y + s[2] * z * z + 2 * (s[3] * x * y + s[4] * y * z + s[5] * z * x), 2));
+                    most = Math.Max(most, Math.Sqrt(sum));
+                }
+
+                worst = Math.Max(worst, most / found);
+            }
+
+            _out.WriteLine($"the most any of 40 000 directions feels over the one found: {worst:0.000000}");
+            Assert.InRange(worst, 0.999, 1 + 1e-6);
+        }
+
+        /// <summary>[gevrek-yorulma] A glass strip shaken at its root lives as its bending says, by its one pulled fibre: the same life as by von Mises, to what the root's held face adds.</summary>
+        [Fact]
+        public void AGlassStripShakenWearsWhereItBends()
+        {
+            var spec = new PrimitiveSpec { Kind = PrimitiveKind.Box };
+            spec.Set("x", 100);
+            spec.Set("y", 20);
+            spec.Set("z", 4);
+            var part = PrimitiveBuilder.Build(spec).Translate(new Vec3(50, 10, 2));
+            int root = Enumerable.Range(0, part.Faces.Count).Single(f => part.FaceNormal(f).X < -0.99);
+            var study = new PartStudy { Material = "CAM", ElementSize = 2 };
+            study.Fixtures.Add(new StudyFixture { Faces = { root } });
+            var r = RandomVibration.Run(part, study, new List<(double, double)> { (20, 0.5), (1000, 0.5) }, Vec3.UnitZ, 4, 0.02);
+            int node = Enumerable.Range(0, r.Nodes.Length).OrderBy(i => (r.Nodes[i] - new Vec3(0.03, 0.01, 0.004)).Length).First();
+            var (k, c) = SpectralFatigue.SnLine(StructuralMaterial.For("CAM"));
+            _out.WriteLine($"rms {r.RmsStress[node] / 1e6:0.00} MPa at 30 mm, life {r.LifeHours[node]:e2} h; highest {r.RmsStress[r.HighestNode] / 1e6:0.0} MPa, shortest {r.LifeHours[r.WorstNode]:e2} h");
+            // (one mode answers: its stress is narrow in frequency, and its damage Rayleigh's)
+            double f = r.CrossingRate[node], m0 = r.RmsStress[node] * r.RmsStress[node];
+            double narrow = SpectralFatigue.RayleighDamageRate(new[] { 0.999 * f, f, 1.001 * f }, new[] { 0, m0 / (0.001 * f), 0 }, k, c);
+            _out.WriteLine($"narrow band: {1 / narrow / 3600:e2} h");
+            Assert.InRange(r.LifeHours[node] * narrow * 3600, 0.75, 1.33);
+        }
+
         [Fact]
         public void ACantileverShakenAtItsRootHasItsFirstModesStress()
         {

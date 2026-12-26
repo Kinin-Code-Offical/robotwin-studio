@@ -66,6 +66,8 @@ Cam, seramik, beton ve akrilik akmadan kırılır; çekilince $`T`$, bastırıl�
 
 bire varınca parça kırılır. Ortadaki doğru yalnız $`C > 2T`$ iken vardır. Ayrıntısı: [gevrek kırılma](../gelistirici/tasarim/gevrek-kirilma.md).
 
+Yorulma da aynı payı okur. Bir çevrimin her ucu için, uca doğru salınımın yarısının payı genlik, ucun payından geriye kalan ortalama sayılır; ikisi Goodman doğrusuyla tam tersinir bir çekmeye çevrilir ve kötü uç geçerlidir. Salınımın bastıran kısmı çatlağı kapatır, sayılmaz. 100 MPa ile basılıp bırakılan cam bu yüzden ±3,5 MPa ile çekilmiş gibi yorulur. Rastgele titreşimde ömür, dik gerilmesi en çok değişen düzlemden okunur.
+
 ## İnce cidarlı borular
 
 $`r/t \ge 5`$ olan boru kendi duvarıyla da eğilir:

@@ -35,6 +35,38 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             Assert.Equal(0, StressCycles.Of(m, History(50, _ => new[] { 120e6, 0, 0, 0, 0, 0 }), 50).Damage);
         }
 
+        /// <summary>
+        /// [gevrek-yorulma] Glass wears by what pulls it. A stress that comes and goes, or turns, wears it as its life map in a study says; a tremble on a pull is Goodman's; pressed ten times as hard as
+        /// it is pulled, the pull is all that counts; and a shear is worth the pull across it, not √3 times it.
+        /// </summary>
+        [Theory]
+        [InlineData("pulled", 20e6, 0)]
+        [InlineData("pressed", -100e6, 0)]
+        [InlineData("turned", 20e6, -20e6)]
+        [InlineData("trembling", 22e6, 18e6)]
+        [InlineData("squeezed", 10e6, -100e6)]
+        [InlineData("sheared", 20e6, -20e6)]
+        [InlineData("skew", 20e6, 0)]
+        public void GlassWearsByWhatPullsIt(string how, double high, double low)
+        {
+            var m = StructuralMaterial.For("CAM");
+            var way = how switch { "sheared" => new[] { 0.0, 0, 0, 1, 0, 0 }, "skew" => new[] { 1.0, 0.4, -0.3, 0.5, 0.2, -0.1 }, _ => new[] { 1.0, 0, 0, 0, 0, 0 } };
+            double[] At(double s) => way.Select(c => c * s).ToArray();
+            var w = StressCycles.Of(m, History(200, k => At((high + low) / 2 + (high - low) / 2 * Math.Cos(2 * Math.PI * k / 20))), 200);
+            double life = how switch
+            {
+                "trembling" => Fatigue.CyclesToFailure(m, 2e6 / (1 - 20e6 / m.Ultimate)),
+                "squeezed" => Fatigue.CyclesToFailure(m, 10e6),
+                "sheared" => Fatigue.CyclesToFailure(m, 20e6),
+                _ => Fatigue.LifeMap(m, At(Math.Abs(low) > high ? low : high), low == 0)[0],
+            };
+            if (how == "pressed") life = Fatigue.LifeMap(m, At(high), true)[0];
+            _out.WriteLine($"{how}: {w.Cycles} cycles of {w.Amplitude / 1e6:0.00} MPa, {1 / (w.Damage / 10):e3} of them ({life:e3})");
+            Assert.Equal(10, w.Cycles, 6);
+            Assert.True(double.IsFinite(life) && w.Damage > 0);
+            Assert.InRange(w.Damage / 10 * life, 0.999, 1.001);
+        }
+
         /// <summary>A twist to and fro is von Mises's √3·τ each way, one cycle a swing: the stress has a sign though its trace has none.</summary>
         [Fact]
         public void ATwistToAndFroIsOneCycleASwing()

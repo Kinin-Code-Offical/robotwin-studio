@@ -10,6 +10,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// its largest value, where it has a sign, and from the direction it changes most in; each is worth the von Mises stress of half
     /// the difference between its two ends, and the pull between them (its mean hydrostatic part, a bar's own mean stress) takes
     /// its share by Goodman's line, as Sines has it. For a bar, a shaft or a plate loaded one way it is the textbook's σa and σm.
+    /// [gevrek-yorulma] What breaks without flowing (glass, a ceramic, concrete, acrylic) wears by what opens a crack, as its life map in a
+    /// study does: each end of a cycle by the pull that takes the same share of its strength (<see cref="Mechanics.BrittleStrength"/>), the
+    /// swing towards that end the amplitude and what is left of it the mean, the worse of the two ends. Pressed 100 MPa and let go, glass is
+    /// pulled by 6; von Mises has it swing by ±50, past its strength.
     /// </summary>
     public static class StressCycles
     {
@@ -59,9 +63,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public static Worn Of(StructuralMaterial m, double[] stress, int count) => Of(m, stress, count, new Room());
 
-        internal static Worn Of(StructuralMaterial m, double[] stress, int count, Room room)
+        /// <param name="felt">[katman-dayanimi] The stress is what a weak plane feels, already a share of the material's von Mises strength.</param>
+        internal static Worn Of(StructuralMaterial m, double[] stress, int count, Room room, bool felt = false)
         {
             if (count < 2) return default;
+            var breaks = felt ? null : Mechanics.BrittleStrength.Of(m);
             int hard = 0, far = 0;
             double most = -1;
             for (int k = 0; k < count; k++)
@@ -78,8 +84,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             }
 
             if (!(most > 0)) return default;   // it stands as it is: nothing wears
-            var first = Along(m, stress, count, hard, hard, -1, room);
-            var second = Along(m, stress, count, hard, hard, far, room);
+            var first = Along(m, breaks, stress, count, hard, hard, -1, room);
+            var second = Along(m, breaks, stress, count, hard, hard, far, room);
             return second.Damage > first.Damage || second.Damage == first.Damage && second.Amplitude > first.Amplitude ? second : first;
         }
 
@@ -91,8 +97,21 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return Math.Sqrt(0.5 * ((x - y) * (x - y) + (y - z) * (y - z) + (z - x) * (z - x)) + 3 * (a * a + b * b + d * d));
         }
 
+        /// <summary>[gevrek-yorulma] The fully reversed pull that wears a brittle point as a cycle does, seen from its end <paramref name="i"/> (the other: <paramref name="j"/>).</summary>
+        private static double Pulled(Mechanics.BrittleStrength b, double[] s, int i, int j)
+        {
+            double Pull(double by, double less)
+            {
+                double V(int c) => by * s[6 * i + c] - less * s[6 * j + c];
+                var (most, least) = Mechanics.BrittleStrength.Principal(V(0), V(1), V(2), V(3), V(4), V(5));
+                return b.Pulled * b.Share(most, least);
+            }
+
+            return b.Reversed(Pull(0.5, 0.5), Pull(1, 0));
+        }
+
         /// <summary>The cycles of the deviator along one direction of its space: that of moment <paramref name="at"/>, less that of <paramref name="from"/> (−1: none).</summary>
-        private static Worn Along(StructuralMaterial m, double[] s, int count, int start, int at, int from, Room room)
+        private static Worn Along(StructuralMaterial m, Mechanics.BrittleStrength? breaks, double[] s, int count, int start, int at, int from, Room room)
         {
             var way = room.Way;
             for (int c = 0; c < 6; c++) way[c] = s[6 * at + c] - (from >= 0 ? s[6 * from + c] : 0);
@@ -107,7 +126,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 double a = VonMises(s, i, j) / 2, pull = (s[6 * i] + s[6 * i + 1] + s[6 * i + 2] + s[6 * j] + s[6 * j + 1] + s[6 * j + 2]) / 2;
                 if (!(a > 0)) return;
-                double reversed = pull <= 0 ? a : pull >= m.Ultimate ? m.Ultimate : Math.Min(m.Ultimate, a / (1 - pull / m.Ultimate));
+                double reversed = breaks is { } b ? Math.Max(Pulled(b, s, i, j), Pulled(b, s, j, i)) : pull <= 0 ? a : pull >= m.Ultimate ? m.Ultimate : Math.Min(m.Ultimate, a / (1 - pull / m.Ultimate));
                 amplitude = Math.Max(amplitude, reversed);
                 cycles += part;
                 damage += part / Fatigue.CyclesToFailure(m, reversed);

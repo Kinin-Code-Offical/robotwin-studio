@@ -95,6 +95,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Empty(p.Breaks);
         }
 
+        /// <summary>
+        /// [gevrek-yorulma] A glass bar wears by what pulls it, as its life map in a study says: pulled and let go, pressed and let go (a seventeenth as a pull), pulled and pressed by turns, and twisted
+        /// to and fro, where the pull across the 45° plane is the twist's own stress. A steady twist beside a bending is a pull too, on a plane between them.
+        /// </summary>
+        [Theory]
+        [InlineData("pulled")]
+        [InlineData("pressed")]
+        [InlineData("turned")]
+        [InlineData("wrung")]
+        public void AGlassBarWearsByWhatPullsIt(string how)
+        {
+            var m = StructuralMaterial.For("CAM");
+            const double r = 0.005, l = 0.1, most = 25e6;
+            var mesh = WorldPhysics.MeshOf(CollisionShape.Cylinder(r, l / 2))!;
+            var mass = MassProperties.FromMesh(mesh, 2500);
+            var section = SolidSections.Of(mesh, mass.PrincipalAxes, mass.Mass)!.Sections.First(s => Math.Abs(s.Normal.Z) > 0.99);
+            double w = Math.PI * r * r * r / 4;
+            var life = new PartFatigue("P", "bar", m, new[] { section }, 0);
+            for (int i = 0; i <= 100 * 40; i++)
+            {
+                double a = 2 * Math.PI * i / 40.0, go = (1 - Math.Cos(a)) / 2;
+                var force = section.Normal * (section.Area * (how == "pulled" ? most * go : how == "pressed" ? -4 * most * go : how == "turned" ? most * Math.Sin(a) : 0));
+                life.Add(_ => (force, how == "wrung" ? new Vec3(0, 0, most * 2 * w * Math.Sin(a)) : Vec3.Zero), 1, i * 1e-3);
+            }
+
+            var stress = how == "wrung" ? new[] { 0, 0, 0, most, 0, 0 } : new[] { how == "pressed" ? -4 * most : most, 0, 0, 0, 0, 0 };
+            double cycles = Fatigue.LifeMap(m, stress, how == "pulled" || how == "pressed")[0];
+            _out.WriteLine($"{how}: lasts {100 / life.Damage:E3} times ({cycles:E3})");
+            Assert.InRange(100 / life.Damage / cycles, 0.8, 1.25);   // (a round section of straight sides twists a little stiffer)
+
+            // and the fibres of a flexible one
+            var flex = new FlexFatigueLife("P", "strip", m, 0);
+            if (how == "wrung") return;
+            double high = how == "pressed" ? 0 : most, low = how == "pulled" ? 0 : how == "pressed" ? -4 * most : -most;
+            Assert.Equal(1 / cycles, flex.CycleDamage(high - low, (high + low) / 2, 1), 1e-9 / cycles);
+        }
+
         [Fact]
         public void ASteadyTwistTakesNothingOffAShaftThatBendsAsItTurns()
         {

@@ -42,7 +42,8 @@ namespace RobotTwin.CoreSim.Analysis.Studies
     /// the modes' cross-spectral moments ∫ fⁿ·Re(HᵢHⱼ*)·G_a df (n = 0, 1, 2, 4) are integrated once over the frequencies, and at
     /// each node the von Mises stress's spectral moments are Σᵢⱼ (SᵢᵀQSⱼ)·Mⁿᵢⱼ, Sᵢ the mode's stress there and Q von Mises's
     /// quadratic form (Preumont and Piéfort's equivalent stress PSD). Its RMS is √m₀; its fatigue damage per second Dirlik's
-    /// over the material's S-N line, the life its reciprocal.
+    /// over the material's S-N line, the life its reciprocal. [gevrek-yorulma] What breaks without flowing cracks across what pulls it: its life is that of
+    /// the plane whose normal stress varies most (the maximum variance method), where a shear is worth itself and not von Mises's √3 times it.
     /// </summary>
     public static class RandomVibration
     {
@@ -199,6 +200,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             result.CrossingRate = new double[nodes];
             result.LifeHours = new double[nodes];
             var a = new double[m, m];
+            bool cracks = BrittleStrength.Of(model.Material) != null;
             double worst = double.PositiveInfinity, highest = -1;
             for (int nd = 0; nd < nodes; nd++)
             {
@@ -217,6 +219,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
                 result.RmsStress[nd] = Math.Sqrt(Math.Max(0, m0));
                 result.CrossingRate[nd] = m0 > 0 ? Math.Sqrt(Math.Max(0, m2) / m0) : 0;
+                if (cracks) (m0, m1, m2, m4) = WorstPlane(shapeStress, moments, nd);
                 double rate = SpectralFatigue.DirlikFromMoments(m0, m1, m2, m4, kSn, cSn);
                 result.LifeHours[nd] = rate > 0 ? 1 / rate / 3600 : double.PositiveInfinity;
                 if (result.LifeHours[nd] < worst)
@@ -233,6 +236,87 @@ namespace RobotTwin.CoreSim.Analysis.Studies
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// [gevrek-yorulma] The spectral moments (0, 1, 2, 4) of the normal stress on the plane through a node where it varies most: nᵀσn is as Gaussian as each part of σ is, and its moments
+        /// are vᵀCᵖv with v the direction's six products and Cᵖ the parts' own cross moments. The widest of 49 directions, and the next three that stand well apart from it and from one another, each turned on until it widens no more.
+        /// </summary>
+        internal static (double M0, double M1, double M2, double M4) WorstPlane(double[][] shapeStress, double[][,] moments, int node)
+        {
+            int m = shapeStress.Length;
+            var c = new double[4, 6, 6];
+            var row = new double[6];
+            for (int p = 0; p < 4; p++)
+            for (int i = 0; i < m; i++)
+            {
+                Array.Clear(row, 0, 6);
+                for (int j = 0; j < m; j++)
+                for (int k = 0; k < 6; k++)
+                    row[k] += moments[p][i, j] * shapeStress[j][6 * node + k];
+                for (int q = 0; q < 6; q++)
+                for (int k = 0; k < 6; k++)
+                    c[p, q, k] += shapeStress[i][6 * node + q] * row[k];
+            }
+
+            double Along(int p, Vec3 n)
+            {
+                Span<double> v = stackalloc double[6] { n.X * n.X, n.Y * n.Y, n.Z * n.Z, 2 * n.X * n.Y, 2 * n.Y * n.Z, 2 * n.Z * n.X };
+                double sum = 0;
+                for (int q = 0; q < 6; q++)
+                for (int k = 0; k < 6; k++)
+                    sum += v[q] * c[p, q, k] * v[k];
+                return sum;
+            }
+
+            var all = new List<(double Wide, Vec3 Way)>(49);
+            for (int x = -2; x <= 2; x++)
+            for (int y = -2; y <= 2; y++)
+            for (int z = 0; z <= 2; z++)
+                if (Math.Max(Math.Abs(x), Math.Max(Math.Abs(y), z)) is var far && (far == 2 || far == 1 && x * x + y * y + z * z == 3))
+                {
+                    var n = new Vec3(x, y, z).Normalized();
+                    all.Add((Along(0, n), n));
+                }
+
+            all.Sort((p, q) => q.Wide.CompareTo(p.Wide));
+            var starts = new List<Vec3>(4);
+            foreach (var (_, n) in all)
+                if (starts.Count < 4 && starts.TrueForAll(s => Math.Abs(s.Dot(n)) < 0.9)) starts.Add(n);
+            var widest = Vec3.UnitX;
+            double wide = -1;
+            foreach (var start in starts)
+            {
+                var (most, best) = Climb(start);
+                if (most > wide) (wide, widest) = (most, best);
+            }
+
+            return (wide, Along(1, widest), Along(2, widest), Along(3, widest));
+
+            (double, Vec3) Climb(Vec3 best)
+            {
+                double most = Along(0, best);
+                void Try(Vec3 n)
+                {
+                    double s = Along(0, n);
+                    if (s > most) (most, best) = (s, n);
+                }
+
+                for (double step = 0.25; step > 1e-4;)
+                {
+                    double before = most;
+                    var side = best.Cross(Math.Abs(best.X) < 0.7 ? Vec3.UnitX : Vec3.UnitY).Normalized();
+                    var other = best.Cross(side);
+                    var from = best;
+                    Try((from + side * step).Normalized());
+                    Try((from - side * step).Normalized());
+                    Try((from + other * step).Normalized());
+                    Try((from - other * step).Normalized());
+                    if (!(most > before * (1 + 1e-12))) step /= 2;
+                }
+
+                return (most, best);
+            }
         }
 
         /// <summary>σᵢᵀ·Q·σⱼ at a node, Q von Mises's quadratic form (σ_vm² = σᵀQσ).</summary>

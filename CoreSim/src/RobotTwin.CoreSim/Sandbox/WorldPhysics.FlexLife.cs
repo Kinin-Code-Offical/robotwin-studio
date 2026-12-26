@@ -84,13 +84,15 @@ namespace RobotTwin.CoreSim.Sandbox
     /// [yorulma-omur] A flexible body's fatigue as it moves: at each of its sections (the clamp's first) the four corner
     /// fibres, each's stress with its sign every step, σ = σ_thermal ± M_A/W_A ± M_B/W_B (the sections' moments), counted by
     /// rainflow; each cycle's amplitude made fully reversed by Goodman's line (a pulling mean) and taken off the material's
-    /// S-N line, Miner's sum. The part's damage is its worst fibre's.
+    /// S-N line, Miner's sum. The part's damage is its worst fibre's. [gevrek-yorulma] What breaks without flowing wears by what pulls it:
+    /// a press counts by the share of its strength it takes (<see cref="BrittleStrength.Cycled"/>).
     /// </summary>
     public sealed class FlexFatigueLife
     {
         private readonly StreamingRainflow[] _fibres;
         private readonly double[] _closed;
         private readonly double[] _cycles;
+        private readonly BrittleStrength? _breaks;
 
         internal FlexFatigueLife(string part, string name, StructuralMaterial material, int sections, WeakPlanes? weak = null)
         {
@@ -98,6 +100,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Name = name;
             Material = material;
             Weak = weak;
+            _breaks = BrittleStrength.Of(material);
             _fibres = Enumerable.Range(0, 4 * (sections + 1)).Select(_ => new StreamingRainflow()).ToArray();
             _closed = new double[_fibres.Length];
             _cycles = new double[_fibres.Length];
@@ -139,7 +142,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A cycle's damage: Goodman's fully reversed amplitude on the S-N line.</summary>
         public double CycleDamage(double range, double mean, double count)
         {
-            double worst = Damaged(range, mean, count);
+            double worst = _breaks is { } b ? count / Fatigue.CyclesToFailure(Material, b.Cycled(mean + range / 2, mean - range / 2)) : Damaged(range, mean, count);
             foreach (var (pulled, pressed) in Felt())
             {
                 // [katman-esnek] between its layers it wears as the whole would under what they feel: pressed, they only slide

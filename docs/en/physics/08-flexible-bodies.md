@@ -66,6 +66,8 @@ Glass, ceramic, concrete and acrylic break without flowing; pulled they bear $`T
 
 and at one the part breaks. The middle line is there only when $`C > 2T`$. In full (in Turkish): [brittle breaking](../../gelistirici/tasarim/gevrek-kirilma.md).
 
+Wear reads the same share. For each end of a cycle the share of half the swing towards it is the amplitude and what is left of that end's own share the mean; Goodman's line makes them one fully reversed pull, and the worse end counts. The part of a swing that presses holds a crack shut and is not counted. Glass pressed by 100 MPa and let go therefore wears as if pulled by ±3.5 MPa. Under random vibration the life is read on the plane whose normal stress varies most.
+
 ## Thin-walled tubes
 
 A tube with $`r/t \ge 5`$ also bends with its own wall:
