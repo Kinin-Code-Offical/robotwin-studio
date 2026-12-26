@@ -494,10 +494,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 // a load that stays has to be past a section's strength for some steps; a blow breaks it as it comes, if it brings the energy
                 var stays = WorstSection(body, part);
                 part.Over = stays is { } s && s.Load.Used >= 1 ? part.Over + Scene.StepTime : 0;
-                if (HasStayed(part.Over))
+                if (HasStayed(part.Over) && stays is { } pressing && HeldShut(body, part, pressing.At, pressing.Load))   // [basinc-kapar]
+                {
+                    Drive(body, new Short(part, pressing.At, pressing.Load, Endless));
+                    part.Over = 0;
+                }
+                else if (HasStayed(part.Over))
                     (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, part.Across(stays!.Value.At, stays.Value.Load), stays.Value.Load, part.Work(part.Across(stays.Value.At, stays.Value.Load), stays.Value.Load.Split), false, false));
                 else if (group >= 0 && Struck(body, part, group, false) is { } blow)
                 {
+                    if (part.Material.Brittle && !blow.Load.Split && Parted(body, part, group, blow, _blows.TryGetValue((body, false, false), out var followed) ? followed : null) is { } parted) blow = parted;
                     var gave = blow.At;
                     blow.At = part.Across(blow.At, blow.Load);
                     double work = part.Work(blow.At, blow.Load.Split), when = Scene.Time - Scene.StepTime + blow.When;

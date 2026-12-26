@@ -82,7 +82,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static StructuralMaterial FlexStuff(WorldObject o, Vec3 size, int axis)
         {
             var m = MaterialOf(o).Structure().Filled(SolidShare(o, o.Material ?? string.Empty));
-            return m.Grain == MaterialGrain.Fibres && GrainOf(o, size) is { } way ? m.Lengthwise(way.Dot(Along(axis, 1))) : m;   // [lif-esnekligi]
+            return m.Grain != MaterialGrain.None && GrainOf(o, size) is { } way ? m.Lengthwise(way.Dot(Along(axis, 1))) : m;   // [lif-esnekligi]
         }
 
         /// <summary>

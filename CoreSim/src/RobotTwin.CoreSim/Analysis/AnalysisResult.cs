@@ -400,7 +400,7 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>How much of a print is solid (1: all of it): its stiffness and strength are its material's by as much.</summary>
         public double Solidity { get; set; } = 1;
 
-        /// <summary>[lif-esnekligi] The way its fibres run, in the part's frame; zero for a material as stiff every way.</summary>
+        /// <summary>[lif-esnekligi] The way its fibres run or its layers are stacked, in the part's frame; zero for a material as stiff every way.</summary>
         public Vec3 Grain { get; set; }
 
         internal Fem.FibreStiffness? Fibres => Fem.FibreStiffness.Of(Stuff, Grain);

@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private FibreStiffness? Elastic(int e, out StructuralMaterial m, out double lam, out double mu)
         {
             m = Effective(e);
-            var way = Weak is { Layers: false } weak ? FibreStiffness.Of(m, weak.Axis) : null;
+            var way = Weak is { } weak ? FibreStiffness.Of(m, weak.Axis) : null;
             (lam, mu) = way != null ? (way.Lame, way.Shear) : (m.Lame, m.ShearModulus);
             return way;
         }

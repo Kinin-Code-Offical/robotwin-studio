@@ -190,8 +190,10 @@ namespace RobotTwin.CoreSim.Sandbox
             var first = Asked(body, part, group, flows, false);
 
             // [katman-dayanimi] a blow that cannot pay for opening a weak plane all the way across opens it part of the way: the part bends or breaks as a whole one does
-            if (!(first is { Load: { Split: true } } f) || _struckGroups[group].Energy >= part.Work(part.Across(f.At, f.Load), true)) return first;
-            TooWeak(body, part, group, f.At, f.Load, _blows.TryGetValue((body, flows, false), out var blow) ? blow : null);   // [yarim-catlak]
+            if (!(first is { Load: { Split: true } } f)) return first;
+            var blow = _blows.TryGetValue((body, flows, false), out var followed) ? followed : null;
+            if (Parted(body, part, group, f, blow) is { } parted) return parted;
+            TooWeak(body, part, group, f.At, f.Load, blow);   // [yarim-catlak]
             return Asked(body, part, group, flows, true);
         }
 
@@ -257,7 +259,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var axis = body.PrincipalAxes.Rotate(unit);
                 if (ultimate < part.Material.Ultimate && part.Span(axis) < 0.6 * longest) continue;   // [canli-hasar] it bends along its length, not across it
                 if (part.Along(axis, SectionChain.Fewest, null) is not { } rough) continue;
-                var material = part.Material.Weak is { Layers: false } grain ? part.Solid.Lengthwise(grain.Axis.Dot(axis)) : part.Solid;   // [lif-esnekligi]
+                var material = part.Material.Weak is { } grain ? part.Solid.Lengthwise(grain.Axis.Dot(axis)) : part.Solid;   // [lif-esnekligi]
                 var probe = new StruckPart(rough, material.E, material.Nu, strength, others);
                 Into(probe);
                 if (double.IsInfinity(shortest)) return null;

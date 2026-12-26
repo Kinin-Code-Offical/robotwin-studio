@@ -244,28 +244,64 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
-        /// Between layers that carry more pressing than pulling a split stops for good where what presses beside it shuts it: the same blow again and again takes
-        /// it no further, and what is left bears it (bend/(1 − s)² against pull·(1/(1 − s) + 3s/(1 − s)²)).
+        /// Between layers a load that presses beside their middle opens a split only as far as its own pressing lets it, however large it grows: nowhere past
+        /// where it runs through the middle third of what is left (e − s·h/2 = (1 − s)·h/6). By the strength of what is left, q times what opens it takes it to
+        /// q·(1.8 − 1.6·s) − 0.8·q = (1 − s)²; the part holds.
         /// </summary>
         [Fact]
         public void WhatPressesBesideASplitStopsIt()
         {
-            var size = new Vec3(0.04, 0.006, 0.016);
-            double one = 0.1;
-            while (one < 20 && Struck("MDF", "z", size, one, 1).Run is { Breaks: { Count: 0 }, Bends: { Count: 0 } }) one *= 1.04;
-            var (p, blows, shares) = Struck("MDF", "z", size, 0.75 * one, 12);
-            _out.WriteLine($"parts at {one:0.00} m/s; at 0.75 of it after {blows} blows: {string.Join(" ", shares.Select(s => s.ToString("0.000")))}");
-            Assert.Equal(12, blows);
-            Assert.Empty(p.Breaks);
-            Assert.Equal(shares[8], shares[11], 3);
+            var size = new Vec3(0.04, 0.006, 0.06);
+            const double Arm = 0.015;
+            var m = CoreSim.Analysis.Fem.StructuralMaterial.For("MDF");
+            double Hand(double q) => q < 1 ? 0 : (2 - 1.6 * q + Math.Sqrt((2 - 1.6 * q) * (2 - 1.6 * q) - 4 * (1 - q))) / 2;
+            double opens = m.Ultimate * m.OpensShare, area = size.X * size.Y, first = opens * area / (6 * Arm / size.X - 1), third = (Arm - size.X / 6) / (size.X / 2 - size.X / 6);
+            var w = Space();
+            var block = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { X = size.X / 2, Z = 0.95 }, "ÇELİK");
+            block.IsStatic = true;
+            var bar = w.AddBody("box", size.X, size.Y, size.Z, new WorldPose { X = size.X / 2, Z = 1 }, "MDF");
+            bar.Parameters[WorldPhysics.GrainKey] = "z";
+            w.Joints.Add(new WorldJoint { Id = "J1", Kind = WorldJointKind.Fixed, ObjectA = bar.Id, ObjectB = block.Id, AnchorX = size.X / 2, AnchorZ = 1 });
+            w.Loads = new List<TimedLoad> { new TimedLoad { Id = "L1", Target = bar.Id, Kind = TimedLoadKind.Force, Z = -3 * first, Start = 0, Duration = 4, Rise = 4, At = new[] { Arm, 0, size.Z } } };
+            var p = Build(w);
+            double began = 0, share = 0, last = 0;
+            while (p.Scene.Time < 3.9 && p.Breaks.Count == 0)
+            {
+                double force = p.TimedLoadNow("L1") is { } now ? now.Force.Length : 0;
+                p.Advance(p.Step, null);
+                double s = p.StoppedCracks.Count == 0 ? 0 : p.StoppedCracks.Max(c => c.Share);
+                if (s > 0 && began == 0) began = force;
+                if (s > share + 0.02) _out.WriteLine($"{force:0.0} N ({force / first:0.00} of what opens it): {s:0.000} of the depth, by hand {Hand(force / first):0.000}");
+                if (force > 1.05 * first) Assert.InRange(s, Hand(force / first) - 0.02, Hand(force / first) + 0.01);
+                (share, last) = (Math.Max(share, s), force / first);
+            }
 
-            // the push at its hardest, 118.7 N at 15 mm from the middle of 240 mm²: 2.02 of the layers' strength in bending, 0.90 pressing
-            double At(double s) => 2.02 / ((1 - s) * (1 - s)) - 0.90 * (1 / (1 - s) + 3 * s / ((1 - s) * (1 - s)));
-            double hand = 0;
-            while (At(hand) > 1) hand += 1e-3;
-            _out.WriteLine($"by hand {hand:0.000}");
-            ValidationRecord.Row("fracture.split-stops", hand * size.X * 1000, shares[11] * size.X * 1000, "mm", 1, 1);
-            Assert.InRange(shares[11], hand - 0.03, hand + 0.03);
+            _out.WriteLine($"opens at {began:0.0} N (by hand {first:0.0}), ends at {share:0.000} (by hand {Hand(last):0.000}, {third:0.000} however hard it is pressed), {p.StoppedCracks.Count} cracks, {p.Breaks.Count} breaks, {p.Bends.Count} bends");
+            Assert.Empty(p.Breaks);
+            Assert.InRange(began, 0.99 * first, 1.02 * first);
+            Assert.True(share < third);
+            // (alike all the way up, it opens in several planes, none nearer to the next than the first was deep)
+            var planes = p.StoppedCracks.Select(c => c.At.Centre.Z).OrderBy(z => z).ToList();
+            for (int i = 1; i < planes.Count; i++) Assert.True(planes[i] - planes[i - 1] > 0.39 * size.X);
+            ValidationRecord.Row("fracture.split-stops", Hand(last) * size.X * 1000, share * size.X * 1000, "mm", 1, 1);
+        }
+
+        /// <summary>
+        /// A blow there opens it no further than so either, but the loose half swings back: blow after blow what is left between them grows less, until the
+        /// swing tears it off.
+        /// </summary>
+        [Theory]
+        [InlineData(0.32)]
+        [InlineData(0.36)]
+        [InlineData(0.42)]
+        public void TheLooseHalfOfASplitTearsOffByItsOwnSwing(double speed)
+        {
+            var (p, blows, shares) = Struck("MDF", "z", new Vec3(0.04, 0.006, 0.016), speed, 12);
+            _out.WriteLine($"{speed:0.00} m/s, after {blows} blows: {string.Join(" ", shares.Select(s => s.ToString("0.000")))}");
+            Assert.True(blows > 2);
+            Assert.True(shares[0] < 0.64);
+            for (int i = 1; i < blows - 1; i++) Assert.True(shares[i] > shares[i - 1]);
+            Assert.NotEmpty(p.Breaks);
         }
 
         /// <summary>A checkpoint keeps the cracks, and the run goes on from it as it went; breaks.list tells them.</summary>

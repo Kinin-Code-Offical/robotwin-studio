@@ -331,7 +331,7 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.concrete-pulled-->40 × 40 × 150 mm beton (C25/30) direk, başından artan kuvvetle çekiliyor: koptuğu yük (2,6 MPa × kesit) | 4,16 kN | 4,16 kN | 0,00 kN | +0,07 % | ±%1,5 |
 | <!--v:fracture.concrete-pressed-->Aynı direk, başından bastırılıyor: ezildiği yük (25 MPa × kesit) | 40,00 kN | 40,03 kN | +0,03 kN | +0,07 % | ±%1,5 |
 | <!--v:fracture.cracked-section-->20 × 50 mm kesitin kenarında derinliğinin 0,3'ü kadar çatlak (K_c 1 MPa·√m), çatlağı açan yönde eğiliyor: çatlağın ilerlediği moment (Tada, K = K_c) | 34,97 N·m | 34,97 N·m | 0,00 N·m | ≈0 % | ±%0,1 |
-| <!--v:fracture.split-stops-->Boyunca katmanlı kısa MDF çubuk (40 × 6 × 16 mm), ucuna aynı zayıf vuruşlar: katmanların arasındaki yarığın durduğu yer (kalan kesitin eğilmesi, yanındaki basınçla) | 18,4 mm | 18,5 mm | +0,1 mm | +0,5 % | ±1,2 mm |
+| <!--v:fracture.split-stops-->MDF çubuk (40 × 6 × 60 mm, katmanları yatık), üst yüzünde ortadan 15 mm yanda büyüyen basma: açan yükün üç katında katmanların arasındaki yarığın durduğu yer (q·(1,8 − 1,6·s) − 0,8·q = (1 − s)²) | 23,6 mm | 23,5 mm | 0,0 mm | −0,1 % | ±0,8 mm |
 | <!--v:fracture.piece-pulled-->20 × 20 × 200 mm cam direğin kırıldıktan sonra kalan dörtte biri artan kuvvetle çekiliyor: koptuğu yük (45 MPa × 0,25^(−1/7) × kesit) | 21,94 kN | 21,96 kN | +0,02 kN | +0,08 % | ±%1,5 |
 | <!--v:fem.concrete-pressed-->Tasarım sayfasının analizinde bastırılan beton çubuğun (kesiti 1 cm²) taşıdığı yük: yük × emniyet katsayısı (25 MPa × kesit) | 2,500 kN | 2,500 kN | 0,000 kN | ≈0 % | ±%0,01 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
@@ -356,6 +356,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.buckling-1-->Burkulma: 200 × 10 × 10 mm çelik kolon, bir ucu tutulu, öbür ucundan ekseni boyunca itilen (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0,13 % | −2 / +1 % |
 | <!--v:fem.fibres-askew-->Lifi çekme yönüne 45° duran çam blok: esneklik modülü (1/E = c⁴/E∥ + s⁴/E⊥ + s²c²(1/G − 2ν/E∥)) | 1,3557 GPa | 1,3557 GPa | 0,0000 GPa | ≈0 % | ±10⁻⁶ |
 | <!--v:fem.wood-across-->Bir ucu ankastre, lifi enine duran çam çıta: uç sehimi (Timoshenko kirişi, E⊥ ile) | 6,025 mm | 6,010 mm | −0,015 mm | −0,25 % | ±%3 |
+| <!--v:fem.mdf-through-->Kalınlığı boyunca çekilen MDF blok: esneklik modülü (düzlemindekinin 0,027'si) | 94,50 MPa | 94,50 MPa | 0,00 MPa | ≈0 % | ±10⁻⁶ |
+| <!--v:fem.plywood-slides-->Bir ucu ankastre kısa kalın kontrplak (90 × 30 × 18 mm), ucunda 100 N: uç sehimi (P·L³/(3·E·I) + 1,2·P·L/(G·A), %18'i katların kayması) | 0,2555 mm | 0,2519 mm | −0,0036 mm | −1,4 % | ±%3 |
 | <!--v:fem.large-bend-->Büyük sehim: ucunda 2·EI/L² ölü yük taşıyan 200 × 5 × 5 mm çelik konsolun ucunun inişi (elastika) | 98,69 mm | 98,45 mm | −0,25 mm | −0,2 % | ±%2 |
 | <!--v:fem.postbuckling-->Burkulma sonrası: aynı çubuk ekseni boyunca Euler yükünün 1,2 katına itilince ucunun yana sehimi (burkulma sonrası elastika) | 129,8 mm | 128,2 mm | −1,6 mm | −1,2 % | ±%2 |
 | <!--v:fem.hertz-->Temas: 1,5 mm temas yarıçapı için katı düzleme bastırılan çelik kürenin (R 10 mm) tepe basıncı (Hertz; ağ altında 0,15 mm'ye ikiye bölünerek inceltildi) | 20,99 GPa | 20,94 GPa | −0,05 GPa | −0,2 % | ±%5 |

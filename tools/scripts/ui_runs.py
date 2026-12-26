@@ -41,6 +41,8 @@ JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))
 
 def run(exe, flag, states, out, timeout=300):
     """states: argument lists for the studio. Returns the report's rows (split at tabs) and the states that did not end well."""
+    if os.path.isdir(out):   # (found out after the last state, it would cost the whole round)
+        raise SystemExit(f'--out names a file: {out} is a folder')
     failed, lines = [], []
     with tempfile.TemporaryDirectory(prefix='robotwin-ui-') as folder:
         def one(i):

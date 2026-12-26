@@ -91,7 +91,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     if (m == null || !(m.E > 0)) return;
                     double deep = Math.Min(Deep(body, way), 0.95 * side * (1 - m.Nu * m.Nu));
-                    if (m.Grain == MaterialGrain.Fibres && ItemOfBody(body) is { } it && WeakOf(it, m) is { } weak) m = m.Lengthwise(way.Dot(weak.Axis));
+                    if (m.Grain != MaterialGrain.None && ItemOfBody(body) is { } it && WeakOf(it, m) is { } weak) m = m.Lengthwise(way.Dot(weak.Axis));
                     open += deep / m.E;
                     slide += deep * 2 * (1 + m.Nu) / (3 * m.E);   // (sheared from its glued face to none at the other)
                 }

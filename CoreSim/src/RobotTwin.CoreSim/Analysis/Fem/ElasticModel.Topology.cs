@@ -302,7 +302,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 var el = Mesh.Elements[e];
                 var me = MaterialOf(e);
-                var way = Weak is { Layers: false } weak ? FibreStiffness.Of(me, weak.Axis) : null;
+                var way = Weak is { } weak ? FibreStiffness.Of(me, weak.Axis) : null;
                 double lam = way?.Lame ?? me.Lame, mu = way?.Shear ?? me.ShearModulus, sum = 0;
                 var six = way != null ? new double[6] : null;
                 for (int q = 0; q < rules.Length; q++)

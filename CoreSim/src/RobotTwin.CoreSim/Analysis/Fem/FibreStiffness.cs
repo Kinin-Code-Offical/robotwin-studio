@@ -7,6 +7,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// [lif-esnekligi] The elasticity of a material whose fibres run one way: stiff along them, much softer across them and in sliding along them, alike
     /// all round them. σ = λ·tr(ε)·I + 2μ·ε + α·[(p·ε·p)·I + tr(ε)·p⊗p] + 2δ·(p⊗ε·p + ε·p⊗p) + β·(p·ε·p)·p⊗p with p the fibres' way: what a material
     /// alike every way has (λ, μ) and what the fibres add to it, so every sum of the solver keeps its shape and takes the rest from here.
+    /// [katman-esnekligi] Plywood and MDF are the same the other way round: alike all round in their plane, soft the one way through their layers.
     /// </summary>
     internal sealed class FibreStiffness
     {
@@ -17,7 +18,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         private FibreStiffness(StructuralMaterial m, Vec3 way)
         {
             _p = way.Normalized();
-            (_along, _across, _nu, _nuAcross, _slide) = (m.E, m.E * m.AcrossShare, m.Nu, m.NuAcross, m.E * m.SlideStiffness);
+            (_along, _across, _nu, _nuAcross, _slide) = m.Grain == MaterialGrain.Layers
+                ? (m.E * m.AcrossShare, m.E, m.NuAcross * m.AcrossShare, m.Nu, m.E * m.SlideStiffness)
+                : (m.E, m.E * m.AcrossShare, m.Nu, m.NuAcross, m.E * m.SlideStiffness);
             double n = _across / _along, d = 1 - _nuAcross - 2 * n * _nu * _nu;
             double c11 = _along * (1 - _nuAcross) / d, c12 = _across * _nu / d;
             Lame = _across * (_nuAcross + n * _nu * _nu) / ((1 + _nuAcross) * d);
@@ -27,8 +30,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             _be = c11 - Lame - 2 * Shear - 2 * _al - 4 * _de;
         }
 
-        /// <summary>A material's, its fibres along <paramref name="way"/>; null for one that is as stiff every way.</summary>
-        public static FibreStiffness? Of(StructuralMaterial m, Vec3 way) => m.Grain == MaterialGrain.Fibres && m.AcrossShare < 1 && way.LengthSquared > 1e-18 ? new FibreStiffness(m, way) : null;
+        /// <summary>A material's, its fibres along <paramref name="way"/> or its layers stacked along it; null for one that is as stiff every way.</summary>
+        public static FibreStiffness? Of(StructuralMaterial m, Vec3 way) => m.Grain != MaterialGrain.None && m.AcrossShare < 1 && way.LengthSquared > 1e-18 ? new FibreStiffness(m, way) : null;
 
         /// <summary>What the fibres add to a stress (xx yy zz xy yz zx) under a strain, its last three the shear angles.</summary>
         public void AddStress(double exx, double eyy, double ezz, double gxy, double gyz, double gzx, double[] s, int o)
@@ -99,6 +102,20 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             into[at + 3] = 2 * E(s[o + 3], x, y, tx, ty, 0);
             into[at + 4] = 2 * E(s[o + 4], y, z, ty, tz, 0);
             into[at + 5] = 2 * E(s[o + 5], z, x, tz, tx, 0);
+        }
+
+        /// <summary>
+        /// [katman-esnekligi] The modulus E' that turns a crack's stress intensity into the energy it lets go, G = K²/E', where the crack lies across
+        /// <paramref name="normal"/> and grows along <paramref name="on"/> (Sih, Paris and Irwin): 1/E' = √(a₁₁·a₂₂/2)·√(√(a₂₂/a₁₁) + (2·a₁₂ + a₆₆)/(2·a₁₁)).
+        /// </summary>
+        public double BesideCrack(Vec3 on, Vec3 normal)
+        {
+            Vec3 x = on.Normalized(), y = normal.Normalized();
+            double Of(double one, double two, double shear) => Compliance(
+                one * x.X * x.X + two * y.X * y.X + 2 * shear * x.X * y.X, one * x.Y * x.Y + two * y.Y * y.Y + 2 * shear * x.Y * y.Y, one * x.Z * x.Z + two * y.Z * y.Z + 2 * shear * x.Z * y.Z,
+                one * x.X * x.Y + two * y.X * y.Y + shear * (x.X * y.Y + x.Y * y.X), one * x.Y * x.Z + two * y.Y * y.Z + shear * (x.Y * y.Z + x.Z * y.Y), one * x.Z * x.X + two * y.Z * y.X + shear * (x.Z * y.X + x.X * y.Z));
+            double a11 = Of(1, 0, 0), a22 = Of(0, 1, 0), a66 = Of(0, 0, 1), a12 = (Of(1, 1, 0) - a11 - a22) / 2;
+            return 1 / (Math.Sqrt(a11 * a22 / 2) * Math.Sqrt(Math.Sqrt(a22 / a11) + (2 * a12 + a66) / (2 * a11)));
         }
 
         /// <summary>A sheet of it, free of stress across its face (the third axis): what its first two ways resist stretching by, each one's part in the other, and shear.</summary>

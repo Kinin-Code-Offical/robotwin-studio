@@ -52,6 +52,12 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>Closer than this (m) a crack in a plane beside it is the same one.</summary>
             internal double Near => Math.Min(Crack.Depth, At.Area / Crack.Depth) / 2;
 
+            /// <summary>
+            /// As far beside it (m) as it has gone in, it leaves nothing to open another by: what loads a plane there drives this one on. What slides along a
+            /// part's length loads the planes beside a split as before.
+            /// </summary>
+            internal double Relieves => Aslant ? Near : Math.Max(Near, Crack.Share * Crack.Depth);
+
             /// <summary>Where it shows on the surface, and the way out of the part there: lines in its body's frame.</summary>
             public IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines { get; internal set; } = Array.Empty<(Vec3, Vec3, Vec3)>();
         }
@@ -94,11 +100,51 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void TooWeak(SceneBody body, Breakable part, int group, SolidSection gave, in SolidSection.Load load, Blow? blow)
         {
-            // (it was followed to where the strength was reached; its hardest, had nothing opened, comes after that)
-            var most = load;
+            var most = Hardest((gave, load, 0, false), blow);
+            _short[body] = new Short(part, most.At, most.Load, _struckGroups[group].Energy);
+        }
+
+        /// <summary>A blow is followed to where the strength is reached; its hardest, had nothing opened, comes after that.</summary>
+        private static (SolidSection At, SolidSection.Load Load, double When, bool Pressed) Hardest((SolidSection At, SolidSection.Load Load, double When, bool Pressed) gave, Blow? blow)
+        {
+            var most = gave;
             foreach (var (on, shortest, _) in blow?.Along ?? new List<(StruckPart, double, bool)>())
-                if (on.Run(shortest, toTheEnd: true) is { } o && o.Load.Split == load.Split && o.Load.Used > most.Used) (gave, most) = (o.At, o.Load);
-            _short[body] = new Short(part, gave, most, _struckGroups[group].Energy);
+                if (on.Run(shortest, toTheEnd: true) is { } o && o.Load.Split == gave.Load.Split && o.Load.Used > most.Load.Used) most = (o.At, o.Load, o.When, o.Pressed);
+            return most;
+        }
+
+        /// <summary>
+        /// The section a blow parts, of the first past its strength and the hardest used: what its energy opens all the way across and nothing holds shut. A
+        /// whole one may give first and take more than the blow has, where what an earlier crack left standing takes next to nothing. Null: it parts none.
+        /// </summary>
+        private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Parted(SceneBody body, Breakable part, int group, (SolidSection At, SolidSection.Load Load, double When, bool Pressed) first, Blow? blow)
+        {
+            bool Pays((SolidSection At, SolidSection.Load Load, double When, bool Pressed) x) => _struckGroups[group].Energy >= part.Work(part.Across(x.At, x.Load), x.Load.Split);
+            bool pays = Pays(first);
+            if (pays && !first.Load.Split) return first;
+            var most = Hardest(first, blow);
+            if (HeldShut(body, part, most.At, most.Load)) return null;
+            return pays ? first : !ReferenceEquals(most.At, first.At) && Pays(most) ? most : ((SolidSection, SolidSection.Load, double, bool)?)null;
+        }
+
+        /// <summary>Energy enough for any crack (J): what a load that stays brings.</summary>
+        private const double Endless = 1e12;
+
+        /// <summary>
+        /// [basinc-kapar] A split along a weak plane stops where what presses beside it shuts it, whatever drives it: such a load opens the plane so far
+        /// and parts nothing.
+        /// </summary>
+        private bool HeldShut(SceneBody body, Breakable part, SolidSection gave, in SolidSection.Load load) =>
+            load.Split && Course(body, new Short(part, gave, load, Endless)) is { Aslant: false, To: < 1 };
+
+        /// <summary>Where the crack a load opens (or takes on) in a part lies, what drives it, and how far it goes (1: through).</summary>
+        private sealed class Way
+        {
+            public StoppedCrack? Known;
+            public SolidSection At = null!;
+            public Vec3 Side;
+            public bool Aslant, Split;
+            public double Depth, From, To, Beyond, Parts, Stiffness, Opens, Slips;
         }
 
         /// <summary>The blows that parted nothing drive their cracks on, those of the bodies whose step is not lived again.</summary>
@@ -110,7 +156,7 @@ namespace RobotTwin.CoreSim.Sandbox
             _short.Clear();
         }
 
-        private void Drive(SceneBody body, Short blow)
+        private Way? Course(SceneBody body, Short blow)
         {
             var part = blow.Part;
             var at = part.Across(blow.Gave, blow.Load);
@@ -118,7 +164,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bool aslant = !ReferenceEquals(at, blow.Gave);
             if (!aslant)
             {
-                if (at.Opens(blow.Load.Force, blow.Load.Moment) is not { } edge) return;
+                if (at.Opens(blow.Load.Force, blow.Load.Moment) is not { } edge) return null;
                 side = edge;
             }
             else
@@ -133,19 +179,32 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // one that stands beside it already is the one that goes on
             var known = _stopped.Find(c => ReferenceEquals(c.Body, body) && c.Split == (blow.Load.Split && part.Material.Weak != null) && c.Aslant == aslant && Math.Abs(c.Normal.Dot(at.Normal)) > 0.998
-                && Math.Abs((c.At.Centre - at.Centre).Dot(c.Normal)) < c.Near && (aslant || c.Side.Dot(side) > 0.7));
+                && Math.Abs((c.At.Centre - at.Centre).Dot(c.Normal)) < c.Relieves && (aslant || c.Side.Dot(side) > 0.7));
             if (known != null) (at, side, depth) = (known.At, known.Side, known.Depth);
 
             var weak = blow.Load.Split ? part.Material.Weak : null;
-            double stiffness = weak is { Layers: false } grain ? part.Solid.Lengthwise(grain.Axis.Dot(at.Normal)).E : part.Material.Stiffness;
+            double stiffness = part.Material.Weak is { } grain && Analysis.Fem.FibreStiffness.Of(part.Solid, grain.Axis) is { } fibres ? fibres.BesideCrack(side, at.Normal) : part.Material.Stiffness;
             double opens = part.Material.Ultimate * (weak?.Opens ?? 1), slips = part.Material.Ultimate * (weak?.Slides ?? 1), parts = at.Work(part.Material, weak != null) / at.Area;
             double from = known?.Share ?? 0, by = 1;
             var (bends, pulls, slides) = aslant ? (0, 0, slips * blow.Load.Used * (1 - from)) : at.Across(side, depth, blow.Load.Force, blow.Load.Moment);   // (what slides the plane along itself, by how near it is to giving)
             if (known == null && EdgeCrack.Net(0, bends, pulls, slides, opens, slips) is > 0 and var net) by = net / blow.Load.Used;   // (the edge's stress as its strength was judged by)
-            double beyond = Beyond(body, at, side), to = Math.Min(EdgeCrack.Through - beyond, EdgeCrack.Stops(from, depth, at.Area, bends, pulls, slides, stiffness, parts, opens * by, slips * by, blow.Energy, beyond));
+            double beyond = Beyond(body, at, side);
+            return new Way
+            {
+                Known = known, At = at, Side = side, Aslant = aslant, Split = weak != null, Depth = depth, From = from, Beyond = beyond, Parts = parts, Stiffness = stiffness, Opens = opens, Slips = slips,
+                To = EdgeCrack.Stops(from, depth, at.Area, bends, pulls, slides, stiffness, parts, opens * by, slips * by, blow.Energy, beyond)
+            };
+        }
+
+        private void Drive(SceneBody body, Short blow)
+        {
+            if (Course(body, blow) is not { } way) return;
+            var part = blow.Part;
+            var (known, at, aslant, from, beyond) = (way.Known, way.At, way.Aslant, way.From, way.Beyond);
+            double to = Math.Min(EdgeCrack.Through - beyond, way.To);
             if (!(to - from > Further)) return;
 
-            var crack = new SectionCrack(side, depth, to, parts, stiffness, opens, slips, weak != null) { Beyond = beyond };
+            var crack = new SectionCrack(way.Side, way.Depth, to, way.Parts, way.Stiffness, way.Opens, way.Slips, way.Split) { Beyond = beyond };
             if (known == null) _stopped.Add(known = new StoppedCrack { ObjectId = part.Item.Object.Id, Body = body, At = at, Aslant = aslant });
             Set(known, crack);
             known.Time = Scene.Time;

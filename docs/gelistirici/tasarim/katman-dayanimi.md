@@ -100,12 +100,20 @@ Lifli malzeme life dik her yönde aynıdır (enine izotrop). Beş sabiti vardır
 | Balsa | 0,03 | 0,045 | malzemenin | 0,45 | aynı çizelge |
 | Karbon çubuk | 0,08 | 0,04 | malzemenin | 0,4 | tek yönlü karbon–epoksi levhanın bilinen değerleri |
 
+Levhalarda (kontrplak, MDF) sıra terstir: düzlemlerinde her yön aynı, kalınlıkları boyunca yumuşaktırlar. Aynı beş sabit kalınlık eksenine göre yazılır:
+
+| Malzeme | E⊥/E (düzlem) | G/E | ν (düzlemde) | ν (kalınlığa) | Kaynak |
+|---|---|---|---|---|---|
+| MDF | 0,027 | 0,066 | malzemenin | 0,32 | Ganev ve ark., yoğunluğa göre ölçülen E₁, E₃, G₁₃, ν₁₃ (667 ve 786 kg/m³'ün ortası) |
+| Kontrplak | 0,149 | 0,053 | malzemenin | 0,426 | huş kaplama, Wood Handbook çizelge 5-1; art arda dik duran katların paralel toplamı |
+
 - **Katı çözücü** (`FibreStiffness`): gerilme λ, μ ve lif yönündeki üç ek terimle bulunur; ısıl gerilme, cıvata, burkulma, büyük yer değiştirme, topoloji
   ve ağ sıklaştırma aynı sınıfı kullanır. Plastik analiz her yönde aynı E ile çözer; ön denetim bunu yazar.
 - **Kirişler** (render'ın kirişi, esnek gövde, vurulan parça): boyun lifle yaptığı açıdaki E, `StructuralMaterial.Lengthwise`.
 - **Esnek plaka**: düzlem gerilmenin Q₁₁, Q₂₂, Q₁₂, Q₆₆ katsayıları. Kenarlara eğik duran lifin eğilme–burulma bağı alınmaz.
 
-Kontrplak, MDF ve FR4 kalınlıkları boyunca da düzlemlerindeki kadar sert sayılır.
+Kontrplağın düzlemindeki kayma sertliği her yönde aynı malzemeninki sayılır; gerçekte dörtte biri kadardır. FR4 kalınlığı boyunca da düzlemindeki
+kadar sert alınır: kartlar ince olduğundan sehime etkisi binde birin altındadır. Cıvatanın sıktığı bölgenin yayı düzlemdeki E ile hesaplanır.
 
 ## Tasarım sayfasının analizi
 
