@@ -6972,8 +6972,10 @@ asamalar:
     alan: Performans
     oncelik: P2
     kim: Ana oturum
-    durum: yapilacak
-    not: '0.14''teki per-simd''in devamı (7 Aralık); SPH çekirdekleri e-sivi-dokme''de. 25 Aralık: ölçüldü, bir gerilme çözümünde birleştirme sürenin %7–10''u, çarpanlara ayırma geri kalanıydı; o seçim düzeltildi (carpan-secimi: iki yönde geniş parçada 5–14 kat), birleştirme şekil türevlerini bir kez bularak yarıya, gerilme okuma üçte ikiye indi, son bitine kadar aynı. Kalan: esnek gövdelerin döngüleri.'
+    durum: bitti
+    tarih: 2026-12-26
+    kanit: '26 Aralık: vektörlenecek sıcak döngü kalmadı. Yüklü makinede kâğıt 0,60, esnek gövdeler 0,75 saniyede bir simülasyon saniyesi; hazır dünyalardan yalnız iki sıvı dünyası gerçek zamandan yavaş, o iş e-sivi-dokme.'
+    not: '0.14''teki per-simd''in devamı (7 Aralık); SPH çekirdekleri e-sivi-dokme''de. 25 Aralık: ölçüldü, bir gerilme çözümünde birleştirme sürenin %7–10''u, çarpanlara ayırma geri kalanıydı; o seçim düzeltildi (carpan-secimi: iki yönde geniş parçada 5–14 kat), birleştirme şekil türevlerini bir kez bularak yarıya, gerilme okuma üçte ikiye indi, son bitine kadar aynı. 26 Aralık: esnek gövdelerin çarpma döngüleri zaten vektörlü; kalan tekil işler (çarpanlara ayırma, geri çözme, hava filmi) da vektörlenip iki yapı aynı anda ölçüldü, bütün adımın en çok %4''ü, geri alındı.'
   - id: fsi-2
     baslik: 'Akış ile yapının bağı: kanat ucu sehimi ve 3B'
     ayrinti: 'Kanat ucu sehiminin kıyasın 2 katı çıkmasının giderilmesi, 3B bölümlenmiş bağlama; CFD''deki kilitlenme ve akış–yapı bağı.'
