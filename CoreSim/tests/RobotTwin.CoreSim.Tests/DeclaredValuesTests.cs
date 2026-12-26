@@ -73,7 +73,6 @@ namespace RobotTwin.CoreSim.Tests
             ["qtr-8rc"] = "seed",
             ["robot-arm"] = "q0 autostart loop profile override safety_restart pathcheck",
             ["rotary-actuator"] = "bore angle pinion supply flow speed air",
-            ["sensor-module"] = "quantity",
             ["servo"] = "lead",
             ["solenoid-valve"] = "normally",
             ["stepper"] = "length"

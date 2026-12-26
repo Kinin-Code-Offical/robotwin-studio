@@ -194,7 +194,16 @@ namespace RobotWin.Studio.Pages
             }
 
             var values = W.Library.ResolveParameters(W.Library.Find(part.PartId)!, part.PresetId != null ? W.Library.FindPreset(part.PresetId) : null, part.Parameters);
-            if (!values.TryGetValue(def.Key, out var text) || !SiValue.TryParse(text, out double v)) return;
+            if (!values.TryGetValue(def.Key, out var text)) return;
+            if (!SiValue.TryParse(text, out double v))
+            {
+                // a value that was not given: a thermometer's temperature is the room's
+                _dcFrom.Text = "0";
+                _dcTo.Text = unit == "°C" ? "100" : "1";
+                _dcLog.IsChecked = false;
+                return;
+            }
+
             if (v > 0)
             {
                 _dcFrom.Text = SiValue.Shown(v / 10, string.Empty);

@@ -112,11 +112,16 @@ namespace RobotTwin.CoreSim.Design
             }, !does);
         }
 
+        /// <summary>[oda-isisi] Whether a module that measures <paramref name="quantity"/> is a TMP36 (true) or an LM35 (false); null: neither.</summary>
+        internal static bool? Thermometer(string quantity, string model) =>
+            quantity != "temperature" ? null
+            : model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0 ? true
+            : model.IndexOf("LM35", StringComparison.OrdinalIgnoreCase) >= 0 ? false : (bool?)null;
+
         /// <summary>An analog module by what it measures: a thermometer takes the temperature, a thumb stick its place, any other its output.</summary>
         private static HandWorked Module(ControlledSource source, string quantity, string model)
         {
-            bool tmp36 = model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0;
-            if (quantity == "temperature" && (tmp36 || model.IndexOf("LM35", StringComparison.OrdinalIgnoreCase) >= 0))
+            if (Thermometer(quantity, model) is { } tmp36)
                 return new HandWorked(Temperature, "°C", tmp36 ? -40 : 0, tmp36 ? 125 : 150, source, () => (source.Level - (tmp36 ? 0.5 : 0)) * 100,
                     v => source.Level = Sandbox.Sensing.WorldSensing.TemperatureVolts(tmp36, v)) { Quantity = quantity, Model = model };
             return new HandWorked(quantity == "position" ? Knob : Level, source.Ratiometric ? string.Empty : "V", 0, source.Ratiometric ? 1 : 100, source, () => source.Level,

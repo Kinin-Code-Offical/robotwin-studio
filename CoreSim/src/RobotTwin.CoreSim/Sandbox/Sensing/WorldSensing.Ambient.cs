@@ -80,6 +80,34 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
         }
 
+        /// <summary>[oda-isisi] The thermometers on the design boards: each as warm as the board it is on, which only a part standing on its own was.</summary>
+        private void BindBoardThermometers(WorldCircuit circuit)
+        {
+            if (_physics == null) return;
+            var library = PartLibrary.Default;
+            foreach (var o in _world.Objects)
+            {
+                if (o.Kind != WorldObjectKind.Board || _world.FindDesign(o.DesignId)?.Package.Schematic is not { } drawn) continue;
+                var design = Variants.Active(drawn);
+                foreach (var part in design.Parts)
+                {
+                    if (library.Find(part.PartId) is not { } def) continue;
+                    var devices = circuit.DevicesOf(o.Id, part.RefDes);
+                    foreach (var ntc in devices.OfType<Thermistor>()) _thermos.Add(new ThermoUnit { Object = o, Ntc = ntc });
+                    if (def.Id == "sensor-module" && devices.OfType<ControlledSource>().FirstOrDefault() is { } source) BindThermometer(o, source, design.ResolveParameters(library, part));
+                }
+            }
+        }
+
+        /// <summary>An LM35's or a TMP36's output follows the temperature of the object it is on; false: the module is neither.</summary>
+        private bool BindThermometer(WorldObject o, ControlledSource source, IReadOnlyDictionary<string, string> p)
+        {
+            string Text(string key) => p.TryGetValue(key, out var v) ? v : string.Empty;
+            if (HandWorked.Thermometer(Text("quantity"), Text("model")) is not { } tmp36) return false;
+            _thermos.Add(new ThermoUnit { Object = o, Source = source, Tmp36 = tmp36 });
+            return true;
+        }
+
         private void BindAmbient(WorldObject o, string refDes, Dictionary<string, string> p, IReadOnlyList<AnalogDevice> devices)
         {
             if (_physics == null) return;   // a world without its physics keeps the values its parts were given
@@ -106,14 +134,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 foreach (var e in WorldLights.EmittersOf(def, p, devices))
                     _emitters.Add(new LightUnit { Object = o, Emitter = e });
 
-            if (def?.Id != "sensor-module" || devices.OfType<ControlledSource>().FirstOrDefault() is not { } source) return;
+            if (def?.Id != "sensor-module" || devices.OfType<ControlledSource>().FirstOrDefault() is not { } source || BindThermometer(o, source, p)) return;
             string quantity = p.TryGetValue("quantity", out var q) ? q : string.Empty;
-            string model = p.TryGetValue("model", out var m) ? m : string.Empty;
             switch (quantity)
             {
-                case "temperature" when model.IndexOf("LM35", StringComparison.OrdinalIgnoreCase) >= 0 || model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0:
-                    _thermos.Add(new ThermoUnit { Object = o, Source = source, Tmp36 = model.IndexOf("TMP36", StringComparison.OrdinalIgnoreCase) >= 0 });
-                    break;
                 case "motion":
                     _pirs.Add(new PirUnit { Object = o, Source = source, RefDes = refDes });
                     break;

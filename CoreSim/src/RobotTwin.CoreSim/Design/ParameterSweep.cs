@@ -36,7 +36,7 @@ namespace RobotTwin.CoreSim.Design
 
         public int Failed { get; private set; }
 
-        /// <summary>A part's parameters that take a number (its current value reads as one), by their keys.</summary>
+        /// <summary>A part's parameters that take a number (its current value reads as one, or it has a unit and none was given), by their keys.</summary>
         public static IEnumerable<ParameterDefinition> Sweepable(SchematicPart part, PartLibrary library)
         {
             var def = library.Find(part.PartId);
@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Design
             var preset = part.PresetId != null ? library.FindPreset(part.PresetId) : null;
             var values = library.ResolveParameters(def, preset, part.Parameters);
             foreach (var p in def.Parameters)
-                if ((p.Choices == null || p.Choices.Length == 0) && values.TryGetValue(p.Key, out var v) && SiValue.TryParse(v, out _))
+                if ((p.Choices == null || p.Choices.Length == 0) && values.TryGetValue(p.Key, out var v) && (SiValue.TryParse(v, out _) || (v.Length == 0 && p.Unit.Length > 0)))
                     yield return p;
         }
 
@@ -70,7 +70,7 @@ namespace RobotTwin.CoreSim.Design
                 for (int i = 0; i < points; i++)
                 {
                     part.Parameters[spec.Key] = values[i].ToString("R", CultureInfo.InvariantCulture);
-                    var compiled = CircuitCompiler.Compile(schematic, library);
+                    var compiled = CircuitCompiler.Compile(schematic, library, new CompileOptions { AmbientC = ambientC });
                     if (names == null)
                     {
                         names = (nets ?? compiled.NodeByNet.Keys).Where(n => compiled.NodeByNet.ContainsKey(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

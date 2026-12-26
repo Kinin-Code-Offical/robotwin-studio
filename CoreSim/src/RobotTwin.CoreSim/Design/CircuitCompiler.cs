@@ -150,7 +150,7 @@ namespace RobotTwin.CoreSim.Design
 
                 try
                 {
-                    var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices, pin => reached.Contains(refDes + "." + pin));
+                    var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices, pin => reached.Contains(refDes + "." + pin)) { AmbientC = options?.AmbientC ?? 25 };
                     def.Build(built);
                     SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(refDes, pin));   // [ters-besleme]
                 }

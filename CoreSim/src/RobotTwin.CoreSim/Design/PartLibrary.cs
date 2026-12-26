@@ -94,6 +94,9 @@ namespace RobotTwin.CoreSim.Design
         public AnalogCircuit Circuit { get; }
         public List<AnalogDevice> Devices { get; }
 
+        /// <summary>[oda-isisi] The temperature of the room it is built for (°C).</summary>
+        public double AmbientC { get; internal set; } = 25;
+
         public int Pin(string name) => _pinNode(name);
 
         /// <summary>[kesme-ucu] Whether a wire, a cable or a label goes to the pin: what only drives such a pin is left out without one.</summary>

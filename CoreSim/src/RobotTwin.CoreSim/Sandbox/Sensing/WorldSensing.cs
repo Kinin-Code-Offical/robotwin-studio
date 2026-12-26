@@ -110,6 +110,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
 
             s.BindBoardLights(circuit);   // [bas-isik] WorldSensing.Ambient.cs
+            s.BindBoardThermometers(circuit);   // [oda-isisi] WorldSensing.Ambient.cs
             s.BindSceneLights();   // [isik] WorldSensing.Ambient.cs
             s.BindWorldSound();   // [ses] WorldSensing.Sound.cs
             return s;

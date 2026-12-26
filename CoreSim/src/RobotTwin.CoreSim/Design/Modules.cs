@@ -249,7 +249,7 @@ namespace RobotTwin.CoreSim.Design
 
                 var devices = new List<Analog.AnalogDevice>();
                 def.Build(new PartBuildContext(prefix + innerRef, ctx.Circuit, PinNode, parameters, devices, pin => netlist.NetOf(innerRef, pin) is { } net
-                    && (net.Connections.Count > 1 || (portByNet.TryGetValue(net.Name, out var port) && ctx.Wired(port)))));
+                    && (net.Connections.Count > 1 || (portByNet.TryGetValue(net.Name, out var port) && ctx.Wired(port)))) { AmbientC = ctx.AmbientC });
                 ctx.Devices.AddRange(devices);
             }
         }

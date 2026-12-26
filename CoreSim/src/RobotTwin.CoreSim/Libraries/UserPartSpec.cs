@@ -430,7 +430,7 @@ namespace RobotTwin.CoreSim.Libraries
                             parameters[k] = v.Length > 0 ? v : baseDef.DefaultParameter(k);
                         }
 
-                        baseDef.Build(new PartBuildContext(ctx.RefDes, ctx.Circuit, pin => PinOrOpen(ctx, pin), parameters, ctx.Devices, ctx.Wired));
+                        baseDef.Build(new PartBuildContext(ctx.RefDes, ctx.Circuit, pin => PinOrOpen(ctx, pin), parameters, ctx.Devices, ctx.Wired) { AmbientC = ctx.AmbientC });
                     };
                 }
 

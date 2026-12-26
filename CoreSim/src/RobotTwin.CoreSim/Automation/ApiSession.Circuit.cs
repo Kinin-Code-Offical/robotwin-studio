@@ -67,7 +67,8 @@ namespace RobotTwin.CoreSim.Automation
             // [d7-8] a DC sweep of the draft, as SPICE's .DC: the running simulation is not touched
             Add("circuit.dc_sweep", "{source, from, to, points=51, nets?[], ambient?} → {source, values[], nets{name: []}, current[], failed}", p =>
             {
-                var compiled = CircuitCompiler.Compile(Chosen, _host.Library);
+                double ambient = J.Celsius(p, "ambient", 25);
+                var compiled = CircuitCompiler.Compile(Chosen, _host.Library, new CompileOptions { AmbientC = ambient });
                 string source = J.ReqStr(p, "source");
                 var sweepable = Analog.DcSweep.Sweepable(compiled).Select(d => d.Id).ToList();
                 if (!sweepable.Contains(source, StringComparer.OrdinalIgnoreCase))
@@ -79,7 +80,7 @@ namespace RobotTwin.CoreSim.Automation
                 var nets = J.StrList(p, "nets");
                 foreach (var n in nets)
                     if (!compiled.NodeByNet.ContainsKey(n)) throw ApiException.Missing("node", n, compiled.NodeByNet.Keys);
-                var sweep = Analog.DcSweep.Run(compiled, source, from, to, points, nets.Count > 0 ? nets : null, J.Celsius(p, "ambient", 25));
+                var sweep = Analog.DcSweep.Run(compiled, source, from, to, points, nets.Count > 0 ? nets : null, ambient);
                 var netJson = new JsonObject();
                 foreach (var kv in sweep.Nets.OrderBy(kv => kv.Key, StringComparer.Ordinal)) netJson[kv.Key] = J.Arr(kv.Value);
                 return new JsonObject
@@ -777,7 +778,8 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[gurultu-analizi] The draft compiled and at its operating point, the output and reference nodes, the source, the frequencies.</summary>
         private (Analog.AnalogSimulator Sim, int Output, int Reference, string? Source, List<double> Frequencies) SmallSignalDraft(JsonObject p, bool needSource)
         {
-            var compiled = CircuitCompiler.Compile(Chosen, _host.Library);
+            double ambient = J.Celsius(p, "ambient", 25);
+            var compiled = CircuitCompiler.Compile(Chosen, _host.Library, new CompileOptions { AmbientC = ambient });
             string output = J.ReqStr(p, "output"), reference = J.Str(p, "reference") ?? "GND";
             if (!compiled.NodeByNet.TryGetValue(output, out int outNode)) throw ApiException.Missing("output", output, compiled.NodeByNet.Keys);
             int refNode = 0;
@@ -794,7 +796,7 @@ namespace RobotTwin.CoreSim.Automation
             if (perDecade < 1 || perDecade > 1000) throw ApiException.BadParam("per_decade", "must be within 1 … 1000");
             var f = Analog.AnalogSimulator.Decades(from, to, perDecade).ToList();
             if (f.Count > 20001) throw ApiException.BadParam("per_decade", "at most 20001 frequencies");
-            var sim = new Analog.AnalogSimulator(compiled.Circuit, new Analog.AnalogOptions { AmbientTempC = J.Celsius(p, "ambient", 25) });
+            var sim = new Analog.AnalogSimulator(compiled.Circuit, new Analog.AnalogOptions { AmbientTempC = ambient });
             sim.Initialize(Analog.InitialState.OperatingPoint);
             return (sim, outNode, refNode, source, f);
         }

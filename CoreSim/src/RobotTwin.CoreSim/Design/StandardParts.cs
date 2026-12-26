@@ -218,9 +218,9 @@ namespace RobotTwin.CoreSim.Design
             Def(lib, "ntc", "NTC Termistör", Passive, "TH", SymbolKind.Thermistor, "RADIAL-2.5", "resistance",
                 c => c.Add(new Thermistor(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("resistance", 10000), c.Num("beta", 3950))
                 {
-                    SensedTempC = c.Num("temperature", 25)
+                    SensedTempC = c.Num("temperature", c.AmbientC)   // [oda-isisi] none given: the room's
                 }),
-                P("resistance", "R25", "10k", "Ω"), P("beta", "Beta", "3950", "K"), P("temperature", "Ortam sıcaklığı", "25", "°C"),
+                P("resistance", "R25", "10k", "Ω"), P("beta", "Beta", "3950", "K"), P("temperature", "Ortam sıcaklığı", "", "°C"),
                 P("tolerance", "Tolerans", "5", "%"))
                 .TwoPin();
 
@@ -1194,7 +1194,7 @@ namespace RobotTwin.CoreSim.Design
             Def(lib, "sensor-module", "Sensör Modülü", Sensors, "U", SymbolKind.Module, "HDR-1x3-SENSOR", "model",
                 c => c.Add(new ControlledSource(c.RefDes, c.Pin("OUT"), c.Pin("VCC"), c.Pin("GND"), c.Text("mode") != "absolute")
                 {
-                    Level = c.Num("level", 0),
+                    Level = c.Num("level", HandWorked.Thermometer(c.Text("quantity"), c.Text("model")) is { } tmp36 ? Sandbox.Sensing.WorldSensing.TemperatureVolts(tmp36, c.AmbientC) : 0),
                     SupplyCurrent = c.Num("isupply", 5e-3)
                 }),
                 P("model", "Model", "Analog Sensör"), P("mode", "Çıkış tipi", "ratio", "", "ratio", "absolute"),
@@ -1209,9 +1209,9 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "hc-sr04", "HC-SR04 Ultrasonik Sensör", "hc-sr04", Sensors, "2 cm – 4 m mesafe, TRIG/ECHO zamanlaması");
 
             Preset(lib, "lm35", "LM35 Sıcaklık Sensörü", "sensor-module", Sensors, "10 mV/°C analog çıkış (TO-92)",
-                "model=LM35;mode=absolute;level=0.25;isupply=60u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
+                "model=LM35;mode=absolute;level=;isupply=60u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
             Preset(lib, "tmp36", "TMP36 Sıcaklık Sensörü", "sensor-module", Sensors, "500 mV + 10 mV/°C (TO-92)",
-                "model=TMP36;mode=absolute;level=0.75;isupply=50u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
+                "model=TMP36;mode=absolute;level=;isupply=50u;quantity=temperature;footprint=TO92;pinmap=VCC:1,OUT:2,GND:3");
             // [em-alan] a linear Hall sensor: ratiometric, half its supply at no field (Honeywell SS49E)
             Preset(lib, "ss49e", "SS49E Hall Sensörü", "sensor-module", Sensors, "Doğrusal, 1,4 mV/G, ±1000 G (TO-92)",
                 "model=SS49E;level=0.5;isupply=6m;quantity=magnetic;footprint=TO92;pinmap=VCC:1,GND:2,OUT:3");

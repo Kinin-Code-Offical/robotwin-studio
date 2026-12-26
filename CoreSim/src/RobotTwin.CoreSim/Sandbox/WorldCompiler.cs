@@ -284,7 +284,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     try
                     {
                         var built = new PartBuildContext(fullRef, circuit, PinNode, parameters, devices,
-                            pin => reached.Contains(fullRef + "." + pin) || cabled.Contains(KeyOf(fullRef, pin)));
+                            pin => reached.Contains(fullRef + "." + pin) || cabled.Contains(KeyOf(fullRef, pin))) { AmbientC = world.Environment.AmbientC };
                         def.Build(built);
                         SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(fullRef, pin));   // [ters-besleme]
                     }
