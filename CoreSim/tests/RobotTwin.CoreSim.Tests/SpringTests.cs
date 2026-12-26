@@ -51,6 +51,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(damped.Min() > sag * 1.01, "critically damped: no overshoot");
         }
 
+        /// <summary>
+        /// [sonum-isi] 1 kg sliding at 1 m/s into a damper, with and without a spring beside it: what the damper takes is heat, all of the
+        /// 0.5 J once it stands (without a spring it was booked as a spring's, which gave it back to nobody).
+        /// </summary>
+        [Theory]
+        [InlineData(0, 5)]
+        [InlineData(1000, 5)]
+        [InlineData(1000, 60)]
+        [InlineData(1000, 200)]
+        [InlineData(1e6, 100)]
+        public void WhatADamperTakesIsHeat(double stiffness, double damping)
+        {
+            var scene = new PhysicsScene { AirDensity = 0 };
+            var mass = SceneBody.Box("m", new Vec3(0.05, 0.05, 0.05), 1.0, new Vec3(0, 0, 0.5));
+            scene.AddBody(mass);
+            var slide = scene.AddJoint(JointKind.Slider, mass, null, new Vec3(0, 0, 0.5), Vec3.UnitX, "x");
+            slide.SpringStiffness = stiffness;
+            slide.SpringDamping = damping;
+            mass.Velocity = Vec3.UnitX;
+            double heat = 0, spring = 0, most = 0;
+            for (int i = 0; i < 4000; i++)
+            {
+                scene.Step(1e-3);
+                var w = slide.TakeConstraintWork();
+                double took = slide.TakeFrictionHeat();
+                Assert.True(took >= 0, $"a damper gives nothing back: {took} J");
+                heat += took;
+                spring += w.Spring;
+                most = Math.Max(most, -spring);
+            }
+
+            _out.WriteLine($"{stiffness} N/m, {damping} N·s/m: {heat:F4} J of heat, at most {most:F4} J in the spring, {-spring:F4} J at the end");
+            Assert.InRange(heat, 0.485, 0.505);
+            Assert.InRange(-spring, -0.005, 0.015);
+            if (stiffness == 0) Assert.Equal(0, most);
+        }
+
         [Fact]
         public void AMotorHoldsAHingeAgainstItsReturnSpring()
         {

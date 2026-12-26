@@ -216,7 +216,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[cf-enerji-defteri] Work its drive and its motor torque did on the bodies since last taken (J).</summary>
         internal double WorkSince;
 
-        /// <summary>[cf-enerji-defteri] Kinetic energy its friction (plain, gear mesh, bearing) took from the bodies since last taken (J).</summary>
+        /// <summary>[cf-enerji-defteri] Kinetic energy its friction (plain, gear mesh, bearing) and its damper took from the bodies since last taken (J).</summary>
         internal double FrictionSince;
 
         /// <summary>[cf-enerji-defteri] Work its spring, its end stops and its rigid rows (what holds it together) did on the bodies since last taken (J).</summary>
@@ -226,7 +226,6 @@ namespace RobotTwin.CoreSim.Mechanics
         public (double Spring, double Limits, double Hold) TakeConstraintWork()
         {
             var w = (SpringSince, LimitSince, HoldSince);
-            if (!(SpringStiffness > 0)) _heatTaken -= SpringSince;
             SpringSince = LimitSince = HoldSince = 0;
             return w;
         }
@@ -235,7 +234,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool _outside;
 
         private double AllWork => _workTaken + WorkSince;
-        private double AllHeat => _heatTaken + FrictionSince - (SpringStiffness > 0 ? 0 : SpringSince);
+        private double AllHeat => _heatTaken + FrictionSince;
 
         /// <summary>[surulen-motor] What drives it now is none of the circuit's: its work comes from outside.</summary>
         internal bool DrivenOutside
@@ -253,10 +252,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[devre-enerjisi] The work its part's drive and motor torque have done on the bodies since it was put in (J), but for what came from outside.</summary>
         internal double DriveWork => _outside ? _workStood : AllWork - _workOutside;
 
-        /// <summary>[devre-enerjisi] The heat its friction and, without a spring beside it, its damping have made since it was put in (J), but for while it was driven from outside.</summary>
+        /// <summary>[devre-enerjisi] The heat its friction and its damper have made since it was put in (J), but for while it was driven from outside.</summary>
         internal double FrictionHeat => _outside ? _heatStood : AllHeat - _heatOutside;
 
-        /// <summary>[cf-enerji-defteri] The heat its friction (its own, its gears' mesh, its bearing's) has made since this was last called (J).</summary>
+        /// <summary>[cf-enerji-defteri] The heat its friction (its own, its gears' mesh, its bearing's) and its damper have made since this was last called (J).</summary>
         public double TakeFrictionHeat()
         {
             double w = FrictionSince;

@@ -1325,9 +1325,12 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (_circuit != null && _circuit.ComponentRef(n.Item.Object.Id) is { } r)
                         {
                             double v = _circuit.Compiled.PinVoltage(sim, r, "V+") - _circuit.Compiled.PinVoltage(sim, r, "GND");
-                            var horn = n.Item.RotorJoint;
-                            double shaft = horn == null || horn.DrivenOutside ? 0 : Math.Max(0, horn.DriveTorque * horn.Speed);
-                            p += Math.Max(0, Math.Max(0, v) * Math.Abs(s.SupplyCurrent) - shaft);
+                            // [sonum-isi] what the horn did as its joint counted it (a load that turned it gave it work, and that is
+                            // heat too), not the torque and the speed the step ended with: an arm swinging to its place was off by a tenth
+                            double left = Math.Max(0, v) * Math.Abs(s.SupplyCurrent) * dt - (s.HornWork - n.Item.HornBooked) - n.Item.HornLeft;
+                            n.Item.HornBooked = s.HornWork;
+                            n.Item.HornLeft = Math.Max(0, -left);
+                            p += Math.Max(0, left) / dt;
                         }
 
                         break;

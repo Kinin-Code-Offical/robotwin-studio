@@ -4195,7 +4195,14 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (j.YieldTorque > 0 && j.Flows == 0) j.HoldSince += work;
                     else j.FrictionSince -= work;
                 }
-                else if (r.Slot == RoleSpring) j.SpringSince += work;
+                else if (r.Slot == RoleSpring)
+                {
+                    // [sonum-isi] What its damper took is heat in the parts it joins, the rest the spring's. The row's push is −ks·x − kd·v, so
+                    // it says itself what its damper pushed with; over the mean of the speeds before and after, as all work is. A damper alone: all of it.
+                    double heat = j.SpringStiffness > 0 ? Math.Max(0, -j.SpringDamping * h * (imp * r.Gamma + r.BiasCoef * r.Err) * _rowHalves[i].Speed) : -work;
+                    j.FrictionSince += heat;
+                    j.SpringSince += work + heat;
+                }
                 else if (IsLimitSlot(r.Slot)) j.LimitSince += work;
                 else j.HoldSince += work;
                 if (r.Slot == RoleDrive) j.SubDrive = imp;

@@ -128,7 +128,12 @@ namespace RobotTwin.CoreSim.Tests
                 var beats = new List<(double At, double Turned)>();
                 var touching = new List<ContactSample>();
                 double turned = 0, was = Turn(), swing = Swing(), t = 0, start = s.KineticEnergy() + s.PotentialEnergy();
-                foreach (var j in s.Joints) j.TakeConstraintWork();
+                foreach (var j in s.Joints)
+                {
+                    j.TakeConstraintWork();
+                    j.TakeFrictionHeat();
+                }
+
                 c.Axle.TakeDriveWork();
                 while (beats.Count < 25 && t < 20 * c.Period)
                 {
@@ -151,7 +156,7 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var j in s.Joints)
                 {
                     var (spring, limits, hold) = j.TakeConstraintWork();
-                    joints += spring + limits + hold;
+                    joints += spring + limits + hold - j.TakeFrictionHeat();   // [sonum-isi] (the pendulum's damping)
                 }
 
                 double open = (work + joints - stored - s.ContactHeatTotal) / work;

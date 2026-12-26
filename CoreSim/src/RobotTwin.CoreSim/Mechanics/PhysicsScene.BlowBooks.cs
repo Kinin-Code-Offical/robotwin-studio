@@ -24,6 +24,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             public Vec3 Push;
             public double Impulse, Work;
+            public double Speed;   // [sonum-isi] a row's: the mean of its speeds before and after the solve
         }
 
         private struct Speeds
@@ -74,7 +75,8 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref var r = ref _rows[i];
                 _rowHalves[i].Impulse = r.Acc;
-                _rowHalves[i].Work = 0.5 * r.Acc * RowSum(ref r);
+                _rowHalves[i].Speed = 0.5 * RowSum(ref r);
+                _rowHalves[i].Work = r.Acc * _rowHalves[i].Speed;
             }
 
             for (int t = 0; t < _pointCount; t++)
