@@ -43,7 +43,7 @@ What each release brought, changed and fixed. After an update, the first start s
 - **A blow through a joint beside a part's middle** no longer runs away. The same blow no longer gives a third of the stress when what struck is named first.
 - **Three taps apart in time** are not one load that stays.
 - **A relay** breaks the load its data sheet says and keeps its arc under a stronger direct current; a switch lets go of 24 V and 2 A. A repaired relay or switch has new contacts.
-- **Jointed parts wedged in one another** do not fly apart.
+- **Jointed parts wedged in one another** do not fly apart. Open fault: a part jammed in too narrow a gap and held by a hinge can very rarely be thrown out.
 - **What bounces on a springy part** leaves at the speed the part gives back; up to 7 % off before, under 1 % now.
 - **What is thrown at 100 m/s and more** does not pass through the block before it; what breaks as it is thrown flies on.
 - **A circuit board** balances by the weight of what stands on it; when it breaks, its halves carry their momentum and their parts.

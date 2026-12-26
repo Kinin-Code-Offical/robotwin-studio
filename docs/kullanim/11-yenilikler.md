@@ -43,7 +43,7 @@ Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygula
 - **Parçanın ortasından kaçık ekteki vuruş** büyüyüp gitmez. Aynı vuruş, vuran önce adlandırılınca üçte bir gerilme vermez.
 - **Aralıklı üç dokunuş** süren tek yük sayılmaz.
 - **Röle** veri sayfasının dediği yükü keser, daha güçlü doğru akımda arkı sürer; 24 V ve 2 A'i kesen anahtar bırakır. Onarılan röle ve anahtarın kontakları yenidir.
-- **İç içe geçmiş, birbirine bağlı parçalar** patlayıp dağılmaz.
+- **İç içe geçmiş, birbirine bağlı parçalar** patlayıp dağılmaz. Açık kusur: dar bir aralığa sıkışmış, menteşeyle bağlı parça çok seyrek yerinden fırlayabilir.
 - **Yaylı parçanın üstünde seken** cisim, geri verilen hızla ayrılır; %7'ye varan fark %1'in altına indi.
 - **100 m/s ve üstünde fırlatılan** parça önündeki bloğun içinden geçmez; fırlatılırken kırılan parça yoluna devam eder.
 - **Kart** üstündeki parçaların ağırlığıyla dengelenir; kırılınca iki yarısı momentumunu ve parçalarını taşır.
