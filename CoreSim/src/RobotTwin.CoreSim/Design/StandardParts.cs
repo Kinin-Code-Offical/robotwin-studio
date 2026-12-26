@@ -1305,11 +1305,12 @@ namespace RobotTwin.CoreSim.Design
                         ShutdownTempC = c.Num("tsd", 175)   // [surucu-koruma] TB6612FNG: 175 °C and 20 K back; neither it nor the L298N looks at its current
                     });
                     d.ControlNode = c.Pin("PWM");
+                    d.LogicHigh = c.Num("logic", 2.3);   // [surucu-mantik] L298N: V(IH) 2.3 V; TB6612FNG: 0.7 of its 3.3 V
                     c.Add(new Resistor(c.Sub("RIN"), c.Pin("PWM"), c.Pin("GND"), 100e3));
                 },
                 P("model", "Model", "TB6612 (1 kanal)"), P("rds", "Anahtar direnci", "0.5", "Ω"), P("imax", "Sürekli akım", "1.2", "A"),
                 P("vsat", "Doyma gerilimi", "0", "V"), P("tsw", "Anahtarlama süresi (tr+tf)", "65", "ns"), P("tsd", "Isıl kapanma", "175", "°C"),
-                P("pinmap", "Pin eşleme", "VM:1,PWM:2,OUT:3,GND:4"))
+                P("logic", "Lojik seviye", "2.3", "V"), P("pinmap", "Pin eşleme", "VM:1,PWM:2,OUT:3,GND:4"))
                 .Pin("VM", "1", -4, -3).Pin("PWM", "2", -4, -1).Pin("OUT", "3", -4, 1).Pin("GND", "4", -4, 3).Size(3, 4);
             Preset(lib, "tb6612-ch", "TB6612FNG Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "PWM girişli MOSFET köprü, 1.2 A");
             Preset(lib, "l298n-ch", "L298N Motor Sürücü (1 kanal)", "motor-driver", Electromechanical, "Bipolar köprü, ~2 V düşümlü, 2 A",

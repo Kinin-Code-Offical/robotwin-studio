@@ -59,6 +59,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>Optional logic input: the duty then follows its filtered level (0 V → 0, LogicHigh → 1).</summary>
         public int ControlNode { get; set; } = -1;
+
+        /// <summary>
+        /// [surucu-mantik] The level from which its inputs read high (V): a chip's V(IH), not its board's supply. At 5 V for a chip that reads
+        /// 2.3 V as high, a 3.3 V board's full PWM turned the motor on for two thirds of the time.
+        /// </summary>
         public double LogicHigh { get; set; } = 5.0;
         public double ControlTimeConstant { get; set; } = 2e-3;
 
@@ -97,9 +102,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double ShareHigh(DigitalPin? pin, int node, ref double high, ref double low, AcceptContext ctx)
         {
-            double level = AnalogMath.Clamp(ctx.V(node, Ground) / LogicHigh, 0.0, 1.0);
+            double at = ctx.V(node, Ground), level = AnalogMath.Clamp(at / LogicHigh, 0.0, 1.0);
             if (pin?.Drives is not { } up || pin.DrivingAverage)
             {
+                // [surucu-mantik] the fast mode's mean of the pulses: they are that much higher, and no higher than high. Half of a 5 V pin's
+                // time read as 2.5 of 3.3 V, three quarters of it.
+                if (pin != null && pin.DrivingAverage) level = pin.PwmDuty * AnalogMath.Clamp(at / pin.PwmDuty / LogicHigh, 0.0, 1.0);
                 high = low = double.NaN;
                 return level;
             }

@@ -178,7 +178,7 @@ namespace RobotTwin.CoreSim.Design
                 Build = c =>
                 {
                     int vm = c.Pin("VM"), gnd = c.Pin("GND");
-                    double r = c.Num("rds", 0.36), imax = c.Num("imax", 1.5), logic = c.Num("logic", 3.3);
+                    double r = c.Num("rds", 0.36), imax = c.Num("imax", 1.5), logic = c.Num("logic", 2);   // [surucu-mantik] V(IH) 2 V
                     // [bridge] each output a half bridge that follows its own input and its pair's (coast, drive, brake), the
                     // channel's HS + LS resistance split between the two outputs; 1 MΩ holds a coasting output's level
                     // [surucu-koruma] too much current turns one H-bridge off for 1.35 ms, 160 °C the chip (TI's sheet, SLVSAR1E)
@@ -207,7 +207,7 @@ namespace RobotTwin.CoreSim.Design
             drv.Parameters.Add(new ParameterDefinition("model", "Model", "DRV8833", ""));
             drv.Parameters.Add(new ParameterDefinition("rds", "Köprü direnci (HS+LS)", "0.36", "Ω"));
             drv.Parameters.Add(new ParameterDefinition("imax", "Sürekli akım / kanal", "1.5", "A"));
-            drv.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "3.3", "V"));
+            drv.Parameters.Add(new ParameterDefinition("logic", "Lojik seviye", "2", "V"));
             drv.Parameters.Add(new ParameterDefinition("iocp", "Aşırı akımda kapanma", "3.3", "A"));
             drv.Parameters.Add(new ParameterDefinition("tsd", "Isıl kapanma", "160", "°C"));
             string[] pins = { "VM", "GND", "AIN1", "AIN2", "BIN1", "BIN2", "AOUT1", "AOUT2", "BOUT1", "BOUT2" };

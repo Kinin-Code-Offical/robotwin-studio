@@ -161,13 +161,62 @@ namespace RobotTwin.CoreSim.Tests
             // motor runs near half its full speed; fast decay (the other low) lets the current fall to zero between pulses
             // (analogWrite's hundreds of hertz on a small motor), so it runs faster than half
             var (full, _, _) = Drv8833(3.3, 0, 1.0);
-            var (slow, _, _) = Drv8833(3.3, 1.65, 1.0);   // IN1 high, IN2 50 %: forward, slow decay, on half the time
-            var (fast, _, _) = Drv8833(1.65, 0, 1.0);    // IN1 50 %, IN2 low: forward, fast decay
+            var (slow, _, _) = Drv8833(3.3, 1, 1.0);   // IN1 high, IN2 50 % (2 V is high): forward, slow decay, on half the time
+            var (fast, _, _) = Drv8833(1, 0, 1.0);    // IN1 50 %, IN2 low: forward, fast decay
             _out.WriteLine($"full {full:F1} rad/s; half duty slow decay {slow:F1} ({slow / full * 100:F1} %), fast decay {fast:F1} ({fast / full * 100:F1} %)");
             ValidationRecord.Cells("el.drv-decay", ValidationRecord.Cell.Of("≈ %50 / daha hızlı", "≈ 50 % / faster"),   // [d21-1b]
                 ValidationRecord.Text("{0} / {1}", "{0} / {1}", ValidationRecord.Pct(slow / full * 100, "0.0"), ValidationRecord.Pct(fast / full * 100, "0.0")), ValidationRecord.Cell.Of("—"), ValidationRecord.Cell.Of("—"));
             Assert.InRange(slow / full, 0.42, 0.55);
             Assert.True(fast > slow * 1.2, "fast decay runs a lightly loaded motor faster than slow decay");
+        }
+
+        /// <summary>
+        /// [surucu-mantik] A chip reads a 3.3 V board's pin as high just as a 5 V one's (L298N: from 2.3 V, TB6612FNG: from 0.7 of its logic
+        /// supply, DRV8833: from 2 V), and the fast mode's mean of the pulses as the pulses. A TB6612FNG gave an ESP32's full PWM two
+        /// thirds of the supply (126 rpm for 197), a DRV8833 a Uno's half in the fast mode three quarters.
+        /// </summary>
+        [Theory]
+        [InlineData("drv8833")]
+        [InlineData("tb6612-ch")]
+        [InlineData("l298n-ch")]
+        public void AThreeVoltBoardAndTheFastModeGetTheSameShare(string part)
+        {
+            (double Share, double Rpm) Run(double vcc, double duty, bool averaged)
+            {
+                var sch = new Schematic();
+                Source(sch, 6, "VM", 0);
+                Source(sch, vcc, "VCC", 20);
+                var drv = Add(sch, part, 60);
+                var motor = Add(sch, "motor-tt", 90);
+                bool two = part == "drv8833";
+                foreach (var (pin, net) in two
+                    ? new[] { ("VM", "VM"), ("GND", "GND"), ("AIN1", "IN"), ("AIN2", "GND"), ("BIN1", "GND"), ("BIN2", "GND"), ("AOUT1", "M1"), ("AOUT2", "M2") }
+                    : new[] { ("VM", "VM"), ("GND", "GND"), ("PWM", "IN"), ("OUT", "M1") }) Tie(sch, drv, pin, net);
+                Tie(sch, motor, "A", "M1");
+                Tie(sch, motor, "B", two ? "M2" : "GND");
+                var c = CircuitCompiler.Compile(sch, Lib).Circuit;
+                var p = c.Add(new DigitalPin("D9", c.Node("IN"), c.Node("VCC"), c.Node("GND")));
+                p.Mode = duty < 1 ? PinMode.OutputLow : PinMode.OutputHigh;
+                if (duty < 1) p.SetPwm(977, duty, 0);
+                var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-3, AveragePwm = averaged });
+                sim.Initialize();
+                for (int k = 0; k < 400; k++) sim.Step(1e-3);
+                var d = c.Devices.OfType<AveragedPwmDriver>().First();
+                return (d.Duty * d.Conduction, c.Devices.OfType<DcMotor>().Single().OutputRpm);
+            }
+
+            foreach (double duty in new[] { 0.25, 0.5, 0.75, 1.0 })
+            {
+                var five = Run(5, duty, false);
+                Assert.InRange(five.Share, duty - 0.003, duty + 0.003);
+                foreach (var (vcc, averaged) in new[] { (3.3, false), (3.3, true), (5.0, true) })
+                {
+                    var other = Run(vcc, duty, averaged);
+                    _out.WriteLine($"{part}, duty {duty}: {vcc} V{(averaged ? ", averaged" : "")}: {other.Share:F3}, {other.Rpm:F1} rpm; 5 V pulses {five.Share:F3}, {five.Rpm:F1} rpm");
+                    Assert.InRange(other.Share, five.Share - 0.003, five.Share + 0.003);
+                    Assert.InRange(other.Rpm, five.Rpm - 1, five.Rpm + 1);
+                }
+            }
         }
 
         /// <summary>[darbe-payi] A held rotor (4 Ω, 1 mH) on a DRV8833 whose IN1 a pin drives through 220 Ω, or a steady source.</summary>
@@ -176,7 +225,7 @@ namespace RobotTwin.CoreSim.Tests
             var sch = new Schematic();
             Source(sch, 6, "VM", 0);
             Source(sch, 3.3, "VCC", 20);
-            if (!pwm) Source(sch, 3.3 * duty, "IN1", 40);
+            if (!pwm) Source(sch, 2 * duty, "IN1", 40);   // 2 V is high
             var drv = Add(sch, "drv8833", 60);
             foreach (var (pin, net) in new[] { ("VM", "VM"), ("GND", "GND"), ("AIN1", "IN1"), ("AIN2", "GND"), ("BIN1", "GND"), ("BIN2", "GND"), ("AOUT1", "M1"), ("AOUT2", "M2") }) Tie(sch, drv, pin, net);
             var c = CircuitCompiler.Compile(sch, Lib).Circuit;
