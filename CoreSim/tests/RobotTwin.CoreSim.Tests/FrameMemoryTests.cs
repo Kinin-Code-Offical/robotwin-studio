@@ -11,6 +11,7 @@ using Xunit.Abstractions;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>[per-surec] The frames a run hands to who draws it: whole, in order, and without a byte allocated.</summary>
+    [Collection("Alone")]   // it measures time or memory: other tests beside it in one process are its noise
     public class FrameMemoryTests
     {
         private readonly ITestOutputHelper _out;

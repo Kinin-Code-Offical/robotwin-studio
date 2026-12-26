@@ -9,6 +9,7 @@ using Xunit.Abstractions;
 
 namespace RobotTwin.CoreSim.Tests
 {
+    [Collection("Alone")]   // it measures time or memory: other tests beside it in one process are its noise
     public sealed class MeshTests : IDisposable
     {
         private readonly string _dir;

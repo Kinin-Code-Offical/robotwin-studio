@@ -19,9 +19,9 @@ namespace RobotTwin.CoreSim.Tests
 
         public RandomLabClockTests(ITestOutputHelper output) => _out = output;
 
-        private sealed record Clock(PhysicsScene Scene, SceneBody Wheel, SceneBody Anchor, SceneJoint Axle, SceneJoint Pivot, Vec3 At, double Radius, double Pitch, double Torque, double Period, double Amplitude);
+        internal sealed record Clock(PhysicsScene Scene, SceneBody Wheel, SceneBody Anchor, SceneJoint Axle, SceneJoint Pivot, Vec3 At, double Radius, double Pitch, double Torque, double Period, double Amplitude);
 
-        private static Clock Build(int seed)
+        internal static Clock Build(int seed)
         {
             var rng = new Random(seed * 7919 + 17);
             double In(double a, double b) => a + (b - a) * rng.NextDouble();
@@ -167,12 +167,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worstBook < 0.003, $"{worstBook:P2}");
             Assert.True(deepest < 4e-5, $"{deepest * 1e6:F0} µm");
         }
+    }
+
+    /// <summary>What a clock's step costs in time: alone, as other tests beside it in one process are its noise.</summary>
+    [Collection("Alone")]
+    public class LabClockSpeedTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public LabClockSpeedTests(ITestOutputHelper output) => _out = output;
 
         /// <summary>[tek-komsu] Two light parts and a heavy one cost no more for the heavy one's weight: it took four times real time.</summary>
         [Fact]
         public void AClocksContactsAreNoStack()
         {
-            var c = Build(3);
+            var c = RandomLabClockTests.Build(3);
             for (int i = 0; i < 50; i++) c.Scene.Step(1e-3);
             var before = c.Scene.PhaseTimes.Copy();
             for (int i = 0; i < 1000; i++) c.Scene.Step(1e-3);

@@ -14,6 +14,7 @@ namespace RobotTwin.CoreSim.Tests
     /// [ikiz-kayit] A "real" recording made from a simulated fall with a known offset and a known delay is set beside the
     /// run: the offset comes back as the bias, the delay as the lag, the errors against a tolerance as a verdict and JUnit.
     /// </summary>
+    [Collection("Alone")]   // it measures time or memory: other tests beside it in one process are its noise
     public sealed class RecordingComparisonTests : IDisposable
     {
         private readonly ITestOutputHelper _out;

@@ -14,6 +14,7 @@ namespace RobotTwin.CoreSim.Tests
     /// built sketch), under eight gravities, gives every run the same numbers as one after the other, in the same order, and
     /// finishes several times faster.
     /// </summary>
+    [Collection("Alone")]   // it measures time or memory: other tests beside it in one process are its noise
     public class ExperimentParallelTests
     {
         private readonly ITestOutputHelper _out;

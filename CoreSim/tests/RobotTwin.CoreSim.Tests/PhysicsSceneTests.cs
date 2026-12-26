@@ -21,7 +21,7 @@ namespace RobotTwin.CoreSim.Tests
             _out = output;
         }
 
-        private static void Run(PhysicsScene s, double seconds, double dt = 1e-3, Action? each = null)
+        internal static void Run(PhysicsScene s, double seconds, double dt = 1e-3, Action? each = null)
         {
             int n = (int)Math.Round(seconds / dt);
             for (int i = 0; i < n; i++)
@@ -580,7 +580,7 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
-        private static PhysicsScene Chain(int links, double height = 0.6)
+        internal static PhysicsScene Chain(int links, double height = 0.6)
         {
             var s = new PhysicsScene { GroundMaterial = "wood" };
             SceneBody? prev = null;
@@ -608,6 +608,15 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Equal(a.Bodies[i].Orientation.W, b.Bodies[i].Orientation.W);
             }
         }
+    }
+
+    /// <summary>What a scene's step costs in time: alone, as other tests beside it in one process are its noise (0.4 ms became 2.4).</summary>
+    [Collection("Alone")]
+    public class PhysicsSceneSpeedTests
+    {
+        private readonly ITestOutputHelper _out;
+
+        public PhysicsSceneSpeedTests(ITestOutputHelper output) => _out = output;
 
         [Fact]
         public void TwentyBodiesAndTwentyJointsStepFasterThanRealTime()
@@ -620,11 +629,11 @@ namespace RobotTwin.CoreSim.Tests
             double msPerMs = double.PositiveInfinity;
             for (int attempt = 0; attempt < 8 && msPerMs >= 2.0; attempt++)
             {
-                s = Chain(20, 0.3);
-                Run(s, 0.05);
+                s = PhysicsSceneTests.Chain(20, 0.3);
+                PhysicsSceneTests.Run(s, 0.05);
                 int contacts = 0;
                 var watch = Stopwatch.StartNew();
-                Run(s, 1.0, each: () => contacts = Math.Max(contacts, s.ContactCount));
+                PhysicsSceneTests.Run(s, 1.0, each: () => contacts = Math.Max(contacts, s.ContactCount));
                 msPerMs = Math.Min(msPerMs, watch.Elapsed.TotalMilliseconds / 1000.0);
                 maxContacts = contacts;
             }
