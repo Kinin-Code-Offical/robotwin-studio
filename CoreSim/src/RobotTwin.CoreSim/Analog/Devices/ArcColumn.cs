@@ -87,7 +87,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         /// <summary>Its current (A, from A to B) at a voltage across it behind <paramref name="series"/> Ω.</summary>
-        public double CurrentAt(double voltage, double series) => (voltage - Sign * Voltage) / series;
+        public double CurrentAt(double voltage, double series) => CurrentAt(voltage, series, Sign);
+
+        /// <summary>The same of an arc that burnt <paramref name="sign"/>'s way in the step just solved, and may be out by now.</summary>
+        internal double CurrentAt(double voltage, double series, int sign) => (voltage - sign * Voltage) / series;
 
         /// <summary>
         /// A step's burning: false (and out) below the least current; else its energy, and the falls' heat melting the

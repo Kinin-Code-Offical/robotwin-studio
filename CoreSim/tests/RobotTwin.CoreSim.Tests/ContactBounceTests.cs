@@ -101,6 +101,68 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>Let go while it still bounces, a contact ends open; pressed again at once, closed.</summary>
+        /// <summary>A circuit run again from its start: its contacts are new and at rest, and the same press bounces alike; so does a part put in for a worn one.</summary>
+        [Fact]
+        public void ANewRunAndANewPartHaveNewContacts()
+        {
+            var c = new AnalogCircuit();
+            int vcc = c.Node("vcc"), load = c.Node("load");
+            c.Add(new VoltageSource("V1", vcc, 0, 24.0));
+            c.Add(new Resistor("RL", load, 0, 12));
+            var contact = c.Add(new Switch("SW1", vcc, load) { BounceTime = 1.5e-3 });
+            var sim = new AnalogSimulator(c);
+            (double Wear, double Energy, string Seen) Run()
+            {
+                sim.Initialize();
+                Assert.Equal(0, contact.Wear);
+                Assert.Equal(contact.Closed, contact.Touching);
+                sim.Step(1e-3);
+                contact.Closed = true;
+                var seen = new System.Text.StringBuilder();
+                for (int i = 0; i < 600; i++)
+                {
+                    sim.Step(10e-6);
+                    seen.Append(contact.Touching ? '1' : '0');
+                }
+
+                contact.Closed = false;
+                sim.Step(20e-3);
+                return (contact.Wear, contact.ArcEnergy, seen.ToString());
+            }
+
+            var first = Run();
+            _out.WriteLine($"wear {first.Wear:E3}, arcs {first.Energy * 1e3:F2} mJ");
+            Assert.True(first.Wear > 0 && first.Energy > 1e-3 && first.Seen.TrimStart('0').TrimEnd('1').Contains('0'));
+            Assert.Equal(first, Run());
+
+            contact.Repair();
+            Assert.Equal(0, contact.Wear);
+
+            // a relay put in for a worn one: 48 V and 5 A are more than its contacts break
+            c = new AnalogCircuit();
+            int five = c.Node("five"), coil = c.Node("coil"), hot = c.Node("hot"), no = c.Node("no");
+            c.Add(new VoltageSource("V1", five, 0, 5));
+            var key = c.Add(new Switch("S1", five, coil, true) { ContactMaterial = null });
+            c.Add(new Diode("D1", 0, coil));
+            c.Add(new VoltageSource("V2", hot, 0, 48));
+            c.Add(new Resistor("RL", no, 0, 48 / 5.0));
+            var relay = c.Add(new Relay("K1", coil, 0, hot, no, c.Node("nc")));
+            sim = new AnalogSimulator(c);
+            sim.Initialize();
+            sim.Step(50e-3);
+            key.Closed = false;
+            for (int i = 0; i < 200 && !Contact().IsFailed; i++) sim.Step(10e-3);
+            Assert.True(Contact().IsFailed && Contact().Wear > 0.99);
+            relay.Repair();
+            Assert.False(Contact().IsFailed);
+            Assert.Equal(0, Contact().Wear);
+            key.Closed = true;
+            sim.Step(50e-3);
+            Assert.InRange(sim.NodeVoltage(no), 47, 48);
+
+            Switch Contact() => c.Devices.OfType<Switch>().Single(d => d.Id == "K1#no");
+        }
+
         [Fact]
         public void WorkedAgainWhileItBouncesItEndsAsAsked()
         {

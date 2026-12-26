@@ -1210,6 +1210,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_nc != null) _nc.Closed = true;
         }
 
+        /// <summary>[kontak-yeni] A replacement relay: its contacts are new too.</summary>
+        public override void Repair()
+        {
+            base.Repair();
+            _no?.Repair();
+            _nc?.Repair();
+        }
+
         public override void Stamp(StampContext ctx) { }
 
         public override void Accept(AcceptContext ctx)

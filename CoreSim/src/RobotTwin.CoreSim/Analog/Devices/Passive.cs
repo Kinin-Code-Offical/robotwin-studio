@@ -484,6 +484,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private int _turn;
         private double _left;
         private ulong _worked;            // how many times they have been worked in this run
+
         public Switch(string id, int a, int b, bool closed = false) : base(id)
         {
             A = a;
@@ -557,12 +558,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         // [ark-gerilimi] what the step under way is solved with: a relay works its contacts at the end of its own step, before
         // they have accepted theirs, and that step was still the old way
         private bool _solvedClosed, _workedSince;
+        private int _solvedArc;           // the arc it is solved with: its current's direction, or 0
         private int _stillFor;            // steps the voltage across the parting contacts has stood still
 
         public override void BeginStep(StepInfo step)
         {
             _gc = !Touching && _parting && !step.IsDc && ContactMaterial != null ? GapCapacitance / step.Dt : 0;
             _solvedClosed = Touching;
+            _solvedArc = _solvedClosed ? 0 : _arc?.Sign ?? 0;
             _workedSince = false;
         }
 
@@ -585,6 +588,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>A new run: the contacts are new and at rest, as they were last worked to.</summary>
+        public override void Reset()
+        {
+            Renew();
+            _ran = _told = _parting = _workedSince = false;
+            _travelled = _closed ? 0 : double.PositiveInfinity;
+            _turns = Array.Empty<double>();
+            _turn = 0;
+            _left = _lastCurrent = _vPrev = _gc = 0;
+            _worked = 0;
+            Voltage = Current = 0;
+        }
+
+        /// <summary>A replacement part: its contacts are new.</summary>
+        public override void Repair()
+        {
+            base.Repair();
+            Renew();
+        }
+
+        private void Renew()
+        {
+            _arc = null;
+            _hot = _gone = 0;
+        }
+
         private void Meet()
         {
             _arc?.Quench();
@@ -595,6 +624,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _travelled = _ran ? 0 : double.PositiveInfinity;   // [acik-kontak] set open before the run began: as if built so
             _parting = Math.Abs(_lastCurrent) >= 1e-3;
+            _stillFor = 0;
             // parting with enough current: the last bridge of molten metal becomes an arc
             if (ContactMaterial == null || IsFailed) return;
             _arc ??= new ArcColumn(ContactMaterial);
@@ -671,7 +701,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_hot > 0 && !Arcing && !ctx.IsDc) WarmContacts(0, ctx);
             if (_workedSince && !ctx.IsDc)
             {
-                Current = Voltage / (_solvedClosed && !IsFailed ? Made : OffResistance);
+                Current = _solvedArc != 0 && _arc is { } arc ? arc.CurrentAt(Voltage, OnResistance + 0.02, _solvedArc) : Voltage / (_solvedClosed && !IsFailed ? Made : OffResistance);
                 _lastCurrent = Current;
                 _vPrev = Voltage;
                 return;
