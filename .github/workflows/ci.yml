@@ -60,8 +60,8 @@ jobs:
       - name: Python client tests (they start the headless tool)
         run: python3 -m unittest discover -s python/tests -v
 
-  # [ci-hizli] The core's fast tests in five parts on both systems (a job has four cores: in one job they took 67 min on
-  # Linux and 58 on Windows). "s-z" and "analysis i-z" are the others' complement, so every test runs in exactly one part.
+  # [ci-hizli] The core's fast tests in six parts on both systems (a job has four cores: in one job they took 67 min on
+  # Linux and 58 on Windows; the liquids' "l" is half of a to l, which on slower machines was cut off at the hour). "s-z" and "analysis i-z" are the others' complement, so every test runs in exactly one part.
   fast:
     name: Core, fast tests (${{ matrix.os }}, ${{ matrix.part.name }})
     if: github.event_name != 'push'
@@ -76,8 +76,10 @@ jobs:
             filter: 'Speed!=Slow&(FullyQualifiedName~CoreSim.Tests.Analysis.A|FullyQualifiedName~CoreSim.Tests.Analysis.B|FullyQualifiedName~CoreSim.Tests.Analysis.C|FullyQualifiedName~CoreSim.Tests.Analysis.D|FullyQualifiedName~CoreSim.Tests.Analysis.E|FullyQualifiedName~CoreSim.Tests.Analysis.F|FullyQualifiedName~CoreSim.Tests.Analysis.G|FullyQualifiedName~CoreSim.Tests.Analysis.H)'
           - name: analysis i-z
             filter: 'Speed!=Slow&FullyQualifiedName~CoreSim.Tests.Analysis.&FullyQualifiedName!~CoreSim.Tests.Analysis.A&FullyQualifiedName!~CoreSim.Tests.Analysis.B&FullyQualifiedName!~CoreSim.Tests.Analysis.C&FullyQualifiedName!~CoreSim.Tests.Analysis.D&FullyQualifiedName!~CoreSim.Tests.Analysis.E&FullyQualifiedName!~CoreSim.Tests.Analysis.F&FullyQualifiedName!~CoreSim.Tests.Analysis.G&FullyQualifiedName!~CoreSim.Tests.Analysis.H'
-          - name: a-l
-            filter: 'Speed!=Slow&FullyQualifiedName!~CoreSim.Tests.Analysis.&(FullyQualifiedName~CoreSim.Tests.A|FullyQualifiedName~CoreSim.Tests.B|FullyQualifiedName~CoreSim.Tests.C|FullyQualifiedName~CoreSim.Tests.D|FullyQualifiedName~CoreSim.Tests.E|FullyQualifiedName~CoreSim.Tests.F|FullyQualifiedName~CoreSim.Tests.G|FullyQualifiedName~CoreSim.Tests.H|FullyQualifiedName~CoreSim.Tests.I|FullyQualifiedName~CoreSim.Tests.J|FullyQualifiedName~CoreSim.Tests.K|FullyQualifiedName~CoreSim.Tests.L)'
+          - name: a-k
+            filter: 'Speed!=Slow&FullyQualifiedName!~CoreSim.Tests.Analysis.&(FullyQualifiedName~CoreSim.Tests.A|FullyQualifiedName~CoreSim.Tests.B|FullyQualifiedName~CoreSim.Tests.C|FullyQualifiedName~CoreSim.Tests.D|FullyQualifiedName~CoreSim.Tests.E|FullyQualifiedName~CoreSim.Tests.F|FullyQualifiedName~CoreSim.Tests.G|FullyQualifiedName~CoreSim.Tests.H|FullyQualifiedName~CoreSim.Tests.I|FullyQualifiedName~CoreSim.Tests.J|FullyQualifiedName~CoreSim.Tests.K)'
+          - name: l
+            filter: 'Speed!=Slow&FullyQualifiedName~CoreSim.Tests.L'
           - name: m-r
             filter: 'Speed!=Slow&(FullyQualifiedName~CoreSim.Tests.M|FullyQualifiedName~CoreSim.Tests.N|FullyQualifiedName~CoreSim.Tests.O|FullyQualifiedName~CoreSim.Tests.P|FullyQualifiedName~CoreSim.Tests.Q|FullyQualifiedName~CoreSim.Tests.R)'
           - name: s-z
