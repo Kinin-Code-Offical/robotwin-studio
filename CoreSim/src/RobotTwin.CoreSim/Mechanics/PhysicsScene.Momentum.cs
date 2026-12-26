@@ -45,6 +45,30 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[hafif-parca] How many wires are plugged into it.</summary>
         internal int WirePlugs;
 
+        /// <summary>
+        /// [tel-ucu] What of its mass is the ends of the wires plugged into it (kg). A wire's first piece and a half is held in the plug and goes with the part, 41 mg of a jumper: it was
+        /// weighed nowhere, and a part lighter than that was thrown about by its own wires.
+        /// </summary>
+        internal double WireMass { get; private set; }
+
+        /// <summary>What of its inertia is those ends' (kg·m²).</summary>
+        internal Vec3 WireInertia { get; private set; }
+
+        /// <summary>Its mass without the wires' ends (kg).</summary>
+        public double OwnMass => Mass - WireMass;
+
+        /// <summary>[tel-ucu] A wire's end goes with it from now on, or (<paramref name="kg"/> negative) no longer: weighed at its centre, turning with it from where it lies.</summary>
+        internal void TakeWireEnd(double kg, Vec3 inertia)
+        {
+            Mass += kg;
+            WireMass += kg;
+            Inertia += inertia;
+            WireInertia += inertia;
+        }
+
+        /// <summary>[tel-ucu] Its mass as it is now is what its momentum is counted from: what it took on came with it.</summary>
+        internal void BookItsMass() => (BookedMass, BookedInertia) = (Mass, Inertia);
+
         /// <summary>[enerji-momentum] The mass and principal inertia its momentum was last booked at (NaN until the books open).</summary>
         internal double BookedMass = double.NaN;
 

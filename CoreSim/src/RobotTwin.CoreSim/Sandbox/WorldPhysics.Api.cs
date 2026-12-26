@@ -10,6 +10,6 @@ namespace RobotTwin.CoreSim.Sandbox
         /// shell's walls), its own mass or the one its material and shape give; NaN when the object is not in the run.
         /// </summary>
         public double ObjectMass(string objectId) =>
-            _items.TryGetValue(objectId, out var it) ? SolidsOf(it).Sum(b => Math.Max(0, b.Mass)) : double.NaN;
+            _items.TryGetValue(objectId, out var it) ? SolidsOf(it).Sum(b => Math.Max(0, b.OwnMass)) : double.NaN;
     }
 }

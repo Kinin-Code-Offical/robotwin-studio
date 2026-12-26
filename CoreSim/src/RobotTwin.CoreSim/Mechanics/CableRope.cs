@@ -304,6 +304,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _forces.Clear();
             foreach (var (end, force, broke) in _releases)
             {
+                if (!broke) PlugOut(ref ReferenceEquals(end, A) ? ref _endA : ref _endB);
                 if (broke) Broke?.Invoke(end, force);
                 else Unplugged?.Invoke(end, force);
             }
@@ -817,8 +818,6 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void Ends(PhysicsScene scene)
         {
-            _heldA = EndNow(A);
-            _heldB = EndNow(B);
             _atEnds = true;
             HandEnds(scene);
             _atEnds = false;
@@ -968,15 +967,19 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (Tether != null)
             {
-                if (!scene.Tethers.Contains(Tether)) scene.Tethers.Add(Tether);
+                if (!scene.Tethers.Contains(Tether))
+                {
+                    scene.Tethers.Add(Tether);
+                    PlugsIn();
+                }
+
                 AttachCurl(scene);
                 return Tether;
             }
 
             if (InternalTo != null || (A.Body == null && B.Body == null && !(_passages?.Exists(hole => !hole.Body.IsStatic) ?? false))) return null;
             Tether = new SceneTether(A.Body, A.Local, B.Body, B.Local) { Enabled = A.Attached && B.Attached && !Broken };
-            if (A.Body != null) A.Body.WirePlugs++;
-            if (B.Body != null) B.Body.WirePlugs++;
+            PlugsIn();
             scene.Tethers.Add(Tether);
             AttachCurl(scene);
             return Tether;
@@ -998,8 +1001,71 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             if (_curl != null) scene.Tethers.Remove(_curl);
             if (Tether == null || !scene.Tethers.Remove(Tether)) return;
-            if (A.Body != null) A.Body.WirePlugs--;
-            if (B.Body != null) B.Body.WirePlugs--;
+            PlugsOut();
+        }
+
+        private (SceneBody? Of, double Kg, Vec3 Inertia) _endA, _endB;
+
+        /// <summary>[tel-ucu] Its plugs go with the parts they are in: counted among their wires, their ends weighed on them.</summary>
+        private void PlugsIn()
+        {
+            PlugsOut();
+            _endA = PlugIn(A);
+            _endB = PlugIn(B);
+        }
+
+        private void PlugsOut()
+        {
+            PlugOut(ref _endA);
+            PlugOut(ref _endB);
+        }
+
+        /// <summary>[tel-ucu] A part one of its plugs is in is about to come apart: its plugs weigh on nothing until <see cref="PlugBack"/>. False when it has none there.</summary>
+        internal bool LiftPlugs(SceneBody part)
+        {
+            if (!ReferenceEquals(_endA.Of, part) && !ReferenceEquals(_endB.Of, part)) return false;
+            PlugsOut();
+            return true;
+        }
+
+        /// <summary>[tel-ucu] Its plugs in what they are in now. What the pieces take on of them the whole had: nothing came or went.</summary>
+        internal void PlugBack()
+        {
+            PlugsIn();
+            _endA.Of?.BookItsMass();
+            _endB.Of?.BookItsMass();
+        }
+
+        /// <summary>From this share of the part's own weight up a wire's end is weighed on it: less of a board of 25 g is nothing to it.</summary>
+        internal const double WeighsFrom = 0.01;
+
+        /// <summary>[tel-ucu] The wire's pieces held in the plug weigh on the part they go with (the wire's own steps leave them out).</summary>
+        private (SceneBody? Of, double Kg, Vec3 Inertia) PlugIn(RopeEnd end)
+        {
+            if (end.Body is not { } b) return default;
+            b.WirePlugs++;
+            double piece = LinearDensity * SegmentLength, kg = piece * (_pinned - 0.5);
+            if (!end.Attached || b.IsStatic || b.IsKinematic || !(kg >= WeighsFrom * b.OwnMass)) return (b, 0, default);
+            var moments = Vec3.Zero;
+            for (int i = 0; i < _pinned; i++)
+            {
+                var r = b.PrincipalAxes.InverseRotate(end.Local + end.Exit.Normalized() * (i * SegmentLength));
+                moments += new Vec3(r.Y * r.Y + r.Z * r.Z, r.X * r.X + r.Z * r.Z, r.X * r.X + r.Y * r.Y) * (i == 0 ? piece / 2 : piece);
+            }
+
+            b.TakeWireEnd(kg, moments);
+            return (b, kg, moments);
+        }
+
+        private static void PlugOut(ref (SceneBody? Of, double Kg, Vec3 Inertia) end)
+        {
+            if (end.Of is { } b)
+            {
+                b.WirePlugs--;
+                if (end.Kg > 0) b.TakeWireEnd(-end.Kg, -end.Inertia);
+            }
+
+            end = default;
         }
 
         /// <summary>
@@ -1755,9 +1821,6 @@ namespace RobotTwin.CoreSim.Mechanics
             torque *= part;
             if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
             Push(end.Body, force, end.Seen, torque);
-            ref var held = ref (ReferenceEquals(end, A) ? ref _heldA : ref _heldB);
-            held.Pushed += force * (_coupleDt / end.Body.Mass);
-            held.Twisted += end.Body.SeenInverseInertia() * ((end.Seen - end.Body.Seen.Position).Cross(force) + torque) * _coupleDt;
             if (ReferenceEquals(end, A)) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
@@ -1800,7 +1863,11 @@ namespace RobotTwin.CoreSim.Mechanics
             end.Tension = 0;
             SetTether(default);   // [d20-8] nothing holds the wire to that plug any more
             if (Deferred) _releases.Add((end, force, false));
-            else Unplugged?.Invoke(end, force);
+            else
+            {
+                PlugOut(ref ReferenceEquals(end, A) ? ref _endA : ref _endB);
+                Unplugged?.Invoke(end, force);
+            }
         }
 
         /// <summary>Pulls a plug out by hand (or by a failure elsewhere).</summary>
@@ -1815,10 +1882,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// weighs, answered it, and the two threw each other further each step: an RGB LED of 0.4 g on three wires went up
         /// seventeen metres. A part that gives less than <see cref="GivesFrom"/> of what the wire's own points do is held firm.
         /// <para>
-        /// [hafif-tel-ucu] It is met where it is going, not where it stands. Pulled back to where it stood by a wire far stiffer than it is heavy, a part swung through it as far as it had been off, each
-        /// time (its next place y' = y + v', v' = v − y: nothing dies out), and one under 0.15 g hopped at 0.1 to 0.6 m/s for good. What else moves it, its weight and the table, is what
-        /// changed its speed in the last step beyond the wire's push: on a table that takes back all the push gives, and a part that lies still feels the wire's pull whole.
-        /// Of a part its wires share each takes back what it gave to its own share, as it is to give it anew: counted once, two wires pulling evenly each found the part running from them.
+        /// [hafif-tel-ucu] It is met where its speed takes it, not where it stands. Pulled back to where it stood by a wire far stiffer than it is heavy, a part swung through it as far as it had been
+        /// off, each time (its next place y' = y + v', v' = v − y: nothing dies out), and one under 0.15 g hopped at 0.1 to 0.6 m/s for good. What else will push it in the step (its weight, the
+        /// table, its other wires) is not guessed from the last one: they answer this wire's push, a step late, and a guess of more than half of it grew by up to ×1.15 a step wherever one of n
+        /// wires holds the part alone, or the table at a slant; one of 0.05 g on three wires flew off.
         /// </para>
         /// </summary>
         private struct Holder
@@ -1827,19 +1894,8 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Centre;
             public double Mass, Turning;   // inverse mass; the largest inverse moment of inertia
             public Mat3 Inertia;           // inverse inertia
-            public Vec3 Going, Turns;      // [hafif-tel-ucu] how fast it will go and turn over the next step but for this wire's push, less how fast the wire's nearest bit went
+            public Vec3 Going, Turns;      // [hafif-tel-ucu] how fast it goes, less how fast the wire's nearest bit went, and how fast it turns
         }
-
-        /// <summary>[hafif-tel-ucu] A plug's part as the last step had it: how fast it went and turned, and what the wire's push was to add to that.</summary>
-        private struct End
-        {
-            public SceneBody? Of;
-            public Vec3 Speed, Turn, Pushed, Twisted;
-        }
-
-        private End _heldA, _heldB;
-
-        private static End EndNow(RopeEnd end) => new End { Of = end.Body, Speed = end.Body?.Seen.Velocity ?? Vec3.Zero, Turn = end.Body?.Seen.AngularVelocity ?? Vec3.Zero };
 
         /// <summary>
         /// Held firm, a part and its wire answer each other a step late, the other way each time, by the share its give is of the
@@ -1857,13 +1913,10 @@ namespace RobotTwin.CoreSim.Mechanics
             double mass = wires / b.Mass, turning = wires / Math.Max(1e-18, Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z)));
             double arm = (end.Seen + end.SeenExit.Normalized() * SegmentLength - b.Seen.Position).LengthSquared;
             if ((mass + arm * turning) * LinearDensity * SegmentLength < GivesFrom) return default;
-            bool a = ReferenceEquals(end, A);
-            ref var held = ref (a ? ref _heldA : ref _heldB);
-            Vec3 going = b.Seen.Velocity, turns = b.Seen.AngularVelocity;
-            if (ReferenceEquals(held.Of, b)) (going, turns) = (going * 2 - held.Speed - held.Pushed * wires, turns * 2 - held.Turn - held.Twisted * wires);
             return new Holder
             {
-                On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires, Going = going - _v[a ? _pinned : Segments - _pinned], Turns = turns
+                On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires,
+                Going = b.Seen.Velocity - _v[ReferenceEquals(end, A) ? _pinned : Segments - _pinned], Turns = b.Seen.AngularVelocity,
             };
         }
 

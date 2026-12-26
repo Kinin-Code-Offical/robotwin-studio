@@ -649,9 +649,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_broken.TryGetValue(o.Id, out var pieces))
             {
                 var own = pieces.Find(p => ReferenceEquals(p.Body, body));
-                if (own?.Part != null || Fragments(pieces) >= MostFragments || body.Mass < LeastFragment * _wholes[o.Id].Mass) return null;
+                if (own?.Part != null || Fragments(pieces) >= MostFragments || body.OwnMass < LeastFragment * _wholes[o.Id].Mass) return null;
                 mesh = own?.Mesh;
-                m = m.OfPiece(body.Mass / _wholes[o.Id].Mass);   // [kucuk-parca] what broke, broke at its worst flaw
+                m = m.OfPiece(body.OwnMass / _wholes[o.Id].Mass);   // [kucuk-parca] what broke, broke at its worst flaw
             }
 
             mesh ??= board ? LaminateOf(it) : SolidMeshOf(it, body);   // [kirilma-kart] a board is its laminate, not the box its parts fill
@@ -659,7 +659,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var riders = board ? RidersOn(it, body) : null;
             if (mesh == null) return null;
             var weak = board ? null : WeakOf(it, m);
-            if (SolidSections.Of(mesh, board ? MassProperties.FromMesh(mesh, 1).PrincipalAxes : body.PrincipalAxes, body.Mass, riders) is not { } sections) return null;
+            if (SolidSections.Of(mesh, board ? MassProperties.FromMesh(mesh, 1).PrincipalAxes : body.PrincipalAxes, body.OwnMass, riders) is not { } sections) return null;
             var made = new Breakable { Item = it, Mesh = mesh, Riders = riders, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness, weak, m.Crushes), Solid = m, Mass = body.Mass, Floor = PartFatigue.Least(m) };
             Attach(body, made);   // [yarim-catlak]
             return made;
@@ -828,6 +828,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // each piece as its own body, at the speed the part had at its middle
             var riders = it.Object.Kind == WorldObjectKind.Board ? CarriedOn(it, body) : new List<Mounted>();   // [kart-agirlik] Sandbox/WorldPhysics.Mounts.cs
+            var plugs = _cables.Where(c => c.Rope.LiftPlugs(body)).ToList();   // [tel-ucu]
             double density = (body.Mass - riders.Sum(r => r.On.Mass)) / volume;
             var pieces = new List<SceneBody>();
             foreach (var (mesh, mass) in made) pieces.Add(SceneBody.FromMesh(body.Id, mesh, null, mass.Mass * density, body.Material, default, 64, concave: true));
@@ -899,6 +900,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // the part's own body becomes the piece it goes on as, where that stands: everything that knows it by its body still does
             if (!_broken.ContainsKey(it.Object.Id) && body.EffectiveShape is { } whole) _wholes[it.Object.Id] = (whole, body.Mass, OwnerOf(it, body).Centre);
             body.Become(keep);
+            foreach (var c in plugs) c.Rope.PlugBack();
             _breakables.Remove(body);
             CracksInPieces(body, at, Enumerable.Range(0, pieces.Count).Select(i => (i == main ? body : pieces[i], pieces[i].ModelOffset, made[i].Mesh)).ToList());   // [yarim-catlak]
             if (!_broken.TryGetValue(it.Object.Id, out var list)) _broken[it.Object.Id] = list = new List<BrokenPiece>();

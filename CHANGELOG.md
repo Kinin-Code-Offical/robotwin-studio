@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Words in side-by-side choices (the tabs of the material editor among them) keep their distance from the frame.
 - In the material editor a new material is offered a name in the app's language, and the yield's label no longer lies on the curve.
-- **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 1 mm/s in two seconds, and one of 0.2 g to 0.1 mm/s. A wire meets a light part where it is going, each of a part's wires by its own share. [hafif-tel-ucu]
+- **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 0.2 mm/s in two seconds. A wire meets a light part where its speed takes it, not where it stood. [hafif-tel-ucu]
+- **What a wire has in its plug weighs on the part it is plugged into:** 41 mg of a jumper went with the part and weighed nowhere, and a part lighter than that (a chip resistor of 5 mg) could be thrown off by its own wires. [tel-ucu]
 - **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
 
 ## [0.15.14] - 2026-12-26 (Early access)

@@ -303,6 +303,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var laminate = _broken.TryGetValue(it.Object.Id, out var list) ? list.Find(x => ReferenceEquals(x.Body, body))?.Mesh : null;
             bool cut = laminate != null && b.On.Count > 1;
             laminate ??= LaminateOf(it)!;
+            var plugs = _cables.Where(c => c.Rope.LiftPlugs(body)).ToList();   // [tel-ucu]
             double all = t.Off.Sum(x => x.Part.On.Mass), fit = Math.Min(1, 0.9 * body.Mass / all), soft = Solder(body);
             var off = new List<(SceneBody Body, MeshModel Mesh, Mounted Part)>();
             foreach (var (part, _, _, _, _) in t.Off)
@@ -379,6 +380,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var offsets = new List<Vec3> { rest.ModelOffset };
             offsets.AddRange(off.Select(x => x.Body.ModelOffset));
             body.Become(rest);
+            foreach (var c in plugs) c.Rope.PlugBack();
             _breakables.Remove(body);
             if (list == null) _broken[it.Object.Id] = list = new List<BrokenPiece>();
             list.RemoveAll(x => ReferenceEquals(x.Body, body));

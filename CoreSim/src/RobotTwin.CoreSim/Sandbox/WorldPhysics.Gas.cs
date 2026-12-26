@@ -298,8 +298,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     InnerRadius = rIn,
                     CrossArea = Math.Abs(axis.Z) > 0.5 && round ? Math.PI * rIn * rIn : Math.Max(1e-6, volume / Math.Max(1e-3, Math.Abs(axis.Z) > 0.5 ? o.SizeZ : Math.Abs(axis.X) > 0.5 ? o.SizeX : o.SizeY)),
                     BurstGauge = burst,
-                    DryMass = it.Body.Mass,
-                    DryInertia = it.Body.Inertia,
+                    DryMass = it.Body.OwnMass,
+                    DryInertia = it.Body.Inertia - it.Body.WireInertia,
                     NozzleLocal = face,
                     AxisLocal = axis,
                     Throat = Math.PI / 4 * throat * throat,
@@ -355,10 +355,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var b = v.Item.Body;
             double contents = v.GasMass + v.WaterVolume * 998.0 + v.GrainVolume * (v.Grain?.Density ?? 0);
             double m = v.DryMass + contents;
-            double k = m / Math.Max(1e-9, b.Mass);
-            b.Mass = m;
-            b.Inertia = v.DryInertia * (m / Math.Max(1e-9, v.DryMass));
-            _ = k;
+            b.Mass = m + b.WireMass;   // [tel-ucu]
+            b.Inertia = v.DryInertia * (m / Math.Max(1e-9, v.DryMass)) + b.WireInertia;
         }
 
         /// <summary>The state of a vessel (null when the object holds no gas).</summary>
