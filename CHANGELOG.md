@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A relay's common contact takes time to cross over.** It leaves one side, flies 1.4 ms and only then meets the other, so what hangs on it is without current in between; the exported SPICE netlist does the same. Both contacts changed at one moment before. Tests: ContactBounceTests, SpiceExportTests [role-gecis]
 - **A stepper driver starts only once its RST and SLP pins are wired, as on the bench.** An A4988 with RST left open and a DRV8825 with either open ran all the same; the real ones stay off. Join RST to SLP on an A4988, take both to 3.3–5 V on a DRV8825; fault finding says so. The ready Z axis has the wire. Tests: DiagnosticsTests [surucu-uyku]
 - **The interaction graph misses nothing any more.** `world.graph` also joins what warms another part by radiation, a part and the liquid round it, gears, belts, screws and joints that follow others, a rope and the pulleys it runs over, and a propeller's slipstream or a nozzle's jet and what it blows on, each with its measure. It is judged by cause: in 46 ready worlds a part is pushed or warmed, and nothing changes that no edge joins to it (in the factory cell 42 things did). [cizge-neden] [hf-cizge]
+- **Every value a part offers does something.** A test changes each value of each part in the library and looks for what it changes; it found the figures above. Tests: DeclaredValuesTests [olu-deger]
 
 ### Fixed
 
