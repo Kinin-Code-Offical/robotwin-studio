@@ -1283,6 +1283,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 return;
             }
 
+            if (_caught.Length < n) (_caught, _over, _low) = (new int[_x.Length / 3], new Vec3[_x.Length / 3], new (int, double)[_x.Length / 3]);
+            else Array.Clear(_caught, 0, n);   // [ince-aralik]
             if (_crowded) MakeRoom(scene, h);   // [sivi-iki-boy]
             BookGravity(n, g * h);   // [enerji-momentum]
             if (++_substeps % 16 == 1) Reorder(scene);
@@ -1291,6 +1293,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             // [perf] Each pass over the particles wakes every core; at a few thousand particles that costs about as much
             // as the work, so passes that touch only the particle's own data are done in one.
+            _leapsWent = false;
             // 1. Predict, then 2. walls: no crossing within the step, the walls within reach recorded for the pressure.
             For(n, (from, to) =>
             {
@@ -1306,6 +1309,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Array.Clear(_imp, 3 * Slots * i, 3 * Slots);
                     _corr[k] = _corr[k + 1] = _corr[k + 2] = 0;
                     _gstop[k] = _gstop[k + 1] = _gstop[k + 2] = 0;
+                    SqueezeOut(scene, i, h);   // [ince-aralik]
                     Walls(scene, i, h, true);
                     MarkLeap(i);   // [altinda-ezilen]
                     // the particle's grid cell for the neighbour search, here where its place is final ([perf] one pass less)
@@ -1470,7 +1474,8 @@ namespace RobotTwin.CoreSim.Mechanics
 #if NET7_0_OR_GREATER
             bool four = SimdReady;
 #endif
-            bool last = false, first = true, wide = false, leans = _lean < 1, over = false;
+            bool last = false, first = true, wide = false, leans = _lean < 1, over = false, stood = false, gone = false;
+            int sweep = 0;
             // [cevrim-disi-sikisma] what a blow left it pressed together by is let go little by little (CatchUp), not thrown off in the next substep. (Only what is over what the
             // rounds mostly leave: that comes back each time, and let go as slowly it grew to 0.2 % in still water, and drops drew together and slid off early.) [render-patlama] And
             // where it is solved to a tolerance all the same: in a render's short steps a particle caught under a block that came down was thrown out at up to 24 m/s.
@@ -1480,8 +1485,10 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 Array.Resize(ref _leftOver, _lastLam.Length);
                 Array.Resize(ref _usual, _lastLam.Length);
-                Array.Resize(ref _leapt, _lastLam.Length);
             }
+
+            // (On its own: two liquids solved together bring the two above with them, and what leapt in them was thrown.)
+            if (eases && _leapt.Length < _lastLam.Length) Array.Resize(ref _leapt, _lastLam.Length);
 
             Action<int, int>? look = null, share = null, push = null;   // [per-takim] made once, not every round
             for (int it = 0; it < cap; it++)
@@ -1560,15 +1567,33 @@ namespace RobotTwin.CoreSim.Mechanics
                         {
                             int id = _id[i];
                             double left = Math.Max(0, rho / rho0 - (mixed ? _rests[_of[i]] : 1) - _slack);
-                            _leftOver[id] = Math.Min(left, Math.Max(keep * _leftOver[id], left - _usual[id]));
+                            if (_leapsWent) _rho[i] = rho;   // as it stands now
+                            _leftOver[id] = Math.Min(left, Math.Max(_leapt[id] == 2 ? 0 : keep * _leftOver[id], left - _usual[id]));
+                            if (_leapt[id] == 2 && _leftOver[id] < 0.01) _leapt[id] = 0;
                             _usual[id] += (left - _usual[id]) * dwell;
+                            continue;
+                        }
+
+                        if (stood)   // [sessiz-birak] how dense it may stay: all but what the leaps pressed together
+                        {
+                            double by = rho / rho0;
+                            _aim[i] = _leapt[_id[i]] == 2 ? by - Math.Min(_leftOver[_id[i]], Math.Max(0, by - (mixed ? _rests[_of[i]] : 1))) : by;
+                            continue;
+                        }
+
+                        if (gone)
+                        {
+                            double gives = (mixed ? Gives(i, g2, gx * gx + gy * gy + gz * gz) : g2 + gx * gx + gy * gy + gz * gz) + eps, before = _goLam[i];
+                            _goLam[i] = Math.Min(0, before - Eased[sweep % Eased.Length] * (rho / rho0 - _aim[i]) / gives);
+                            _lam[i] = _goLam[i] - before;
+                            Even(i, _lam[i], sxx, syy, szz, sxy, syz, szx);
                             continue;
                         }
 
                         _rho[i] = rho;
                         double c = rho / rho0 - 1 - _slack, soft = g2 + gx * gx + gy * gy + gz * gz + eps;
                         if (mixed) (c, soft) = (rho / rho0 - _rests[_of[i]] - _slack, Gives(i, g2, gx * gx + gy * gy + gz * gz) + eps);
-                        if (eases) c -= keep * _leftOver[_id[i]];
+                        if (eases) c -= (_leapt[_id[i]] == 2 ? 1 : keep) * _leftOver[_id[i]];   // (what a leap pressed together goes below, without speed)
                         if (wide)
                         {
                             (_cAt[i], _softAt[i]) = (c, soft);
@@ -1607,7 +1632,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (tol > 0 && it >= iterations - 1)
                 {
                     double worst = 0;
-                    for (int i = 0; i < n; i++) worst = Math.Max(worst, _rho[i] / rho0 - (mixed ? _rests[_of[i]] : 1) - (eases ? keep * _leftOver[_id[i]] : 0));
+                    for (int i = 0; i < n; i++) worst = Math.Max(worst, _rho[i] / rho0 - (mixed ? _rests[_of[i]] : 1) - (eases ? (_leapt[_id[i]] == 2 ? 1 : keep) * _leftOver[_id[i]] : 0));
                     if (worst < tol)
                     {
                         LastIterations = it + 1;
@@ -1720,6 +1745,26 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             if (_moving > 0) ShareTheRest();
+            if (eases && Pressing(n))
+            {
+                Stand(n);
+                (first, wide, stood) = (false, false, true);
+                _wdAt = _wd;
+                For(n, look!);
+                (stood, gone) = (false, true);
+                for (; sweep < LeapRounds; sweep++)
+                {
+                    _wdAt = _wd;
+                    For(n, look!);
+                    if (_mirrored) TurnDistances();
+                    For(n, push!);
+                    (_p, _q) = (_q, _p);
+                }
+
+                gone = false;
+                Went(n);
+            }
+
             if (eases)
             {
                 (over, first, wide) = (true, false, false);
@@ -1908,22 +1953,26 @@ namespace RobotTwin.CoreSim.Mechanics
                 return excess;
             }
 
+            int caught = i < _caught.Length ? _caught[i] - 1 : -1;
+            var low = caught >= 0 ? _low[i] : (On: -1, High: _touch);   // [ince-aralik]
+
             // Ground.
             if (scene.GroundEnabled)
             {
-                double gz = scene.GroundHeight(p.X, p.Y);
+                double gz = scene.GroundHeight(p.X, p.Y), touch = low.On == -2 ? low.High : _touch;
                 var gn = scene.GroundNormal(p.X, p.Y);
                 double d = (p.Z - gz) * gn.Z;
-                if (d < _touch)
+                if (d < touch)
                 {
-                    double push = _touch - d;
+                    double push = touch - d;
                     double stop = push - Freed(p, gn, Vec3.Zero, push);
                     _gstop[k] += gn.X * stop;   // [enerji-momentum] what stops it is the ground's push
                     _gstop[k + 1] += gn.Y * stop;
                     _gstop[k + 2] += gn.Z * stop;
                     p += gn * push;
-                    d = _touch;
                 }
+
+                d = Math.Max(d, _touch);
 
                 if (sweep && d < reach)
                 {
@@ -1936,6 +1985,17 @@ namespace RobotTwin.CoreSim.Mechanics
             double moved = (p - from).Length;
             for (int b = 0; b < _near.Count; b++)
             {
+                if (b == caught)
+                {
+                    // [ince-aralik] it goes out from under it, not into the floor; what presses it presses the face over it all the same
+                    int under = sweep ? FreeSlot(s0) : -1;
+                    if (under < 0) continue;
+                    SetSlot(under, b, _touch, _over[i], SurfaceSpeed(b, p - _over[i] * _touch));
+                    Stood(under, b, from, p, Vec3.Zero);
+                    PlanarSlot(under);
+                    continue;
+                }
+
                 var body = _near[b];
                 var shape = _nearShape[b];
                 var field = _nearField[b];
@@ -2014,18 +2074,19 @@ namespace RobotTwin.CoreSim.Mechanics
                         dist = sd;
                         nw = bq.Rotate(Turned(field, local, nlocal, ref dist));
                         // A corner touches on two or three faces: each push frees it from the nearest one in turn.
-                        for (int pass = 0; dist < _touch && pass < 3; pass++)
+                        double touch = b == low.On ? low.High : _touch;
+                        for (int pass = 0; dist < touch && pass < 3; pass++)
                         {
-                            var np = p + nw * (_touch - dist);
+                            var np = p + nw * (touch - dist);
                             var wall = SurfaceSpeed(b, p - nw * dist);
-                            push += np - p - nw * Freed(p, nw, wall, _touch - dist);
+                            push += np - p - nw * Freed(p, nw, wall, touch - dist);
                             p = np;
-                            dist = _touch;
+                            dist = touch;
                             if (!exact) break;
                             local = bq.InverseRotate(p - bx);
                             if (!body.SignedDistanceSolid(shape, local, reach, out double ed, out var en)) break;
                             en = Turned(field, local, en, ref ed);
-                            if (ed >= _touch) break;
+                            if (ed >= touch) break;
                             dist = ed;
                             nw = bq.Rotate(en);
                         }
@@ -3218,6 +3279,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Follow(_lastLam, 1, 0.0);
             Follow(_leftOver, 1, 0.0);
             Follow(_usual, 1, 0.0);
+            Follow(_leapt, 1, (byte)0);
             Follow(_shapes, 1, 1.0);
             Follow(_edges, Edges, default);
 

@@ -260,7 +260,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Scene.Wetting = (at, reach, a, b) =>
             {
                 foreach (var it in _liquids)
-                    if (it.Body.Wets(Scene, at, a, b)) return new WetFilm(it.Body.DynamicViscosity, it.Body.Spacing, it.Body.RestDensity);
+                    if (it.Body.Wets(Scene, at, a, b)) return new WetFilm(it.Body.DynamicViscosity, it.Body.Spacing, it.Body.RestDensity, it.Body.Squeezed);
                 return FilmOn(a, at) ?? (b != null ? FilmOn(b, at) : null);
             };
         }

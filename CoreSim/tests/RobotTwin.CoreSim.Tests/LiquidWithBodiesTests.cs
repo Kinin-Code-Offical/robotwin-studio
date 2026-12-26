@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [altinda-ezilen] A block sinks to the floor of a glass of water, and nobody gives it or its water any energy on the way. What was caught under it crept out to its edge and
         /// was put up beside it in one step, into the water that stood there, which was thrown apart: up to 43 % of all the energy in the glass out of nothing, and water at 12 m/s.
-        /// Now it is let go little by little: at most 0.35 % in 36 glasses. [render-patlama] As a precise render solves it nothing was let go so: 86 % and 16 m/s.
+        /// Now what it presses together makes way without speed: at most 0.44 % in 36 glasses, as the block enters the water. [render-patlama] As a precise render solves it nothing was let go so: 86 % and 16 m/s.
         /// </summary>
         [Theory]
         [InlineData("box", 0.030, 0.024, 0.0108, 0.0086, false)]

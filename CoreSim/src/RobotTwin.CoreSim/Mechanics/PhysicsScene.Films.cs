@@ -8,13 +8,16 @@ namespace RobotTwin.CoreSim.Mechanics
     /// </summary>
     public readonly struct WetFilm
     {
-        public WetFilm(double viscosity, double spacing, double density = 0) => (Viscosity, Spacing, Density) = (viscosity, spacing, density);
+        public WetFilm(double viscosity, double spacing, double density = 0, double whole = 0) => (Viscosity, Spacing, Density, Whole) = (viscosity, spacing, density, whole);
 
         public double Viscosity { get; }
 
         public double Spacing { get; }
 
         public double Density { get; }
+
+        /// <summary>[ince-aralik] How narrow the gap is where none of the liquid's particles carries anything in it any more, and the film does it all (m).</summary>
+        public double Whole { get; }
 
         public static implicit operator WetFilm((double Viscosity, double Spacing) film) => new WetFilm(film.Viscosity, film.Spacing);
     }
@@ -116,7 +119,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // [f-islak-surtunme] the liquid between them lubricates them: their friction is the wet one while it is there
             for (int k = 0; k < n; k++) _contacts[t + k].Mu *= _contacts[t + k].Wet;
             if (first.MassN <= 0 || tread || !(area > 0) && !(roll > 0) || gap >= wet.Spacing) return;   // an edge, a corner, a tyre: no film to speak of
-            double fade = 1 - gap / wet.Spacing, mu = wet.Viscosity * fade;
+            double fade = Math.Min(1, (wet.Spacing - gap) / (wet.Spacing - wet.Whole)), mu = wet.Viscosity * fade;
             double across, tilt = 0, wetted, shear = 0, r4 = 0;
             if (area > 0)
             {
