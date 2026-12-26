@@ -88,6 +88,7 @@ namespace RobotTwin.CoreSim.Design
             part.Parameters.Add(new ParameterDefinition("vf", "Diyot düşümü", "0.45", "V"));
             part.Parameters.Add(new ParameterDefinition("iq", "Boşta akım", "1m", "A"));
             part.Parameters.Add(new ParameterDefinition("ss", "Yumuşak başlama", "1m", "s"));
+            part.Parameters.Add(new ParameterDefinition("dmax", "En yüksek görev oranı", topology == ConverterTopology.Buck ? "0.98" : "0.9", "0-1"));
             part.Parameters.Add(new ParameterDefinition("cin", "Giriş kondansatörü", topology == ConverterTopology.Buck ? "220u" : "22u", "F"));
             part.Parameters.Add(new ParameterDefinition("cout", "Çıkış kondansatörü", topology == ConverterTopology.Buck ? "220u" : "22u", "F"));
             part.Pins.Add(new PinDefinition("IN+", "1", -4, -1));

@@ -144,7 +144,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var warnings = new List<Told>();
             foreach (var o in world.Objects)
             {
-                foreach (var (key, value) in BodyParameters.Unreadable(o, o.PartId != null ? library.Find(o.PartId) : null))   // [api-parametre]
+                foreach (var (key, value) in BodyParameters.Unreadable(o))   // [api-parametre]
                     warnings.Add(($"{o.Name}: '{key}' için '{value}' okunamıyor; benzetim varsayılan değeri kullanıyor.",
                         $"{o.Name}: '{value}' can't be read for '{key}'; the simulation uses its default."));
                 foreach (var (key, value, taken) in BodyParameters.OutOfRange(o))   // [sessiz-sinir]
@@ -184,6 +184,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     };
                     sch.Parts.Add(part);
                     componentRefs[o.Id] = part.RefDes;
+                    foreach (var u in library.Unknown(sch.Parts))   // [kayip-parca] a ready part that is missing, and one inside a module
+                        warnings.Add(u.Solved ? ($"{o.Name}: bilinmeyen parça '{u.Id}', değerleri öntanımlı.", $"{o.Name}: unknown part '{u.Id}', its values are the defaults.")
+                            : ($"{o.Name}: bilinmeyen parça '{u.Id}'.", $"{o.Name}: unknown part '{u.Id}'."));
+                    foreach (var u in library.Unread(part)) warnings.Add(PartValues.Say(o.Name, u));   // [okunmayan-deger]
                 }
 
                 if (sch == null) continue;

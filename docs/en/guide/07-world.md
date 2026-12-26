@@ -1149,6 +1149,8 @@ Point the **Computer (USB)** object at a board and press **Plug in USB**. While 
 
 **A pack's discharge rate:** the C number on its label times its capacity is the current it gives for as long as it lasts (25C × 2.2 Ah = 55 A). Type it into the battery's **Continuous discharge rate**; at 0 its chemistry's usual rate is taken (lithium-ion 5C, NiMH 2C, alkaline 0.5C). Fault finding judges the pack by it.
 
+**A used battery:** the battery's **Age (days)** and **Cycle count** give what it has been through before the run; it starts with less capacity and more internal resistance. When either is above 0, **Past temperature**, **Past charge** and **Cycle depth** are asked for too. A battery with both at 0 is new.
+
 ### Radio environment
 
 Wi-Fi, BLE and Bluetooth signals weaken with distance, obstacles and bodies. The **RF** tab below lists devices, signal strength (RSSI), channel and packets per second. **Fading (log-normal, σ = 4 dB)**, **Waves** and **Link lines** switch the radio visualisation on and off. IR remotes work only in line of sight; their keys are in the inspector's **IR remote buttons (NEC)** section. The maths: [Radio](../physics/06-radio.md).

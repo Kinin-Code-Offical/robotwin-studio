@@ -102,6 +102,8 @@ namespace RobotTwin.CoreSim.Design
             return part;
         }
 
+        private static string[] Lived => new[] { "age_days", "age_cycles" };
+
         private static ParameterDefinition P(string key, string label, string value, string unit = "", params string[] choices) =>
             new ParameterDefinition(key, label, value, unit, choices.Length > 0 ? choices : null);
 
@@ -719,7 +721,12 @@ namespace RobotTwin.CoreSim.Design
                 P("usb", "USB-C şarj kablosu", "false", "", "false", "true", "cable"),
                 P("usbplugged", "USB-C takılı (dünyada)", "false", "", "false", "true"),
                 P("protect", "Koruma devresi (BMS)", "false", "", "false", "true"),
-                P("regulated", "Sabit çıkış", "0", "V"))
+                P("regulated", "Sabit çıkış", "0", "V"),
+                // [pil-gecmisi] what it has lived before the run: read since [pil-yaslanma], and listed nowhere
+                P("age_days", "Yaşı (gün)", "0"), P("age_cycles", "Çevrim sayısı", "0"),
+                new ParameterDefinition("age_temp", "Geçmiş sıcaklık", "25", "°C") { ShownWith = Lived },
+                new ParameterDefinition("age_soc", "Geçmiş şarj", "0.5", "0-1") { ShownWith = Lived },
+                new ParameterDefinition("age_depth", "Çevrim derinliği", "1", "0-1") { ShownWith = Lived })
                 .Vertical();
 
             Preset(lib, "bat-aa", "AA Pil 1.5 V", "battery", Power, "Alkalin AA, 2500 mAh");

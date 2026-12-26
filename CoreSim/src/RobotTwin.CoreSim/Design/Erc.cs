@@ -141,18 +141,16 @@ namespace RobotTwin.CoreSim.Design
                     result.Add(new ErcViolation(ErcSeverity.Error, "not-annotated", $"{part.RefDes}: numaralandırılmamış parça (Numaralandır komutunu çalıştırın).", part.Position, part.RefDes));
                 }
 
-                // [k10-k14] a quantity the circuit cannot read ("abc" for a resistance, from an older file or a script): the
-                // simulation would quietly take its own default instead
-                var values = doc.ResolveParameters(library, part);
-                foreach (var p in def.Parameters)
+                // [k10-k14] a value the part cannot read ("abc" for a resistance, from an older file or a script): the simulation
+                // takes its own default instead. [okunmayan-deger] One of a list and a name a slip away from its own too
+                foreach (var u in library.Unread(part))
                 {
-                    if (p.Choices != null || p.Unit.Trim().Length == 0 || !values.TryGetValue(p.Key, out var raw) || !NumberInput.Read(p.DefaultValue, p.Unit).Ok) continue;
-                    if (SiValue.TryParse(raw, out _) || NumberInput.Read(raw, p.Unit).Ok) continue;
-                    result.Add(new ErcViolation(ErcSeverity.Warning, "value-unreadable",
-                        $"{part.RefDes}: {p.Label} '{raw}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.", part.Position, part.RefDes)
-                    {
-                        InEnglish = $"{part.RefDes}: {CatalogueEnglish.Of(p.Label)} '{raw}' does not read as a value; the simulation uses a default value in its place."
-                    });
+                    var told = PartValues.Say(part.RefDes, u);
+                    result.Add(u.Near ? new ErcViolation(ErcSeverity.Warning, "value-unreadable", told.Turkish, part.Position, part.RefDes) { InEnglish = told.English }
+                        : new ErcViolation(ErcSeverity.Warning, "value-unreadable", $"{part.RefDes}: {u.Of.Label} '{u.Value}' bir değer olarak okunamıyor; benzetim onun yerine varsayılan bir değer kullanır.", part.Position, part.RefDes)
+                        {
+                            InEnglish = $"{part.RefDes}: {CatalogueEnglish.Of(u.Of.Label)} '{u.Value}' does not read as a value; the simulation uses a default value in its place."
+                        });
                 }
             }
 

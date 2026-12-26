@@ -157,7 +157,7 @@ namespace RobotWin.Studio.Pages
             });
             Inspector.Children.Add(refBox);
 
-            var editable = def.Parameters.Where(p => p.Key != "pinmap" && p.Key != "pinout" && p.Key != "footprint" && p.Key != "model").ToList();
+            var editable = def.Parameters.Where(p => p.Key != "pinmap" && p.Key != "pinout" && p.Key != "footprint" && p.Key != "model" && p.IsShown(def, parameters)).ToList();
             if (editable.Count > 0) Section("Parametreler");
             bool locked = W.Simulation.IsActive;
             foreach (var p in editable)

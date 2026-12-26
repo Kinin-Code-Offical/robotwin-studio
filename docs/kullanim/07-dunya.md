@@ -1144,6 +1144,8 @@ ESP32 seçiliyken **Örnek kodu yükle: kumandalı araba (Bluepad32)** hazır bi
 
 **Paketin deşarj oranı:** etiketindeki C sayısı ile kapasitesinin çarpımı, bitene kadar verebildiği akımdır (25C × 2,2 Ah = 55 A). Bunu pilin **Sürekli deşarj oranı** kutusuna yazın; 0 ise kimyasının alışılmış oranı alınır (lityum iyon 5C, NiMH 2C, alkalin 0,5C). Arıza tespiti paketi buna göre yargılar.
 
+**Kullanılmış pil:** pilin **Yaşı (gün)** ve **Çevrim sayısı** kutuları koşudan önce yaşadığını verir; kapasitesi azalmış, iç direnci artmış başlar. İkisinden biri 0'dan büyükse **Geçmiş sıcaklık**, **Geçmiş şarj** ve **Çevrim derinliği** de sorulur. İkisi de 0 olan pil yenidir.
+
 ### Radyo ortamı
 
 Wi-Fi, BLE ve Bluetooth sinyalleri uzaklıkla, engellerle ve gövdelerle zayıflar. Alttaki **RF** sekmesinde cihazlar, sinyal gücü (RSSI), kanal ve saniyedeki paket sayısı görünür. **Sönümleme**, **Dalgalar** ve **Bağlantı çizgileri** seçenekleri radyo görselleştirmesini açar / kapatır. IR kumanda yalnızca görüş hattında çalışır; tuşları denetçideki **IR kumanda tuşları (NEC)** bölümündedir. Matematiği: [Radyo](../fizik/06-radyo.md).

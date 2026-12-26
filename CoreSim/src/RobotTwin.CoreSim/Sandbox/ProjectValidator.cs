@@ -109,6 +109,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (project.FirmwareFor(part.RefDes) == null) add("warning", "no_firmware", part.RefDes, "a programmable part with no sketch");
             }
 
+            Unread(project.Schematic, library, string.Empty, add);
             if (unknown) return;   // the rules want every part known
             // [sema-api] with the severities and the accepted markers its owner set, as the Circuit page counts them
             foreach (var v in ErcPolicy.Apply(project.Schematic, ElectricalRulesChecker.Check(project.Schematic, library)).Shown.Where(v => v.Severity == ErcSeverity.Error))
@@ -127,10 +128,37 @@ namespace RobotTwin.CoreSim.Sandbox
             return told.Count > 0;
         }
 
+        /// <summary>[okunmayan-deger] The values the circuit's and its alternatives' parts take no notice of, each once.</summary>
+        private static void Unread(Schematic circuit, PartLibrary library, string on, Action<string, string, string, string> add)
+        {
+            var told = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var variant in new DesignVariant?[] { null }.Concat(circuit.Variants))
+                foreach (var part in Variants.Resolve(circuit, variant, library).Parts)
+                    foreach (var u in library.Unread(part))
+                        if (told.Add(part.RefDes + "\u0001" + u.Key + "\u0001" + u.Value))
+                            add("warning", "unread_value", on + part.RefDes + (variant == null ? string.Empty : " (" + variant.Name + ")"), Unread(u));
+        }
+
+        private static string Unread((ParameterDefinition Of, string Key, string Value, bool Near) u) => u.Near
+            ? "it has no setting '" + u.Key + "' ('" + u.Of.Key + "' perhaps): it runs with its own value in its place"
+            : "'" + u.Value + "' does not read as '" + u.Key + "': it runs with its own value in its place";
+
         private static void World(WorldDocument world, string file, PartLibrary library, Action<string, string, string, string> add, Func<string?, bool> reachable)
         {
             library = library.With(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)).ToList());
-            foreach (var d in world.Designs) Unknown(d.Package.Schematic, library, d.Name + "/", add);   // [kayip-parca]
+            foreach (var d in world.Designs)
+            {
+                Unknown(d.Package.Schematic, library, d.Name + "/", add);   // [kayip-parca]
+                Unread(d.Package.Schematic, library, d.Name + "/", add);
+            }
+
+            foreach (var o in world.Objects.Where(o => o.Robot == null))
+            {
+                if (o.PartId != null && o.Kind == WorldObjectKind.Component)
+                    foreach (var u in library.Unread(new SchematicPart { PartId = o.PartId, PresetId = o.PresetId, Parameters = o.Parameters })) add("warning", "unread_value", o.Name, Unread(u));
+                foreach (var (key, value) in BodyParameters.Unreadable(o)) add("warning", "unread_value", o.Name, "'" + value + "' does not read as '" + key + "': it runs with its own value in its place");
+            }
+
             var ids = new HashSet<string>(world.Objects.Select(o => o.Id), StringComparer.Ordinal);
             foreach (var o in world.Objects)
             {

@@ -43,13 +43,14 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
+            Add("parts.describe", "{part} → {id, name, name_en, description, description_en, category, category_en, part, footprint?, pins[{name, pad}], params[{key, name, name_en, unit, default, value, choices?, choices_en?, needs?[{key, value?}]}]} — what a part of parts.list is and the settings circuit.edit and world.edit take for it in params: default is the bare part's, value this ready part's; one with needs matters only while one of those settings has the value (above 0 when none is given)", DescribePart);
             Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|assemble|fit_belt|uncouple|mate|mate_joint|explode|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?, mechanism?{joined[], problems[]}} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
             Add("world.redo", "→ edit.redo", p => UndoRedo(false));
             Add("project.map", "{folder, depth=3} → {folder, documents[{path, kind, title, modified, unreadable, used_in[], uses[]}]} — the folder's documents; which world uses which project as a robot or a board, and whether it is up to date", Map);
-            Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, no_firmware, outside_workspace)", ValidateProject);
+            Add("project.validate", "{path (a .rwproj, .rwworld, .rwpart, model file or a folder), depth=3} → {documents, errors, warnings, clean, issues[{document, severity, code, subject, detail}]} — the documents opened with the app's own loaders: what would not open whole and editable (unreadable, unknown_part, broken_link, missing_file, missing_field, duplicate, erc; warnings out_of_date, unknown_material, unread_value, no_firmware, outside_workspace)", ValidateProject);
             Add("world.links", "→ {robots[{id, name, path, state, objects[]}], boards[{design, name, path, state, objects[]}]} — the robots and boards linked to their projects; state: up_to_date|source_changed|source_missing|source_unreadable|outside_workspace", Links);
         }
 
@@ -1047,6 +1048,45 @@ namespace RobotTwin.CoreSim.Automation
                     + range.Max.ToString("R", CultureInfo.InvariantCulture), "out_of_range", param) { Received = d };
         }
 
+        /// <summary>[parca-ayarlari] What the Library page shows of a part, its settings with their units and choices.</summary>
+        private JsonNode DescribePart(JsonObject? p)
+        {
+            string id = J.ReqStr(p, "part");
+            var lib = _host.Library;
+            if (DriveParts.All.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase)) is { } drive) return Described(drive.Id, drive.Name, drive.Description, DriveParts.Group, drive.Id);
+            var preset = lib.FindPreset(id);
+            var def = lib.Find(preset?.PartId ?? id)
+                      ?? throw ApiException.Missing("part", id, lib.Presets.Select(x => x.Id).Concat(lib.Parts.Select(x => x.Id)).Concat(DriveParts.All.Select(d => d.Id)));
+            var values = lib.ResolveParameters(def, preset, new Dictionary<string, string>());
+            var o = Described(preset?.Id ?? def.Id, preset?.Name ?? def.Name, preset?.Description ?? def.Description, preset?.Category ?? def.Category, def.Id);
+            if (def.ResolveFootprint(values) is { Length: > 0 } footprint) o["footprint"] = footprint;
+            o["pins"] = new JsonArray(def.Pins.Select(pin => (JsonNode)new JsonObject { ["name"] = pin.Name, ["pad"] = def.ResolvePad(pin, values) }).ToArray());
+            o["params"] = new JsonArray(def.Parameters.Select(x =>
+            {
+                var j = new JsonObject
+                {
+                    ["key"] = x.Key, ["name"] = x.Label, ["name_en"] = CatalogueEnglish.Of(x.Label), ["unit"] = x.Unit,
+                    ["default"] = x.DefaultValue, ["value"] = values.TryGetValue(x.Key, out var v) ? v : x.DefaultValue
+                };
+                if (x.Choices != null)
+                {
+                    j["choices"] = J.Strs(x.Choices);
+                    j["choices_en"] = J.Strs(x.Choices.Select(CatalogueEnglish.Of));
+                }
+
+                if (x.ShownWhen is { } when) j["needs"] = new JsonArray(new JsonObject { ["key"] = when.Key, ["value"] = when.Value });
+                else if (x.ShownWith is { } with) j["needs"] = new JsonArray(with.Select(k => (JsonNode)new JsonObject { ["key"] = k }).ToArray());
+                return (JsonNode)j;
+            }).ToArray());
+            return o;
+        }
+
+        private static JsonObject Described(string id, string name, string description, string category, string part) => new JsonObject
+        {
+            ["id"] = id, ["name"] = name, ["name_en"] = CatalogueEnglish.Of(name), ["description"] = description, ["description_en"] = CatalogueEnglish.Of(description),
+            ["category"] = category, ["category_en"] = CatalogueEnglish.Of(category), ["part"] = part, ["pins"] = new JsonArray(), ["params"] = new JsonArray()
+        };
+
         /// <summary>[api-parca-degeri] A part's setting as the part reads it, or refused with what it takes.</summary>
         private static string PartValue(PartDefinition? def, string key, string value)
         {
@@ -1054,7 +1094,7 @@ namespace RobotTwin.CoreSim.Automation
             if (PartValues.Read(p, value) is { } read) return read;
             string param = "params." + key;
             if (p.Choices is { } list) throw ApiException.UnknownName(key, value, list, param, "unknown_choice");
-            throw new ApiException(ApiException.InvalidParams, "'" + param + "': a number in " + p.Unit + (NumberInput.TakesPrefix(p.Unit) ? ", its prefix after it when it has one (\"4.7k\", \"10u\")" : string.Empty), "not_a_number", param) { Received = value };
+            throw new ApiException(ApiException.InvalidParams, "'" + param + "': a number" + (p.Unit.Trim().Length > 0 ? " in " + p.Unit : string.Empty) + (NumberInput.TakesPrefix(p.Unit) ? ", its prefix after it when it has one (\"4.7k\", \"10u\")" : string.Empty), "not_a_number", param) { Received = value };
         }
 
         /// <summary>[api-parametre] Three numbers given as a list, as the parameter's text.</summary>

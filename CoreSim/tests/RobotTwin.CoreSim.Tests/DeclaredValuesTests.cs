@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (var p in def.Parameters)
                 {
                     if (OfEveryPart.Contains(p.Key) || p.Choices is { Length: 1 }) continue;   // one choice is a label
-                    bool does = Lib.Presets.Where(x => x.PartId == def.Id).Any(x => Others(p).Any(o => Built(def, x.Id, p.Key, o) != Built(def, x.Id, null, null)));
+                    bool does = Lib.Presets.Where(x => x.PartId == def.Id).Any(x => Others(p).Any(o => Built(def, x.Id, p.Key, o, p.ShownWith) != Built(def, x.Id, null, null, p.ShownWith)));
                     if (!does && !known.Contains(p.Key)) dead.Add(def.Id + "." + p.Key);
                     if (does && known.Contains(p.Key)) dead.Add(def.Id + "." + p.Key + " (its circuit reads it: take it off the list)");
                 }
@@ -111,15 +111,16 @@ namespace RobotTwin.CoreSim.Tests
             if (p.Choices is { Length: > 1 }) return p.Choices.Where(c => c != p.DefaultValue);
             if (p.DefaultValue is "true" or "false") return new[] { p.DefaultValue == "true" ? "false" : "true" };
             double v = SiValue.Parse(p.DefaultValue, double.NaN);
-            if (double.IsNaN(v)) return new[] { "1", "x" };
+            if (double.IsNaN(v)) return new[] { "1", "x", string.Join("x", p.DefaultValue.Split('x').Select(_ => "37")) }.Where(o => PartValues.Read(p, o) != null);   // a size, "160x120x100"
             return (v == 0 ? new[] { 1.0, 0.01 } : new[] { v * 0.5, v * 1.7 }).Select(x => x.ToString("R", CultureInfo.InvariantCulture));
         }
 
         /// <summary>All that the part's devices say about themselves once built.</summary>
-        private static string Built(PartDefinition def, string preset, string? key, string? value)
+        private static string Built(PartDefinition def, string preset, string? key, string? value, string[]? with)
         {
             var sch = SpiceExportTests.Circuit("t", (preset, "", string.Join(" ", def.Pins.Select(p => p.Name + "_"))));
             var part = sch.Parts.Single(p => p.PresetId == preset);
+            foreach (string on in with ?? Array.Empty<string>()) part.Parameters[on] = "100";
             if (key != null) part.Parameters[key] = value!;
             var compiled = CircuitCompiler.Compile(sch, Lib);
             var text = new StringBuilder(string.Join("|", compiled.Warnings));

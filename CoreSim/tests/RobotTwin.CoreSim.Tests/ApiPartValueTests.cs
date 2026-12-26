@@ -133,7 +133,7 @@ namespace RobotTwin.CoreSim.Tests
                 {
                     var def = o.PartId != null ? lib.Find(o.PartId) : null;
                     if (def != null) Look("world " + name, def, o.Parameters);
-                    foreach (var (key, value) in BodyParameters.Unreadable(o, def)) refused.Add("world " + name + " " + o.Name + "." + key + " = '" + value + "'");
+                    foreach (var (key, value) in BodyParameters.Unreadable(o)) refused.Add("world " + name + " " + o.Name + "." + key + " = '" + value + "'");
                 }
 
             Assert.True(refused.Count == 0, string.Join("\n", refused));

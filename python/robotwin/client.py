@@ -392,6 +392,10 @@ class RobotWinClient:
             params["category"] = category
         return self.call("parts.list", **params)
 
+    def describe_part(self, part: str) -> Dict[str, Any]:
+        """What a part of list_parts is: its pins and pads, and the settings it takes in params with their units, values and choices."""
+        return self.call("parts.describe", part=part)
+
     def import_parts(self, paths: Union[str, List[str]], names: Optional[List[str]] = None, options: Optional[Dict[str, dict]] = None,
                      dry_run: bool = False, out: Optional[str] = None) -> dict:
         """Brings the parts of KiCad, SPICE, Fritzing and RobotWin library files or folders to what parts() lists:

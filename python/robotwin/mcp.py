@@ -537,6 +537,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("assembly_tolerance", "assembly.tolerance", "A dimension chain's tolerance stack-up", True),
     ("assembly_bolt", "assembly.bolt", "A screwed joint's preload, stiffness and limits", True),
     ("assembly_contact", "assembly.contact", "Two pressed surfaces' thermal contact conductance", True),
+    ("world_part", "parts.describe", "What a part is and the settings it takes", True),
     ("world_graph", "world.graph", "Who acts on whom: joints, cables, contacts, ropes, heat paths, magnets", True),
     ("world_joints", "world.joints", "How far each joint has turned, what it carries, whether it has parted", True),
     ("world_mates", "world.mates", "The assembly's mates, whether they hold, and how each part can still move", True),

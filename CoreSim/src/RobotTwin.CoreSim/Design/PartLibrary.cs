@@ -69,6 +69,16 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>[uncluttered] Shown only while another parameter has this value (the OPC UA port while OPC UA is on …).</summary>
         public (string Key, string Value)? ShownWhen { get; init; }
+
+        /// <summary>[pil-gecmisi] Shown only while one of these numbers is more than nought (how a cell's years were, once it has some).</summary>
+        public string[]? ShownWith { get; init; }
+
+        /// <summary>Whether an editor shows it beside the part's values as they are.</summary>
+        public bool IsShown(PartDefinition part, IReadOnlyDictionary<string, string> values)
+        {
+            string Of(string key) => (values.TryGetValue(key, out var v) ? v : part.DefaultParameter(key)).Trim();
+            return (ShownWhen is not { } when || Of(when.Key) == when.Value) && (ShownWith == null || Array.Exists(ShownWith, k => SiValue.Parse(Of(k), 0) > 0));
+        }
     }
 
     /// <summary>Everything a part builder needs to emit devices for one placed part.</summary>
@@ -398,6 +408,15 @@ namespace RobotTwin.CoreSim.Design
                 if (_own.IsEmpty || depth >= 4 || (OwnPart(part.PresetId) ?? (part.PresetId == null ? Maker(part.PartId) : null))?.Module is not { } module) continue;
                 foreach (var inside in Unknown(module.Inner().Parts, depth + 1)) yield return (part, part.RefDes + "/" + inside.Ref, inside.Id, inside.Solved);
             }
+        }
+
+        /// <summary>[okunmayan-deger] What the part takes no notice of, of its own values and of those a ready part of one's own gives it.</summary>
+        internal IEnumerable<(ParameterDefinition Of, string Key, string Value, bool Near)> Unread(SchematicPart part)
+        {
+            if (Find(part.PartId) is not { } model) return Array.Empty<(ParameterDefinition, string, string, bool)>();
+            IEnumerable<KeyValuePair<string, string>> given = part.Parameters;
+            if (OwnPart(part.PresetId) is { Definition: null, Module: null } own) given = given.Concat(own.Parameters.Where(p => !part.Parameters.ContainsKey(p.Key)));
+            return PartValues.Unread(model, given);
         }
 
         /// <summary>[kayip-parca] This library and the parts a document brings, apart from it: what the document is judged with, nothing being added here.</summary>

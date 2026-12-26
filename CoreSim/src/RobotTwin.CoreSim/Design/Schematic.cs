@@ -834,6 +834,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 var def = library.Find(part.PartId);
                 if (def == null) continue;
+                foreach (var u in library.Unread(part)) netlist.WarningsTold.Add(PartValues.Say(part.RefDes, u));   // [okunmayan-deger]
                 foreach (var group in def.InternalConnections)
                 {
                     for (int i = 1; i < group.Length; i++)

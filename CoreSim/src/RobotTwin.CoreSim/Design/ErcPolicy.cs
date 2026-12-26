@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Design
             new ErcRuleInfo("hier-label-no-pin", "Pinsiz hiyerarşik etiket", ErcSeverity.Warning, "Hiyerarşik etiketin sayfa sembolünde pini yok"),
             new ErcRuleInfo("sheet-pin-no-label", "Etiketsiz sayfa pini", ErcSeverity.Warning, "Sayfa pininin alt sayfada hiyerarşik etiketi yok"),
             // [sema-api] rules the check has that could be neither set nor listed
-            new ErcRuleInfo("value-unreadable", "Okunamayan değer", ErcSeverity.Warning, "Parçanın değeri sayı olarak okunamıyor"),
+            new ErcRuleInfo("value-unreadable", "Okunamayan değer", ErcSeverity.Warning, "Parçanın bir değeri ya da ayarının adı okunamıyor"),
             new ErcRuleInfo("net-crosses-boards", "Demetsiz geçen hat", ErcSeverity.Error, "Bir hat iki kart arasında kablo demeti olmadan geçiyor"),
             new ErcRuleInfo("harness-end-missing", "Ucu eksik demet", ErcSeverity.Error, "Kablo demetinin bir ucundaki parça yok"),
             new ErcRuleInfo("harness-not-connector", "Konnektörsüz demet", ErcSeverity.Warning, "Kablo demetinin bir ucu konnektör değil"),

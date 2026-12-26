@@ -49,7 +49,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 
 | Need | API | MCP tool |
 | --- | --- | --- |
-| Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list` | `world_load`, `api_call` |
+| Open a ready-made world, a file, or JSON; build and edit one | `world.load`, `world.edit`, `parts.list`, `parts.describe` | `world_load`, `api_call` |
 | Take the parts of a KiCad, SPICE or Fritzing library, or a maker's own SPICE model | `parts.import` | `api_call` |
 | See what is in it | `world.describe`, `object.list`, `machine.list` | `world_describe` |
 | Put parts together by their faces and axes, and see what can still move | `world.edit` (`mate`, `mate_joint`), `world.mates` | `world_edit`, `world_mates` |

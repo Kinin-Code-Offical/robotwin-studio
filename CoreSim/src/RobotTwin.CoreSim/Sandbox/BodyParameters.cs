@@ -171,18 +171,15 @@ namespace RobotTwin.CoreSim.Sandbox
         /// [api-parametre] The object's values that nothing can read, from an older file or one written by hand: the simulation takes
         /// its own default for each without a word.
         /// </summary>
-        public static IEnumerable<(string Key, string Value)> Unreadable(WorldObject o, Design.PartDefinition? part)
+        public static IEnumerable<(string Key, string Value)> Unreadable(WorldObject o)
         {
+            if (o.PartId != null) yield break;   // a part's are its library's to judge (PartLibrary.Unread)
             foreach (var kv in o.Parameters)
             {
                 string key = kv.Key, value = (kv.Value ?? string.Empty).Trim();
                 if (value.Length == 0) continue;
                 bool read = true;
-                if (o.PartId != null)
-                {
-                    if (part?.Parameters.FirstOrDefault(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)) is { } p) read = Design.PartValues.Read(p, value) != null;
-                }
-                else if (Words.TryGetValue(key, out var words)) read = words.Contains(value, StringComparer.OrdinalIgnoreCase);
+                if (Words.TryGetValue(key, out var words)) read = words.Contains(value, StringComparer.OrdinalIgnoreCase);
                 else if (IsNumber(key)) read = double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && double.IsFinite(d);
                 else if (IsVector(key)) read = WorldPhysics.TryVector(value, out _);
                 else if (IsFlag(key)) read = YesNo(value) != null;
