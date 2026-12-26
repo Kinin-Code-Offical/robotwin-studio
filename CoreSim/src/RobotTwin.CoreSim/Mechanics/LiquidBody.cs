@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public double LatticeSum { get; }
         public int Count { get; private set; }
 
-        /// <summary>Solver iterations per substep (more = stiffer, less compression); the minimum when a tolerance is set.</summary>
+        /// <summary>Solver iterations per substep (more = stiffer, less compression); the minimum when a tolerance is set, and up to twice as many while a blow has it pressed together.</summary>
         public int Iterations { get; set; } = 4;
 
         /// <summary>
@@ -249,6 +249,14 @@ namespace RobotTwin.CoreSim.Mechanics
         public double CompressionTolerance { get; set; }
 
         public int MaxIterations { get; set; } = 40;
+
+        /// <summary>
+        /// (of the density at rest) How much too dense a particle may be after the rounds, and by how many times as many rounds that is seen to. [carpma-tur] Four rounds are
+        /// enough for a liquid that flows; what lands on it presses it in a millisecond, and the water under a cup set down in it stayed 15 to 23 % too dense for up to 30 ms.
+        /// </summary>
+        private const double WellApart = 0.02;
+
+        private const int MoreRounds = 2;
 
         /// <summary>Pressure iterations the last substep used.</summary>
         public int LastIterations { get; private set; }
@@ -1454,7 +1462,7 @@ namespace RobotTwin.CoreSim.Mechanics
             double w0 = W(0);
             double tol = CompressionTolerance;
             if (_even.Length < 6 * n) _even = new double[2 * _x.Length];
-            int cap = tol > 0 ? Math.Max(iterations, MaxIterations) : iterations;
+            int cap = tol > 0 ? Math.Max(iterations, MaxIterations) : MoreRounds * iterations;
             LastIterations = cap;
             // [sivi-ilik-basinc] each particle's λ = −p·h²/ρ₀ gathered over the rounds: a round may take back what one before it gave, the
             // whole only pushes. The first gives a share of what the last substep came to. Each substep from nothing, and every round
@@ -1631,9 +1639,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (tol > 0 && it >= iterations - 1)
                 {
-                    double worst = 0;
-                    for (int i = 0; i < n; i++) worst = Math.Max(worst, _rho[i] / rho0 - (mixed ? _rests[_of[i]] : 1) - (eases ? (_leapt[_id[i]] == 2 ? 1 : keep) * _leftOver[_id[i]] : 0));
-                    if (worst < tol)
+                    if (StillPressed(n, keep) < tol)
                     {
                         LastIterations = it + 1;
                         for (int i = 0; i < n; i++) _sumLam[i] -= _lam[i];   // (found, and not given)
@@ -1742,6 +1748,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 (_p, _q) = (_q, _p);
                 if (_moving > 0) GiveWay(wide && found);   // [sivi-govde]
+                if (tol == 0 && it >= iterations - 1 && StillPressed(n, keep) < WellApart)   // [carpma-tur]
+                {
+                    LastIterations = it + 1;
+                    break;
+                }
             }
 
             if (_moving > 0) ShareTheRest();
@@ -1786,6 +1797,16 @@ namespace RobotTwin.CoreSim.Mechanics
         /// The wide part of it no share could take is found on coarse nodes now (Coarse), and what is left to these is rough.
         /// </summary>
         private const double BeginWith = 0.4;
+
+        /// <summary>(of the density at rest) By how much the particle most pressed together is too dense where the last round found them, over what a blow left it that is let go little by little.</summary>
+        private double StillPressed(int n, double keep)
+        {
+            bool mixed = _members != null, eases = _slack == 0;
+            double worst = 0;
+            for (int i = 0; i < n; i++)
+                worst = Math.Max(worst, _rho[i] / RestDensity - (mixed ? _rests[_of[i]] : 1) - (eases ? (_leapt[_id[i]] == 2 ? 1 : keep) * _leftOver[_id[i]] : 0));
+            return worst;
+        }
 
         private static readonly double[] Eased = { 0.7, 0.4, 0.5 };
 

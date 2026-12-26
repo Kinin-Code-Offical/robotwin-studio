@@ -112,8 +112,14 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double[] _far = Array.Empty<double>();
 
-        /// <summary>How long a body that did not go where it was thought to is caught up with (s).</summary>
+        /// <summary>In what time what a blow pressed together is let go (s).</summary>
         private const double CatchUp = 0.02;
+
+        /// <summary>
+        /// (s) In what time a body is caught up with where it is. [kap-yeri] In 20 ms, a cup of a millimetre's wall that came to rest askew on a table lay up to 1.4 mm off for the
+        /// water round it at its rim: water above its bottom was under it still, and went on into the honey. A dropped cup's liquid leaves it no faster for 3 ms.
+        /// </summary>
+        private const double PlaceCaughtUp = 3e-3;
 
         /// <summary>
         /// Where near body b goes for the liquid over the step (the scene has it where it will be at its end): on at its speed from where it was. What that is off from where it
@@ -130,7 +136,7 @@ namespace RobotTwin.CoreSim.Mechanics
             bool known = _poses.TryGetValue(body, out var was);
             _was[b] = known ? (was.X, was.Q) : at;
             if (!GivesWay || !body.Goes) return;
-            double w = body.AngularVelocity.Length, left = Math.Exp(-dt / CatchUp);
+            double w = body.AngularVelocity.Length, left = Math.Exp(-dt / PlaceCaughtUp);
             var turn = w > 0 ? Quat.FromAxisAngle(body.AngularVelocity / w, w * dt) : Quat.Identity;
             if (!known) _was[b] = (at.X - body.Velocity * dt, (turn.Conjugate * at.Q).Normalized());   // (it comes from where its speed brings it from)
             (Vec3 X, Quat Q) on = (_was[b].X + body.Velocity * dt, (turn * _was[b].Q).Normalized());

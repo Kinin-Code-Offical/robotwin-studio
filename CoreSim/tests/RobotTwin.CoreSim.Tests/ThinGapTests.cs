@@ -62,9 +62,12 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// A thin cup of honey comes down in another glass's shallow water. Where a particle of that water stands over the floor is the honey's side of a bottom of 1 mm already: it was
-        /// taken for there, met the honey and was thrown out at 8 to 12 m/s, and the cup was kicked to half a metre a second and more.
+        /// taken for there, met the honey and was thrown out at 8 to 12 m/s, and the cup was kicked to half a metre a second and more. [kap-yeri] And none of it goes through the
+        /// bottom into the honey: the water round a cup that had come to rest askew had it up to 1.4 mm elsewhere, and 41 to 212 particles were on its other side.
+        /// [carpma-tur] Nor is either pressed together: four rounds a substep left the water under the cup 12 to 23 % too dense for up to 30 ms.
         /// </summary>
         [Theory]
+        [InlineData("cylinder", 0.020)]
         [InlineData("cylinder", 0.026)]
         [InlineData("box", 0.032)]
         public void AThinCupSetDownInWaterThrowsNone(string shape, double half)
@@ -86,19 +89,22 @@ namespace RobotTwin.CoreSim.Tests
 
             var physics = WorldPhysics.Build(world, new ApproximateGeometry(world, PartLibrary.Default).GeometryOf, null);
             var body = physics.Scene.FindBody(cup.Id)!;
-            double fastest = 0, cupFastest = 0, from = body.Position.Z;
+            double fastest = 0, cupFastest = 0, dense = 0, from = body.Position.Z;
             for (int ms = 1; ms <= 160; ms++)
             {
                 physics.Advance(1e-3, null);
                 cupFastest = Math.Max(cupFastest, body.Velocity.Length);
+                foreach (var l in physics.Liquids) dense = Math.Max(dense, l.Body.MaxCompression);
                 if (ms > 60)
                     foreach (var l in physics.Liquids)
                         for (int i = 0; i < l.Body.Count; i++) fastest = Math.Max(fastest, l.Body.Velocity(i).Length);
             }
 
-            _out.WriteLine($"{shape}: the liquids at most {fastest:0.00} m/s, the cup {cupFastest:0.000} m/s, come down {1e3 * (from - body.Position.Z):0.0} mm");
+            _out.WriteLine($"{shape}: the liquids at most {fastest:0.00} m/s, the cup {cupFastest:0.000} m/s, come down {1e3 * (from - body.Position.Z):0.0} mm; at most {100 * dense:0.0} % too dense");
+            Assert.Equal(2, physics.Liquids.Count());
             Assert.InRange(fastest, 0.2, 3.5);
             Assert.InRange(cupFastest, 0.1, 0.3);
+            Assert.InRange(dense, 0, 0.11);
             Assert.InRange(from - body.Position.Z, 0.011, 0.0145);
         }
     }
