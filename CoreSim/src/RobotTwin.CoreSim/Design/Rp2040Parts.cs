@@ -135,7 +135,8 @@ namespace RobotTwin.CoreSim.Design
             // rail, which the step-down model passes through less a drop.
             c.Add(new SwitchingRegulator(c.Sub("SMPS"), ConverterTopology.Buck, vsys, gnd, v3)
             {
-                OutputVoltage = 3.3, CurrentLimit = 0.8, Synchronous = true, Frequency = 1.5e6, Inductance = 1e-6, MinInput = 1.8, MaxInput = 5.5,
+                OutputVoltage = 3.3, CurrentLimit = 0.8, Synchronous = true, PowerSave = true,   // [guc-tasarrufu] GP23 holds its PS pin low
+                Frequency = 1.5e6, Inductance = 1e-6, MinInput = 1.8, MaxInput = 5.5,
                 QuiescentCurrent = 60e-6, SoftStart = 0.5e-3, MaxDuty = 1.0
             });
             c.Add(new Capacitor(c.Sub("C3V3"), v3, gnd, 22e-6));

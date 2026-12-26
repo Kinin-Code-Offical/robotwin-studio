@@ -72,6 +72,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public bool Synchronous { get; set; }
 
+        /// <summary>
+        /// [guc-tasarrufu] A synchronous one in its power-save mode turns its lower switch off as the inductor's current runs out,
+        /// as a diode would: none flows back from an output held above what it is set to. Without it such an output is pumped into
+        /// the input.
+        /// </summary>
+        public bool PowerSave { get; set; }
+
+        /// <summary>It can take current back out of its output.</summary>
+        private bool TakesBack => Synchronous && !PowerSave;
+
         public double MaxDuty { get; set; } = 0.95;
         public double Frequency { get; set; } = 150e3;
 
@@ -181,7 +191,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 return CurrentLimit;
             }
 
-            return Synchronous ? Math.Max(-CurrentLimit, iref) : Math.Max(0, iref);
+            return TakesBack ? Math.Max(-CurrentLimit, iref) : Math.Max(0, iref);
         }
 
         public override void BeginStep(StepInfo step)
@@ -236,9 +246,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             // [devre-isi] nor does a converter with a diode take any in from an output held above all it could make
-            if (mode == 1 && !Synchronous && _i <= 1e-6 && _vout >= Bounds(_vin, 0).High) mode = 2;
+            if (mode == 1 && !TakesBack && _i <= 1e-6 && _vout >= Bounds(_vin, 0).High) mode = 2;
             // A diode does not carry current backwards: a freewheeling current that has run out stays out.
-            if (mode == -1 && !Synchronous && _i <= 1e-6 && (Topology == ConverterTopology.Buck || _vout > _vin - DiodeDrop)) mode = 2;
+            if (mode == -1 && !TakesBack && _i <= 1e-6 && (Topology == ConverterTopology.Buck || _vout > _vin - DiodeDrop)) mode = 2;
             if (mode != _mode) PendingDiscontinuity = true;
             _mode = mode;
         }
@@ -255,7 +265,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             var (_, gain, drop, r) = SteadyOutput(vin, i, out int region);
             _dc.OutputResistance = r;
             _dc.SourceLimit = region == -1 ? 1e6 : CurrentLimit;   // the switch's limit does not hold what passes by its diode
-            _dc.SinkLimit = Synchronous ? CurrentLimit : 0;
+            _dc.SinkLimit = TakesBack ? CurrentLimit : 0;
             _dc.SetControl(0, Vin, gain);
             _dc.SetControl(1, Gnd, 1 - gain);
             double target = ctx.V(Gnd) + gain * vin - drop;
@@ -353,7 +363,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     ctx.AddRowNode(k, Vout, -1);
                     ctx.AddRowNode(k, Gnd, 1);
                     if (_limit) ctx.AddRhs(k, Gi * CurrentLimit + _veq);
-                    else if (!Synchronous && VoltageGain * (_target - _vout) + _integral < 0) ctx.AddRhs(k, _veq);   // asks for none
+                    else if (!TakesBack && VoltageGain * (_target - _vout) + _integral < 0) ctx.AddRhs(k, _veq);   // asks for none
                     else
                     {
                         ctx.AddRowNode(k, Vout, Gi * VoltageGain);
@@ -413,7 +423,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vin = Math.Max(0.1, vIn);
             double vd = Synchronous ? 0 : DiodeDrop;
             double d, iSwitch, pLoss;
-            double iOut = Synchronous ? Math.Abs(i) : Math.Max(0, i);
+            double iOut = TakesBack ? Math.Abs(i) : Math.Max(0, i);
             if (Topology == ConverterTopology.Buck)
             {
                 d = Math.Max(0, Math.Min(1, (u + vd) / (vin + vd)));
@@ -431,7 +441,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double pSwitching = _on && _mode != 2 ? 0.5 * vSwitched * iSwitch * TransitionTime * Frequency : 0;
             double pQuiescent = _on ? vin * QuiescentCurrent : 0;
             losses = pLoss + pSwitching + pQuiescent;
-            double pOut = Synchronous ? u * i : Math.Max(0, u * i);   // [devre-isi] a synchronous one's reverse current gives back to the input
+            double pOut = TakesBack ? u * i : Math.Max(0, u * i);   // [devre-isi] a synchronous one's reverse current gives back to the input
             double drawn = _mode == 2 ? (_on ? QuiescentCurrent : 0) : (pOut + pLoss + pSwitching) / vin + (_on ? QuiescentCurrent : 0);
             if (Topology == ConverterTopology.Boost && !_on) drawn = iOut;   // the diode passes it through
             return drawn;
@@ -453,7 +463,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_on || Topology == ConverterTopology.Boost)
                 if (_dc.Update(_i, _vout, volts + _dc.OutputResistance * _i)) ctx.RequestDiscontinuity();
             _limit = _mode != 2 && _dc.Mode == StageMode.CurrentLimit;
-            _integral = _on ? Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _i)) : 0;
+            _integral = _on ? Math.Max(TakesBack ? -CurrentLimit : 0, Math.Min(CurrentLimit, _i)) : 0;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -472,7 +482,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double error = _target - _vout;
             bool integrate = _mode == 0 ? !_limit : (_mode == -1 && error > 0) || (_mode == 1 && error < 0) || (_mode == 2 && error > 0);
             if (!ctx.IsDc && _on && integrate)
-                _integral = Math.Max(Synchronous ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
+                _integral = Math.Max(TakesBack ? -CurrentLimit : 0, Math.Min(CurrentLimit, _integral + VoltageGain * error * Math.Min(ctx.Dt, IntegralTime) / IntegralTime));
 
             InputCurrent = Balance(_vin, _vout, _i, _vlPrev, out double losses);
             Losses = losses;

@@ -3,6 +3,7 @@ using System.Linq;
 using RobotTwin.CoreSim;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -263,6 +264,62 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"0,2 → 2 A: en düşük {low:0.000} V, 10 ms sonra {settled:0.000} V");
             Assert.InRange(low, 4.2, 4.98);   // it dips while the loop catches up
             Assert.InRange(settled, 4.97, 5.03);
+        }
+
+        /// <summary>[guc-tasarrufu] An output held above what it is set to: one that can take current back pumps it into its input, one in its power-save mode lets none back.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void InPowerSaveNothingFlowsBackFromAnOutputHeldHigh(bool save)
+        {
+            var c = new AnalogCircuit();
+            int vin = c.Node("vin"), vout = c.Node("vout");
+            c.Add(new VoltageSource("V1", vin, 0, 5) { SeriesResistance = 1 });
+            c.Add(new Capacitor("CIN", vin, 0, 10e-6));
+            c.Add(new VoltageSource("V2", vout, 0, 4) { SeriesResistance = 0.5 });
+            var smps = c.Add(new SwitchingRegulator("U1", ConverterTopology.Buck, vin, 0, vout)
+            {
+                OutputVoltage = 3.3, CurrentLimit = 0.8, Synchronous = true, PowerSave = save, Frequency = 1.5e6, Inductance = 1e-6, MinInput = 1.8, MaxInput = 5.5, MaxDuty = 1
+            });
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-5, EnableDamage = false });
+            sim.Initialize();
+            for (int i = 0; i < 2000; i++) sim.Step(1e-5);
+            if (save)
+            {
+                Assert.InRange(smps.OutputCurrent, -1e-6, 1e-6);
+                Assert.InRange(smps.InputVoltage, 4.99, 5.0);   // its own quiescent current
+            }
+            else
+            {
+                Assert.True(smps.OutputCurrent < -0.5 && smps.InputVoltage > 5.3, $"{smps.OutputCurrent} A, {smps.InputVoltage} V");
+            }
+        }
+
+        /// <summary>Five volts on a Pico's 3V3 pin burn its chip; they do not come out of its VSYS pin as twenty.</summary>
+        [Fact]
+        public void APicoFedThroughItsThreeVoltPinDoesNotPumpItsInput()
+        {
+            var lib = PartLibrary.Default;
+            var sch = new Schematic();
+            var u = sch.AddPart(lib, "rpi-pico", new GridPoint(0, 0));
+            var v = sch.AddPart(lib, "dc-source", new GridPoint(30, 0));
+            v.Parameters["voltage"] = "5";
+            ToleranceAndSourceTests.Tie(sch, u, "3V3", "RAIL");
+            ToleranceAndSourceTests.Tie(sch, v, "+", "RAIL");
+            ToleranceAndSourceTests.Tie(sch, u, "GND", "GND");
+            ToleranceAndSourceTests.Tie(sch, v, "-", "GND");
+            var compiled = CircuitCompiler.Compile(sch, lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-4 });
+            sim.Initialize();
+            double most = 0;
+            for (int i = 0; i < 5000; i++)
+            {
+                sim.Step(1e-4);
+                most = Math.Max(most, compiled.PinVoltage(sim, u.RefDes, "VSYS"));
+            }
+
+            Assert.InRange(most, 4.0, 5.5);
+            Assert.DoesNotContain(sim.DrainEvents(), e => e.Code == EventCodes.ConverterOvervoltage);
         }
     }
 }
