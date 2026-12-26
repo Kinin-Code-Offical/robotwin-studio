@@ -125,6 +125,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
             public double SpecificHeat = double.NaN;
+
+            /// <summary>[sabit-isi] What it weighs, its rotor with it (kg), held in place or not: a solid held in place has no mass of its own to ask.</summary>
+            public double Mass;
             public SceneJoint? RotorJoint;
             public KnobShaft? Knob;   // [pot-mil] (Sandbox/WorldPhysics.Knobs.cs)
             public double MotorStood;   // [rotor-satir] where the motor's model stood (rad/s at the shaft) when the bodies' step was set going
@@ -340,7 +343,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double hub = 0;
             if (g.PortName != null) mass -= hub = Math.Min(0.01, 0.3 * mass);
             string material = MaterialOf(o).Surface;
-            var it = new Item { Object = o, Centre = centre, Sides = size, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize };
+            var it = new Item { Object = o, Centre = centre, Sides = size, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize, Mass = mass + hub };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

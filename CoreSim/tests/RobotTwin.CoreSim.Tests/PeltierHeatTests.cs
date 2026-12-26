@@ -56,6 +56,82 @@ namespace RobotTwin.CoreSim.Tests
             return (p.TemperatureOf(below.Id), p.TemperatureOf(above.Id), device.ColdHeat, device.HotC - device.ColdC);
         }
 
+        /// <summary>
+        /// [peltier-yuz] [sabit-isi] Glued on both faces between two blocks, against the same module as four temperatures of their own: each block behind its glue
+        /// (epoxy, 2000 W/m²K over seven tenths of 16 cm²), each face half of the module's 22 g at 600 J/kgK. Its cold face stood behind 4 mm of
+        /// plastic, eleven times the resistance of its hot one, and a module held in place weighed a box of plastic's 6 g.
+        /// </summary>
+        [Fact]
+        public void AModuleGluedBetweenTwoBlocksGoesAsItsFourTemperaturesDo()
+        {
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 25;
+            var below = w.AddBody("box", 0.04, 0.04, 0.01, new WorldPose { Z = 0.05 }, "ALÜMİNYUM");
+            var tec = w.AddComponent(Lib, "tec1-12706", new WorldPose { Z = 0.06 });
+            var above = w.AddBody("box", 0.04, 0.04, 0.01, new WorldPose { Z = 0.0639 }, "ALÜMİNYUM");
+            foreach (var o in new[] { below, tec, above }) o.IsStatic = true;
+            foreach (var b in new[] { below, above })
+                w.Joints.Add(new WorldJoint { Id = "j" + b.Id, Kind = WorldJointKind.Fixed, ObjectA = tec.Id, ObjectB = b.Id, Fastening = "epoksi" });
+            var psu = w.AddComponent(Lib, "psu-12v", new WorldPose { X = -0.2 });
+            w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "+" }, new CableEnd { ObjectId = tec.Id, Pin = "+" }, 16);
+            w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "-" }, new CableEnd { ObjectId = tec.Id, Pin = "-" }, 16);
+            using var r = new Automation.WorldRunner(w, new Automation.RunnerOptions { Clock = 0 });
+
+            var (s, ohm, k) = Peltier.FromDatasheet(15.4, 6.4, 66, 50);
+            const double area = 0.04 * 0.04, glue = 0.7 * 2000 * area, face = 0.022 * 600 / 2, block = 2700 * area * 0.01 * 900, air = 0.05, dt = 1e-3;
+            double a = 25, c = 25, h = 25, b2 = 25, t = 0;
+            for (int second = 10; second <= 30; second += 10)
+            {
+                r.Step(10);
+                for (; t < second - dt / 2; t += dt)
+                {
+                    double i = (12 - s * (h - c)) / (ohm + 0.03);   // (its leads and their terminals: 30 mΩ)
+                    double qc = s * i * (c + 273.15) - i * i * ohm / 2 - k * (h - c), qh = s * i * (h + 273.15) + i * i * ohm / 2 - k * (h - c);
+                    double fromBelow = glue * (a - c), toAbove = glue * (h - b2);
+                    a -= dt * (fromBelow + air * (a - 25)) / block;
+                    b2 += dt * (toAbove - air * (b2 - 25)) / block;
+                    c += dt * (fromBelow - qc) / face;
+                    h += dt * (qh - toAbove) / face;
+                }
+
+                double under = r.Physics!.TemperatureOf(below.Id), over = r.Physics.TemperatureOf(above.Id), hot = r.Physics.TemperatureOf(tec.Id);
+                _out.WriteLine($"{second} s: under it {under:F2} °C ({a:F2}), over it {over:F2} ({b2:F2}), its hot face {hot:F2} ({h:F2})");
+                Assert.InRange(under, a - 0.6, a + 0.6);
+                Assert.InRange(over, b2 - 1.0, b2 + 1.0);
+                Assert.InRange(hot, h - 1.5, h + 1.5);
+            }
+        }
+
+        /// <summary>[sabit-isi] Held in place a part takes as much heat to warm as let go: a module, a board's worth of parts, a printed block.</summary>
+        [Theory]
+        [InlineData("tec1-12706")]
+        [InlineData("servo-sg90")]
+        [InlineData("psu-12v")]
+        [InlineData("box")]
+        [InlineData("cylinder")]
+        public void APartHeldInPlaceWarmsAsMuchAsOneLetGo(string what)
+        {
+            double Warmed(bool held)
+            {
+                var w = new WorldDocument();
+                w.Environment.AmbientC = 25;
+                w.Environment.Gravity = 0;
+                var pose = new WorldPose { Z = 1 };
+                var o = what is "box" or "cylinder" ? w.AddBody(what, 0.03, 0.03, 0.03, pose, "PLA") : w.AddComponent(Lib, what, pose);
+                if (what == "box") o.Infill = 0.2;   // (a printed block, a fifth full)
+                o.IsStatic = held;
+                o.Parameters["heat.w"] = "5";
+                using var r = new Automation.WorldRunner(w, new Automation.RunnerOptions { Clock = 0 });
+                r.Step(2);
+                return r.Physics!.TemperatureOf(o.Id) - 25;
+            }
+
+            double held = Warmed(true), free = Warmed(false);
+            _out.WriteLine($"{what}: {held:F3} K held, {free:F3} K let go");
+            Assert.True(free > 0.05, $"{free}");
+            Assert.InRange(held, free * 0.98, free * 1.02);
+        }
+
         [Fact]
         public void APeltierCoolsThePartUnderItsColdFaceAndHeatsTheOneOverItsHotFace()
         {

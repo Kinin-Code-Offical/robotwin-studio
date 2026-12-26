@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Tests
         public HeatFieldTests(ITestOutputHelper output) => _out = output;
 
         private static WorldBodyGeometry Geometry(WorldObject o) =>
-            new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? 0.05, Shape = "box" };
+            new WorldBodyGeometry { Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ), MassKg = o.MassKg ?? StructuralMaterial.For(o.Material).Density * o.SizeX * o.SizeY * o.SizeZ, Shape = "box" };   // (as heavy as its stuff)
 
         private static string F(double v) => v.ToString("F3", CultureInfo.InvariantCulture);
 

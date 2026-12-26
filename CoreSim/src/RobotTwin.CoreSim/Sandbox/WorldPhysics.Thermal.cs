@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : it.Flex != null ? BoxArea(size) : SkinOf(it, it.Body);   // a shell's walls: both faces in the air
                 double mass = it.Flex != null || it.Walls != null || it.Pieces != null
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-11, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.OwnMass)
-                    : it.Body.IsStatic ? (o.MassKg is > 0 ? o.MassKg.Value : mat.Density * Math.Max(1e-11, o.Kind == WorldObjectKind.Body ? BodyVolume(o) : size.X * size.Y * size.Z))   // [shared] a held glass weighs its 210 g, not a solid box of glass
+                    : it.Body.IsStatic ? it.Mass   // [sabit-isi] held in place it is as heavy as let go: a Peltier module of 22 g was a 6 g box of plastic, a hollow model a solid box
                     : it.Body.OwnMass + (it.Rotor?.Mass ?? 0);   // [mil-kutle] its shaft is of it, and as warm
                 // [cf-parca-boyutu] a circuit part on its package's body holds the heat its package does (a resistor's ceramic
                 // under epoxy 850 J/kgK, a cartridge heater's stainless 500), unless a material was chosen for it: the ABS of
@@ -364,6 +364,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private void SplitPeltier(ThermalNode hot, Peltier tec)
         {
+            // [peltier-yuz] its faces are plates of alumina, whatever its box is drawn of: what lies on one meets no plastic
+            var plate = StructuralMaterial.For("SERAMİK");
+            (plate.Name, plate.E, plate.Nu, plate.Yield, plate.Crushes, plate.Conductivity, plate.SpecificHeat, plate.Density) = ("Alümina", 3.2e11, 0.22, 3.5e8, 2.1e9, 24, 880, 3750);
+            hot.Material = plate;
             hot.Capacity = Math.Max(0.01, hot.Capacity / 2);
             hot.Area /= 2;
             hot.Label = "sıcak yüz";

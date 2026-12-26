@@ -66,9 +66,12 @@ namespace RobotTwin.CoreSim.Sandbox
             double Half(ThermalNode n) => n.Field != null && Conducts(n, normal) ? CellAcross(n, normal) / 2 : 0;
         }
 
-        /// <summary>A part heat is known to go through as a solid's: no flexible one, no stand-in, none with a datasheet's own thermal resistance.</summary>
+        /// <summary>
+        /// A part heat is known to go through as a solid's: no flexible one, no stand-in, none with a datasheet's own thermal resistance. [peltier-yuz] Nor a
+        /// thermoelectric module's cold face, whose module is counted between its two faces: glued to a block it was another 3.9 mm of plastic away from it.
+        /// </summary>
         private static bool Conducts(ThermalNode n, Vec3 normal) =>
-            n.Material.Conductivity > 0 && normal.Length > 0 && n.Item.Flex == null && !n.Item.StandIn && n.Devices.Count == 0;
+            n.Material.Conductivity > 0 && normal.Length > 0 && n.Item.Flex == null && !n.Item.StandIn && !n.Inner && n.Devices.Count == 0;
 
         /// <summary>The way out of a part of one temperature at a face (its own frame), and a sixth of the resistance of its depth that way (K/W).</summary>
         private static (Vec3 Out, double Sixth) OutOf(ThermalNode n, Vec3 normal, Vec3 at)
