@@ -12,7 +12,8 @@ namespace RobotTwin.CoreSim.Tests
     /// Paschen's law and the measured uniform-field value; a coil's current cut without a flyback diode breaks the
     /// opening gap down (its spike held to the gap's breakdown), and with one does not;
     /// a 12 V load's contacts cannot keep an arc, 48 V DC through a small relay's gap keeps one burning and wears the
-    /// contacts away (why such relays are rated to about 30 V DC).
+    /// contacts away (why such relays are rated to about 30 V DC). [ark-gerilimi] Its voltage is the measured one, and a relay
+    /// breaks the loads such relays are sold for.
     /// </summary>
     public class ArcTests
     {
@@ -119,6 +120,103 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.True(peak <= ArcColumn.Breakdown(s.Travel) * 1.05 + 12, "held to the gap's breakdown");
                 Assert.True(s.ArcEnergy < stored, "0.1 A cannot keep a silver arc: each spark lasts a step, the coil's copper takes the rest");
             }
+        }
+
+        /// <summary>J. Paukert's fits to seven laboratories' arcs (1993): 36.32·I^−0.124 V across 1 mm, 71.39·I^−0.186 across 5, 105.25·I^−0.239 across 10.</summary>
+        [Fact]
+        public void AnArcTakesTheVoltageMeasured()
+        {
+            foreach (var (mm, amps, volts) in new[] { (1.0, 1.0, 36.32), (1.0, 10.0, 27.30), (5.0, 1.0, 71.39), (5.0, 10.0, 46.52), (10.0, 5.0, 71.64), (20.0, 20.0, 66.80) })
+                Assert.InRange(ArcColumn.VoltageAt(13, mm * 1e-3, amps), volts * 0.999, volts * 1.001);
+            Assert.Equal(12, ArcColumn.VoltageAt(12, 0, 5));
+            double last = 0;
+            for (double gap = 0; gap < 0.1; gap += 1e-4)
+            {
+                double v = ArcColumn.VoltageAt(13, gap, 2);
+                Assert.True(v > last, "a longer arc takes more");
+                if (gap > 0) Assert.True(ArcColumn.VoltageAt(13, gap, 4) < v, "a stronger one less");
+                last = v;
+            }
+        }
+
+        /// <summary>A relay opens a resistive load, a DC one or a mains one at a phase (0–1): the contact, and how long its arc burned (s; NaN: still, or until the contacts were gone).</summary>
+        private static (Switch Contact, double Burned) Open(double volts, double amps, double phase = double.NaN)
+        {
+            var c = new AnalogCircuit();
+            int coil = c.Node("coil"), v = c.Node("v"), no = c.Node("no"), nc = c.Node("nc");
+            var drive = c.Add(new VoltageSource("VC", coil, 0, 5));
+            c.Add(new VoltageSource("V1", v, 0, double.IsNaN(phase) ? new DcWaveform(volts) : new SineWaveform(0, volts * Math.Sqrt(2), 50, phaseDegrees: 360 * phase)));
+            c.Add(new Relay("K1", coil, 0, v, no, nc));
+            c.Add(new Resistor("RL", no, 0, volts / amps));
+            var sim = new AnalogSimulator(c);
+            sim.Initialize();
+            sim.Step(0.05);
+            var contact = sim.Circuit.Devices.OfType<Switch>().Single(s => s.Id == "K1#no");
+            Assert.True(contact.Closed);
+            drive.Waveform = new DcWaveform(0);
+            double opened = double.NaN, last = double.NaN;
+            for (int i = 0; i < 800; i++)
+            {
+                sim.Step(5e-5);
+                if (!contact.Closed && double.IsNaN(opened)) opened = last = sim.Time;
+                if (contact.Arcing) last = sim.Time;
+            }
+
+            Assert.False(contact.Closed);
+            return (contact, contact.Arcing || contact.IsFailed ? double.NaN : last - opened);
+        }
+
+        /// <summary>
+        /// The strongest load a relay breaks against a 10 A relay's datasheet curve (Finder 36.11, "breaking capacity in DC1
+        /// load"): 10 A at 25 V, 2 A at 40, 1 A at 56, 0.35 A at 100 and 0.13 A at 220. It never let go of 24 V and 2 A.
+        /// </summary>
+        [Theory]
+        [InlineData(25, 10.0)]
+        [InlineData(40, 2.0)]
+        [InlineData(56, 1.0)]
+        [InlineData(100, 0.35)]
+        [InlineData(220, 0.13)]
+        public void ARelayBreaksWhatItsDatasheetSaysAndLittleMore(double volts, double curve)
+        {
+            Assert.False(double.IsNaN(Open(volts, 0.8 * curve).Burned), "a load under the curve is broken");
+            if (volts < 30)
+            {
+                // across the open contacts any arc takes more than that: the curve ends at what the contacts carry, 10 A
+                Assert.False(double.IsNaN(Open(volts, 40).Burned));
+                return;
+            }
+
+            double low = 0.8 * curve, high = 40;
+            Assert.True(double.IsNaN(Open(volts, high).Burned), "a far stronger one is not");
+            while (high / low > 1.02)
+            {
+                double mid = Math.Sqrt(low * high);
+                if (double.IsNaN(Open(volts, mid).Burned)) high = mid;
+                else low = mid;
+            }
+
+            _out.WriteLine(FormattableString.Invariant($"{volts} V DC: breaks up to {low:F2} A (the datasheet's curve {curve} A)"));
+            // over some 60 V the least current that keeps a silver arc, 0.4 A, bounds it; the datasheet's curve goes on down for the contacts' life
+            Assert.InRange(low, 0.8 * curve, volts < 60 ? 1.8 * curve : 0.75);
+        }
+
+        /// <summary>Mains it opens at any phase: the arc goes out as the current passes nought, and its contacts last as the datasheet says (100 000 times at 10 A, 400 000 at 4 A).</summary>
+        [Theory]
+        [InlineData(10, 100e3)]
+        [InlineData(4, 400e3)]
+        public void ARelaysContactsLastAsLongAsSold(double amps, double sold)
+        {
+            double wear = 0, longest = 0;
+            for (int k = 0; k < 12; k++)
+            {
+                var (contact, burned) = Open(230, amps, (k + 0.5) / 12);
+                Assert.True(burned < 0.0101, $"out within half a period ({burned * 1e3:F1} ms)");
+                longest = Math.Max(longest, burned);
+                wear += contact.Wear / 12;
+            }
+
+            _out.WriteLine(FormattableString.Invariant($"230 V AC {amps} A: arcs of up to {longest * 1e3:F1} ms, {1 / wear:F0} openings (sold for {sold:F0})"));
+            Assert.InRange(1 / wear, 0.5 * sold, 2 * sold);
         }
 
         [Theory]

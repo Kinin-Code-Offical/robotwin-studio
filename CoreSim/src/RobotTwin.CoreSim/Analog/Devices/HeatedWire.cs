@@ -122,13 +122,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
     {
         protected const double Sigma = 5.670374419e-8;
 
-        /// <summary>The arc column's gradient in air (V/m): about 1.5 V a millimetre for a short arc of a few amperes.</summary>
-        public const double ArcGradient = ArcColumn.Gradient;
-
         private double _temp = double.NaN;     // °C, the conductor (and its thin insulation with it)
         private double _melted;                // share of the conductor's latent heat taken
         private double _gap;                   // m, between the ends once parted
         private double _arcSign;               // +1 / −1 while an arc burns, 0 otherwise
+        private double _arcAmps;               // A, what it carried in its last step
         private int _insulation;               // 0 sound, 1 softened, 2 smoking, 3 burnt off
         private double _r;                     // Ω the circuit sees this step
         private double _acceptedAt = double.NaN, _rate;
@@ -213,7 +211,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int InsulationState => Insulation > 0 ? _insulation : 3;
 
         /// <summary>The arc's voltage across the present gap (V).</summary>
-        public double ArcVoltageNow => ArcColumn.VoltageAt(Material.ArcVoltage, _gap);
+        public double ArcVoltageNow => ArcColumn.VoltageAt(Material.ArcVoltage, _gap, _arcAmps);
 
         private double Area => _area;
 
@@ -502,6 +500,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (CanArc && amps >= Material.ArcMinCurrent && Math.Abs(Voltage) + amps * _r > 0)
             {
                 _arcSign = Current >= 0 ? 1 : -1;
+                _arcAmps = amps;
                 ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.StateChange, EventCodes.ArcStruck,
                     $"kopan uçlar arasında {amps:F1} A'lik ark", Invariant($"an arc of {amps:F1} A across the parted ends")));
             }
@@ -531,6 +530,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double perVolume = Material.Density * (Material.SpecificHeat * Math.Max(0, Material.MeltingPointC - ambient) + Material.LatentHeat);
             _gap += Material.ArcVoltage * along * ctx.Dt / (perVolume * Area);
             _gap = Math.Min(_gap, 0.1);
+            _arcAmps = along;
         }
 
         /// <summary>

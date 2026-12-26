@@ -278,12 +278,12 @@ Sınırlar:
 
 ### Kıvılcım ve ark
 
-Tek ark modeli erimiş telin kopan uçlarına, sigortanın teline ve açılan kontaklara hizmet eder. Elektrot düşümleriyle (gümüş 12 V, bakır 13 V) artı sütunun milimetre başına 1,5 V'uyla yanar, en küçük akımının (0,4 A) altında söner; düşümlerin ısısı elektrotları eritir. Anahtarın ve rölenin gümüş kontakları 0,5 m/s ile 0,4 mm açılır:
+Tek ark modeli erimiş telin kopan uçlarına, sigortanın teline ve açılan kontaklara hizmet eder. Elektrot düşümleriyle (gümüş 12 V, bakır 13 V) artı sütununun gerilimiyle yanar, en küçük akımının (0,4 A) altında söner; düşümlerin ısısı elektrotları eritir. Sütunun gerilimi aralıkla artar, akımla azalır; yedi laboratuvarın ölçümlerine uydurulan bağıntılardan gelir (J. Paukert, 1993): 1 mm'de 36,32·I⁻⁰·¹²⁴ V, 5 mm'de 71,39·I⁻⁰·¹⁸⁶ V, 10 mm'de 105,25·I⁻⁰·²³⁹ V. Anahtarın gümüş kontakları 0,5 m/s ile 0,4 mm, röleninkiler 0,7 mm açılır; röle böylece veri sayfasındaki eğrinin yüklerini (25 V DC 10 A, 40 V 2 A, 56 V 1 A; 230 V AC 10 A) keser:
 
 - **Erimiş köprü:** en küçük ark akımı kadar akım taşırken ayrılırlarsa hemen ark çekerler.
 - **Endüktif sıçrama:** daha küçük bir akım kesilince bobinin sıçraması aralığın 10 pF'ını hava delinene kadar doldurur. Delinme Paschen yasasıyla (A = 11,25 /(Pa·m), B = 273,75 V/(Pa·m), γ = 0,01) ya da mikro aralıkta 75 V/µm alan emisyonuyla, hangisi küçükse, ama arkın kendi düşümünün (gümüşte 12 V) altında olmaz: daha azıyla yanan bir şey yoktur. Kıvılcım atlar (`gap_breakdown`).
 - **Baştan açık:** koşu başlamadan açık olan kontaklar tam yolları kadar ayrıktır (0,4 mm, birkaç kilovolt); yalnız koşu içinde ayrılan kontaklar sıfırdan açılır.
-- **Süren ark:** devrenin yanık tuttuğu ark (0,4 mm'de 48 V DC) kontakları düşümlerinin erittiği hacim kadar aşındırır, sonunda kontak etmezler (`contacts_worn`). Serbest geçiş diyotu sıçramayı, dolayısıyla kıvılcımı önler.
+- **Süren ark:** devrenin yanık tuttuğu ark (0,4 mm'de 48 V DC) kontakları bütün ısıtır; ısı yaylarından ve uçlarından (0,02 W/K) kaçtığından hızlı gelirse eriyip giderler ve bir daha değmezler (`contacts_worn`). Kısa bir ark yalnız yüzeyi eritir, eriyenin on binde 2,7'si savrulur, gerisi yerinde donar: 230 V AC 10 A yüz bin kez açılabilir. Serbest geçiş diyotu sıçramayı, dolayısıyla kıvılcımı önler.
 
 ## Çarpışma şekilleri
 

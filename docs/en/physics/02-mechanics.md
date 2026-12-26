@@ -278,12 +278,12 @@ Limits:
 
 ### Sparks and arcs
 
-One arc model serves a melted wire's parted ends, a fuse's element and opening contacts. It burns at its electrodes' falls (silver 12 V, copper 13 V) plus 1.5 V a millimetre of column, goes out below its least current (0.4 A), and its falls' heat melts the electrodes. A switch's or a relay's silver contacts part at 0.5 m/s over 0.4 mm:
+One arc model serves a melted wire's parted ends, a fuse's element and opening contacts. It burns at its electrodes' falls (silver 12 V, copper 13 V) plus its column's voltage, goes out below its least current (0.4 A), and its falls' heat melts the electrodes. The column's voltage grows with the gap and falls as the current rises, by the fits to seven laboratories' measurements (J. Paukert, 1993): 36.32·I⁻⁰·¹²⁴ V across 1 mm, 71.39·I⁻⁰·¹⁸⁶ V across 5 mm, 105.25·I⁻⁰·²³⁹ V across 10 mm. A switch's silver contacts part at 0.5 m/s over 0.4 mm, a relay's over 0.7 mm, so a relay breaks the loads on its datasheet's curve (25 V DC 10 A, 40 V 2 A, 56 V 1 A; 230 V AC 10 A):
 
 - **Molten bridge:** parting with at least the least arc current, they draw an arc at once.
 - **Inductive spike:** cutting a smaller current, a coil's spike charges the gap's 10 pF until the air breaks down. That is Paschen's law (A = 11.25 /(Pa·m), B = 273.75 V/(Pa·m), γ = 0.01), or field emission at 75 V/µm in a micro-gap, whichever is less, and never under the arc's own falls (12 V on silver): nothing burns on less. A spark crosses (`gap_breakdown`).
 - **Open from the start:** contacts that were open before the run began stand their whole travel apart (0.4 mm, some kilovolts); only contacts that part in the run open from nothing.
-- **Lasting arc:** an arc the circuit keeps burning (48 V DC across 0.4 mm) wears the contacts away by the volume its falls melt, until they no longer make contact (`contacts_worn`). A flyback diode keeps the spike, and the spark, away.
+- **Lasting arc:** an arc the circuit keeps burning (48 V DC across 0.4 mm) heats the contacts through; if the heat comes faster than their spring and terminal lead it away (0.02 W/K), they melt away and no longer make contact (`contacts_worn`). A short arc melts only their faces, of which 2.7 parts in ten thousand are thrown off and the rest sets again: 230 V AC and 10 A can be opened a hundred thousand times. A flyback diode keeps the spike, and the spark, away.
 
 ## Collision shapes
 

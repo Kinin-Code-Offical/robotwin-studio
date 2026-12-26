@@ -118,6 +118,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A vehicle's camera sees the tapes laid on its own ground.** Its line modules read them, and its pictures showed a bare floor. Tests: VehicleGroundTests [arac-alani]
 - **A vehicle on the ready arena `ramps` can be drawn.** Every picture of it failed: its rays go on several threads, and each emptied and filled the list of the floor's patches the others were reading. Tests: VehicleGroundTests [arac-alani]
 - **A step refused for one of its actions sends no joint anywhere.** `joint.target` was applied while the actions were still being tried. Tests: ApiJointsTests [elle-isletme]
+- **A relay breaks the loads on its datasheet, and arcs under stronger ones.** Its contacts put their arc out the moment they drew it, so it cut 48 V and 5 A or 110 V and 2 A without a spark; a switch did the opposite and never let go of 24 V and 2 A. An arc's voltage is now the measured one (J. Paukert's fits: an ampere takes 36 V across 1 mm, where it was given 14.5) and a contact knows which way its step was solved. A relay breaks up to 1.9 A at 40 V DC and 0.9 A at 56 V (its datasheet's curve: 2 A and 1 A) and mains at the current's zero; a stronger DC load keeps its arc until the contacts melt. Contacts last as sold, some 120,000 openings of 230 V AC and 10 A: all the metal an arc melted was counted as lost. A melted wire's arc goes out at 2 mm on 48 V, not at 22. Tests: ArcTests, HeatedWireTests [ark-gerilimi]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

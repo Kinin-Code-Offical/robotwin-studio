@@ -1182,6 +1182,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OperateTime { get; set; } = 5e-3;
         public double ContactResistance { get; set; } = 0.05;
 
+        /// <summary>[ark-gerilimi] How far apart its open contacts stand (m): what the arc of the load such a relay is sold for, 10 A at 30 V DC, needs to go out.</summary>
+        public double ContactGap { get; set; } = 0.7e-3;
+
         public bool Energized => _energized;
         public double CoilCurrent => _coil?.Current ?? 0.0;
 
@@ -1192,8 +1195,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             int mid = circuit.InternalNode(Id, "coil");
             _coilR = circuit.Add(new Resistor(Id + "#rcoil", CoilA, mid, CoilResistance));
             _coil = circuit.Add(new Inductor(Id + "#lcoil", mid, CoilB, CoilInductance) { SeriesResistance = 0.0 });
-            _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance });
-            _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance });
+            _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance, Travel = ContactGap });
+            _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance, Travel = ContactGap });
         }
 
         public override void Reset()

@@ -71,8 +71,8 @@ namespace RobotTwin.CoreSim.Tests
         public void AMeltedWireArcsUntilItsEndsBurnBackFarEnoughThenTheCircuitOpens()
         {
             // 48 V through 4 Ω (12 A) bridged by 20 mm of 0.1 mm copper: it melts at once and an arc takes the current on;
-            // the arc's 13 V falls melt the ends back until 48 − 13 − 1500·gap can no longer drive its least 0.4 A through
-            // 4 Ω: a gap of (48 − 13 − 0.4·4) / 1500 ≈ 22 mm
+            // the arc's 13 V falls melt the ends back until no current is left at which 48 V less what 4 Ω take covers the arc's
+            // own voltage: at 1.5 A 42 V, and Paukert's measured arc of 1.5 A takes 34.5 V across 1 mm and 66.2 V across 5: 1.9 mm
             var proto = new HeatedWire("W1", 0, 0, WireMaterial.Copper, 0.1e-3, 0.02);
             var (sim, w) = Rig(proto, 48, 4);
             double struck = double.NaN, outAt = double.NaN, peak = 0;
@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"struck at {struck * 1000:F2} ms, out at {outAt * 1000:F2} ms after {(outAt - struck) * 1000:F2} ms; gap {w.Gap * 1000:F1} mm; peak {peak:F2} A; events {string.Join(", ", events.Select(e => e.Code))}");
             Assert.False(double.IsNaN(struck), "an arc struck");
             Assert.False(double.IsNaN(outAt), "and went out");
-            Assert.InRange(w.Gap * 1000, 20, 24);
+            Assert.InRange(w.Gap * 1000, 1.8, 2.2);
             Assert.InRange(peak, 7, 9.5);   // (48 − 13) / 4.02 at the start
             Assert.Contains(events, e => e.Code == EventCodes.ArcStruck);
             Assert.Contains(events, e => e.Code == EventCodes.ArcOut);

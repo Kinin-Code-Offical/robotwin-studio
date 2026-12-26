@@ -516,8 +516,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public double GapCapacitance { get; set; } = 10e-12;
 
-        public override void BeginStep(StepInfo step) =>
+        // [ark-gerilimi] what the step under way is solved with: a relay works its contacts at the end of its own step, before
+        // they have accepted theirs, and that step was still the old way
+        private bool _solvedClosed, _workedSince;
+        private int _stillFor;            // steps the voltage across the parting contacts has stood still
+
+        public override void BeginStep(StepInfo step)
+        {
             _gc = !_closed && _parting && !step.IsDc && ContactMaterial != null ? GapCapacitance / step.Dt : 0;
+            _solvedClosed = _closed;
+            _workedSince = false;
+        }
 
         public bool Closed
         {
@@ -526,6 +535,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 if (_closed == value) return;
                 _closed = value;
+                _workedSince = true;
                 PendingDiscontinuity = true;
                 if (value)
                 {
@@ -559,10 +569,36 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double ArcEnergy => _arc?.Energy ?? 0;
 
-        public double Wear => _arc == null ? 0 : Math.Min(1, _arc.Melted / Math.Max(1e-15, 2 * ContactVolume));
+        public double Wear => _arc == null ? 0 : Math.Min(1, (Thrown * _arc.Melted + _gone) / Math.Max(1e-15, 2 * ContactVolume));
+
+        /// <summary>
+        /// [ark-gerilimi] Of the metal an arc's falls melt, the share thrown off for good; the rest sets again where it was. All
+        /// of it was counted as lost: a relay's contacts were gone after some thirty openings of 230 V AC and 10 A, and such
+        /// relays are sold to open it a hundred thousand times.
+        /// </summary>
+        public const double Thrown = 2.7e-4;
+
+        /// <summary>What leads the contacts' heat away, their spring and their terminal (W/K): an arc that lasts heats them through and melts them away.</summary>
+        public double ContactConductance { get; set; } = 0.02;
+
+        private double _hot, _gone;   // how much warmer than the air they are (K), and what has melted away (m³)
+
+        private void WarmContacts(double watts, AcceptContext ctx)
+        {
+            var metal = ContactMaterial!;
+            double capacity = 2 * ContactVolume * metal.Density * metal.SpecificHeat, melting = metal.MeltingPointC - ctx.AmbientTempC;
+            double steady = watts / ContactConductance;
+            _hot = steady + (_hot - steady) * Math.Exp(-ctx.Dt * ContactConductance / capacity);
+            if (_hot > melting)
+            {
+                _gone += (_hot - melting) * capacity / (metal.Density * metal.LatentHeat);
+                _hot = melting;
+            }
+            else if (watts <= 0 && _hot < 0.01) _hot = 0;
+        }
 
         /// <summary>The voltage across its contacts that breaks the gap down now (V).</summary>
-        public double BreakdownVoltage => ArcColumn.Breakdown(Math.Max(1e-9, Math.Min(Travel, _travelled) + (_arc?.Gap ?? 0)), Pressure);
+        public double BreakdownVoltage => ArcColumn.Breakdown(Math.Max(1e-9, Math.Min(Travel, _travelled)), Pressure);
 
         private double Made => OnResistance / Math.Max(0.05, 1 - Wear);   // worn contacts touch on less metal
 
@@ -588,9 +624,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             Voltage = ctx.V(A, B);
             if (!ctx.IsDc) _ran = true;
+            if (_hot > 0 && !Arcing && !ctx.IsDc) WarmContacts(0, ctx);
+            if (_workedSince && !ctx.IsDc)
+            {
+                Current = Voltage / (_solvedClosed && !IsFailed ? Made : OffResistance);
+                _lastCurrent = Current;
+                _vPrev = Voltage;
+                return;
+            }
+
             if (!_closed && _arc is { Burning: true } && !ctx.IsDc)
             {
                 Current = _arc.CurrentAt(Voltage, OnResistance + 0.02);
+                WarmContacts(Math.Abs(Voltage * Current), ctx);
                 _arc.Gap = Math.Min(Travel, _travelled);
                 if (!_arc.Step(Current, ctx.Dt, ctx.AmbientTempC, ContactArea, false))
                 {
@@ -614,7 +660,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 _travelled = Math.Min(Travel, _travelled + OpeningSpeed * ctx.Dt);
                 // an inductive spike past the gap's breakdown: a spark crosses and burns while the circuit keeps it
-                if (_travelled >= Travel && !(_arc?.Burning ?? false) && Math.Abs(Voltage) < 0.5 * BreakdownVoltage) _parting = false;
+                // [ark-gerilimi] (one that stands still far under it has passed or never comes: a resistor's. It was followed in
+                // steps of two microseconds until the contacts stood their whole way apart, seven hundred for each opening)
+                bool still = !(_arc?.Burning ?? false) && Math.Abs(Voltage) < 0.5 * BreakdownVoltage && Math.Abs(Voltage - _vPrev) < 0.01 * BreakdownVoltage;
+                _stillFor = still ? _stillFor + 1 : 0;
+                if (_stillFor >= 4) _parting = false;
                 // [kenar-adim] (no arc stands on less than its own falls: a gap a few atoms wide has nothing to burn at 5 V)
                 if (ContactMaterial != null && !IsFailed && !(_arc?.Burning ?? false) && Math.Abs(Voltage) >= Math.Max(BreakdownVoltage, ContactMaterial.ArcVoltage))
                 {
