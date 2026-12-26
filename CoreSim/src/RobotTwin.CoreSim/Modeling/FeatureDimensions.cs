@@ -104,21 +104,23 @@ namespace RobotTwin.CoreSim.Modeling
             o.Invalidate();
             if (f.Pattern is { } p)
             {
+                var named = NewNames.Following(f.Name, () => NewNames.Of(p.Describe()));   // [adsiz-adlar] one somebody gave stays
                 var why = SetPattern(p, root, axis, value, world);
-                if (why == null) f.Name = p.Describe();
+                if (why == null) f.Name = named();
                 return why;
             }
 
+            var bevel = f.Kind == FeatureKind.Bevel ? NewNames.Following(f.Name, () => NewNames.Of(BevelName(f.Width, f.Segments, (f.Edges?.Length ?? 0) / 6))) : null;
             switch (f.Kind)
             {
                 case FeatureKind.Bevel when root is "radius" or "width" or "size":
                     if (value < 0.001) return new Told("en az 0,001 mm", "at least 0.001 mm");
                     f.Width = value;
-                    f.Name = BevelName(f.Width, f.Segments, (f.Edges?.Length ?? 0) / 6);
+                    f.Name = bevel!();
                     return null;
                 case FeatureKind.Bevel when root == "segments":
                     f.Segments = Math.Max(1, Math.Min(64, (int)Math.Round(value)));
-                    f.Name = BevelName(f.Width, f.Segments, (f.Edges?.Length ?? 0) / 6);
+                    f.Name = bevel!();
                     return null;
                 case FeatureKind.Rib when root == "thickness":
                     if (value < 0.01) return new Told("en az 0,01 mm", "at least 0.01 mm");
@@ -141,8 +143,7 @@ namespace RobotTwin.CoreSim.Modeling
             {
                 if (root != "depth") return NoSuch;
                 if (value < 0) return new Told("eksi olamaz", "cannot be negative");
-                f.Drill.Depth = value;
-                f.Name = "Delik: " + HoleWizard.Describe(f.Drill);
+                ChangeHole(f, drill => drill.Depth = value);
                 return null;
             }
 

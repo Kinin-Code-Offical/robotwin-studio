@@ -46,7 +46,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (taken.Any(t => (t.X - x) * (t.X - x) + (t.Y - y) * (t.Y - y) < (t.R + r + 0.01) * (t.R + r + 0.01))) continue;
                 var o = world.AddBody(shape, sx, sy, sz, new WorldPose { X = x, Y = y, Z = 0, Yaw = shape == "sphere" ? 0 : 360 * rng.NextDouble() }, material);
                 o.IsStatic = fixedInPlace;
-                o.Name = world.UniqueName(shape == "sphere" ? "Taş" : shape == "cylinder" ? "Direk" : "Engel");
+                o.Name = world.UniqueName(NewNames.Of(shape == "sphere" ? "Taş" : shape == "cylinder" ? "Direk" : "Engel"));
                 taken.Add((x, y, r));
                 added.Add(o);
             }

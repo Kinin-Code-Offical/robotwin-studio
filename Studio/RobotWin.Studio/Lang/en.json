@@ -13302,7 +13302,13 @@
   "yansıma": "reflection",
   "leke x": "spot x",
   "leke y": "spot y",
-  "leke z": "spot z"
+  "leke z": "spot z",
+  "(dış)": "(external)",
+  "Eskiz cebi": "Sketched pocket",
+  "Eskiz çıkıntısı": "Sketched boss",
+  "Cep": "Pocket",
+  "Yuvarlak cep": "Round pocket",
+  "Çıkıntı": "Boss"
  },
  "patterns": {
   "{…} °C'den sonra zayıflar, {…} °C'de bırakır.": "Weakens above {0} °C, lets go at {1} °C.",

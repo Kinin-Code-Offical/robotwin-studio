@@ -396,11 +396,23 @@ namespace RobotTwin.CoreSim.Modeling
             var f = new ModelFeature
             {
                 Kind = FeatureKind.Bevel, Edges = ends.ToArray(), Width = width, Segments = segments,
-                Name = BevelName(width, segments, ends.Count / 6)
+                Name = NewNames.Of(BevelName(width, segments, ends.Count / 6))
             };
             Put(o, f);
             o.Invalidate();
             return f;
+        }
+
+        /// <summary>A drilled hole's name in the history: "Delik: M3 geçiş deliği · Ø3,4 · boydan boya".</summary>
+        public static string HoleName(DrillSpec spec) => NewNames.Of("Delik") + ": " + NewNames.Of(HoleWizard.Describe(spec));
+
+        /// <summary>[adsiz-adlar] A drilled hole's size, kind or depth changed: a name the program made up goes with it, one somebody gave stays.</summary>
+        public static void ChangeHole(ModelFeature f, Action<DrillSpec> change)
+        {
+            if (!(f.Drill is { } drill)) return;
+            var named = NewNames.Following(f.Name, () => HoleName(drill));
+            change(drill);
+            f.Name = named();
         }
 
         /// <summary>[d10-6] A bevel's name in the history: "Yuvarlatma 2 mm · 4 kenar" or "Pah 1 mm · 1 kenar".</summary>
@@ -565,7 +577,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var f = new ModelFeature
             {
-                Name = "Kaburga",
+                Name = NewNames.Of("Kaburga"),
                 Kind = FeatureKind.Rib,
                 Rib = new[] { start.X, start.Y, start.Z, end.X, end.Y, end.Z, normal.X, normal.Y, normal.Z },
                 Thickness = thickness
@@ -624,7 +636,7 @@ namespace RobotTwin.CoreSim.Modeling
                 bool plain = t.Primitive != null && t.Features == null;
                 var f = new ModelFeature
                 {
-                    Name = OpName(op) + ": " + t.Name,
+                    Name = NewNames.Of(OpName(op)) + ": " + t.Name,
                     Kind = op == BooleanOp.Union ? FeatureKind.Join : op == BooleanOp.Intersection ? FeatureKind.Intersect : FeatureKind.Cut,
                     Primitive = plain ? t.Primitive!.Clone() : null,
                     Mesh = plain ? null : MeshData.From(t.LocalMesh()),
@@ -645,7 +657,7 @@ namespace RobotTwin.CoreSim.Modeling
             var inverse = doc.WorldMatrix(target).Inverse();
             var f = new ModelFeature
             {
-                Name = "Delik: " + HoleWizard.Describe(spec),
+                Name = HoleName(spec),
                 Kind = FeatureKind.Hole,
                 Drill = new DrillSpec { Type = spec.Type, Size = spec.Size, Fit = spec.Fit, Depth = spec.Depth },
                 Placement = HoleWizard.Frame(inverse.Apply(worldPoint), inverse.ApplyVector(worldNormal).Normalized())

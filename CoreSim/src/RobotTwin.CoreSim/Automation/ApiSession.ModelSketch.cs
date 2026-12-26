@@ -169,7 +169,7 @@ namespace RobotTwin.CoreSim.Automation
                 var z = make == "cut" ? -normal : normal;
                 var world = new Affine(across.X, up.X, z.X, across.Y, up.Y, z.Y, across.Z, up.Z, z.Z, at.X, at.Y, at.Z);
                 feature.Placement = doc.WorldMatrix(part).Inverse() * world;
-                feature.Name = J.Str(p, "name") ?? (make == "cut" ? "Eskiz cebi" : "Eskiz çıkıntısı");
+                feature.Name = J.Str(p, "name") ?? NewNames.Of(make == "cut" ? "Eskiz cebi" : "Eskiz çıkıntısı");
                 ModelFeatures.Put(part, feature);
                 ModelFeatures.IdOf(part, feature);
                 if (formulas != null) feature.Expressions = formulas;
@@ -181,7 +181,7 @@ namespace RobotTwin.CoreSim.Automation
             var kind = make == "extrude" ? PrimitiveKind.Extrude : make == "revolve" ? PrimitiveKind.Revolve : PrimitiveKind.Wrap;
             var spec = new PrimitiveSpec { Kind = kind, Sketch = profile };
             foreach (var s in PrimitiveSchema.For(kind)) spec.Set(s.Key, s.Default);
-            var o = doc.Add(new ModelObject { Name = J.Str(p, "name") ?? PrimitiveSchema.Name(kind), Primitive = spec, Anchor = kind == PrimitiveKind.Extrude ? "bottom" : null });
+            var o = doc.Add(new ModelObject { Name = J.Str(p, "name") ?? NewNames.Of(PrimitiveSchema.Name(kind)), Primitive = spec, Anchor = kind == PrimitiveKind.Extrude ? "bottom" : null });
             foreach (var (name, key, kinds) in new[]
                      {
                          ("height", "h", new[] { PrimitiveKind.Extrude }), ("angle", "angle", new[] { PrimitiveKind.Revolve }), ("diameter", "d", new[] { PrimitiveKind.Wrap }), ("depth", "depth", new[] { PrimitiveKind.Wrap })

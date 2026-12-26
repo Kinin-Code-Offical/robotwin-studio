@@ -46,10 +46,10 @@ namespace RobotTwin.CoreSim.Sandbox
             var o = new WorldObject
             {
                 Id = w.NextId("O"),
-                Name = w.UniqueName(def.Name),
+                Name = w.UniqueName(NewNames.Of(def.Name)),
                 Kind = WorldObjectKind.Model,
                 Mesh = mesh.ToEmbedded(),
-                MeshName = def.Name,
+                MeshName = NewNames.Of(def.Name),
                 Material = def.Material,
                 IsStatic = !def.Dynamic,
                 MassKg = def.MassKg > 0 ? def.MassKg : (double?)null,

@@ -131,9 +131,9 @@ namespace RobotTwin.CoreSim.Modeling
         public static string Describe(DrillSpec spec)
         {
             var s = Find(spec.Size);
-            string F(double v) => v.ToString("0.##", CultureInfo.CurrentCulture);
+            string F(double v) => v.ToString("0.##", NewNames.Numbers);
             double depth = spec.Depth > 0 ? spec.Depth : DefaultDepth(spec);
-            string deep = depth > 0 ? $"{F(depth)} mm derin" : "boydan boya";
+            string deep = NewNames.Of(depth > 0 ? $"{F(depth)} mm derin" : "boydan boya");
             return spec.Type switch
             {
                 HoleType.Counterbore => $"{s.Name} silindir başlı · Ø{F(BoreDiameter(spec))} / Ø{F(s.Counterbore)} × {F(s.CounterboreDepth)} · {deep}",

@@ -965,7 +965,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var o = new WorldObject
             {
                 Id = NextId("O"),
-                Name = UniqueName(preset?.Name ?? def.Name),
+                Name = UniqueName(NewNames.Of(preset?.Name ?? def.Name)),
                 Kind = WorldObjectKind.Component,
                 PartId = def.Id,
                 PresetId = preset?.Id,
@@ -988,7 +988,7 @@ namespace RobotTwin.CoreSim.Sandbox
             };
             var o = new WorldObject
             {
-                Id = NextId("O"), Name = UniqueName(name), Kind = WorldObjectKind.Body, Shape = shape,
+                Id = NextId("O"), Name = UniqueName(NewNames.Of(name)), Kind = WorldObjectKind.Body, Shape = shape,
                 SizeX = sx, SizeY = sy, SizeZ = sz, Pose = pose, Material = shape == "wheel" ? "KAUÇUK" : material
             };
             Objects.Add(o);

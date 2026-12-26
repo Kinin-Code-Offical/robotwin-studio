@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Modeling
         public static ModelObject AddPrimitive(ModelDocument doc, PrimitiveKind kind, double x = 0, double y = 0, double floorZ = 0)
         {
             var spec = PrimitiveSchema.Create(kind);
-            var o = new ModelObject { Name = PrimitiveSchema.Name(kind), Primitive = spec, Anchor = "bottom" };   // [api-cad] it stands there, whatever its dimensions become
+            var o = new ModelObject { Name = NewNames.Of(PrimitiveSchema.Name(kind)), Primitive = spec, Anchor = "bottom" };   // [api-cad] it stands there, whatever its dimensions become
             doc.Add(o);
             o.Transform.Position = new Vec3(x, y, floorZ + PrimitiveSchema.BottomOffset(spec));
             return o;

@@ -342,6 +342,7 @@ namespace RobotTwin.CoreSim.Automation
             if (!_methods.TryGetValue(method, out var m)) throw ApiException.Missing("method", method, _methods.Keys).With(ApiException.MethodNotFound);
             var warnings = CheckNames(method, SchemaOf(method, m.Help), p, _replaying);
             using var own = Analysis.Fem.UserMaterials.Own((Runner as WorldRunner)?.World.Materials).Enter();   // [malzeme-oturum] this session's world's, whatever another has under the name
+            using var named = NewNames.In(EnglishNames);   // [adsiz-adlar] what it makes without a name is named in the session's language
             using var asked = Sdk.Scripting.ScriptTypes.Ask(_host.Scripts);   // [davranis-api] and its scripts', where it may run them
             var result = m.Run(p);
             if (warnings != null && result is JsonObject o)
@@ -352,6 +353,9 @@ namespace RobotTwin.CoreSim.Automation
 
             return result;
         }
+
+        /// <summary>[adsiz-adlar] The session speaks English: always, but over a world loaded with language "tr".</summary>
+        private bool EnglishNames => J.Str(_loadParams, "language") != "tr";
 
         /// <summary>[api-tam-sema] Each method's parameters, read once from its signature.</summary>
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, ApiMethodSchema> Schemas =
@@ -1097,6 +1101,7 @@ namespace RobotTwin.CoreSim.Automation
                 // a name both carry ("line-follower") is the vehicle; "world": true opens the app's world of that name
                 // [hazir-devre-api] and "esp32-neopixel", a world and a circuit, is the world; "world": false opens the circuit
                 bool? asWorld = J.Get(p, "world") is { } ? J.Bool(p, "world", false) : (bool?)null;
+                using var asWritten = NewNames.In(null);   // an example is built as it is written, and put into the language whole
                 if (asWorld != true && VehicleRunner.Template(example, options.Library) is { } sch)
                 {
                     runner = VehicleRun(english ? ExampleText.InEnglish(sch) : sch, null, options, p);

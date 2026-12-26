@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine(f.ToJsonString());
             Assert.Equal(6, features.Count);   // the pocket, four holes, the fillet
             Assert.All(features, x => Assert.Null(x!["note"]));   // each did its work
-            Assert.Contains("4 kenar", (string)features[5]!["name"]!);
+            Assert.Contains("4 edges", (string)features[5]!["name"]!);
 
             // the volume as the geometry says: the plate, less the pocket, the four 3.4 mm holes (ISO 273 normal) and the corners
             double Expected(double side) => 6 * (side * side - Polygon(11.25, 96) - 4 * Polygon(1.7, 40) - 4 * Corner(4, 6));

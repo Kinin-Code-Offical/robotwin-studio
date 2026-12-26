@@ -123,7 +123,7 @@ namespace RobotTwin.CoreSim.Modeling
         public static ModelFeature AddPattern(ModelObject o, IEnumerable<ModelFeature> sources, FeaturePattern pattern)
         {
             pattern.Sources = sources.Select(f => IdOf(o, f)).Distinct().ToList();
-            var made = new ModelFeature { Kind = FeatureKind.Pattern, Pattern = pattern, Name = pattern.Describe() };
+            var made = new ModelFeature { Kind = FeatureKind.Pattern, Pattern = pattern, Name = NewNames.Of(pattern.Describe()) };
             Put(o, made, after: sources);
             IdOf(o, made);
             o.Invalidate();
@@ -230,9 +230,9 @@ namespace RobotTwin.CoreSim.Modeling
             tool.Set("p", pitch);
             tool.Set("clr", clearance);
             if (depth > 0) tool.Set("l", depth);
-            string name = "Diş: M" + d.ToString("0.##", CultureInfo.InvariantCulture);
+            string name = NewNames.Of("Diş: M" + d.ToString("0.##", CultureInfo.InvariantCulture));
             if (pitch > 0 && Math.Abs(pitch - RobotParts.CoarsePitch(d)) > 1e-9) name += " × " + pitch.ToString("0.###", CultureInfo.InvariantCulture);
-            var f = new ModelFeature { Kind = FeatureKind.Cut, Primitive = tool, OnFace = true, Through = depth <= 0, Placement = HoleWizard.Frame(at, into), Name = name + (external ? " (dış)" : "") };
+            var f = new ModelFeature { Kind = FeatureKind.Cut, Primitive = tool, OnFace = true, Through = depth <= 0, Placement = HoleWizard.Frame(at, into), Name = name + (external ? " " + NewNames.Of("(dış)") : "") };
             Put(o, f);
             IdOf(o, f);
             o.Invalidate();

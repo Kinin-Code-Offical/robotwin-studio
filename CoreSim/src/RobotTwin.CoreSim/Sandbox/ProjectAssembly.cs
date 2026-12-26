@@ -110,7 +110,13 @@ namespace RobotTwin.CoreSim.Sandbox
         /// the app's language, so a name is data in the language it was made in (the English interface read "BT1 Battery"
         /// in the tree and "BT1 Batarya" in the inspector and the cables). Itself by default (headless, tests).
         /// </summary>
-        public static Func<string, string> Words { get; set; } = s => s;
+        public static Func<string, string> Words
+        {
+            get => NewNames.Asked ?? _words;   // [adsiz-adlar] a session of the API has its own language
+            set => _words = value;
+        }
+
+        private static Func<string, string> _words = s => s;
 
         /// <summary>[montaj-kur-api] The English of those words, for a host whose language it is (the server).</summary>
         public static string English(string word) => CatalogueEnglish.Of(word);

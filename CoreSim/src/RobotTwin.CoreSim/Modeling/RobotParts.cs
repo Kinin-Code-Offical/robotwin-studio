@@ -111,14 +111,14 @@ namespace RobotTwin.CoreSim.Modeling
         {
             var result = new List<ModelObject>();
             var t = Find(templateId) ?? throw new ArgumentException("Bilinmeyen parça: " + templateId);
-            var o = new ModelObject { Name = t.Name, Primitive = CreateSpec(templateId), Material = t.Material, Color = t.Color, Anchor = "bottom" };
+            var o = new ModelObject { Name = NewNames.Of(t.Name), Primitive = CreateSpec(templateId), Material = t.Material, Color = t.Color, Anchor = "bottom" };
             doc.Add(o);
             o.Transform.Position = new Vec3(x, y, PrimitiveSchema.BottomOffset(o.Primitive));
             result.Add(o);
             if (templateId == "enclosure")
             {
                 var lt = Find("enclosure-lid")!;
-                var lid = new ModelObject { Name = lt.Name, Primitive = CreateSpec("enclosure-lid"), Material = lt.Material, Color = lt.Color };
+                var lid = new ModelObject { Name = NewNames.Of(lt.Name), Primitive = CreateSpec("enclosure-lid"), Material = lt.Material, Color = lt.Color };
                 doc.Add(lid);
                 double h = o.LocalMesh().Bounds.Size.Z;
                 lid.Transform.Position = new Vec3(x, y, h + 8 + PrimitiveSchema.BottomOffset(lid.Primitive));

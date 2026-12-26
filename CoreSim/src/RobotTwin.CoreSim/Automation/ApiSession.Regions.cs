@@ -52,7 +52,7 @@ namespace RobotTwin.CoreSim.Automation
                         throw ApiException.UnknownMaterial(material, StructuralMaterial.Names, at + ".material");   // [api-malzeme] with the likely one
                     regions.Add(new MeshRegion
                     {
-                        Name = J.Str(r, "name") ?? "bölge " + (i + 1),
+                        Name = J.Str(r, "name") ?? NewNames.Of("bölge") + " " + (i + 1),
                         Faces = picked.Distinct().OrderBy(f => f).ToList(),
                         Flexible = J.Bool(r, "flexible", true),
                         Material = material,

@@ -66,7 +66,8 @@ namespace RobotTwin.CoreSim.Tests
 
             var saved = Saved(s);
             var made = Montaj(saved);
-            var app = ProjectAssembly.Build(saved, PartLibrary.Default);
+            WorldDocument app;
+            using (NewNames.In(true)) app = ProjectAssembly.Build(saved, PartLibrary.Default);   // [adsiz-adlar] the app names its parts in its own language
             Assert.True(made.IsAssembly);
             Assert.Equal(saved.Schematic.ProjectId, made.ProjectId);
             string Row(WorldObject o) => FormattableString.Invariant($"{o.Name} {o.ProjectRef} {o.Pose.X:F6} {o.Pose.Y:F6} {o.Pose.Z:F6}");

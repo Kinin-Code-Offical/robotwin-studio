@@ -761,7 +761,7 @@ namespace RobotTwin.CoreSim.Modeling
         {
             o.Id = NextId();
             LastNumber = NumberOf(o.Id);
-            o.Name = UniqueName(string.IsNullOrWhiteSpace(o.Name) ? "Nesne" : o.Name);
+            o.Name = UniqueName(string.IsNullOrWhiteSpace(o.Name) ? NewNames.Of("Nesne") : o.Name);
             Objects.Add(o);
             return o;
         }

@@ -336,8 +336,8 @@ namespace RobotTwin.CoreSim.Automation
                 foreach (var (name, key, what) in shape == "rect" ? new[] { ("width", "x", "a rectangular one's width (mm)"), ("length", "y", "a rectangular one's length (mm)") } : new[] { ("diameter", "d", "a round one's diameter (mm)") })
                     SetFeature(doc, o, f, key, J.Get(p, name) ?? throw ApiException.BadParam(name, what), name, made: true);
                 if (J.Has(p, "depth")) SetFeature(doc, o, f, "depth", J.Get(p, "depth"), "depth", made: true);
-                string deep = f.Through ? "boydan boya" : f.Primitive!.Get(shape == "rect" ? "z" : "h").ToString("0.###", CultureInfo.InvariantCulture) + " mm";
-                f.Name = (boss ? "Çıkıntı " : shape == "rect" ? "Cep " : "Yuvarlak cep ") + deep;
+                string deep = f.Through ? NewNames.Of("boydan boya") : f.Primitive!.Get(shape == "rect" ? "z" : "h").ToString("0.###", CultureInfo.InvariantCulture) + " mm";
+                f.Name = NewNames.Of(boss ? "Çıkıntı" : shape == "rect" ? "Cep" : "Yuvarlak cep") + " " + deep;
             }
 
             o.Invalidate();
@@ -466,7 +466,7 @@ namespace RobotTwin.CoreSim.Automation
             made.Expressions = formulas;
             foreach (string name in new[] { "count", "count2", "angle" })
                 if (J.Has(p, name)) SetFeature(doc, o, made, name, J.Get(p, name), name, made: true);
-            made.Name = pattern.Describe();
+            made.Name = NewNames.Of(pattern.Describe());
             // (made of features behind the rollback bar it waits with them: nothing to say yet)
             if (o.Features!.IndexOf(made) is var place && place < o.FeatureNotesTold.Count && o.FeatureNotesTold[place] is { } note && ModelFeatures.SaysFailed(note)) throw ApiException.BadParam("of", note.English);
         }

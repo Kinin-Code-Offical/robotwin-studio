@@ -251,6 +251,7 @@ namespace RobotTwin.CoreSim.Automation
                         throw ApiException.UnknownPart(part, _host.Library.Presets.Select(x => x.Id).Concat(_host.Library.Parts.Select(x => x.Id)));
                     var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
                     Common(doc, o, op);
+                    if (EnglishNames && !o.Parameters.ContainsKey("program")) ExampleText.Program(o, CatalogueEnglish.Of);   // [adsiz-adlar] the program a PLC comes with
                     return o.Id;
                 }
 
@@ -309,7 +310,7 @@ namespace RobotTwin.CoreSim.Automation
                     var o = new WorldObject
                     {
                         Id = doc.NextId("O"), Kind = WorldObjectKind.Empty, Shape = "empty", SizeX = 0.02, SizeY = 0.02, SizeZ = 0.02, IsStatic = true,
-                        Name = doc.UniqueName(J.Str(op, "name") ?? lightKind switch { "spot" => "Spot ışık", "directional" => "Yönlü ışık", "area" => "Alan ışığı", _ => "Nokta ışık" }),
+                        Name = doc.UniqueName(J.Str(op, "name") ?? NewNames.Of(lightKind switch { "spot" => "Spot ışık", "directional" => "Yönlü ışık", "area" => "Alan ışığı", _ => "Nokta ışık" })),
                         Pose = Pose(op, new WorldPose { Z = lightKind == "directional" ? 3 : 2 })
                     };
                     o.Parameters[Sandbox.Sensing.WorldLights.LightKey] = lightKind;
@@ -343,7 +344,7 @@ namespace RobotTwin.CoreSim.Automation
                     var parts = ids.Count == 0 ? part.Objects.Where(x => x.Visible && !x.IsReference).ToList() : ids.Select(id => FindModelObject(part, id)).ToList();
                     var mesh = ModelOps.ToMeshModel(part, parts, part.Title);
                     if (mesh.TriangleCount == 0) throw ApiException.BadParam("objects", "the part has no shape to put into the world");
-                    var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? "Parça" : part.Title, Pose(op, new WorldPose()), MaterialOf(op, doc: doc) ?? "PLA");
+                    var o = doc.AddModel(mesh, string.IsNullOrWhiteSpace(part.Title) ? NewNames.Of("Parça") : part.Title, Pose(op, new WorldPose()), MaterialOf(op, doc: doc) ?? "PLA");
                     AsDesigned(o, part, parts, op);
                     Common(doc, o, op);
                     PlaceByOrigin(doc, o, mesh, op);
@@ -391,7 +392,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     // [dr-ip-makara] a mechanical rope: its ends on parts (or in the world), round the parts it wraps in order
                     var rope = new WorldRope { Id = doc.NextId("R") };
-                    rope.Name = J.Str(op, "name") ?? "İp " + rope.Id;
+                    rope.Name = J.Str(op, "name") ?? NewNames.Of("İp") + " " + rope.Id;
                     WorldRopeEnd RopeEnd(string field)
                     {
                         var e = J.Get(op, field) as JsonObject ?? throw ApiException.BadParam(field, "an object: {\"object\": id or name (none: the world), \"at\": [x, y, z] m in its frame}");

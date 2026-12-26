@@ -84,7 +84,7 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "circuit.new", "{\"title\":\"Gezgin\"}");
             var opened = Ok(s, "assembly.open");
-            Assert.Contains("Montaj", (string)opened["title"]!);
+            Assert.Contains("Assembly", (string)opened["title"]!);
             Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_body\",\"shape\":\"plate\",\"size\":[0.15,0.1,0.003],\"name\":\"Şasi\"},"
                 + "{\"op\":\"add_part\",\"part\":\"dc-motor\",\"name\":\"Sol motor\",\"position\":[0,0.06,0.01]},"
                 + "{\"op\":\"join\",\"a\":\"Sol motor\",\"b\":\"Şasi\",\"fastening\":\"vida-somun\"}]}");

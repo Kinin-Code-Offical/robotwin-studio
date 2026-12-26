@@ -69,7 +69,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 var draft = Draft;
                 var world = draft.Montaj != null ? Sandbox.WorldDocument.FromBytes(draft.Montaj)
-                    : new Sandbox.WorldDocument { Title = (string.IsNullOrWhiteSpace(draft.Schematic.Title) ? "Proje" : draft.Schematic.Title) + " · Montaj", IsAssembly = true, ProjectId = draft.Schematic.EnsureProjectId() };
+                    : new Sandbox.WorldDocument { Title = (string.IsNullOrWhiteSpace(draft.Schematic.Title) ? NewNames.Of("Proje") : draft.Schematic.Title) + " · " + NewNames.Of("Montaj"), IsAssembly = true, ProjectId = draft.Schematic.EnsureProjectId() };
                 Load(new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = false });
                 Fresh();
                 _journal.Clear();   // a snapshot from here on is this world, as of world.load

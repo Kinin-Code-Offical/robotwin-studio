@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **The ready examples open in English through the API.** The 47 worlds, the vehicles and the circuits came with Turkish names (`Silindir`, `Çelik bilye`), Turkish descriptions, Turkish comments and messages in their programs and Turkish variables in their PLCs. `world.load` now gives them in English, and the built-in programs print in English; `language: "tr"` gives the names as they were, and the parts' ids are the same in both. A script that names an example's part in Turkish needs that parameter (Python's `Experiment` takes it as `language`); a checkpoint file saved before this plays back with its Turkish names. The benchmark files, the paper drop example and the guide use the English names. Tests: ExampleTextTests [ornek-dili]
+- **What is added through the API without a name is named in English.** A box put into a world was `Kutu`, a ramp `Rampa`, a part's drilled hole `Delik: M3 geçiş deliği · Ø3,4 · boydan boya`, and a PLC came with a Turkish program; now `Box`, `Ramp`, `Hole: M3 clearance hole · Ø3.4 · all the way through`. A name that is given stays as it is, and `world.load` with `"language": "tr"` keeps the Turkish ones. Tests: NewNamesTests [adsiz-adlar]
 
 ### Fixed
 
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A blown fuse, a melted cable and a relay's worn contacts are explained as what they are.** A library's fuse was explained as a resistor that had been too small, and a relay's contacts had no reason. Tests: CircuitDiagnoseTests [ariza-api]
 - **The wind lab's magnet draws its ball in English too.** The behaviour kept its target by name, and in English that part has another name: the magnet had no target and the steel ball lay still. It is kept by its id. Tests: ExampleTextTests [ornek-dili]
 - **Whether a circuit's parts were solved side by side or in turn no longer counts as a run's state.** The way is chosen by what was measured to be cheaper, so two equal runs longer than two seconds could have different digests in `sim.checkpoint` when the computer was busy with something else. The results were the same. Tests: CheckpointSafetyTests [ayni-ozet]
+- **A name given to a hole or a bevel stays when its measure changes.** With its depth or radius changed, a hole named `Cable way` was `Delik: M3 …` again; only a name the program made up follows the measure now. Tests: NewNamesTests [adsiz-adlar]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 
