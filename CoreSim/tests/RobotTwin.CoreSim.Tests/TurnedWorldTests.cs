@@ -10,8 +10,8 @@ using Xunit;
 namespace RobotTwin.CoreSim.Tests
 {
     /// <summary>
-    /// [su-donuk] [ruzgar-yonu] [temas-hucre] A world does not know where in the room it stands or which way it faces: moved whole, or
-    /// turned whole about the vertical, everything in it goes as it went.
+    /// [su-donuk] [ruzgar-yonu] [temas-hucre] [kanat-sirasi] A world does not know where in the room it stands, which way it faces or in
+    /// what order its parts are written: moved whole, turned whole about the vertical or listed backwards, everything in it goes as it went.
     /// </summary>
     public class TurnedWorldTests
     {
@@ -72,9 +72,17 @@ namespace RobotTwin.CoreSim.Tests
         public void AWorldMovedOrTurnedWholeRunsTheSame(string name)
         {
             const double seconds = 0.5;
-            Dictionary<string, (Vec3 At, Quat Q, double T)> After(double dx, double dy, double deg)
+            Dictionary<string, (Vec3 At, Quat Q, double T)> After(double dx, double dy, double deg, bool backwards = false)
             {
-                using var r = new WorldRunner(Turned(name, dx, dy, deg), new RunnerOptions { Clock = 0 });
+                var w = Turned(name, dx, dy, deg);
+                if (backwards)
+                {
+                    w.Objects.Reverse();
+                    w.Joints.Reverse();
+                    w.Sdk.Fields.Reverse();
+                }
+
+                using var r = new WorldRunner(w, new RunnerOptions { Clock = 0 });
                 r.Step(seconds);
                 var back = Quat.FromAxisAngle(Vec3.UnitZ, -deg * Math.PI / 180);
                 var d = new Dictionary<string, (Vec3, Quat, double)>();
@@ -85,14 +93,14 @@ namespace RobotTwin.CoreSim.Tests
 
             var still = After(0, 0, 0);
             Assert.NotEmpty(still);
-            foreach (var (dx, dy, deg) in new[] { (12.7, -8.3, 0.0), (0, 0, 37), (-3.1, 5.9, 200) })
+            foreach (var (dx, dy, deg, backwards) in new[] { (12.7, -8.3, 0.0, false), (0, 0, 37, false), (-3.1, 5.9, 200, false), (0, 0, 0, true) })
             {
-                var other = After(dx, dy, deg);
+                var other = After(dx, dy, deg, backwards);
                 foreach (var (id, a) in still)
                 {
                     var b = other[id];
                     double dot = Math.Abs(a.Q.W * b.Q.W + a.Q.X * b.Q.X + a.Q.Y * b.Q.Y + a.Q.Z * b.Q.Z);
-                    Assert.True((a.At - b.At).Length < 1e-5, $"{name} {id}, {deg}°: {(a.At - b.At).Length * 1e3:0.######} mm");
+                    Assert.True((a.At - b.At).Length < 1e-5, $"{name} {id}, {deg}°{(backwards ? " backwards" : string.Empty)}: {(a.At - b.At).Length * 1e3:0.######} mm");
                     Assert.True(2 * Math.Acos(Math.Min(1, dot)) < 1e-3, $"{name} {id}, {deg}°: {2 * Math.Acos(Math.Min(1, dot)) * 180 / Math.PI:0.####}°");
                     Assert.True(Math.Abs(a.T - b.T) < 1e-3, $"{name} {id}, {deg}°: {a.T - b.T:0.#####} K");
                 }

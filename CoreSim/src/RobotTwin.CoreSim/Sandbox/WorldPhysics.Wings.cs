@@ -279,6 +279,19 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var other in _wings)
                     if (string.Equals(other.Item.Object.Id, src, StringComparison.OrdinalIgnoreCase)) w.Surface.DownwashSource = other.Surface;
             }
+
+            // [kanat-sirasi] A wing is reckoned before those in its downwash. Listed after its tail it gave the tail the lift it had a step ago, none in the
+            // first: the ready glider pitched four times as fast in its first step for the order its parts were written in.
+            int Behind(WingLink w)
+            {
+                int n = 0;
+                for (var s = w.Surface.DownwashSource; s != null && n <= _wings.Count; s = s.DownwashSource) n++;
+                return n;
+            }
+
+            var ordered = _wings.OrderBy(Behind).ToList();
+            _wings.Clear();
+            _wings.AddRange(ordered);
         }
 
         /// <summary>
