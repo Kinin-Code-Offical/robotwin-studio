@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>
         /// Each account's store now (J), by <see cref="EnergyAccount"/>: the bodies' motion and height, the parts' and
         /// liquids' heat above the room, the cells' charge × their open-circuit voltage, and in the circuit what its
-        /// capacitors, coils and motors' rotors hold (vapour and the room keep none here).
+        /// capacitors, coils and motors' rotors hold (vapour and the room keep none here), each with the heat it has yet to hand on.
         /// </summary>
         public double[] EnergyStores()
         {
@@ -31,6 +31,9 @@ namespace RobotTwin.CoreSim.Sandbox
             s[(int)EnergyAccount.Mechanical] = MechanicalEnergy();
             if (_circuit != null)
                 foreach (var d in _circuit.Compiled.Circuit.Devices) s[(int)EnergyAccount.Electrical] += d.Stored;   // [devre-isi]
+            var (lost, rubbed) = HeatOnItsWay();
+            s[(int)EnergyAccount.Electrical] += lost;
+            s[(int)EnergyAccount.Mechanical] += rubbed;
 
             foreach (var n in _thermalNodes)
             {
@@ -51,6 +54,23 @@ namespace RobotTwin.CoreSim.Sandbox
             }
             foreach (var b in Cells()) s[(int)EnergyAccount.Chemical] += ChemicalEnergy(b);
             return s;
+        }
+
+        /// <summary>
+        /// [isi-yolda] The heat the circuit's parts and the bodies' rubbing have made since the last thermal step (J). It is handed to the parts
+        /// in the next one, and until then it stays with the account it comes from: asked for between two of them (every 50 ms), the
+        /// books were open by as much.
+        /// </summary>
+        private (double Lost, double Rubbed) HeatOnItsWay()
+        {
+            if (_thermal.Count == 0) return default;
+            double lost = 0, rubbed = Scene.ContactHeatTotal - _contactHeatBooked;
+            foreach (var n in _thermalNodes)
+                if (!n.Inner) lost += n.LossJ;
+            foreach (var mt in _motorThermal) lost += mt.CopperJ + mt.FrictionJ + mt.GearJ;
+            foreach (double q in _batteryLossJ) lost += q;
+            foreach (var j in Scene.Joints) rubbed += j.FrictionSince;
+            return (lost, rubbed);
         }
 
         /// <summary>The bodies' motion and height: Σ ½mv² + ½ωᵀIω − m·g·x (J).</summary>
@@ -88,7 +108,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void StartBooks(double[] stores)
         {
             Energy.Start(stores);
-            _markStore = stores[(int)EnergyAccount.Mechanical];
+            _markStore = MechanicalEnergy();
             _markedOnce = true;
         }
 

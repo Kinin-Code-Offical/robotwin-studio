@@ -201,6 +201,42 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Math.Abs(lost - heat + held) < 0.01 * lost, "the motion lost is what the contacts and the joint took");
         }
 
+        /// <summary>
+        /// [isi-yolda] The books asked for every 10 ms, five times in each thermal step, and begun in the middle of one: closed each time.
+        /// </summary>
+        [Theory]
+        [InlineData("car")]
+        [InlineData("sensor-rover")]
+        [InlineData("motor-wheel")]
+        public void TheBooksCloseBetweenTwoThermalStepsToo(string name)
+        {
+            using var r = new WorldRunner(WorldCatalog.Build(name, Lib)!, new RunnerOptions { Firmware = false });
+            var p = r.Physics!;
+            var motors = r.World.Objects.Where(o => o.PresetId?.StartsWith("motor") == true).ToList();
+            foreach (var m in motors) r.SetActuator(m.Id, new System.Text.Json.Nodes.JsonObject { ["mode"] = "voltage", ["value"] = 5 });
+            r.Step(0.52);
+            p.Energy.Reset();
+            p.EnergyBalance();
+            double worst = 0, moved = 0;
+            string at = "";
+            for (int i = 1; i <= 50; i++)
+            {
+                r.Step(0.01);
+                foreach (var l in p.EnergyBalance())
+                {
+                    if (l.Account != EnergyAccount.Electrical && l.Account != EnergyAccount.Mechanical && l.Account != EnergyAccount.Thermal) continue;
+                    if (Math.Abs(l.Unaccounted) <= worst) continue;
+                    worst = Math.Abs(l.Unaccounted);
+                    at = $"{l.Account} at {i * 10} ms";
+                }
+            }
+
+            moved = p.Energy.TotalFlow;
+            _out.WriteLine($"{name}: open by {worst * 1000:F3} mJ at most ({at}) of {moved:F3} J moved");
+            Assert.True(moved > 0.5, "nothing moved");
+            Assert.InRange(worst, 0, 1e-3 * moved + 1e-4);
+        }
+
         public static TheoryData<string> Worlds()
         {
             var data = new TheoryData<string>();
