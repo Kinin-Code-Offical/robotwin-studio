@@ -460,37 +460,45 @@ namespace RobotWin.Studio.Assembly3D
             double deck = a.DeckZ;
             // Acrylic deck plate
             if (a.ChassisMesh == null) Vehicle.Children.Add(Model(Box(0, 0, deck / 2 - 0.002, a.Length, a.Width, 0.003), Matte(Rgb(0x2B3138, 235), 0.25)));
-            // Ball caster
+            // Ball caster, on two wheels; a second axle stands on its own ([dort-teker])
             double rh = a.WheelRadius + 0.012;
-            Vehicle.Children.Add(Model(Box(a.Length / 2 - 0.025, 0, -rh / 2 + 0.002, 0.012, 0.012, rh - 0.012), Matte(Rgb(0x8A8A90), 0.4)));
-            Vehicle.Children.Add(Model(Sphere(0.006, a.Length / 2 - 0.025, 0, -rh + 0.006), Matte(Rgb(0xC8C8CC), 0.8)));
+            if (a.SecondAxle == null)
+            {
+                Vehicle.Children.Add(Model(Box(a.Length / 2 - 0.025, 0, -rh / 2 + 0.002, 0.012, 0.012, rh - 0.012), Matte(Rgb(0x8A8A90), 0.4)));
+                Vehicle.Children.Add(Model(Sphere(0.006, a.Length / 2 - 0.025, 0, -rh + 0.006), Matte(Rgb(0xC8C8CC), 0.8)));
+            }
 
             double halfTrack = a.Width / 2 + a.WheelWidth / 2 + 0.003;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < a.WheelRoles.Count; i++)
             {
-                string role = i == 0 ? "L" : "R";
-                double side = i == 0 ? 1 : -1;
+                string role = a.WheelRoles[i];
+                double side = role[0] == 'L' ? 1 : -1;
                 var mount = a.MotorFor(role);
                 double wz = a.WheelRadius - rh;
 
                 // Gear motor under the deck: the real model of the motor part (TT, 25GA-370, N20 …),
-                // its output shaft on the wheel axle.
-                var motor = PartInstance(mount?.RefDes, schematic, library) ?? DefaultMotor();
-                var shaft = motor.Find("shaft");
-                var axis = shaft?.Axis ?? new Vector3D(0, 1, 0);
-                var pivot = shaft?.Pivot ?? new Point3D();
-                bool doubleShaft = shaft != null && Math.Abs(axis.Y) > 0.9;
-                var toWheel = RotationOnto(axis, new Vector3D(0, doubleShaft ? Math.Sign(axis.Y) : side, 0));
-                var p0 = toWheel.Transform(pivot);
-                // Shaft centre (or front face) just inside the chassis edge, at axle height.
-                double inset = doubleShaft ? 9.4 : 2.0;
-                var m = Models3D.WpfMx.T(-p0.X, -p0.Y, -p0.Z) * toWheel * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(a.AxleX, side * (a.Width / 2 - inset * 0.001), wz);
-                var motorGroup = new Model3DGroup { Transform = new MatrixTransform3D(m) };
-                motorGroup.Children.Add(motor.Root);
-                Vehicle.Children.Add(motorGroup);
-                if (mount != null && !string.IsNullOrEmpty(mount.RefDes))
+                // its output shaft on the wheel axle. A second axle's wheel without a motor turns freely.
+                if (mount != null || i < 2)
                 {
-                    _heat[mount.RefDes] = MakeHeat(mount.RefDes, motor, m);
+                    var motor = PartInstance(mount?.RefDes, schematic, library) ?? DefaultMotor();
+                    var shaft = motor.Find("shaft");
+                    var axis = shaft?.Axis ?? new Vector3D(0, 1, 0);
+                    var pivot = shaft?.Pivot ?? new Point3D();
+                    // [kodlayicili-motor] a TT motor's shaft leaves on both sides; an encoder motor has one, turned to its wheel
+                    bool doubleShaft = shaft != null && Math.Abs(axis.Y) > 0.9 && schematic.FindPart(mount?.RefDes ?? string.Empty)?.PartId != SensingParts.EncoderMotorId;
+                    var toWheel = RotationOnto(axis, new Vector3D(0, doubleShaft ? Math.Sign(axis.Y) : side, 0));
+                    if (doubleShaft && a.BodySide(role) < 0) toWheel *= Models3D.WpfMx.Rz(180);   // [dort-teker] its body lies behind the axle
+                    var p0 = toWheel.Transform(pivot);
+                    // Shaft centre (or front face) just inside the chassis edge, at axle height.
+                    double inset = doubleShaft ? 9.4 : 2.0;
+                    var m = toWheel * Models3D.WpfMx.T(-p0.X, -p0.Y, -p0.Z) * Models3D.WpfMx.S(0.001) * Models3D.WpfMx.T(a.WheelX(role), side * (a.Width / 2 - inset * 0.001), wz);
+                    var motorGroup = new Model3DGroup { Transform = new MatrixTransform3D(m) };
+                    motorGroup.Children.Add(motor.Root);
+                    Vehicle.Children.Add(motorGroup);
+                    if (mount != null && !string.IsNullOrEmpty(mount.RefDes))
+                    {
+                        _heat[mount.RefDes] = MakeHeat(mount.RefDes, motor, m);
+                    }
                 }
 
                 // Wheel: rubber tyre on a hub, spinning about the body Y axis.
@@ -500,7 +508,7 @@ namespace RobotWin.Studio.Assembly3D
                 var tg = new Transform3DGroup();
                 tg.Children.Add(new ScaleTransform3D(0.001, 0.001, 0.001));
                 tg.Children.Add(new RotateTransform3D(rot));
-                tg.Children.Add(new TranslateTransform3D(a.AxleX, side * halfTrack, wz));
+                tg.Children.Add(new TranslateTransform3D(a.WheelX(role), side * halfTrack, wz));
                 wheel.Transform = tg;
                 Vehicle.Children.Add(wheel);
                 _spinners.Add((rot, i, false));
@@ -791,9 +799,9 @@ namespace RobotWin.Studio.Assembly3D
                     .Add(-0.012, 0.012, 0, 0.002, 0.002, 0.0006, 0x5BB98B);
             }
 
-            if (id == "motor-driver")
+            if (id is "motor-driver" or BridgeParts.L298nId or BridgeParts.Tb6612Id)   // [cift-kopru]
             {
-                if (model.IndexOf("L298", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (id == BridgeParts.L298nId || model.IndexOf("L298", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return new ModuleLook { Length = 0.043, Width = 0.043, Color = Mesh.Rgb(0xB3262B) }
                         .Add(0.0, 0.0, 0, 0.023, 0.016, 0.025, 0x1A1A1C, 0.3)

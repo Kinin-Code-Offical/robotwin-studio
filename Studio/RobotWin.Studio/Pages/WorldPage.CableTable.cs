@@ -47,7 +47,8 @@ namespace RobotWin.Studio.Pages
 
             var oa = world.Find(a.ObjectId);
             var ob = world.Find(b.ObjectId);
-            bool power = oa?.PartId == "dc-motor" || ob?.PartId == "dc-motor" || oa?.PartId == "battery" || ob?.PartId == "battery";
+            bool Lead(WorldObject? o, string pin) => o?.PartId != null && W.Library.Find(o.PartId)?.MotorLeads is { } lead && (pin == lead.A || pin == lead.B);
+            bool power = Lead(oa, a.Pin) || Lead(ob, b.Pin) || oa?.PartId == "battery" || ob?.PartId == "battery";
             Edit("Kablo: " + CableEnds(oa, a.Pin, ob, b.Pin), () => world.Connect(a, b, power ? 22 : 24, CableColor(a.Pin, b.Pin)));
         }
 

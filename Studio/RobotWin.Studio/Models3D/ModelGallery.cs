@@ -190,6 +190,8 @@ namespace RobotWin.Studio.Models3D
             yield return new Item(E, "GY-521 MPU-6050", () => Part("mpu6050", "gy-521"));
             yield return new Item(E, "TB6612FNG", () => Part("motor-driver", "tb6612-ch"));
             yield return new Item(E, "L298N", () => Part("motor-driver", "l298n-ch"));
+            yield return new Item(E, "TB6612FNG × 2", () => Part("tb6612fng"));
+            yield return new Item(E, "L298N × 2", () => Part("l298n"));
             yield return new Item(E, "Flight controller", () => Part("flight-controller", "fc-brushed"));
             yield return new Item(E, "TCRT5000 module", () => Part("sensor-module", "tcrt5000"));
             yield return new Item(E, "IR obstacle FC-51", () => Part("sensor-module", "ir-obstacle"));
@@ -347,16 +349,34 @@ namespace RobotWin.Studio.Models3D
             return report.ToString();
         }
 
+        /// <summary>[dort-teker] A car of four motors on two axles, seen low from its side: its wheels, and the bodies of its motors under the deck.</summary>
+        private static Schematic FourMotors(string motor)
+        {
+            var lib = PartLibrary.Default;
+            var sch = new Schematic { Title = "four wheels" };
+            sch.AddPart(lib, "bat-2s-lipo", new GridPoint(-30, 0));
+            for (int i = 0; i < 4; i++)
+            {
+                var part = sch.AddPart(lib, motor, new GridPoint(60 + 20 * i, 2));
+                var (a, b) = lib.Get(part.PartId).MotorLeads!.Value;
+                RobotTwin.CoreSim.Mechanics.VehicleTemplates.Tie(sch, lib, part, a, i % 2 == 0 ? "OUTL" : "OUTR");
+                RobotTwin.CoreSim.Mechanics.VehicleTemplates.Tie(sch, lib, part, b, "GND");
+            }
+
+            sch.Assembly = RobotTwin.CoreSim.Mechanics.AssemblyDocument.AutoConfigure(sch, lib, new RobotTwin.CoreSim.Mechanics.AssemblyDocument { Kind = RobotTwin.CoreSim.Mechanics.VehicleKind.Rover, Arena = "empty" });
+            return sch;
+        }
+
         /// <summary>Close-ups of the example vehicles (assembly scene) and a populated example board.</summary>
         private static void ExportVehicles(string folder, StringBuilder report)
         {
             var lib = PartLibrary.Default;
             var shots = new List<(string Title, Model3DGroup Root, Point3D Target, Vector3D Dir, double Dist)>();
-            foreach (var (id, dir, dist) in new[] { ("line-follower", new Vector3D(0.9, 0.8, 0.75), 0.33), ("obstacle-avoider", new Vector3D(1.0, -0.7, 0.8), 0.36), ("quadcopter", new Vector3D(0.8, -0.9, 0.6), 0.2) })
+            foreach (var (id, dir, dist) in new[] { ("line-follower", new Vector3D(0.9, 0.8, 0.75), 0.33), ("four-wheels", new Vector3D(0.35, 1.0, 0.1), 0.42), ("four-encoders", new Vector3D(0.35, 1.0, 0.1), 0.42), ("obstacle-avoider", new Vector3D(1.0, -0.7, 0.8), 0.36), ("quadcopter", new Vector3D(0.8, -0.9, 0.6), 0.2) })
             {
                 var ex = Examples.ExampleProjects.All.FirstOrDefault(x => x.Id == id);
-                if (ex == null) continue;
-                var sch = ex.Build();
+                var sch = id.StartsWith("four", StringComparison.Ordinal) ? FourMotors(id == "four-wheels" ? "motor-tt" : SensingParts.EncoderMotorId) : ex?.Build();   // [dort-teker]
+                if (sch == null) continue;
                 var asm = sch.Assembly ?? RobotTwin.CoreSim.Mechanics.AssemblyDocument.AutoConfigure(sch, lib);
                 if (asm.Kind == RobotTwin.CoreSim.Mechanics.VehicleKind.None) continue;
                 var scene = new Assembly3D.AssemblyScene(asm, sch, lib);
