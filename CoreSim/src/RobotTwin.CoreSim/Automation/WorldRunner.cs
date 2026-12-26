@@ -923,6 +923,13 @@ namespace RobotTwin.CoreSim.Automation
                 if (Physics.PiecesShown(o.Id) is { } pieces) InPieces(o, pieces, list, lifelike);
             }
 
+            foreach (string id in Physics.CrackedIds)
+            {
+                // [catlak-kayit] the cracks that stopped in a part, as lines on it
+                if (World.Find(id) is not { } o || Physics.PoseOf(id) is not { } pose || Physics.CracksLocal(id) is not { } cracks) continue;
+                foreach (var (lines, depth, at, turn) in cracks) Crack(o, lines, depth, pose.Position + pose.Orientation.Rotate(at), (pose.Orientation * turn).Normalized(), list);
+            }
+
             foreach (var (first, xyz, velocities) in LiquidSurface.Joined(Physics.Liquids.Select(l => (l.Body.Kind.Id, l.Body.Spacing, l.Body.Snapshot(), (float[]?)l.Body.VelocitySnapshot())).ToList()))
             {
                 var l = Physics.Liquids[first];   // [sivi-karismaz] with those of its kind it lies against
@@ -958,6 +965,9 @@ namespace RobotTwin.CoreSim.Automation
 
             return list;
         }
+
+        private void Crack(WorldObject o, IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> lines, double depth, Vec3 at, Quat turn, List<VisualSurface> list) =>
+            list.Add(new VisualSurface(o.Id, o.Name, o.Kind.ToString().ToLowerInvariant(), VisualMeshes.CrackColour(ColorOfObject(o)), 1, VisualMeshes.Placed(VisualMeshes.Crack(lines, depth), at, turn)));
 
         private void InPieces(WorldObject o, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)> pieces, List<VisualSurface> list, bool lifelike)
         {
@@ -1014,6 +1024,8 @@ namespace RobotTwin.CoreSim.Automation
                 else if (WorldPhysics.IsCloth(o) && replay.Cloth(o.Id) is { } cloth)
                     list.Add(new VisualSurface(o.Id, o.Name, cls, ColorOfObject(o), 1, VisualMeshes.ClothGrid(cloth.Positions, cloth.Nx, cloth.Ny)));
                 else if (replay.FlexPieces(o.Id) is { } pieces) Bending(o, pieces, list);
+                if (Physics!.PoseOf(o.Id) is { } stands && replay.Cracks(o.Id, stands) is { } cracks)
+                    foreach (var (lines, depth, at, turn) in cracks) Crack(o, lines, depth, at, turn, list);   // [catlak-kayit]
             }
 
             foreach (var o in World.Objects)

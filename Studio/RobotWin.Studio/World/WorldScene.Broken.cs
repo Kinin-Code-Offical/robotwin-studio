@@ -25,8 +25,16 @@ namespace RobotWin.Studio.World
 
         private void UpdateBroken(IEngineView? run)
         {
-            var cracked = Playback == null ? run?.CrackedIds ?? Array.Empty<string>() : Array.Empty<string>();
-            foreach (var id in _crackLooks.Keys.ToList()) Unmark(id, cracked.Contains(id, StringComparer.OrdinalIgnoreCase) ? run!.CracksLocal(id) : null);
+            var cracked = Playback is { } seen ? seen.CrackedIds : run?.CrackedIds ?? Array.Empty<string>();
+            IReadOnlyList<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? Cracks(string id)
+            {
+                if (Playback is not { } replay) return run?.CracksLocal(id);
+                if (replay.CracksAt(id) is not { } world || replay.PoseOf(id) is not { } pose) return null;
+                var back = pose.Orientation.Conjugate;
+                return world.Select(c => (c.Lines, c.Depth, back.Rotate(c.Position - pose.Position), (back * c.Orientation).Normalized())).ToList();
+            }
+
+            foreach (var id in _crackLooks.Keys.ToList()) Unmark(id, cracked.Contains(id, StringComparer.OrdinalIgnoreCase) ? Cracks(id) : null);
             // a replay's pieces as they were recorded, a running world's as its physics has them now
             var broken = Playback is { } shown ? shown.BrokenIds : run?.PartedIds ?? Array.Empty<string>();
             IReadOnlyList<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? Pieces(string id)
@@ -83,7 +91,7 @@ namespace RobotWin.Studio.World
             }
 
             foreach (string id in cracked)
-                if (run!.CracksLocal(id) is { } cracks && _items.TryGetValue(id, out var it) && it.Visual.Content is Model3DGroup group) Mark(id, it, group, cracks);
+                if (Cracks(id) is { } cracks && _items.TryGetValue(id, out var it) && it.Visual.Content is Model3DGroup group) Mark(id, it, group, cracks);
         }
 
         /// <summary>[yarim-catlak] The cracks that stopped in a part: a dark line where each shows.</summary>
@@ -123,23 +131,8 @@ namespace RobotWin.Studio.World
                 var ink = new DiffuseMaterial(new System.Windows.Media.SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(0xC8, 0xC8, 0xC8) : System.Windows.Media.Color.FromRgb(0x14, 0x14, 0x14)));
                 foreach (var (lines, depth, _, _) in cracks)
                 {
-                    // a ribbon as wide as a hundredth of the depth, a hair off the surface
-                    double wide = Math.Clamp(0.006 * depth, 0.0001, 0.003), off = 0.2 * wide;
-                    var mesh = new MeshGeometry3D();
-                    foreach (var (from, to, way) in lines)
-                    {
-                        var along = (to - from).Normalized();
-                        var across = along.Cross(way) * wide;
-                        int k = mesh.Positions.Count;
-                        foreach (var p in new[] { from - along * wide - across, to + along * wide - across, to + along * wide + across, from - along * wide + across })
-                        {
-                            mesh.Positions.Add(new Point3D(p.X + way.X * off, p.Y + way.Y * off, p.Z + way.Z * off));
-                            mesh.Normals.Add(new Vector3D(way.X, way.Y, way.Z));
-                        }
-
-                        foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) mesh.TriangleIndices.Add(k + i);
-                    }
-
+                    var ribbon = VisualMeshes.Crack(lines, depth);
+                    var mesh = Triangles(ribbon, Enumerable.Range(0, ribbon.TriangleCount));
                     var at = new MatrixTransform3D();
                     var model = new GeometryModel3D(mesh, ink) { BackMaterial = ink, Transform = at };
                     group.Children.Add(model);

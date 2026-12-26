@@ -156,6 +156,9 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[canli-kirilma] A broken object's pieces (world), null while it is whole.</summary>
         public Func<string, List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>?> Broken { get; set; } = _ => null;
 
+        /// <summary>[catlak-kayit] The cracks that had stopped in an object by then (world), null where it had none; it stands where it is given.</summary>
+        public Func<string, (Vec3 Position, Quat Orientation), List<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>?> Cracks { get; set; } = (_, _) => null;
+
         public IReadOnlyList<(string ObjectId, string Name, string Kind, double Spacing, float[] Positions)> Liquids { get; set; } =
             Array.Empty<(string, string, string, double, float[])>();
 
@@ -319,6 +322,27 @@ namespace RobotTwin.CoreSim.Automation
             m.Indices.AddRange(mesh.Indices);
             return m;
         }
+
+        /// <summary>[yarim-catlak] A crack where it shows on a part: a ribbon as wide as a hundredth of the depth it runs in, a hair off the surface.</summary>
+        public static MeshModel Crack(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> lines, double depth)
+        {
+            double wide = Math.Min(0.003, Math.Max(0.0001, 0.006 * depth)), off = 0.2 * wide;
+            var mesh = new MeshModel();
+            foreach (var (from, to, way) in lines)
+            {
+                var along = (to - from).Normalized();
+                var across = along.Cross(way) * wide;
+                int k = mesh.Vertices.Count;
+                foreach (var p in new[] { from - along * wide - across, to + along * wide - across, to + along * wide + across, from - along * wide + across }) mesh.Vertices.Add(p + way * off);
+                foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) mesh.Indices.Add(k + i);
+            }
+
+            return mesh;
+        }
+
+        /// <summary>[yarim-catlak] What a crack is drawn with on a part of this colour (0 … 1): dark, on a dark one light.</summary>
+        public static (double R, double G, double B) CrackColour((double R, double G, double B) part) =>
+            0.299 * part.R + 0.587 * part.G + 0.114 * part.B < 70 / 255.0 ? (0.784, 0.784, 0.784) : (0.078, 0.078, 0.086);
 
         public static MeshModel Placed(MeshModel local, Vec3 position, Quat orientation)
         {

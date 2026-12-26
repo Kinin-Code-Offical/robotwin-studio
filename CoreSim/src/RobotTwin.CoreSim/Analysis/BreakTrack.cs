@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Analysis
     /// [canli-kirilma] The parts that broke over a recording, for the replay: each break opens a stage with its pieces' meshes, and
     /// every sample from there keeps where the pieces are. [canli-hasar] A part that bent is in pieces too, held together by its bends.
     /// </summary>
-    public sealed class BreakTrack
+    public sealed partial class BreakTrack
     {
         /// <summary>A part in the same pieces from one break to the next.</summary>
         public sealed class Stage
@@ -92,6 +92,8 @@ namespace RobotTwin.CoreSim.Analysis
                 stage.Times.Add(time);
                 stage.Poses.Add(at);
             }
+
+            AddCracks(time, physics);   // Analysis/BreakTrack.Cracks.cs
         }
 
         /// <summary>When a part first broke (the sample it was seen in pieces at); null while it stayed whole, or only bent.</summary>

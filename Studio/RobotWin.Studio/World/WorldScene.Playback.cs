@@ -33,6 +33,12 @@ namespace RobotWin.Studio.World
         /// <summary>[canli-kirilma] The parts that broke anywhere in the recording.</summary>
         System.Collections.Generic.IReadOnlyList<string> BrokenIds => System.Array.Empty<string>();
 
+        /// <summary>[catlak-kayit] The cracks that had stopped in a part by the replay frame (world), null where it had none.</summary>
+        System.Collections.Generic.List<(System.Collections.Generic.IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? CracksAt(string objectId) => null;
+
+        /// <summary>[catlak-kayit] The parts a crack stopped in anywhere in the recording.</summary>
+        System.Collections.Generic.IReadOnlyList<string> CrackedIds => System.Array.Empty<string>();
+
         /// <summary>[kumas-zar] A cloth's particles (world, x y z each) and its grid at the replay frame (null when not recorded).</summary>
         (float[] Positions, int Nx, int Ny)? ClothAt(string objectId) => null;
 

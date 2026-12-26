@@ -2353,7 +2353,15 @@ namespace RobotWin.Studio.Analysis
             public BreakTrack? Breaks { get; set; }
 
             public System.Collections.Generic.List<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? BrokenAt(string objectId) =>
-                Breaks?.At(objectId, Time + (Part > 0 && Store != null && Index + 1 < Store.Count ? Part * (Store.Time(Index + 1) - Store.Time(Index)) : 1e-9));
+                Breaks?.At(objectId, Shown);
+
+            /// <summary>The moment drawn, between two samples in a slow picture.</summary>
+            private double Shown => Time + (Part > 0 && Store != null && Index + 1 < Store.Count ? Part * (Store.Time(Index + 1) - Store.Time(Index)) : 1e-9);
+
+            public System.Collections.Generic.List<(System.Collections.Generic.IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? CracksAt(string objectId) =>
+                PoseOf(objectId) is { } pose ? Breaks?.CracksAt(objectId, Shown, pose) : null;   // [catlak-kayit]
+
+            public System.Collections.Generic.IReadOnlyList<string> CrackedIds => Breaks?.CrackStages.Select(s => s.ObjectId).Distinct().ToList() ?? (System.Collections.Generic.IReadOnlyList<string>)System.Array.Empty<string>();
 
             public System.Collections.Generic.IReadOnlyList<string> BrokenIds => Breaks?.Stages.Select(s => s.ObjectId).Distinct().ToList() ?? (System.Collections.Generic.IReadOnlyList<string>)System.Array.Empty<string>();
 

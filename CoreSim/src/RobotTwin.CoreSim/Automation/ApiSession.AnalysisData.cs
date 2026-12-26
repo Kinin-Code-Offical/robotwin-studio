@@ -86,6 +86,7 @@ namespace RobotTwin.CoreSim.Automation
                 Cloth = id => AnalysisRun.RecordedCloth(store, id, i),
                 FlexPieces = id => AnalysisRun.RecordedFlexPieces(store, id, i),
                 Broken = id => r.Breaks?.At(id, time + 1e-9),
+                Cracks = (id, pose) => r.Breaks?.CracksAt(id, time + 1e-9, pose),
                 Cable = id => r.Cables.Find(c => c.CableId == id)?.At(time)?.Points,
                 Liquids = liquids,
                 Value = name => RecordedValue(store, name, i, 0),
@@ -177,6 +178,7 @@ namespace RobotTwin.CoreSim.Automation
 
             // [render-olay] the solved parts bent by their displacement, magnified; [analiz-katmanlari] coloured node by node
             double deform = J.Num(p, "deform_scale", 0, 1e7) ?? 0;
+            if (deform > 0 && replay.Replay != null) replay.Replay.Cracks = (_, _) => null;   // [catlak-kayit] (its lines are on the part as it stands)
             var contour = layers.FirstOrDefault(l => StressFamily(l.Kind));
             // one solved part is coloured by one of its fields: a second one asked is named, not given a legend of nothing
             foreach (var other in layers.Where(l => StressFamily(l.Kind) && l.Kind != contour.Kind).Select(l => l.Kind).Distinct())
