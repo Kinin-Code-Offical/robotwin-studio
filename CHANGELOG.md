@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Glass, ceramic, concrete and acrylic wear by what pulls them.** A render, a run's live wear, a flexible strip and a random vibration counted a press as a pull: glass pressed by 100 MPa and let go was given up at once, though it bears that a million million times. All four now read the share of its strength a cycle takes, as the Design page's life map does; a twist counts as the pull across it, not √3 times that. [gevrek-yorulma]
 - A ray finds what it meets in a part's model up to twice as fast: it is asked of four boxes at a time instead of two, one by one. LiDARs, cables' ways and an API picture of parts with fine models gain by it (the robot cell's picture a quarter); what is met is the same to the last bit. A ray along the rim of a flat face can no longer pass it by for a rounding [genis-agac]
 
+### Fixed
+
+- **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 1 mm/s in two seconds, and one of 0.2 g to 0.1 mm/s. A wire meets a light part where it is going, each of a part's wires by its own share. [hafif-tel-ucu]
+- **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
+
 ## [0.15.14] - 2026-12-26 (Early access)
 
 ### Added

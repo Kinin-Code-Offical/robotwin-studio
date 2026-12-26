@@ -397,8 +397,8 @@ namespace RobotTwin.CoreSim.Tests
         /// [uc-serit] Parts lighter than the wires they hang on, bodies, ropes and circuit at once: LEDs and resistors of 0.2 g
         /// (as they are) and all of them at 0.05 g or 1 g. Beside the bodies a wire's push comes two steps after its part's
         /// answer, and the two threw each other metres up; such a part's wires go after the bodies, and it lies as still as in a row.
-        /// (Known fault [hafif-tel-ucu], open: a resistor under 0.15 g on 1 mm² wires never comes to rest, in a row or beside. It
-        /// hops at 0.1 to 0.6 m/s, so two such runs cannot be held against each other; it is held under 0.8 m/s.)
+        /// ([hafif-tel-ucu] A resistor under 0.15 g on 1 mm² wires hopped at 0.1 to 0.6 m/s for good. It now comes down to a few mm/s
+        /// within three seconds; until then it swings on its wires, and two such runs cannot be held against each other.)
         /// </summary>
         [Theory]
         [InlineData(0)]
@@ -431,7 +431,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{(grams > 0 ? grams + " g" : "as they are")}: at most {high * 1e3:F1} mm up and {fast * 1e3:F2} mm/s in the last half second ({rowHigh * 1e3:F1} mm, {rowFast * 1e3:F2} mm/s in a row); {beside.RopeStepsBesideBodies} steps of a wire beside, {beside.RopeStepsAfterBodies} after");
             Assert.True(beside.RopeStepsAfterBodies > 0, "their wires wait for them");
             Assert.InRange(high, 0, rowHigh + 0.005);
-            if (grams > 0 && grams < 0.15) Assert.InRange(fast, 0, 0.8);
+            if (grams > 0 && grams < 0.15) Assert.InRange(fast, 0, 0.3);
             else Assert.InRange(fast, 0, Math.Max(0.01, 2 * rowFast));
         }
 
@@ -439,7 +439,7 @@ namespace RobotTwin.CoreSim.Tests
         /// [tel-yuruyus] The ready lights' LEDs and resistors, lighter than the wires in their ends, lie where they came to rest: over
         /// the second half of three seconds none goes further than a millimetre and a half. Each wire lay down by its length and
         /// stiffness alone after it had been rubbed on its way out, and by that ratchet they walked 7 mm (17 at the most) at
-        /// 3.5 mm/s in the mean, now 0.1 mm at 0.2 mm/s. The median of five runs, each begun a hundredth of a millimetre elsewhere.
+        /// 3.5 mm/s in the mean, now 0.15 mm at 0.03 mm/s. The median of five runs, each begun a hundredth of a millimetre elsewhere.
         /// </summary>
         [Fact]
         public void TheReadyLightsPartsDoNotWalkOverTheTable()
@@ -470,7 +470,41 @@ namespace RobotTwin.CoreSim.Tests
             double way = runs.Select(r => r.Way).OrderBy(x => x).ElementAt(2), speed = runs.Select(r => r.Speed).OrderBy(x => x).ElementAt(2);
             _out.WriteLine($"in the median {way * 1e3:F2} mm at {speed * 1e3:F2} mm/s; {string.Join(", ", runs.Select(r => $"{r.Way * 1e3:F2} mm"))}");
             Assert.InRange(way, 0, 0.0015);
-            Assert.InRange(speed, 0, 0.0008);
+            Assert.InRange(speed, 0, 0.0004);
+        }
+
+        /// <summary>
+        /// [hafif-tel-ucu] The same lights with every LED and resistor made as light as 0.1 g, a third of what the wires in its ends weigh: from the third second on they
+        /// lie at a few mm/s. A part was pulled back to where it stood, not met where it was going, and hopped at 10 mm/s for good; a wire that had
+        /// fallen asleep left off leaning on what lay under it, and that part hopped too. The median of five runs, each begun a hundredth of a millimetre elsewhere.
+        /// </summary>
+        [Fact]
+        public void PartsLighterThanTheirWiresComeToRest()
+        {
+            var runs = Enumerable.Range(0, 5).AsParallel().Select(k =>
+            {
+                var w = WorldCatalog.Build("lights", PartLibrary.Default)!;
+                var rnd = new Random(200 + k);
+                foreach (var o in w.Objects.Where(o => (o.PartId ?? "").StartsWith("led", StringComparison.Ordinal) || (o.PartId ?? "").StartsWith("res", StringComparison.Ordinal)))
+                {
+                    o.MassKg = 1e-4;
+                    o.Pose.X += 1e-5 * rnd.NextDouble();
+                    o.Pose.Y += 1e-5 * rnd.NextDouble();
+                }
+
+                using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true }, new ApproximateGeometry(w, PartLibrary.Default) { Pins = true });
+                r.Step(2.0);
+                double sum = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    r.Step(0.005);
+                    sum += r.Physics!.Scene.Bodies.Average(b => b.Velocity.LengthSquared);
+                }
+
+                return Math.Sqrt(sum / 400);
+            }).OrderBy(x => x).ToList();
+            _out.WriteLine($"in the median {runs[2] * 1e3:F2} mm/s ({string.Join(", ", runs.Select(r => $"{r * 1e3:F2}"))})");
+            Assert.InRange(runs[2], 0, 0.004);
         }
 
         /// <summary>[uc-serit] Where the ground gives way under the parts its shape is the bodies' step's to change: the ropes come after it, as before.</summary>

@@ -62,6 +62,50 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [uyuyan-tel] A wire strung between two posts over a block: what it lies on bears it as long as it lies there. Its posts and the block together hold up its free weight, awake and
+        /// asleep; once asleep it leant on its plugs only, and the block was let go.
+        /// </summary>
+        [Theory]
+        [InlineData(0.09, 0.2)]
+        [InlineData(0.07, 0.02)]
+        [InlineData(0.105, 0.001)]
+        public void AWireAsleepLeansOnWhatItLiesOn(double high, double kg)
+        {
+            var scene = new PhysicsScene { AirDensity = 0 };
+            SceneBody Post(double x) => scene.AddBody(SceneBody.Box("post", new Vec3(0.04, 0.04, 0.1), 1, new Vec3(x, 0, 0.05)));
+            var (left, right) = (Post(-0.1), Post(0.1));
+            var block = scene.AddBody(SceneBody.Box("block", new Vec3(0.05, 0.05, high), kg, new Vec3(0.01, 0, high / 2)));
+            var rope = new CableRope("w", new RopeEnd { Body = left, Local = new Vec3(0, 0, 0.05), Exit = Vec3.UnitZ }, new RopeEnd { Body = right, Local = new Vec3(0, 0, 0.05), Exit = Vec3.UnitZ }, 0.26, 24);
+            rope.Relax(scene, 1500);
+            double awake = 0, all = 0;
+            int n = 0;
+            for (int i = 0; i < 8000 && !rope.Asleep; i++)
+            {
+                rope.Step(scene, 1e-3, true);
+                if (rope.Asleep) break;
+                double on = -block.Force.Z, sum = on - left.Force.Z - right.Force.Z;
+                (awake, all) = (awake + (on - awake) * 0.05, all + (sum - all) * 0.05);   // (over its last twenty steps)
+                scene.Step(1e-3);
+                n++;
+            }
+
+            Assert.True(rope.Asleep, "it comes to rest");
+            double asleep = -block.Force.Z, held = asleep - left.Force.Z - right.Force.Z, weight = 9.81 * rope.FreeMass();
+            _out.WriteLine($"after {n} ms: the block bears {awake * 1e3:F4} mN awake, {asleep * 1e3:F4} asleep; all together {all * 1e3:F4} and {held * 1e3:F4} mN of {weight * 1e3:F4}");
+            Assert.True(awake > 0.1 * weight, "it lies on the block");
+            Assert.InRange(asleep / awake, 0.97, 1.03);
+            Assert.InRange(held / weight, 0.97, 1.03);
+            for (int i = 0; i < 2000; i++)
+            {
+                scene.Step(1e-3);
+                rope.Step(scene, 1e-3, true);
+                Assert.True(rope.Asleep, $"what it lies on wakes it after {i} ms");
+            }
+
+            Assert.InRange(-block.Force.Z / awake, 0.97, 1.03);
+        }
+
+        /// <summary>
         /// [tel-durulur] A wire laid among parts comes to rest there and is carried. Its own solve drew a taut one into the part it
         /// goes round and the contacts afterwards put it back out, by one face and by the next in turn; and both ends of a piece
         /// were put out by all of it wherever the part met it. Either kept a wire shaking for good.

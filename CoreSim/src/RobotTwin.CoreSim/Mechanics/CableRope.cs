@@ -335,6 +335,37 @@ namespace RobotTwin.CoreSim.Mechanics
             if (!known) _pushed.Add((body, at));
             if (Deferred) _forces.Add((body, force, at, torque));
             else Give(body, force, at, torque);
+            if (_atEnds) return;
+            int k = _leans.FindIndex(l => ReferenceEquals(l.Body, body));
+            if (k < 0)
+            {
+                k = _leans.Count;
+                _leans.Add((body, Vec3.Zero, Vec3.Zero));
+            }
+
+            _leans[k] = (body, _leans[k].Force + force, _leans[k].Torque + (at - body.Seen.Position).Cross(force) + torque);
+        }
+
+        /// <summary>
+        /// [uyuyan-tel] What the wire lay on and against in its last step, how hard, and how that turned it about its centre: a wire at rest goes on doing so. Only its plugs did,
+        /// and a part under it was let go the moment the wire fell asleep: a resistor of 0.1 g hopped up at 6 mm/s and woke it, four times a second.
+        /// </summary>
+        private readonly List<(SceneBody Body, Vec3 Force, Vec3 Torque)> _leans = new List<(SceneBody Body, Vec3 Force, Vec3 Torque)>();
+
+        private bool _atEnds;   // what is handed over now is the plugs' and the strung wire's (Ends): asleep it does that itself
+
+        /// <summary>The push of what it lies on while it sleeps; returns the impulse (N·s) all of it gives the wire.</summary>
+        private Vec3 Lean(double dt)
+        {
+            var sum = Vec3.Zero;
+            foreach (var (body, force, torque) in _leans)
+            {
+                if (Deferred) _forces.Add((body, force, body.Seen.Position, torque));
+                else Give(body, force, body.Seen.Position, torque);
+                sum -= force * dt;
+            }
+
+            return sum;
         }
 
         private static void Give(SceneBody body, Vec3 force, Vec3 at, Vec3 torque)
@@ -557,7 +588,10 @@ namespace RobotTwin.CoreSim.Mechanics
             B.Body?.See(0);
         }
 
-        private void Pin()
+        /// <summary>
+        /// The plugs' bits put where their parts hold them; <paramref name="ahead"/> (s) later, by where a light part (<see cref="Holder"/>) is going of itself, past the wire's own way.
+        /// </summary>
+        private void Pin(double ahead = 0)
         {
             int last = Segments;
             if (A.Attached)
@@ -571,6 +605,12 @@ namespace RobotTwin.CoreSim.Mechanics
                 _x[last] = B.Seen;
                 if (_pinned > 1) _x[last - 1] = B.Seen + B.SeenExit.Normalized() * SegmentLength;
             }
+
+            if (ahead <= 0) return;
+            if (_giveA.On)
+                for (int i = 0; i < _pinned; i++) _x[i] += (_giveA.Going + _giveA.Turns.Cross(_x[i] - _giveA.Centre)) * ahead;
+            if (_giveB.On)
+                for (int i = last + 1 - _pinned; i <= last; i++) _x[i] += (_giveB.Going + _giveB.Turns.Cross(_x[i] - _giveB.Centre)) * ahead;
         }
 
         private bool IsPinned(int i) =>
@@ -605,13 +645,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var pullA = Book.PullA;
                 var pullB = Book.PullB;
                 Ends(scene);
-                // [enerji-momentum] held at rest: its plugs push it as it pulls them, the ground holds the rest of its weight;
-                // inside an assembly, the assembly holds its weight
+                // [enerji-momentum] held at rest: its plugs push it as it pulls them, what it lies on holds it up, the ground holds the rest
+                // of its weight; inside an assembly, the assembly does
                 var gravity = scene.Gravity * (FreeMass() * dt);
+                var borne = Lean(dt);   // [uyuyan-tel]
                 Vec3 plugA, plugB;
                 if (Internal)
                 {
-                    plugA = gravity * -1.0;
+                    plugA = -(gravity + borne);
                     plugB = Vec3.Zero;
                     NetToFrame(plugA, Vec3.Zero, dt);
                 }
@@ -624,11 +665,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 Book.Gravity += gravity;
                 Book.PlugA += plugA;
                 Book.PlugB += plugB;
-                Book.Ground -= gravity + plugA + plugB;
+                Book.Bodies += borne;
+                Book.Ground -= gravity + borne + plugA + plugB;
                 return;
             }
 
             _pushed.Clear();
+            _leans.Clear();
             var carriedFrom = Momentum;
             if (couple && Carried(scene, dt))
             {
@@ -705,7 +748,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     Array.Copy(_x, _free, _x.Length);
                 }
 
-                Hold(scene, h);
+                Hold(scene, h, h);
                 for (int i = 0; i < count; i++)
                 {
                     if (IsPinned(i)) _v[i] = Vec3.Zero;
@@ -773,6 +816,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// past what it holds, or the wire stretched to its elongation at break.
         /// </summary>
         private void Ends(PhysicsScene scene)
+        {
+            _heldA = EndNow(A);
+            _heldB = EndNow(B);
+            _atEnds = true;
+            HandEnds(scene);
+            _atEnds = false;
+        }
+
+        private void HandEnds(PhysicsScene scene)
         {
             bool gives = Stretch(scene);
             A.Tension = A.Attached ? Math.Max(RopePull(_pullA), Pull) : 0;
@@ -1562,6 +1614,11 @@ namespace RobotTwin.CoreSim.Mechanics
             Substeps = subs;
         }
 
+        /// <summary>[hafif-tel-ucu] How far (m) a plug may be from where it was as the wire fell asleep before the wire wakes.</summary>
+        private const double SleepsThrough = 5e-6;
+
+        private Vec3 _sleptA, _sleptB;
+
         /// <summary>
         /// Rope sleeping: once it has lain still for 0.2 s it is not stepped until a plug moves or
         /// a body next to it moves.
@@ -1576,6 +1633,8 @@ namespace RobotTwin.CoreSim.Mechanics
             bool endsStill = (a - _lastA).LengthSquared < 1e-12 && (b - _lastB).LengthSquared < 1e-12;
             _lastA = a;
             _lastB = b;
+            // [hafif-tel-ucu] a plug that creeps moves less than that in every step and far in many: the wire lay as it was, and the pull it had not felt came in one blow as it woke
+            if (_asleep && Math.Max((a - _sleptA).LengthSquared, (b - _sleptB).LengthSquared) > SleepsThrough * SleepsThrough) endsStill = false;
             bool nearStill = true;
             foreach (var body in _near)
             {
@@ -1610,6 +1669,8 @@ namespace RobotTwin.CoreSim.Mechanics
             _still = vmax < 4e-6 ? _still + dt : 0;
             if (_still < 0.2) return false;
             _asleep = true;
+            _sleptA = a;
+            _sleptB = b;
             if (!_giveA.On && !_giveB.On)
                 for (int i = 0; i < _v.Length; i++) _v[i] = Vec3.Zero;   // (a light part's wire goes on as it was when it wakes)
             if (_load == null) _sleepLoad = null;
@@ -1694,6 +1755,9 @@ namespace RobotTwin.CoreSim.Mechanics
             torque *= part;
             if (force.LengthSquared == 0 && torque.LengthSquared == 0) return;
             Push(end.Body, force, end.Seen, torque);
+            ref var held = ref (ReferenceEquals(end, A) ? ref _heldA : ref _heldB);
+            held.Pushed += force * (_coupleDt / end.Body.Mass);
+            held.Twisted += end.Body.SeenInverseInertia() * ((end.Seen - end.Body.Seen.Position).Cross(force) + torque) * _coupleDt;
             if (ReferenceEquals(end, A)) Book.PullA += force * _coupleDt;
             else Book.PullB += force * _coupleDt;
         }
@@ -1750,6 +1814,12 @@ namespace RobotTwin.CoreSim.Mechanics
         /// among its wires. Held as if the world held it, it took on in the next step a push that had to move far more than it
         /// weighs, answered it, and the two threw each other further each step: an RGB LED of 0.4 g on three wires went up
         /// seventeen metres. A part that gives less than <see cref="GivesFrom"/> of what the wire's own points do is held firm.
+        /// <para>
+        /// [hafif-tel-ucu] It is met where it is going, not where it stands. Pulled back to where it stood by a wire far stiffer than it is heavy, a part swung through it as far as it had been off, each
+        /// time (its next place y' = y + v', v' = v − y: nothing dies out), and one under 0.15 g hopped at 0.1 to 0.6 m/s for good. What else moves it, its weight and the table, is what
+        /// changed its speed in the last step beyond the wire's push: on a table that takes back all the push gives, and a part that lies still feels the wire's pull whole.
+        /// Of a part its wires share each takes back what it gave to its own share, as it is to give it anew: counted once, two wires pulling evenly each found the part running from them.
+        /// </para>
         /// </summary>
         private struct Holder
         {
@@ -1757,7 +1827,19 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Centre;
             public double Mass, Turning;   // inverse mass; the largest inverse moment of inertia
             public Mat3 Inertia;           // inverse inertia
+            public Vec3 Going, Turns;      // [hafif-tel-ucu] how fast it will go and turn over the next step but for this wire's push, less how fast the wire's nearest bit went
         }
+
+        /// <summary>[hafif-tel-ucu] A plug's part as the last step had it: how fast it went and turned, and what the wire's push was to add to that.</summary>
+        private struct End
+        {
+            public SceneBody? Of;
+            public Vec3 Speed, Turn, Pushed, Twisted;
+        }
+
+        private End _heldA, _heldB;
+
+        private static End EndNow(RopeEnd end) => new End { Of = end.Body, Speed = end.Body?.Seen.Velocity ?? Vec3.Zero, Turn = end.Body?.Seen.AngularVelocity ?? Vec3.Zero };
 
         /// <summary>
         /// Held firm, a part and its wire answer each other a step late, the other way each time, by the share its give is of the
@@ -1775,7 +1857,14 @@ namespace RobotTwin.CoreSim.Mechanics
             double mass = wires / b.Mass, turning = wires / Math.Max(1e-18, Math.Min(b.Inertia.X, Math.Min(b.Inertia.Y, b.Inertia.Z)));
             double arm = (end.Seen + end.SeenExit.Normalized() * SegmentLength - b.Seen.Position).LengthSquared;
             if ((mass + arm * turning) * LinearDensity * SegmentLength < GivesFrom) return default;
-            return new Holder { On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires };
+            bool a = ReferenceEquals(end, A);
+            ref var held = ref (a ? ref _heldA : ref _heldB);
+            Vec3 going = b.Seen.Velocity, turns = b.Seen.AngularVelocity;
+            if (ReferenceEquals(held.Of, b)) (going, turns) = (going * 2 - held.Speed - held.Pushed * wires, turns * 2 - held.Turn - held.Twisted * wires);
+            return new Holder
+            {
+                On = true, Centre = b.Seen.Position, Mass = mass, Turning = turning, Inertia = b.SeenInverseInertia() * (double)wires, Going = going - _v[a ? _pinned : Segments - _pinned], Turns = turns
+            };
         }
 
         private Vec3[] _free = Array.Empty<Vec3>();   // [tel-yuruyus] the bits as their own motion brought them, before anything held them
@@ -1800,9 +1889,9 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>One substep's solve from where the bits' own motion brought them: plugs, length, stiffness, openings and contacts.</summary>
-        private void Hold(PhysicsScene scene, double h)
+        private void Hold(PhysicsScene scene, double h, double ahead = 0)
         {
-            Pin();
+            Pin(ahead);
             Array.Clear(_lambda, 0, _lambda.Length);
             Array.Clear(_bendLambda, 0, _bendLambda.Length);
             if (_passages != null)
@@ -3481,7 +3570,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>The free particles' mass (kg).</summary>
-        private double FreeMass()
+        internal double FreeMass()
         {
             double m = 0;
             for (int i = 0; i < _w.Length; i++)
