@@ -724,7 +724,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
                 if (m.Master != null) m.Target = m.Factor * m.Master.Angle + m.Offset;
-                double v = DriveGain * (m.Target - m.Joint.Angle);
+                double v = DriveGain * (m.Target - m.Joint.Angle) + (m.Master != null ? m.Factor * m.Master.Speed : 0);   // [takip-gecikme] a follower goes at its leader's speed: by its place alone it was 20 ms behind
                 m.Joint.TargetSpeed = Math.Max(-m.MaxSpeed, Math.Min(m.MaxSpeed, v));
             }
         }
