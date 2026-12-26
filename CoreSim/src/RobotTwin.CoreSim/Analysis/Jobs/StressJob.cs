@@ -119,9 +119,12 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         /// <summary>The part is solved: what the last of its kind used is let go.</summary>
         internal void Done(PartGeometry part)
         {
-            if (!_first.TryGetValue(part, out var first) || --_left[first] > 0) return;
-            _made.Remove(first);
-            _struck.Remove(first);
+            lock (_gate)
+            {
+                if (!_first.TryGetValue(part, out var first) || --_left[first] > 0) return;
+                _made.Remove(first);
+                _struck.Remove(first);
+            }
         }
     }
 
@@ -164,7 +167,11 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             return set.ToList();
         }
 
-        public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null)
+        public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null) =>
+            Run(part, s, loads, cancel, progress, models, null);
+
+        /// <param name="lane">[render-serit] Other parts are solved beside it: its factor waits for room.</param>
+        internal static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress, StressModels? models, StressLanes.Lane? lane)
         {
             var mat = part.Stuff;
             var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Solidity = part.Solidity, Layered = part.Weak?.Layers == true, Brittle = mat.Crushes > 0, Grain = part.Weak is { } planes && (!planes.Layers || mat.AcrossShare < 1) ? planes.Axis : Vec3.Zero, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
@@ -182,7 +189,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             bool beam = s.StressMethod == "beam" ? part.Shape == "box" || part.Shape == "cylinder" : s.StressMethod == "auto" && slender && !s.StressModal && !instants.Any(i => loads[i].Struck);
             if (beam && s.StressModal) result.Notes.Add("Doğal frekanslar kiriş yöntemiyle hesaplanmaz.");
             if (beam) return RunBeam(part, mat, s, result, loads, instants, cancel, progress);
-            return RunTet(part, mat, s, result, loads, instants, cancel, progress, models);
+            return RunTet(part, mat, s, result, loads, instants, cancel, progress, models, lane);
         }
 
         private static FemLoadCase CaseOf(LoadSample ls, bool relief, bool joints = false)
@@ -378,7 +385,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         private static double ToleranceOf(AnalysisSettings s) => s.Accuracy switch { AccuracyPreset.Reference => 1e-8, AccuracyPreset.Fine => 1e-7, _ => 1e-6 };
 
         private static StressResult RunTet(PartGeometry part, StructuralMaterial mat, AnalysisSettings s, StressResult result, IReadOnlyList<LoadSample> loads, List<int> instants,
-            CancellationToken cancel, Action<double>? progress, StressModels? models)
+            CancellationToken cancel, Action<double>? progress, StressModels? models, StressLanes.Lane? lane)
         {
             // how far this part is: its mesh, how it swings under its blows, its moments
             bool struck = instants.Any(i => loads[i].Struck);
@@ -534,7 +541,8 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             // contact goes round, and it takes them all).
             void All()
             {
-                bool direct = model.PrepareDirect(relief, cancel, s.Cores);
+                bool Make() => model.PrepareDirect(relief, cancel, s.Cores);
+                bool direct = lane?.Factor(model.FactorSize(relief), Make, cancel) ?? Make();
                 var given = new Given[instants.Count];
                 var spare = new System.Collections.Concurrent.ConcurrentBag<ElasticModel> { model };
                 void Each(int count, Action<ElasticModel, int> body) => Shared(count, s, cancel, k =>

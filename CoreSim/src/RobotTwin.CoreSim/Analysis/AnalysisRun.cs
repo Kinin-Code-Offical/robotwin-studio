@@ -490,13 +490,28 @@ namespace RobotTwin.CoreSim.Analysis
                 // [darbe-yuku] the parts that were struck first: how they gave way is what those joined to them feel
                 bool Hit(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Blows.Any(b => b.Mass > 0));
                 var solved = new Dictionary<string, StressResult>(StringComparer.Ordinal);
-                int turn = 0;
-                foreach (var id in stressIds.OrderBy(id => Hit(id) ? 0 : 1))
+                var order = stressIds.OrderBy(id => Hit(id) ? 0 : 1).ToArray();
+                // the parts are one stage, and a part is not done when its loads are solved: its mesh, its wear and its modes are still to come
+                var share = new double[order.Length];
+                var telling = new object();
+                void Tell(int own, double at)
                 {
-                    if (cancel.IsCancellationRequested) break;
-                    int own = turn++;
-                    parts.TryGetValue(id, out var part);
-                    if (part != null && result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
+                    lock (telling)
+                    {
+                        share[own] = at;
+                        if (progress == null) return;
+                        int first = 0, done = share.Count(x => x >= 1);
+                        while (first < order.Length - 1 && !(share[first] < 1 && share[first] >= 0)) first++;   // of those beside one another, the one that has been at it the longest
+                        progress($"Gerilme: {world.Find(order[first])?.Name ?? order[first]} ({Math.Min(done + 1, order.Length)}/{order.Length})", share.Sum(x => Math.Max(0, x)) / order.Length);
+                    }
+                }
+
+                for (int k = 0; k < share.Length; k++) share[k] = -1;   // not begun
+                void Stress(int own, StressLanes.Lane? lane, CancellationToken stop)
+                {
+                    string id = order[own];
+                    var part = parts[id];
+                    if (result.Channels.Find("pose/" + id + "/temp") is { } tempChannel)
                     {
                         var store = result.Channels;
                         double fallback = part.ReferenceTemperature;
@@ -506,22 +521,45 @@ namespace RobotTwin.CoreSim.Analysis
                             return i >= 0 && i < tempChannel.Count && double.IsFinite(tempChannel[i]) ? tempChannel[i] : fallback;
                         };
                     }
-                    if (part == null)
-                    {
-                        result.Note($"{id}: gerilme için şekil bulunamadı.");
-                        continue;
-                    }
 
                     result.Loads.TryGetValue(id, out var loads);
-                    // the parts are one stage, and a part is not done when its loads are solved: its mesh, its wear and its modes are still to come
-                    string label = $"Gerilme: {part.Name} ({own + 1}/{stressIds.Count})";
-                    progress?.Invoke(label, own / (double)stressIds.Count);
-                    solved[id] = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), cancel, p => progress?.Invoke(label, (own + 0.7 * p) / stressIds.Count), models);
-                    if (result.Breaks?.BrokeAt(id) is { } broke) solved[id].Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden, sonrası parçalarında.");   // [kirilma-render]
-                    else if (result.Breaks?.ChangedAt(id) is { } bent) solved[id].Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden, sonrası eğik hâlinde.");   // [canli-hasar]
+                    Tell(own, 0);
+                    var its = StressJob.Run(part, s, (IReadOnlyList<LoadSample>?)loads ?? Array.Empty<LoadSample>(), stop, p => Tell(own, 0.7 * p), models, lane);
+                    if (result.Breaks?.BrokeAt(id) is { } broke) its.Notes.Insert(0, $"t = {broke:0.000} s'de kırıldı: gerilme o ana kadarki yüklerden, sonrası parçalarında.");   // [kirilma-render]
+                    else if (result.Breaks?.ChangedAt(id) is { } bent) its.Notes.Insert(0, $"t = {bent:0.000} s'de eğildi: gerilme o ana kadarki yüklerden, sonrası eğik hâlinde.");   // [canli-hasar]
+                    lock (solved)
+                    {
+                        solved[id] = its;
+                        models.Joined?.Done(id);
+                    }
+
                     models.Done(part);
-                    models.Joined?.Done(id);
+                    Tell(own, 1);
                 }
+
+                // [render-serit] Those struck first, one after another: what a part's give makes of its blows is asked by those joined to it. Then the
+                // rest beside one another, equal parts in the same lane: they share a mesh and a factor.
+                bool Alone(string id) => result.Loads.TryGetValue(id, out var its) && its.Any(l => l.Struck);
+                var beside = new List<(PartGeometry Kind, List<int> Of)>();
+                for (int k = 0; k < order.Length; k++)
+                {
+                    if (cancel.IsCancellationRequested) break;
+                    if (!parts.TryGetValue(order[k], out var part))
+                    {
+                        result.Note($"{order[k]}: gerilme için şekil bulunamadı.");
+                        Tell(k, 1);
+                    }
+                    else if (Alone(order[k])) Stress(k, null, cancel);
+                    else if (beside.Find(g => ReferenceEquals(g.Kind, models.FirstOf(part))) is { Of: { } equal }) equal.Add(k);
+                    else beside.Add((models.FirstOf(part), new List<int> { k }));
+                }
+
+                if (!cancel.IsCancellationRequested)
+                    new StressLanes().Run(beside.Select(g => (Action<StressLanes.Lane, CancellationToken>)((lane, stop) =>
+                    {
+                        foreach (int k in g.Of)
+                            if (!stop.IsCancellationRequested) Stress(k, lane, stop);
+                    })).ToArray(), StressLanes.For(s.Cores), cancel);
 
                 models.Joined?.LetGo();
                 foreach (var id in stressIds)

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A render solves its parts beside one another.** One part at a time left most of the processor idle between its heavy stretches; up to four go together now, their factors sharing the memory one alone may take, and each comes out as it did alone, to the last bit (a car of 54 parts 183 to 123 s). [render-serit]
 - **The realistic headless picture is drawn a sixth faster:** a shadow ray no longer works out the pattern of the wall it stops at, and a ray to the sky asks what it meets for its mean colour only (a car 0.96 to 0.73 s, the water glass 1.65 to 1.06 s at 1280×720; the picture changes by less than 0.1 of 255 on average). [resim-hizi]
 - **Glass, ceramic, concrete and acrylic wear by what pulls them.** A render, a run's live wear, a flexible strip and a random vibration counted a press as a pull: glass pressed by 100 MPa and let go was given up at once, though it bears that a million million times. All four now read the share of its strength a cycle takes, as the Design page's life map does; a twist counts as the pull across it, not √3 times that. [gevrek-yorulma]
 - A ray finds what it meets in a part's model up to twice as fast: it is asked of four boxes at a time instead of two, one by one. LiDARs, cables' ways and an API picture of parts with fine models gain by it (the robot cell's picture a quarter); what is met is the same to the last bit. A ray along the rim of a flat face can no longer pass it by for a rounding [genis-agac]

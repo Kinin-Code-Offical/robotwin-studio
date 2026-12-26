@@ -865,6 +865,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return _factor != null;
         }
 
+        /// <summary>[render-serit] The entries <see cref="PrepareDirect"/> will keep (0: it does not factor).</summary>
+        internal long FactorSize(bool inertiaRelief) => WayOf(Stiffness!, inertiaRelief && !HasUserSupports ? ThreeTwoOne() : Fixed)?.Entries ?? 0;
+
         /// <summary>
         /// [hf-render] This assembled and factored model for another thread: the mesh, the stiffness, its factor and what is held
         /// are shared (none of them changes any more), the material's state, the thermal strain and the last solution are its own.

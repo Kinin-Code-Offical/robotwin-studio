@@ -57,6 +57,9 @@ namespace RobotTwin.CoreSim.Analysis.Numerics
 
             public double MultiplyAdds => _cuts?.MultiplyAdds ?? _envelope!.MultiplyAdds;
 
+            /// <summary>The entries the factor will have.</summary>
+            public long Entries => _cuts?.Entries ?? _envelope!.Entries;
+
             /// <summary>Null when neither fits the memory allowed.</summary>
             public static Way? Of(SparseMatrix a, IReadOnlyList<Vec3> places, bool[]? fixedDof, long most = 0)
             {
