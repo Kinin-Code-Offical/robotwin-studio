@@ -23,6 +23,8 @@ namespace RobotTwin.CoreSim.Automation
         public IReadOnlyList<string> PartedIds => _world.PartedIds.ToList();
         public bool IsParted(string objectId) => _world.PiecesOf(objectId) != null;
         public IReadOnlyList<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? PiecesLocal(string objectId) => _world.PiecesLocal(objectId);
+        public IReadOnlyList<string> CrackedIds => _world.CrackedIds.ToList();
+        public IReadOnlyList<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? CracksLocal(string objectId) => _world.CracksLocal(objectId);
         public IReadOnlyList<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId) => _world.FlexPiecesLocal(objectId);
         public IReadOnlyList<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId) => _world.RegionPiecesLocal(objectId);
 

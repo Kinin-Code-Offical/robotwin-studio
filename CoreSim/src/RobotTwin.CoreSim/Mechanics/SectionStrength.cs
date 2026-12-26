@@ -35,6 +35,36 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>It parts without flowing: under a twentieth of strain.</summary>
         public bool Brittle => Elongation < 0.05;
+
+        internal PartingStrength With(WeakPlanes? weak) => new PartingStrength(Ultimate, Elongation, Stiffness, Toughness, weak, Crushes);
+    }
+
+    /// <summary>
+    /// [yarim-catlak] A crack that stopped in a section: the way to the edge it came from (in the plane, the body's frame), the section's depth along it (m),
+    /// how much of that it has gone, what a square metre more takes (J/m²), and the stiffness beside it (Pa); between two layers or along the grain, or not.
+    /// </summary>
+    internal sealed class SectionCrack
+    {
+        public SectionCrack(Vec3 side, double depth, double share, double parts, double stiffness, double opens, double slips, bool split) =>
+            (Side, Depth, Share, Parts, Stiffness, Opens, Slips, Split) = (side, depth, share, parts, stiffness, opens, slips, split);
+
+        public Vec3 Side { get; }
+        public double Depth { get; }
+        public double Share { get; }
+        public double Parts { get; }
+        public double Stiffness { get; }
+        public double Opens { get; }
+        public double Slips { get; }
+        public bool Split { get; }
+
+        /// <summary>How much of the depth one from the other side has gone: a pull opens both.</summary>
+        public double Beyond { get; set; }
+
+        /// <summary>The most a stress of 1 Pa makes of it, whichever way that loads it: a quick look has to know it.</summary>
+        public double Most => Math.Max(Used(1, 0, 0), Math.Max(Used(0, 1, 0), Used(0, 0, 1)));
+
+        /// <summary>1: it goes on under these stresses (Pa).</summary>
+        public double Used(double bends, double pulls, double slides) => EdgeCrack.Used(Share, Depth, bends, pulls, slides, Stiffness, Parts, Opens, Slips, Beyond);
     }
 
     /// <summary>
@@ -177,6 +207,83 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         public Load Of(Vec3 force, Vec3 moment, in PartingStrength m)
         {
+            var load = Sound(force, moment, m);
+            if (Cracks == null) return load;
+            foreach (var c in Cracks)   // [yarim-catlak]
+            {
+                if (c.Split && m.Weak == null) continue;
+                var (bends, pulls, slides) = Across(c.Side, c.Depth, force, moment);
+                double used = c.Used(bends, pulls, slides);
+                if (used > load.Used) load = new Load(force, moment, used, load.Tension, c.Split ? Normal : default);
+            }
+
+            return load;
+        }
+
+        /// <summary>[yarim-catlak] The cracks that stopped in it; null: it is whole.</summary>
+        internal IReadOnlyList<SectionCrack>? Cracks { get; set; }
+
+        /// <summary>[yarim-catlak] The way (in its plane) its stress grows, to the edge a crack would open from; null where nothing pulls it.</summary>
+        internal Vec3? Opens(Vec3 force, Vec3 moment)
+        {
+            var (a, b) = Slope(moment);
+            double n = force.Dot(Normal) / Area, size = Math.Sqrt(a * a + b * b), most = double.NegativeInfinity;
+            foreach (var (u, v) in Outline) most = Math.Max(most, n + a * v - b * u);
+            if (!(most > 0)) return null;
+            if (size * Math.Sqrt(Area) > 1e-3 * most) return (U * -b + V * a) * (1 / size);
+            return Outline.Max(p => Math.Abs(p.U)) < Outline.Max(p => Math.Abs(p.V)) ? U : V;   // (pulled straight: from its long side, through its thin way)
+        }
+
+        /// <summary>[yarim-catlak] How far it reaches along a way in its plane (m).</summary>
+        internal double DepthAlong(Vec3 way)
+        {
+            double c = way.Dot(U), d = way.Dot(V);
+            return Outline.Max(p => p.U * c + p.V * d) - Outline.Min(p => p.U * c + p.V * d);
+        }
+
+        /// <summary>[yarim-catlak] Where its edge on a side is along that way, from the frame's origin (m).</summary>
+        internal double EdgeAlong(Vec3 side)
+        {
+            double c = side.Dot(U), d = side.Dot(V);
+            return Centre.Dot(side) + Outline.Max(p => p.U * c + p.V * d);
+        }
+
+        /// <summary>[yarim-catlak] The edge's bending stress on a side, the pull and the slide over the section (Pa), as a rectangle as deep as it is has them.</summary>
+        internal (double Bends, double Pulls, double Slides) Across(Vec3 side, double depth, Vec3 force, Vec3 moment)
+        {
+            var (a, b) = Slope(moment);
+            double n = force.Dot(Normal), twist = TwistModulus > 0 ? moment.Dot(Normal) / TwistModulus : 0, slide = (force - Normal * n).Length / Area;
+            return ((a * side.Dot(V) - b * side.Dot(U)) * depth / 2, n / Area, Math.Sqrt(slide * slide + twist * twist));
+        }
+
+        private (double A, double B) Slope(Vec3 moment)
+        {
+            double mu = moment.Dot(U), mv = moment.Dot(V), det = Iuu * Ivv - Iuv * Iuv;
+            return det > 0 ? ((mu * Ivv + mv * Iuv) / det, (mv * Iuu + mu * Iuv) / det) : (0, 0);
+        }
+
+        /// <summary>[yarim-catlak] Its outline within a depth from the edge on a side, in the body's frame.</summary>
+        internal List<(Vec3 From, Vec3 To, Vec3 Out)> EdgeWithin(Vec3 side, double depth)
+        {
+            var lines = new List<(Vec3, Vec3, Vec3)>();
+            double c = side.Dot(U), d = side.Dot(V), end = Outline.Max(p => p.U * c + p.V * d) - depth;
+            foreach (var (p, q) in Edges)
+            {
+                double a = p.U * c + p.V * d - end, b = q.U * c + q.V * d - end;
+                if (a <= 0 && b <= 0) continue;
+                Vec3 P(double t) => Centre + U * (p.U + (q.U - p.U) * t) + V * (p.V + (q.V - p.V) * t);
+                Vec3 from = P(a >= 0 ? 0 : a / (a - b)), to = P(b >= 0 ? 1 : a / (a - b)), way = (to - from).Cross(Normal);
+                if (way.LengthSquared > 0) lines.Add((from, to, way.Normalized() * Math.Sign(way.Dot((from + to) / 2 - Centre))));
+            }
+
+            return lines;
+        }
+
+        /// <summary>[yarim-catlak] The outline's edges from the centroid, along U and V.</summary>
+        internal ((double U, double V) P, (double U, double V) Q)[] Edges { get; set; } = Array.Empty<((double, double), (double, double))>();
+
+        private Load Sound(Vec3 force, Vec3 moment, in PartingStrength m)
+        {
             var whole = Whole(force, moment, m);
             if (m.Weak == null) return whole;
             var (used, across) = Along(force, moment, m);
@@ -213,7 +320,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     return Math.Sqrt(opens * opens + slid * slid / (along * along));
                 }
 
-                double share = Math.Max(Share(most, Vec3.Zero, turned), Share(n / Area, slide, turned));
+                double share = Math.Max(Share(most, Vec3.Zero, turned), Share(n / Area, slide, turned)) / weak.Left(q, Normal);
                 if (share <= used) return;
                 used = share;
                 at = q;
@@ -451,7 +558,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 Normal = axis, U = u, V = v, Area = area, Centre = foot + u * cu + v * cv,
                 Iuu = svv - area * cv * cv, Ivv = suu - area * cu * cu, Iuv = suv - area * cu * cv,
                 Around = cuts.Sum(x => Math.Sqrt((x.Q.U - x.P.U) * (x.Q.U - x.P.U) + (x.Q.V - x.P.V) * (x.Q.V - x.P.V))),
-                Outline = cuts.Select(x => (x.P.U - cu, x.P.V - cv)).Distinct().ToArray()
+                Outline = cuts.Select(x => (x.P.U - cu, x.P.V - cv)).Distinct().ToArray(),
+                Edges = cuts.Select(x => ((x.P.U - cu, x.P.V - cv), (x.Q.U - cu, x.Q.V - cv))).ToArray()
             };
 
             // ∫|v| and ∫|u| from the centroid: each edge's strip to the axis, cut where it crosses it

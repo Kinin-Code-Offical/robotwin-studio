@@ -583,6 +583,10 @@ namespace RobotTwin.CoreSim.Mechanics
                 double umax = 0, vmax = 0, det = s.Iuu * s.Ivv - s.Iuv * s.Iuv;
                 foreach (var (pu, pv) in s.Outline) (umax, vmax) = (Math.Max(umax, Math.Abs(pu)), Math.Max(vmax, Math.Abs(pv)));
                 bound[i] = (1 / s.Area, (s.Ivv * vmax + Math.Abs(s.Iuv) * umax) / det, (s.Iuu * umax + Math.Abs(s.Iuv) * vmax) / det, 1.5 / s.Area * 1.2, s.TwistModulus > 0 ? 1.4 / s.TwistModulus : 0);
+                if (s.Cracks == null) continue;
+                double more = 1;   // [yarim-catlak] a section with a crack in it gives under less
+                foreach (var c in s.Cracks) more = Math.Max(more, c.Most * _least);
+                bound[i] = (bound[i].Pull * more, bound[i].Mu * more, bound[i].Mv * more, bound[i].Across * more, bound[i].Twist * more);
             }
 
             var passes = Passes(bound);   // [darbe-hizi]

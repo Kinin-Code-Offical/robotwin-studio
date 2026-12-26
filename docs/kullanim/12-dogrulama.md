@@ -330,6 +330,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fracture.glue-blow-->Bantla tutulan 100 g'lık parçaya 1 ms'lik vuruş: koptuğu vuruşun enerjisi (kopma enerjisi × alan; vururken bandın tuttuğu da üstüne biner) | 0,780 J | 0,902 J | +0,122 J | +15,7 % | −%3 … +%20 |
 | <!--v:fracture.concrete-pulled-->40 × 40 × 150 mm beton (C25/30) direk, başından artan kuvvetle çekiliyor: koptuğu yük (2,6 MPa × kesit) | 4,16 kN | 4,16 kN | 0,00 kN | +0,07 % | ±%1,5 |
 | <!--v:fracture.concrete-pressed-->Aynı direk, başından bastırılıyor: ezildiği yük (25 MPa × kesit) | 40,00 kN | 40,03 kN | +0,03 kN | +0,07 % | ±%1,5 |
+| <!--v:fracture.cracked-section-->20 × 50 mm kesitin kenarında derinliğinin 0,3'ü kadar çatlak (K_c 1 MPa·√m), çatlağı açan yönde eğiliyor: çatlağın ilerlediği moment (Tada, K = K_c) | 34,97 N·m | 34,97 N·m | 0,00 N·m | ≈0 % | ±%0,1 |
+| <!--v:fracture.split-stops-->Boyunca katmanlı kısa MDF çubuk (40 × 6 × 16 mm), ucuna aynı zayıf vuruşlar: katmanların arasındaki yarığın durduğu yer (kalan kesitin eğilmesi, yanındaki basınçla) | 18,4 mm | 18,5 mm | +0,1 mm | +0,5 % | ±1,2 mm |
 | <!--v:fem.concrete-pressed-->Tasarım sayfasının analizinde bastırılan beton çubuğun (kesiti 1 cm²) taşıdığı yük: yük × emniyet katsayısı (25 MPa × kesit) | 2,500 kN | 2,500 kN | 0,000 kN | ≈0 % | ±%0,01 |
 | <!--v:fem.sharp-corner-->Keskin iç köşe (90°): eleman yarılandıkça tepe gerilmenin değişimi, 1 − 2^−0,4555 (Williams) | 27,1 % | 27,0 % | 0 % | −0,1 % | ±2 puan |
 | <!--v:fem.thermal-bar-->İki ucu tutulmuş çelik çubuk 50 K ısınınca (100 × 10 × 10 mm): boyuna gerilme −E·∫α dT (α EN 1993-1-2'ye göre sıcaklıkla artar) | −121,97 MPa | −121,97 MPa | 0 MPa | ≈0 % | ±0,1 % |

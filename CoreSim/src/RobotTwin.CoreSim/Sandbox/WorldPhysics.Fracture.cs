@@ -129,25 +129,44 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Warm = 1, Soft = 1, Since;   // [canli-hasar] its strength now over its cold one, its yield's, and when it was first loaded (s)
             public PartFatigue? Wear;
             public double OverWas, FlowsWas;   // [kirik-zaman] both as the step began, for one that is lived again
+            private double _looked;
+
+            /// <summary>[ayri-vurus] What stays, stays in every step: a part nothing touched since is not still under the load it had then (three taps in flight were one that stayed).</summary>
+            public void InARow(PhysicsScene scene)
+            {
+                if (scene.Time - _looked > 1.01 * scene.StepTime) Over = Flows = 0;
+                _looked = scene.Time;
+            }
+
             public double Flows;   // how long in a row a load that stays has made a section flow (s)
             public bool Bends => !Material.Brittle && Solid.Yield < Solid.Ultimate && Solid.Yield < 0.1 * Solid.E;   // (a rubber stretches and comes back)
             public double Floor;   // the stress that wears it at all (Pa)
             public bool Wears => !double.IsInfinity(Floor);
 
             /// <summary>[katman-dayanimi] The least stress that makes it give any way (Pa): it flows, parts, or comes apart along its layers or its grain.</summary>
-            public double Gives => Math.Min(Bends ? Solid.Yield * Soft : Material.Ultimate, Material.Least);
+            public double Gives => Math.Min(Bends ? Solid.Yield * Soft : Material.Ultimate, Material.Least) * _left;
 
             /// <summary>[katman-dayanimi] The section it parts across: the one that gave, or the weak plane through its middle.</summary>
             public SolidSection Across(SolidSection at, in SolidSection.Load load) =>
-                load.Split && Math.Abs(load.Splits.Dot(at.Normal)) < 0.9999 && SolidSections.At(Mesh, load.Splits, load.Splits.Dot(at.Centre), Density) is { } split ? split : at;
+                load.Split && Math.Abs(load.Splits.Dot(at.Normal)) < 0.9999 && SolidSections.At(Mesh, load.Splits, load.Splits.Dot(at.Centre), Density) is { } split ? Cracked(split) : at;
+
+            /// <summary>[yarim-catlak] A plane cut anew, with the cracks that run in it.</summary>
+            private SolidSection Cracked(SolidSection plane)
+            {
+                var there = _aslant.Where(c => Math.Abs(c.Normal.Dot(plane.Normal)) > 0.998 && Math.Abs((c.At.Centre - plane.Centre).Dot(c.Normal)) < c.Near).Select(c => c.Crack).ToArray();
+                if (there.Length > 0) plane.Cracks = there;
+                return plane;
+            }
+
+            private readonly List<StoppedCrack> _aslant = new List<StoppedCrack>();
 
             /// <summary>The part in slices along an axis ([kirilma-salinim]); null where it has no such length.</summary>
             public SectionChain? Along(Vec3 axis, int count, IReadOnlyList<Vec3>? at)
             {
-                if (at != null) return SectionChain.Of(Mesh, axis, Mass, Density, count, at, Riders);
+                if (at != null) return Marked(SectionChain.Of(Mesh, axis, Mass, Density, count, at, Riders));
                 foreach (var (known, chain) in _rough)
                     if ((known - axis).LengthSquared < 1e-18) return chain;
-                var made = SectionChain.Of(Mesh, axis, Mass, Density, count, null, Riders);
+                var made = Marked(SectionChain.Of(Mesh, axis, Mass, Density, count, null, Riders));
                 _rough.Add((axis, made));
                 return made;
             }
@@ -158,6 +177,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// </summary>
             public IEnumerable<SolidSection> SectionsUnder(IReadOnlyList<(Vec3 Point, Vec3 Force, Vec3 Torque)> loads)
             {
+                foreach (var s in _cracked) yield return s;
                 foreach (var s in Sections.Sections) yield return s;
                 _spans ??= Sections.Sections.GroupBy(s => s.Normal).Select(g => (g.Key, g.Min(s => s.Centre.Dot(g.Key)), g.Max(s => s.Centre.Dot(g.Key)))).ToList();
                 for (int a = 0; a < _spans.Count; a++)
@@ -174,6 +194,52 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
             }
+
+            /// <summary>[yarim-catlak] The cracks that stopped in it, each in its own section and in the slice of a chain nearest to it.</summary>
+            public void Crack(IReadOnlyList<StoppedCrack> own)
+            {
+                _rough.Clear();
+                _cracked.Clear();
+                _aslant.Clear();
+                _left = 1;
+                foreach (var c in own)
+                {
+                    if (c.Aslant)
+                    {
+                        _aslant.Add(c);
+                        continue;
+                    }
+
+                    c.At = (SolidSections.At(Mesh, c.At.Normal, c.At.Normal.Dot(c.At.Centre), Density) ?? c.At).With(Riders);
+                    c.At.Cracks = own.Where(x => Same(x.At, c.At)).Select(x => x.Crack).ToArray();
+                    _cracked.Add(c.At);
+                }
+
+                if (Material.Weak is { } weak) Material = Material.With(weak.With(_aslant.Count > 0 ? _aslant.Select(c => (c.Normal, c.Holds)).ToArray() : null));
+                foreach (var c in own)
+                    if (!c.Aslant) _left = Math.Min(_left, 1 / (Material.Least * c.Crack.Most));
+            }
+
+            private static bool Same(SolidSection a, SolidSection b) => Math.Abs(a.Normal.Dot(b.Normal)) > 0.9999 && Math.Abs((a.Centre - b.Centre).Dot(a.Normal)) < 1e-6;
+
+            private SectionChain? Marked(SectionChain? chain)
+            {
+                if (chain == null) return null;
+                foreach (var at in _cracked)
+                {
+                    if (Math.Abs(at.Normal.Dot(chain.Axis)) < 0.999) continue;
+                    var near = chain.Sections.OrderBy(s => Math.Abs((s.Centre - at.Centre).Dot(chain.Axis))).First();
+                    near.Cracks = near.Cracks == null ? at.Cracks : near.Cracks.Concat(at.Cracks!).Distinct().ToArray();
+                }
+
+                return chain;
+            }
+
+            private readonly List<SolidSection> _cracked = new List<SolidSection>();
+            private double _left = 1;
+
+            /// <summary>[yarim-catlak] What parting a section takes: less where a crack is part of the way through.</summary>
+            public double Work(SolidSection at, bool split) => at.Work(Material, split) * Math.Max(0.02, 1 - (at.Cracks?.Where(c => !c.Split || split).Sum(c => c.Share) ?? 0));
 
             /// <summary>How far it reaches along a way (m).</summary>
             public double Span(Vec3 axis)
@@ -375,6 +441,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var part = Known(body);
                 if (part == null || Loses(body) || parting != null && parting.Any(p => ReferenceEquals(p.Body, body))) continue;
+                part.InARow(Scene);
                 if (only == null) (part.OverWas, part.FlowsWas) = (part.Over, part.Flows);
                 else (part.Over, part.Flows) = (part.OverWas, part.FlowsWas);
                 int group = struck && _groups.TryGetValue(body, out int g) ? g : -1;
@@ -428,12 +495,19 @@ namespace RobotTwin.CoreSim.Sandbox
                 var stays = WorstSection(body, part);
                 part.Over = stays is { } s && s.Load.Used >= 1 ? part.Over + Scene.StepTime : 0;
                 if (HasStayed(part.Over))
-                    (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, part.Across(stays!.Value.At, stays.Value.Load), stays.Value.Load, part.Across(stays.Value.At, stays.Value.Load).Work(part.Material, stays.Value.Load.Split), false, false));
+                    (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, part.Across(stays!.Value.At, stays.Value.Load), stays.Value.Load, part.Work(part.Across(stays.Value.At, stays.Value.Load), stays.Value.Load.Split), false, false));
                 else if (group >= 0 && Struck(body, part, group, false) is { } blow)
                 {
+                    var gave = blow.At;
                     blow.At = part.Across(blow.At, blow.Load);
-                    double work = blow.At.Work(part.Material, blow.Load.Split), when = Scene.Time - Scene.StepTime + blow.When;
-                    if (!(_struckGroups[group].Energy >= work)) continue;
+                    double work = part.Work(blow.At, blow.Load.Split), when = Scene.Time - Scene.StepTime + blow.When;
+                    if (!(_struckGroups[group].Energy >= work))
+                    {
+                        if (part.Material.Brittle) TooWeak(body, part, group, gave, blow.Load, _blows.TryGetValue((body, false, false), out var hit) ? hit : null);   // [yarim-catlak]
+                        continue;
+                    }
+
+                    _short.Remove(body);
                     bool own = Pressed(body);
                     if (when <= Scene.Time || blow.Pressed && own)
                         (parting ??= new List<(SceneBody, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()).Add((body, part, blow.At, blow.Load, work, true, blow.Pressed && own));
@@ -448,6 +522,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (parting == null && bending == null && torn == null)
             {
                 foreach (var t in thrown ?? new List<Throw>()) Scene.Fling(t.Body, t.Part, t.Moves, t.Turns, t.Held);
+                DriveCracks(null);   // [yarim-catlak] Sandbox/WorldPhysics.HalfCracks.cs
                 return null;
             }
 
@@ -473,6 +548,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
             }
 
+            foreach (var p in parting ?? new List<(SceneBody Body, Breakable, SolidSection, SolidSection.Load, double, bool, bool)>()) _short.Remove(p.Body);
+            foreach (var p in bending ?? new List<(SceneBody Body, Breakable, BendPlan, bool)>()) _short.Remove(p.Body);
+            DriveCracks(_lives);   // [yarim-catlak]
             foreach (var t in torn ?? new List<Torn>()) ComeOff(t);
             foreach (var (body, part, plan, blow) in bending ?? new List<(SceneBody, Breakable, BendPlan, bool)>())
             {
@@ -575,7 +653,9 @@ namespace RobotTwin.CoreSim.Sandbox
             if (mesh == null) return null;
             var weak = board ? null : WeakOf(it, m);
             if (SolidSections.Of(mesh, board ? MassProperties.FromMesh(mesh, 1).PrincipalAxes : body.PrincipalAxes, body.Mass, riders) is not { } sections) return null;
-            return new Breakable { Item = it, Mesh = mesh, Riders = riders, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness, weak, m.Crushes), Solid = m, Mass = body.Mass, Floor = PartFatigue.Least(m) };
+            var made = new Breakable { Item = it, Mesh = mesh, Riders = riders, Sections = sections, Material = new PartingStrength(m.Ultimate, m.Elongation, m.E, m.FractureToughness, weak, m.Crushes), Solid = m, Mass = body.Mass, Floor = PartFatigue.Least(m) };
+            Attach(body, made);   // [yarim-catlak]
+            return made;
         }
 
         /// <summary>[parca-kopma] How many pieces a thing itself is in: the parts that came off a board are none of it.</summary>
@@ -813,6 +893,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (!_broken.ContainsKey(it.Object.Id) && body.EffectiveShape is { } whole) _wholes[it.Object.Id] = (whole, body.Mass, OwnerOf(it, body).Centre);
             body.Become(keep);
             _breakables.Remove(body);
+            CracksInPieces(body, at, Enumerable.Range(0, pieces.Count).Select(i => (i == main ? body : pieces[i], pieces[i].ModelOffset, made[i].Mesh)).ToList());   // [yarim-catlak]
             if (!_broken.TryGetValue(it.Object.Id, out var list)) _broken[it.Object.Id] = list = new List<BrokenPiece>();
             list.RemoveAll(x => ReferenceEquals(x.Body, body));
             for (int i = 0; i < pieces.Count; i++)

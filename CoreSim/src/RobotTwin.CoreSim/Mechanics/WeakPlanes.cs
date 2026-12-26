@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace RobotTwin.CoreSim.Mechanics
 {
@@ -27,6 +29,21 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private readonly Vec3 _one, _two;   // two ways across the axis, at right angles
 
+        /// <summary>[yarim-catlak] The planes a crack has gone part of the way along, by their normals, and how much of each is left.</summary>
+        internal IReadOnlyList<(Vec3 Normal, double Left)>? Cracked { get; private set; }
+
+        internal WeakPlanes With(IReadOnlyList<(Vec3 Normal, double Left)>? opened) => new WeakPlanes(Layers, Axis, Opens, Slides, Energy) { Cracked = opened };
+
+        /// <summary>How much of the plane across <paramref name="q"/> still holds, as a section across <paramref name="section"/> asks it: one that is the section itself has its cracks of its own.</summary>
+        internal double Left(Vec3 q, Vec3 section)
+        {
+            double left = 1;
+            if (Cracked == null || Math.Abs(q.Dot(section)) > 0.9999) return left;
+            foreach (var (normal, held) in Cracked)
+                if (Math.Abs(normal.Dot(q)) > 0.998) left = Math.Min(left, held);
+            return left;
+        }
+
         /// <summary>True: layers stacked along <see cref="Axis"/>; false: fibres that run along it (the body's frame).</summary>
         public bool Layers { get; }
 
@@ -40,10 +57,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>What parting it takes (J/m²).</summary>
         public double Energy { get; }
 
-        public double Least => Math.Min(1, Math.Min(Opens, Slides));
+        public double Least => Math.Min(1, Math.Min(Opens, Slides) * (Cracked?.Min(c => c.Left) ?? 1));
 
         /// <summary>The same planes, for a check against another strength of the material (what it flows at).</summary>
-        internal WeakPlanes Against(double share) => new WeakPlanes(Layers, Axis, Opens / share, Slides / share, Energy);
+        internal WeakPlanes Against(double share) => new WeakPlanes(Layers, Axis, Opens / share, Slides / share, Energy) { Cracked = Cracked };
 
         /// <summary>The same planes in a frame whose axes these three are.</summary>
         internal WeakPlanes In(Vec3 x, Vec3 y, Vec3 z) => new WeakPlanes(Layers, new Vec3(Axis.Dot(x), Axis.Dot(y), Axis.Dot(z)), Opens, Slides, Energy);

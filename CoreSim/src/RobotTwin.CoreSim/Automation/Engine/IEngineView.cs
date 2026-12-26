@@ -30,6 +30,12 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>A broken object's pieces in its own frame; null for a whole one.</summary>
         IReadOnlyList<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? PiecesLocal(string objectId);
 
+        /// <summary>[yarim-catlak] The objects with a crack that stopped in them.</summary>
+        IReadOnlyList<string> CrackedIds { get; }
+
+        /// <summary>Where an object's cracks show: lines with the way out of the surface, in the frame of the piece each is in, how deep the section is there (m), and that piece's place in the object's frame; null for one without.</summary>
+        IReadOnlyList<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? CracksLocal(string objectId);
+
         IReadOnlyList<(Vec3 Position, Quat Orientation, double Length)>? FlexPiecesLocal(string objectId);
         IReadOnlyList<(Vec3 Position, Quat Orientation)>? RegionPiecesLocal(string objectId);
         SheetReading? SheetOf(string objectId);

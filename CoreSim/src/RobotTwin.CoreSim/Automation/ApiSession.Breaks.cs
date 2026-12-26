@@ -8,7 +8,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddBreakMethods()
         {
-            Add("breaks.list", "→ {enabled, breaks:[{object, name, part (the electronic part that came off this board; else null), time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load|fatigue, along: layers|grain (it came apart between two layers or along its fibres; else null), cycles (fatigue), pieces}], bends:[{object, name, time, kind: bend|twist, point, axis, angle_deg, holds_nm (the moment that bends it further), strain (at its outside), energy_j, parted}] (a ductile part that flowed stays bent; its sides are pieces held together), pieces:[{object, mass_kg, position, orientation, velocity, temperature_c, parts (a broken board's components on that piece), part (the electronic part this piece is, come off its board; else null)}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
+            Add("breaks.list", "→ {enabled, breaks:[{object, name, part (the electronic part that came off this board; else null), time, point, normal, area_m2, tension_pa, used, energy_j, cause: knock|load|fatigue, along: layers|grain (it came apart between two layers or along its fibres; else null), cycles (fatigue), pieces}], bends:[{object, name, time, kind: bend|twist, point, axis, angle_deg, holds_nm (the moment that bends it further), strain (at its outside), energy_j, parted}] (a ductile part that flowed stays bent; its sides are pieces held together), cracks:[{object, name, time (when it last went on), point (the middle of its mouth), normal, share (of the section's depth), depth_m, holds (the share of a whole section's strength it bears bent open), energy_j, split (between layers or along the fibres)}] (a blow strong enough but short of the energy to part the section leaves a crack that stops; the next goes on from there), pieces:[{object, mass_kg, position, orientation, velocity, temperature_c, parts (a broken board's components on that piece), part (the electronic part this piece is, come off its board; else null)}]} — the rigid parts that broke (environment.fracture turns it on)", p =>
             {
                 var w = WorldOnly("breaks.list");
                 var ph = w.Physics;
@@ -24,6 +24,11 @@ namespace RobotTwin.CoreSim.Automation
                     {
                         ["object"] = b.ObjectId, ["name"] = w.World.Find(b.ObjectId)?.Name, ["time"] = J.N(b.Time), ["kind"] = b.Twisted ? "twist" : "bend", ["point"] = J.V(b.Point), ["axis"] = J.V(b.Axis),
                         ["angle_deg"] = J.N(b.Angle * 180 / System.Math.PI), ["holds_nm"] = J.N(b.Holds), ["strain"] = J.N(b.Strain), ["energy_j"] = J.N(b.Energy), ["parted"] = b.Parted,
+                    }).ToArray()),
+                    ["cracks"] = new JsonArray((ph?.StoppedCracks ?? System.Array.Empty<Sandbox.WorldPhysics.StoppedCrack>()).Select(c => (JsonNode)new JsonObject   // [yarim-catlak]
+                    {
+                        ["object"] = c.ObjectId, ["name"] = w.World.Find(c.ObjectId)?.Name, ["time"] = J.N(c.Time), ["point"] = J.V(c.In.Position + c.In.Orientation.Rotate(c.Mouth)), ["normal"] = J.V(c.In.Orientation.Rotate(c.Normal)),
+                        ["share"] = J.N(c.Share), ["depth_m"] = J.N(c.Share * c.Depth), ["holds"] = J.N(c.Holds), ["energy_j"] = J.N(c.Energy), ["split"] = c.Split,
                     }).ToArray()),
                     ["pieces"] = new JsonArray((ph?.PartedIds ?? System.Array.Empty<string>())
                         .SelectMany(id => ph!.PiecesOf(id)!.Select(x => (JsonNode)new JsonObject

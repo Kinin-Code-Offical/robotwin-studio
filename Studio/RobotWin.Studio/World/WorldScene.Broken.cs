@@ -25,6 +25,8 @@ namespace RobotWin.Studio.World
 
         private void UpdateBroken(IEngineView? run)
         {
+            var cracked = Playback == null ? run?.CrackedIds ?? Array.Empty<string>() : Array.Empty<string>();
+            foreach (var id in _crackLooks.Keys.ToList()) Unmark(id, cracked.Contains(id, StringComparer.OrdinalIgnoreCase) ? run!.CracksLocal(id) : null);
             // a replay's pieces as they were recorded, a running world's as its physics has them now
             var broken = Playback is { } shown ? shown.BrokenIds : run?.PartedIds ?? Array.Empty<string>();
             IReadOnlyList<(MeshModel Mesh, Vec3 Position, Quat Orientation)>? Pieces(string id)
@@ -78,6 +80,80 @@ namespace RobotWin.Studio.World
                     m.Translate(new Vector3D(position.X, position.Y, position.Z));
                     look.Pieces[i].At.Matrix = m;
                 }
+            }
+
+            foreach (string id in cracked)
+                if (run!.CracksLocal(id) is { } cracks && _items.TryGetValue(id, out var it) && it.Visual.Content is Model3DGroup group) Mark(id, it, group, cracks);
+        }
+
+        /// <summary>[yarim-catlak] The cracks that stopped in a part: a dark line where each shows.</summary>
+        private sealed class CrackLook
+        {
+            public Model3DGroup In = null!;
+            public readonly List<(object Lines, Model3D Model, MatrixTransform3D At)> Cracks = new List<(object, Model3D, MatrixTransform3D)>();
+        }
+
+        private readonly Dictionary<string, CrackLook> _crackLooks = new Dictionary<string, CrackLook>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>--selftest: pieces and cracks as this run has them.</summary>
+        internal void ShowBroken(IEngineView run) => UpdateBroken(run);
+
+        /// <summary>--selftest: where a part's cracks are drawn (its object's frame), one box a crack.</summary>
+        internal IReadOnlyList<Rect3D> CracksDrawn(string objectId) =>
+            _crackLooks.TryGetValue(objectId, out var look) ? look.Cracks.Where(c => look.In.Children.Contains(c.Model)).Select(c => c.Model.Bounds).ToList() : Array.Empty<Rect3D>();
+
+        /// <summary>Takes away the lines of cracks that went on or are gone, before the part they are on is put away for its pieces.</summary>
+        private void Unmark(string id, IReadOnlyList<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)>? now)
+        {
+            var look = _crackLooks[id];
+            bool same = now != null && now.Count == look.Cracks.Count && !now.Where((c, i) => !ReferenceEquals(c.Lines, look.Cracks[i].Lines)).Any()
+                && _items.TryGetValue(id, out var it) && ReferenceEquals(it.Visual.Content, look.In) && look.In.Children.Contains(look.Cracks[0].Model);
+            if (same) return;
+            foreach (var c in look.Cracks) look.In.Children.Remove(c.Model);
+            _crackLooks.Remove(id);
+        }
+
+        private void Mark(string id, Item it, Model3DGroup group, IReadOnlyList<(IReadOnlyList<(Vec3 From, Vec3 To, Vec3 Out)> Lines, double Depth, Vec3 Position, Quat Orientation)> cracks)
+        {
+            if (!_crackLooks.TryGetValue(id, out var look))
+            {
+                look = _crackLooks[id] = new CrackLook { In = group };
+                var colour = ObjectModels.ParseColor(it.Object.Color, ObjectModels.MaterialColor(it.Object.Material));
+                bool dark = 0.299 * colour.R + 0.587 * colour.G + 0.114 * colour.B < 70;
+                var ink = new DiffuseMaterial(new System.Windows.Media.SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(0xC8, 0xC8, 0xC8) : System.Windows.Media.Color.FromRgb(0x14, 0x14, 0x14)));
+                foreach (var (lines, depth, _, _) in cracks)
+                {
+                    // a ribbon as wide as a hundredth of the depth, a hair off the surface
+                    double wide = Math.Clamp(0.006 * depth, 0.0001, 0.003), off = 0.2 * wide;
+                    var mesh = new MeshGeometry3D();
+                    foreach (var (from, to, way) in lines)
+                    {
+                        var along = (to - from).Normalized();
+                        var across = along.Cross(way) * wide;
+                        int k = mesh.Positions.Count;
+                        foreach (var p in new[] { from - along * wide - across, to + along * wide - across, to + along * wide + across, from - along * wide + across })
+                        {
+                            mesh.Positions.Add(new Point3D(p.X + way.X * off, p.Y + way.Y * off, p.Z + way.Z * off));
+                            mesh.Normals.Add(new Vector3D(way.X, way.Y, way.Z));
+                        }
+
+                        foreach (int i in new[] { 0, 1, 2, 0, 2, 3 }) mesh.TriangleIndices.Add(k + i);
+                    }
+
+                    var at = new MatrixTransform3D();
+                    var model = new GeometryModel3D(mesh, ink) { BackMaterial = ink, Transform = at };
+                    group.Children.Add(model);
+                    look.Cracks.Add((lines, model, at));
+                }
+            }
+
+            for (int i = 0; i < cracks.Count; i++)
+            {
+                var (_, _, position, turn) = cracks[i];
+                var m = Matrix3D.Identity;
+                m.Rotate(new Quaternion(turn.X, turn.Y, turn.Z, turn.W));
+                m.Translate(new Vector3D(position.X, position.Y, position.Z));
+                look.Cracks[i].At.Matrix = m;
             }
         }
 

@@ -189,13 +189,15 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var first = Asked(body, part, group, flows, false);
 
-            // [katman-dayanimi] a blow that cannot pay for opening a weak plane all the way across leaves it shut: the part bends or breaks as a whole one does
-            return first is { Load: { Split: true } } f && !(_struckGroups[group].Energy >= part.Across(f.At, f.Load).Work(part.Material, true)) ? Asked(body, part, group, flows, true) : first;
+            // [katman-dayanimi] a blow that cannot pay for opening a weak plane all the way across opens it part of the way: the part bends or breaks as a whole one does
+            if (!(first is { Load: { Split: true } } f) || _struckGroups[group].Energy >= part.Work(part.Across(f.At, f.Load), true)) return first;
+            TooWeak(body, part, group, f.At, f.Load, _blows.TryGetValue((body, flows, false), out var blow) ? blow : null);   // [yarim-catlak]
+            return Asked(body, part, group, flows, true);
         }
 
         private (SolidSection At, SolidSection.Load Load, double When, bool Pressed)? Asked(SceneBody body, Breakable part, int group, bool flows, bool shut)
         {
-            if (!_blows.TryGetValue((body, flows, shut), out var blow)) blow = BlowOn(body, part, group, flows, shut);
+            if (!_blows.TryGetValue((body, flows, shut), out var blow)) _blows[(body, flows, shut)] = blow = BlowOn(body, part, group, flows, shut);
             if (blow == null) return null;
             if (blow.Found == null) Follow(new[] { blow });
             return blow.First();
