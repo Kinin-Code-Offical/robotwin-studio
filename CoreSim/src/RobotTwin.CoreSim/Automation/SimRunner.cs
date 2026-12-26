@@ -699,6 +699,7 @@ namespace RobotTwin.CoreSim.Automation
             Boards.Clear();
             I2cDevices.Clear();
             _supplies.Clear();
+            Stress.Clear();
             StepCalls = 0;
             TotalSim = TotalWall = LastStepSim = LastStepWall = 0;
             try
@@ -915,6 +916,7 @@ namespace RobotTwin.CoreSim.Automation
                     sim.Step(dt);
                     Instruments?.Look(sim.Time);   // [alet-api]
                     _supplies.Look();
+                    Stress.Look(sim, AmbientC);   // [ariza-api]
                     long t2 = Stopwatch.GetTimestamp(), b2 = GC.GetAllocatedBytesForCurrentThread();
                     if (!mechanicsFirst) AdvanceMechanics(dt);
                     long t3 = Stopwatch.GetTimestamp(), b3 = GC.GetAllocatedBytesForCurrentThread();
@@ -1702,10 +1704,29 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (!IsDamaged(id)) return false;
             foreach (var device in Compiled!.DevicesOf(id))
-                if (device.Damaged) device.Repair();
+            {
+                if (!device.Damaged) continue;
+                device.Repair();
+                Stress.Forget(device.Id);
+            }
+
             Simulator?.NotifyDiscontinuity();
             return true;
         }
+
+        /// <summary>[ariza-api] What its parts have borne against their ratings, at most.</summary>
+        public StressTracker Stress { get; } = new StressTracker();
+
+        /// <summary>[ariza-api] What is wrong with its circuit, by its drawing and by what its parts bear.</summary>
+        public List<Diagnosis> Diagnose() => Compiled == null || Simulator == null
+            ? new List<Diagnosis>()
+            : CircuitDiagnostics.Analyze(AllParts(), WiredNets(), Compiled, Simulator, Stress, AmbientC, Cabled);
+
+        /// <summary>The nets as they are now: a world's cables join its parts' own.</summary>
+        private protected virtual IReadOnlyList<Net> WiredNets() => Compiled!.Netlist.Nets;
+
+        /// <summary>Whether cables wire it, not a drawing.</summary>
+        private protected virtual bool Cabled => false;
 
         /// <summary>[arac-okuma] The designators of its parts.</summary>
         internal IEnumerable<string> Designators => AllParts().Select(p => p.FullRef);
@@ -2273,6 +2294,17 @@ namespace RobotTwin.CoreSim.Automation
                     if (kv.Key.EndsWith(":T", StringComparison.Ordinal) && J.IsFinite(kv.Value) && (double.IsNaN(hottest) || kv.Value > hottest)) hottest = kv.Value;
                 }
 
+                var ratings = new JsonArray();
+                foreach (var s in d.IsFailed ? Enumerable.Empty<DeviceStress>() : Stress.Now(d, AmbientC))
+                {
+                    var peak = Stress.PeaksOf(d.Id).FirstOrDefault(x => x.Stress.Key == s.Key);
+                    ratings.Add(new JsonObject   // [ariza-api]
+                    {
+                        ["quantity"] = CatalogueEnglish.Say(s.Quantity), ["unit"] = s.Unit, ["value"] = J.N(s.Value), ["rating"] = J.N(s.Rating), ["used"] = J.N(s.Ratio),
+                        ["peak_used"] = J.N(Math.Max(s.Ratio, peak?.Stress.Ratio ?? 0))
+                    });
+                }
+
                 list.Add(new JsonObject
                 {
                     ["id"] = d.Id,
@@ -2280,6 +2312,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["failed"] = d.IsFailed,
                     ["failure"] = d.IsFailed ? d.Failure.ToString().ToLowerInvariant() + ": " + d.FailureReasonEnglish : null,   // [parca-degistir] (it was the Turkish text alone)
                     ["failure_tr"] = d.IsFailed ? d.FailureReason : null,
+                    ["ratings"] = ratings,
                     ["signals"] = signals
                 });
             }

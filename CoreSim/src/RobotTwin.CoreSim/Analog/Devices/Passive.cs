@@ -608,10 +608,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Renew();
         }
 
+        /// <summary>[ariza-api] The largest current its contacts have parted with (A).</summary>
+        public double LargestParted { get; private set; }
+
         private void Renew()
         {
             _arc = null;
-            _hot = _gone = 0;
+            _hot = _gone = LargestParted = 0;
         }
 
         private void Meet()
@@ -624,6 +627,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _travelled = _ran ? 0 : double.PositiveInfinity;   // [acik-kontak] set open before the run began: as if built so
             _parting = Math.Abs(_lastCurrent) >= 1e-3;
+            LargestParted = Math.Max(LargestParted, Math.Abs(_lastCurrent));
             _stillFor = 0;
             // parting with enough current: the last bridge of molten metal becomes an arc
             if (ContactMaterial == null || IsFailed) return;

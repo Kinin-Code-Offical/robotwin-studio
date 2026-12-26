@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 0.2 mm/s in two seconds. A wire meets a light part where its speed takes it, not where it stood. [hafif-tel-ucu]
 - **What a wire has in its plug weighs on the part it is plugged into:** 41 mg of a jumper went with the part and weighed nowhere, and a part lighter than that (a chip resistor of 5 mg) could be thrown off by its own wires. [tel-ucu]
 - **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
+- **Fault finding through the API.** `circuit.diagnose` tells what is wrong with a circuit, why it matters and what to do, in English: of a draft's drawing, or of a running circuit, vehicle or world with its cables, whose parts are judged by what they have borne since the run began. `circuit.part` tells how much of each rating a part uses and has used at most. Tests: CircuitDiagnoseTests, DiagnosticsTests [ariza-api]
+
+### Fixed
+
+- **A part on PWM is judged by all of its wave.** The fault finding of a run looked at the parts' loads now and then, so a load on 490 Hz or 1 kHz read as nothing or as twice its mean, by where the look fell. Through the API every step of the solver counts: what heats is judged by its mean, what breaks down at once by its peak. Tests: CircuitDiagnoseTests.APulsedLoadIsJudgedByItsMeanAndItsPeak [ariza-api]
+- **A blown fuse, a melted cable and a relay's worn contacts are explained as what they are.** A library's fuse was explained as a resistor that had been too small, and a relay's contacts had no reason. Tests: CircuitDiagnoseTests [ariza-api]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

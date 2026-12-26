@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddControlMethods()
         {
             AddRepairMethod();
+            AddDiagnoseMethod();
             Add("control.list", "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), "
                 + "a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor", p =>
             {
@@ -54,7 +55,7 @@ namespace RobotTwin.CoreSim.Automation
         private void AddRepairMethod()
         {
             Add("circuit.repair", "{ref?: \"O3\" | \"O1/R2\" | refdes} → {repaired: [ids]} — puts new parts in for the damaged ones of the running circuit, vehicle or world (a burnt resistor, a blown fuse, "
-                + "a relay's contacts, a meter's fuse), or for the one named; one that is whole stays. What burnt it is still there", p =>
+                + "a relay's contacts, a meter's fuse), or for the one named; one that is whole stays. What burnt it is still there: circuit.diagnose tells it", p =>
             {
                 string? key = J.Str(p, "ref");
                 var parts = R.DamagedParts;

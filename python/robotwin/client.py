@@ -796,6 +796,14 @@ class RobotWinClient:
         """
         return self.call("circuit.repair", **({} if ref is None else {"ref": ref}))["repaired"]
 
+    def diagnose(self, of: Optional[str] = None, severity: str = "info", ref: Optional[str] = None) -> dict:
+        """What is wrong with the circuit, why it matters and what to do; of "run" (what its parts bore) or "draft" (the drawing).
+
+        >>> for f in sim.diagnose(severity="error")["findings"]: print(f["code"], f["parts"], f["title"])
+        LED_NO_RESISTOR ['D1'] D1: no current-limiting resistor
+        """
+        return self.call("circuit.diagnose", severity=severity, **{k: v for k, v in (("of", of), ("ref", ref)) if v is not None})
+
     def signals(self, prefix: str = "", max: Optional[int] = None) -> Dict[str, float]:
         return self.call("circuit.signals", prefix=prefix, **({} if max is None else {"max": max}))
 

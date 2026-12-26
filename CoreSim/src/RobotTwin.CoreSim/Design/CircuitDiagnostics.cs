@@ -46,6 +46,49 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>Remaining margin to the rating in percent (negative = beyond the rating).</summary>
         public double? MarginPercent { get; set; }
 
+        /// <summary>[ariza-api] The finding in English, as the API tells it.</summary>
+        public Diagnosis InEnglish() => new Diagnosis(Severity, Code, TitleEnglish ?? English(Title), DetailEnglish ?? English(Detail), SuggestionEnglish ?? English(Suggestion), Parts.ToArray())
+        {
+            Net = Net, MarginPercent = MarginPercent
+        };
+
+        /// <summary>The English of a text put together of words that change; null: the language pack has the text.</summary>
+        internal string? TitleEnglish { get; set; }
+        internal string? DetailEnglish { get; set; }
+        internal string? SuggestionEnglish { get; set; }
+
+        /// <summary>A text out of the language pack; one put together of several is looked for by its sentences.</summary>
+        internal static string English(string text)
+        {
+            string whole = CatalogueEnglish.Say(text);
+            if (!IsTurkish(whole)) return whole;
+            bool all = true;
+            var said = new List<string>();
+            var ends = Enumerable.Range(0, text.Length).Where(i => i == text.Length - 1 || (text[i] == '.' || text[i] == '!' || text[i] == '?') && i + 2 < text.Length && text[i + 1] == ' ' && !char.IsLower(text[i + 2])).ToList();
+            for (int from = 0, k = 0; k < ends.Count; k++)
+            {
+                // the fewest sentences the pack has together; it keeps those that follow another with the space before them
+                int to = k;
+                string? found = null;
+                for (; to < ends.Count && found == null; to++)
+                {
+                    string part = text.Substring(from, ends[to] + 1 - from);
+                    found = new[] { CatalogueEnglish.Say(part), CatalogueEnglish.Say(" " + part) }.FirstOrDefault(x => !IsTurkish(x))?.Trim();
+                }
+
+                if (found == null) (found, to, all) = (CatalogueEnglish.Say(text.Substring(from, ends[k] + 1 - from)), k + 1, false);
+                said.Add(found);
+                k = to - 1;
+                from = ends[k] + 2;
+            }
+
+            return !all && whole != text ? whole : string.Join(" ", said);   // a name in it may have such letters itself
+        }
+
+        private static bool IsTurkish(string text) => text.IndexOfAny(Letters) >= 0;
+
+        private static readonly char[] Letters = "çğışöüÇĞİŞÖÜ".ToCharArray();
+
         public override string ToString() => $"[{Severity}] {Code} {string.Join(",", Parts)}: {Title}";
     }
 
@@ -64,6 +107,12 @@ namespace RobotTwin.CoreSim.Design
 
         public string Key { get; }
         public string Quantity { get; }
+
+        /// <summary>[ariza-api] What it is, inside a sentence: "forward current", but "Vce" and "mA input".</summary>
+        internal Told Within => new Told(Lower(Quantity, RobotTwin.CoreSim.Formats.TextCulture.Turkish), Lower(CatalogueEnglish.Of(Quantity), CultureInfo.InvariantCulture));
+
+        private string Lower(string text, CultureInfo culture) => Key is "VCE" or "VDS" or "VGS" or "IMA" || text.Length == 0 ? text : char.ToLower(text[0], culture) + text.Substring(1);
+
         public string Unit { get; }
         public double Value { get; }
         public double Rating { get; }
@@ -84,19 +133,173 @@ namespace RobotTwin.CoreSim.Design
             public double Time { get; set; }
         }
 
-        private readonly Dictionary<string, Peak> _peaks = new Dictionary<string, Peak>(StringComparer.OrdinalIgnoreCase);
-        private readonly Dictionary<string, double> _smooth = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>[ariza-api] One load of a device: what it came to since the last look, over every step the solver took, what it is judged at now and at most.</summary>
+        private sealed class Window
+        {
+            public Window(string device, string key) => (Device, Key) = (device, key);
+
+            public readonly string Device, Key;
+            public double Sum, Most, Over;
+            public DeviceStress? Now;
+            public Peak? Peak;
+
+            /// <summary>Its value, and it begins anew; NaN when no step was taken.</summary>
+            public double Close(LoadJudged judged)
+            {
+                double value = !(Over > 0) ? double.NaN : judged == LoadJudged.ByPeak ? Most : judged == LoadJudged.ByRms ? Math.Sqrt(Sum / Over) : Sum / Over;
+                Sum = Most = Over = 0;
+                return value;
+            }
+
+            public void Keep(DeviceStress s, double time)
+            {
+                Now = s;
+                if (Peak is { } peak && s.Ratio <= peak.Stress.Ratio) return;
+                Peak = new Peak { DeviceId = Device, Stress = s, Time = time };
+            }
+
+            public void Forget()
+            {
+                Sum = Most = Over = 0;
+                (Now, Peak) = (null, null);
+            }
+        }
+
+        /// <summary>[ariza-api] A device's loads in the order they are asked in, and its temperature.</summary>
+        private sealed class Row
+        {
+            public AnalogDevice Device = null!;
+            public Window[] Loads = null!;
+            public Window Heat = null!;
+        }
+
+        /// <summary>[ariza-api] The loads of a part of the circuit that is solved by itself, gone through at each of its steps.</summary>
+        private sealed class Followed
+        {
+            public Followed(List<(AnalogDevice Device, DeviceLoad Load, Window Window)> all)
+            {
+                all = all.OrderBy(x => x.Load.Judged).ToList();
+                _devices = all.Select(x => x.Device).ToArray();
+                _of = all.Select(x => x.Load.Of).ToArray();
+                _windows = all.Select(x => x.Window).ToArray();
+                _held = new double[all.Count];
+                _squares = all.Count(x => x.Load.Judged == LoadJudged.ByMean);
+                _peaks = _squares + all.Count(x => x.Load.Judged == LoadJudged.ByRms);
+            }
+
+            private readonly AnalogDevice[] _devices;
+            private readonly Func<AnalogDevice, double>[] _of;
+            private readonly Window[] _windows;
+            private readonly double[] _held;
+            private readonly int _squares, _peaks;   // the means, then the squares, then the peaks
+            private double _over;
+
+            public void Took(double dt)
+            {
+                var (devices, of, held) = (_devices, _of, _held);
+                _over += dt;
+                int i = 0;
+                for (; i < _squares; i++) held[i] += Math.Abs(of[i](devices[i])) * dt;
+                for (; i < _peaks; i++)
+                {
+                    double x = of[i](devices[i]);
+                    held[i] += x * x * dt;
+                }
+
+                for (; i < held.Length; i++) held[i] = Math.Max(held[i], Math.Abs(of[i](devices[i])));
+            }
+
+            public void Close()
+            {
+                if (!(_over > 0)) return;
+                for (int i = 0; i < _held.Length; i++)
+                {
+                    var w = _windows[i];
+                    w.Over += _over;
+                    if (i < _peaks) w.Sum += _held[i];
+                    else w.Most = Math.Max(w.Most, _held[i]);
+                    _held[i] = 0;
+                }
+
+                _over = 0;
+            }
+        }
+
+        private readonly Dictionary<string, Window> _windows = new Dictionary<string, Window>(StringComparer.OrdinalIgnoreCase);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<AnalogDevice[], Followed> _parts = new System.Collections.Concurrent.ConcurrentDictionary<AnalogDevice[], Followed>();
+        private Row?[] _rows = Array.Empty<Row?>();   // beside the circuit's devices
+        private AnalogSimulator? _sim;
         private double _lastTime = double.NaN;
 
         public double SmoothingTime { get; set; } = 20e-3;
 
-        public IReadOnlyDictionary<string, Peak> Peaks => _peaks;
-
         public void Clear()
         {
-            _peaks.Clear();
-            _smooth.Clear();
+            _windows.Clear();
+            _parts.Clear();
+            _rows = Array.Empty<Row?>();
+            if (_sim != null) _sim.StepTaken -= Took;
+            _sim = null;
             _lastTime = double.NaN;
+        }
+
+        private Window WindowOf(AnalogDevice device, string key)
+        {
+            string id = device.Id + "|" + key;
+            lock (_windows)
+            {
+                if (!_windows.TryGetValue(id, out var w)) _windows[id] = w = new Window(device.Id, key);
+                return w;
+            }
+        }
+
+        private Row Lay(AnalogDevice device) => new Row
+        {
+            Device = device, Loads = CircuitDiagnostics.Loads(device).Select(load => WindowOf(device, load.Key)).ToArray(), Heat = WindowOf(device, "T")
+        };
+
+        /// <summary>[ariza-api] How often a run looks (s): a load is judged over tens of milliseconds, a look costs as much as the circuit has parts.</summary>
+        public const double Every = 10e-3;
+
+        /// <summary>
+        /// [ariza-api] After each slice of a run: looks when it is time to. Between the looks it hears every step the solver takes:
+        /// a load on PWM looked at only now and then is seen at whichever of its two values the look falls on.
+        /// </summary>
+        public void Look(AnalogSimulator sim, double ambientC)
+        {
+            if (!ReferenceEquals(_sim, sim))
+            {
+                Clear();
+                _sim = sim;
+                _lastTime = sim.Time;
+                _rows = sim.Circuit.Devices.Select(Lay).ToArray();
+                sim.StepTaken += Took;
+                return;
+            }
+
+            if (sim.Time - _lastTime < Every * 0.999 && sim.Time >= _lastTime) return;
+            Sample(sim.Circuit, sim.Time, ambientC);
+        }
+
+        /// <summary>Parts solved side by side come side by side: each touches its own windows.</summary>
+        private void Took(AnalogDevice[] devices, double dt)
+        {
+            _parts.GetOrAdd(devices, Follow).Took(dt);
+        }
+
+        private Followed Follow(AnalogDevice[] devices) =>
+            new Followed(devices.SelectMany(d => CircuitDiagnostics.Loads(d).Select(load => (d, load, WindowOf(d, load.Key)))).ToList());
+
+        /// <summary>[ariza-api] A new part has been put in: what the old one bore is not its own.</summary>
+        public void Forget(string deviceId)
+        {
+            foreach (var part in _parts.Values) part.Close();
+            foreach (var w in WindowsOf(deviceId)) w.Forget();
+        }
+
+        private List<Window> WindowsOf(string deviceId)
+        {
+            lock (_windows) return _windows.Values.Where(w => string.Equals(w.Device, deviceId, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         public void Sample(AnalogCircuit circuit, double time, double ambientC = 25.0)
@@ -104,34 +307,66 @@ namespace RobotTwin.CoreSim.Design
             double dt = double.IsNaN(_lastTime) ? 0.0 : Math.Max(0.0, time - _lastTime);
             _lastTime = time;
             double a = dt <= 0 ? 1.0 : 1.0 - Math.Exp(-dt / SmoothingTime);
-            foreach (var device in circuit.Devices)
+            foreach (var part in _parts.Values) part.Close();
+            if (_parts.Count > 64) _parts.Clear();   // the solver's parts changed over and over
+            var devices = circuit.Devices;
+            if (_rows.Length != devices.Count) Array.Resize(ref _rows, devices.Count);
+            for (int i = 0; i < _rows.Length; i++)
             {
+                var device = devices[i];
                 if (device.IsFailed) continue;
-                foreach (var s in CircuitDiagnostics.Stresses(device, ambientC))
+                var row = _rows[i];
+                if (row == null || !ReferenceEquals(row.Device, device)) _rows[i] = row = Lay(device);
+                int k = 0;
+                foreach (var load in CircuitDiagnostics.Loads(device))
                 {
-                    string key = device.Id + "|" + s.Key;
-                    double r = s.Ratio;
-                    if (s.Key != "T")
+                    if (k >= row.Loads.Length || row.Loads[k].Key != load.Key)   // it has another set of them now: a meter's jack was changed
                     {
-                        r = _smooth.TryGetValue(key, out double prev) ? prev + (r - prev) * a : r * a;
-                        _smooth[key] = r;
+                        _rows[i] = row = Lay(device);
+                        _parts.Clear();
                     }
 
-                    if (!_peaks.TryGetValue(key, out var peak) || r > peak.Stress.Ratio)
-                    {
-                        double value = s.Ratio > 0 ? s.Value * r / s.Ratio : s.Value;
-                        _peaks[key] = new Peak
-                        {
-                            DeviceId = device.Id,
-                            Stress = new DeviceStress(s.Key, s.Quantity, s.Unit, value, s.Rating, r),
-                            Time = time
-                        };
-                    }
+                    var w = row.Loads[k++];
+                    double value = w.Close(load.Judged);
+                    if (double.IsNaN(value)) value = Math.Abs(load.Of(device));
+                    if (!double.IsFinite(value)) continue;
+                    w.Keep(load.At(w.Now is { } before ? before.Value + (value - before.Value) * a : value * a), time);
                 }
+
+                if (CircuitDiagnostics.Heat(device, ambientC) is { } heat) row.Heat.Keep(heat, time);
             }
         }
 
-        public IEnumerable<Peak> PeaksOf(string deviceId) => _peaks.Values.Where(p => string.Equals(p.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+        public IEnumerable<Peak> PeaksOf(string deviceId) => WindowsOf(deviceId).Where(w => w.Peak != null).Select(w => w.Peak!);
+
+        /// <summary>[ariza-api] What a device bears now, as it is judged; as it stands this moment while the run has not been looked at.</summary>
+        public IEnumerable<DeviceStress> Now(AnalogDevice device, double ambientC)
+        {
+            var kept = WindowsOf(device.Id);
+            foreach (var load in CircuitDiagnostics.Loads(device))
+                yield return kept.FirstOrDefault(w => w.Key == load.Key)?.Now ?? load.At(Math.Abs(load.Of(device)));
+            if (CircuitDiagnostics.Heat(device, ambientC) is { } heat) yield return heat;
+        }
+    }
+
+    /// <summary>[ariza-api] How a load that comes and goes is judged: what heats by its mean (a resistance's heat by its power's), a lamp by its RMS voltage, what breaks down at once by its peak.</summary>
+    internal enum LoadJudged { ByMean, ByRms, ByPeak }
+
+    /// <summary>[ariza-api] A load a device has a rating for; <see cref="WhenBorne"/>: told only while there is any.</summary>
+    internal readonly struct DeviceLoad
+    {
+        public DeviceLoad(string key, string quantity, string unit, double rating, LoadJudged judged, Func<AnalogDevice, double> of, bool whenBorne = false) =>
+            (Key, Quantity, Unit, Rating, Judged, Of, WhenBorne) = (key, quantity, unit, rating, judged, of, whenBorne);
+
+        public string Key { get; }
+        public string Quantity { get; }
+        public string Unit { get; }
+        public double Rating { get; }
+        public LoadJudged Judged { get; }
+        public Func<AnalogDevice, double> Of { get; }
+        public bool WhenBorne { get; }
+
+        public DeviceStress At(double value) => new DeviceStress(Key, Quantity, Unit, value, Rating, Rating > 0 ? Math.Abs(value) / Rating : 0.0);
     }
 
     /// <summary>
@@ -150,76 +385,92 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>Stress quantities of a device against its ratings.</summary>
         public static IEnumerable<DeviceStress> Stresses(AnalogDevice device, double ambientC = 25.0)
         {
-            DeviceStress S(string key, string quantity, string unit, double value, double rating) =>
-                new DeviceStress(key, quantity, unit, value, rating, rating > 0 ? Math.Abs(value) / rating : 0.0);
+            foreach (var load in Loads(device))
+            {
+                double value = load.Of(device);
+                if (!load.WhenBorne || value > 0) yield return load.At(value);
+            }
 
-            DeviceStress Temp(double t, double max) =>
-                new DeviceStress("T", "Sıcaklık", "°C", t, max, max > ambientC ? Math.Max(0.0, (t - ambientC) / (max - ambientC)) : 0.0);
+            if (Heat(device, ambientC) is { } heat) yield return heat;
+        }
 
+        /// <summary>[ariza-api] What a device bears that it has a rating for, beside its temperature.</summary>
+        internal static IEnumerable<DeviceLoad> Loads(AnalogDevice device)
+        {
             switch (device)
             {
                 case Lamp lamp:
-                    yield return S("V", "Gerilim", "V", lamp.Voltage, lamp.RatedVoltage * 1.1);
+                    yield return new DeviceLoad("V", "Gerilim", "V", lamp.RatedVoltage * 1.1, LoadJudged.ByRms, d => ((Lamp)d).Voltage);
+                    break;
+                case HeatedWire w:
+                    if (w.FuseRating > 0) yield return new DeviceLoad("I", "Akım", "A", w.FuseRating, LoadJudged.ByRms, d => ((HeatedWire)d).Current);
                     break;
                 case Buzzer _:
                     break;
                 case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
-                    yield return S("P", "Güç", "W", r.Power, r.PowerRating);
+                    yield return new DeviceLoad("P", "Güç", "W", r.PowerRating, LoadJudged.ByMean, d => ((Resistor)d).Power);
                     break;
                 case Capacitor c:
-                    if (c.VoltageRating > 0) yield return S("V", "Gerilim", "V", c.Voltage, c.VoltageRating);
-                    if (c.Polarized && c.Voltage < 0) yield return S("VR", "Ters gerilim", "V", -c.Voltage, 1.5);
+                    if (c.VoltageRating > 0) yield return new DeviceLoad("V", "Gerilim", "V", c.VoltageRating, LoadJudged.ByPeak, d => ((Capacitor)d).Voltage);
+                    if (c.Polarized) yield return new DeviceLoad("VR", "Ters gerilim", "V", 1.5, LoadJudged.ByPeak, d => Math.Max(0, -((Capacitor)d).Voltage), true);
                     break;
-                case Diode d:
-                    if (d.MaxCurrent > 0 && d.Current > 0) yield return S("I", "İleri akım", "A", d.Current, d.MaxCurrent);
-                    if (d.Thermal != null) yield return Temp(d.Thermal.TemperatureC, d.MaxJunctionTempC);
-                    if (!(d is Led) && d.BreakdownVoltage > 0 && d.Voltage < 0 && d.BreakdownCurrent < 1e-3)
-                    {
-                        yield return S("VR", "Ters gerilim", "V", -d.Voltage, d.BreakdownVoltage);
-                    }
-
+                case Diode e:
+                    if (e.MaxCurrent > 0) yield return new DeviceLoad("I", "İleri akım", "A", e.MaxCurrent, LoadJudged.ByMean, d => Math.Max(0, ((Diode)d).Current), true);
+                    if (!(e is Led) && e.BreakdownVoltage > 0)
+                        yield return new DeviceLoad("VR", "Ters gerilim", "V", e.BreakdownVoltage, LoadJudged.ByPeak, d => ((Diode)d).BreakdownCurrent < 1e-3 ? Math.Max(0, -((Diode)d).Voltage) : 0, true);
                     break;
                 case Bjt q:
-                    if (q.MaxCollectorCurrent > 0) yield return S("IC", "Kollektör akımı", "A", q.CollectorCurrent, q.MaxCollectorCurrent);
-                    if (q.MaxCollectorEmitterVoltage > 0) yield return S("VCE", "Vce", "V", (int)q.Polarity * q.Vce > 0 ? q.Vce : 0.0, q.MaxCollectorEmitterVoltage);
-                    if (q.Thermal != null) yield return Temp(q.Thermal.TemperatureC, q.MaxJunctionTempC);
+                    if (q.MaxCollectorCurrent > 0) yield return new DeviceLoad("IC", "Kollektör akımı", "A", q.MaxCollectorCurrent, LoadJudged.ByMean, d => ((Bjt)d).CollectorCurrent);
+                    if (q.MaxCollectorEmitterVoltage > 0)
+                        yield return new DeviceLoad("VCE", "Vce", "V", q.MaxCollectorEmitterVoltage, LoadJudged.ByPeak, d => (int)((Bjt)d).Polarity * ((Bjt)d).Vce > 0 ? ((Bjt)d).Vce : 0.0);
                     break;
                 case Mosfet m:
-                    if (m.MaxDrainSourceVoltage > 0) yield return S("VDS", "Vds", "V", (int)m.Polarity * m.Vds > 0 ? m.Vds : 0.0, m.MaxDrainSourceVoltage);
-                    if (m.MaxGateSourceVoltage > 0) yield return S("VGS", "Vgs", "V", m.Vgs, m.MaxGateSourceVoltage);
-                    if (m.MaxDrainCurrent > 0) yield return S("ID", "Drain akımı", "A", m.DrainCurrent, m.MaxDrainCurrent);
-                    if (m.Thermal != null) yield return Temp(m.Thermal.TemperatureC, m.MaxJunctionTempC);
+                    if (m.MaxDrainSourceVoltage > 0)
+                        yield return new DeviceLoad("VDS", "Vds", "V", m.MaxDrainSourceVoltage, LoadJudged.ByPeak, d => (int)((Mosfet)d).Polarity * ((Mosfet)d).Vds > 0 ? ((Mosfet)d).Vds : 0.0);
+                    if (m.MaxGateSourceVoltage > 0) yield return new DeviceLoad("VGS", "Vgs", "V", m.MaxGateSourceVoltage, LoadJudged.ByPeak, d => ((Mosfet)d).Vgs);
+                    if (m.MaxDrainCurrent > 0) yield return new DeviceLoad("ID", "Drain akımı", "A", m.MaxDrainCurrent, LoadJudged.ByMean, d => ((Mosfet)d).DrainCurrent);
                     break;
                 case LinearRegulator reg:
-                    if (reg.MaxInputVoltage > 0) yield return S("VIN", "Giriş gerilimi", "V", reg.Vin, reg.MaxInputVoltage);
-                    if (reg.CurrentLimit > 0) yield return S("I", "Çıkış akımı", "A", reg.Current, reg.CurrentLimit);
-                    if (reg.Thermal != null) yield return Temp(reg.Thermal.TemperatureC, reg.ShutdownTempC);
+                    if (reg.MaxInputVoltage > 0) yield return new DeviceLoad("VIN", "Giriş gerilimi", "V", reg.MaxInputVoltage, LoadJudged.ByPeak, d => ((LinearRegulator)d).Vin);
+                    if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
                     break;
                 case Fuse f:
-                    yield return S("I", "Akım", "A", f.Current, f.RatedCurrent);
+                    yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current);
                     break;
                 case DigitalPin p:
-                    yield return S("I", "Pin akımı", "A", p.Current, p.AbsoluteMaxCurrent);
-                    break;
-                case DcMotor motor:
-                    yield return Temp(motor.Thermal.TemperatureC, motor.MaxWindingTempC);
+                    yield return new DeviceLoad("I", "Pin akımı", "A", p.AbsoluteMaxCurrent, LoadJudged.ByPeak, d => ((DigitalPin)d).Current);
                     break;
                 case AveragedPwmDriver drv:
-                    yield return S("I", "Çıkış akımı", "A", drv.OutputCurrent, drv.CurrentRating);
-                    yield return Temp(drv.Thermal.TemperatureC, 150.0);
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", drv.CurrentRating, LoadJudged.ByMean, d => ((AveragedPwmDriver)d).OutputCurrent);
                     break;
                 case Battery b when b.CapacityAh > 0:
-                    yield return S("I", "Deşarj akımı", "A", b.Current, MaxDischargeCurrent(b));
-                    yield return Temp(b.Thermal.TemperatureC, b.IsLithium ? 60.0 : 55.0);
+                    yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => ((Battery)d).Current);
                     break;
                 case Multimeter dmm:
-                    if (dmm.MilliAmpNode >= 0 && !dmm.MilliAmpFuseBlown && !dmm.UsesAmpJack && MultimeterSpec.IsCurrent(dmm.Mode))
-                    {
-                        yield return S("IMA", "mA girişi", "A", dmm.LastCurrent, MultimeterSpec.MilliAmpFuse);
-                    }
-
+                    if (dmm.MilliAmpNode >= 0 && !dmm.UsesAmpJack && MultimeterSpec.IsCurrent(dmm.Mode))
+                        yield return new DeviceLoad("IMA", "mA girişi", "A", MultimeterSpec.MilliAmpFuse, LoadJudged.ByRms, d => ((Multimeter)d).MilliAmpFuseBlown ? 0 : ((Multimeter)d).LastCurrent);
                     break;
             }
+        }
+
+        /// <summary>[ariza-api] How warm a device is against its limit; null: it has none.</summary>
+        internal static DeviceStress? Heat(AnalogDevice device, double ambientC)
+        {
+            DeviceStress Temp(double t, double max) =>
+                new DeviceStress("T", "Sıcaklık", "°C", t, max, max > ambientC ? Math.Max(0.0, (t - ambientC) / (max - ambientC)) : 0.0);
+
+            return device switch
+            {
+                HeatedWire w => !(w is Lamp) && !(w.FuseRating > 0) && w.Insulation > 0 ? Temp(w.TemperatureC, HeatedWire.InsulationSoftensC) : (DeviceStress?)null,
+                Diode { Thermal: { } } d => Temp(d.Thermal.TemperatureC, d.MaxJunctionTempC),
+                Bjt { Thermal: { } } q => Temp(q.Thermal.TemperatureC, q.MaxJunctionTempC),
+                Mosfet { Thermal: { } } m => Temp(m.Thermal.TemperatureC, m.MaxJunctionTempC),
+                LinearRegulator { Thermal: { } } reg => Temp(reg.Thermal.TemperatureC, reg.ShutdownTempC),
+                DcMotor motor => Temp(motor.Thermal.TemperatureC, motor.MaxWindingTempC),
+                AveragedPwmDriver drv => Temp(drv.Thermal.TemperatureC, 150.0),
+                Battery { CapacityAh: > 0 } b => Temp(b.Thermal.TemperatureC, b.IsLithium ? 60.0 : 55.0),
+                _ => null
+            };
         }
 
         /// <summary>Continuous discharge current a pack is rated for (C-rate × capacity).</summary>
@@ -244,18 +495,27 @@ namespace RobotTwin.CoreSim.Design
 
         private sealed class Model
         {
-            public Schematic Sch = null!;
-            public PartLibrary Lib = null!;
-            public Netlist Netlist = null!;
-            public CompiledCircuit? Compiled;
-            public AnalogSimulator? Sim;
+            public Model(CompiledCircuit compiled, IReadOnlyList<Net> all, AnalogSimulator? sim)
+            {
+                (Compiled, All, Sim) = (compiled, all, sim);
+                foreach (var net in all)
+                {
+                    Nets[net.Name] = net;
+                    foreach (var c in net.Connections) NetOfPin[c.RefDes + "." + c.Pin] = net.Name;
+                }
+            }
+
+            public readonly CompiledCircuit? Compiled;
+            public readonly IReadOnlyList<Net> All;
+            public readonly AnalogSimulator? Sim;
+            public bool Cabled;
             public readonly Dictionary<string, string> NetOfPin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             public readonly Dictionary<string, Net> Nets = new Dictionary<string, Net>(StringComparer.OrdinalIgnoreCase);
             public readonly Dictionary<string, (SchematicPart Part, PartDefinition Def, Dictionary<string, string> P)> Parts =
                 new Dictionary<string, (SchematicPart, PartDefinition, Dictionary<string, string>)>(StringComparer.OrdinalIgnoreCase);
 
             /// <summary>Nets held at a known positive voltage by a stiff source: net → (volts, description).</summary>
-            public readonly Dictionary<string, (double Volts, string Source)> Supply = new Dictionary<string, (double, string)>(StringComparer.OrdinalIgnoreCase);
+            public readonly Dictionary<string, (double Volts, Told Source)> Supply = new Dictionary<string, (double, Told)>(StringComparer.OrdinalIgnoreCase);
 
             /// <summary>Nets driven by a microcontroller pin: net → (volts, "U1.D13").</summary>
             public readonly Dictionary<string, (double Volts, string Source)> McuPins = new Dictionary<string, (double, string)>(StringComparer.OrdinalIgnoreCase);
@@ -280,26 +540,33 @@ namespace RobotTwin.CoreSim.Design
         public static List<Diagnosis> Analyze(Schematic schematic, PartLibrary library, CompiledCircuit? compiled = null,
             AnalogSimulator? simulator = null, StressTracker? stress = null, double ambientC = 25.0)
         {
-            var m = new Model
-            {
-                Sch = schematic,
-                Lib = library,
-                Compiled = compiled ?? CircuitCompiler.Compile(schematic, library),
-                Sim = simulator
-            };
-            m.Netlist = m.Compiled!.Netlist;
-            foreach (var net in m.Netlist.Nets)
-            {
-                m.Nets[net.Name] = net;
-                foreach (var c in net.Connections) m.NetOfPin[c.RefDes + "." + c.Pin] = net.Name;
-            }
-
+            compiled ??= CircuitCompiler.Compile(schematic, library);
+            var m = new Model(compiled, compiled.Netlist.Nets, simulator);
             foreach (var part in schematic.Parts)
             {
                 var def = library.Find(part.PartId);
                 if (def != null) m.Parts[part.RefDes] = (part, def, schematic.ResolveParameters(library, part));
             }
 
+            return Analyze(m, stress, ambientC);
+        }
+
+        /// <summary>
+        /// [ariza-api] The circuit of a run, whichever it is: a circuit's or a vehicle's own drawing, or a world's boards and parts
+        /// by their full designators with the nets its cables make (<paramref name="cabled"/>: a part without a cable, or a
+        /// board without the ground symbol, is nothing wrong there).
+        /// </summary>
+        internal static List<Diagnosis> Analyze(IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> parts, IReadOnlyList<Net> nets,
+            CompiledCircuit compiled, AnalogSimulator simulator, StressTracker? stress, double ambientC, bool cabled)
+        {
+            var m = new Model(compiled, nets, simulator) { Cabled = cabled };
+            foreach (var (fullRef, def, parameters) in parts)
+                m.Parts[fullRef] = (new SchematicPart { RefDes = fullRef, PartId = def.Id }, def, new Dictionary<string, string>(parameters, StringComparer.OrdinalIgnoreCase));
+            return Analyze(m, stress, ambientC);
+        }
+
+        private static List<Diagnosis> Analyze(Model m, StressTracker? stress, double ambientC)
+        {
             BuildSupplies(m);
 
             var list = new List<Diagnosis>();
@@ -312,8 +579,8 @@ namespace RobotTwin.CoreSim.Design
             CheckRegulators(m, list, ambientC);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
-            CheckGround(m, list);
-            if (simulator != null) CheckRatings(m, list, stress, ambientC);
+            if (!m.Cabled) CheckGround(m, list);
+            if (m.Sim != null) CheckRatings(m, list, stress, ambientC);
 
             // One entry per (code, part): the first (most specific) wins.
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -356,7 +623,7 @@ namespace RobotTwin.CoreSim.Design
                     case "regulator":
                     {
                         string? outNet = m.Net(refDes, "OUT");
-                        if (outNet != null && !m.IsGround(outNet)) m.Supply[outNet] = (SiValue.Parse(p.TryGetValue("vout", out var vo) ? vo : "5", 5), refDes + " çıkışı");
+                        if (outNet != null && !m.IsGround(outNet)) m.Supply[outNet] = (SiValue.Parse(p.TryGetValue("vout", out var vo) ? vo : "5", 5), (refDes + " çıkışı", refDes + "'s output"));
                         break;
                     }
                 }
@@ -368,20 +635,20 @@ namespace RobotTwin.CoreSim.Design
                     {
                         string? net = m.Net(refDes, pin.Name);
                         if (net == null || m.IsGround(net)) continue;
-                        if (pin.Name == "5V") m.Supply[net] = (5.0, refDes + " 5V");
-                        else if (pin.Name == "3V3") m.Supply[net] = (3.3, refDes + " 3V3");
+                        if (pin.Name == "5V") m.Supply[net] = (5.0, Named(refDes + " 5V"));
+                        else if (pin.Name == "3V3") m.Supply[net] = (3.3, Named(refDes + " 3V3"));
                         else if (IsIoPin(pin.Name)) m.McuPins[net] = (esp ? 3.3 : 5.0, refDes + "." + pin.Name);
                     }
                 }
             }
 
             // Named rails ("5V", "12V", "3V3") that a source drives.
-            foreach (var net in m.Netlist.Nets)
+            foreach (var net in m.All)
             {
                 if (net.IsGround || net.IsAutoNamed || m.Supply.ContainsKey(net.Name)) continue;
                 if (char.IsDigit(net.Name[0]) && SiValue.TryParse(net.Name, out double volts) && volts > 0 && volts < 60)
                 {
-                    m.Supply[net.Name] = (volts, net.Name + " hattı");
+                    m.Supply[net.Name] = (volts, (net.Name + " hattı", net.Name));
                 }
             }
         }
@@ -390,8 +657,10 @@ namespace RobotTwin.CoreSim.Design
         {
             string? p = m.Net(refDes, plus), n = m.Net(refDes, minus);
             if (n != null) m.Negative.Add(n);
-            if (p != null && p != n && !m.IsGround(p)) m.Supply[p] = (volts, source);
+            if (p != null && p != n && !m.IsGround(p)) m.Supply[p] = (volts, Named(source));
         }
+
+        private static Told Named(string name) => new Told(name, name);
 
         private static bool IsIoPin(string name) =>
             name.Length >= 2 && (name[0] == 'D' || name[0] == 'A') && char.IsDigit(name[1]) ||
@@ -408,9 +677,9 @@ namespace RobotTwin.CoreSim.Design
                 foreach (var device in kv.Value)
                 {
                     if (!device.IsFailed) continue;
-                    string what = device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)";
-                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{kv.Key} hasar gördü: {what}",
-                        ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), kv.Key));
+                    string what = device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{part} hasar gördü: {what}",
+                        ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), part) { DetailEnglish = ExplainFailureInEnglish(m.Compiled, device, stress) });
                 }
 
                 if (kv.Value.FirstOrDefault() is Multimeter dmm && (dmm.MilliAmpFuseBlown || dmm.AmpFuseBlown))
@@ -422,29 +691,56 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        /// <summary>What a part is called: a world's cable by its own id.</summary>
+        private static string Called(string key) => key.StartsWith("cable:", StringComparison.Ordinal) ? key.Substring(6) : key;
+
+        /// <summary>[ariza-api] "Why did it burn", in English: the failure's own words and the cause's.</summary>
+        internal static string ExplainFailureInEnglish(CompiledCircuit compiled, AnalogDevice device, StressTracker? stress)
+        {
+            string cause = Diagnosis.English(Explain(compiled, device, stress, string.Empty, true).Trim());
+            string said = (Sentence(device.FailureReasonEnglish, CultureInfo.InvariantCulture) + cause).Trim();
+            return said.Length > 0 ? said : Diagnosis.English(Beyond);
+        }
+
+        private const string Beyond = "Parça sınır değerlerinin dışında çalıştırıldı.";
+
+        private static string Sentence(string reason, CultureInfo culture) => string.IsNullOrEmpty(reason) ? string.Empty : char.ToUpper(reason[0], culture) + reason.Substring(1) + ". ";
+
         /// <summary>"Why did it burn": the failure, the peak stress against the rating, and the likely cause.</summary>
-        public static string ExplainFailure(CompiledCircuit compiled, AnalogDevice device, StressTracker? stress)
+        public static string ExplainFailure(CompiledCircuit compiled, AnalogDevice device, StressTracker? stress) =>
+            Explain(compiled, device, stress, Sentence(device.FailureReason, RobotTwin.CoreSim.Formats.TextCulture.Turkish)) is { Length: > 0 } said ? said : Beyond;
+
+        private static string Explain(CompiledCircuit compiled, AnalogDevice device, StressTracker? stress, string reason, bool english = false)
         {
             var peaks = stress?.PeaksOf(device.Id).Select(p => p.Stress).ToList() ?? new List<DeviceStress>();
             string Peak(string key, string fallback)
             {
                 var s = peaks.Where(p => p.Key == key).OrderByDescending(p => p.Ratio).FirstOrDefault();
                 return s.Rating > 0
-                    ? I($"{s.Quantity} en çok {SiValue.Format(s.Value, s.Unit, 3)}, anma {SiValue.Format(s.Rating, s.Unit, 3)} ({s.Ratio:0.0}×).")
+                    ? english
+                        ? I($"{CatalogueEnglish.Of(s.Quantity)} up to {SiValue.Format(s.Value, s.Unit, 3)}, rated {SiValue.Format(s.Rating, s.Unit, 3)} ({s.Ratio:0.0}×).")
+                        : I($"{s.Quantity} en çok {SiValue.Format(s.Value, s.Unit, 3)}, anma {SiValue.Format(s.Rating, s.Unit, 3)} ({s.Ratio:0.0}×).")
                     : fallback;
             }
 
-            string reason = string.IsNullOrEmpty(device.FailureReason) ? string.Empty : char.ToUpper(device.FailureReason[0], RobotTwin.CoreSim.Formats.TextCulture.Turkish) + device.FailureReason.Substring(1) + ". ";
             switch (device)
             {
                 case Lamp _:
                     return reason + "Flaman anma geriliminin çok üstünde çalıştırıldı.";
                 case GroundCopper _:   // [yanan-acilir]
                     return reason + "Modülün iki toprak bacağı kartında birbirine bağlıdır. Biri beslemenin artısına, öteki eksisine değince akım bu bakırdan geçer.";
+                case HeatedWire { FuseRating: > 0 } f:   // [ariza-api] the library's fuse: it was explained as a resistor
+                    return reason + $"Sigorta {SiValue.Format(f.FuseRating, "A")} anma akımının üstündeki akımla eridi. Bu bir koruma: devrede kısa devre ya da aşırı yük var.";
+                case HeatedWire _:
+                    return reason + "Telden geçen akım onu, havaya verebildiğinden çok ısıttı.";
+                case Relay { Burnt: { } gone }:
+                    return reason + ContactsWhy(gone);
+                case Switch sw:
+                    return reason + ContactsWhy(sw);
                 case Resistor r:
                 {
                     double p = Math.Abs(r.Power);
-                    string pk = Peak("P", $"Harcanan güç {SiValue.Format(p, "W", 3)}, anma {SiValue.Format(r.PowerRating, "W", 3)}.");
+                    string pk = Peak("P", p > 0 ? $"Harcanan güç {SiValue.Format(p, "W", 3)}, anma {SiValue.Format(r.PowerRating, "W", 3)}." : string.Empty);
                     return reason + pk + " Direnç, gücü ısıya çevirir; anma gücünü aşınca gövde ısınır, kömürleşir ve açık devre olur. " +
                            "P = V²/R = I²·R: direncin üzerindeki gerilimi azaltın veya daha büyük değer / daha yüksek güçlü direnç kullanın.";
                 }
@@ -487,9 +783,12 @@ namespace RobotTwin.CoreSim.Design
                 case Battery b:
                     return reason + Peak("I", string.Empty) + $" Pilin iç direnci I²·R ile ısınır; {SiValue.Format(MaxDischargeCurrent(b), "A")} üstündeki sürekli akım pili aşırı ısıtır.";
                 default:
-                    return reason.Length > 0 ? reason : "Parça sınır değerlerinin dışında çalıştırıldı.";
+                    return reason;
             }
         }
+
+        private static string ContactsWhy(Switch s) =>
+            $"Kontaklar en çok {SiValue.Format(s.LargestParted, "A", 3)} akarken ayrıldı. Ayrılırken çıkan ark metali eritir; sönmesi uzadıkça daha çoğunu götürür.";
 
         private static string FailureSuggestion(Model m, string refDes, AnalogDevice device, StressTracker? stress)
         {
@@ -499,6 +798,13 @@ namespace RobotTwin.CoreSim.Design
                     return "Lambayı anma gerilimiyle besleyin.";
                 case GroundCopper _:   // [yanan-acilir]
                     return "Modülün bütün toprak bacaklarını aynı toprağa bağlayın. Sonra parçayı onarın.";
+                case HeatedWire { FuseRating: > 0 }:   // [ariza-api]
+                    return "Önce kısa devreyi / aşırı yükü bulun (Arıza tespiti ve multimetre ile), sonra sigortayı değiştirin. Sigortayı büyütmek sorunu gizler.";
+                case HeatedWire _:
+                    return "Daha kalın bir tel kullanın ya da akımı azaltın; hattın başına telin taşıyabildiği akımda bir sigorta koyun.";
+                case Relay { Burnt: { } }:
+                case Switch _:
+                    return "Bu gerilim ve akımı kesebilen bir kontak seçin ya da yükü MOSFET ile anahtarlayın. Bobinli yükün uçlarına ters bir diyot bağlayın. Sonra parçayı onarın (değiştirin).";
                 case Resistor r:
                 {
                     double peak = stress?.PeaksOf(device.Id).Where(p => p.Stress.Key == "P").Select(p => p.Stress.Value).DefaultIfEmpty(Math.Abs(r.Power)).Max() ?? Math.Abs(r.Power);
@@ -628,28 +934,38 @@ namespace RobotTwin.CoreSim.Design
                 var chain = new List<string> { part.RefDes };
                 chain.AddRange(low.Where(x => string.Equals(Root(x.Net), Root(np), StringComparison.OrdinalIgnoreCase)).Select(x => x.RefDes));
                 bool direct = string.Equals(np, nn, StringComparison.OrdinalIgnoreCase);
-                string what = def.Id == "regulator" ? "regülatör çıkışı" : def.Symbol == SymbolKind.Board ? "kartın 5V beslemesi" : "kaynağın + ve − ucu";
+                Told what = def.Id == "regulator" ? ("regülatör çıkışı", "The regulator's output and its ground")
+                    : def.Symbol == SymbolKind.Board ? ("kartın 5V beslemesi", "The board's 5 V supply and its ground") : ("kaynağın + ve − ucu", "The source's + and − terminals");
+                string through = string.Join(", ", chain.Skip(1).Distinct());
                 var d = new Diagnosis(DiagnosisSeverity.Error, "SUPPLY_SHORT", $"{part.RefDes}: besleme kısa devre",
                     direct
-                        ? $"{what} aynı hatta ({np}) bağlı: aralarında hiçbir yük yok."
-                        : $"{what} {string.Join(", ", chain.Skip(1).Distinct())} üzerinden (neredeyse 0 Ω) birbirine bağlı. Kaynak sınırsız akım vermeye çalışır; sigorta atar, pil ısınır, iletkenler yanar.",
+                        ? $"{what.Turkish} aynı hatta ({np}) bağlı: aralarında hiçbir yük yok."
+                        : $"{what.Turkish} {through} üzerinden (neredeyse 0 Ω) birbirine bağlı. Kaynak sınırsız akım vermeye çalışır; sigorta atar, pil ısınır, iletkenler yanar.",
                     "Kablolamayı kontrol edin: + ile − arasında mutlaka bir yük (direnç, LED+direnç, motor...) olmalı. Ampermetre/multimetre akım girişi devreye SERİ bağlanır, kaynağın uçlarına değil.",
                     chain.Distinct().ToArray())
-                { Net = np, MarginPercent = -100 };
+                {
+                    Net = np, MarginPercent = -100,
+                    DetailEnglish = direct
+                        ? $"{what.English} are on the same net ({np}): there is no load between them."
+                        : $"{what.English} are joined through {through} (almost 0 Ω). The source tries to deliver unlimited current; a fuse blows, a battery heats up, conductors burn."
+                };
                 list.Add(d);
             }
 
             // Two stiff supplies with different voltages tied together.
-            var byRoot = new Dictionary<string, (double V, string Src, string Net)>(StringComparer.OrdinalIgnoreCase);
+            var byRoot = new Dictionary<string, (double V, Told Src, string Net)>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in m.Supply)
             {
-                if (kv.Value.Source.EndsWith("hattı", StringComparison.Ordinal)) continue;
+                if (kv.Value.Source.Turkish.EndsWith("hattı", StringComparison.Ordinal)) continue;
                 string root = Root(kv.Key);
                 if (byRoot.TryGetValue(root, out var other) && Math.Abs(other.V - kv.Value.Volts) > 0.2 && other.Net != kv.Key)
                 {
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "SUPPLY_CONFLICT", "Farklı gerilimli iki kaynak birbirine bağlı",
-                        I($"{other.Src} ({other.V:0.##} V) ve {kv.Value.Source} ({kv.Value.Volts:0.##} V) düşük dirençle birleşiyor: aralarında büyük akım akar."),
-                        "Kaynakları ayırın; ortak olan yalnızca GND olmalı.", Head(other.Src), Head(kv.Value.Source)));
+                        I($"{other.Src.Turkish} ({other.V:0.##} V) ve {kv.Value.Source.Turkish} ({kv.Value.Volts:0.##} V) düşük dirençle birleşiyor: aralarında büyük akım akar."),
+                        "Kaynakları ayırın; ortak olan yalnızca GND olmalı.", Head(other.Src.Turkish), Head(kv.Value.Source.Turkish))
+                    {
+                        DetailEnglish = I($"{other.Src.English} ({other.V:0.##} V) and {kv.Value.Source.English} ({kv.Value.Volts:0.##} V) are joined by a low resistance: a large current flows between them.")
+                    });
                 }
                 else if (!byRoot.ContainsKey(root))
                 {
@@ -664,12 +980,12 @@ namespace RobotTwin.CoreSim.Design
             return cut > 0 ? source.Substring(0, cut) : source;
         }
 
-        private static (double Volts, string Source) SupplyFor(Model m, string? net)
+        private static (double Volts, Told Source) SupplyFor(Model m, string? net)
         {
-            if (net == null) return (double.NaN, string.Empty);
+            if (net == null) return (double.NaN, Named(string.Empty));
             if (m.Supply.TryGetValue(net, out var s)) return s;
-            if (m.McuPins.TryGetValue(net, out var p)) return p;
-            return (double.NaN, string.Empty);
+            if (m.McuPins.TryGetValue(net, out var p)) return (p.Volts, Named(p.Source));
+            return (double.NaN, Named(string.Empty));
         }
 
         private static void CheckLeds(Model m, List<Diagnosis> list)
@@ -691,18 +1007,28 @@ namespace RobotTwin.CoreSim.Design
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, pin ? "LED_ON_PIN" : "LED_NO_RESISTOR",
                         $"{part.RefDes}: akım sınırlama direnci yok",
                         pin
-                            ? I($"LED doğrudan {srcA} pinine ({va:0.#} V) ve toprağa bağlı. Pin ~{SiValue.Format((va - vf) / 25.0, "A")} vermeye zorlanır: hem LED hem pin (en çok 40 mA) zarar görür.")
-                            : I($"LED anodu doğrudan {srcA} ({va:0.##} V) hattına, katodu toprağa bağlı. LED'in Vf'si ({vf:0.##} V) kaynaktan küçük; aradaki farkı karşılayacak direnç olmadığından akım yalnızca LED'in iç direnciyle sınırlanır ve LED yanar."),
+                            ? I($"LED doğrudan {srcA.Turkish} pinine ({va:0.#} V) ve toprağa bağlı. Pin ~{SiValue.Format((va - vf) / 25.0, "A")} vermeye zorlanır: hem LED hem pin (en çok 40 mA) zarar görür.")
+                            : I($"LED anodu doğrudan {srcA.Turkish} ({va:0.##} V) hattına, katodu toprağa bağlı. LED'in Vf'si ({vf:0.##} V) kaynaktan küçük; aradaki farkı karşılayacak direnç olmadığından akım yalnızca LED'in iç direnciyle sınırlanır ve LED yanar."),
                         I($"Anoda seri direnç ekleyin: R = ({va:0.##} − {vf:0.##}) V / {SiValue.Format(iF, "A")} = {SiValue.Format(r, "Ω")} → standart {SiValue.Format(rs, "Ω")} ({SiValue.Format(StandardPower(2 * pw), "W")})."),
-                        part.RefDes) { Net = a, MarginPercent = -100 });
+                        part.RefDes)
+                    {
+                        Net = a, MarginPercent = -100,
+                        DetailEnglish = pin
+                            ? I($"The LED is connected straight to the {srcA.English} pin ({va:0.#} V) and to ground. The pin is forced to deliver ~{SiValue.Format((va - vf) / 25.0, "A")}: both the LED and the pin (40 mA at most) are damaged.")
+                            : I($"The LED's anode is connected directly to {srcA.English} ({va:0.##} V) and its cathode to ground. The LED's Vf ({vf:0.##} V) is lower than the source; with no resistor to take up the difference, the current is limited only by the LED's internal resistance and the LED burns out.")
+                    });
                 }
 
                 var (vk, srcK) = SupplyFor(m, k);
                 if (!double.IsNaN(vk) && m.IsLow(a) && !m.McuPins.ContainsKey(k))
                 {
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "LED_REVERSED", $"{part.RefDes}: LED ters bağlı",
-                        I($"Katot (K) {srcK} hattına, anot (A) toprağa bağlı: LED ters kutuplanır ve hiç yanmaz. {vk:0.#} V ters gerilim LED'lerin dayanabildiği ~5 V'u da aşabilir."),
-                        "LED'i çevirin: uzun bacak (anot, A) + tarafına, düz kenarlı bacak (katot, K) toprağa.", part.RefDes) { Net = k });
+                        I($"Katot (K) {srcK.Turkish} hattına, anot (A) toprağa bağlı: LED ters kutuplanır ve hiç yanmaz. {vk:0.#} V ters gerilim LED'lerin dayanabildiği ~5 V'u da aşabilir."),
+                        "LED'i çevirin: uzun bacak (anot, A) + tarafına, düz kenarlı bacak (katot, K) toprağa.", part.RefDes)
+                    {
+                        Net = k,
+                        DetailEnglish = I($"The cathode (K) is connected to {srcK.English} and the anode (A) to ground: the LED is reverse biased and never lights. {vk:0.#} V of reverse voltage can also exceed the ~5 V LEDs withstand.")
+                    });
                 }
 
                 if (m.Sim != null && m.Compiled?.DevicesOf(part.RefDes).FirstOrDefault() is Led led && !led.IsFailed && led.Voltage < -1.0)
@@ -728,10 +1054,15 @@ namespace RobotTwin.CoreSim.Design
                 {
                     double rating = SiValue.Parse(p.TryGetValue("voltage", out var vr) ? vr : "16", 16);
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "CAP_REVERSED", $"{part.RefDes}: elektrolitik kondansatör ters bağlı",
-                        (staticReverse ? I($"− ucu {src} ({vm:0.##} V) hattına, + ucu toprağa bağlı.") : I($"Üzerinde {vNow:0.00} V ters gerilim var.")) +
+                        (staticReverse ? I($"− ucu {src.Turkish} ({vm:0.##} V) hattına, + ucu toprağa bağlı.") : I($"Üzerinde {vNow:0.00} V ters gerilim var.")) +
                         " Elektrolitik kondansatörler ters gerilimde içten ısınır, gaz yapar; kapak şişer ve patlar.",
                         I($"Kondansatörü çevirin: + ucu yüksek gerilime, şeritli (−) ucu toprağa. Anma gerilimi ({rating:0.#} V) devredeki gerilimin ≥1.5 katı olmalı."),
-                        part.RefDes) { Net = minus });
+                        part.RefDes)
+                    {
+                        Net = minus,
+                        DetailEnglish = (staticReverse ? I($"The − lead is connected to {src.English} ({vm:0.##} V), the + lead to ground.") : I($"It has {vNow:0.00} V of reverse voltage across it.")) +
+                            " Under reverse voltage an electrolytic capacitor heats up inside and makes gas; its cap bulges and it bursts."
+                    });
                 }
             }
         }
@@ -748,26 +1079,26 @@ namespace RobotTwin.CoreSim.Design
             foreach (var (part, def, p) in m.Parts.Values)
             {
                 string[] inputs;
-                string kind;
+                Told kind;
                 if (def.Symbol == SymbolKind.Gate)
                 {
                     inputs = def.Pins.Where(x => x.Name == "A" || x.Name == "B").Select(x => x.Name).ToArray();
-                    kind = "CMOS lojik girişi";
+                    kind = ("CMOS lojik girişi", "CMOS logic input");
                 }
                 else if (def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos)
                 {
                     inputs = new[] { "G" };
-                    kind = "MOSFET kapısı";
+                    kind = ("MOSFET kapısı", "MOSFET gate");
                 }
                 else if (def.Symbol == SymbolKind.OpAmp)
                 {
                     inputs = new[] { "IN+", "IN-" };
-                    kind = "op-amp girişi";
+                    kind = ("op-amp girişi", "op-amp input");
                 }
                 else if (def.Symbol == SymbolKind.Board)
                 {
                     inputs = def.Pins.Where(x => IsIoPin(x.Name)).Select(x => x.Name).ToArray();
-                    kind = "mikrodenetleyici girişi";
+                    kind = ("mikrodenetleyici girişi", "microcontroller input");
                 }
                 else
                 {
@@ -792,14 +1123,20 @@ namespace RobotTwin.CoreSim.Design
                     {
                         if (board) continue;
                         list.Add(new Diagnosis(def.Symbol == SymbolKind.OpAmp ? DiagnosisSeverity.Warning : DiagnosisSeverity.Warning, "FLOATING_INPUT",
-                            $"{part.RefDes}.{pin}: {kind} boşta",
+                            $"{part.RefDes}.{pin}: {kind.Turkish} boşta",
                             def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
                                 ? "Kapı hiçbir yere bağlı değil. MOSFET kapısı bir kondansatördür: boşta kalınca statik yükle rastgele açılır/kapanır ve yarı iletimde ısınabilir."
-                                : $"{kind.Substring(0, 1).ToUpper(RobotTwin.CoreSim.Formats.TextCulture.Turkish) + kind.Substring(1)} hiçbir yere bağlı değil. CMOS girişler çok yüksek empedanslıdır; boşta kalınca gürültüyle rastgele 0/1 okur ve fazladan akım çeker.",
+                                : $"{kind.Turkish.Substring(0, 1).ToUpper(RobotTwin.CoreSim.Formats.TextCulture.Turkish) + kind.Turkish.Substring(1)} hiçbir yere bağlı değil. CMOS girişler çok yüksek empedanslıdır; boşta kalınca gürültüyle rastgele 0/1 okur ve fazladan akım çeker.",
                             def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
                                 ? "Kapı ile source arasına 10–100 kΩ direnç ekleyin ve kapıyı bir sürücüye bağlayın."
                                 : "Kullanılmayan girişi GND'ye veya VCC'ye bağlayın; sinyal girişine 10 kΩ pull-up/pull-down ekleyin.",
-                            part.RefDes) { Net = net });
+                            part.RefDes)
+                        {
+                            Net = net, TitleEnglish = $"{part.RefDes}.{pin}: {kind.English} left floating",
+                            DetailEnglish = def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
+                                ? "The gate is connected to nothing. A MOSFET's gate is a capacitor: left floating, stray charge turns it on and off at random, and it can heat up half on."
+                                : $"The {kind.English} is connected to nothing. Such inputs have a very high impedance; left floating they read 0 or 1 at random from noise and draw extra current."
+                        });
                         continue;
                     }
 
@@ -807,7 +1144,7 @@ namespace RobotTwin.CoreSim.Design
                     if (drive == Drive.Driven) continue;
                     string sw = others.Select(c => c.RefDes).FirstOrDefault(r => IsSwitch(m, r)) ?? string.Empty;
                     list.Add(new Diagnosis(DiagnosisSeverity.Warning, "FLOATING_INPUT",
-                        $"{part.RefDes}.{pin}: {kind} {(drive == Drive.ThroughOpenSwitch ? "anahtar açıkken boşta kalıyor" : "tanımsız seviyede")}",
+                        $"{part.RefDes}.{pin}: {kind.Turkish} {(drive == Drive.ThroughOpenSwitch ? "anahtar açıkken boşta kalıyor" : "tanımsız seviyede")}",
                         drive == Drive.ThroughOpenSwitch
                             ? $"Giriş yalnızca {(sw.Length > 0 ? sw : "anahtar")} kapalıyken bir gerilime bağlanıyor; açıkken hiçbir şey seviyesini belirlemiyor (pull-up/pull-down direnci yok). Okunan değer rastgele değişir."
                             : "Bu hatta girişi bir seviyeye çeken direnç ya da sürücü yok.",
@@ -816,7 +1153,13 @@ namespace RobotTwin.CoreSim.Design
                             : def.Symbol == SymbolKind.Nmos || def.Symbol == SymbolKind.Pmos
                                 ? "Kapıdan source'a 10–100 kΩ direnç ekleyin: sürücü kapalıyken MOSFET kesin olarak kapanır."
                                 : "Girişten GND'ye (veya VCC'ye) 10 kΩ pull-down (pull-up) direnci ekleyin.",
-                        part.RefDes, sw) { Net = net });
+                        part.RefDes, sw)
+                    {
+                        Net = net, TitleEnglish = $"{part.RefDes}.{pin}: {kind.English} {(drive == Drive.ThroughOpenSwitch ? "floats while the switch is open" : "has no defined level")}",
+                        DetailEnglish = drive == Drive.ThroughOpenSwitch
+                            ? $"The input is tied to a voltage only while {(sw.Length > 0 ? sw : "the switch")} is closed; while it is open nothing sets its level (there is no pull-up or pull-down resistor). What is read changes at random."
+                            : "Nothing on this net pulls the input to a level: no resistor, no driver."
+                    });
                 }
             }
         }
@@ -932,7 +1275,10 @@ namespace RobotTwin.CoreSim.Design
                 {
                     list.Add(new Diagnosis(DiagnosisSeverity.Warning, "NO_FLYBACK", $"{part.RefDes}: serbest dolaşım (flyback) diyodu yok",
                         $"{(motor ? "Motor" : "Röle bobini")} bir transistörle anahtarlanıyor. Transistör kesime gittiğinde bobin akımı aniden kesilemez; L·di/dt gerilim sıçraması transistörü delebilir.",
-                        $"{part.RefDes} uçlarına ters yönde bir diyot (1N4007 / 1N5819) bağlayın: katot + tarafına.", part.RefDes));
+                        $"{part.RefDes} uçlarına ters yönde bir diyot (1N4007 / 1N5819) bağlayın: katot + tarafına.", part.RefDes)
+                    {
+                        DetailEnglish = $"{(motor ? "The motor" : "The relay's coil")} is switched by a transistor. When the transistor turns off, the coil's current can't stop at once; the L·di/dt voltage spike can break the transistor down."
+                    });
                 }
             }
         }
@@ -990,7 +1336,11 @@ namespace RobotTwin.CoreSim.Design
                     list.Add(new Diagnosis(DiagnosisSeverity.Warning, "REG_DROPOUT", $"{part.RefDes}: regülatör düşme geriliminde",
                         I($"Giriş {vin:0.00} V; {vout:0.##} V çıkış için en az {vout + drop:0.##} V gerekir (düşme gerilimi {drop:0.##} V). Çıkış {(reg != null && m.Sim != null ? reg.Vout.ToString("0.00", Inv) + " V'a" : "ayarın altına")} düşer ve girişteki dalgalanmayı geçirir."),
                         I($"Girişi en az {vout + drop + 0.5:0.#} V yapın ya da düşük düşmeli (LDO) bir regülatör kullanın."),
-                        part.RefDes) { MarginPercent = (vin / (vout + drop) - 1) * 100 });
+                        part.RefDes)
+                    {
+                        MarginPercent = (vin / (vout + drop) - 1) * 100,
+                        DetailEnglish = I($"The input is {vin:0.00} V; an output of {vout:0.##} V needs at least {vout + drop:0.##} V (dropout {drop:0.##} V). The output falls {(reg != null && m.Sim != null ? "to " + reg.Vout.ToString("0.00", Inv) + " V" : "below its setting")} and lets the input's ripple through.")
+                    });
                 }
 
                 if (vin > vinMax)
@@ -1026,6 +1376,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 if (def.Build == null || def.Pins.Count > 5) continue;
                 if (def.Symbol is SymbolKind.Board or SymbolKind.Connector or SymbolKind.Module or SymbolKind.Multimeter or SymbolKind.Ground or SymbolKind.PowerRail or SymbolKind.Relay) continue;
+                if (m.Cabled && !def.Pins.Any(x => m.Conns(m.Net(part.RefDes, x.Name)).Count() > 1)) continue;
                 foreach (var pin in def.Pins)
                 {
                     if (def.Symbol is SymbolKind.Gate or SymbolKind.Nmos or SymbolKind.Pmos or SymbolKind.OpAmp && (pin.Name == "A" || pin.Name == "B" || pin.Name == "G" || pin.Name.StartsWith("IN", StringComparison.Ordinal))) continue;
@@ -1060,7 +1411,7 @@ namespace RobotTwin.CoreSim.Design
                     "Kaynağın − ucunu ve devrenin ortak noktasını bir GND sembolüne bağlayın.", parts) { Net = netName });
             }
 
-            if (!m.Netlist.Nets.Any(n => n.IsGround) && m.Parts.Values.Any(x => x.Def.Build != null))
+            if (!m.All.Any(n => n.IsGround) && m.Parts.Values.Any(x => x.Def.Build != null))
             {
                 list.Add(new Diagnosis(DiagnosisSeverity.Warning, "NO_GROUND", "Devrede GND sembolü yok",
                     "Hiçbir hat GND olarak işaretlenmemiş.", "Kütüphaneden 'Toprak (GND)' sembolünü ekleyip kaynağın − ucuna bağlayın."));
@@ -1076,7 +1427,7 @@ namespace RobotTwin.CoreSim.Design
                 {
                     if (device.IsFailed) continue;
                     var byKey = new Dictionary<string, DeviceStress>();
-                    foreach (var s in Stresses(device, ambientC)) byKey[s.Key] = s;
+                    foreach (var s in stress?.Now(device, ambientC) ?? Stresses(device, ambientC)) byKey[s.Key] = s;
                     if (stress != null)
                     {
                         foreach (var peak in stress.PeaksOf(device.Id))
@@ -1088,19 +1439,24 @@ namespace RobotTwin.CoreSim.Design
                     foreach (var s in byKey.Values)
                     {
                         if (s.Ratio < 0.6) continue;
-                        string who = device.Id == kv.Key ? kv.Key : $"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})";
+                        string who = device.Id == kv.Key ? Called(kv.Key) : $"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})";
                         var sev = s.Ratio > 1.0 ? DiagnosisSeverity.Error : s.Ratio >= 0.8 ? DiagnosisSeverity.Warning : DiagnosisSeverity.Info;
                         string valueText = SiValue.Format(Math.Abs(s.Value), s.Unit, 3), ratingText = SiValue.Format(s.Rating, s.Unit, 3);
                         string detail = s.Key == "T"
                             ? I($"{s.Quantity} {valueText}; sınır {ratingText}. Sıcaklık artışının sınıra oranı %{s.Ratio * 100:0}.")
                             : I($"{s.Quantity} {valueText}, anma değeri {ratingText} (%{s.Ratio * 100:0} kullanım).");
-                        string title = sev == DiagnosisSeverity.Error
-                            ? $"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} anma değerinin üstünde"
-                            : sev == DiagnosisSeverity.Warning
-                                ? $"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} sınıra yakın"
-                                : I($"{who}: {s.Quantity.ToLower(RobotTwin.CoreSim.Formats.TextCulture.Turkish)} marjı %{(1 - s.Ratio) * 100:0}");
-                        list.Add(new Diagnosis(sev, sev == DiagnosisSeverity.Info ? "MARGIN" : "OVER_RATING", title, detail,
-                            RatingSuggestion(device, s), kv.Key) { MarginPercent = (1 - s.Ratio) * 100 });
+                        Told load = s.Within;
+                        Told title = sev == DiagnosisSeverity.Error ? ($"{who}: {load.Turkish} anma değerinin üstünde", $"{who}: {load.English} above its rating")
+                            : sev == DiagnosisSeverity.Warning ? ($"{who}: {load.Turkish} sınıra yakın", $"{who}: {load.English} close to its limit")
+                            : (I($"{who}: {load.Turkish} marjı %{(1 - s.Ratio) * 100:0}"), I($"{who}: {load.English} margin {(1 - s.Ratio) * 100:0}%"));
+                        list.Add(new Diagnosis(sev, sev == DiagnosisSeverity.Info ? "MARGIN" : "OVER_RATING", title.Turkish, detail,
+                            RatingSuggestion(device, s), Called(kv.Key))
+                        {
+                            MarginPercent = (1 - s.Ratio) * 100, TitleEnglish = title.English,
+                            DetailEnglish = s.Key == "T"
+                                ? I($"{CatalogueEnglish.Of(s.Quantity)} {valueText}; limit {ratingText}. The rise is {s.Ratio * 100:0}% of the one allowed.")
+                                : I($"{CatalogueEnglish.Of(s.Quantity)} {valueText}, rated {ratingText} ({s.Ratio * 100:0}% used).")
+                        });
                     }
 
                     if (device is Battery b && b.StateOfCharge < 0.1 && !b.IsFailed)
@@ -1123,6 +1479,10 @@ namespace RobotTwin.CoreSim.Design
         {
             switch (device)
             {
+                case HeatedWire { FuseRating: > 0 }:   // [ariza-api]
+                    return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
+                case HeatedWire _ when device is not Lamp:
+                    return "Daha kalın bir tel kullanın ya da akımı azaltın.";
                 case Resistor _ when s.Key == "P":
                     return $"En az {SiValue.Format(StandardPower(2 * Math.Abs(s.Value)), "W")}'lık direnç kullanın ya da direnç değerini artırın.";
                 case Capacitor _ when s.Key == "VR":

@@ -492,6 +492,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_open", "circuit.open", "Open a project or a KiCad schematic as the circuit", False),
     ("circuit_netlist", "circuit.netlist", "The circuit's netlist", True),
     ("circuit_erc", "circuit.erc", "Check a circuit's electrical rules", True),
+    ("circuit_diagnose", "circuit.diagnose", "Find what is wrong with a circuit or a run, why, and what to do", True),
     ("circuit_bom", "circuit.bom", "The parts to buy, costed, or a supplier's order file", False),
     ("circuit_variants", "circuit.variants", "A design's alternatives and what each changes", True),
     ("circuit_compare_variants", "circuit.compare_variants", "A design's alternatives run side by side", True),

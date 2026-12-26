@@ -108,6 +108,7 @@ sorunu yeniden üretir, nedenini bulur ve kaydedilen durumdan bir düzeltmeyi de
 | Her okumanın, eylemin ve olayın biçimini bilmek (sürümlü JSON Şeması) | `api.schema`, `hello {schema_version}` | `robotwin://api/schema` kaynağı |
 | Devreyi pinden pine kurmak, denetlemek, çalıştırıp kaydetmek | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
 | Devrenin elektrik kurallarını denetlemek, önemlerini ayarlamak, bir işareti nedeniyle kabul etmek | `circuit.erc`, `circuit.edit` | `circuit_erc`, `circuit_build` |
+| Devrede ya da koşuda neyin yanlış olduğunu ve ne yapılacağını bulmak; yananların yerine yeni parça koymak | `circuit.diagnose`, `circuit.part`, `circuit.repair` | `circuit_diagnose`, `sim_repair` |
 | Tasarımın varyantlarını tutmak, birini seçmek, yan yana koşturmak | `circuit.variants`, `circuit.compare_variants`, `circuit.edit` | `circuit_variants`, `circuit_compare_variants`, `circuit_build` |
 | Devreyi araç yapmak, algılayıcı, kart ve motorlarını araca yerleştirmek, araca kol ya da tutucu bağlamak | `circuit.vehicle`, `circuit.edit` | `circuit_vehicle`, `circuit_build` |
 | Alınacak parçaları kaynak ve fiyatlarıyla listelemek, tedarikçinin sipariş dosyasını yazmak | `circuit.bom`, `circuit.edit` | `circuit_bom`, `circuit_build` |

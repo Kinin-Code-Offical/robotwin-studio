@@ -17,7 +17,22 @@ namespace RobotTwin.CoreSim.Tests
 
         private static SchematicPart Add(Schematic sch, string preset, double x, double y = 0) => sch.AddPart(Lib, preset, new GridPoint(x, y));
 
-        private static List<Diagnosis> Analyze(Schematic sch) => CircuitDiagnostics.Analyze(sch, Lib);
+        private static List<Diagnosis> Analyze(Schematic sch) => InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib));
+
+        /// <summary>[ariza-api] Each finding says all it says in English too.</summary>
+        internal static List<Diagnosis> InEnglishToo(List<Diagnosis> found)
+        {
+            var still = new List<string>();
+            foreach (var d in found)
+            {
+                var e = d.InEnglish();
+                still.AddRange(new[] { e.Title, e.Detail, e.Suggestion }.Where(text => System.Text.RegularExpressions.Regex.IsMatch(text,
+                    "[çğışöüÇĞİŞÖÜ]|\b(ve|ile|bir|yok|var|devre|gerilim|sigorta|pini|kart|en az|anma)\b")).Select(text => d.Code + ": " + text));
+            }
+
+            Assert.Empty(still);
+            return found;
+        }
 
         private static (List<Diagnosis> List, AnalogSimulator Sim, CompiledCircuit Compiled, StressTracker Stress) Simulate(Schematic sch, double seconds, bool damage = false)
         {
@@ -31,7 +46,7 @@ namespace RobotTwin.CoreSim.Tests
                 stress.Sample(compiled.Circuit, sim.Time);
             }
 
-            return (CircuitDiagnostics.Analyze(sch, Lib, compiled, sim, stress), sim, compiled, stress);
+            return (InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib, compiled, sim, stress)), sim, compiled, stress);
         }
 
         [Fact]

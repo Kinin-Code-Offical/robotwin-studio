@@ -108,6 +108,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Know the shape of every reading, action and event (versioned JSON Schema) | `api.schema`, `hello {schema_version}` | resource `robotwin://api/schema` |
 | Build a circuit pin to pin, check it, run and save it | `circuit.new`, `circuit.edit`, `circuit.netlist`, `circuit.run`, `circuit.save` | `circuit_build`, `circuit_run` |
 | Check a circuit's electrical rules, set their severities, accept a marker with its reason | `circuit.erc`, `circuit.edit` | `circuit_erc`, `circuit_build` |
+| Find what is wrong with a circuit or a run and what to do about it; put new parts in for those that burnt | `circuit.diagnose`, `circuit.part`, `circuit.repair` | `circuit_diagnose`, `sim_repair` |
 | Keep a design's alternatives, choose one, run them side by side | `circuit.variants`, `circuit.compare_variants`, `circuit.edit` | `circuit_variants`, `circuit_compare_variants`, `circuit_build` |
 | Make a circuit a vehicle, place its sensors, boards and motors on it, joint an arm or a gripper to it | `circuit.vehicle`, `circuit.edit` | `circuit_vehicle`, `circuit_build` |
 | List the parts to buy with sources and prices, write a supplier's order file | `circuit.bom`, `circuit.edit` | `circuit_bom`, `circuit_build` |

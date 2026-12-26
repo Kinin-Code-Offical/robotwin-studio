@@ -51,6 +51,22 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(methods.Count, ((JsonArray)doc["methods"]!).Count);
         }
 
+        /// <summary>
+        /// [ariza-api] A help that sends the reader to another method names one there is. (A method's fields are named the same
+        /// way; those told so are listed.)
+        /// </summary>
+        [Fact]
+        public void AMethodNamedInAHelpExists()
+        {
+            using var s = new ApiSession();
+            var help = ((JsonObject)Ok(s, "methods")).ToDictionary(kv => kv.Key, kv => (string)kv.Value!);
+            var families = help.Keys.Select(m => m.Split('.')[0]).ToHashSet();
+            string[] fields = { "actuator.mode", "experiment.json", "object.setting", "object.x", "sensor.field" };
+            var wrong = help.SelectMany(kv => Regex.Matches(kv.Value, @"(?<![\w./])([a-z]+)\.[a-z_]+\b").Where(m => families.Contains(m.Groups[1].Value) && !help.ContainsKey(m.Value) && !fields.Contains(m.Value))
+                .Select(m => kv.Key + ": " + m.Value)).ToList();
+            Assert.Empty(wrong);
+        }
+
         /// <summary>[sema-api] "format=json: json|csv" had "json: json" for its default and no choices; "string|null" did not let a null in.</summary>
         [Fact]
         public void AChoiceHasItsDefaultAmongItsValuesAndANullIsTold()

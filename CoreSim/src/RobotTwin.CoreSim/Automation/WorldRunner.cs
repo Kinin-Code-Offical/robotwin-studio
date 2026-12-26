@@ -512,6 +512,44 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
+        private protected override bool Cabled => true;
+
+        /// <summary>[ariza-api] The nets its cables make of its boards' and parts' own; one that broke or came out joins nothing.</summary>
+        private protected override IReadOnlyList<Net> WiredNets()
+        {
+            var nets = Compiled!.Netlist.Nets;
+            var at = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var to = new int[nets.Count];
+            for (int i = 0; i < nets.Count; i++)
+            {
+                to[i] = i;
+                foreach (var c in nets[i].Connections) at[c.RefDes + "." + c.Pin] = i;
+            }
+
+            int Root(int i)
+            {
+                while (to[i] != i) i = to[i];
+                return i;
+            }
+
+            foreach (var cable in World.Cables)
+            {
+                if (!Circuit!.CableDevices.TryGetValue(cable.Id, out var wire) || wire.IsFailed || wire.Resistance > 1e9) continue;
+                var (a, pinA) = WorldCompiler.Resolve(Circuit, cable.A);
+                var (b, pinB) = WorldCompiler.Resolve(Circuit, cable.B);
+                if (at.TryGetValue(a + "." + pinA, out int from) && at.TryGetValue(b + "." + pinB, out int into)) to[Root(from)] = Root(into);
+            }
+
+            return Enumerable.Range(0, nets.Count).GroupBy(Root).Select(group =>
+            {
+                var own = group.Select(i => nets[i]).ToList();
+                var named = own.FirstOrDefault(n => n.IsGround) ?? own.FirstOrDefault(n => !n.IsAutoNamed) ?? own[0];
+                var joined = new Net { Name = named.Name, IsGround = named.IsGround, IsAutoNamed = named.IsAutoNamed };
+                foreach (var n in own) joined.Connections.AddRange(n.Connections);
+                return joined;
+            }).ToList();
+        }
+
         /// <summary>[elle-isletme] A world has its own light, warmth, distances and loads; a roller or a tongue is pressed by what is there.</summary>
         protected override string? GivenBy(PartDefinition def, HandWorked hand) =>
             hand.Kind is HandWorked.Knob || hand.Kind is HandWorked.Level && hand.Quantity.Length == 0

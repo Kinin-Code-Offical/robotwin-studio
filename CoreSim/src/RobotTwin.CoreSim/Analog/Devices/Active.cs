@@ -1210,6 +1210,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_nc != null) _nc.Closed = true;
         }
 
+        /// <summary>[ariza-api] The contacts that are gone; null: both are there.</summary>
+        internal Switch? Burnt => _no is { IsFailed: true } ? _no : _nc is { IsFailed: true } ? _nc : null;
+
         /// <summary>[kontak-yeni] A replacement relay: its coil and its contacts are new too.</summary>
         public override void Repair()
         {

@@ -455,10 +455,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
+        /// <summary>Where its PVC goes soft (°C).</summary>
+        public const double InsulationSoftensC = 105;
+
         private void Insulate(AcceptContext ctx)
         {
             if (Insulation <= 0 || _insulation >= 3) return;
-            int now = _temp >= 300 ? 3 : _temp >= 200 ? 2 : _temp >= 105 ? 1 : 0;
+            int now = _temp >= 300 ? 3 : _temp >= 200 ? 2 : _temp >= InsulationSoftensC ? 1 : 0;
             while (_insulation < now)
             {
                 _insulation++;

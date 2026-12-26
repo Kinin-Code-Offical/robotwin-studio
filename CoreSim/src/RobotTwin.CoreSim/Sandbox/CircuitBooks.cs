@@ -115,12 +115,12 @@ namespace RobotTwin.CoreSim.Sandbox
         public void Follow(AnalogSimulator sim)
         {
             if (ReferenceEquals(_sim, sim)) return;
-            if (_sim != null && _sim.StepTaken == Took) _sim.StepTaken = null;
+            if (_sim != null) _sim.StepTaken -= Took;
             _sim = sim;
             _entries.Clear();
             _all.Clear();
             _parts.Clear();
-            sim.StepTaken = Took;
+            sim.StepTaken += Took;   // [ariza-api] the run's loads are followed beside it
         }
 
         private Entry EntryOf(AnalogDevice d)

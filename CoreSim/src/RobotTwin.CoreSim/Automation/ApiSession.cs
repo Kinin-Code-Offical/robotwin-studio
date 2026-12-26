@@ -957,7 +957,7 @@ namespace RobotTwin.CoreSim.Automation
 
             // ---------------------------------------------------------------- circuit
             Add("circuit.voltage", "{node: text (a net's name, or \"object:pin\")} → number (V)", p => J.N(R.NodeVoltage(J.ReqStr(p, "node"))));
-            Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults", p =>
+            Add("circuit.part", "{ref: \"O3\" | \"O1/R2\" | refdes} → its current, temperature and faults, and how much of its ratings it uses and has used at most", p =>
                 R.PartState(R.PartRef(J.ReqStr(p, "ref"))));
             Add("circuit.signals", "{prefix?, max?} → {name: value} — the solver's signals, all of them or the first max", p => R.Signals(J.Str(p, "prefix") ?? string.Empty, J.Int(p, "max", 1, 1_000_000) ?? int.MaxValue));   // [kesik-liste]
         }
