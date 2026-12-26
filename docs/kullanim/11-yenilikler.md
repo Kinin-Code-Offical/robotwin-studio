@@ -2,6 +2,63 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.14 — 26 Aralık 2026 (Erken erişim)
+
+**Parçalar yapıldıkları gibi kırılıyor: baskı katmanlarının arasından, ahşap ve kontrplak lifi boyunca ayrılıyor, cam ve beton çekilince basılınca taşıdığının küçük bir payında kopuyor, zayıf vuruş yarıda duran bir çatlak bırakıyor. Kart üstündeki parçalar lehiminden sökülüyor, yapıştırıcı kenarından açılıyor. Araç kendi modüllerini okuyor, istenen hızı tutuyor, geri gidiyor, dört tekerle ve kodlayıcılı motorla da yürüyor; kendisi, zemini ve kolları API'den kuruluyor. Büyük parçaların gerilme hesabı üçte bir bellek istiyor.**
+
+### Yenilikler
+
+- **Baskı katmanı ve ahşap lifi:** baskı katmanlarının arasında, boyunca taşıdığının yaklaşık yarısında ayrılır; ahşap lifi boyunca yarılır. Yön Özellikler'de **Katman yönü** ya da **Lif yönü**, API'de `grain`. Doluluk da sayılır: %30 dolu PLA parça dolunun 0,55'i kadar sağlam ve katıdır. Tasarım sayfasının dayanım analizi, render'ın güvenlik katsayısı, yorulma ve esneyen parçalar bunu bilir.
+- **Yarıda duran çatlak:** kırmaya yetmeyen vuruş gevrek parçada bir çatlak bırakır; çizgi olarak görünür, sonraki vuruş oradan sürer. Analizin kaydında, oynatmada ve API'nin resimlerinde de vardır.
+- **Karttan kopan elektronik parça:** her parçayı kendi lehimi ve bacakları tutar. Kablo çekince, vurunca ya da kart ansızın durunca sökülür, kendi modeliyle yerde durur, devreden çıkar.
+- **Yapıştırıcı, bant ve lehim** çekildiği gibi bırakır: kolla açılan ek kenarından başlar, kısa vuruşun ayırmaya yetecek enerjiyi getirmesi gerekir.
+- **Naylon, PTFE, köpük, beton ve seramik** kendi dayanımı, katılığı, ağırlığı ve rengiyle. Kendi malzemenize basınç dayanımı yazılabilir.
+- **Araçta LiDAR ve kamera modülü,** kendi GPS'i, pusulası, IMU'su, ivmeölçeri ve kodlayıcısı: çizim gerçek karttaki gibi okur, API adıyla verir. Araç bunlarla odasının haritasını çıkarır.
+- **Dört tekerlekli araç,** kodlayıcılı redüktörlü motor, iki köprülü L298N ve TB6612FNG kartları.
+- **API'den araç:** devre araca çevrilir, parçaları yerleştirilir; kol, kıskaç ve çatal takılır; zemini, engebesi, bantları ve engelleri kurulur; montajı devresinden oluşturulur.
+- **Elle çalıştırma API'den:** düğmeye basılır, anahtar kapatılır, potansiyometre çevrilir, sensörün gördüğü ışık ya da uzaklık verilir (`control.list`, `control.set`).
+- **Düğmenin, anahtarın ve rölenin kontağı seker:** basışları kesmeyle sayan çizim gerçek karttaki gibi fazla sayar. Süresi parçada **Kontak sekmesi** değeridir; 0 temiz kontaktır.
+- **Yanan parçaları yenilemek API'den:** `circuit.repair` devrede, araçta ve dünyada çalışır.
+- **Çakışma listesi** iki parçanın ne kadar iç içe girdiğini de söyler.
+
+### Değişenler
+
+- **Gerilme hesabı:** büyük parça bir önceki sürümün üçte biri kadar bellek ister (13,5 yerine 4,3 GB), sonuç son basamağına kadar aynıdır. Ayrıntılı modeller yirmi kata kadar hızlı ağlanır: bir aracın 15 paneli 425 yerine 53 saniyede.
+- **Uno'lu ve Nano'lu dünyalar** 1,7 kata kadar hızlıdır: servo kol 320 yerine 184, baskı makinesinin Z ekseni 402 yerine 256 milisaniyede bir simülasyon saniyesi koşar. Programın gördüğü ve yaptığı bit bit aynıdır.
+- **Çok parçaya kıran vuruş** yarı sürede hesaplanır; sonuç aynıdır.
+- **Adım motorlu devre** üçte bir daha kısa sürer ve bobin akımı tamdır. Sayısal hatların kenarları devreyi daha az böler.
+- **Kontrplak ve MDF** kalınlığı boyunca yumuşaktır: MDF 37, kontrplak 7 kat. Ahşap ve karbon lifine dik yönde yumuşaktır; kısa, kalın raf ve sıkılan çıta buna göre eğilir.
+- **Kırık parçanın kalanı** bütününden sağlamdır, kırıldığı kusur gitmiştir: vurulan cam şerit 48 yerine 20 parçaya ayrılır.
+- **DC motorun sargısı** demirinin kaybını taşır; PWM kenarında çınlamaz.
+- **Durgun su,** içinde yüzenlerle birlikte uykuya geçer.
+- **Araçtaki sensörler** dünyadakilerle aynı modelden çalışır: ultrasonik modül duvarın üstünü, zemini ve eğik yüzeyi duyar, MPU-6050 kalibrasyon ister, çizgi modülü zemini 4 mm'den görür.
+- **`drive.differential`** araçta istenen hızı tutar; eskiden tahmini en yüksek hızın payını veriyordu.
+- **Araç API'nin resimlerinde** kendi parçalarıyla çizilir.
+
+### Düzeltmeler
+
+- **Elektrik kesilen parçalar:** basılan acil durdurma iki kontağını, kaçak akım rölesi iki kutbunu birden açar; şalterlerin Dünya sayfasında aç/kapat düğmesi var.
+- **Montaj sayfasında** kopan teker aksında, sökülen modül güvertede çizili kalmaz; eğik takılan sensör eğik görünür.
+- **Cam, seramik, beton ve akrilik** çekmede ve basmada ayrı dayanımla değerlendirilir; basılan cam, çekmede kırıldığı yükte kırılıyor görünüyordu.
+- **Parçanın ortasından kaçık ekteki vuruş** büyüyüp gitmez. Aynı vuruş, vuran önce adlandırılınca üçte bir gerilme vermez.
+- **Aralıklı üç dokunuş** süren tek yük sayılmaz.
+- **Röle** veri sayfasının dediği yükü keser, daha güçlü doğru akımda arkı sürer; 24 V ve 2 A'i kesen anahtar bırakır. Onarılan röle ve anahtarın kontakları yenidir.
+- **İç içe geçmiş, birbirine bağlı parçalar** patlayıp dağılmaz.
+- **Yaylı parçanın üstünde seken** cisim, geri verilen hızla ayrılır; %7'ye varan fark %1'in altına indi.
+- **100 m/s ve üstünde fırlatılan** parça önündeki bloğun içinden geçmez; fırlatılırken kırılan parça yoluna devam eder.
+- **Kart** üstündeki parçaların ağırlığıyla dengelenir; kırılınca iki yarısı momentumunu ve parçalarını taşır.
+- **Silindirler, ince örtüşmeler ve küçük kutular** değdikleri yerde bulunur; masada yuvarlanan para doğru durulur; mafsallı parçalar yere çarpınca enerji kazanmaz; üst üste duran yığın altındakiyle birlikte uyanır; döndürülmüş çubuğun yarısı hızla dönmez.
+- **Kablolar** parçaların köşesinden dolanır, içinden geçmez; kurulan aracın kabloları yerine yetişir.
+- **Karıştırılan su** yuvarlak bardakta dönmeyi sürdürür. Su yalnız kabının duvarlarından itilir; bardağın köşesinde taneler fırlamaz. Hassas render'da dibe çöken blok suyu savurmaz.
+- **Meşgul bilgisayar** ESP32, Pico ve STM32 kartını yeniden başlatmaz; yığını taşan görev uygulamayı kapatmaz, kart yeniden başlar.
+- **Motor sürücüleri** 3,3 V'luk kartın çıkışını doğru okur; DRV8833'lü araç geri gider, yerinde döner, frenler. Kodlayıcı hiçbir çizgiyi kaçırmaz.
+- **Yanan parça** beslemesini bırakır; kısa devre olan transistör sonsuza dek akım çekmiyor.
+- **Devre çözücüsü** ters LED'li beslemede, beslemesiz op-amp'ta, ters duran MOSFET'te, uçları birleşik ampermetrede ve bobin arkasındaki servoda durmaz.
+- **İçi dışına dönük, kenardan değen ya da iç içe çizilmiş modeller** kendi yüzeyleriyle çözülür. Çelik parçanın asal gerilmesi kırk kat küçük gösterilmez. Eğik kenarının üstünde duran parça o kenarda gerçeğin çok üstünde gerilme göstermez.
+- **Kesit (2B) hava akışı** Reynolds 400 ile 1000 arasında da sonuç verir; sürüklenme sayısız ya da ters yönde çıkabiliyordu.
+- **Çalışan sıvıyı ya da bütün sahneyi kadraja almak** hata vermez.
+- **İngilizce arayüzde** kapalı anahtar "Off", direnç "Resistor", pil kapasitesi "Capacitance" yazıyordu; düzeldi.
+
 ## 0.15.13 — 25 Aralık 2026 (Erken erişim)
 
 **Sürüş gerçek zamana yetişiyor: aracın gövdeleri, kabloları ve devresi aynı anda, ayrı çekirdeklerde hesaplanıyor. Sıvılar içlerindeki parçalarla birlikte çözülüyor: konan bardak suyunu tutuyor, hafif parçalar sakin duruyor. Gergin kablolar, yığınlar ve sıkıştırılan parçalar durulur, dişliler havada da tutar, kumaş 1,3–2,7 kat hızlı. ESP32 çizimleri hızlı kipte çekirdeğin daha çoğunu kullanıyor. PLC sayfası dilin bütün işlevlerini tanıyor; devre, kart, arazi, montaj ve dünya baştan sona API'den de kuruluyor.**

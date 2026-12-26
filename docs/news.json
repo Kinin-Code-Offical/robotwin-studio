@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-14",
+      "date": "2026-12-26",
+      "title": "0.15.14: yapıldığı gibi kırılan parçalar, kendi modüllerini okuyan araç",
+      "body": "- **Kırılma:** baskı katmanlarının arasından, ahşap lifi boyunca ayrılıyor; cam ve beton çekmede ve basmada ayrı dayanıyor; zayıf vuruş yarıda duran bir çatlak bırakıyor.\n- **Kart ve ekler:** elektronik parçalar lehiminden sökülüyor, yapıştırıcı kenarından açılıyor.\n- **Araç:** LiDAR, kamera, GPS, pusula, IMU ve kodlayıcısını okuyor, istenen hızı tutuyor, geri gidiyor; dört teker, kodlayıcılı motor, L298N ve TB6612FNG.\n- **API:** araç, zemini, kolları ve montajı kurulur; düğme ve sensörler elle çalıştırılır.\n- **Gerilme hesabı:** büyük parçada üçte bir bellek, ayrıntılı modelde yirmi kata kadar hızlı ağ.\n- **Devre:** adım motorlu devre üçte bir hızlı, bobin akımı tam; Uno'lu dünya 1,7 kata kadar hızlı; düğme ve röle kontağı seker; meşgul bilgisayar kartı yeniden başlatmıyor.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.14: parts that break by the way they are made, a vehicle that reads its own modules",
+        "body": "- **Breaking:** a print comes apart between its layers, wood along its grain; glass and concrete bear a pull and a press differently; a weak blow leaves a crack that stops.\n- **Boards and joints:** electronic parts tear off their solder, glue opens from its edge.\n- **Vehicles:** they read their LiDAR, camera, GPS, compass, IMU and encoders, keep the speed asked for and drive backwards; four wheels, encoder motors, the L298N and the TB6612FNG.\n- **API:** a vehicle, its ground, its arms and its assembly are built; buttons and sensors are worked by hand.\n- **Stress:** a third of the memory for a large part, detailed models meshed up to twenty times sooner.\n- **Circuits:** a stepper motor's circuit in a third less time, its coils' current exact; worlds with an Uno up to 1.7 times as fast; the contacts of buttons and relays bounce; a busy computer does not restart a board.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-13",
       "date": "2026-12-25",
       "title": "0.15.13: gerçek zamana yetişen sürüş, içindekilerle çözülen sıvılar",

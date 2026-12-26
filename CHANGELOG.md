@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.14] - 2026-12-26 (Early access)
+
 ### Added
 
 - **A crack that stopped is in a recording too.** An analysis keeps the cracks of its run as it keeps the pieces: its replay and its pictures draw each from the blow that left it on, longer after the next, on the piece it is in once the part breaks, and a saved file opened again has them. The API's pictures (`render.frame`, `analysis.frame`) draw them in a running world as well. [catlak-kayit]

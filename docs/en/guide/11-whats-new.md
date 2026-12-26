@@ -2,6 +2,63 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.14 — 26 December 2026 (Early access)
+
+**Parts break by the way they are made: a print comes apart between its layers, wood and plywood along their grain, glass and concrete give when pulled at a small share of what they bear pressed, and a weak blow leaves a crack that stops. Electronic parts tear off their solder, and glue opens from its edge. A vehicle reads its own modules, keeps the speed asked for, drives backwards, and goes on four wheels and on encoder motors too; the vehicle, its ground and its arms are built through the API. A large part's stress takes a third of the memory.**
+
+### Added
+
+- **A print's layers and a wood's grain:** a print comes apart between its layers at about half of what it bears along them, and wood splits along its grain. The way they lie is **Layer direction** or **Grain direction** in Properties, `grain` in the API. Infill counts too: a PLA part filled 30 % is 0.55 as strong and as stiff as a solid one. The Design page's strength analysis, a render's safety factor, wear and flexible parts all know it.
+- **A crack that stops:** a blow too weak to part a brittle part leaves a crack; it is drawn as a line, and the next blow goes on from there. It is in an analysis's recording, its replay and the API's pictures as well.
+- **Electronic parts that come off a board:** each is held by its own solder and leads. Pulled by a cable, struck, or as the board stops short, it tears off, lies on the floor as the part it is and is gone from the circuit.
+- **Glue, tape and solder** let go the way they are pulled: a joint opened by a lever starts at its edge, and a short blow has to bring the energy parting takes.
+- **Nylon, PTFE, foam, concrete and ceramic** with their own strength, stiffness, weight and colour. A material of your own takes a compressive strength.
+- **LiDAR and camera modules on a vehicle,** and its own GPS, compass, IMU and encoders: a sketch reads them as on the real board, and the API by name. With them a vehicle maps its room.
+- **Vehicles with four wheels,** gear motors with an encoder, and the L298N and TB6612FNG boards with both their bridges.
+- **Vehicles through the API:** a circuit is made a vehicle and its parts placed on it; arms, grippers and forks are fitted; its ground, hills, tapes and obstacles are laid out; its assembly is built from its circuit.
+- **Worked by hand through the API:** a button is pressed, a switch closed, a potentiometer turned, a sensor given the light or the distance it sees (`control.list`, `control.set`).
+- **The contacts of buttons, switches and relays bounce:** a sketch that counts presses by an interrupt counts too many, as on a real board. How long is the part's **Contact bounce**; 0 is a clean contact.
+- **Burnt parts are replaced through the API:** `circuit.repair` works in a circuit, on a vehicle and in a world.
+- **The clash list** tells how deep two parts share space.
+
+### Changed
+
+- **Stress:** a large part takes a third of the memory it took (4.3 GB instead of 13.5), with the same answer to the last digit. Detailed models are meshed up to twenty times sooner: 15 panels of a car in 53 seconds instead of 425.
+- **Worlds with an Uno or a Nano** run up to 1.7 times as fast: a simulated second of the servo arm takes 184 milliseconds instead of 320, of the printer's Z axis 256 instead of 402. What the program sees and does is the same to the last bit.
+- **A blow that breaks a part into many pieces** is worked out in half the time, with the same result.
+- **A circuit with a stepper motor** runs in a third less time, and its coils' current is exact. The edges of digital lines interrupt the circuit less.
+- **Plywood and MDF** are soft through their thickness: MDF 37 times, plywood 7. Wood and carbon are soft across their fibres; a short thick shelf and a clamped lath bend by that.
+- **What is left of a broken part** is stronger than the whole was, since the flaw it broke at is gone: a struck glass strip goes into 20 pieces instead of 48.
+- **A DC motor's winding** has its iron's loss, and does not ring at a PWM edge.
+- **Still water** sleeps together with what floats in it.
+- **A vehicle's sensors** run the same models as a world's: the ultrasonic module hears a wall's top, the floor and a leaning face, an MPU-6050 wants calibrating, the line module sees the floor from 4 mm.
+- **`drive.differential`** keeps a vehicle at the speed asked for; it used to give a share of a guessed top speed.
+- **A vehicle in the API's pictures** is drawn by its own parts.
+
+### Fixed
+
+- **What cuts the power:** a pressed emergency stop opens both its contacts and a residual-current breaker both its poles; breakers have an open and close button on the World page.
+- **On the Assembly page** a wheel that came off is no longer drawn on its axle, nor a module that tore off on the deck; a sensor mounted at a tilt is drawn tilted.
+- **Glass, ceramic, concrete and acrylic** are judged by what they bear pulled and what they bear pressed; pressed glass was said to break at the load that breaks it pulled.
+- **A blow through a joint beside a part's middle** no longer runs away. The same blow no longer gives a third of the stress when what struck is named first.
+- **Three taps apart in time** are not one load that stays.
+- **A relay** breaks the load its data sheet says and keeps its arc under a stronger direct current; a switch lets go of 24 V and 2 A. A repaired relay or switch has new contacts.
+- **Jointed parts wedged in one another** do not fly apart.
+- **What bounces on a springy part** leaves at the speed the part gives back; up to 7 % off before, under 1 % now.
+- **What is thrown at 100 m/s and more** does not pass through the block before it; what breaks as it is thrown flies on.
+- **A circuit board** balances by the weight of what stands on it; when it breaks, its halves carry their momentum and their parts.
+- **Cylinders, thin overlaps and small boxes** are found where they touch; a coin rolling on a table comes to rest as it should; hinged parts gain no energy as they strike the floor; a pile wakes with what carries it; half of a turned bar is not spun up.
+- **Cables** go round a part's corners instead of through it, and a built vehicle's cables reach.
+- **Stirred water** goes on turning in a round glass. Water is pushed only by the walls its vessel has; drops no longer shoot off in a glass's corner. In a precise render a sinking block does not throw the water up.
+- **A busy computer** no longer restarts an ESP32, a Pico or an STM32; a task that runs out of its stack does not end the app, its board starts again.
+- **Motor drivers** read a 3.3 V board's pins rightly; a vehicle on a DRV8833 goes backwards, turns on the spot and brakes. An encoder misses no line.
+- **A burnt-out part** lets go of its supply; a transistor that failed short does not carry current for ever.
+- **The circuit solver** does not stop at a supply behind a reversed LED, an op-amp without a supply, a MOSFET lying backwards, an ammeter with its leads together or a servo behind a coil.
+- **Models with their faces turned in, touching along an edge or drawn through one another** are solved on their own surfaces. A steel part's principal stress is no longer shown forty times too small. A part standing on a bevelled edge does not show far more stress there than it has.
+- **The section (2D) air flow** has an answer between Reynolds numbers of 400 and 1000 too; its drag could come out as no number or the wrong way round.
+- **Framing a running liquid or the whole scene** no longer ends in an error.
+- **In English** a closed switch read "Off", a resistance "Resistor" and a battery's capacity "Capacitance"; corrected.
+
 ## 0.15.13 — 25 December 2026 (Early access)
 
 **A drive keeps up with real time: a vehicle's bodies, its cables and its circuit are computed at once, each on a core of its own. Liquids are solved together with what is in them: a cup that is set down keeps its water, and light things lie still. Taut cables, stacks and squeezed parts come to rest, gears hold in the air too, and cloth is 1.3 to 2.7 times as fast. The PLC page knows every function of the language; a circuit, a board, terrain, an assembly and a world can be made through the API from beginning to end.**
