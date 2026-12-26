@@ -163,7 +163,7 @@ Doğrulama (`AcAnalysisTests`): 1 kΩ / 1 µF alçak geçiren süzgeç 159,15 Hz
 **Arıza tespiti** sekmesi devrenizdeki tasarım hatalarını bulur.
 
 - **Analiz et:** devreyi kurallara göre tarar: besleme kısa devresi, dirençsiz LED, ters LED, ters elektrolitik kondansatör, boşta kalan girişler, toprak eksikliği, pinden doğrudan motor sürme, geri dönüş (flyback) diyodu eksikliği, regülatör sorunları…
-- **Simülasyonda canlı:** simülasyon sırasında parçaların sınır değerlerine ne kadar yaklaştığını, pilin aşırı yüklenip yüklenmediğini (pil, motor sürücü, sigorta ve direnç bir saniye süren yükle yargılanır: motorun yol alması sayılmaz), düğme, anahtar ve röle kontağından geçen akımı (6 mm'lik bir düğme 50 mA, bir SRD rölesi 10 A taşır; sizinki başkaysa **Kontak akımı** değerini yazın), güç kaynağının CC moduna girip girmediğini ve multimetre sigortasını izler.
+- **Simülasyonda canlı:** simülasyon sırasında parçaların sınır değerlerine ne kadar yaklaştığını, pilin aşırı yüklenip yüklenmediğini (pil, motor sürücü, sigorta ve direnç bir saniye süren yükle yargılanır: motorun yol alması sayılmaz), düğme, anahtar ve röle kontağından geçen akımı (6 mm'lik bir düğme 50 mA, bir SRD rölesi 10 A taşır; sizinki başkaysa **Kontak akımı** değerini yazın), motor sürücünün besleme gerilimini, step motorun faz akımını ve kaçırdığı adımları, anahtarlamalı regülatörün çıkışını neden tutamadığını, güç kaynağının CC moduna girip girmediğini ve multimetre sigortasını izler.
 - **Neden?:** yanan bir parçanın neden yandığını açıklar.
 
 Programlar aynı bulguları İngilizce olarak [API](15-ai-ajanlari.md)'nin `circuit.diagnose` yönteminden alır. `circuit.energy` ise devrenin enerjisinin nereye gittiğini parça parça söyler: ne kadarı

@@ -813,6 +813,7 @@ Nothing is assumed: a gear on no shaft falls, a shaft in no bearing is not held,
 
 **Stepper motor:** build a whole axis with the NEMA 17 (17HS4401 or the pancake 17HS08) and the A4988 driver from the **Parts** tab. Wire it up:
 - 12 V → VMOT, 5 V → VDD;
+- RST → the SLP beside it (left open, it keeps an A4988 in reset and the motor doesn't turn);
 - a board's pin or a square wave to STEP, the direction to DIR;
 - 1A/1B → the motor's A+/A−, 2A/2B → B+/B−.
 
@@ -826,7 +827,7 @@ The driver counts STEP edges, microsteps down to 1/16 with MS1–MS3, and drives
 The motor counts the steps it loses: the event log tells the first, and **Fault finding** how many steps and degrees its shaft stands from where the pulses say. On the oscilloscope and in a recording it is the `LOST` channel.
 
 Two more drivers sit beside the A4988, with the same pinout:
-- **DRV8825:** 1/32 microstepping with M0–M2. It makes its own 3.3 V logic and has no VDD pin (that pin is FAULT). VMOT 8.2–45 V.
+- **DRV8825:** 1/32 microstepping with M0–M2. It makes its own 3.3 V logic and has no VDD pin (that pin is FAULT). It pulls RST and SLP to ground inside: connect both to 3.3–5 V. VMOT 8.2–45 V.
 - **TMC2209:** 1/8, 1/16, 1/32 or 1/64 with MS1/MS2. It spreads each step to 1/256 between two STEP edges (MicroPlyer), so the motor turns quietly and smoothly. VM 4.75–29 V.
 
 Set the current limit with the driver's **Current limit** value; it stands for the Vref setting on the board.

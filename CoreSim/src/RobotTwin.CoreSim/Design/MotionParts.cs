@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Design
                     double rated = Math.Max(0.05, c.Num("irated", 1.7));
                     var m = c.Add(new StepperMotor(c.RefDes, c.Pin("A+"), c.Pin("A-"), c.Pin("B+"), c.Pin("B-"))
                     {
+                        RatedCurrent = rated,   // [sinir-adim]
                         Resistance = c.Num("resistance", 1.5),
                         Inductance = c.Num("inductance", 2.8e-3),
                         // Holding torque is quoted with both phases at rated current (full step): √2 of one phase's.

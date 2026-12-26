@@ -147,6 +147,73 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [sinir-adim] A stepper motor and its driver are held against what they are made for: the phases' current against the motor's, the
+        /// driver's junction against its shutdown, its supplies against what its chip starts from. They burnt without a word before.
+        /// </summary>
+        [Fact]
+        public void AStepperMotorAndItsDriverAreHeldAgainstTheirRatings()
+        {
+            // 2 A on a motor wound for 1.0: each phase carries 1.41 A for good
+            var (list, _, compiled, _) = Simulate(Stepper("a4988", "RST-SLP", imax: "2", motor: "nema17-17hs08"), 1.5);
+            var over = list.Single(d => d.Code == "OVER_RATING" && d.Severity == DiagnosisSeverity.Error).InEnglish();
+            Assert.EndsWith(": phase current above its rating", over.Title);
+            Assert.Equal("Phase current 1.41 A, rated 1 A (141% used).", over.Detail);
+            Assert.StartsWith("Lower the driver's current limit: ", over.Suggestion);
+            Assert.DoesNotContain(Simulate(Stepper("a4988", "RST-SLP"), 1.5).List, d => d.Code is "OVER_RATING" or "DRIVER_NO_SUPPLY" or "DRIVER_NO_LOGIC" or "DRIVER_THERMAL" or "DRIVER_ASLEEP");
+
+            var sch = Stepper("a4988", "RST-SLP");
+            compiled = CircuitCompiler.Compile(sch, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-4 });
+            sim.Initialize();
+            var chip = compiled.Circuit.Devices.OfType<StepperDriver>().Single();
+            chip.Thermal.Reset(170);
+            sim.Step(1e-3);
+            Assert.False(chip.Enabled);
+            Assert.Single(InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib, compiled, sim)), d => d.Code == "DRIVER_THERMAL");
+
+            Assert.Single(Simulate(Stepper("drv8825", "RST-VDD SLP-VDD", "7"), 0.05).List, d => d.Code == "DRIVER_NO_SUPPLY");
+            var dark = Stepper("a4988", "RST-SLP");
+            dark.Parts.Where(p => p.Parameters.TryGetValue("voltage", out var v) && v == "5").Single().Parameters["voltage"] = "2";
+            Assert.Single(Simulate(dark, 0.05).List, d => d.Code == "DRIVER_NO_LOGIC");
+        }
+
+        /// <summary>
+        /// [anahtar-regulator] A switching regulator says why its output is not what it is set to: nothing did. The buck for 5 V (LM2596) from 12 V
+        /// is fine at 1 A; from 5 V it lacks headroom, from 4 V it doesn't start, at 6 A it is at its limit; past 40 V it is over its rating.
+        /// </summary>
+        [Theory]
+        [InlineData("lm2596-module", 12, 5, "", 4.9, 5.1)]
+        [InlineData("lm2596-module", 5, 5, "REG_DROPOUT", 3, 4.5)]
+        [InlineData("lm2596-module", 4, 5, "REG_UNDERVOLTAGE", -0.1, 0.1)]
+        [InlineData("lm2596-module", 12, 0.8, "REG_LIMIT", 2.5, 3)]
+        [InlineData("lm2596-module", 43, 50, "OVER_RATING", 4.9, 5.1)]
+        [InlineData("mt3608-module", 3.7, 10, "", 4.9, 5.1)]
+        [InlineData("mt3608-module", 9, 10, "REG_PASSES", 8, 9)]
+        public void ASwitchingRegulatorSaysWhyItsOutputIsNotWhatItIsSetTo(string module, double volts, double ohms, string code, double least, double most)
+        {
+            var sch = new Schematic();
+            SchematicPart src = Add(sch, "dc-source", 0), u = Add(sch, module, 40), r = Add(sch, "res-470", 80);
+            src.Parameters["voltage"] = volts.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            r.Parameters["resistance"] = ohms.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            r.Parameters["power"] = "100";
+            Tie(sch, src, "+", "VIN");
+            Tie(sch, src, "-", "GND");
+            Tie(sch, u, "IN+", "VIN");
+            Tie(sch, u, "IN-", "GND");
+            Tie(sch, u, "OUT+", "VOUT");
+            Tie(sch, u, "OUT-", "GND");
+            Tie(sch, r, "A", "VOUT");
+            Tie(sch, r, "B", "GND");
+            var (list, sim, compiled, _) = Simulate(sch, 0.2);
+            var conv = compiled.Circuit.Devices.OfType<SwitchingRegulator>().Single();
+            Assert.InRange(conv.OutputVoltageNow, least, most);
+            Assert.Equal(code.Length == 0 ? Array.Empty<string>() : new[] { code }, list.Where(d => d.Severity != DiagnosisSeverity.Info && (d.Code.StartsWith("REG_", StringComparison.Ordinal) || d.Severity == DiagnosisSeverity.Error)).Select(d => d.Code));
+            conv.Thermal.Reset(170);
+            sim.Step(1e-4);
+            Assert.Single(InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib, compiled, sim)), d => d.Code == "REG_THERMAL");
+        }
+
         [Fact]
         public void LedStraightAcrossABatteryNeedsAResistor()
         {

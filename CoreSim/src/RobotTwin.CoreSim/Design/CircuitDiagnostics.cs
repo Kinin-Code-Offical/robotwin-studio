@@ -517,6 +517,13 @@ namespace RobotTwin.CoreSim.Design
                     if (drv.MaxSupply > 0 && drv.SpeaksForItsChip)   // [surucu-gerilim]
                         yield return new DeviceLoad("VM", "Motor beslemesi", "V", drv.MaxSupply, LoadJudged.ByPeak, d => ((AveragedPwmDriver)d).SupplyVoltage);
                     break;
+                case StepperMotor { RatedCurrent: > 0 } stepper:   // [sinir-adim]
+                    yield return new DeviceLoad("I", "Faz akımı", "A", stepper.RatedCurrent, LoadJudged.ByRms, d => ((StepperMotor)d).PhaseCurrent, lasting: true);
+                    break;
+                case SwitchingRegulator conv:   // [anahtar-regulator]
+                    if (conv.MaxInput > 0) yield return new DeviceLoad("VIN", "Giriş gerilimi", "V", conv.MaxInput, LoadJudged.ByPeak, d => ((SwitchingRegulator)d).InputVoltage);
+                    if (conv.CurrentLimit > 0) yield return new DeviceLoad("I", "Bobin akımı", "A", conv.CurrentLimit, LoadJudged.ByMean, d => ((SwitchingRegulator)d).OutputCurrent, lasting: true);
+                    break;
                 case StepperDriver step:
                     yield return new DeviceLoad("VM", "Motor beslemesi", "V", step.MaxVmot, LoadJudged.ByPeak, d => ((StepperDriver)d).SupplyVoltage);
                     break;
@@ -545,6 +552,9 @@ namespace RobotTwin.CoreSim.Design
                 LinearRegulator { Thermal: { } } reg => Temp(reg.Thermal.TemperatureC, reg.ShutdownTempC),
                 DcMotor motor => Temp(motor.Thermal.TemperatureC, motor.MaxWindingTempC),
                 AveragedPwmDriver drv => Temp(drv.Thermal.TemperatureC, 150.0),
+                StepperMotor stepper => Temp(stepper.Thermal.TemperatureC, stepper.MaxWindingTempC),   // [sinir-adim]
+                StepperDriver step => Temp(step.Thermal.TemperatureC, step.ShutdownC),
+                SwitchingRegulator conv => Temp(conv.Thermal.TemperatureC, conv.ShutdownC),
                 Battery { CapacityAh: > 0 } b => Temp(b.Thermal.TemperatureC, b.IsLithium ? 60.0 : 55.0),
                 _ => null
             };
@@ -655,6 +665,7 @@ namespace RobotTwin.CoreSim.Design
             CheckFloatingInputs(m, list);
             CheckMotorsAndCoils(m, list);
             CheckRegulators(m, list, ambientC);
+            CheckConverters(m, list);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
             if (!m.Cabled) CheckGround(m, list);
@@ -754,7 +765,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 foreach (var device in kv.Value)
                 {
-                    if (!device.IsFailed) continue;
+                    if (!device.IsFailed || device is AveragedPwmDriver { SpeaksForItsChip: false } half && half.Chip[0].IsFailed) continue;   // [surucu-gerilim] one chip, one damage
                     string what = device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{part} hasar gördü: {what}",
                         ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), part) { DetailEnglish = ExplainFailureInEnglish(m.Compiled, device, stress) });
@@ -1397,6 +1408,26 @@ namespace RobotTwin.CoreSim.Design
             }
 
             if (m.Sim == null || m.Compiled == null) return;
+            foreach (var (part, _, _) in m.Parts.Values)   // [sinir-adim]
+            {
+                if (m.Sim.Time <= 0 || m.Compiled.DevicesOf(part.RefDes).OfType<StepperDriver>().FirstOrDefault(d => !d.IsFailed) is not { } step) continue;
+                if (step.SupplyMissing)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_NO_SUPPLY", $"{part.RefDes}: motor beslemesi yetersiz",
+                        I($"Sürücünün motor beslemesi {Math.Max(0, step.SupplyVoltage):0.0} V; en az {step.MinimumVmot:0.##} V olmadan bütün çıkışlarını kapalı tutar."),
+                        "Motor beslemesini bağlayın ya da yükseltin.", part.RefDes)
+                    {
+                        TitleEnglish = $"{part.RefDes}: motor supply too low",
+                        DetailEnglish = I($"The driver's motor supply is {Math.Max(0, step.SupplyVoltage):0.0} V; under {step.MinimumVmot:0.##} V it keeps all its outputs off.")
+                    });
+                if (step.LogicMissing)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_NO_LOGIC", $"{part.RefDes}: mantık beslemesi yok",
+                        "Sürücünün mantık beslemesi 3 V'un altında: bütün çıkışlarını kapalı tutar.", "Mantık besleme ayağına (VDD, VIO) 3,3–5 V verin.", part.RefDes));
+                if (step.InThermalShutdown)
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_THERMAL", $"{part.RefDes}: termal kapanmada",
+                        I($"Sürücünün jonksiyonu {step.ShutdownC:0} °C'ye ulaştı; çıkışlarını kapattı, {step.ShutdownC - 15:0} °C'ye soğuyunca açar."),
+                        "Sürücünün akım sınırını düşürün ya da sürücüyü soğutun.", part.RefDes));
+            }
+
             foreach (var (part, _, _) in m.Parts.Values)
             {
                 if (m.Sim.Time > 0 && m.Compiled.DevicesOf(part.RefDes).OfType<AveragedPwmDriver>().FirstOrDefault(d => d.LogicMissing) is { } dead)
@@ -1474,6 +1505,39 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        /// <summary>[anahtar-regulator] Why a switching regulator's output is not what it is set to: nothing said so, and the load behind it only ran badly.</summary>
+        private static void CheckConverters(Model m, List<Diagnosis> list)
+        {
+            if (m.Sim is not { Time: > 0 } || m.Compiled == null) return;
+            foreach (var kv in m.Compiled.DevicesByPart)
+            {
+                foreach (var conv in kv.Value.OfType<SwitchingRegulator>())
+                {
+                    if (conv.IsFailed) continue;
+                    string who = Called(kv.Key), vin = I($"{conv.InputVoltage:0.00} V"), vout = I($"{conv.OutputVoltageNow:0.00} V"), set = I($"{conv.OutputVoltage:0.##} V");
+                    bool low = conv.OutputVoltageNow < 0.97 * conv.OutputVoltage;
+                    if (conv.InThermalShutdown)
+                        Say(DiagnosisSeverity.Error, "REG_THERMAL", "termal kapanmada", "in thermal shutdown", I($"Jonksiyon {conv.ShutdownC:0} °C'ye ulaştı ve regülatör durdu; soğuyunca yeniden açar."),
+                            I($"Its junction reached {conv.ShutdownC:0} °C and it stopped; it starts again once it has cooled."), "Yükü azaltın ya da regülatörü soğutun.");
+                    else if (conv.PassesItsInput)
+                        Say(DiagnosisSeverity.Warning, "REG_PASSES", "giriş, ayarlı çıkıştan yüksek", "its input is above its set output", $"Giriş {vin}, ayar {set}. Yükseltici regülatör girişi diyodundan geçirir, düşüremez: çıkış {vout}.",
+                            $"Its input is {vin}, its setting {set}. A boost regulator passes its input through its diode and can't bring it down: its output is {vout}.", "Girişi ayarlı çıkışın altında tutun ya da düşürücü (buck) bir regülatör kullanın.");
+                    else if (!conv.Running && conv.InputVoltage > 0.5)
+                        Say(DiagnosisSeverity.Error, "REG_UNDERVOLTAGE", "giriş, açılma geriliminin altında", "its input is below what it starts from", I($"Giriş {vin}; regülatör {conv.MinInput:0.##} V'un üstünde çalışmaya başlar."),
+                            I($"Its input is {vin}; it starts working above {conv.MinInput:0.##} V."), "Giriş gerilimini yükseltin.");
+                    else if (low && conv.InDropout)
+                        Say(DiagnosisSeverity.Warning, "REG_DROPOUT", "regülatör düşme geriliminde", "regulator in dropout", $"Giriş {vin}, {set} çıkış için yetmiyor: çıkış {vout}.",
+                            $"Its input of {vin} is not enough for an output of {set}: its output is {vout}.", "Giriş gerilimini yükseltin.");
+                    else if (low && conv.InCurrentLimit)
+                        Say(DiagnosisSeverity.Error, "REG_LIMIT", "akım sınırında", "at its current limit", $"Yük, {SiValue.Format(conv.CurrentLimit, "A")} sınırının verdiğinden fazlasını istiyor: çıkış {set} yerine {vout}.",
+                            $"The load asks for more than its limit of {SiValue.Format(conv.CurrentLimit, "A")} gives: its output is {vout} instead of {set}.", "Yükü azaltın veya daha güçlü regülatör seçin.");
+
+                    void Say(DiagnosisSeverity severity, string code, string title, string titleEnglish, string detail, string detailEnglish, string suggestion) =>
+                        list.Add(new Diagnosis(severity, code, $"{who}: {title}", detail, suggestion, who) { TitleEnglish = $"{who}: {titleEnglish}", DetailEnglish = detailEnglish });
+                }
+            }
+        }
+
         private static void CheckOpenPins(Model m, List<Diagnosis> list)
         {
             foreach (var (part, def, p) in m.Parts.Values)
@@ -1547,7 +1611,7 @@ namespace RobotTwin.CoreSim.Design
 
                     foreach (var s in byKey.Values)
                     {
-                        if (s.Ratio < 0.6) continue;
+                        if (s.Ratio < 0.6 || s.Key == "T" && device is AveragedPwmDriver { SpeaksForItsChip: false }) continue;
                         string who = device.Id == kv.Key ? Called(kv.Key) : $"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})";
                         var sev = s.Ratio > 1.0 ? DiagnosisSeverity.Error : s.Ratio >= 0.8 ? DiagnosisSeverity.Warning : DiagnosisSeverity.Info;
                         string valueText = SiValue.Format(Math.Abs(s.Value), s.Unit, 3), ratingText = SiValue.Format(s.Rating, s.Unit, 3);
@@ -1627,6 +1691,14 @@ namespace RobotTwin.CoreSim.Design
                 case Bjt _:
                 case Mosfet _:
                     return "Daha yüksek değerli bir transistör seçin veya yükü azaltın.";
+                case StepperMotor _:   // [sinir-adim]
+                    return "Sürücünün akım sınırını düşürün: iki fazın etkin akımı motorun anma akımını geçmemeli.";
+                case StepperDriver _ when s.Key == "T":
+                    return "Sürücünün akım sınırını düşürün ya da sürücüyü soğutun.";
+                case SwitchingRegulator _ when s.Key == "VIN":   // [anahtar-regulator]
+                    return "Giriş gerilimini düşürün veya daha yüksek gerilimli regülatör seçin.";
+                case SwitchingRegulator _:
+                    return "Yükü azaltın veya daha güçlü regülatör seçin.";
                 case AveragedPwmDriver _ when s.Key == "VM":   // [surucu-gerilim]
                 case StepperDriver _ when s.Key == "VM":
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın.";

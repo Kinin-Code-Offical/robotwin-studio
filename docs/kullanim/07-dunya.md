@@ -810,6 +810,7 @@ Varsayım yapılmaz: mile takılı olmayan dişli düşer, rulmandan geçmeyen m
 
 **Step motor:** **Parçalar** sekmesindeki NEMA 17 (17HS4401 ya da ince 17HS08) ve A4988 sürücüyle bir eksen baştan sona kurulur. Bağlantılar şunlardır:
 - 12 V → VMOT, 5 V → VDD;
+- RST → yanındaki SLP (boş kalırsa A4988 sıfırlamada kalır, motor dönmez);
 - STEP'e kartın pini ya da bir kare dalga, DIR'e yön;
 - 1A/1B → motorun A+/A−, 2A/2B → B+/B−.
 
@@ -823,7 +824,7 @@ Sürücü STEP kenarlarını sayar, MS1–MS3 ile 1/16'ya kadar mikro adım atar
 Motor kaçırdığı adımları sayar: ilkinde olay günlüğüne yazar, **Arıza tespiti** milin darbelerin gösterdiği yerden kaç adım ve kaç derece uzakta olduğunu söyler. Osiloskopta ve kayıtta `LOST` kanalıdır.
 
 A4988'in yanında iki sürücü daha var; ayakları aynıdır:
-- **DRV8825:** M0–M2 ile 1/32 mikro adım. Kendi 3,3 V mantığını yapar, VDD ayağı yoktur (o ayak FAULT). VMOT 8,2–45 V.
+- **DRV8825:** M0–M2 ile 1/32 mikro adım. Kendi 3,3 V mantığını yapar, VDD ayağı yoktur (o ayak FAULT). RST ile SLP'yi içeriden toprağa çeker: ikisini de 3,3–5 V'a bağlayın. VMOT 8,2–45 V.
 - **TMC2209:** MS1/MS2 ile 1/8, 1/16, 1/32 ya da 1/64. Her adımı iki STEP kenarı arasında 1/256'ya yayar (MicroPlyer), bu yüzden motor sessiz ve düzgün döner. VM 4,75–29 V.
 
 Akım sınırını sürücünün **Akım sınırı** değeriyle ayarlayın; bu, karttaki Vref ayarının karşılığıdır.

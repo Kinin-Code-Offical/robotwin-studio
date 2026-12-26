@@ -66,6 +66,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double MaxWindingTempC { get; set; } = 130.0;
 
+        /// <summary>[sinir-adim] The current a phase is wound for, with both on for as long as one likes (A). 0: not told.</summary>
+        public double RatedCurrent { get; set; }
+
+        /// <summary>[sinir-adim] What each phase would carry to warm the motor as the two do now (A).</summary>
+        public double PhaseCurrent => Math.Sqrt(0.5 * (_ia * _ia + _ib * _ib));
+
         public ThermalState Thermal { get; } = new ThermalState(8.0, 120.0);
 
         public double CopperTempCo { get; set; } = 0.00393;
@@ -470,7 +476,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         // [sifira-inis] when each winding's current, carried down by the diodes, reaches zero (∞: not on its way there)
         private readonly double[] _zeroAt = { double.PositiveInfinity, double.PositiveInfinity }, _heldAt = { double.PositiveInfinity, double.PositiveInfinity };
         private bool _stepHigh, _hot;
-        private double _vmot, _edgeTime = double.NaN, _interval, _from;
+        private double _vdd, _vmot, _edgeTime = double.NaN, _interval, _from;
 
         public StepperDriver(string id, StepperChip chip, int vmot, int gnd, int out1A, int out1B, int out2A, int out2B, int vdd, int step, int dir, int enable, int ms1, int ms2, int ms3, int sleep, int reset) : base(id)
         {
@@ -552,12 +558,20 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[surucu-gerilim] The highest motor supply its data sheet runs it from (V); 15 % above that it burns out.</summary>
         public double MaxVmot => Chip switch { StepperChip.Drv8825 => 45, StepperChip.Tmc2209 => 29, _ => 35 };
 
+        /// <summary>[sinir-adim] Too hot, it holds its outputs off until it has cooled.</summary>
+        public bool InThermalShutdown => _hot;
+
+        /// <summary>[sinir-adim] Its motor supply is below what its chip starts from; or its logic has none.</summary>
+        public bool SupplyMissing => _vmot <= MinimumVmot;
+
+        public bool LogicMissing => _vdd <= 3.0;
+
         /// <summary>[surucu-gerilim] Its motor supply (V).</summary>
         public double SupplyVoltage => _vmot;
 
-        private double MinimumVmot => Chip switch { StepperChip.Drv8825 => 8.2, StepperChip.Tmc2209 => 4.75, _ => 8.0 };
+        public double MinimumVmot => Chip switch { StepperChip.Drv8825 => 8.2, StepperChip.Tmc2209 => 4.75, _ => 8.0 };
 
-        private double ShutdownC => Chip == StepperChip.A4988 ? 165 : 150;
+        public double ShutdownC => Chip == StepperChip.A4988 ? 165 : 150;
 
         /// <summary>The phase currents for an electrical position (1/256 steps): its cosine and sine times the limit.</summary>
         private (double I1, double I2) Currents(double position)
@@ -799,7 +813,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx)
         {
-            double vdd = Vdd > 0 ? ctx.V(Vdd, Gnd) : 3.3;
+            double vdd = _vdd = Vdd > 0 ? ctx.V(Vdd, Gnd) : 3.3;
             _vmot = ctx.V(Vmot, Gnd);
             bool High(int pin, bool was)
             {

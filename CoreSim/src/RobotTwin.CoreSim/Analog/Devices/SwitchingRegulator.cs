@@ -128,6 +128,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public bool InCurrentLimit => _limit && _mode == 0;
         public bool InDropout => _mode == 1;
 
+        /// <summary>[anahtar-regulator] Too hot, it has stopped until it cools.</summary>
+        public bool InThermalShutdown => _hot;
+
+        /// <summary>[anahtar-regulator] A boost whose input is above what it is set to: its diode passes the input on, and it can't hold it back.</summary>
+        public bool PassesItsInput => Topology == ConverterTopology.Boost && !IsFailed && _vin - DiodeDrop > OutputVoltage;
+
         public double Efficiency => _vin * InputCurrent > 1e-6 ? Math.Max(0, Math.Min(1, _vout * _i / (_vin * InputCurrent))) : 0;
 
         public override int BranchCount => 1;
