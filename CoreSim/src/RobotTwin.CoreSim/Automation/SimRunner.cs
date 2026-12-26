@@ -1900,7 +1900,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (device == null) continue;
                 string r = fullRef;
                 var wired = StillJoined((Sda, () => c.PinNode(r, "SDA")), (Scl, () => c.PinNode(r, "SCL")));
-                bool Powered() => Simulator != null && c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND") > 2.7;
+                bool Powered() => Simulator != null && c.SupplyVoltage(Simulator, r) > 2.7;
                 bus.Devices.Add(new GatedI2cDevice(device, () => wired() && Powered()));
                 _supplies.Add(device, Powered);
                 I2cDevices[r] = device;
@@ -1966,7 +1966,7 @@ namespace RobotTwin.CoreSim.Automation
                 r =>
                 {
                     if (Simulator == null) return false;
-                    double vcc = c.PinNode(r, "VDD") >= 0 ? c.PinVoltage(Simulator, r, "VDD") - c.PinVoltage(Simulator, r, "DGND") : c.PinVoltage(Simulator, r, "VCC") - c.PinVoltage(Simulator, r, "GND");
+                    double vcc = c.PinNode(r, "VDD") >= 0 ? c.SupplyVoltage(Simulator, r, "VDD", "DGND") : c.SupplyVoltage(Simulator, r);
                     return vcc > 2.5;
                 },
                 ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);

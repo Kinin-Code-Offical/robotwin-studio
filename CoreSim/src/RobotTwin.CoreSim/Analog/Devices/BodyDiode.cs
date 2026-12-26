@@ -9,8 +9,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Its drop (V) and resistance (Ω): a silicon junction's at some tenths of an ampere (an FDN340P's sheet: 0.7 V at 0.42 A; no regulator's gives them).</summary>
         internal const double Drop = 0.7, Resistance = 0.1;
 
+        private readonly double _ohms;
         private bool _on;
         private int _turns;
+
+        public BodyDiode(double ohms = Resistance) => _ohms = ohms;
 
         public void Reset() => _on = false;
 
@@ -19,7 +22,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Whether what was stamped last still holds with this voltage across it.</summary>
         public bool Holds(double volts) => volts > Drop == _on;
 
-        public double Current(double volts) => _on ? (volts - Drop) / Resistance : 0;
+        public double Current(double volts) => _on ? (volts - Drop) / _ohms : 0;
 
         public void Stamp(StampContext ctx, int anode, int cathode)
         {
@@ -31,8 +34,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (!_on) return;
-            ctx.AddConductance(anode, cathode, 1 / Resistance);
-            ctx.AddCurrent(anode, cathode, -Drop / Resistance);
+            ctx.AddConductance(anode, cathode, 1 / _ohms);
+            ctx.AddCurrent(anode, cathode, -Drop / _ohms);
         }
     }
 }

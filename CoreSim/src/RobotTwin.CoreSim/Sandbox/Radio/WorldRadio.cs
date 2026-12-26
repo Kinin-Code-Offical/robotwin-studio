@@ -310,7 +310,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                             State = circuit.Compiled.Device<DigitalPin>(fullRef + ".STATE"),
                             Load = circuit.Compiled.Device<Resistor>(fullRef + ".ISUPPLY"),
                             WaitingCurrent = Num(parameters, "isupply", 0.035),
-                            Supply = sense != null ? () => sense.Voltage : null
+                            Supply = sense != null ? () => circuit.Compiled.Burnt(fullRef) ? 0 : sense.Voltage : null
                         });
                     }
                     else if (def.Id == WirelessParts.IrReceiverId)
@@ -320,6 +320,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
                         var gnd = circuit.Compiled.PinNode(fullRef, "GND");
                         var r = new IrReceiver(fullRef, o.Name) { Position = pos(o, 0.006), Facing = Axis(o, Vec3.UnitX), Output = output };
                         r.SupplyNode = vs;
+                        r.Dead = () => circuit.Compiled.Burnt(fullRef);
                         r.GroundNode = gnd;
                         m.Ir.Receivers.Add(r);
                     }

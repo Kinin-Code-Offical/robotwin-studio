@@ -329,6 +329,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Stamp(StampContext ctx)
         {
             ctx.AddConductance(NonInverting, Inverting, 1.0 / InputResistance);
+            if (IsFailed)
+            {
+                ctx.AddConductance(_pole, AnalogCircuit.Ground, 1.0 / _r1);
+                ctx.AddConductance(Output, NegativeRail, 1e-9);
+                ctx.AddMatrix(BranchBase, BranchBase, 1.0);
+                return;
+            }
+
             ctx.AddConductance(PositiveRail, NegativeRail, QuiescentCurrent / 5.0);
 
             // Input stage: slew-limited transconductance into the pole node.
@@ -373,6 +381,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             OutputVoltage = ctx.V(Output);
             OutputCurrent = ctx.Unknown(BranchBase);
+            if (IsFailed)
+            {
+                _lost = 0;
+                return;
+            }
+
             double target = Target(ctx.V(_pole), ctx.V(PositiveRail), ctx.V(NegativeRail), out _, out _, out _);
             double rails = ctx.V(PositiveRail, NegativeRail);
             _stage.Fed(rails, PositiveRail, NegativeRail);
@@ -2033,6 +2047,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Stamp(StampContext ctx)
         {
             ctx.AddConductance(Signal, Ground, 1.0 / 1e6);
+            if (IsFailed) return;
             _fed.Look(ctx.V(Supply, Ground), DeadVolts, WholeVolts, ctx);
             if (_fed.Share >= 1.0)
             {
@@ -2047,7 +2062,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx)
         {
-            double vs = ctx.V(Supply, Ground);
+            double vs = IsFailed ? 0 : ctx.V(Supply, Ground);   // [ters-besleme] burnt: it neither draws nor turns
             double sig = ctx.V(Signal, Ground);
             if (SignalPin() is { } pin && pin.AveragedPulse is var averaged && averaged > 300e-6 && averaged < 3000e-6)
             {
@@ -2207,6 +2222,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Stamp(StampContext ctx)
         {
             foreach (int input in _inputs) ctx.AddConductance(input, Ground, 1e-9);
+            if (IsFailed)
+            {
+                ctx.AddConductance(Output, Ground, 1e-9);
+                return;
+            }
+
             ctx.AddConductance(Supply, Ground, 1e-6);
             ctx.AddConductance(_output ? Supply : Ground, Output, 1.0 / OutputResistance);
         }
@@ -2215,6 +2236,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Accept(AcceptContext ctx)
         {
+            if (IsFailed)
+            {
+                _lost = 0;
+                _pending = false;
+                _pendingAt = double.PositiveInfinity;
+                return;
+            }
+
             double drop = ctx.V(_output ? Supply : Ground, Output), rails = ctx.V(Supply, Ground);
             _lost = drop * drop / OutputResistance + rails * rails * 1e-6;
             bool next = Evaluate(ctx);

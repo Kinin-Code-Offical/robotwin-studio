@@ -281,7 +281,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     try
                     {
-                        def.Build(new PartBuildContext(fullRef, circuit, PinNode, parameters, devices));
+                        var built = new PartBuildContext(fullRef, circuit, PinNode, parameters, devices);
+                        def.Build(built);
+                        SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(fullRef, pin));   // [ters-besleme]
                     }
                     catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                     {

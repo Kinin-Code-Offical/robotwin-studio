@@ -40,6 +40,25 @@ namespace RobotTwin.CoreSim.Design
             return node < 0 ? double.NaN : simulator.NodeVoltage(node);
         }
 
+        /// <summary>
+        /// [ters-besleme] A part's supply (V): between its two pins, and none for a part whose chip was burnt by a supply the wrong way round.
+        /// </summary>
+        public double SupplyVoltage(AnalogSimulator simulator, string refDes, string supply = "VCC", string ground = "GND")
+        {
+            double v = PinVoltage(simulator, refDes, supply) - PinVoltage(simulator, refDes, ground);
+            return double.IsNaN(v) || Burnt(refDes) ? 0 : v;
+        }
+
+        internal bool Burnt(string refDes)
+        {
+            foreach (var d in DevicesOf(refDes))
+            {
+                if (d is Analog.Devices.SubstrateDiode { IsFailed: true }) return true;
+            }
+
+            return false;
+        }
+
         public IReadOnlyList<AnalogDevice> DevicesOf(string refDes) =>
             DevicesByPart.TryGetValue(refDes, out var list) ? list : (IReadOnlyList<AnalogDevice>)Array.Empty<AnalogDevice>();
 
@@ -130,7 +149,9 @@ namespace RobotTwin.CoreSim.Design
 
                 try
                 {
-                    def.Build(new PartBuildContext(refDes, circuit, PinNode, parameters, devices));
+                    var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices);
+                    def.Build(built);
+                    SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(refDes, pin));   // [ters-besleme]
                 }
                 catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                 {

@@ -146,9 +146,22 @@ namespace RobotTwin.CoreSim.Analog
             (Failure, FailureReason, FailureReasonEnglish, FailureCode) = (inner.Failure, inner.FailureReason, inner.FailureReasonEnglish, inner.FailureCode);
         }
 
+        /// <summary>[ters-besleme] What it burnt out with: the silicon it lies on. Its failure is told there.</summary>
+        internal AnalogDevice? DiedWith { get; private set; }
+
+        internal void DieWith(AnalogDevice silicon, FailureMode mode)
+        {
+            if (IsFailed) return;
+            FailsWith(silicon);
+            Failure = mode;
+            DiedWith = silicon;
+            PendingDiscontinuity = true;
+        }
+
         public virtual void Repair()
         {
             Failure = FailureMode.None;
+            DiedWith = null;
             FailureReason = string.Empty;
             FailureCode = string.Empty;
             FailureReasonEnglish = string.Empty;

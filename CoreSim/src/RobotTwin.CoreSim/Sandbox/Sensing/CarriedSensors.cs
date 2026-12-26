@@ -175,8 +175,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             for (int i = 0; i < _lidars.Length; i++)
             {
                 var l = _lidars[i];
-                double gnd = _circuit.PinVoltage(sim, l.RefDes, "GND"), vcc = _circuit.PinVoltage(sim, l.RefDes, "VCC") - gnd;
-                var news = l.Advance(sim.Time, dt, double.IsNaN(vcc) ? 0 : vcc, _circuit.PinVoltage(sim, l.RefDes, "MOTOCTL") - gnd,
+                double gnd = _circuit.PinVoltage(sim, l.RefDes, "GND");
+                var news = l.Advance(sim.Time, dt, Supply(sim, l.RefDes), _circuit.PinVoltage(sim, l.RefDes, "MOTOCTL") - gnd,
                     foot?.Invoke(l) ?? (Vec3.Zero, Quat.Identity), cast ?? ((_, _, _) => (double.PositiveInfinity, 0)));
                 if (news == null) continue;
                 news.ObjectId = news.Name = l.RefDes;
@@ -247,11 +247,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             }
         }
 
-        private double Supply(AnalogSimulator sim, string refDes)
-        {
-            double volts = _circuit.PinVoltage(sim, refDes, "VCC") - _circuit.PinVoltage(sim, refDes, "GND");
-            return double.IsNaN(volts) ? 0 : volts;
-        }
+        private double Supply(AnalogSimulator sim, string refDes) => _circuit.SupplyVoltage(sim, refDes);
 
         private static double Gauss(Random rng) => Math.Sqrt(-2 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
     }

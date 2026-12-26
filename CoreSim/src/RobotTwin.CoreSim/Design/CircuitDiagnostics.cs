@@ -676,6 +676,7 @@ namespace RobotTwin.CoreSim.Design
             CheckRegulators(m, list, ambientC);
             CheckConverters(m, list);
             CheckPinVoltages(m, list);
+            CheckReversedSupplies(m, list);
             if (supply != null && m.Sim is { Time: > 0 }) CheckSupplies(supply, m.Sim.Time, list);
             CheckDriverChips(m, list);
             CheckOpenPins(m, list);
@@ -776,14 +777,15 @@ namespace RobotTwin.CoreSim.Design
             {
                 foreach (var device in kv.Value)
                 {
-                    if (!device.IsFailed || device is AveragedPwmDriver { SpeaksForItsChip: false } half && half.Chip[0].IsFailed) continue;   // [surucu-gerilim] one chip, one damage
-                    string what = device is ChipLoad ? "yandı" : device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
+                    if (!device.IsFailed || device.DiedWith != null || device is AveragedPwmDriver { SpeaksForItsChip: false } half && half.Chip[0].IsFailed) continue;   // [surucu-gerilim] one chip, one damage
+                    bool burnt = device is ChipLoad or SubstrateDiode;
+                    string what = burnt ? "yandı" : device.Failure == FailureMode.Short ? "kısa devre oldu" : "açık devre oldu (yandı)", part = Called(kv.Key);
                     var piece = PieceOf(kv.Key, kv.Value, device);   // [cip-besleme] which of the board's parts it is
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "FAILED", $"{part} hasar gördü: {(piece is { } own ? own.Turkish + " " : string.Empty)}{what}",
                         ExplainFailure(m.Compiled, device, stress), FailureSuggestion(m, kv.Key, device, stress), part)
                     {
                         DetailEnglish = ExplainFailureInEnglish(m.Compiled, device, stress),
-                        TitleEnglish = piece is { } its ? $"{part} was damaged: {its.English} {(device is ChipLoad ? "burnt out" : device.Failure == FailureMode.Short ? "failed short" : "failed open (burnt out)")}" : null
+                        TitleEnglish = piece is { } its ? $"{part} was damaged: {its.English} {(burnt ? "burnt out" : device.Failure == FailureMode.Short ? "failed short" : "failed open (burnt out)")}" : burnt ? $"{part} was damaged: burnt out" : null
                     });
                 }
 
@@ -800,6 +802,7 @@ namespace RobotTwin.CoreSim.Design
         private static Told? PieceOf(string refDes, IReadOnlyList<AnalogDevice> board, AnalogDevice device)
         {
             if (device.Id.Length <= refDes.Length + 1 || !board.Any(d => d is ChipLoad)) return null;
+            if (device is SubstrateDiode { Chip: { Count: > 0 } its }) return PieceOf(refDes, board, its[0]);   // [ters-besleme]
             string id = device.Id.Substring(refDes.Length + 1);
             return device switch
             {
@@ -899,6 +902,8 @@ namespace RobotTwin.CoreSim.Design
                 case DigitalPin pin:
                     return reason + Peak("I", string.Empty) +
                            " Mikrodenetleyici pini en çok 20 mA (mutlak sınır 40 mA) verebilir; LED'i seri dirençle, motor/röle gibi yükleri transistör veya MOSFET ile sürün.";
+                case SubstrateDiode _:   // [ters-besleme]
+                    return reason + "Bir çipin toprağından beslemesine alt katmanının diyodu vardır. Besleme ters bağlanınca bu diyot iletir ve akımı yalnız kaynak sınırlar.";
                 case ChipLoad _:   // [cip-besleme]
                     return reason + "Çipin transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden toprağa akar.";
                 case DcMotor motor:
@@ -970,6 +975,8 @@ namespace RobotTwin.CoreSim.Design
                 case AveragedPwmDriver { MaxSupply: > 0 } drv when drv.SupplyVoltage > drv.MaxSupply * 1.15:   // [surucu-gerilim]
                 case StepperDriver sd when sd.SupplyVoltage > sd.MaxVmot * 1.15:
                     return "Motor beslemesini düşürün ya da daha yüksek gerilimli bir sürücü kullanın. Sonra parçayı onarın (değiştirin).";
+                case SubstrateDiode _:   // [ters-besleme]
+                    return TurnIt + " Sonra parçayı onarın (değiştirin).";
                 case ChipLoad _:   // [cip-besleme]
                     return FeedIt + " Sonra kartı onarın (değiştirin).";
                 case AveragedPwmDriver _:
@@ -1584,6 +1591,42 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>
+        /// [ters-besleme] The parts whose supply is the wrong way round: as a run had it, or before any run as the drawing says it (its supply pin on
+        /// the ground, its ground pin on a supply).
+        /// </summary>
+        private static void CheckReversedSupplies(Model m, List<Diagnosis> list)
+        {
+            if (m.Compiled == null) return;
+            bool ran = m.Sim is { Time: > 0 };
+            foreach (var kv in m.Compiled.DevicesByPart)
+            {
+                // a board fed backwards at its input has its other lines pulled after it: the one furthest under its ground is where it comes in
+                if (kv.Value.OfType<SubstrateDiode>().Select(x => (Diode: x, Volts: ran ? x.ReversedTime >= 0.02 || x.IsFailed ? -x.ReversedVoltage : 0 : Drawn(m, kv.Key, x)))
+                        .Where(x => x.Volts > 0).OrderByDescending(x => x.Diode.IsFailed).ThenByDescending(x => x.Volts).FirstOrDefault() is { Diode: { } d, Volts: var volts })
+                {
+                    string v = I($"{volts:0.0} V"), name = Called(kv.Key);
+                    list.Add(new Diagnosis(d.Guarded ? DiagnosisSeverity.Warning : DiagnosisSeverity.Error, "SUPPLY_REVERSED", $"{name}: beslemesi ters bağlı",
+                        $"{d.SupplyPin} ucu, {d.GroundPin} ucundan {v} aşağıda." + (d.Guarded ? " Girişi buna karşı korumalı: parça bozulmaz ama çalışmaz."
+                            : d.IsFailed ? " Çipi yandı." : " Akım çipin alt katmanından geçer ve onu ısıtır."), TurnIt, name)
+                    {
+                        TitleEnglish = $"{name}: its supply is the wrong way round",
+                        DetailEnglish = $"Its {d.SupplyPin} pin is {v} below its {d.GroundPin} pin." + (d.Guarded ? " Its input is protected against that: the part is not harmed, but does not work."
+                            : d.IsFailed ? " Its chip burnt out." : " The current goes through the chip's substrate and heats it.")
+                    });
+                }
+            }
+        }
+
+        /// <summary>What the drawing has a part's ground above its supply (V), NaN where it is not so. A board has several ground pins, joined on it.</summary>
+        private static double Drawn(Model m, string refDes, SubstrateDiode d)
+        {
+            if (!m.IsLow(m.Net(refDes, d.SupplyPin))) return double.NaN;
+            var pins = !d.GroundPin.StartsWith("GND", StringComparison.Ordinal) ? new[] { d.GroundPin }
+                : m.Def(refDes)?.Pins.Select(p => p.Name).Where(n => n.StartsWith("GND", StringComparison.Ordinal)) ?? Array.Empty<string>();
+            return pins.Select(p => SupplyFor(m, m.Net(refDes, p)).Volts).Where(v => !double.IsNaN(v)).DefaultIfEmpty(double.NaN).Max();
+        }
+
+        /// <summary>
         /// [pin-koruma] The boards' pins that were given more than their data sheet allows, or less than their ground, for 20 ms in all or more (a
         /// rail that is still rising is not counted against them): a 5 V sensor on an ESP32, a signal into a board that is switched off. One
         /// finding a board, with the worst of its pins.
@@ -1809,6 +1852,7 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
         private const string FeedIt = "Kartı USB'den ya da kendi besleme girişinden (VIN, VSYS) besleyin; 5V ve 3V3 pinlerine yalnız adlarındaki gerilimi verin.";
 
         private static string RatingSuggestion(AnalogDevice device, DeviceStress s)

@@ -244,12 +244,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private static (string Id, double Value)? FaultOf(WorldObject o, double time) =>
             MachineFaults.Of(o) is { } f && time >= f.At ? (f.Fault.Id, f.Value) : ((string, double)?)null;
 
-        private double Supply(string refDes, string plus, string minus)
-        {
-            if (_sim == null) return 5.0;
-            double v = _circuit.Compiled.PinVoltage(_sim, refDes, plus) - _circuit.Compiled.PinVoltage(_sim, refDes, minus);
-            return double.IsNaN(v) ? 0 : v;
-        }
+        private double Supply(string refDes, string plus, string minus) => _sim == null ? 5.0 : _circuit.Compiled.SupplyVoltage(_sim, refDes, plus, minus);
 
         /// <summary>[arac-okuma] A chip on a bus works from its supply; one no board reads tells what it would.</summary>
         private bool Fed(string? onBus) => onBus == null || Supply(onBus, "VCC", "GND") > CarriedSensors.ChipSupply;

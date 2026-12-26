@@ -1016,7 +1016,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private double FcVoltage()
         {
             if (_fcRef == null || _sim == null) return 3.7;
-            return _circuit.PinVoltage(_sim, _fcRef, "VBAT") - _circuit.PinVoltage(_sim, _fcRef, "GND");
+            return _circuit.SupplyVoltage(_sim, _fcRef, "VBAT");
         }
 
         /// <summary>
@@ -1073,8 +1073,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 && hit.Distance > 1e-6)   // (an eye is in nothing: what the bumper pushes would meet the module first)
                 lying = (hit.Distance, Optics.LightBack(hit, through));
             double Pin(string pin) => _circuit.PinVoltage(_sim, s.Mount.RefDes, pin);
-            double supply = Pin("VCC") - Pin("GND");
-            var seen = u.Look(Time, dt, double.IsNaN(supply) ? 0 : supply, Pin, foot, _floor!, Arena.Terrain, lying, AirTemperatureC);
+            var seen = u.Look(Time, dt, _circuit.SupplyVoltage(_sim, s.Mount.RefDes), Pin, foot, _floor!, Arena.Terrain, lying, AirTemperatureC);
             s.Value = seen.Channels.Length == 0 ? 0 : seen.Channels.Average(c => c.Signal);
             s.Triggered = seen.Channels.Any(c => c.DigitalLow is { } low ? !low : c.Signal < 0.4);
         }

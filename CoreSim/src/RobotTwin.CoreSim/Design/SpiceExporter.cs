@@ -128,6 +128,7 @@ namespace RobotTwin.CoreSim.Design
                 Potentiometer or Capacitor or Switch or FaultSwitch or Fuse or Diode or Bjt or Mosfet => true,
                 SpiceVcvs or SpiceVccs or SpiceCccs or SpiceCcvs => true,
                 Relay or LinearRegulator or OpAmp => true,
+                SubstrateDiode => true,
                 LithiumProtection or BreakerRelease or ResidualRelease => true,   // they only work a switch: it is written as it stands
                 _ => false
             };
@@ -221,6 +222,10 @@ namespace RobotTwin.CoreSim.Design
 
                     case SpiceVcvs e:
                         Line(Element('E', device), Node(e.Plus), Node(e.Minus), Node(e.ControlPlus), Node(e.ControlMinus), F(e.Gain));
+                        break;
+
+                    case SubstrateDiode { Guarded: false } sub:   // [ters-besleme] a straight line above its drop
+                        Line(Element('B', sub), Node(sub.Ground), Node(sub.Supply), "I=max(0,(V(" + Node(sub.Ground) + "," + Node(sub.Supply) + ")-" + F(BodyDiode.Drop) + ")/" + F(SubstrateDiode.Resistance) + ")");
                         break;
 
                     case SpiceVccs g:

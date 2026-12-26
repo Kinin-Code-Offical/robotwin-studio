@@ -89,6 +89,7 @@ namespace RobotTwin.CoreSim
         public const string RegulatorThermalRecovered = "regulator_thermal_recovered";
         public const string RegulatorOvervoltage = "regulator_overvoltage";
         public const string RegulatorBurnt = "regulator_burnt";
+        public const string SupplyReversed = "supply_reversed";
         public const string MotorWindingBurnt = "motor_winding_burnt";
         public const string RelayPulledIn = "relay_pulled_in";
         public const string RelayReleased = "relay_released";
@@ -332,6 +333,7 @@ namespace RobotTwin.CoreSim
             [RegulatorThermalShutdown] = "A linear regulator shut down on its own temperature.",
             [RegulatorThermalRecovered] = "A linear regulator cooled and came back from its thermal shutdown.",
             [RegulatorOvervoltage] = "A linear regulator's input passed its rating and it failed short.",
+            [SupplyReversed] = "A part's supply was the wrong way round, and the current through its chip's substrate burnt it out.",
             [RegulatorBurnt] = "A linear regulator was fed from its output, and the current back to its input burnt it out.",
             [MotorWindingBurnt] = "A DC motor's winding burnt open.",
             [RelayPulledIn] = "A relay's coil pulled its contacts in.",

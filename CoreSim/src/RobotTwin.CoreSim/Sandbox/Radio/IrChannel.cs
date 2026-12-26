@@ -88,6 +88,9 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
 
         /// <summary>Circuit nodes of VS and GND (−1 = none); <see cref="IrChannel.PowerFrom"/> sets <see cref="IsPowered"/> from them.</summary>
         public int SupplyNode { get; set; } = -1;
+
+        /// <summary>[ters-besleme] Its chip is burnt out.</summary>
+        internal Func<bool>? Dead { get; set; }
         public int GroundNode { get; set; } = -1;
 
         public Func<bool> IsPowered { get; set; } = () => true;
@@ -202,7 +205,7 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
             foreach (var r in Receivers)
             {
                 int vs = r.SupplyNode, gnd = r.GroundNode;
-                if (vs >= 0) r.IsPowered = () => volts(vs) - (gnd > 0 ? volts(gnd) : 0) > 2.5;
+                if (vs >= 0) r.IsPowered = () => volts(vs) - (gnd > 0 ? volts(gnd) : 0) > 2.5 && r.Dead?.Invoke() != true;
             }
         }
 
