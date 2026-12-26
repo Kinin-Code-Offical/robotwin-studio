@@ -59,12 +59,23 @@ namespace RobotTwin.CoreSim.Mechanics
             if (gap >= margin) return;
             // (a hull's distance outside its edges is told by its faces' planes, so a contact may claim less of a gap than there is; one that claims more
             // [kacan-temas] is of another point: a rim's told of 0.05 mm of gap where the two were 0.03 mm in each other, and nothing held them)
-            for (int c = first; c < nw.Count; c++)
-                if (nw.Contacts[c].Sep < gap + SameGap && nw.Contacts[c].N.Dot(n) > NearestFacing) return;
-            if (gap < 0) OwnPlace(sa, A, sb, B, ref gap, ref n, ref pa, ref onA, ref onB);
+            if (Told(nw, first, gap, n)) return;
+            if (gap < 0)
+            {
+                OwnPlace(sa, A, sb, B, ref gap, ref n, ref pa, ref onA, ref onB);
+                if (gap >= margin || Told(nw, first, gap, n)) return;
+            }
+
             if (PastCut(sa, A, onA, -n) || PastCut(sb, B, onB, n)) return;   // [ince-dilim]
             if (AlongEdge(a, b, sa, A, sb, B, n, pa, gap, margin, h)) return;
             AddContact(a, b, pa, n, gap, (1 << 13) + 1, PairOf(A.MaterialIndex, B.MaterialIndex), 0, h);
+        }
+
+        private static bool Told(NarrowWork nw, int first, double gap, Vec3 n)
+        {
+            for (int c = first; c < nw.Count; c++)
+                if (nw.Contacts[c].Sep < gap + SameGap && nw.Contacts[c].N.Dot(n) > NearestFacing) return true;
+            return false;
         }
 
         /// <summary>[ince-dilim] <see cref="CollisionShape.PastCut"/> for a point and a way out in the world.</summary>
@@ -210,6 +221,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [kose-yeri] Where two solids pressed into each other touch: their cores tell which way and how deep, but their nearest points lie a skin inside the solids' own. A cylinder
         /// leaning on its rim on another's end was held up 0.2 to 0.6 mm beside that corner, and tipped 7 to 9 % off. Moved apart along the way known, the solids say it
         /// themselves, and beside a round rim a nearer way than their cores' too.
+        /// [linux-kenar-izi] A rim across an edge is as deep as the way is right: a ten thousandth of a radian off, as near as the walk settles, was 3 to 8 µm on arms of 30 mm, by the last bit
+        /// of where they stood. Apart by a tenth of a millimetre, what they are apart along the way found is right to a picometre.
         /// </summary>
         private static void OwnPlace(CollisionShape sa, SceneBody A, CollisionShape sb, SceneBody B, ref double gap, ref Vec3 n, ref Vec3 pa, ref Vec3 onA, ref Vec3 onB)
         {
@@ -222,14 +235,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (!(apart > 1e-7)) return;
                 var way = (qa - qb) / apart;
                 bool same = way.Dot(n) > 1 - 1e-6;
-                if (!same)
+                double front = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))));
+                double depth = front - way.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
+                if (depth > gap)
                 {
-                    double front = way.Dot(A.Position + A.Orientation.Rotate(sa.Support(A.Orientation.InverseRotate(-way))));
-                    double depth = front - way.Dot(B.Position + B.Orientation.Rotate(sb.Support(B.Orientation.InverseRotate(way))));
-                    if (!(depth > gap)) return;
                     (gap, n) = (depth, way);
                     pa = way * front;
                 }
+                else if (!same) return;
 
                 (onA, onB) = (qa - lift, qb);
                 pa = onA + n * n.Dot(pa - onA);

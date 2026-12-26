@@ -84,11 +84,16 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>
         /// [kose-yeri] A cylinder's rim across a box's edge, touching within 10 µm: along any direction n the two are n·d less what each reaches apart, and how far they are is the most of
         /// it over all directions. Their contact, told by their cores a skin inside them, was up to 12 µm deeper than that.
+        /// [linux-kenar-izi] And one in a few thousand 3 to 8 µm still, another one after a nudge of a picometre: the way was right to a ten thousandth of a radian, on arms of 30 mm.
         /// </summary>
-        [Fact]
-        public void ARimAcrossAnEdgeIsAsFarAsTheirBestWaySays()
+        [Theory]
+        [InlineData(7)]
+        [InlineData(12)]
+        [InlineData(22)]
+        [InlineData(42)]
+        public void ARimAcrossAnEdgeIsAsFarAsTheirBestWaySays(int seed)
         {
-            var rng = new Random(7);
+            var rng = new Random(seed);
             double U() => rng.NextDouble();
             Vec3 Any()
             {
