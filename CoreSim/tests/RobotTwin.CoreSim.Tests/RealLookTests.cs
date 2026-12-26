@@ -305,7 +305,8 @@ namespace RobotTwin.CoreSim.Tests
             using var s = new ApiSession();
             Ok(s, "world.load", "{\"example\":\"sarkac\",\"world\":true}");
             Assert.Equal("invalid_param", (string)Request(s, "render.frame", "{\"width\":32,\"height\":24,\"style\":\"oil\"}")["error"]!["data"]!["reason"]!);
-            Assert.Equal("invalid_param", (string)Request(s, "render.frame", "{\"width\":32,\"height\":24,\"style\":\"real\",\"output\":\"depth\"}")["error"]!["data"]!["reason"]!);
+            Assert.Equal("invalid_param", (string)Request(s, "render.frame", "{\"width\":32,\"height\":24,\"style\":\"real\",\"output\":\"material\"}")["error"]!["data"]!["reason"]!);
+            Assert.True((bool)Ok(s, "render.frame", "{\"width\":32,\"height\":24,\"style\":\"real\",\"output\":\"depth\"}")["valid"]!);   // [arac-resmi] of the shapes in the picture
             Ok(s, "render.record", "{\"width\":48,\"height\":32,\"fps\":20,\"style\":\"real\"}");
             Ok(s, "sim.step", "{\"duration\":0.1}");
             Assert.True((int)Ok(s, "render.record_stop")["frames"]! >= 2);

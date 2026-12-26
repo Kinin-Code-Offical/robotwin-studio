@@ -3102,7 +3102,7 @@
   }
  },
  "render.pick": {
-  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: stress|safety_factor|displacement|fatigue|temperature|speed|velocity|strain|principal_stress|mode_shape|heat_flux|pressure, range_max?} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
+  "help": "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: stress|safety_factor|displacement|fatigue|temperature|speed|velocity|strain|principal_stress|mode_shape|heat_flux|pressure, range_max?, style?: flat|real (as render.frame: unasked, a colour picture's), hide?[objects]} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -3147,6 +3147,10 @@
      "default": 240,
      "description": "height=240",
      "type": "integer"
+    },
+    "hide": {
+     "description": "hide?[objects]",
+     "type": "array"
     },
     "offset_s": {
      "description": "offset_s?",
@@ -3200,6 +3204,14 @@
     "range_max": {
      "description": "range_max?",
      "type": "number"
+    },
+    "style": {
+     "description": "style?: flat",
+     "enum": [
+      "flat",
+      "real"
+     ],
+     "type": "string"
     },
     "target": {
      "description": "target[x,y,z]",

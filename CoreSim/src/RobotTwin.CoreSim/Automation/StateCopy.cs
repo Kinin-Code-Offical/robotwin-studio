@@ -480,7 +480,8 @@ namespace RobotTwin.CoreSim.Automation
             "PhysicsScene._narrowOps", "PhysicsScene._narrowOpCount",   // the side-by-side narrow phase's work list, gathered again before each use
             "LiquidBody._seen", "LiquidBody._pushes", "LiquidBody._seenIn", "LiquidBody._seenFrom", "LiquidBody._seenUsed",   // the walls' images each particle sees, found again each substep into lists by the thread that came to it
             "WorldRunner._looks", "WorldRunner._modelTrees", "WorldRunner._visualMeshes", "WorldRunner._bends", "WorldRunner._wingLooks",
-            "WorldRunner._cableLooks", "WorldRunner._laid", "WorldRunner._pinPlaces", "WorldRunner._screens", "WorldRunner._pieces",   // [geri-donus-dosya] the pictures' shapes
+            "WorldRunner._cableLooks", "WorldRunner._laid", "WorldRunner._pinPlaces", "SimRunner._screens", "WorldRunner._pieces",   // [geri-donus-dosya] the pictures' shapes
+            "VehicleRunner._look", "VehicleRunner._labels",   // [arac-resmi] a vehicle's
             "CollisionShape._planeSpans", "CollisionShape._sideBySide", "ApproximateGeometry._boardPins", "WorldSensing._bodies",   // [ayni-ozet] worked out when first asked for, by the run or by a picture
             "LightUnit.Axis", "LightUnit.Position",   // where a light stands now, set before each look
             "SceneBody.Seen", "PhysicsScene.SeenTime",   // [uc-serit] what the ropes see of the bodies, taken again before each look

@@ -1901,7 +1901,7 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         private WorldRunner WorldOnly(string method) =>
-            R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, method + " needs a world (a vehicle has no cables)", "unsupported", null);
+            R as WorldRunner ?? throw new ApiException(ApiException.Unsupported, method + " needs a world; " + (R is VehicleRunner ? "a vehicle" : "a circuit") + " is loaded", "unsupported", null);
 
         /// <summary>
         /// [h12] A flexible body now, as the inspector reads it: the tip's deflection, the largest moment and where it is, the

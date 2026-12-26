@@ -128,6 +128,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             base.Teardown();
             Mechanics = null;
+            _look = null;
+            _labels = null;
         }
 
         protected override IEnumerable<(string FullRef, PartDefinition Def, IReadOnlyDictionary<string, string> Parameters)> AllParts()
@@ -193,6 +195,70 @@ namespace RobotTwin.CoreSim.Automation
             var w = b.AngularVelocity;
             state = new BodyState(origin, b.Orientation, b.Velocity + w.Cross(origin - b.Position), w);
             return true;
+        }
+
+        /// <summary>[arac-resmi] The names a body is known by everywhere else: a picture called the vehicle by the physics' own word.</summary>
+        public override (string Class, string Id, string Name) LabelOf(SceneBody body)
+        {
+            if (Mechanics is not { } m) return base.LabelOf(body);
+            if (body == m.World.VehicleBody) return ("object", VehicleId, Title);
+            var known = _labels;   // (a picture asks it of every ray, on several threads)
+            if (known == null || known.Length != m.World.Scene.Bodies.Count) _labels = known = m.World.Scene.Bodies.Select(b => (b, Named(m, b))).ToArray();
+            foreach (var (b, label) in known)
+                if (b == body) return label;
+            return Named(m, body);
+        }
+
+        private (SceneBody Body, (string Class, string Id, string Name) Label)[]? _labels;
+
+        private static (string Class, string Id, string Name) Named(MechatronicSystem m, SceneBody body)
+        {
+            foreach (var l in m.Links)
+                if (l.Body == body) return ("object", "link:" + l.Mount.Name, l.Mount.Name);
+            for (int i = 0; i < m.World.Movables.Count; i++)
+                if (m.World.Movables[i] == body) return ("object", "movable:" + i, body.Id);
+            string id = body.Id;
+            if (Equals(body.Tag, World3D.LegacyArenaTag)) id = id.StartsWith("duvar", StringComparison.Ordinal) ? "wall" + id.Substring(5) : id.StartsWith("engel", StringComparison.Ordinal) ? "obstacle" + id.Substring(5) : id;
+            return ("object", id, id);
+        }
+
+        /// <summary>[arac-resmi] The vehicle by its parts' own models in a realistic picture, each where it is now; a plain one shows its body.</summary>
+        public override IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false)
+        {
+            if (!lifelike || Mechanics is not { } m) return base.VisualSurfaces(lifelike);
+            var look = _look ??= VehicleLook.Of(m.Assembly, Schematic, Library);
+            var body = m.World.VehicleBody;
+            var list = new List<VisualSurface>();
+            Vec3 On(Vec3 p) => body.ToWorld(p - m.CenterOfMass);
+            if (look.Chassis is { } chassis) list.Add(new VisualSurface(VehicleId, Title, "object", chassis.Colour, chassis.Mesh, On(Vec3.Zero), body.Orientation));
+            foreach (var p in look.Pieces)
+            {
+                var (key, name, at, turned) = (VehicleId, Title, On(p.At), body.Orientation);
+                if (p.Wheel >= 0)
+                {
+                    if (p.Wheel >= m.Wheels.Count || m.Wheels[p.Wheel].Detached) continue;
+                    turned *= Quat.FromAxisAngle(Vec3.UnitY, m.Wheels[p.Wheel].Wheel.Angle);
+                }
+                else if (p.Propeller >= 0)
+                {
+                    if (p.Propeller >= m.Props.Count || m.Props[p.Propeller].Broken) continue;
+                    turned *= Quat.FromAxisAngle(Vec3.UnitZ, m.Props[p.Propeller].Prop.Angle);
+                }
+                else if (p.RefDes.Length > 0 && m.DetachedModules.FirstOrDefault(d => string.Equals(d.Mount.RefDes, p.RefDes, StringComparison.OrdinalIgnoreCase)) is { } off)
+                    (key, name, at, turned) = (LabelOf(off.Body).Id, p.RefDes, off.Body.ToWorld(-off.At), off.Body.Orientation);   // where it fell
+                list.Add(new VisualSurface(key, name, "object", (0.22, 0.24, 0.30), p.Look, at, turned, null, ScreensOf(p.Look, r => r)));
+            }
+
+            return list;
+        }
+
+        private VehicleLook? _look;
+
+        /// <summary>[arac-resmi] Past the bodies a picture leaves out or draws by their models: they stood in every ray's way.</summary>
+        public override bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit)
+        {
+            hit = default;
+            return Mechanics != null && Mechanics.World.Cast(origin, direction.Normalized(), maxDistance, out hit, out _, b => !keep(b));
         }
 
         private bool IsOwn(SceneBody b) => Mechanics != null && (b == Mechanics.World.VehicleBody || Mechanics.Links.Any(l => l.Body == b));

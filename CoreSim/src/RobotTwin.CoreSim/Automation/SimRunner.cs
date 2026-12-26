@@ -11,6 +11,7 @@ using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Firmware;
 using RobotTwin.CoreSim.Firmware.Esp32;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Models3D;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -2265,7 +2266,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             bool met = Raycast(origin, direction, range, ignoreObject, out var hit);
             distance = met ? hit.Distance : double.PositiveInfinity;
-            objectId = met ? hit.Body?.Id : null;
+            objectId = met && hit.Body != null ? LabelOf(hit.Body).Id : null;
             return met;
         }
 
@@ -2299,6 +2300,26 @@ namespace RobotTwin.CoreSim.Automation
         /// liquids, open water. None for a runner without them.
         /// </summary>
         public virtual IReadOnlyList<VisualSurface> VisualSurfaces(bool lifelike = false) => Array.Empty<VisualSurface>();
+
+        /// <summary>What the displays of a part's model show now, by the number of their glass's material; null while all are dark.</summary>
+        /// <param name="refOf">The circuit's part a glass is of, by the reference the model gives it.</param>
+        private protected Dictionary<int, (PaintedPicture Picture, bool Lit)>? ScreensOf(LookMesh look, Func<string, string?> refOf)
+        {
+            Dictionary<int, (PaintedPicture, bool)>? shown = null;
+            for (int i = 0; i < look.Materials.Count; i++)
+            {
+                if (look.Materials[i] is not { Screen: { } part } glass) continue;
+                if (refOf(part) is not { } r || I2cDevice(r) is not Firmware.ISuppliedDevice { Supplied: true } device) continue;
+                if (!_screens.TryGetValue(r, out var last)) last = (-1, null, false);
+                if (Firmware.Devices.DisplayFrame.Of(device, last.Version) is { } frame)
+                    _screens[r] = last = (frame.Version, PaintedPicture.Of(Firmware.Devices.DisplayPicture.SizeOf(frame), Firmware.Devices.DisplayPicture.Draw(frame, glass.ScreenStyle)), frame.Light > 0 || frame.Kind == Firmware.Devices.DisplayKind.Graphic);
+                if (last.Picture != null) (shown ??= new Dictionary<int, (PaintedPicture, bool)>())[i] = (last.Picture, last.Lit);
+            }
+
+            return shown;
+        }
+
+        private protected readonly Dictionary<string, (int Version, PaintedPicture? Picture, bool Lit)> _screens = new Dictionary<string, (int, PaintedPicture?, bool)>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>[basliksiz-render-kumas] A ray among the bodies <paramref name="keep"/> keeps (past a part's hull, to its own mesh).</summary>
         public virtual bool RaycastWhere(Vec3 origin, Vec3 direction, double maxDistance, Func<SceneBody, bool> keep, out SceneRayHit hit) =>

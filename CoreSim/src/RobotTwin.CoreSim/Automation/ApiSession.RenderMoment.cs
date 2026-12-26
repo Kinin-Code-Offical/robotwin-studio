@@ -32,7 +32,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddRenderMomentMethods()
         {
-            Add("render.pick", "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: " + string.Join("|", TintKinds) + ", range_max?} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time", RenderPick);
+            Add("render.pick", "{x, y, width=320, height=240, eye[x,y,z], target[x,y,z], fov_deg=60, time? | event: {code?, source?, index=0, offset_s?} | peak: {channel, of: max|min, offset_s?}, offset_s?, overlay?: " + string.Join("|", TintKinds) + ", range_max?, style?: flat|real (as render.frame: unasked, a colour picture's), hide?[objects]} → {hit, object, name, class, point, normal, distance, ray, value?, unit?} — what a picture's pixel sees: the live world, or the last analysis' replay at time", RenderPick);
         }
 
         /// <summary>The time a frame is asked for: time, an event of the recording (+ offset_s) or a channel's peak; and what it was.</summary>
@@ -269,7 +269,11 @@ namespace RobotTwin.CoreSim.Automation
             double nx = (x + 0.5 - w / 2.0) / f, ny = (y + 0.5 - h / 2.0) / f;   // RayCamera's pinhole
             var ray = LookAt(eye, target).Rotate(new Vec3(1, -nx, -ny).Normalized());
             double max = J.Num(p, "range_max", 0.1, 1e4) ?? Math.Max(20, (target - eye).Length * 4);
-            bool hit = runner.Raycast(eye, ray, max, null, out var hh);
+            // [arac-resmi] what the picture shows there: a part drawn by its own model is met by it, not by the body the physics holds it by
+            var hidden = HiddenOf(p);
+            var surfaces = runner.VisualSurfaces(Lifelike(p, flat: overlay != null)).Where(s => hidden == null || !hidden.Contains(s.Key)).ToList();
+            var past = new HashSet<string>(surfaces.Where(s => s.ReplacesBody).Select(s => s.Key).Concat(hidden ?? Enumerable.Empty<string>()), StringComparer.OrdinalIgnoreCase);
+            bool hit = past.Count == 0 ? runner.Raycast(eye, ray, max, null, out var hh) : runner.RaycastWhere(eye, ray, max, b => !past.Contains(runner.LabelOf(b).Id), out hh);
             var o = new JsonObject { ["ray"] = J.V(ray) };
             if (replayTime is { } rt) o["time"] = J.N(rt);
             string? key = null, name = null, cls = null;
@@ -283,7 +287,7 @@ namespace RobotTwin.CoreSim.Automation
                 else (cls, key, name) = ("floor", "floor", "floor");
             }
 
-            foreach (var s in runner.VisualSurfaces())
+            foreach (var s in surfaces)
             {
                 if (!s.Raycast(eye, ray, hit ? hh.Distance : max, out var sh)) continue;
                 if (hit && sh.Distance >= hh.Distance) continue;

@@ -272,7 +272,7 @@ TOOLS: List[Tool] = [
                                                                "normal": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}}}}),
          lambda sim, a: sim.call("render.frame", **_pick(a, "object", "output", "eye", "target", "width", "height", "overlay", "layers", "layer_objects", "depth",
                                                          "view", "hide", "ghost", "background", "crop", "section"),
-                                 **({"style": a.get("style", "real")} if a.get("output", "rgb") == "rgb" and not a.get("depth") else {})), read_only=True),
+                                 **({"style": a.get("style", "real")} if "style" in a or a.get("output", "rgb") in ("rgb", "depth", "segmentation", "instance", "points", "normal") else {})), read_only=True),
     Tool("run_analysis", "Record a run",
          "Runs the loaded world from its start for seconds (a copy: the live run is not touched) the way the app's render does "
          "and records every channel: positions, speeds, forces, currents, voltages, temperatures, machines, radio. stress "

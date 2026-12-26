@@ -749,7 +749,7 @@ namespace RobotTwin.CoreSim.Automation
             else
             {
                 hit = Runner.RaycastOptical(p, axis, rmax, own, Optics.ReturnAngle, out var h, out _);
-                (far, met) = (h.Distance, (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id);
+                (far, met) = (h.Distance, h.Body != null ? Runner.LabelOf(h.Body).Id : null);
                 if (Runner.RaycastCloth(p, axis, hit ? far : rmax, out var cloth, out string sheet)) (hit, far, met) = (true, cloth.Distance, sheet);
             }
 
@@ -783,7 +783,7 @@ namespace RobotTwin.CoreSim.Automation
                         var ray = q.Rotate(new Vec3(Math.Cos(el) * Math.Cos(a), Math.Cos(el) * Math.Sin(a), Math.Sin(el)));
                         double least = Math.Min(rmax, nearest);
                         if (sound ? Runner.Raycast(p, ray, least, own, out var h) : Runner.RaycastOptical(p, ray, least, own, Optics.ReturnAngle, out h, out _))
-                            if (h.Distance < nearest) (nearest, what) = (h.Distance, (h.Body?.Tag as WorldObject)?.Id ?? h.Body?.Id);
+                            if (h.Distance < nearest) (nearest, what) = (h.Distance, h.Body != null ? Runner.LabelOf(h.Body).Id : null);
                         if (Runner.RaycastCloth(p, ray, Math.Min(rmax, nearest), out var cloth, out string sheet) && cloth.Distance < nearest) (nearest, what) = (cloth.Distance, sheet);
                     }
                 }
@@ -1139,7 +1139,7 @@ namespace RobotTwin.CoreSim.Automation
             double orthoHeight = 0, ISet<string>? hidden = null, (Vec3 Point, Vec3 Normal)? section = null,
             Func<SceneBody?, Vec3, (double R, double G, double B)?>? tintAt = null, bool gpu = false, int? real = null)
         {
-            bool lifelike = real != null && output == CameraOutput.Rgb;   // [bas-isik] real surfaces and light (RealLook), by this seed
+            bool lifelike = real != null;   // [arac-resmi] the shapes a realistic picture shows, for its masks and its depth as well
             gpu &= !lifelike;
             double fov = fovDeg * Math.PI / 180;
             // [render-kamera] an orthographic camera: parallel rays from a plane orthoHeight high, the pixels that many metres apart
@@ -1522,7 +1522,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
             }
 
-            if (lifelike)
+            if (lifelike && output == CameraOutput.Rgb)   // [bas-isik] real surfaces and light (RealLook), by this seed
             {
                 Func<SceneBody?, Vec3, (double R, double G, double B)?>? paint = tintAt == null && tint == null ? null : (b, at) => tintAt?.Invoke(b, at) ?? tint?.Invoke(b);
                 data = new RealLook(runner, surfaces, b => notDrawnAsMesh(b) && (ignore == null || !string.Equals(b.Id, ignore, StringComparison.Ordinal)), paint, light, max, 1 / f, real!.Value)

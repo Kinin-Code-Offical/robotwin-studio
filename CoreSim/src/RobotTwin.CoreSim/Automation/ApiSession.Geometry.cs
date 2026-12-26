@@ -65,7 +65,7 @@ namespace RobotTwin.CoreSim.Automation
             });
             Add("geometry.raycast", "{from[x,y,z], direction[x,y,z], max_m=10, ignore?} → {hit, object?, name?, point?, normal?, distance_m?} — the first solid or cloth (or the floor) a ray meets", p =>
             {
-                var w = WorldOnly("geometry.raycast");
+                var w = R is VehicleRunner ? R : WorldOnly("geometry.raycast");   // [arac-resmi] a vehicle's arena too
                 var from = J.Vec(p, "from", 1e4) ?? throw ApiException.BadParam("from", "required [x, y, z]");
                 var dir = J.Vec(p, "direction", 1e4) ?? throw ApiException.BadParam("direction", "required [x, y, z]");
                 if (dir.Length < 1e-12) throw ApiException.BadParam("direction", "must not be nought");
@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (sheet != null)
                 {
                     r["object"] = sheet;
-                    r["name"] = w.World.Find(sheet)?.Name ?? sheet;
+                    r["name"] = (w as WorldRunner)?.World.Find(sheet)?.Name ?? sheet;
                 }
                 else if (hit.Body != null)
                 {

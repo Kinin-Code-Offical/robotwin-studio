@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Automation
     {
         private void AddRenderMethods()
         {
-            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the world's exploded view, or the automatic one), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
+            Add("render.frame", "{eye?[x,y,z], target?[x,y,z] | object?, camera?: name, view?: front|back|left|right|top|iso, distance?, width=320, height=240 (≤ 4096), fov_deg=60 | focal_mm: number, sensor_mm?[w,h], projection?: perspective|orthographic, ortho_height_m?, samples=1|4|16, style?: flat (one colour a body) | real (materials, sun, sky, the world's lamps and reflections: unasked, unless an overlay or colour_seed paints it; with depth, segmentation, instance, points or normal: the shapes the real picture shows, not the bodies the physics holds the parts by), hide?[objects], output?: rgb|depth|segmentation|instance|points|normal|material|motion|flow|visibility|wireframe|field:temperature|field:speed, dt=1/30 (flow: a frame's time), crease_deg=30 (wireframe), overlay?: temperature|stress, layers?: [collision|contacts|forces|com|inertia|joints], layer_objects?[objects], arrow_scale? (m/N), labels=true, range_max?, shadows?, light?[x,y,z], exposure=1, colour_seed?, seed=1 (style real: its rays), section?: {point[x,y,z], normal[x,y,z]} (what is on the normal's side cut away), ghost?[objects] (see-through), ghost_alpha=0.35, exploded=0 (0–1 of the world's exploded view, or the automatic one), background=sky|transparent, crop?[x,y,w,h] (pixels), depth?: bool, shadow?: bool (the real robot of twin.shadow, see-through), shadow_alpha=0.45} → the camera's reading {width, height, data (base64) …}", RenderFrame);
             AddCameraMethods();   // [render-kamera] camera.add, camera.list, camera.remove (Automation/ApiSession.Camera.cs)
         }
 
@@ -178,13 +178,24 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>
         /// [bas-isik] A picture's style: real, its materials, sun, sky and reflections (<see cref="RealLook"/>) by its seed, or
         /// flat, one colour a body under one light (null). Unasked, a colour picture is real; one whose colours are numbers
-        /// (an overlay) or drawn from a seed (a dataset's) is flat, and so is every other output.
+        /// (an overlay) or drawn from a seed (a dataset's) is flat, and so is every other output: [arac-resmi] asked real, a mask or
+        /// a depth is of the shapes the real picture shows, where a flat one is of the bodies the physics holds the parts by.
         /// </summary>
         /// <param name="painted">Its colours tell something else than what the parts look like.</param>
-        private static int? RealOf(JsonObject? p, CameraOutput output, bool painted) => (J.Str(p, "style") ?? (output == CameraOutput.Rgb && !painted ? "real" : "flat")) switch
+        private static int? RealOf(JsonObject? p, CameraOutput output, bool painted)
         {
-            "flat" => null,
-            "real" => output == CameraOutput.Rgb ? J.Int(p, "seed") ?? 1 : throw ApiException.BadParam("style", "a colour picture's (output rgb)"),
+            if (!Lifelike(p, painted || output != CameraOutput.Rgb)) return null;
+            if (output is not (CameraOutput.Rgb or CameraOutput.Depth or CameraOutput.Segmentation or CameraOutput.Instance or CameraOutput.Points or CameraOutput.Normal))
+                throw ApiException.BadParam("style", "real is of rgb, depth, segmentation, instance, points and normal");
+            return J.Int(p, "seed") ?? 1;
+        }
+
+        /// <summary>[arac-resmi] Whether the parts are asked for as they look, or by the bodies the physics holds them by.</summary>
+        /// <param name="flat">What it is unasked.</param>
+        private static bool Lifelike(JsonObject? p, bool flat) => (J.Str(p, "style") ?? (flat ? "flat" : "real")) switch
+        {
+            "flat" => false,
+            "real" => true,
             _ => throw ApiException.BadParam("style", "flat | real")
         };
 
@@ -244,7 +255,7 @@ namespace RobotTwin.CoreSim.Automation
                 string id = ObjectId(key);
                 if (!r.TryGetBody(id, out var s)) throw ApiException.Missing("body", key);
                 target = s.Position;
-                radius = Math.Max(0.05, radius * 0.35);
+                if (r is not VehicleRunner || id != VehicleRunner.VehicleId) radius = Math.Max(0.05, radius * 0.35);
             }
             else target = J.Vec(p, "target", 1e4) ?? centre;
 
@@ -317,7 +328,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 // [render-kamera] what is no object (the sky, the floor) clear: the objects' picture by its own id
                 var ids = RayCamera.Render(r, eye, look, w * k, h * k, fov, max, CameraOutput.Instance, null, "render", null, false, null, 1,
-                    default, cam.OrthoHeight, hidden, section, gpu: true);
+                    default, cam.OrthoHeight, hidden, section, gpu: true, real: real);   // [arac-resmi] of the shapes in the picture: wheels and fine parts were cut away
                 WithAlpha(reading, Convert.FromBase64String((string)ids["data"]!));
             }
 
@@ -419,6 +430,12 @@ namespace RobotTwin.CoreSim.Automation
                     var of = BoundsOf(b);
                     if (!of.IsEmpty && double.IsFinite(of.Size.Length) && (!b.IsStatic || of.Size.Length < 3 * radius)) box = Union(box, of);
                 }
+
+            if (r is VehicleRunner { Mechanics: { } m })   // [arac-resmi] the whole vehicle: the picture stood inside it
+            {
+                foreach (var s in r.VisualSurfaces(true)) box = Union(box, s.Bounds);
+                foreach (var l in m.Links) box = Union(box, BoundsOf(l.Body));
+            }
 
             if (box.IsEmpty) return (c, radius);
             foreach (var p in points) box = Union(box, new Aabb(p, p));

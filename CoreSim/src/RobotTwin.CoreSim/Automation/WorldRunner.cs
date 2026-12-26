@@ -1308,24 +1308,8 @@ namespace RobotTwin.CoreSim.Automation
             PartLamps.Read(o.PartId, lamps, Circuit?.ComponentRef(o.Id) is { } r ? Compiled?.DevicesOf(r) : null, Radio?.Find(o.Id), Radio?.Time ?? 0, colours);
 
         /// <summary>What the displays of an object's model show now, by the number of their glass's material; null while all are dark.</summary>
-        private Dictionary<int, (PaintedPicture Picture, bool Lit)>? ScreensOf(WorldObject o, LookMesh look)
-        {
-            Dictionary<int, (PaintedPicture, bool)>? shown = null;
-            for (int i = 0; i < look.Materials.Count; i++)
-            {
-                if (look.Materials[i] is not { Screen: { } part } glass || Circuit == null) continue;
-                string? r = part.Length > 0 ? Circuit.FullRefDes(o.Id, part) : Circuit.ComponentRef(o.Id);
-                if (r == null || I2cDevice(r) is not Firmware.ISuppliedDevice { Supplied: true } device) continue;
-                if (!_screens.TryGetValue(r, out var last)) last = (-1, null, false);
-                if (Firmware.Devices.DisplayFrame.Of(device, last.Version) is { } frame)
-                    _screens[r] = last = (frame.Version, PaintedPicture.Of(Firmware.Devices.DisplayPicture.SizeOf(frame), Firmware.Devices.DisplayPicture.Draw(frame, glass.ScreenStyle)), frame.Light > 0 || frame.Kind == Firmware.Devices.DisplayKind.Graphic);
-                if (last.Picture != null) (shown ??= new Dictionary<int, (PaintedPicture, bool)>())[i] = (last.Picture, last.Lit);
-            }
-
-            return shown;
-        }
-
-        private readonly Dictionary<string, (int Version, PaintedPicture? Picture, bool Lit)> _screens = new Dictionary<string, (int, PaintedPicture?, bool)>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<int, (PaintedPicture Picture, bool Lit)>? ScreensOf(WorldObject o, LookMesh look) =>
+            Circuit is { } circuit ? ScreensOf(look, part => part.Length > 0 ? circuit.FullRefDes(o.Id, part) : circuit.ComponentRef(o.Id)) : null;
 
         /// <summary>[bas-isik] A piece of a part's model: what it looks like, what it turns about and what lamps are on it.</summary>
         private sealed class LookPart
