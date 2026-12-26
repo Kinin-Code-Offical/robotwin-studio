@@ -152,6 +152,36 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange((double)Rating("BT1", "Discharge current")["lasting_used"]!, 1.3, 1.45);
         }
 
+        /// <summary>
+        /// [kontak-siniri] Contacts are sold for a current: 50 mA through a tactile button, 10 A through a relay. An ampere that a button
+        /// carried, and 12 A through a relay, went by without a word. The relay's own coil is 71 mA: too much for the button as well.
+        /// </summary>
+        [Fact]
+        public void AContactIsHeldAgainstTheCurrentItIsSoldFor()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new");
+            Ok(s, "circuit.edit", "{'ops':[{'op':'add_part','part':'dc-source','ref':'V1','params':{'voltage':5}},{'op':'add_part','part':'dc-source','ref':'V2','params':{'voltage':12}},"
+                + "{'op':'add_part','part':'ground','ref':'G1'},{'op':'add_part','part':'button','ref':'S1'},{'op':'add_part','part':'button','ref':'S2','params':{'icontact':0.1}},"
+                + "{'op':'add_part','part':'button','ref':'S3'},{'op':'add_part','part':'relay-srd-05','ref':'K1'},"
+                + "{'op':'add_part','part':'resistor','ref':'R1','params':{'resistance':5,'power':50}},{'op':'add_part','part':'resistor','ref':'R2','params':{'resistance':1000}},"
+                + "{'op':'add_part','part':'resistor','ref':'RL','params':{'resistance':0.95,'power':500}},"
+                + "{'op':'connect','a':'V1.-','b':'G1.GND'},{'op':'connect','a':'V2.-','b':'G1.GND'},{'op':'connect','a':'V1.+','b':'S1.A'},{'op':'connect','a':'V1.+','b':'S2.A'},{'op':'connect','a':'V1.+','b':'S3.A'},"
+                + "{'op':'connect','a':'S1.B','b':'R1.A'},{'op':'connect','a':'R1.B','b':'G1.GND'},{'op':'connect','a':'S2.B','b':'K1.COIL1'},{'op':'connect','a':'K1.COIL2','b':'G1.GND'},"
+                + "{'op':'connect','a':'S3.B','b':'R2.A'},{'op':'connect','a':'R2.B','b':'G1.GND'},{'op':'connect','a':'V2.+','b':'K1.COM'},{'op':'connect','a':'K1.NO','b':'RL.A'},{'op':'connect','a':'RL.B','b':'G1.GND'}]}");
+            Ok(s, "circuit.run", "{'firmware':false}");
+            foreach (string id in new[] { "S1", "S2", "S3" }) Ok(s, "control.set", "{'id':'" + id + "','value':true}");
+            Ok(s, "sim.step", "{'dt':1.2}");
+            var found = Found(s, "{'severity':'error'}").ToList();
+            Assert.Contains("Contact current 9", (string)Assert.Single(found, f => Has(f, "OVER_RATING", "S1"))["detail"]!);
+            var relay = Assert.Single(found, f => Has(f, "OVER_RATING", "K1"));
+            Assert.Contains("rated 10 A", (string)relay["detail"]!);
+            Assert.Contains("MOSFET", (string)relay["suggestion"]!);
+            Assert.DoesNotContain(Found(s, "{'severity':'warning'}"), f => Has(f, "OVER_RATING", "S2") || Has(f, "OVER_RATING", "S3"));   // told good for 100 mA, and 5 mA
+            var rated = Ok(s, "circuit.part", "{'ref':'K1'}")["devices"]!.AsArray().SelectMany(d => d!["ratings"]!.AsArray()).Single(r => (string)r!["quantity"]! == "Contact current")!;
+            Assert.InRange((double)rated["lasting_used"]!, 1.05, 1.27);
+        }
+
         /// <summary>A vehicle's circuit is judged as a circuit of its own is; a run gone back to an earlier moment has that moment's loads.</summary>
         [Fact]
         public void AVehicleAndARunGoneBack()

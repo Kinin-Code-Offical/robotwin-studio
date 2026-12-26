@@ -513,6 +513,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The air's pressure at the gap (Pa).</summary>
         public double Pressure { get; set; } = 101325;
 
+        /// <summary>[kontak-siniri] The current its contacts are sold to carry (A, 0: not told). Nothing gives way at it; fault finding holds the load against it.</summary>
+        public double RatedCurrent { get; set; }
+
         /// <summary>A contact's face (m²) and the metal its rivet holds (m³): the arcs' melting wears it away.</summary>
         public double ContactArea { get; set; } = 3e-6;
 

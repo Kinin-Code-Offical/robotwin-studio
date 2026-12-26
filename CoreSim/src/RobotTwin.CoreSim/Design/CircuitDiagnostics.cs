@@ -471,6 +471,12 @@ namespace RobotTwin.CoreSim.Design
                 case HeatedWire w:
                     if (w.FuseRating > 0) yield return new DeviceLoad("I", "Akım", "A", w.FuseRating, LoadJudged.ByRms, d => ((HeatedWire)d).Current, lasting: true);
                     break;
+                case Switch { RatedCurrent: > 0 } sw:   // [kontak-siniri]
+                    yield return new DeviceLoad("I", "Kontak akımı", "A", sw.RatedCurrent, LoadJudged.ByRms, d => ((Switch)d).Current, lasting: true);
+                    break;
+                case Relay { RatedCurrent: > 0 } relay:
+                    yield return new DeviceLoad("I", "Kontak akımı", "A", relay.RatedCurrent, LoadJudged.ByRms, d => ((Relay)d).ContactCurrent, lasting: true);
+                    break;
                 case Buzzer _:
                     break;
                 case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
@@ -1581,6 +1587,9 @@ namespace RobotTwin.CoreSim.Design
                     return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
                 case DigitalPin _:
                     return "Yükü transistör/MOSFET ile sürün ya da seri direnci büyütün (pin başına ≤ 20 mA).";
+                case Switch _:   // [kontak-siniri]
+                case Relay _:
+                    return "Bu akım için yapılmış bir anahtar ya da röle kullanın, ya da yükü bir MOSFET ile sürüp kontağa yalnız kapısını bırakın.";
                 case DcMotor _:
                     return "Motor zorlanıyor: yükü azaltın, kilitlenmeyi önleyin.";
                 case AveragedPwmDriver _:

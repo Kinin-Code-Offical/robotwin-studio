@@ -1245,6 +1245,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[kontak-sicramasi] How long the contact the coil closes bounces (s, on average); the one its spring closes 2.6 times as long (measured: 0.4–1.1 ms against 2.3–2.9).</summary>
         public double BounceTime { get; set; }
 
+        /// <summary>[kontak-siniri] The current its contacts are sold to carry (A, 0: not told).</summary>
+        public double RatedCurrent { get; set; }
+
+        /// <summary>[kontak-siniri] What its contacts carry now: the larger of the two (A).</summary>
+        public double ContactCurrent => _no == null ? 0 : Math.Max(Math.Abs(_no.Current), Math.Abs(_nc!.Current));
+
         public bool Energized => _energized;
         public double CoilCurrent => _coil?.Current ?? 0.0;
 

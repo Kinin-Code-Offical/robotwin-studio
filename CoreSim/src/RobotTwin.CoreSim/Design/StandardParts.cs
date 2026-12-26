@@ -865,13 +865,13 @@ namespace RobotTwin.CoreSim.Design
         private static void RegisterSwitching(PartLibrary lib)
         {
             Def(lib, "button", "Buton", Switching, "SW", SymbolKind.PushButton, "TACT-6", "",
-                c => c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Flag("closed")) { BounceTime = c.Num("bounce", 1.5e-3) }),
-                P("closed", "Basılı", "false", "", "false", "true"), P("bounce", "Kontak sıçraması", "1.5m", "s"))
+                c => c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Flag("closed")) { BounceTime = c.Num("bounce", 1.5e-3), RatedCurrent = c.Num("icontact", 0.05) }),
+                P("closed", "Basılı", "false", "", "false", "true"), P("bounce", "Kontak sıçraması", "1.5m", "s"), P("icontact", "Kontak akımı", "50m", "A"))
                 .TwoPin("A", "B", "1", "3");
 
             Def(lib, "switch", "Anahtar", Switching, "SW", SymbolKind.Switch, "SW-2", "",
-                c => c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Flag("closed")) { BounceTime = c.Num("bounce", 1.5e-3) }),
-                P("closed", "Kontak kapalı", "false", "", "false", "true"), P("bounce", "Kontak sıçraması", "1.5m", "s"))
+                c => c.Add(new Switch(c.RefDes, c.Pin("A"), c.Pin("B"), c.Flag("closed")) { BounceTime = c.Num("bounce", 1.5e-3), RatedCurrent = c.Num("icontact", 6) }),
+                P("closed", "Kontak kapalı", "false", "", "false", "true"), P("bounce", "Kontak sıçraması", "1.5m", "s"), P("icontact", "Kontak akımı", "6", "A"))
                 .TwoPin();
 
             // [sigorta-kutusu] a miniature circuit breaker: its contact is a switch (its handle) and its release opens it on an
@@ -911,11 +911,13 @@ namespace RobotTwin.CoreSim.Design
                         PullInCurrent = c.Num("vpull", 3.75) / rc,
                         DropOutCurrent = c.Num("vdrop", 0.5) / rc,
                         OperateTime = c.Num("toperate", 8e-3),
-                        BounceTime = c.Num("bounce", 1e-3)
+                        BounceTime = c.Num("bounce", 1e-3),
+                        RatedCurrent = c.Num("icontact", 10)
                     });
                 },
                 P("model", "Model", "SRD-05VDC-SL-C"), P("rcoil", "Bobin direnci", "70", "Ω"), P("lcoil", "Bobin endüktansı", "0.15", "H"),
-                P("vpull", "Çekme gerilimi", "3.75", "V"), P("vdrop", "Bırakma gerilimi", "0.5", "V"), P("toperate", "Çalışma süresi", "8m", "s"), P("bounce", "Kontak sıçraması", "1m", "s"))
+                P("vpull", "Çekme gerilimi", "3.75", "V"), P("vdrop", "Bırakma gerilimi", "0.5", "V"), P("toperate", "Çalışma süresi", "8m", "s"), P("bounce", "Kontak sıçraması", "1m", "s"),
+                P("icontact", "Kontak akımı", "10", "A"))
                 .Pin("COIL1", "1", -4, -2).Pin("COIL2", "2", -4, 2).Pin("NO", "4", 4, -2).Pin("COM", "3", 4, 0).Pin("NC", "5", 4, 2).Size(3, 3);
 
             Preset(lib, "tact-6mm", "Buton 6×6 mm", "button", Switching, "Tactile push buton");
@@ -924,8 +926,8 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "mcb-d10", "Otomatik sigorta D10", "mcb", Switching, "Kalkış akımı yüksek yükler", "rating=10;curve=D");
             Preset(lib, "rcd-40-30", "Kaçak akım rölesi 40 A 30 mA", "rcd", Switching, "İki kutuplu, insan koruması");
             Preset(lib, "toggle-spst", "Açma/Kapama Anahtarı", "switch", Switching, "SPST toggle anahtar");
-            Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (uç durdurucu)", "bounce=0.6m");
-            Preset(lib, "reed-switch", "Reed Anahtar", "switch", Switching, "Mıknatısla kapanan cam reed", "footprint=AXIAL-600;bounce=0.1m");
+            Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (uç durdurucu)", "bounce=0.6m;icontact=5");
+            Preset(lib, "reed-switch", "Reed Anahtar", "switch", Switching, "Mıknatısla kapanan cam reed", "footprint=AXIAL-600;bounce=0.1m;icontact=0.5");
             Preset(lib, "relay-srd-05", "Röle SRD-05VDC", "relay", Switching, "5 V bobinli 10 A röle");
             Preset(lib, "relay-srd-12", "Röle SRD-12VDC", "relay", Switching, "12 V bobinli 10 A röle",
                 "model=SRD-12VDC-SL-C;rcoil=400;vpull=9;vdrop=1.2");
