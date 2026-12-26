@@ -133,8 +133,6 @@ namespace RobotWin.Studio.Simulation
             }
 
             ReplayTime = double.NaN;
-            Stress.Clear();
-            _lastStressSample = double.NegativeInfinity;
             Scope.ResetAcquisition();
             BurnTimes.Clear();
             _trajectory.Clear();
@@ -507,12 +505,6 @@ namespace RobotWin.Studio.Simulation
         /// <summary>After each slice, on the thread that steps the run.</summary>
         private void OnSliced(double dt)
         {
-            if (Time - _lastStressSample >= 2e-3 || Time < _lastStressSample)
-            {
-                Stress.Sample(Simulator!.Circuit, Time, AmbientC);
-                _lastStressSample = Time;
-            }
-
             if (Mechanics != null) SamplePose();
         }
 

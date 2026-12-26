@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 
@@ -22,17 +21,11 @@ namespace RobotWin.Studio.Examples
             Description = description;
             Level = level;
             Icon = icon;
-            // [lang] the circuit made in the language in use: its title is its own data from then on
+            // [lang] the circuit made in the language in use: its title and its nets' names are its own data from then on
             Build = () =>
             {
                 var sch = build();
-                if (Shell.Lang.Current != "tr")
-                {
-                    sch.Title = Shell.Lang.T(sch.Title);
-                    if (!string.IsNullOrEmpty(sch.MainBoardName)) sch.MainBoardName = Shell.Lang.T(sch.MainBoardName);
-                    foreach (var p in sch.Parts.Where(p => !string.IsNullOrEmpty(p.BoardName))) p.BoardName = Shell.Lang.T(p.BoardName);
-                }
-
+                if (Shell.Lang.Current != "tr") RobotTwin.CoreSim.ExampleText.Translate(sch, Shell.Lang.T, Shell.Lang.Code);
                 SchematicTidy.Apply(sch, PartLibrary.Default);   // [ui-sema-hiyerarsi] supplies and ground as symbols, near pairs as wires
                 return sch;
             };

@@ -165,11 +165,7 @@ namespace RobotWin.Studio.Pages
                 size.SelectedItem = drill.Size;
                 size.SelectionChanged += (_, _) =>
                 {
-                    if (size.SelectedItem is string pick && pick != drill.Size) _ed.Do("Delik ölçüsü değişti", () =>
-                    {
-                        drill.Size = pick;
-                        f.Name = "Delik: " + HoleWizard.Describe(drill);
-                    });
+                    if (size.SelectedItem is string pick && pick != drill.Size) _ed.Do("Delik ölçüsü değişti", () => ModelFeatures.ChangeHole(f, d => d.Size = pick));   // [adsiz-adlar] a name somebody gave stays
                 };
                 host.Children.Add(size);
                 host.Children.Add(new TextBlock { Text = Shell.Lang.T("Tür"), Margin = new Thickness(0, 2, 0, 2) });
@@ -178,11 +174,7 @@ namespace RobotWin.Studio.Pages
                 kind.SelectedItem = kind.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (HoleType)i.Tag == drill.Type);
                 kind.SelectionChanged += (_, _) =>
                 {
-                    if (kind.SelectedItem is ComboBoxItem { Tag: HoleType pick } && pick != drill.Type) _ed.Do("Delik türü değişti", () =>
-                    {
-                        drill.Type = pick;
-                        f.Name = "Delik: " + HoleWizard.Describe(drill);
-                    });
+                    if (kind.SelectedItem is ComboBoxItem { Tag: HoleType pick } && pick != drill.Type) _ed.Do("Delik türü değişti", () => ModelFeatures.ChangeHole(f, d => d.Type = pick));   // [adsiz-adlar] a name somebody gave stays
                 };
                 host.Children.Add(kind);
             }

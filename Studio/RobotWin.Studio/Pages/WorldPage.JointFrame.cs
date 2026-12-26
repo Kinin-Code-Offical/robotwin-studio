@@ -60,9 +60,7 @@ namespace RobotWin.Studio.Pages
             Inspector.Children.Add(row);
             var point = Vector3Row("Eklem noktası", "mm", j.AnchorX * 1000, j.AnchorY * 1000, j.AnchorZ * 1000, (x, y, z) => Edit(Lang.T("Eklemin noktası değişti"), () =>
             {
-                j.AnchorX = x / 1000;
-                j.AnchorY = y / 1000;
-                j.AnchorZ = z / 1000;
+                j.Anchor = new RobotTwin.CoreSim.Mechanics.Vec3(x, y, z) / 1000;   // [eklem-baslangic] 0, 0, 0 is the world's origin, not "none"
             }));
             if (point is FrameworkElement fe) fe.Margin = new Thickness(8, 0, 0, 6);
             Inspector.Children.Add(point);

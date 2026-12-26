@@ -133,8 +133,15 @@ namespace RobotWin.Studio.Pages
             };
             inertia.Click += (_, _) => Edit("Eylemsizlik değişti", () =>
             {
-                if (inertia.IsChecked == true && AutomaticMass(o) is { } auto) o.Parameters[WorldPhysics.RigidbodyInertiaKey] = WorldPhysics.VectorText(auto.Inertia);
-                else o.Parameters.Remove(WorldPhysics.RigidbodyInertiaKey);
+                if (inertia.IsChecked == true && AutomaticMass(o) is { } auto)
+                {
+                    WorldPhysics.SetInertia(o, auto.Inertia);
+                }
+                else
+                {
+                    o.Parameters.Remove(WorldPhysics.RigidbodyInertiaKey);
+                    o.Parameters.Remove(WorldPhysics.RigidbodyProductsKey);
+                }
             });
             Inspector.Children.Add(inertia);
             if (manualInertia && WorldPhysics.TryVector(o.Parameters[WorldPhysics.RigidbodyInertiaKey], out var i))
@@ -144,10 +151,10 @@ namespace RobotWin.Studio.Pages
                 }), 3));
         }
 
-        /// <summary>The centre of mass (the part's frame, m) and the moments of inertia about its axes (kg·m²) its shape and mass give.</summary>
-        private (Vec3 Centre, Vec3 Inertia)? AutomaticMass(WorldObject o)
+        /// <summary>The centre of mass (the part's frame, m) and the inertia about it along the part's axes (kg·m²) its shape and mass give.</summary>
+        private (Vec3 Centre, Mat3 Inertia)? AutomaticMass(WorldObject o)
         {
-            var keep = new[] { WorldPhysics.RigidbodyCentreKey, WorldPhysics.RigidbodyInertiaKey, WorldPhysics.KinematicKey }
+            var keep = new[] { WorldPhysics.RigidbodyCentreKey, WorldPhysics.RigidbodyInertiaKey, WorldPhysics.RigidbodyProductsKey, WorldPhysics.KinematicKey }
                 .Where(o.Parameters.ContainsKey).ToDictionary(k => k, k => o.Parameters[k]);
             foreach (var k in keep.Keys) o.Parameters.Remove(k);
             try
@@ -161,7 +168,7 @@ namespace RobotWin.Studio.Pages
                 var centre = q.Conjugate.Rotate(body.Position - o.Pose.Position);
                 var turn = q.Conjugate * body.Orientation;   // the body's axes in the part's frame
                 var tensor = body.InertiaTensor().Rotated(turn);
-                return (centre, new Vec3(tensor.M00, tensor.M11, tensor.M22));
+                return (centre, tensor);
             }
             finally
             {

@@ -23,16 +23,7 @@ namespace RobotWin.Studio.Examples
         /// </summary>
         private static WorldDocument Localized(WorldDocument w)
         {
-            if (Shell.Lang.Current == "tr") return w;
-            w.Title = Shell.Lang.T(w.Title);
-            foreach (var o in w.Objects)
-            {
-                o.Name = Shell.Lang.T(o.Name);
-                if (o.Firmware is { } fw) fw.Source = Shell.Lang.Code(fw.Source);
-                Program(o);
-            }
-
-            foreach (var d in w.Designs) d.Name = Shell.Lang.T(d.Name);
+            if (Shell.Lang.Current != "tr") RobotTwin.CoreSim.ExampleText.Translate(w, Shell.Lang.T, Shell.Lang.Code);
             return w;
         }
 
@@ -42,20 +33,7 @@ namespace RobotWin.Studio.Examples
         /// </summary>
         internal static void Program(WorldObject o)
         {
-            if (Shell.Lang.Current == "tr") return;
-            o.Parameters.TryGetValue("program", out var program);
-            if (o.PartId == RobotTwin.CoreSim.Design.CellParts.ArmId && program != null)
-            {
-                o.Parameters.TryGetValue("points", out var points);
-                var (english, englishPoints) = RobotTwin.CoreSim.Robotics.ArmProgram.ToEnglish(program, points ?? string.Empty, Shell.Lang.T);
-                o.Parameters["program"] = english;
-                if (points != null) o.Parameters["points"] = englishPoints;
-            }
-            else if (o.PartId == RobotTwin.CoreSim.Design.CellParts.PlcId && !o.Parameters.ContainsKey("language"))
-            {
-                o.Parameters["program"] = RobotTwin.CoreSim.Industrial.StEnglish.Of(string.IsNullOrWhiteSpace(program) ? RobotTwin.CoreSim.Design.CellParts.PlcExample : program, Shell.Lang.T);
-                if (!o.Parameters.ContainsKey("step_var")) o.Parameters["step_var"] = RobotTwin.CoreSim.Industrial.StEnglish.StepVariable;
-            }
+            if (Shell.Lang.Current != "tr") RobotTwin.CoreSim.ExampleText.Program(o, Shell.Lang.T);
         }
 
         public string Id { get; }

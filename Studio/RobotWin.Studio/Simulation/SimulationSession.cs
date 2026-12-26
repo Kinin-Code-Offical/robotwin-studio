@@ -611,7 +611,9 @@ namespace RobotWin.Studio.Simulation
             if (Compiled == null) return;
             foreach (var device in Compiled.Circuit.Devices)
             {
-                if (device.IsFailed || device is Multimeter m && (m.MilliAmpFuseBlown || m.AmpFuseBlown)) device.Repair();
+                if (!device.Damaged) continue;
+                device.Repair();
+                Stress.Forget(device.Id);   // [ariza-api] what the old one bore is not the new one's
             }
 
             BurnTimes.Clear();
@@ -626,7 +628,9 @@ namespace RobotWin.Studio.Simulation
             if (Compiled == null) return;
             foreach (var device in Compiled.DevicesOf(refDes))
             {
-                if (device.IsFailed || device is Multimeter m && (m.MilliAmpFuseBlown || m.AmpFuseBlown)) device.Repair();
+                if (!device.Damaged) continue;
+                device.Repair();
+                Stress.Forget(device.Id);
             }
 
             BurnTimes.Remove(refDes);
@@ -636,7 +640,7 @@ namespace RobotWin.Studio.Simulation
         }
 
         public bool IsPartFailed(string refDes) =>
-            Compiled != null && Compiled.DevicesOf(refDes).Any(d => d.IsFailed || d is Multimeter m && (m.MilliAmpFuseBlown || m.AmpFuseBlown));
+            Compiled != null && Compiled.DevicesOf(refDes).Any(d => d.Damaged);
 
         /// <summary>Part designator a device id belongs to.</summary>
         public string? PartOfDevice(string deviceId)
@@ -661,10 +665,10 @@ namespace RobotWin.Studio.Simulation
         /// <summary>Ambient temperature of the present run.</summary>
         public double AmbientC { get; private set; } = 25.0;
 
-        private double _lastStressSample = double.NegativeInfinity;
+        /// <summary>Peak stresses of every part during this run (for the fault diagnosis): the runner's, which hears every step of the solver.</summary>
+        public StressTracker Stress => _run?.Stress ?? _noStress;
 
-        /// <summary>Peak stresses of every part during this run (for the fault diagnosis).</summary>
-        public StressTracker Stress { get; } = new StressTracker();
+        private readonly StressTracker _noStress = new StressTracker();
 
         /// <summary>Wall-clock seconds at which each part failed (drives the burn animation).</summary>
         public Dictionary<string, double> BurnTimes { get; } = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);

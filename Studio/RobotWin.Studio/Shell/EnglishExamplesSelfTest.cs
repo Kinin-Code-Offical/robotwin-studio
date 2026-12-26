@@ -9,7 +9,7 @@ using RobotTwin.CoreSim.Sandbox;
 namespace RobotWin.Studio.Shell
 {
     /// <summary>
-    /// [ornek-dil] --selftest: every ready world opened in English is the same machine. Its PLC and robot programs build (a PLC's
+    /// [ornek-dil] --selftest: every ready world and circuit opened in English is the same machine. Its PLC and robot programs build (a PLC's
     /// was once read as a robot's and stopped), and no name, program or sketch in it stays Turkish.
     /// </summary>
     internal static class EnglishExamplesSelfTest
@@ -43,6 +43,13 @@ namespace RobotWin.Studio.Shell
                             wrong.AddRange(ArmProgram.Parse(program, points, CellGeometry.ModelOf(o)).Errors.Select(e => $"{template.Id}/{o.Name}: {e}"));
                         }
                     }
+                }
+
+                foreach (var example in Examples.ExampleProjects.All)
+                {
+                    var circuit = example.Build();
+                    foreach (string name in circuit.Labels.Select(l => l.Name).Concat(circuit.Parts.Select(p => p.BoardName ?? string.Empty)).Append(circuit.Title).Distinct())
+                        if (Turkish(name)) wrong.Add($"{example.Id}: \"{name}\"");
                 }
             }
             finally
