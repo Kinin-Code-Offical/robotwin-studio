@@ -853,7 +853,7 @@ namespace RobotWin.Studio.Simulation
         {
             if (Compiled != null && Simulator != null)
             {
-                var list = CircuitDiagnostics.Analyze(_fitted!, _workspace.Library, Compiled, Simulator, Stress, AmbientC);
+                var list = CircuitDiagnostics.Analyze(_fitted!, _workspace.Library, Compiled, Simulator, Stress, AmbientC, _run?.Supply);   // [besleme-araligi]
                 if (ProbeMeter != null && (ProbeMeter.MilliAmpFuseBlown || ProbeMeter.AmpFuseBlown))
                 {
                     list.Insert(0, new Diagnosis(DiagnosisSeverity.Error, "METER_FUSE", "Multimetre sigortası atık",
