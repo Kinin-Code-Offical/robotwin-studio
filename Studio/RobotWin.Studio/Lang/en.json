@@ -10285,6 +10285,7 @@
   "Düşme gerilimi, 1 A (tipik ±%25)": "Dropout voltage, 1 A (typ. ±25 %)",
   "TI LM340/LM7805 (SNOSBT0L), LM7805C elektriksel özellikler": "TI LM340/LM7805 (SNOSBT0L), LM7805C electrical characteristics",
   "Çıkış endüktansı": "Output inductance",
+  "Çıkıştan girişe iç diyot": "Internal diode from output to input",
   "Açık çevrim direnci": "Open-loop resistance",
   "Doğrulama raporu": "Validation report",
   "Doğrulama raporu: gerilme analizinin teoriden sapması": "Validation report: how far the stress analysis is from theory",

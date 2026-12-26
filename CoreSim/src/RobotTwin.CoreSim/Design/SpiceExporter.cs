@@ -335,6 +335,8 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 Line(Element('B', u, "PASS"), input, pass, "I=max(0,min(" + F(u.CurrentLimit) + ",V(" + aim + "," + pass + ")/" + F(u.OutputResistance) + "))");
+                if (u.PassesBack)   // [regulator-geri] a straight line above its drop
+                    Line(Element('B', u, "BACK"), output, input, "I=max(0,(V(" + output + "," + input + ")-" + F(BodyDiode.Drop) + ")/" + F(BodyDiode.Resistance) + ")");
             }
 
             private void Amplifier(OpAmp u)

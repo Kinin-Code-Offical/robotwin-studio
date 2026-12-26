@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Design
             // 662K (XC6206P332MR): 3.3 V, 250 mA, 0.25 V dropout at 100 mA, up to 6 V in, ~1 µA quiescent
             c.Add(new LinearRegulator(c.Sub("REG3V3"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.25, CurrentLimit = 0.25, MaxInputVoltage = 6, ThermalResistance = 250, QuiescentCurrent = 1e-6
+                Dropout = 0.25, CurrentLimit = 0.25, MaxInputVoltage = 6, ThermalResistance = 250, QuiescentCurrent = 1e-6, PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C3V3"), v3, gnd, 10e-6));
 
@@ -332,7 +332,7 @@ namespace RobotTwin.CoreSim.Design
             c.Add(new Capacitor(c.Sub("C16"), vin, gnd, 10e-6));
             c.Add(new LinearRegulator(c.Sub("U3"), vin, gnd, u3, 5.0)
             {
-                Dropout = 1.1, CurrentLimit = 0.8, MaxInputVoltage = 15, ThermalResistance = 110, QuiescentCurrent = 5e-3
+                Dropout = 1.1, CurrentLimit = 0.8, MaxInputVoltage = 15, ThermalResistance = 110, QuiescentCurrent = 5e-3, PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C17"), u3, gnd, 10e-6));
             c.Add(new Diode(c.Sub("D4"), u3, e5v)   // STPS2L30A: 30 V, 2 A Schottky
@@ -344,7 +344,7 @@ namespace RobotTwin.CoreSim.Design
             // 5V → LD39050PU33R: 3.3 V, 500 mA, 0.2 V dropout at 500 mA, up to 5.5 V, 20 µA quiescent, DFN6 3 × 3
             c.Add(new LinearRegulator(c.Sub("U4"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.2, CurrentLimit = 0.5, MaxInputVoltage = 5.5, ThermalResistance = 55, QuiescentCurrent = 20e-6
+                Dropout = 0.2, CurrentLimit = 0.5, MaxInputVoltage = 5.5, ThermalResistance = 55, QuiescentCurrent = 20e-6, PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C18"), v3, gnd, 1e-6));
             c.Add(new Capacitor(c.Sub("C19"), v3, gnd, 100e-9));

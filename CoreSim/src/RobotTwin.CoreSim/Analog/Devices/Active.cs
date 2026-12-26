@@ -469,9 +469,24 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double ShutdownTempC { get; set; } = 150.0;
         public ThermalState? Thermal { get; private set; }
 
+        /// <summary>
+        /// [regulator-geri] It lets current back from its output to an input that is lower, through its pass transistor's body: an
+        /// LDO's and a 1117's sheet says so, a 78xx has no such way. An Arduino on USB has 4.3 V on its VIN pin by it.
+        /// </summary>
+        public bool PassesBack { get; set; }
+
+        private readonly BodyDiode _back = new BodyDiode();
+
+        /// <summary>[regulator-geri] Where the chip burns out (°C), well past its shutdown.</summary>
+        public double BurntC { get; set; } = 250;
+
         public double Vin { get; private set; }
         public double Vout { get; private set; }
         public double Current { get; private set; }
+
+        /// <summary>[regulator-geri] What goes back from its output to its input (A).</summary>
+        public double BackCurrent { get; private set; }
+
         public double Power { get; private set; }
         public bool InThermalShutdown => _shutdown;
 
@@ -486,7 +501,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ThermalResistance > 0.0) Thermal = new ThermalState(ThermalResistance, ThermalCapacitance);
         }
 
-        public override void BeginStep(StepInfo step) => _stage.BeginStep();
+        public override void BeginStep(StepInfo step)
+        {
+            _stage.BeginStep();
+            _back.BeginStep();
+        }
 
         /// <summary>
         /// [regulator] The (L ∥ R_ol) part of the output impedance over a step of <paramref name="dt"/>, backward Euler:
@@ -505,6 +524,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _shutdown = false;
             _iL = 0.0;
+            _back.Reset();
             _stage.Mode = StageMode.Regulating;
             _stage.LastCurrent = 0.0;
             Thermal?.Reset(25.0);
@@ -553,6 +573,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             ctx.AddConductance(Input, Ground, QuiescentCurrent / 12.0);
+            if (PassesBack && !IsFailed) _back.Stamp(ctx, Output, Input);
             if (Failure == FailureMode.Open || _shutdown)
             {
                 ctx.AddBranchCurrent(Input, Output, k);
@@ -581,6 +602,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
         {
+            if (PassesBack && !IsFailed && !_back.Holds(ctx.V(Output) - ctx.V(Input))) return false;
             if (Failure != FailureMode.None || _shutdown) return true;
             double vin = ctx.V(Input), vg = ctx.V(Ground);
             double target = Target(vin, vg, out _, out _);
@@ -606,7 +628,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             // [cf-enerji-defteri] what its quiescent conductance (Iq at 12 V) draws, not Vin·Iq: the ledger found a 5 V
             // regulator reporting 15 mW more than the circuit gave it
-            Power = (Vin - Vout) * Current + (Failure == FailureMode.Short ? 0.0 : Vin * Vin * QuiescentCurrent / 12.0);
+            BackCurrent = PassesBack && !IsFailed ? _back.Current(Vout - Vin) : 0.0;
+            Power = (Vin - Vout) * (Current - BackCurrent) + (Failure == FailureMode.Short ? 0.0 : Vin * Vin * QuiescentCurrent / 12.0);
             if (ctx.IsDc) return;
             Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
 
@@ -631,6 +654,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     ctx.RequestDiscontinuity();
                 }
             }
+
+            // its shutdown opens its pass transistor, not what comes back through its body
+            if (ctx.EnableDamage && !IsFailed && Thermal != null && Thermal.TemperatureC >= BurntC)
+                Fail(FailureMode.Open, EventCodes.RegulatorBurnt, $"{Thermal.TemperatureC:F0} °C'de yandı (çıkışından girişine {BackCurrent:F1} A geçiyordu)",
+                    Invariant($"burnt out at {Thermal.TemperatureC:F0} °C ({BackCurrent:F1} A went from its output back to its input)"), ctx);
 
             if (ctx.EnableDamage && !IsFailed && MaxInputVoltage > 0.0 && Vin > MaxInputVoltage * 1.15)
             {
@@ -1403,12 +1431,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[pin-koruma] What flows into the chip through the pin's protection now (A): above its supply, or under 0 out of its ground.</summary>
         public double ProtectionCurrent { get; private set; }
 
-        /// <summary>[pin-koruma] How long it has been given more than it may take (s), the voltage at the worst moment, its supply and the current through its protection then.</summary>
+        /// <summary>[pin-koruma] How long it has been given more than it may take (s), and the voltage, its supply and the current through its protection over that time.</summary>
         public double OverTime { get; private set; }
 
-        public double OverVoltage { get; private set; }
-        public double OverSupply { get; private set; }
-        public double OverCurrent { get; private set; }
+        public double OverVoltage => OverTime > 0 ? _overVolts / OverTime : 0;
+        public double OverSupply => OverTime > 0 ? _overSupply / OverTime : 0;
+        public double OverCurrent => OverTime > 0 ? _overAmps / OverTime : 0;
+        private double _overVolts, _overSupply, _overAmps;   // each times its seconds
 
         /// <summary>[pin-koruma] The same under its ground.</summary>
         public double UnderTime { get; private set; }
@@ -1823,7 +1852,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (p.ToSupply ? i > p.Rating : v > p.Highest(vcc) + 0.05)
                 {
                     OverTime += ctx.Dt;
-                    if (v - vcc > OverVoltage - OverSupply) (OverVoltage, OverSupply, OverCurrent) = (v, vcc, i);
+                    (_overVolts, _overSupply, _overAmps) = (_overVolts + v * ctx.Dt, _overSupply + vcc * ctx.Dt, _overAmps + i * ctx.Dt);
                 }
                 else if (-i > p.Rating)
                 {

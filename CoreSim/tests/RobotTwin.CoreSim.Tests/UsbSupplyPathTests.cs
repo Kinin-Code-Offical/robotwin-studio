@@ -122,6 +122,32 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(compiled.PinVoltage(sim, u.RefDes, "3V3"), least, most);
         }
 
+        /// <summary>Twelve volts on the 5V pin burn the chip; neither board lets them into the USB port.</summary>
+        [Theory]
+        [InlineData("arduino-uno")]
+        [InlineData("arduino-nano")]
+        public void TooMuchOnTheFiveVoltPinDoesNotReachTheUsb(string board)
+        {
+            var sch = new Schematic();
+            var u = sch.AddPart(Lib, board, new GridPoint(0, 0));
+            var v = sch.AddPart(Lib, "dc-source", new GridPoint(30, 0));
+            v.Parameters["voltage"] = "12";
+            foreach (var (part, pin, net) in new[] { (u, "5V", "RAIL"), (u, "GND1", "GND"), (v, "+", "RAIL"), (v, "-", "GND") }) ToleranceAndSourceTests.Tie(sch, part, pin, net);
+            var compiled = CircuitCompiler.Compile(sch, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            double most = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                sim.Step(1e-3);
+                if (i >= 20) most = Math.Max(most, Math.Abs(Usb(compiled, u.RefDes)));   // its gate takes a few milliseconds
+            }
+
+            _out.WriteLine($"{board}: at most {most * 1000:F3} mA into the USB");
+            Assert.InRange(most, 0, 1e-3);
+            Assert.True(compiled.DevicesOf(u.RefDes).OfType<ChipLoad>().Single().IsFailed);
+        }
+
         /// <summary>Its diode has a name of its own: "D1" is the board's TX pin, and with something on that pin the whole board went unmodelled.</summary>
         [Fact]
         public void ANanosDiodeDoesNotTakeItsPinsName()

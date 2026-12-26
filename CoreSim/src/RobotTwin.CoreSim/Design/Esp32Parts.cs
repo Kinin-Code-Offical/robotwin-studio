@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Design
             // AMS1117-3.3 LDO: 1.1 V dropout, 1 A limit, 5 mA quiescent.
             c.Add(new LinearRegulator(c.Sub("REG3V3"), vin, gnd, v3, 3.3)
             {
-                Dropout = 1.1, CurrentLimit = 1.0, MaxInputVoltage = 15, ThermalResistance = 90, QuiescentCurrent = 5e-3
+                Dropout = 1.1, CurrentLimit = 1.0, MaxInputVoltage = 15, ThermalResistance = 90, QuiescentCurrent = 5e-3, PassesBack = true
             });
 
             // EN (CHIP_PU): 10 kΩ pull-up and 1 µF to ground (~10 ms power-on reset delay).
