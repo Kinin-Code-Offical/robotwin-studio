@@ -45,6 +45,23 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// </summary>
         public double Crushes { get; set; }
 
+        /// <summary>
+        /// [kucuk-parca] How even its flaws are (Weibull's modulus m) in a material that breaks at the worst of them: a piece that has a share s of the part
+        /// has the worst of fewer, and bears s^(−1/m) times as much. 0: not known, every piece bears what the whole did.
+        /// </summary>
+        public double Weibull { get; set; }
+
+        /// <summary>[kucuk-parca] The material of a piece that is this share of the part it came off.</summary>
+        internal StructuralMaterial OfPiece(double share)
+        {
+            if (!(Weibull > 0) || !(share > 0 && share < 1)) return this;
+            var m = Clone();
+            double times = Math.Pow(share, -1 / Weibull);
+            (m.Yield, m.Ultimate, m.FatigueStrength) = (Yield * times, Ultimate * times, FatigueStrength * times);
+            m.Crushes = Crushes > 0 ? Math.Max(Crushes, m.Ultimate) : 0;
+            return m;
+        }
+
         /// <summary>[fatigue] Fully reversed fatigue strength at 10⁷ cycles (Pa); 0: 0.3 × the ultimate strength.</summary>
         public double FatigueStrength
         {
@@ -344,7 +361,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["PET"] = new StructuralMaterial { Name = "PET şişe (çift yönlü gerilmiş)", E = 4e9, Nu = 0.38, Yield = 160e6, Density = 1380, Conductivity = 0.15, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 60e-6, GlassTransition = 75, MeltingPoint = 250, RubberyRatio = 0.02, Ultimate = 180e6, FatigueStrength = 54e6, Elongation = 0.8 },
             ["KARTON"] = new StructuralMaterial { Name = "Karton boru (kraft)", E = 3e9, Nu = 0.3, Yield = 25e6, Density = 700, Conductivity = 0.07, SpecificHeat = 1400, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 230, Ultimate = 30e6, FatigueStrength = 9e6, Elongation = 0.02 },
             ["AKRİLİK"] = new StructuralMaterial { Crushes = 124e6, FractureToughness = 1.0e6, Name = "Akrilik (PMMA)", E = 3.2e9, Nu = 0.37, Yield = 70e6, Density = 1180, Conductivity = 0.19, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 105, MeltingPoint = 160, RubberyRatio = 0.01, Ultimate = 72e6, FatigueStrength = 18e6, Elongation = 0.04 },
-            ["CAM"] = new StructuralMaterial { Crushes = 700e6, FractureToughness = 0.75e6, Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
+            ["CAM"] = new StructuralMaterial { Weibull = 7, Crushes = 700e6, FractureToughness = 0.75e6, Name = "Cam (soda-kireç)", E = 70e9, Nu = 0.22, Yield = 40e6, Density = 2500, Conductivity = 1.0, SpecificHeat = 840, Emissivity = 0.92, Alpha = 9e-6, GlassTransition = 560, MeltingPoint = 1000, RubberyRatio = 0.01, Ultimate = 45e6, FatigueStrength = 14e6, Elongation = 0.0007 },
             ["BAKIR"] = new StructuralMaterial { Name = "Bakır", E = 117e9, Nu = 0.34, Yield = 70e6, Density = 8960, Conductivity = 400, SpecificHeat = 385, Emissivity = 0.05, Alpha = 17e-6, SofteningPerK = 0.0004, MeltingPoint = 1085, Ultimate = 220e6, FatigueStrength = 76e6, Elongation = 0.45 },
             // [drive] acetal gears, brass nuts and pinions, die-cast (Zamak) bearing housings.
             ["POM"] = new StructuralMaterial { Name = "Asetal (POM)", E = 2.8e9, Nu = 0.35, Yield = 65e6, Density = 1410, Conductivity = 0.31, SpecificHeat = 1470, Emissivity = 0.9, Alpha = 110e-6, SofteningPerK = 0.004, MeltingPoint = 175, Ultimate = 70e6, FatigueStrength = 32e6, Elongation = 0.3 },
@@ -363,8 +380,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             ["KÖPÜK"] = new StructuralMaterial { Name = "Köpük (EPS)", E = 10e6, Nu = 0.1, Yield = 200e3, Density = 30, Conductivity = 0.034, SpecificHeat = 1450, Emissivity = 0.9, Alpha = 70e-6, GlassTransition = 95, MeltingPoint = 240, RubberyRatio = 0.01, Ultimate = 250e3, Elongation = 0.03 },
             // [gevrek-olcut] concrete C25/30 (Eurocode 2: 25 MPa pressed, 2.6 pulled, 31 GPa), its toughness from a fracture energy of 138 N/m; porcelain
             // stoneware (35 MPa bent, 67 GPa, ν 0.18), pressed what a porcelain bears at least
-            ["BETON"] = new StructuralMaterial { Crushes = 25e6, FractureToughness = 2.07e6, Name = "Beton (C25/30)", E = 31e9, Nu = 0.2, Yield = 2.6e6, Density = 2400, Conductivity = 1.4, SpecificHeat = 840, Emissivity = 0.92, Alpha = 10e-6, SofteningPerK = 0.0005, MeltingPoint = 1200, Ultimate = 2.6e6, Elongation = 0.0001 },
-            ["SERAMİK"] = new StructuralMaterial { Crushes = 200e6, Name = "Seramik (porselen karo)", E = 67e9, Nu = 0.18, Yield = 35e6, Density = 2300, Conductivity = 1.1, SpecificHeat = 764, Emissivity = 0.92, Alpha = 7e-6, SofteningPerK = 0.0002, MeltingPoint = 1200, Ultimate = 35e6, Elongation = 0.0005 }
+            ["BETON"] = new StructuralMaterial { Weibull = 24, Crushes = 25e6, FractureToughness = 2.07e6, Name = "Beton (C25/30)", E = 31e9, Nu = 0.2, Yield = 2.6e6, Density = 2400, Conductivity = 1.4, SpecificHeat = 840, Emissivity = 0.92, Alpha = 10e-6, SofteningPerK = 0.0005, MeltingPoint = 1200, Ultimate = 2.6e6, Elongation = 0.0001 },
+            ["SERAMİK"] = new StructuralMaterial { Weibull = 18, Crushes = 200e6, Name = "Seramik (porselen karo)", E = 67e9, Nu = 0.18, Yield = 35e6, Density = 2300, Conductivity = 1.1, SpecificHeat = 764, Emissivity = 0.92, Alpha = 7e-6, SofteningPerK = 0.0002, MeltingPoint = 1200, Ultimate = 35e6, Elongation = 0.0005 }
         };
 
         /// <summary>

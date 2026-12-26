@@ -55,6 +55,19 @@ Akan malzeme eskisi gibi von Mises ile okunur.
 
 Sınamalar: `BrittleStrengthTests` (T/C oranının her değerinde köşeler, yönden bağımsızlık, eşit basınç).
 
+## Kırılan parçanın dayanımı [kucuk-parca]
+
+Gevrek malzeme en kötü kusurundan kırılır. Kopan parçada o kusur yoktur, kalanların en kötüsü daha küçüktür. Weibull'un ölçeği: bütünün s payı kadar olan
+parça `s^(−1/m)` katını taşır. Önce her parça bütünün dayanımını taşıyordu ve iki ucundan tutulan cam çubuğa vuran bilya onu saklanabilen en çok parçaya (48)
+kadar bölüyordu; şimdi 20 parça olur.
+
+- m: cam 7 (cam tasarım ölçütlerinde kullanılan değer), beton 24 (Bažant'ın büyüklük etkisi verileri), seramik 18 (feldspatlı porselen, dört nokta eğme).
+- Akrilikte ölçülmüş bir değer bulunmadı, orada parça bütün kadar sağlamdır. Akan malzemede ölçek yoktur.
+- Pay kütleden okunur. Bütünün ilk kırılması değişmez: tablodaki dayanım bütün parçanındır, parçanın kendi büyüklüğü (numuneye göre) sayılmaz.
+- C (basma) olduğu gibi kalır. Projenin kendi malzemesinde `Weibull` (API'de `weibull`); boşsa kopyalandığı malzemeninki.
+
+Sınama: `PieceStrengthTests` (kalan parça çekilir: cam yarısı 19,874 kN elle, 19,889 motorda; dörtte biri 21,942 / 21,959; beton yarısı 1,070 / 1,071).
+
 ## Kalan
 
 Rastgele titreşim analizi ve render'ın yorulma hasarı basılan gevrek parçayı hâlâ çekilen gibi sayar (güvenli tarafta). Camın dayanımının yüzey çizikleriyle ve

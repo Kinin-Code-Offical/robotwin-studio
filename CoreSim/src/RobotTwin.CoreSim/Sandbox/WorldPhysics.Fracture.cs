@@ -645,6 +645,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var own = pieces.Find(p => ReferenceEquals(p.Body, body));
                 if (own?.Part != null || Fragments(pieces) >= MostFragments || body.Mass < LeastFragment * _wholes[o.Id].Mass) return null;
                 mesh = own?.Mesh;
+                m = m.OfPiece(body.Mass / _wholes[o.Id].Mass);   // [kucuk-parca] what broke, broke at its worst flaw
             }
 
             mesh ??= board ? LaminateOf(it) : SolidMeshOf(it, body);   // [kirilma-kart] a board is its laminate, not the box its parts fill

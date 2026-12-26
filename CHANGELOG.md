@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A piece of a broken brittle part bears more than the whole did, since the flaw the whole broke at is gone: half of a glass part 1.10 times, a tenth of it 1.39 times, by the material's own scatter. A glass strip held at both ends and struck by a steel ball went into as many pieces as are kept at all, 48; now it is 20. An own material has it as `weibull` in the API. [kucuk-parca]
 - A print's infill lowers its strength and its stiffness where parts can break, by the same share as its weight
 - **A blow that breaks a part into many pieces is worked out about twice as fast.** All the pieces it reaches are followed at once, on all cores, with the same result to the last digit: a steel strip struck at 100 m/s, 46 breaks in one step, takes 21 s instead of 40 on the same loaded computer. [darbe-hizi]
 - **A circuit with a stepper motor runs in a third less time, and its coils' current is exact.** The driver's draw on its supply, its current regulator and the moment a coil's current reaches its limit are solved within the step instead of a step late, so the circuit takes a fifth fewer steps and a quarter as many are taken back: a printer's Z axis 309 ms of circuit per simulated second instead of 456. A coil's current is off by 0.1 mA (rms) where it was off by 8.4, and by 0.3 mA at worst where it was off by 89. A PWM edge that bends nothing costs one step less in every circuit. Test: `StepperStepCostTests` [adim-kenari]

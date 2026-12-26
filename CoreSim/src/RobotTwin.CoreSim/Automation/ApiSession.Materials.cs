@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Automation
                 o["yield_pa"] = J.N(s.Yield);
                 o["ultimate_pa"] = J.N(s.Ultimate);
                 if (s.Crushes > 0) o["crushes_pa"] = J.N(s.Crushes);   // [gevrek-olcut]
+                if (s.Weibull > 0) o["weibull"] = J.N(s.Weibull);   // [kucuk-parca]
                 o["elongation"] = J.N(s.Elongation);
                 o["fatigue_pa"] = J.N(s.FatigueStrength);
                 o["endurance_limit"] = s.EnduranceLimit;
@@ -146,6 +147,12 @@ namespace RobotTwin.CoreSim.Automation
                 if (m.Elongation >= 0.05) (_warnings ??= new List<string>()).Add("crushes_pa: used only where the elongation at break is under 0.05; one that stretches more yields pressed as it does pulled");
             }
             else if (m.Crushes > 0 && m.Crushes < m.Ultimate) m.Crushes = m.Ultimate;
+            if (J.Num(op, "weibull", 1, 200) is { } even)
+            {
+                m.Weibull = even;
+                if (m.Elongation >= 0.05) (_warnings ??= new List<string>()).Add("weibull: used only where the elongation at break is under 0.05");
+            }
+
             m.FatigueStrength = J.Num(op, "fatigue_pa", 1e4, 1e11) ?? m.FatigueStrength;
             m.EnduranceLimit = J.Bool(op, "endurance_limit", m.EnduranceLimit);
             m.Density = J.Num(op, "density", 1, 30000) ?? m.Density;

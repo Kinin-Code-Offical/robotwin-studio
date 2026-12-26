@@ -29,6 +29,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
         public double Crushes { get; set; }
 
+        /// <summary>[kucuk-parca] How even its flaws are (Weibull's modulus) where it breaks without flowing; 0: as its base's.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public double Weibull { get; set; }
+
         public double Elongation { get; set; }
         public double FatigueStrength { get; set; }
         public bool EnduranceLimit { get; set; }
@@ -53,7 +57,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var s = StructuralMaterial.Library(libraryKey);
             return new ProjectMaterial
             {
-                Name = name, Base = libraryKey, E = s.E, Nu = s.Nu, Yield = s.Yield, Ultimate = s.Ultimate, Crushes = s.Crushes, Elongation = s.Elongation,
+                Name = name, Base = libraryKey, E = s.E, Nu = s.Nu, Yield = s.Yield, Ultimate = s.Ultimate, Crushes = s.Crushes, Weibull = s.Weibull, Elongation = s.Elongation,
                 FatigueStrength = s.FatigueStrength, EnduranceLimit = s.EnduranceLimit, Density = Mechanics.MechatronicSystem.DensityOf(libraryKey),
                 Conductivity = s.Conductivity, SpecificHeat = s.SpecificHeat, Alpha = s.Alpha, Emissivity = s.Emissivity,
             };
@@ -80,6 +84,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             if (Ultimate > 0) s.Ultimate = Math.Max(Ultimate, s.Yield);
             if (Elongation > 0) s.Elongation = Elongation;
             s.Crushes = s.Elongation >= 0.05 ? 0 : Crushes > 0 ? Math.Max(Crushes, s.Ultimate) : times * s.Ultimate;
+            s.Weibull = s.Elongation >= 0.05 ? 0 : Weibull > 0 ? Weibull : s.Weibull;
             if (FatigueStrength > 0) s.FatigueStrength = FatigueStrength;
             s.EnduranceLimit = EnduranceLimit;
             if (Density > 0) s.Density = Density;   // [malzeme-yogunluk] a vibration, a warm-up and a blow were its base's in weight, the body its own
