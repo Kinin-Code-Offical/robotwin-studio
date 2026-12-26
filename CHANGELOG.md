@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A warm part wears by the strength it then has, in a render as in the running world.** Each moment's stress is weighed against the strength at its own temperature; a print at 45 °C had two thirds of its wear, and which moment's warmth counted hung on the processor's cores, so the last digits differed from one render to the next. The loads written into an exported stress case are the shown moment's own too. [yorulma-isi]
 - Words in side-by-side choices (the tabs of the material editor among them) keep their distance from the frame.
 - In the material editor a new material is offered a name in the app's language, and the yield's label no longer lies on the curve.
 - **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 0.2 mm/s in two seconds. A wire meets a light part where its speed takes it, not where it stood. [hafif-tel-ucu]

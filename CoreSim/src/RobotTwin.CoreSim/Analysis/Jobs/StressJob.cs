@@ -748,6 +748,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             {
                 var critCase = CaseAt(ci);
                 if (asked[ci].Told is { } told) result.Notes.Add(told.Words);
+                At(model, asked[ci].Loads);   // [yorulma-isi] as warm as it is then, not as the last instant solved with it left it
                 result.ExportForces = model.LoadVector(critCase, out _, out _);
                 var fixedDof = relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed;
                 result.ExportFixed = Enumerable.Range(0, fixedDof.Length).Where(i => fixedDof[i]).ToArray();
@@ -760,7 +761,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var hit = new Dictionary<int, HardBlow>();
             for (int k = 0; k < asked.Length; k++)
                 if (loads[instants[k]] is { Struck: true } ls) hit[instants[k]] = new HardBlow(ls.After(0, _ => 0), asked[k].Loads, asked[k].More, asked[k].Swing, BlowSize(ls));
-            Wear(model, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), () => MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
+            Wear(model, mat, relief, relief && !model.HasUserSupports ? model.ThreeTwoOne() : model.Fixed, model.PrepareDirect(relief, cancel, s.Cores), () => MomentsOf(loads, hit, MostBetween), At, result, s, cancel);
             if (s.StressModal) AddModal(model, relief, result, cancel);
             return result;
         }

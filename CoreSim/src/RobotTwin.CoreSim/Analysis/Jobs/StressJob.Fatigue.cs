@@ -216,16 +216,20 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             return ls;
         }
 
-        /// <summary>The fatigue of a part solved on its mesh, node by node.</summary>
-        private static void Wear(ElasticModel model, bool relief, bool[] fixedDof, bool direct, Func<(List<Moment> Moments, int Every)> made, Func<ElasticModel, LoadSample, double> at, StressResult result,
+        /// <summary>
+        /// The fatigue of a part solved on its mesh, node by node. [yorulma-isi] Each moment's stress is weighed against the strength the part has as warm
+        /// as it then is, as the running world does. It was taken from the model the frames were solved with, as the last of them had left it: which one
+        /// that was hung on the cores, and a print's or a glass part's wear differed in its last digits from one render to the next.
+        /// </summary>
+        private static void Wear(ElasticModel model, StructuralMaterial mat, bool relief, bool[] fixedDof, bool direct, Func<(List<Moment> Moments, int Every)> made, Func<ElasticModel, LoadSample, double> at, StressResult result,
             AnalysisSettings s, CancellationToken cancel)
         {
             if (result.Frames.Count < 2) return;
-            double worst = Fatigue.CyclesToFailure(model.Material, Math.Min(model.Material.Ultimate, 2 * result.Frames.Max(x => Math.Max(x.MaxVonMises, x.Split * model.Material.Ultimate))));
+            double worst = Fatigue.CyclesToFailure(mat, Math.Min(mat.Ultimate, 2 * result.Frames.Max(x => Math.Max(x.MaxVonMises / Strong(mat, x.Temperature), x.Split * mat.Ultimate))));
             if (MostBetween / worst < Idle)
             {
-                result.Fatigue = Fatigue.Evaluate(model.Material, result);
-                result.Notes.Add(Fatigue.Describe(model.Material, result.Fatigue));
+                result.Fatigue = Fatigue.Evaluate(mat, result);
+                result.Notes.Add(Fatigue.Describe(mat, result.Fatigue));
                 return;
             }
 
@@ -238,9 +242,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var few = new List<double[]>();
             var share = new double[count][];
             var warm = new double[count];   // what the part's warmth takes off each normal stress (a held part's thermal stress)
+            var strong = new double[count];   // and what it leaves of its strength
             const int block = 64;
             var f = new double[block][];   // [render-bellek] a block's own, written over by the next
-            var mat = model.Material;
             double left = 0;
             for (int from = 0; from < count; from += block)
             {
@@ -249,7 +253,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                 {
                     var em = model.Beside();
                     var moment = moments[start + i];
-                    at(em, moment.Loads);
+                    strong[start + i] = Strong(mat, at(em, moment.Loads));
                     f[i] = moment.VectorOn(em, relief, f[i]);
                     warm[start + i] = (3 * mat.Lame + 2 * mat.ShearModulus) * em.ThermalStrain;
                 });
@@ -310,7 +314,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
                         {
                             double v = a < 3 ? -warm[k] : 0;
                             for (int q = 0; q < c.Length; q++) v += c[q] * strained[q][6 * n + a];
-                            stress[6 * k + a] = v;
+                            stress[6 * k + a] = v / strong[k];
                         }
                     }
 
@@ -319,6 +323,9 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             });
             Tell(mat, worn, moments, result, left);
         }
+
+        /// <summary>[yorulma-isi] The share of its cold strength a material has at a temperature (<c>WorldPhysics.Warmed</c>).</summary>
+        private static double Strong(StructuralMaterial mat, double tempC) => Math.Max(0.01, Math.Min(1, mat.UltimateFactor(tempC)));
 
         /// <summary>And of a slender one solved as a beam: sixteen fibres round each section, or a box's corners and the middles of its sides.</summary>
         private static void WearBeam(Func<BeamModel> made, (List<Moment> Moments, int Every) run, StructuralMaterial mat, StressResult result, AnalysisSettings s, CancellationToken cancel)

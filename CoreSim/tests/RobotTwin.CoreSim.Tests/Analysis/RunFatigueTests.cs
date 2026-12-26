@@ -130,5 +130,47 @@ namespace RobotTwin.CoreSim.Tests.Analysis
 
             Assert.Equal(r.NodeCount, r.Damage.Length);
         }
+        /// <summary>
+        /// [yorulma-isi] A print pulled to and fro while it warms is worn by each pull as warm as it then is: at 45 °C as the cold one by a pull as much harder
+        /// as it has grown weaker, and the same to the last bit however many cores solved its frames.
+        /// </summary>
+        [Fact]
+        public void AWarmPartIsWornByTheStrengthItThenHas()
+        {
+            var pla = StructuralMaterial.For("PLA");
+            StressResult Of(Func<double, double> warmth, double newtons, int cores)
+            {
+                var part = new PartGeometry
+                {
+                    ObjectId = "O1", Name = "çubuk", Solid = new BoxSolid(new Vec3(-0.03, -0.005, -0.005), new Vec3(0.03, 0.005, 0.005)), MaterialName = "PLA", Size = new Vec3(0.06, 0.01, 0.01), Shape = "box",
+                    Mass = 0.0074, TemperatureAt = warmth, Weak = WeakPlanes.Of(pla, Vec3.UnitZ)
+                };
+                var loads = Enumerable.Range(0, 80).Select(i =>
+                {
+                    var ls = new LoadSample { Time = i * 0.01, Mass = part.Mass };
+                    double f = newtons * Math.Sin(2 * Math.PI * i / 16);
+                    ls.Loads.Add((new Vec3(0.03, 0, 0), new Vec3(f, 0, 0), LoadSample.KindContact));
+                    ls.Loads.Add((new Vec3(-0.03, 0, 0), new Vec3(-f, 0, 0), LoadSample.KindContact));
+                    return ls;
+                }).ToArray();
+                return StressJob.Run(part, new AnalysisSettings { StressMethod = "tet", StressElementSize = 0.004, StressInstants = 16, Cores = cores }, loads, default);
+            }
+
+            double weaker = pla.UltimateFactor(45) / pla.UltimateFactor(25);
+            StressResult cold = Of(_ => 25, 1500, 0), warm = Of(_ => 45, 1500 * weaker, 0);
+            _out.WriteLine($"cold {cold.Fatigue!.Damage:e4}; at 45 °C, {weaker:0.000} as strong, pulled as much less {warm.Fatigue!.Damage:e4}");
+            Assert.True(cold.Fatigue.Damage > 1e-9);
+            Assert.InRange(warm.Fatigue.Damage / cold.Fatigue.Damage, 0.999, 1.001);
+
+            double Warming(double t) => 25 + 30 * t;
+            var one = Of(Warming, 1500, 1);
+            Assert.True(one.Fatigue!.Damage > cold.Fatigue.Damage);
+            for (int k = 0; k < 6; k++)
+            {
+                var many = Of(Warming, 1500, 0);
+                Assert.True(one.Damage!.SequenceEqual(many.Damage!), $"run {k}: {one.Fatigue.Damage:r} and {many.Fatigue!.Damage:r}");
+                Assert.True(one.ExportForces!.SequenceEqual(many.ExportForces!), $"run {k}: the loads it exports");
+            }
+        }
     }
 }
