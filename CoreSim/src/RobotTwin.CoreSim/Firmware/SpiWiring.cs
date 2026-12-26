@@ -17,7 +17,7 @@ namespace RobotTwin.CoreSim.Firmware
         public static (string Sck, string Mosi, string Miso, string Cs)? LinesOf(PartDefinition def) => def.Id switch
         {
             "mcp3008" => ("CLK", "DIN", "DOUT", "CS"),
-            "bmp280" => ("SCL", "SDA", "SDO", "CSB"),
+            "bmp280" or AvionicsParts.Ms5611Id => ("SCL", "SDA", "SDO", "CSB"),
             "mcp2515-module" => ("SCK", "SI", "SO", "CS"),   // [d8-8]
             _ => null
         };
@@ -60,6 +60,8 @@ namespace RobotTwin.CoreSim.Firmware
                         () => ctx.PinVolts(fullRef, "VREF") - ctx.PinVolts(fullRef, "AGND"));
                 case "bmp280":
                     return Barometer(fullRef, parameters, ctx);
+                case AvionicsParts.Ms5611Id:
+                    return PressureModule(fullRef, def, parameters, ctx);
                 case "mcp2515-module":
                     double crystal = parameters.TryGetValue("crystal", out var x) && x.Trim().StartsWith("16", StringComparison.Ordinal) ? 16e6 : 8e6;
                     return new Mcp2515(ctx.CanBusOf(fullRef), ctx.Now, crystal);
@@ -76,6 +78,18 @@ namespace RobotTwin.CoreSim.Firmware
             Func<double> temperature = ctx.TemperatureOf is { } of ? () => of(fullRef) : ctx.AmbientC;
             Func<double> pressure = ctx.PressureOf is { } air ? () => air(fullRef) : () => Bmp280.PressureAt(ctx.AltitudeOf(fullRef));
             return new Bmp280(address, pressure, temperature, ctx.Seed ^ Automation.J.StableHash(fullRef));
+        }
+
+        /// <summary>[havacilik-i2c] An MS5611's or MS5837's model, on the run's clock (its conversions take their time).</summary>
+        public static Ms56xx PressureModule(string fullRef, PartDefinition def, IReadOnlyDictionary<string, string> parameters, Context ctx)
+        {
+            bool depth = def.Id == AvionicsParts.Ms5837Id;
+            string end = parameters.TryGetValue("address", out var a) ? a.Trim() : string.Empty;
+            byte address = depth ? (byte)0x76 : end.EndsWith("76", StringComparison.Ordinal) ? (byte)0x76 : (byte)0x77;   // the MS5837 has only the one
+            return new Ms56xx(depth, address, ctx.Seed ^ Automation.J.StableHash(fullRef))
+            {
+                Clock = ctx.Now, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false")
+            };
         }
 
         /// <summary>[d8-8] The bus a part's CANH pin is on: one for each net the transceivers share (keyed by the lowest node the wires join to it).</summary>

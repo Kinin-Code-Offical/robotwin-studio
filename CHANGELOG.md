@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A logic gate's output current is judged.** A relay coil or a bare LED on a 74HC output was told nowhere; above the sheet's 25 mA it is now an `OVER_RATING` finding, and the current is among the gate's readings. Tests: LogicGateLimitTests [kapi-akimi]
 - **A potentiometer and an inductor burn out when overloaded.** A potentiometer carried 2 A at the end of its track for ever, and an inductor's rated current was a number nothing read: 10 mH took 1 A through a tenth of an ohm. A track now warms as the strip it is and burns where it is hottest; an inductor has its data sheet's winding resistance, warms by it and burns open (`inductor_burnt`). Fault finding tells both before that, and an inductor past its saturation current. Tests: PassiveLimitTests [pot-gucu] [bobin-akimi]
 - **A MOSFET is judged by its rated drain current.** The figure stood only in its description. Tests: PassiveLimitTests [akac-akimi]
+- **The MS5611, MS5837 and ADXL375 answer a program.** The barometer, the depth sensor and the ±200 g accelerometer were in the library, but on no board's bus: a sketch that read them got nothing. They now answer on I²C in a circuit, on a vehicle and in a world, the MS5611 on SPI too: the air's pressure at their height, the water's over them in open water and in a vessel, 1 g at rest and none falling. Tests: FeltModulesTests [havacilik-i2c]
 
 ### Changed
 

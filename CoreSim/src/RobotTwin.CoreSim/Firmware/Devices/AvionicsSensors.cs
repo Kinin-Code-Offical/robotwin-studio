@@ -403,8 +403,31 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// low-temperature terms. RMS noise per datasheet: MS5611 6.5/4.2/2.7/1.8/1.2 Pa;
     /// MS5837-30BA ≈ 20 Pa at OSR 8192 (×√2 per halving).
     /// </summary>
-    public sealed class Ms56xx : ClockedSensor, II2cDevice
+    public sealed class Ms56xx : ClockedSensor, II2cDevice, ISpiDevice, ISuppliedDevice
     {
+        private bool _supplied = true;
+
+        /// <summary>[havacilik-i2c] Without its supply a conversion is lost.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) (_convKind, _adcValid, _outLen, _cmd, _expectCommand) = (0, false, 0, -1, false);
+                _supplied = value;
+            }
+        }
+
+        /// <summary>When the conversion it is at ends (s on its clock); null when it is at none.</summary>
+        internal double? ConversionEnds => _convKind == 0 ? (double?)null : _convEnd;
+
+        /// <summary>Ends a conversion that is due, with the pressure and temperature it has now.</summary>
+        internal void Settle() => Update();
+
+        void ISpiDevice.Select(bool selected) => SpiSelect();   // a frame begins with its command
+
+        byte ISpiDevice.Transfer(byte mosi) => SpiTransfer(mosi);
+
         private static readonly double[] ConvMs = { 0.54, 1.06, 2.08, 4.13, 8.22, 16.44 };
         private readonly ushort[] _prom = new ushort[8];
         private int _cmd = -1;
@@ -674,8 +697,21 @@ namespace RobotTwin.CoreSim.Firmware.Devices
     /// 5 mg/√Hz × √(ODR/2) (datasheet typical noise density, approximated equal on all axes). I²C
     /// (0x53 / 0x1D, auto-increment) and SPI (bit 7 = read, bit 6 = multi-byte).
     /// </summary>
-    public sealed class Adxl375 : ClockedSensor, II2cDevice
+    public sealed class Adxl375 : ClockedSensor, II2cDevice, ISuppliedDevice
     {
+        private bool _supplied = true;
+
+        /// <summary>[havacilik-i2c] Without its supply it forgets its registers.</summary>
+        public bool Supplied
+        {
+            get => _supplied;
+            set
+            {
+                if (_supplied && !value) Reset();
+                _supplied = value;
+            }
+        }
+
         public const double ScaleG = 0.049;
         private readonly byte[] _regs = new byte[64];
         private int _pointer;

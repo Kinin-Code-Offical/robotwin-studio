@@ -164,6 +164,7 @@ namespace RobotTwin.CoreSim.Automation
             HoldSpeeds();
             if (Simulator == null || Carried == null) return;
             Carried.Advance(Simulator, Mechanics.Time, Gravity, AmbientC, Mechanics.MotionOf);
+            Feel(Mechanics.Time, Mechanics.MotionOf);   // [havacilik-i2c]
             Carried.Scan(Simulator, dt, l => Mechanics.FootOf(l.RefDes), Mechanics.CastLight);   // [arac-lidar]
             Pictures.Draw();   // [arac-kamera]
         }

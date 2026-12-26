@@ -94,6 +94,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Simulator == null || Carried == null) return;
             Carried.Advance(Simulator, Simulator.Time, new Vec3(0, 0, -9.80665), Ambient);
+            Feel(Simulator.Time);   // [havacilik-i2c]
             Carried.Scan(Simulator, dt);   // [arac-lidar] nothing is around it: its points come with no return
             Pictures.Draw();
         }

@@ -1022,15 +1022,15 @@ Sensörler hazır değer üretmez. Gerçek veri sayfası özellikleriyle dünyay
 | **GPS** (NEO-6M, NEO-M8N) | Konum, hız | Ortamın coğrafi konumundan; NMEA çıkışı | CEP 2,5 m (M8N: 2,0 m), gökyüzü görüşüne göre büyür; soğuk başlatma 27 s, sıcak 1 s; en çok 5 Hz (M8N: 10 Hz); çözüm 80 ms öncesini anlatır (o çağla damgalı) |
 | **Pusula** | Manyetik yön | Dünya'nın alanı ve bulunduğu yerde dünyanın kendi alanı (mıknatıslar, bobinler, akım taşıyan kablolar), gövdenin yönü | Sert demir sapması; eksen başına 2 mG gürültü tabanı; kazanca göre 0,73–4,35 mG/LSB çözünürlük ve ±0,88–8,1 G aralık; duyarlılık °C başına −%0,3 |
 | **Hall sensörü** (SS49E) | Manyetik akı yoğunluğu | Aynı alanın yazılı düz yüzünden (+Y) geçeni | Alansızken beslemesinin yarısı, 5 V'ta 1,4 mV/G (besleme oranlı), ±1000 G ötesinde doyar |
-| **Barometre** (BMP280, MS5611) | Basınç, yükseklik | Dünyanın havası (deniz seviyesi basıncı ve rakımı), sensörün yüksekliğinde, standart atmosferle (ISA); BMP280'in sıcaklığı üzerinde durduğu nesnenin | MS5611: 10 cm çözünürlük, dönüşüm süreleri ve PROM doğrulaması |
+| **Barometre** (BMP280, MS5611) | Basınç, yükseklik | Dünyanın havası (deniz seviyesi basıncı ve rakımı), sensörün yüksekliğinde, standart atmosferle (ISA); BMP280'in sıcaklığı üzerinde durduğu nesnenin | MS5611: 10 cm çözünürlük, dönüşüm süreleri ve PROM doğrulaması; I²C ve SPI |
 | **Sıcaklık** (NTC termistör, LM35, TMP36) | Sıcaklık | Üzerinde durduğu nesnenin ısı ağındaki sıcaklığı: sıcak bir bloğa vidalı NTC blokla ısınır | LM35 10 mV/°C (0–150 °C), TMP36 500 mV + 10 mV/°C (−40…125 °C); NTC'nin boncuğu durgun havaya 2 mW/K verir ve 7 s geriden izler, 90 °C'lik bloğa epoksiyle yapışıkken 87 °C okur |
 | **LDR** | Aydınlık | Yüzüne (+Z) düşen ışık: odanın ışığı, çevresindeki yüzeylerin yansıttığı, dünyadaki LED ve lambalar (ışın açısı, gölge, zeminden yansıma) | CdS hücresi ışığa 20 ms, karanlığa 30 ms'de döner; kapalı kutunun altında karanlık |
 | **PIR** (HC-SR501) | Hareket | Görüşündeki (+Z, 110°, 7 m) sıcak cisimlerin hareketi: sıcaklık farkı × görünen alan × açısal hız | Açılışta 60 s ısınma, 5 s yüksek (hareket sürerse uzar), sonra 2,5 s kör; oda sıcaklığındaki cisim ve duran cisim görünmez |
 | **Ses modülü** | Ses | Dünyanın sesi: motorlar, step motorlar, fanlar, pervaneler, dişliler, buzzer'lar (10 cm'de 85 dB, 2,3 kHz) ve çarpmalar; uzaklık iki katına çıktıkça 6 dB az | Ön yükselteçsiz elektret, 28 mV/Pa: çıkış ses dalgasının kendisidir, kartın ADC'si onu örnekler |
 | **IR engel modülü** | Engel | LED'lerinin baktığı yöne (+X, pimlerinin karşısı) ışın: yüzeyin yansıtması / uzaklığın karesi | Beyaz kâğıdı 15 cm'den, siyah kauçuğu 3,6 cm'den görür; engel varken LOW |
 | **Toprak nem probu** | Nem | Bıçağının son 6 cm'sinin (+X ucu) daldığı sıvının ya da toprağın iletkenliği, 10 kΩ bölücüde | Musluk suyunda beslemenin ≈ %35–45'i, deniz suyunda ≈ %1, yağda ve havada %100 |
-| **İvmeölçer ±200 g** (ADXL375) | Kalkış ve çarpma ivmesi | Gövdenin gerçek ivmesi ve motor titreşimi | 49 mg/LSB, 13 bit, veri sayfası gürültüsü |
-| **Derinlik** (MS5837) | Su basıncı, derinlik | p = p_atm + ρ·g·h | Sıvının yoğunluğu okumayı belirler |
+| **İvmeölçer ±200 g** (ADXL375) | Kalkış ve çarpma ivmesi | Gövdenin gerçek ivmesi (duran gövdede 1 g, düşende 0) | 49 mg/LSB, 13 bit; sıfır kayması ±400 mg, sıcaklıkla ±10 mg/°C; veri sayfası gürültüsü |
+| **Derinlik** (MS5837) | Su basıncı, derinlik | p = p_atm + ρ·g·h: açık suda dalgasıyla, kaba dökülmüş suda üstünde duran sütunla | Sıvının yoğunluğu okumayı belirler. Kuru bir teknenin içinde teknenin havası ölçülür |
 | **Enkoderli motor** | Dönüş | Motor milinin fizikteki açısı | Darbe sayısı motor modelinden |
 | **Kamera** | Görüntü | Aşağıya bakın | |
 

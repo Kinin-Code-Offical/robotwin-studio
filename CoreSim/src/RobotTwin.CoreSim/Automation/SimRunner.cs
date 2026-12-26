@@ -490,6 +490,9 @@ namespace RobotTwin.CoreSim.Automation
         protected readonly Dictionary<string, II2cDevice> I2cDevices = new Dictionary<string, II2cDevice>(StringComparer.OrdinalIgnoreCase);
         private readonly SupplyWatch _supplies = new SupplyWatch();
 
+        /// <summary>[havacilik-i2c] The pressure and high-g modules on its buses.</summary>
+        private readonly Sandbox.Sensing.FeltModules _felt = new Sandbox.Sensing.FeltModules();
+
         /// <summary>Firmware replacing a board's own (board refdes or object id → Intel HEX text), applied on reset.</summary>
         public Dictionary<string, string> FirmwareOverrides { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -709,6 +712,7 @@ namespace RobotTwin.CoreSim.Automation
             Boards.Clear();
             I2cDevices.Clear();
             _supplies.Clear();
+            _felt.Clear();
             Stress.Clear();
             _shaftFrom = Array.Empty<(AnalogDevice, double)>();
             StepCalls = 0;
@@ -1895,6 +1899,9 @@ namespace RobotTwin.CoreSim.Automation
                         int.TryParse(parameters.TryGetValue("rows", out var rs) ? rs : "2", out var rr) ? rr : 2, address == 0 ? (byte)0x27 : address),
                     "mpu6050" => SeededMpu(address == 0 ? (byte)0x68 : address, gravity, J.StableHash(fullRef) ^ (Seed * 7919 + ++index), TemperatureOf(fullRef)),
                     "bmp280" => Firmware.SpiWiring.Barometer(fullRef, parameters, new Firmware.SpiWiring.Context { AmbientC = () => AmbientC, AltitudeOf = AltitudeOf, PressureOf = PressureOf, TemperatureOf = TemperatureOf, Seed = Seed * 7919 + 17 }),
+                    AvionicsParts.Ms5611Id or AvionicsParts.Ms5837Id => Firmware.SpiWiring.PressureModule(fullRef, def, parameters, BusContext()),
+                    AvionicsParts.Adxl375Id => new Firmware.Devices.Adxl375(address == 0 ? (byte)0x53 : address, J.StableHash(fullRef) ^ (Seed * 7919 + 375))
+                        { Clock = () => Simulator?.Time ?? 0, Noise = !(parameters.TryGetValue("noise", out var heard) && heard == "false") },
                     SensingParts.CompassId => new Sandbox.Sensing.Hmc5883l(address == 0 ? (byte)0x1E : address, J.StableHash(fullRef) ^ (Seed * 7919 + 5883)) { HardIron = parameters.TryGetValue(SensingParts.HardIronKey, out var iron) ? iron : null },
                     _ => null
                 };
@@ -1904,6 +1911,7 @@ namespace RobotTwin.CoreSim.Automation
                 bool Powered() => Simulator != null && c.SupplyVoltage(Simulator, r) > 2.7;
                 bus.Devices.Add(new GatedI2cDevice(device, () => wired() && Powered()));
                 _supplies.Add(device, Powered);
+                _felt.Add(r, device, J.StableHash(r) ^ (Seed * 375));
                 I2cDevices[r] = device;
                 AddEvent(new RunnerEvent(0, r, RunnerEventKind.Info, $"I²C veri yoluna bağlandı ({boardRef}, 0x{device.Address:X2})") { Code = EventCodes.I2cAttached, English = $"Attached to the I2C bus ({boardRef}, 0x{device.Address:X2})" });
             }
@@ -1917,6 +1925,13 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[hava-basinci] The air's pressure (Pa) at the part with this designator, for barometers.</summary>
         protected internal virtual double PressureOf(string fullRef) => Firmware.Devices.Bmp280.PressureAt(AltitudeOf(fullRef));
+
+        /// <summary>[havacilik-i2c] The pressure (Pa) round a depth sensor: under a liquid's surface the liquid's too.</summary>
+        protected virtual double PressureRound(string fullRef) => PressureOf(fullRef);
+
+        /// <summary>[havacilik-i2c] What the pressure and high-g modules on the buses feel, once what carries them has moved at <paramref name="moved"/> (s).</summary>
+        protected void Feel(double moved, Func<string, Sandbox.Sensing.CarriedSensors.Motion>? motion = null) =>
+            _felt.Advance(moved, Gravity, motion ?? (_ => Sandbox.Sensing.CarriedSensors.Motion.None), PressureRound, TemperatureOf);
 
         /// <summary>[ambient] Temperature of the part with this designator (°C): the object it is on; the ambient air here.</summary>
         protected virtual double TemperatureOf(string fullRef) => AmbientC;
@@ -1952,7 +1967,28 @@ namespace RobotTwin.CoreSim.Automation
         protected void AttachSpi(Firmware.SpiBus bus, string boardRef, Func<int, string?> gpioPin)
         {
             var c = Compiled!;
-            var ctx = new Firmware.SpiWiring.Context
+            var ctx = BusContext();
+            var slaves = Firmware.SpiWiring.AttachTold(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,
+                r =>
+                {
+                    if (Simulator == null) return false;
+                    double vcc = c.PinNode(r, "VDD") >= 0 ? c.SupplyVoltage(Simulator, r, "VDD", "DGND") : c.SupplyVoltage(Simulator, r);
+                    return vcc > 2.5;
+                },
+                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);
+            bus.Slaves.AddRange(slaves);
+            foreach (var slave in slaves)
+            {
+                _supplies.Add(slave.Device, slave.Powered);
+                _felt.Add(slave.RefDes, slave.Device, 0);
+            }
+        }
+
+        /// <summary>What the models of the modules on a bus read of the run.</summary>
+        private Firmware.SpiWiring.Context BusContext()
+        {
+            var c = Compiled!;
+            return new Firmware.SpiWiring.Context
             {
                 PinVolts = (r, p) => Simulator == null ? 0 : c.PinVoltage(Simulator, r, p),
                 AmbientC = () => AmbientC,
@@ -1963,16 +1999,6 @@ namespace RobotTwin.CoreSim.Automation
                 Now = () => Simulator?.Time ?? 0,   // [d8-8]
                 Can = Can
             };
-            var slaves = Firmware.SpiWiring.AttachTold(AllParts(), c.PinNode, g => gpioPin(g) is { } pin ? c.PinNode(boardRef, pin) : -1, Reach,
-                r =>
-                {
-                    if (Simulator == null) return false;
-                    double vcc = c.PinNode(r, "VDD") >= 0 ? c.SupplyVoltage(Simulator, r, "VDD", "DGND") : c.SupplyVoltage(Simulator, r);
-                    return vcc > 2.5;
-                },
-                ctx, m => AddEvent(new RunnerEvent(0, boardRef, RunnerEventKind.Info, m.Turkish) { Code = EventCodes.DeviceAttached, English = m.English }), gpioPin);
-            bus.Slaves.AddRange(slaves);
-            foreach (var slave in slaves) _supplies.Add(slave.Device, slave.Powered);
         }
 
         /// <summary>The boards of a schematic with their code (the project's own, a file, or an API override), and what they reach.</summary>

@@ -106,10 +106,10 @@ namespace RobotTwin.CoreSim.Design
         {
             // BMP280 is registered by Design/BusParts.cs (I²C and SPI, one model for both buses).
             Module(lib, Ms5611Id, "MS5611 Barometre (GY-63)",
-                "TE MS5611-01BA03, 10 cm çözünürlüklü altimetre. Komutlar (D1/D2 dönüşümü, ADC okuma, PROM + CRC4), OSR 256…4096 dönüşüm süreleri ve veri sayfası gürültüsü. I²C 0x77/0x76.",
+                "TE MS5611-01BA03, 10 cm çözünürlüklü altimetre. Komutlar (D1/D2 dönüşümü, ADC okuma, PROM + CRC4), OSR 256…4096 dönüşüm süreleri ve veri sayfası gürültüsü. I²C 0x77/0x76 ya da SPI.",
                 0.0014, "0x77", new[] { "VCC", "GND", "SCL", "SDA", "CSB", "SDO", "PS" });
             Module(lib, Adxl375Id, "ADXL375 ±200 g İvmeölçer",
-                "Yüksek ivme (roket kalkışı, çarpma) için ±200 g, 49 mg/LSB, 13 bit. Gövdenin gerçek ivmesi + motor/itki titreşimi + veri sayfası gürültüsü. I²C 0x53 / SPI.",
+                "Yüksek ivme (roket kalkışı, çarpma) için ±200 g, 49 mg/LSB, 13 bit. Gövdenin gerçek ivmesi, sıfır kayması ve veri sayfası gürültüsü. I²C 0x53.",
                 0.00014, "0x53", new[] { "VCC", "GND", "SCL", "SDA", "CS", "INT1" });
             Module(lib, Ms5837Id, "MS5837-30BA Derinlik Sensörü (Bar30)",
                 "Su geçirmez 30 bar basınç sensörü: p = p_atm + ρ·g·h. Sıvının yoğunluğu (tatlı/deniz suyu, cıva…) derinlik okumasını belirler. I²C 0x76.",
@@ -180,7 +180,7 @@ namespace RobotTwin.CoreSim.Design
                 }
             };
             part.Parameters.Add(new ParameterDefinition("model", "Model", name, "", null));
-            part.Parameters.Add(new ParameterDefinition("address", "I²C adresi", address, "", null));
+            part.Parameters.Add(new ParameterDefinition("address", "I²C adresi", address, "", id == Ms5611Id ? new[] { "0x77", "0x76" } : id == Adxl375Id ? new[] { "0x53", "0x1D" } : new[] { address }));
             part.Parameters.Add(new ParameterDefinition("noise", "Gürültü", "true", "", new[] { "true", "false" }));
             for (int i = 0; i < pins.Length; i++) part.Pins.Add(new PinDefinition(pins[i], (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), -4, -pins.Length + 1 + 2 * i));
             part.HalfWidth = 3;

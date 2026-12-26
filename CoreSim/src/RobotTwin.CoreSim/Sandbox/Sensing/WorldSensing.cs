@@ -283,6 +283,14 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>World velocity and angular velocity of an object (zero when static or without physics).</summary>
         public (Vec3 Velocity, Vec3 AngularVelocity) Motion(WorldObject o) => MotionOf(o);
 
+        /// <summary>[havacilik-i2c] Where an object is, how it is turned and how it moves.</summary>
+        internal CarriedSensors.Motion FullMotion(WorldObject o)
+        {
+            var (at, turned) = PoseOf(o);
+            var (velocity, turning) = MotionOf(o);
+            return new CarriedSensors.Motion(at, turned, velocity, turning);
+        }
+
         private void IndexAssemblies()
         {
             var ids = _world.Objects.Select(o => o.Id).ToList();

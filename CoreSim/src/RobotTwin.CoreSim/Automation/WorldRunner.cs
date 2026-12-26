@@ -682,6 +682,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Sensing == null || Simulator == null) return;
             long since = System.Diagnostics.Stopwatch.GetTimestamp();
             Sensing.Advance(time, slice, Simulator);   // [esc] IMU readings follow the motion
+            Feel(time, r => World.Find(CarrierOf(r)) is { } o ? Sensing.FullMotion(o) : Sandbox.Sensing.CarriedSensors.Motion.None);   // [havacilik-i2c]
             SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
 
@@ -760,6 +761,21 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[hava-basinci] The world's own air, at the part's height above its floor.</summary>
         protected internal override double PressureOf(string fullRef) => Sdk.Atmosphere.PressureIn(World.Sdk?.Atmosphere, AltitudeOf(fullRef));
+
+        /// <summary>The object a part is on ("O4/U1" → O4; a component object is its own part).</summary>
+        private static string CarrierOf(string fullRef)
+        {
+            int slash = fullRef.IndexOf('/');
+            return slash > 0 ? fullRef.Substring(0, slash) : fullRef;
+        }
+
+        /// <summary>[havacilik-i2c] Under water the water's too.</summary>
+        protected override double PressureRound(string fullRef)
+        {
+            string id = CarrierOf(fullRef);
+            if (Physics == null) return PressureOf(fullRef);
+            return Physics.PressureAround(id, TryGetBody(id, out var b) ? b.Position : World.Find(id)?.Pose.Position ?? Vec3.Zero);
+        }
 
         /// <summary>[ambient] Temperature of the object carrying a part: its thermal node, warmed by what is near it.</summary>
         protected override double TemperatureOf(string fullRef)
