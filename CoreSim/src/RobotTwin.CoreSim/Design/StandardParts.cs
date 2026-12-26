@@ -1272,14 +1272,29 @@ namespace RobotTwin.CoreSim.Design
 
         // ------------------------------------------------------------------ development boards
 
-        private static void BuildArduino(PartBuildContext c, IEnumerable<string> ioPins)
+        private static void BuildArduino(PartBuildContext c, IEnumerable<string> ioPins, bool nano = false)
         {
             int v5 = c.Pin("5V"), v3 = c.Pin("3V3"), vin = c.Pin("VIN"), gnd = c.Pin("GND1");
 
             if (c.Flag("usb") || WirelessParts.UsbFromCable(c))
             {
                 int usb = WirelessParts.UsbSupply(c, gnd, 0.1);   // [radio] usb=cable: VBUS switched by the world's USB cable
-                c.Add(ResettableFuse.Msmf050(c.Sub("F1"), usb, v5));   // [ptc-sigorta] both boards' schematics: MF-MSMF050-2
+                int fused = c.Internal("usbvcc");
+                c.Add(ResettableFuse.Msmf050(c.Sub("F1"), usb, fused));   // [ptc-sigorta] both boards' schematics: MF-MSMF050-2
+                // [usb-yolu] from there to the 5 V line: the Nano's Schottky diode (D1, an SS1P3L: its curve at 25 °C, 0.31 V at
+                // 0.1 A and 0.40 V at 1 A), the Uno's MOSFET, which lets the USB go when VIN is there
+                if (nano)
+                {
+                    c.Add(new Diode(c.Sub("DUSB"), fused, v5)   // "D1" is the board's TX pin
+                    {
+                        SaturationCurrent = 1.37e-6, Ideality = 1.065, SeriesResistance = 0.03, BreakdownVoltage = 30, BreakdownCurrent = 1e-3, BandGap = 0.69,
+                        MaxCurrent = 1.5, SurgeCurrent = 50, ThermalResistance = 105
+                    });
+                }
+                else
+                {
+                    c.Add(new SupplySelector(c.Sub("T1"), fused, v5, vin, v3, gnd));
+                }
             }
 
             // NCP1117 5 V regulator fed from the barrel jack / VIN.
@@ -1287,9 +1302,10 @@ namespace RobotTwin.CoreSim.Design
             {
                 Dropout = 1.1, CurrentLimit = 0.8, MaxInputVoltage = 20, ThermalResistance = 60, QuiescentCurrent = 5e-3
             });
+            // [usb-yolu] the Uno's own regulator (LP2985); the Nano has none, its 3V3 pin is the USB chip's (FT232RL): 50 mA, 6 V
             c.Add(new LinearRegulator(c.Sub("REG3V3"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.3, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3
+                Dropout = 0.3, CurrentLimit = nano ? 0.05 : 0.15, MaxInputVoltage = nano ? 6 : 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3
             });
 
             // Microcontroller core, USB bridge and power LED.
@@ -1408,7 +1424,7 @@ namespace RobotTwin.CoreSim.Design
             for (int i = 0; i <= 5; i++) nanoIo.Add("A" + i.ToString(CultureInfo.InvariantCulture));
             nano.Size(6, 14);
             nano.InternalConnections.Add(new[] { "GND1", "GND2" });
-            nano.Build = c => BuildArduino(c, nanoIo);
+            nano.Build = c => BuildArduino(c, nanoIo, nano: true);
             Preset(lib, "arduino-nano", "Arduino Nano", "arduino-nano", Boards, "ATmega328P, breadboard dostu, 8 analog giriş");
         }
     }

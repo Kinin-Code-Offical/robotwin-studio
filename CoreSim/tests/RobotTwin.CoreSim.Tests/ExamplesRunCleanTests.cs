@@ -66,6 +66,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("prop-stand", 2)]
         [InlineData("su-alti-robotu", 2)]
         [InlineData("servo-arm", 3)]
+        [InlineData("sensor-rover", 2)]   // [usb-yolu] its scanner needs 4.9 V
         public void AReadyWorldIsWithinItsRatings(string name, double seconds)
         {
             var host = new ApiHostOptions();

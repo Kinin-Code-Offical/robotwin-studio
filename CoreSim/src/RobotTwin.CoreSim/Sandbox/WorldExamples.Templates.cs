@@ -510,8 +510,11 @@ namespace RobotTwin.CoreSim.Sandbox
             imu.Name = "IMU";
             var mag = w.AddComponent(lib, "gy-271", new WorldPose { X = 0.06, Y = -0.35 + 0.06, Z = top });
             mag.Name = "Pusula";
+            // The scanner's own 5 V from the battery: it needs 4.9 V, more than is left of the USB's on an Uno that feeds all of these.
+            var five = w.AddComponent(lib, "mp1584-module", new WorldPose { X = -0.045, Y = -0.35 - 0.063, Z = OnPins(top) });
+            five.Name = "LiDAR beslemesi (5 V)";
 
-            foreach (var o in new[] { ml, mr, caster, post, uno, bat, res, lidarMast, cam, gps, imu, mag }) w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = o.Id, ObjectB = plate.Id });
+            foreach (var o in new[] { ml, mr, caster, post, uno, bat, res, lidarMast, cam, gps, imu, mag, five }) w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = o.Id, ObjectB = plate.Id });
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = lidar.Id, ObjectB = lidarMast.Id });
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wl.Id, ObjectB = ml.Id, PortB = "shaft" });
             w.Joints.Add(new WorldJoint { Id = w.NextId("J"), ObjectA = wr.Id, ObjectB = mr.Id, PortB = "shaft" });
@@ -529,7 +532,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 w.Connect(new CableEnd { ObjectId = uno.Id, Pin = "GND2" }, new CableEnd { ObjectId = o.Id, Pin = "GND" }, 26, "#1F1F23");
             }
 
-            Power(lidar, "VCC", "5V");
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "+" }, new CableEnd { ObjectId = five.Id, Pin = "IN+" }, 22, "#E5484D");
+            w.Connect(new CableEnd { ObjectId = bat.Id, Pin = "-" }, new CableEnd { ObjectId = five.Id, Pin = "IN-" }, 22, "#1F1F23");
+            w.Connect(new CableEnd { ObjectId = five.Id, Pin = "OUT+" }, new CableEnd { ObjectId = lidar.Id, Pin = "VCC" }, 26, "#E5484D");
+            w.Connect(new CableEnd { ObjectId = five.Id, Pin = "OUT-" }, new CableEnd { ObjectId = lidar.Id, Pin = "GND" }, 26, "#1F1F23");
             Power(gps, "VCC", "5V");
             Power(imu, "VCC", "5V");
             Power(mag, "VCC", "5V");

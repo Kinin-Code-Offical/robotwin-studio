@@ -130,7 +130,7 @@ namespace RobotTwin.CoreSim.Tests
 
             Assert.True(wrong.Count == 0, wrong.Count + " wrong:\n" + string.Join("\n", wrong.GroupBy(w => w.Split(' ')[1]).SelectMany(g => g.Take(6))));
             foreach (string kind in new[] { nameof(AveragedPwmDriver), nameof(SwitchingRegulator), nameof(LinearRegulator), nameof(DigitalPin), nameof(OpAmp), nameof(Bjt), nameof(Mosfet),
-                nameof(LogicGate), nameof(Relay), nameof(Potentiometer), nameof(Switch), nameof(ResettableFuse), nameof(ControlledSource), nameof(QuadratureEncoder), nameof(StepperDriver), nameof(Multimeter) })
+                nameof(LogicGate), nameof(Relay), nameof(Potentiometer), nameof(Switch), nameof(ResettableFuse), nameof(SupplySelector), nameof(ControlledSource), nameof(QuadratureEncoder), nameof(StepperDriver), nameof(Multimeter) })
                 Assert.True(judged.TryGetValue(kind, out int count) && count >= 5, $"{kind} was judged {(judged.TryGetValue(kind, out int c) ? c : 0)} times");
         }
 

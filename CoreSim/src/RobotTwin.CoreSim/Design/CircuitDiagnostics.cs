@@ -807,6 +807,7 @@ namespace RobotTwin.CoreSim.Design
                 LinearRegulator { OutputVoltage: > 4 } => ("5 V regülatörü", "5 V regulator"),
                 LinearRegulator _ or SwitchingRegulator _ => ("3,3 V regülatörü", "3.3 V regulator"),
                 Fuse _ or ResettableFuse _ => ("USB sigortası", "USB fuse"),
+                Diode _ when id is "D1" or "DUSB" => ("USB diyodu", "USB diode"),   // [usb-yolu]
                 DigitalPin _ => (id + " pini", "pin " + id),
                 _ => (Told?)null
             };
