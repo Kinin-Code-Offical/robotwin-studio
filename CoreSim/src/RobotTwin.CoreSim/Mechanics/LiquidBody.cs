@@ -392,10 +392,12 @@ namespace RobotTwin.CoreSim.Mechanics
             public Vec3 Local, Normal, Force;
             public int Touches;
             public double Wet;   // what its first-layer particles wet of the face (in spacings²), summed over the substeps
+            public double Bears, By;   // the pressure those bear at the face (Pa) by how much each wets, and how much that is of them that tell it
         }
 
         private Dictionary<SceneBody, Dictionary<long, PressureCell>> _pressure = new Dictionary<SceneBody, Dictionary<long, PressureCell>>();
         private int _pressSubsteps;
+        private Vec3 _falls;   // gravity, as the substep had it
 
         /// <summary>[render] The bodies the liquid pressed on over its last step.</summary>
         public IEnumerable<SceneBody> PressedBodies
@@ -431,8 +433,11 @@ namespace RobotTwin.CoreSim.Mechanics
                 var local = c.Local / c.Touches;
                 double push = c.Force.Length;
                 var n = push > 1e-15 ? c.Force / -push : c.Normal.LengthSquared > 0 ? c.Normal / c.Normal.Length : Vec3.UnitZ;
-                double area = Math.Max(1, c.Wet / subs) * share;
-                list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), push / area, area));
+                // [kucuk-basinc] Past an edge there is liquid the face has nothing before it of: by the liquid beside it a plate 20 mm wide was wet over 2190 mm² of its 1200 and read
+                // half its pressure. Told by what its liquid bears, the area is what that pressure pushes so hard on, at most what lies along the face.
+                double area = Math.Max(1, c.Wet / subs) * share, bears = c.By > 0 ? c.Bears / c.By : 0;
+                if (bears * area > push) area = push / bears;
+                list.Add((body.Position + body.Orientation.Rotate(local), body.Orientation.Rotate(n), area > 0 ? push / area : bears, area));
             }
 
             return list;
@@ -1073,6 +1078,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     sum.Force += c.Force * dt;   // (a step's cell holds that step's mean)
                     sum.Touches += c.Touches;
                     sum.Wet += c.Wet;
+                    sum.Bears += c.Bears;
+                    sum.By += c.By;
                     into[key] = sum;
                 }
             }
@@ -1278,7 +1285,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             _clock.Restart();
             int n = Count;
-            var g = scene.Gravity;
+            var g = _falls = scene.Gravity;
             _spilled.Clear();
             _substep = h;
             _lean = h > LeanTime * (1 + 1e-9) ? LeanTime / h : 1;   // [sivi-adim]
@@ -2477,7 +2484,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (first && !_near[b].IsStatic) of.NoteFace(_near[b], at - _now[b].X, n);
                     if (imp.LengthSquared == 0)
                     {
-                        Press(of, b, at, n, _wd[ws], Vec3.Zero, true);
+                        Press(of, i, b, at, n, _wd[ws], Vec3.Zero, true);
                         continue;
                     }
 
@@ -2492,7 +2499,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     touched[b] = true;
-                    Press(of, b, at, n, _wd[ws], f, first);
+                    Press(of, i, b, at, n, _wd[ws], f, first);
                 }
             }
 
@@ -2558,7 +2565,7 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         /// <summary>[render] Books a particle's push on a body at the cell of the body's surface under it.</summary>
-        private void Press(LiquidBody of, int b, Vec3 at, Vec3 n, double d, Vec3 force, bool first)
+        private void Press(LiquidBody of, int i, int b, Vec3 at, Vec3 n, double d, Vec3 force, bool first)
         {
             var body = _near[b];
             var (bx, bq) = _now[b];
@@ -2571,7 +2578,15 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Local += local;
             c.Normal += nl;
             c.Touches++;
-            if (first) c.Wet += Spacing / (d + Spacing / 2);   // its volume over the slab it fills, from the face to half a spacing past it
+            double wets = Spacing / (d + Spacing / 2);   // its volume over the slab it fills, from the face to half a spacing past it
+            if (first) c.Wet += wets;
+            else wets *= 1e-3;   // (what is farther off tells the pressure only where nothing lies against the face)
+            if (!DivergenceFree && _lastLamStep > 0)
+            {
+                double density = _members == null ? RestDensity : _members[_of[i]].RestDensity;
+                (c.Bears, c.By) = (c.Bears + wets * Math.Max(0, PressureAt(i) - d * n.Dot(_falls) * density), c.By + wets);   // (at the face, not where the particle is)
+            }
+
             c.Force += bq.InverseRotate(force);   // the whole push, into the body
             cells[key] = c;
         }

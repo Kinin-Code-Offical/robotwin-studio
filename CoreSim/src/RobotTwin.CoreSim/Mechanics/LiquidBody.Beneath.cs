@@ -664,7 +664,9 @@ namespace RobotTwin.CoreSim.Mechanics
             c.Local += local;
             c.Normal += nl;
             c.Touches++;
-            c.Wet += area / (Spacing * Spacing) * Math.Max(1, of._pressSubsteps);
+            double wets = area / (Spacing * Spacing) * Math.Max(1, of._pressSubsteps);
+            c.Wet += wets;
+            if (area > 0) (c.Bears, c.By) = (c.Bears + wets * force.Length / area, c.By + wets);
             c.Force += body.Orientation.InverseRotate(force);
             cells[key] = c;
         }

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -123,6 +124,60 @@ namespace RobotTwin.CoreSim.Tests
                 ValidationRecord.Text("{0}; {1}", "{0}; {1}", ValidationRecord.Pct((first / firstTheory - 1) * 100, "+0"), ValidationRecord.Pct((rose / up - 1) * 100, "+0")));
             Assert.InRange(first / firstTheory, 0.85, 1.1);
             Assert.InRange(rose / up, 0.6, 1.05);
+        }
+
+        /// <summary>
+        /// [kucuk-basinc] A part only a few spacings wide is pressed by the depth it is at, on each side of it, over its own surface. What lies beside it was counted as lying on it: a plate
+        /// of 20 x 5 mm in water of 6 mm particles read 278 Pa from below for 433, and 133 for 411 at its sides, over 2190 mm² of its 1200.
+        /// </summary>
+        [Theory]
+        [InlineData("box", 0.005, 0.006)]
+        [InlineData("box", 0.005, 0.003)]
+        [InlineData("box", 0.020, 0.006)]
+        [InlineData("sphere", 0.020, 0.005)]
+        [InlineData("cylinder", 0.020, 0.005)]
+        public void ASmallPartIsPressedByTheDepthItIsAtOverItsOwnSurface(string shape, double tall, double spacing)
+        {
+            const double wide = 0.02, tank = 0.07, wall = 0.005, deep = 0.06, up = 0.025;
+            var w = new WorldDocument();
+            w.Environment.AmbientC = 20;
+            var box = w.AddBody("box", tank + 2 * wall, tank + 2 * wall, 0.09, new WorldPose(), "CAM");
+            box.IsStatic = true;
+            (box.Parameters["shell"], box.Parameters["wall"]) = ("true", F(wall));
+            var poured = w.AddBody("box", tank - 0.0006, tank - 0.0006, deep, new WorldPose { Z = wall + 0.0003 }, "PLA");
+            (poured.Parameters["liquid"], poured.Parameters["liquid.spacing"]) = ("water", F(spacing));
+            var part = w.AddBody(shape, wide, wide, tall, new WorldPose { X = 0.0011, Y = 0.0007, Z = wall + up }, "steel");
+            part.IsStatic = true;
+            var p = Build(w);
+            var water = p.Liquids.Single().Body;
+            var body = p.Scene.FindBody(part.Id)!;
+            double volume = wide * wide * tall * (shape == "box" ? 1 : shape == "sphere" ? Math.PI / 6 : Math.PI / 4);
+            double surface = shape == "box" ? 2 * wide * wide + 4 * wide * tall : shape == "sphere" ? Math.PI * wide * wide : Math.PI * wide * (wide / 2 + tall);
+            double top = wall + (water.TotalMass / water.RestDensity + volume) / (tank * tank), area = 0;
+            double[] push = new double[3], over = new double[3], due = new double[3];
+            Vec3 cells = Vec3.Zero, whole = Vec3.Zero;
+            for (int i = 1; i <= 600; i++)
+            {
+                p.Advance(1e-3, null);
+                if (i <= 400 || i % 10 != 0) continue;
+                whole += water.LastForces[body];
+                foreach (var c in p.LiquidPressureOn(part.Id))
+                {
+                    int side = c.Normal.Z > 0.5 ? 0 : c.Normal.Z < -0.5 ? 2 : 1;   // from above, at its sides, from below
+                    push[side] += c.Pressure * c.Area;
+                    over[side] += c.Area;
+                    due[side] += water.RestDensity * G * (top - c.Position.Z) * c.Area;
+                    cells -= c.Normal * (c.Pressure * c.Area);
+                    area += c.Area / 20;
+                }
+            }
+
+            var told = push.Zip(over, (f, s) => f / s).ToArray();
+            var deepness = due.Zip(over, (f, s) => f / s).ToArray();
+            _out.WriteLine($"{shape} {tall * 1e3:0} mm tall, {spacing * 1e3:0} mm particles: {told[0]:0} / {told[1]:0} / {told[2]:0} Pa from above, at the sides, from below ({deepness[0]:0} / {deepness[1]:0} / {deepness[2]:0} by depth) over {area * 1e6:0} mm2 of its {surface * 1e6:0}");
+            for (int k = 0; k < 3; k++) Assert.InRange(told[k] / deepness[k], 0.85, 1.15);
+            Assert.InRange(area / surface, 0.8, 1.1);
+            Assert.InRange((cells - whole).Length / whole.Length, 0, 0.01);   // and every push is among the cells
         }
     }
 }

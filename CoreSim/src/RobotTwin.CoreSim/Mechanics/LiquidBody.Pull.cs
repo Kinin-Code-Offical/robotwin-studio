@@ -648,7 +648,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 force[b] += f;
                 moment[b] += (at - _now[b].X).Cross(f);
                 touched[b] = true;
-                Press(of, b, at, new Vec3(_pullPush[t + 3], _pullPush[t + 4], _pullPush[t + 5]), _pullPush[t + 6], f, false);
+                Press(of, k / 3, b, at, new Vec3(_pullPush[t + 3], _pullPush[t + 4], _pullPush[t + 5]), _pullPush[t + 6], f, false);
             }
         }
 

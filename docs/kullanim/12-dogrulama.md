@@ -576,7 +576,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde
 | <!--v:liq.two-sway-->Kapalı tankta suyun üstünde etil alkol, 3,3 mm parçacık: aralarındaki yüzün salınma hızı (ω² = g·k·(ρ₁ − ρ₂)/(ρ₁·coth kh₁ + ρ₂·coth kh₂), duvar tabakalarının aldığı çıkarılmış) | 6,94 rad/s | 6,54 rad/s | −0,40 rad/s | −5,8 % | −9 / +3 % |
 | <!--v:liq.two-tap-->Musluk, içinde 57 mL su duran bardağa 12 mL verir: ikisinin birlikte derinliği (hacimlerinden) | 24,2 mm | 24,4 mm | +0,2 mm | +0,8 % | −4 / +5 % |
 | <!--v:liq.two-heat-->12 mm 20 °C suyun üstünde 12 mm 70 °C yağ, 1 s: suyun aldığı ısı (art arda birer film, 174 W/m²K, tankın 16 cm²'si) | 13,4 J | 13,0 J | −0,3 J | −3 % | 0,8–1,5 katı |
-| <!--v:liq.spin-->72 × 72 mm kapta 36 mm su (3 mm parçacık), kap 12 rad/s ile döner: suyun dönüş hızı / kabınki; yüzeyinin eğriliği / Ω²/2g | 1; 1 | 0,979; 0,95 | — | −2,1 %; −5 % | 0,96 … 1,02; ±%10 |
+| <!--v:liq.spin-->72 × 72 mm kapta 36 mm su (3 mm parçacık), kap 12 rad/s ile döner: suyun dönüş hızı / kabınki; yüzeyinin eğriliği / Ω²/2g | 1; 1 | 0,979; 0,96 | — | −2,1 %; −4 % | 0,96 … 1,02; ±%10 |
 | <!--v:liq.sinks-honey-->Aralarında 3 mm olan iki levha arasında bırakılan bal, enine altı parçacık: 12–24 ms sonra iniş hızı (kanal akışının kurulması) | 0,8 mm/s | 0,8 mm/s | 0 mm/s | +5,5 % | ±15 % |
 | <!--v:liq.sinks-glycerol-->Aynı yolla gliserin, 2 mm ara | 2,1 mm/s | 2,3 mm/s | +0,1 mm/s | +5,6 % | ±15 % |
 | <!--v:liq.sinks-oil-->Aynı yolla ayçiçek yağı, 1,5 mm ara | 22,0 mm/s | 24,6 mm/s | +2,6 mm/s | +11,9 % | ±15 % |
@@ -596,7 +596,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde
 | <!--v:liquid.source-2-->6 mL'lik kaynak (60 °C su, musluğun yüzü 20 × 20 mm), 2 mm parçacık: verdiği hacim | 6,000 mL | 5,999 mL | −0,001 mL | −0,02 % | ±½ parçacık |
 | <!--v:liquid.source-3-->Aynısı 3 mm parçacıkla | 6,000 mL | 5,989 mL | −0,011 mL | −0,19 % | ±½ parçacık |
 | <!--v:liquid.source-4-->Aynısı 4 mm parçacıkla | 6,000 mL | 5,976 mL | −0,024 mL | −0,40 % | ±½ parçacık |
-| <!--v:liquid.narrow-press-->48 ve 20 mm'lik iki kolu olan dar preste 4 mm'lik parçacıklarla su, kollarında birer piston: küçük pistonun ağırlıkların istediği yükseklik farkı, 2,5 s sonra | 17,9 mm | 17,8 mm | −0,1 mm | ≈0 % | ±4 mm |
+| <!--v:liquid.narrow-press-->48 ve 20 mm'lik iki kolu olan dar preste 4 mm'lik parçacıklarla su, kollarında birer piston: küçük pistonun ağırlıkların istediği yükseklik farkı, 2,5 s sonra | 17,9 mm | 18,0 mm | +0,1 mm | ≈0 % | ±4 mm |
 | <!--v:liquid.capillary-glass-->Altından bağlı 3 ve 9 mm'lik iki cam kol, 0,5 mm parçacık: düzeylerinin farkı, 2σ·cosθ/(ρg)·(1/d₁ − 1/d₂) (eşit düzeyden ve 6 mm yukarıdan bırakılanın ortası) | 3,00 mm | 3,03 mm | +0,03 mm | +1 % | ±0,4 mm |
 | <!--v:liquid.capillary-ptfe-->Aynısı PTFE kollarda | −1,13 mm | −1,05 mm | +0,08 mm | +7 % | ±0,4 mm |
 | <!--v:liquid.drop-swing-->%15 uzatılıp bırakılan 5 mm yarıçaplı ağırlıksız su damlası: salınım süresi (Rayleigh) | 92 ms | 90 ms | −2 ms | −2 % | yuvarlanır; 0,9–1,1 katı |
@@ -608,18 +608,18 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde
 | Hassas render, su bardağı: parçacık / kütle / en büyük sıkışma | — / 192,45 g / 0 | 41 760 / 192,45 g / %0,01 | — | — | tolerans %0,2 |
 | <!--v:liq.viscosity-->Akmazlık sıcaklıkla (CRC): su 80 °C / gliserin 40 °C | 0,355 mPa·s / 0,284 Pa·s | 0,355 mPa·s / 0,284 Pa·s | — | +0,02 / +0,1 % | ±2 / ±3 % |
 | <!--v:liq.honey-->40 °C'de tutulan bal, çözücüye giden akmazlık (20 °C'dekine oranla) | ~0,1 | 0,0951 | — | — | 0,08–0,12 |
-| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,204 K / 0,103 K | — | ×41 | > ×15 |
+| <!--v:liq.block-cools-->80 °C'lik 20 mm çelik küp 20 °C suya bırakıldı: 2 s'de soğuma, suda / havada (su ~500 W/m²K) | — | 4,193 K / 0,103 K | — | ×41 | > ×15 |
 | <!--v:liq.evaporation-->1 m² su yüzeyinden buharlaşma (Shah 2012, ölçülmüş havuzların korelasyonu), 20 °C ve %50 oda: su 25 / 40 / 60 / 80 °C | 0,161 / 0,745 / 2,985 / 11,16 kg/h | 0,169 / 0,795 / 3,198 / 11,09 kg/h | +0,008 / +0,050 / +0,213 / −0,07 kg/h | +5,0 / +6,7 / +7,1 / −0,6 % | ±15 % |
 | <!--v:liq.boiling-point-->Kaynama noktası (buhar tabloları): su deniz seviyesinde / 2000 m'de, etil alkol | 100,00 / 93,4 / 78,37 °C | 99,997 / 93,36 / 78,32 °C | −0,003 / −0,04 / −0,05 °C | — | ±0,3 °C |
 | <!--v:liq.latent-->Suyun gizli ısısı (buhar tabloları) 20 / 60 °C | 2,454 / 2,359 MJ/kg | 2,488 / 2,377 MJ/kg | +0,034 / +0,018 MJ/kg | +1,4 / +0,8 % | ±2 % |
 | <!--v:liq.evaporation-share-->80 °C su bardağı, 20 °C ve %50 oda: havaya verdiği ısının buharlaşmayla giden payı | — | %66 | — | — | %50–90 |
 | <!--v:liq.block-glass-->Su bardağına bırakılan 20 mm çelik blok: tabanda sekmesi / en hızlı su / suyun en yükseği (bardak 100 mm) | bardakta kalır | 0,0 mm / 1,7 m/s / 98 mm (10⁻⁷ m dürtülmüş dört koşunun ortancası) | — | — | her biri < 1 mm / her biri < 5 m/s / bir iki damla dışında hepsi bardakta |
-| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 24,26 mm | +0,2 mm | +0,7 % | ±1 mm |
-| <!--v:liq.on-the-floor-->Su dolu tankın tabanında yatan taş blok (30 × 30 × 20 mm, 2500 kg/m³), 4,5 mm parçacık: tabana bastığı, ağırlığının payı olarak (Arşimet) | 0,601 | 0,557 | −0,044 | −7,28 % | ±0,1 |
+| <!--v:liq.hull-draft-->100 × 60 × 40 mm içi boş PLA tekne, 100 g yükle, tankta (5 mm parçacık): su çekimi (Arşimet m / ρLB) | 24,09 mm | 24,28 mm | +0,2 mm | +0,8 % | ±1 mm |
+| <!--v:liq.on-the-floor-->Su dolu tankın tabanında yatan taş blok (30 × 30 × 20 mm, 2500 kg/m³), 4,5 mm parçacık: tabana bastığı, ağırlığının payı olarak (Arşimet) | 0,601 | 0,578 | −0,022 | −3,71 % | ±0,1 |
 | <!--v:liq.ball-honey-->80 mm'lik bardakta balın içinde batan 20 mm bilye (2500 kg/m³), 4,5 mm parçacık: hızı (Stokes, bardağın duvarı için Faxén) | 11,9 mm/s | 12,4 mm/s | +0,5 mm/s | +4,3 % | ±10 % |
 | <!--v:liq.tap-tray-->150 mm yukarıdaki musluk (1,5 L/dk) bir tepsiye akıyor: tepsiyi ittiği kuvvet (ρQv + tuttuğu suyun ağırlığı) | 99,7 mN | 101,2 mN | +1,5 mN | +1,5 % | ±5 % |
 | <!--v:liq.ball-light-->Suyun içinde bırakılan 20 mm'lik hafif top (100 kg/m³), 4 mm parçacık: 10 ms sonraki hızı; 40 ms'de çıktığı (eklenen kütle, Cd 0,5). Sonrasında su bu boyda bir topa fazla koyu gelir | 0,140 m/s; 10,3 mm | 0,142 m/s; 7,4 mm | — | +%2; −%28 | −%15 / +%10; −%40 / +%5 |
-| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,3° / 116° | — | — | < 4° / > 45° |
+| <!--v:liq.hull-tip-->Aynı tekne 10° yatırılmış, 1,2 s (7 mm parçacık): yük tabanda / 60 mm direkte | doğrulur / alabora | 0,2° / 116° | — | — | < 4° / > 45° |
 | <!--v:water.hull-draft-->Aynı tekne açık suda (göl, parçacıksız): su çekimi, m/(ρ·L·B)'ye göre | 24,09 mm | 24,09 mm | 0 mm | ≈0 % | ±2 % |
 | <!--v:water.barge-gm-->Aynı mavna dik dururken: uzun ekseni etrafındaki metasantr yüksekliği (KB + B²/(12T) − KG) | 125,00 mm | 125,00 mm | 0 mm | ≈0 % | ±%1 |
 | <!--v:pipe.turbulent-->10 m yük altında 100 m, 50 mm çelik borudan (ε 0,045 mm) su: debisi (Swamee–Jain'in açık biçimi, Colebrook'unkinin %2'si içinde) | 4,174 L/s | 4,174 L/s | 0 L/s | ≈0 % | ±%2 |
@@ -643,7 +643,7 @@ Ayrılması keskin kenarda olan cisim (plaka, küp) 14 hücrede onda bir içinde
 | <!--v:vap.dew-rate-->5 °C'lik aynı bloğun ilk çiy hızı (ısı-kütle benzeşimi, havaya açık beş yüzü, aynı kısmi basınç, 60 mm'lik blok üzerinde, küpün hareketsiz havadaki payıyla Churchill ve Chu'nun durgun hava h'si) | 0,753 mg/s | 0,753 mg/s | +0,001 mg/s | ≈0 % | ±%5 |
 | <!--v:vap.frost-->Kırağı: aynı blok −10 °C'de, 10 s: ilk hızı buz üstündeki benzeşime göre (Buck'ın buz üstündeki buhar basıncı); hepsi buz; kuru ikizine göre aldığı ısı, süblimleşmeninki (buharın ve buzun gizli ısısı) | 1,523 mg/s; hepsi; 44,11 J | 1,524 mg/s; 15,21 / 15,21 mg; 43,99 J | +0,001; 0; −0,12 J | %0; %0; −%0,3 | ±%5; ±%0,1; ±%10 |
 | <!--v:vap.frost-melts-->30 °C ve %90 odada −1 °C'lik çelik plaka (30 × 30 × 2 mm): kırağı tutar, sonra 0 °C'yi geçer; kırağısı eriyip su olur, hiçbiri kaybolmaz | 0 °C'yi geçince kırağı 0; su = toplanan | önce 1,17 mg kırağı, sonra 0; toplanan 2,09 mg'ye 2,09 mg su | 0 mg | %0 | ±%0,1 |
-| <!--v:vap.lid-pressure-->900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 676 Pa; 11,0 kPa'da 102,80 °C'de kaynar; basınç yok | 1125 Pa, 2 s'de 36 kalkış; 102,80 °C; 0 Pa | +449 Pa; 0 | +%66 (buhar 50 ms'lik her ısıl adımda toplanır, adımda 463 Pa'ya kadar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
+| <!--v:vap.lid-pressure-->900 °C'lik çelik küple ısıtılan 95 °C'lik su bardağı, ağzına oturan çelik kapakla: 0,226 kg'lık kapak ağırlığı iç havanın alanına eşit olunca kalkar ve tıkırdar; 5 kg'lık kapak basıncı tutar, su o basınçta kaynar (Antoine); ağzın 5 mm üstünde tutulan kapak | 676 Pa; 11,3 kPa'da 102,86 °C'de kaynar; basınç yok | 1127 Pa, 2 s'de 36 kalkış; 102,86 °C; 0 Pa | +451 Pa; 0 | +%67 (buhar 50 ms'lik her ısıl adımda toplanır, adımda 465 Pa'ya kadar); %0 | −%5 / + bir adımın artışı; ±0,01 °C; 0 |
 | <!--v:vap.headspace-->85 mm derinde 40 °C'lik su, oda 40 °C ve %50, 30 s: açıkken buharlaşması (sütununun saf difüzyonu ~26 µg/s ile çıplak yüzeyin birkaç yüzü arasında); kapaklıyken iç havanın tuttuğu, $`1 - e^{-30/\tau}`$'ya göre, τ tutabileceğinin başladığı hıza oranı (94,8 µg/s → 76 s) | 26–400 µg/s; %33 | 94,9 µg/s; %30 (2,15 / 7,11 mg) | —; −%3 | — | arada; 0,7–1,15 × |
 | <!--v:vap.stone-->Buhar şablonunun çelik taşı su altında bardağın tabanına inerken: 0,5 ms / 0,125 ms alt adımda tabandan en hızlı kalkışı, kuru camdakine göre | kurunun onda birinden az | 0,000 / 0,000 m/s (kuru 0,610) | — | — | < 0,061 m/s |
 | Bardaktaki suyun üstünde bırakılan 20 mm'lik çelik blok: tabanda sekmesi; sıkıştırdığı suyun çıktığı yükseklik (bardak 100 mm); 10⁻⁷ m dürtülmüş sekiz koşuda | az seker; bardakta kalır | 0,0 mm; 81 mm; sekiz koşuda 0–11 mm ve 74–90 mm, dördü hiç sekmeden | — | — | < 15 mm; < 100 mm |
@@ -666,8 +666,8 @@ Buharlaşmada küçük kap metrekare başına havuzdan hızlıdır (sınır taba
 
 | Ölçüm | Teori / referans | Simülasyon | Mutlak hata | Bağıl hata | Kabul sınırı |
 | --- | --- | --- | --- | --- | --- |
-| <!--v:gas.piston-swing-->Rüchardt deneyi: 40 mm'lik kare delikte 49 mm hapsolmuş havanın üstüne bırakılan 1 kg'lık pistonun salınım süresi (p·V^1,4 sabit) | 88,9 ms | 88,5 ms | −0,3 ms | ≈0 % | ±%3 |
-| <!--v:gas.piston-leak-->Aynı delikte, çevresinde 0,2 mm boşluk olan 0,1 kg'lık pistonun 40 mm inişi: altındaki hava boşluktan çıkar | 381 ms | 378 ms | −3 ms | −1 % | ±%5 |
+| <!--v:gas.piston-swing-->Rüchardt deneyi: 40 mm'lik kare delikte 49 mm hapsolmuş havanın üstüne bırakılan 1 kg'lık pistonun salınım süresi (p·V^1,4 sabit) | 88,9 ms | 88,5 ms | −0,4 ms | ≈0 % | ±%3 |
+| <!--v:gas.piston-leak-->Aynı delikte, çevresinde 0,2 mm boşluk olan 0,1 kg'lık pistonun 40 mm inişi: altındaki hava boşluktan çıkar | 381 ms | 379 ms | −3 ms | −1 % | ±%5 |
 | <!--v:gas.blowdown-->Hava tankı boşalması, 0,5 s (adyabatik) | 4,671 bar | 4,709 bar | +0,038 bar | +0,8 % | −2 / +3 % |
 | <!--v:gas.blowdown-2s-->Aynı tank, 2 s (duvardan ısı geçişiyle adyabatik ile izotermal arasında) | 1,563–2,121 bar | 1,818 bar | — | aralıkta | arada olmalı |
 | <!--v:gas.knsb-pressure-->KNSB motor oda basıncı | 2,26 MPa (kararlı) | 2,58 MPa | — | +14 % (başlangıç geçişi) | −20 / +25 % |
