@@ -235,6 +235,12 @@ namespace RobotTwin.CoreSim.Design
                 c =>
                 {
                     string body = c.Text("body") is { Length: > 0 } bd ? bd : "glass";
+                    if (body == "ptc")   // [ptc-sigorta] it cools down and conducts again
+                    {
+                        c.Add(ResettableFuse.Radial(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("rating", 0.5)));
+                        return;
+                    }
+
                     bool slow = c.Text("speed") == "slow";
                     string kind = body switch
                     {
@@ -246,7 +252,7 @@ namespace RobotTwin.CoreSim.Design
                     c.Add(HeatedWire.Fuse(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("rating", 1), kind));
                 },
                 P("rating", "Akım", "1", "A"), P("speed", "Tip", "fast", "", "fast", "slow"),
-                P("body", "Gövde", "glass", "", "glass", "glass32", "ceramic", "blade-mini", "blade", "blade-maxi"))
+                P("body", "Gövde", "glass", "", "glass", "glass32", "ceramic", "blade-mini", "blade", "blade-maxi", "ptc"))
                 .TwoPin();
 
             Def(lib, "capacitor", "Kondansatör", Passive, "C", SymbolKind.Capacitor, "RADIAL-2.5", "capacitance",
@@ -330,7 +336,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "fuse-blade-mini-5A", "Mini bıçak sigorta 5 A", "fuse", Passive, "Otomotiv, mini", "rating=5;body=blade-mini");
             Preset(lib, "fuse-blade-10A", "Bıçak sigorta 10 A", "fuse", Passive, "Otomotiv, standart", "rating=10;body=blade");
             Preset(lib, "fuse-blade-maxi-40A", "Maksi bıçak sigorta 40 A", "fuse", Passive, "Otomotiv, maksi", "rating=40;body=blade-maxi");
-            Preset(lib, "polyfuse-500mA", "PTC Sigorta 500 mA", "fuse", Passive, "Kendini sıfırlayan polyfuse", "rating=0.5;speed=slow;footprint=RADIAL-5.0");
+            Preset(lib, "polyfuse-500mA", "PTC Sigorta 500 mA", "fuse", Passive, "Kendini sıfırlayan polyfuse", "rating=0.5;body=ptc;footprint=RADIAL-5.0");
 
             foreach (var (value, label) in new[] { ("10p", "10 pF"), ("22p", "22 pF"), ("100p", "100 pF"), ("1n", "1 nF"), ("10n", "10 nF"), ("100n", "100 nF"), ("1u", "1 µF") })
             {
@@ -1273,7 +1279,7 @@ namespace RobotTwin.CoreSim.Design
             if (c.Flag("usb") || WirelessParts.UsbFromCable(c))
             {
                 int usb = WirelessParts.UsbSupply(c, gnd, 0.1);   // [radio] usb=cable: VBUS switched by the world's USB cable
-                c.Add(new Fuse(c.Sub("F1"), usb, v5, 0.5) { TimeConstant = 2.0 });
+                c.Add(ResettableFuse.Msmf050(c.Sub("F1"), usb, v5));   // [ptc-sigorta] both boards' schematics: MF-MSMF050-2
             }
 
             // NCP1117 5 V regulator fed from the barrel jack / VIN.

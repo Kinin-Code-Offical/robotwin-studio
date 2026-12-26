@@ -73,7 +73,7 @@ namespace RobotTwin.CoreSim.Design
             ["mcb"] = new[] { "Isıl açtırma tek zaman sabitli bir bimetal, manyetik eşik eğrinin bandının ortası; kontak arksız açılır (ark hücresi)." },
             ["rcd"] = new[] { "Yalnız AC tipi: sinüs kaçağı; DC ve darbeli kaçak (A, B tipi) ayrımı yok. Test düğmesi yok." },
             ["fuse-box"] = new[] { "Yollar ortak girişten ayrı sigortalardır: kutunun kendi ısınması ve yollar arası ısı yok." },
-            ["fuse"] = new[] { "I²t ısınma modeli: üreticinin erime eğrisinin biçimi ve ark süresi yok." },
+            ["fuse"] = new[] { "I²t ısınma modeli: üreticinin erime eğrisinin biçimi ve ark süresi yok.", "Kendini sıfırlayan tip (gövde: ptc) her atmada biraz daha dirençli kalmaz; veri sayfası bir saat sonra ilk direncinin iki katına kadar izin verir." },
         };
 
         /// <summary>What the model of a part leaves out or simplifies; empty when nothing is noted.</summary>

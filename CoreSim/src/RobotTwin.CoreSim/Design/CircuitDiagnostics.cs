@@ -471,6 +471,9 @@ namespace RobotTwin.CoreSim.Design
                 case Lamp lamp:
                     yield return new DeviceLoad("V", "Gerilim", "V", lamp.RatedVoltage * 1.1, LoadJudged.ByRms, d => ((Lamp)d).Voltage);
                     break;
+                case ResettableFuse f:   // [ptc-sigorta]
+                    yield return new DeviceLoad("I", "Akım", "A", f.Hold, LoadJudged.ByRms, d => ((ResettableFuse)d).Current, lasting: true);
+                    break;
                 case HeatedWire w:
                     if (w.FuseRating > 0) yield return new DeviceLoad("I", "Akım", "A", w.FuseRating, LoadJudged.ByRms, d => ((HeatedWire)d).Current, lasting: true);
                     break;
@@ -803,7 +806,7 @@ namespace RobotTwin.CoreSim.Design
                 ChipLoad _ => ("mikrodenetleyici", "microcontroller"),
                 LinearRegulator { OutputVoltage: > 4 } => ("5 V regülatörü", "5 V regulator"),
                 LinearRegulator _ or SwitchingRegulator _ => ("3,3 V regülatörü", "3.3 V regulator"),
-                Fuse _ => ("USB sigortası", "USB fuse"),
+                Fuse _ or ResettableFuse _ => ("USB sigortası", "USB fuse"),
                 DigitalPin _ => (id + " pini", "pin " + id),
                 _ => (Told?)null
             };
@@ -847,6 +850,8 @@ namespace RobotTwin.CoreSim.Design
                     return reason + "Flaman anma geriliminin çok üstünde çalıştırıldı.";
                 case GroundCopper _:   // [yanan-acilir]
                     return reason + "Modülün iki toprak bacağı kartında birbirine bağlıdır. Biri beslemenin artısına, öteki eksisine değince akım bu bakırdan geçer.";
+                case ResettableFuse r:   // [ptc-sigorta]
+                    return reason + $"Kendini sıfırlayan sigorta attıktan sonra devrenin gerilimini tek başına tutar; bu tip {SiValue.Format(r.MaxVoltage, "V")} tutabilir.";
                 case HeatedWire { FuseRating: > 0 } f:   // [ariza-api] the library's fuse: it was explained as a resistor
                     return reason + $"Sigorta {SiValue.Format(f.FuseRating, "A")} anma akımının üstündeki akımla eridi. Bu bir koruma: devrede kısa devre ya da aşırı yük var.";
                 case HeatedWire _:
@@ -921,6 +926,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Lambayı anma gerilimiyle besleyin.";
                 case GroundCopper _:   // [yanan-acilir]
                     return "Modülün bütün toprak bacaklarını aynı toprağa bağlayın. Sonra parçayı onarın.";
+                case ResettableFuse r:   // [ptc-sigorta]
+                    return $"Bu hatta en çok {SiValue.Format(r.MaxVoltage, "V")} verin ya da daha yüksek gerilimli bir sigorta seçin.";
                 case HeatedWire { FuseRating: > 0 }:   // [ariza-api]
                     return "Önce kısa devreyi / aşırı yükü bulun (Arıza tespiti ve multimetre ile), sonra sigortayı değiştirin. Sigortayı büyütmek sorunu gizler.";
                 case HeatedWire _:
@@ -1779,6 +1786,18 @@ namespace RobotTwin.CoreSim.Design
                         });
                     }
 
+                    if (device is ResettableFuse { Tripped: true, IsFailed: false } ptc)   // [ptc-sigorta]
+                    {
+                        var piece = PieceOf(kv.Key, kv.Value, device) ?? new Told("sigorta", "fuse");
+                        list.Add(new Diagnosis(DiagnosisSeverity.Error, "FUSE_TRIPPED", $"{kv.Key}: {piece.Turkish} attı",
+                            I($"{SiValue.Format(ptc.Hold, "A")} tutan sigorta ısındı ({ptc.CoreC:0} °C) ve direnci {SiValue.Format(ptc.EffectiveResistance, "Ω")} oldu; üstünde {SiValue.Format(Math.Abs(ptc.Voltage), "V")} kalıyor. Akım kesilip soğuyunca yeniden iletir."),
+                            "Kısa devreyi ya da fazla akım çeken yükü bulup ayırın; sigortayı değiştirmek gerekmez.", Called(kv.Key))
+                        {
+                            TitleEnglish = $"{kv.Key}: the {piece.English} tripped",
+                            DetailEnglish = I($"The fuse, which holds {SiValue.Format(ptc.Hold, "A")}, warmed up ({ptc.CoreC:0} °C) and its resistance is {SiValue.Format(ptc.EffectiveResistance, "Ω")}; {SiValue.Format(Math.Abs(ptc.Voltage), "V")} stays across it. Once the current is cut and it has cooled it conducts again.")
+                        });
+                    }
+
                     if (device is BenchSupply psu && psu.Regulation == SupplyRegulation.ConstantCurrent)
                     {
                         list.Add(new Diagnosis(DiagnosisSeverity.Info, "PSU_CC", $"{kv.Key}: güç kaynağı akım sınırında (CC)",
@@ -1795,6 +1814,8 @@ namespace RobotTwin.CoreSim.Design
         {
             switch (device)
             {
+                case ResettableFuse _:   // [ptc-sigorta]
+                    return "Yük akımını azaltın ya da tutma akımı daha yüksek bir sigorta seçin; sıcak yerde daha azını tutar.";
                 case HeatedWire { FuseRating: > 0 }:   // [ariza-api]
                     return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
                 case HeatedWire _ when device is not Lamp:

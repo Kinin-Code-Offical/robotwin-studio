@@ -104,6 +104,8 @@ namespace RobotTwin.CoreSim
         public const string CapacitorOvervoltage = "capacitor_overvoltage";
         public const string CapacitorReversed = "capacitor_reversed";
         public const string FuseBlown = "fuse_blown";
+        public const string FuseTripped = "fuse_tripped";   // [ptc-sigorta]
+        public const string FuseReset = "fuse_reset";
         public const string BreakerTripped = "breaker_tripped";   // [sigorta-kutusu]
         public const string ResidualTripped = "rcd_tripped";   // [sigorta-kutusu]
         public const string WireMelted = "wire_melted";
@@ -345,6 +347,8 @@ namespace RobotTwin.CoreSim
             [CapacitorOvervoltage] = "A capacitor's dielectric broke down on an overvoltage.",
             [CapacitorReversed] = "An electrolytic capacitor burst on a reverse voltage.",
             [FuseBlown] = "A fuse blew.",
+            [FuseTripped] = "A resettable fuse warmed up and cut the current off: it stays so until it has cooled down.",
+            [FuseReset] = "A resettable fuse cooled down and conducts again.",
             [BreakerTripped] = "A circuit breaker tripped: its thermal release on an overload or its magnetic release on a short circuit.",
             [ResidualTripped] = "A residual-current device tripped: the current going out on the line did not all come back on the neutral.",
             [WireMelted] = "A wire (a cable, a bare wire, a fuse's element) heated by its current past its melting point and parted; its circuit opened, or an arc took the current on.",
