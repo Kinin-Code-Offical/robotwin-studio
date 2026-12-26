@@ -7,6 +7,10 @@ namespace RobotTwin.CoreSim.Mechanics
     /// <summary>An obstacle of a user world (metres). By default a static box standing on the floor.</summary>
     public sealed class WorldObstacle
     {
+        /// <summary>[arac-alani] What a run calls it; null: by its number.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? Name { get; set; }
+
         public double X { get; set; }
         public double Y { get; set; }
         public double SizeX { get; set; } = 0.2;
@@ -32,7 +36,7 @@ namespace RobotTwin.CoreSim.Mechanics
         public string? Material { get; set; }
 
         internal bool IsLegacyBox =>
-            (string.IsNullOrEmpty(Shape) || Shape == "box") && Yaw == 0 && Elevation == 0 && !Dynamic && string.IsNullOrEmpty(Material);
+            (string.IsNullOrEmpty(Shape) || Shape == "box") && Yaw == 0 && Elevation == 0 && !Dynamic && string.IsNullOrEmpty(Material) && string.IsNullOrEmpty(Name);
     }
 
     /// <summary>An imported model placed in the world as a static obstacle.</summary>
@@ -265,7 +269,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 };
                 a.Shapes.Add(new ArenaShape
                 {
-                    Kind = kind, X = o.X, Y = o.Y, Elevation = o.Elevation, Yaw = o.Yaw * Math.PI / 180, SizeX = Math.Max(0.005, o.SizeX),
+                    Name = o.Name ?? string.Empty, Kind = kind, X = o.X, Y = o.Y, Elevation = o.Elevation, Yaw = o.Yaw * Math.PI / 180, SizeX = Math.Max(0.005, o.SizeX),
                     SizeY = Math.Max(0.005, o.SizeY), SizeZ = Math.Max(0.002, o.Height), Dynamic = o.Dynamic, Mass = Math.Max(0, o.Mass),
                     Material = string.IsNullOrWhiteSpace(o.Material) ? "wood" : o.Material!
                 });
@@ -321,7 +325,13 @@ namespace RobotTwin.CoreSim.Mechanics
     public static class WorldExtensions
     {
         /// <summary>The arena an assembly runs in: its own world when set, otherwise the named preset.</summary>
-        public static Arena CreateArena(this AssemblyDocument assembly) =>
-            assembly.Arena == "custom" && assembly.World != null ? assembly.World.ToArena() : Arena.Create(assembly.Arena);
+        /// <param name="ambientC">How warm a ready arena's room is (°C); one of its own says it itself.</param>
+        public static Arena CreateArena(this AssemblyDocument assembly, double ambientC = 25)
+        {
+            if (assembly.Arena == "custom" && assembly.World != null) return assembly.World.ToArena();
+            var ready = Arena.Create(assembly.Arena);
+            ready.AirDensity = Sdk.Atmosphere.Density(ambientC, Sdk.Atmosphere.SeaLevelPressure);   // [arac-alani] it was the air at 15 °C in a room of 25
+            return ready;
+        }
     }
 }

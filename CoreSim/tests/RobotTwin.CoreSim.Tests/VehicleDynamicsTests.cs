@@ -195,8 +195,7 @@ namespace RobotTwin.CoreSim.Tests
             var bat = sch.AddPart(Lib, "bat-4aa", new GridPoint(0, 0));
             VehicleTemplates.Tie(sch, Lib, bat, "+", "V5");
             VehicleTemplates.Tie(sch, Lib, bat, "-", "GND");
-            sch.Parts.Add(new SchematicPart { RefDes = "M1", PartId = "motor-tt", Position = new GridPoint(40, 0) });
-            sch.Parts.Add(new SchematicPart { RefDes = "M2", PartId = "motor-tt", Position = new GridPoint(50, 0) });
+            foreach (int x in new[] { 40, 50 }) sch.AddPart(Lib, "motor-tt", new GridPoint(x, 0));   // not wired: their gears hold the wheels
             sch.Assembly = AssemblyDocument.AutoConfigure(sch, Lib, new AssemblyDocument
             {
                 Kind = VehicleKind.Rover, Arena = "custom",
@@ -262,8 +261,7 @@ namespace RobotTwin.CoreSim.Tests
             gen.Parameters["rs"] = "1";
             VehicleTemplates.Tie(sch, Lib, gen, "+", "PWM");
             VehicleTemplates.Tie(sch, Lib, gen, "-", "GND");
-            sch.Parts.Add(new SchematicPart { RefDes = "M1", PartId = "motor-tt", Position = new GridPoint(40, 0) });
-            sch.Parts.Add(new SchematicPart { RefDes = "M2", PartId = "motor-tt", Position = new GridPoint(50, 0) });
+            foreach (int x in new[] { 40, 50 }) sch.AddPart(Lib, "motor-tt", new GridPoint(x, 0));   // not wired: their gears hold the wheels
             asm = AssemblyDocument.AutoConfigure(sch, Lib, new AssemblyDocument { Kind = VehicleKind.Rover, Arena = "empty" });
             asm.ChassisMass += 0.4;   // heavy enough that the arm stalls against the floor: a quarter-kilogram rover is lifted by it
             asm.Links.Add(new LinkMount

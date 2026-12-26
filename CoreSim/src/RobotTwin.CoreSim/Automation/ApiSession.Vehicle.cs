@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddVehicleMethods()
         {
-            Add("circuit.vehicle", "→ {kind: none|rover|quadcopter, arena, length, width, wheel_radius, wheel_width, axle_x, axle2_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, " +
+            Add("circuit.vehicle", "→ {kind: none|rover|quadcopter, arena, environment, length, width, wheel_radius, wheel_width, axle_x, axle2_x, tyre, arm_length, prop_diameter, material, infill, mass_g, breakable, start: {x, y, yaw_deg}, model, " +
                 "motors[{ref, role, reverse, efficiency, backlash, automatic}], sensors[{ref, kind, x, y, z, yaw_deg, pitch_deg, range, automatic}], modules[{ref, x, y, yaw_deg, mass_g, break_force, automatic}], links[{name, parent, joint: hinge|slider|fixed, x, y, z, axis, length, width, thickness, material, mass_g, lower, upper, servo, servo_zero_deg, servo_scale, friction, break_force, break_torque}], missing[]} — the vehicle the draft is: " +
                 "x forward, y left, z over the deck (m); automatic: nobody gave it its place, a run finds it one; missing: wheels or propellers no motor turns. links: arms, fingers and forks jointed to it; circuit.edit's vehicle, mount and link change it", p => VehicleJson(Draft.Schematic, _host.Library));
         }
@@ -70,6 +70,7 @@ namespace RobotTwin.CoreSim.Automation
             {
                 ["x"] = J.N(a.StartX ?? arena.StartX), ["y"] = J.N(a.StartY ?? arena.StartY), ["yaw_deg"] = J.N(a.StartYaw ?? arena.StartYaw * 180 / Math.PI)
             };
+            o["environment"] = GroundJson(a);   // [arac-alani]
             o["model"] = a.ChassisMesh != null ? a.ChassisMeshName : null;
             o["motors"] = new JsonArray(a.Motors.Select(m => (JsonNode)MountJson(m, !own.Motors.Contains(m))).ToArray());
             o["sensors"] = new JsonArray(a.Sensors.Select(m => (JsonNode)MountJson(m, !own.Sensors.Contains(m))).ToArray());

@@ -596,7 +596,7 @@ namespace RobotTwin.CoreSim.Automation
                 }
                 else
                 {
-                    foreach (var id in R.ObjectIds()) a.Add(new JsonObject { ["id"] = id, ["name"] = id, ["kind"] = id.Split(':')[0] });
+                    foreach (var id in R.ObjectIds()) a.Add(new JsonObject { ["id"] = id, ["name"] = R.NameOf(id), ["kind"] = id.Split(':')[0] });
                 }
 
                 return a;
@@ -1182,9 +1182,10 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>[devre-kosucu] A vehicle on the arena asked for; the ready arenas are as warm as 'ambient' says.</summary>
-        private static VehicleRunner VehicleRun(Schematic sch, ProjectPackage? pkg, RunnerOptions options, JsonObject p)
+        private VehicleRunner VehicleRun(Schematic sch, ProjectPackage? pkg, RunnerOptions options, JsonObject p)
         {
             ApplyArena(sch, p);
+            if (sch.Assembly != null && J.Has(p, "environment")) SetGround(sch.Assembly, J.Get(p, "environment"), note => (_loadNotes ??= new List<string>()).Add(note));   // [arac-alani]
             options.AmbientC = J.Celsius(p, "ambient", 25);
             return new VehicleRunner(sch, pkg, options);
         }
@@ -1993,6 +1994,7 @@ namespace RobotTwin.CoreSim.Automation
             var r = runner ?? R;
             if (r is WorldRunner w) return w.ResolveObject(key).Id;
             if (r.TryGetBody(key, out _)) return key;
+            if (r.IdByName(key) is { } named) return named;   // [arac-alani]
             throw ApiException.Missing("object", key);
         }
 

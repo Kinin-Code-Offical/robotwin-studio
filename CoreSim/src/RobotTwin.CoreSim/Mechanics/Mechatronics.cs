@@ -81,7 +81,7 @@ namespace RobotTwin.CoreSim.Mechanics
         internal double BaseLoadInertia, LastGearSpeed;
 
         /// <summary>[dort-teker] A second axle's wheel that no motor turns rolls freely.</summary>
-        internal bool Free => Motor == null && Mount.Role.EndsWith("2", StringComparison.Ordinal);
+        internal bool Free => Motor == null && Mount.RefDes.Length == 0;   // [arac-alani] on either axle; one on the first stood locked. The gears of a motor without wires hold it
     }
 
     public sealed class PropLink
@@ -227,15 +227,16 @@ namespace RobotTwin.CoreSim.Mechanics
         private FloorOptics? _floor;
 
         /// <param name="seed">[cizgi-arac] The run's: its line modules' noise, drift and spread come from it.</param>
-        public MechatronicSystem(AssemblyDocument assembly, Schematic schematic, PartLibrary library, CompiledCircuit circuit, AnalogSimulator? simulator, int seed = 1)
+        /// <param name="ambientC">[arac-alani] How warm the room is (°C) where the arena does not say: its air is as thin as that makes it.</param>
+        public MechatronicSystem(AssemblyDocument assembly, Schematic schematic, PartLibrary library, CompiledCircuit circuit, AnalogSimulator? simulator, int seed = 1, double ambientC = 25)
         {
             _seed = seed;
             Assembly = assembly.Placed(schematic, library);   // [arac-yerlesim] a part added to the circuit has a place too
             _circuit = circuit;
             _sim = simulator;
-            Arena = assembly.CreateArena();
+            Arena = assembly.CreateArena(ambientC);
             World = new World3D(Arena);
-            if (assembly.Arena == "custom" && assembly.World != null) World.Gravity = new Vec3(0, 0, -Math.Abs(assembly.World.Gravity));
+            if (assembly.Arena == "custom" && assembly.World != null) World.Gravity = new Vec3(0, 0, -assembly.World.RunGravity);   // [arac-alani] below 0 it draws up, as in a world
             Build(schematic, library);
             Reset();
         }

@@ -99,9 +99,9 @@ namespace RobotTwin.CoreSim.Tests
         {
             using var s = new ApiSession();
             var said = Ok(s, "world.load", "{\"example\":\"line-follower\",\"firmware\":false,\"arena\":\"Eight\",\"environment\":{\"gravity\":1.62},\"zzz\":1}")["warnings"]!.AsArray().Select(x => (string)x!).ToList();
-            Assert.Contains(said, x => x.StartsWith("'environment' was not used", StringComparison.Ordinal) && x.Contains("world: true"));
-            Assert.Contains(said, x => x.StartsWith("'zzz'", StringComparison.Ordinal));   // beside what the names' own check says
-            Assert.Equal(2, said.Count);
+            Assert.StartsWith("'zzz'", Assert.Single(said));   // beside what the names' own check says; the environment is the vehicle's own ground's [arac-alani]
+            said = Ok(s, "world.load", "{\"example\":\"rc-filter\",\"environment\":{\"gravity\":1.62}}")["warnings"]!.AsArray().Select(x => (string)x!).ToList();
+            Assert.Contains(said, x => x.StartsWith("'environment' was not used", StringComparison.Ordinal) && x.Contains("a circuit"));
             said = Ok(s, "world.load", "{\"example\":\"empty\",\"arena\":\"oval\",\"ambient\":60}")["warnings"]!.AsArray().Select(x => (string)x!).ToList();
             Assert.Equal(2, said.Count);
             Assert.Contains(said, x => x.Contains("ambient_c"));

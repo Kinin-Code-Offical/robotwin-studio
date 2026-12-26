@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Automation
             ConnectInstruments(Compiled);
             Simulator = StartSolver(Compiled.Circuit, AmbientC);
             AttachBoards(active.Parts, Package);
-            Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator, Seed);
+            Mechanics = new MechatronicSystem(Schematic.Assembly!, active, Library, Compiled, Simulator, Seed, AmbientC);
             if (Mechanics.Flight is { } flight) flight.NoiseSeed = Seed;
             Carried = new Sandbox.Sensing.CarriedSensors(Compiled, AllParts(), I2cDevices, Seed,
                 Schematic.Assembly is { Arena: "custom", World: { } own } ? own.Sensing : null);   // [cizgi-arac] a custom arena's own place on Earth and light
@@ -129,6 +129,7 @@ namespace RobotTwin.CoreSim.Automation
             base.Teardown();
             Mechanics = null;
             _look = null;
+            _ground = null;
             _labels = null;
         }
 
@@ -186,6 +187,14 @@ namespace RobotTwin.CoreSim.Automation
             return null;
         }
 
+        internal override string NameOf(string objectId) => BodyOf(objectId) is { } b ? LabelOf(b).Name : objectId;
+
+        internal override string? IdByName(string name)
+        {
+            var called = ObjectIds().Where(id => string.Equals(NameOf(id), name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
+            return called.Count == 1 ? called[0] : null;
+        }
+
         public override bool TryGetBody(string objectId, out BodyState state)
         {
             state = default;
@@ -216,11 +225,20 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var l in m.Links)
                 if (l.Body == body) return ("object", "link:" + l.Mount.Name, l.Mount.Name);
             for (int i = 0; i < m.World.Movables.Count; i++)
-                if (m.World.Movables[i] == body) return ("object", "movable:" + i, body.Id);
-            string id = body.Id;
+                if (m.World.Movables[i] == body) return ("object", "movable:" + i, Thing(body.Id));
+            string id = Thing(body.Id);
             if (Equals(body.Tag, World3D.LegacyArenaTag)) id = id.StartsWith("duvar", StringComparison.Ordinal) ? "wall" + id.Substring(5) : id.StartsWith("engel", StringComparison.Ordinal) ? "obstacle" + id.Substring(5) : id;
             return ("object", id, id);
         }
+
+        /// <summary>[arac-alani] The arenas' own things by their English names; one that was given a name keeps it.</summary>
+        private static string Thing(string id) => id switch
+        {
+            "rampa" => "ramp",
+            "kutu" => "box",
+            "top" => "ball",
+            _ => id.StartsWith("nesne", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out _) ? "thing" + id.Substring(5) : id
+        };
 
         /// <summary>[arac-temas] What the vehicle, its bars and the arena's things touch; its wheels stand on the floor by <see cref="WheelContacts"/>.</summary>
         internal override bool StepContacts(List<ContactSample> into)
@@ -318,13 +336,18 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[arac-hava] Its parts ride on it: a barometer climbs with the aircraft.</summary>
         protected override double AltitudeOf(string fullRef) => Mechanics?.Body.Position.Z ?? 0;
 
-        public override RunnerFloor? Floor => Mechanics?.Arena is { } arena ? RunnerFloor.Of(arena) : null;
+        /// <summary>[arac-alani] The floor its pictures show, with the tapes its line sensors read.</summary>
+        public override RunnerFloor? Floor => Mechanics?.Arena is not { } arena ? null
+            : _ground ??= (Schematic.Assembly is { Arena: "custom", World: { } own } ? RunnerFloor.Of(own) : null) ?? RunnerFloor.Of(arena);
+
+        private RunnerFloor? _ground;
 
         public override (double R, double G, double B) ColorOf(SceneBody? body)
         {
             if (body == null || Equals(body.Tag, World3D.LegacyArenaTag)) return (0.62, 0.36, 0.25);   // the arena's walls and obstacles
             if (Mechanics != null && body == Mechanics.World.VehicleBody) return (0.16, 0.18, 0.22);
-            return (0.85, 0.55, 0.2);
+            if (Mechanics != null && Mechanics.Links.Any(l => l.Body == body)) return (0.85, 0.55, 0.2);
+            return Sandbox.SurfacePattern.MaterialColour(body.Material);   // [arac-alani] the arena's things by what they are of: a steel can and a rubber ball were one orange
         }
 
         public override void SetPose(string objectId, Vec3? position, Quat? orientation, bool zeroVelocity)

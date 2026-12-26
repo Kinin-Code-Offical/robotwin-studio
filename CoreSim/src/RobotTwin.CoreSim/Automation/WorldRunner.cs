@@ -2324,21 +2324,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["description"] = World.Description,
                 ["environment"] = new JsonObject
                 {
-                    ["name"] = env.Name,
-                    ["width"] = J.N(env.Width),
-                    ["depth"] = J.N(env.Depth),
-                    ["endless"] = env.Endless,   // [sonsuz-taban]
-                    ["walls"] = env.HasWalls,
-                    ["gravity"] = J.N(env.Gravity),
-                    ["friction"] = J.N(env.Friction),
-                    ["floor_material"] = env.FloorMaterial,   // [api-ortam] null: the friction alone
-                    ["track"] = env.Track,
-                    ["ambient_c"] = J.N(env.AmbientC),
-                    ["start"] = Floor != null && env.ToArena() is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null,
-                    ["obstacles"] = new JsonArray(env.Obstacles.Select(ob => (JsonNode)new JsonObject
-                    {
-                        ["x"] = J.N(ob.X), ["y"] = J.N(ob.Y), ["size_x"] = J.N(ob.SizeX), ["size_y"] = J.N(ob.SizeY), ["height"] = J.N(ob.Height)
-                    }).ToArray()),
+                    ["start"] = Floor != null && env.ToArena() is { } a ? J.Arr(new[] { a.StartX, a.StartY, a.StartYaw }) : null
                 },
                 ["objects"] = objects,
                 ["joints"] = joints,
@@ -2350,6 +2336,7 @@ namespace RobotTwin.CoreSim.Automation
                 ["actuators"] = ListActuators(),
                 ["sensors"] = Sensors.List()
             };
+            ApiSession.DescribeSettings(env, (JsonObject)described["environment"]!, vehicle: false);   // [arac-alani]
             WorldSurroundings.Describe(World, (JsonObject)described["environment"]!);   // [cevre-api] the light, the place, the floor's look, the tapes
             if (World.Mates is { Count: > 0 } mates) described["mates"] = new JsonArray(mates.Select(m => (JsonNode)ApiSession.DescribeMate(m)).ToArray());   // [montaj-api]
             if (World.Terrain is { } ground) described["terrain"] = TerrainEditing.Describe(ground);   // [arazi-api]

@@ -1178,7 +1178,14 @@ namespace RobotTwin.CoreSim.Mechanics
         private readonly List<SceneBody> _arenaBodies = new List<SceneBody>();
         private readonly List<SceneBody> _movables = new List<SceneBody>();
         private readonly List<(SceneBody Body, Vec3 Position, Quat Orientation)> _movableHome = new List<(SceneBody, Vec3, Quat)>();
-        private (int, int, int, int, bool, double, double) _arenaKey = (-1, -1, -1, -1, false, 0, 0);
+        private ArenaKey? _arenaKey;
+
+        private sealed class ArenaKey
+        {
+            public ArenaKey((int, int, int, int, bool, double, double) value) => Value = value;
+            public (int, int, int, int, bool, double, double) Value { get; }
+        }
+
 
         public World3D(Arena arena)
         {
@@ -1317,19 +1324,32 @@ namespace RobotTwin.CoreSim.Mechanics
             Scene.Terrain = a.Terrain;
             Scene.GroundFriction = string.IsNullOrEmpty(a.FloorMaterial) ? a.Friction : (double?)null;
             Scene.GroundMaterial = Materials.Canonical(string.IsNullOrEmpty(a.FloorMaterial) ? "wood" : a.FloorMaterial);
+            Scene.AirDensity = a.AirDensity;
+            Scene.Wind = a.Wind;
+            Scene.GustIntensity = a.Gust;
+
+            var key = (a.Obstacles.Count, a.MeshObstacles.Count, a.Shapes.Count, a.Regions.Count, a.Walls, a.Width, a.Depth);
+            if (key.Equals(System.Threading.Volatile.Read(ref _arenaKey)?.Value)) return;
+            lock (_arenaBodies)
+            {
+                if (key.Equals(_arenaKey?.Value)) return;
+                LayArena(a);
+                System.Threading.Volatile.Write(ref _arenaKey, new ArenaKey(key));
+            }
+        }
+
+        /// <summary>
+        /// [arac-alani] The arena's patches, walls and things into the scene, by one thread: a picture casts its rays on several, and each of
+        /// them emptied and filled the list of patches the others were reading.
+        /// </summary>
+        private void LayArena(Arena a)
+        {
             if (!ReferenceEquals(Scene.Regions, a.Regions))
             {
                 Scene.Regions.Clear();
                 Scene.Regions.AddRange(a.Regions);
             }
 
-            Scene.AirDensity = a.AirDensity;
-            Scene.Wind = a.Wind;
-            Scene.GustIntensity = a.Gust;
-
-            var key = (a.Obstacles.Count, a.MeshObstacles.Count, a.Shapes.Count, a.Regions.Count, a.Walls, a.Width, a.Depth);
-            if (key.Equals(_arenaKey)) return;
-            _arenaKey = key;
             foreach (var b in _arenaBodies) Scene.RemoveBody(b);
             foreach (var b in _movables) Scene.RemoveBody(b);
             _arenaBodies.Clear();

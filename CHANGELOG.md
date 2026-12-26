@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **L298N and TB6612FNG boards with both their bridges.** Until now both were one one-way channel. The L298N board has ENA/IN1–IN4/ENB, its 5 V regulator and jumpers, and drops what its data sheet says each transistor drops (2.55 V at 1 A, 3.7 V at 2 A, either way); the TB6612FNG has PWMA/AIN1/AIN2/STBY and sleeps unless STBY is high. Every row of both truth tables holds: forwards, backwards, brake, coast, off. Both have their own holes and 3D model, drive a vehicle both ways, and the circuit check says why the motors stand (STBY left open, no logic supply, more stall current than the driver carries). Tests: DualBridgeTests [cift-kopru]
 - **Nylon, PTFE, foam, concrete and ceramic have their own strength, stiffness and weight.** The contact table knew them, but where stress, heat and breaking are worked out they were taken for PLA. They are drawn in their own colours too, not PLA's. A project's own material takes a compressive strength where it breaks without flowing (`crushes_pa` in the API). [malzeme-tam]
 - **A vehicle's arms, grippers and forks through the API.** `circuit.edit`'s `link` joints a bar to the vehicle or to another bar with a hinge, a slider or fast, and a servo of the circuit turns it; `circuit.vehicle` lists them. A run always knew such links, but nothing could make one. A servo renamed keeps its arm, and the project's assembly, which has no links, says which ones it left out. Tests: VehicleLinksTests [arac-kollari]
+- **A vehicle's own ground through the API.** `circuit.edit` has the edit `environment`, and `world.load`'s `environment` works for a vehicle too: its size, floor material and friction, gravity, wind and air, a slope, hills or a height map, tapes to follow, patches of ice or carpet, ramps, boxes, cans and balls that stand fast or can be pushed. `circuit.vehicle` tells the ground it stands on, a ready arena's too. Tests: VehicleGroundTests [arac-alani]
+- **Patches of ice or carpet on a world's floor through the API.** `patches` in `world.edit`'s and `world.load`'s `environment`. `world.describe` tells them, and the wind, the air density, the walls' height and the track's scale, which could be set and not read. Tests: VehicleGroundTests [arac-alani]
 
 ### Changed
 
@@ -44,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Still water sleeps with what floats in it.** A block, a ball, a hull or a raft adrift kept all the water of its vessel being solved for ever. It falls asleep one to three seconds after they come to rest, holds them up as it did awake, and wakes when a thousandth of their weight pushes them. Test: `FloatsAsleepTests` [yuzen-uyku]
 - **A vehicle is drawn as it is put together.** `render.frame` and a realistic `render.record` show its motors, wheels, boards, sensors and propellers by their own models, each where the run has it: a wheel as far round as it has turned, a tilted sensor tilted, a battery thrown off where it fell. It was the dark box the physics holds it by. A picture given no place holds the whole vehicle; it stood inside it. Tests: VehiclePictureTests [arac-resmi]
 - **`style: "real"` for masks and depth.** `depth`, `segmentation`, `instance`, `points` and `normal` take it and are then of the shapes the real picture shows; `render.pick` answers by them too, and takes `style` and `hide`. `geometry.raycast` works in a vehicle's arena. Tests: VehiclePictureTests, RealLookTests [arac-resmi]
+- **What stands in a vehicle's arena is drawn as what it is made of.** A rubber ball, a paper box and a wooden ramp were all one orange. `object.list` gives their names, and they are found by them. Tests: VehicleGroundTests [arac-alani]
 
 ### Fixed
 
@@ -97,6 +100,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **One name for a body.** Pictures, rays, range sensors and `hide` call the vehicle `vehicle`, its bars `link:NAME`, the arena's walls and obstacles `wall…` and `obstacle…`. They gave Turkish names of their own, and `hide: ["vehicle"]` hid nothing. Tests: VehiclePictureTests [arac-resmi]
 - **A clear background keeps the whole vehicle.** `background: "transparent"` cut away what stands out of its collision box, its wheels among them. Tests: VehiclePictureTests [arac-resmi]
 - **A bumper on a vehicle feels.** A contact sensor on a vehicle's body or on one of its bars (`link:NAME`) gives what presses on it, by whom and how hard; it said `valid: false` whatever it met. `contacts.list` works for a vehicle too, with what each wheel stands on and how hard it pushes. Tests: VehicleContactsTests [arac-temas]
+- **A vehicle on a ready arena flies in its room's air.** The air was always that of 15 °C; in a room of 25 °C a quadcopter now has the 3.4 % less lift a world gives it. Tests: VehicleGroundTests [arac-alani]
+- **A wheel without a motor rolls.** One on a vehicle's first axle stood locked and dragged, so a cart without motors stayed where it was on any slope. Tests: VehicleGroundTests [arac-alani]
+- **A vehicle's camera sees the tapes laid on its own ground.** Its line modules read them, and its pictures showed a bare floor. Tests: VehicleGroundTests [arac-alani]
+- **A vehicle on the ready arena `ramps` can be drawn.** Every picture of it failed: its rays go on several threads, and each emptied and filled the list of the floor's patches the others were reading. Tests: VehicleGroundTests [arac-alani]
 
 ## [0.15.13] - 2026-12-25 (Early access)
 

@@ -19,6 +19,7 @@ namespace RobotTwin.CoreSim.Automation
             "amount", "cell", "east", "flatten", "hardness", "north", "prop", "repose_deg", "south", "tool", "west",   // [arazi-api] world.edit terrain, add_prop
             "reflectance", "room_light", "sky", "sun_azimuth_deg", "sun_elevation_deg", "sun_lux", "tapes", "wear",
             "elevation_max", "elevation_min",   // [robot-algilayici] a lidar's planes
+            "cell_size", "columns", "elevation", "movable", "patches", "slope_deg", "terrain", "wavelength",   // [arac-alani] a vehicle's own ground
             "args", "fixed_base", "packages", "self_collide",   // [api-urdf] world.edit add_urdf
             "altitude", "angular_damping", "bounded", "buoyancy", "drag", "expression", "grip", "gust_amplitude", "gust_duration", "gust_interval", "gusts", "inflow", "intensity",   // [davranis-api] world.edit air, object_air, field, behavior
             "length_scale", "power_exponent", "pressure_hpa", "reference_height", "roughness", "strength", "targets", "updraft", "vertical_ratio", "wind_direction_deg", "wind_speed", "wind_up",
