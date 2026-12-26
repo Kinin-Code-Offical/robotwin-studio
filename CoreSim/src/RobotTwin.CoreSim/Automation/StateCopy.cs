@@ -495,7 +495,7 @@ namespace RobotTwin.CoreSim.Automation
         /// Types that measure the computer (a step's phase times) or are a step's scratch, worked out again before they are
         /// read (the narrow phase's work lists, a contact patch's eigen-decomposition for the substep, the frames published for drawing).
         /// </summary>
-        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory" };
+        private static readonly HashSet<string> Scratch = new HashSet<string>(StringComparer.Ordinal) { "PhysicsTimes", "NarrowWork", "PatchCache", "FrameMemory", "ChipMark", "ChipAhead" };
 
         private static Type Element(Type t) => t.IsArray ? Element(t.GetElementType()!) : t;
 
@@ -599,6 +599,7 @@ namespace RobotTwin.CoreSim.Automation
             if (o is string s) return Sha(Encoding.UTF8.GetBytes(s), 2);
             if (t.IsPrimitive || t.IsEnum) return Sha(Prim(o), 3);
             if (o is MemberInfo m) return Sha(Encoding.UTF8.GetBytes((m.DeclaringType?.FullName ?? string.Empty) + "::" + m.Name), 4);
+            if (o is StringBuilder text) return Sha(Encoding.UTF8.GetBytes(text.ToString()), 8);   // what it says, not the pieces it is held in and what they held before
             if (o is System.Text.Json.Nodes.JsonNode json) return Sha(Encoding.UTF8.GetBytes(json.ToJsonString()), 6);   // its text, not how it is held
             if (StateCopy.WallClock(t) || StateCopy.Refused(t) || o is Assembly || o is Module) return Sha(Encoding.UTF8.GetBytes(t.FullName ?? t.Name), 5);
             if (!t.IsValueType && (_name?.Invoke(o) ?? StateCopy.KeptName(o, t, _singles)) is { } kept) return Sha(Encoding.UTF8.GetBytes(kept), 7);
@@ -906,6 +907,13 @@ namespace RobotTwin.CoreSim.Automation
             }
 
             if (!t.IsValueType && !_seen.Add((a, b))) return;
+            if (a is StringBuilder ta)
+            {
+                string sa = ta.ToString(), sb = ((StringBuilder)b).ToString();
+                if (sa != sb) Differ(at, sa, sb, double.PositiveInfinity);
+                return;
+            }
+
             if (a is Delegate da)
             {
                 var la = da.GetInvocationList();

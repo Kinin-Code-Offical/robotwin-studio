@@ -18,7 +18,7 @@ namespace RobotTwin.CoreSim.Firmware
     /// time never drifts from the circuit's), and when the <see cref="Debugger"/> stops
     /// it, <see cref="Advance"/> says how far it got so the circuit stops there too.
     /// </summary>
-    public sealed class FirmwareCoSimulation
+    public sealed partial class FirmwareCoSimulation
     {
         public const double BrownOutVoltage = 2.7;
 
@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Firmware
 
         public FirmwareCoSimulation(Atmega328P mcu, CompiledCircuit circuit, string boardRefDes, Func<double> supplyVoltage)
         {
-            Mcu = mcu;
+            _mcu = mcu;
             BoardRefDes = boardRefDes;
             _supply = supplyVoltage;
             for (int i = 0; i < _pins.Length; i++)
@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Firmware
             }
         }
 
-        public Atmega328P Mcu { get; }
+        private readonly Atmega328P _mcu;
         public string BoardRefDes { get; }
 
         private double _epochTime = double.NaN;
@@ -63,16 +63,16 @@ namespace RobotTwin.CoreSim.Firmware
         public Debug.McuDebugger AttachDebugger(Debug.FirmwareDebugInfo? info) => Debugger ??= new Debug.McuDebugger(Mcu, info);
 
         /// <summary>[debug] Stopped by the debugger: <see cref="Advance"/> runs nothing until it is resumed.</summary>
-        public bool Halted => Mcu.Halted;
+        public bool Halted => _mcu.Halted;
 
         /// <summary>Simulated time the program has reached (its cycles on the circuit's clock).</summary>
-        public double ProgramTime => double.IsNaN(_epochTime) ? 0 : _epochTime + ((long)Mcu.Cycles - (long)_epochCycles) / Mcu.ClockHz;
+        public double ProgramTime => double.IsNaN(_epochTime) ? 0 : _epochTime + ((long)Mcu.Cycles - (long)_epochCycles) / _mcu.ClockHz;
 
         /// <summary>The MCU's I²C bus (SDA = A4, SCL = A5); add device models to <see cref="I2cBus.Devices"/>.</summary>
-        public I2cBus I2c => Mcu.I2c;
+        public I2cBus I2c => _mcu.I2c;
 
         /// <summary>[spi] The MCU's SPI bus (SCK = D13, MISO = D12, MOSI = D11, chip selects by Arduino pin number).</summary>
-        public SpiBus Spi => Mcu.Spi;
+        public SpiBus Spi => _mcu.Spi;
 
         public bool InBrownOut { get; private set; }
 
@@ -101,7 +101,7 @@ namespace RobotTwin.CoreSim.Firmware
                 var strips = entry.Strips;
                 entry.Decoder.Frame += frame =>
                 {
-                    double high = Mcu.Vcc > 0.5 ? Mcu.Vcc : 5.0;
+                    double high = _mcu.Vcc > 0.5 ? _mcu.Vcc : 5.0;
                     foreach (var s in strips)
                     {
                         s.Receive(frame, high);
@@ -111,7 +111,7 @@ namespace RobotTwin.CoreSim.Firmware
                     }
                 };
                 var decoder = entry.Decoder;
-                Mcu.WatchPin(pin, (level, cycle) => decoder.Edge(level, cycle / Mcu.ClockHz));
+                _mcu.WatchPin(pin, (level, cycle) => decoder.Edge(level, cycle / _mcu.ClockHz));
                 _ledPins[pin] = entry;
             }
 
@@ -127,27 +127,38 @@ namespace RobotTwin.CoreSim.Firmware
         /// </summary>
         public double Advance(double dt, double now)
         {
+            if (!TakeAhead(dt, now) && !RunNow(dt, now)) return 0;
+            GiveOutputs(dt, now);
+            if (_ahead is { } a) a.Since = System.Diagnostics.Stopwatch.GetTimestamp();
+            return _mcu.Halted ? Math.Max(0, Math.Min(dt, ProgramTime - now)) : dt;
+        }
+
+        private ulong _startCycle;   // the cycle the slice now being given began at
+
+        /// <summary>The slice, from its inputs to its last instruction; false when the debugger holds the chip.</summary>
+        private bool RunNow(double dt, double now)
+        {
             if (double.IsNaN(_epochTime))
             {
                 _epochTime = now;
-                _epochCycles = Mcu.Cycles;
+                _epochCycles = _mcu.Cycles;
             }
 
-            if (Mcu.Halted) return 0;
+            if (_mcu.Halted) return false;
             double vcc = _supply();
             bool brownOut = double.IsNaN(vcc) || vcc < BrownOutVoltage;
             if (brownOut && !InBrownOut)
             {
-                Mcu.HoldReset = true;
+                _mcu.HoldReset = true;
             }
             else if (!brownOut && InBrownOut)
             {
-                Mcu.Reset();
-                Mcu.HoldReset = false;
+                _mcu.Reset();
+                _mcu.HoldReset = false;
             }
 
             InBrownOut = brownOut;
-            if (!double.IsNaN(vcc)) Mcu.Vcc = vcc;
+            if (!double.IsNaN(vcc)) _mcu.Vcc = vcc;
 
             FeedInputs(now);
             FeedUartRx(now);
@@ -157,25 +168,40 @@ namespace RobotTwin.CoreSim.Firmware
                 // [isi-etken] its clock at its board's temperature; the epoch moves to now so time runs on without a jump
                 _clockCheck = now;
                 double error = TemperatureEffects.ClockError(ClockSource, BoardTemperature());
-                if (double.IsFinite(error) && error != Mcu.ClockError)
+                if (double.IsFinite(error) && error != _mcu.ClockError)
                 {
                     if (!double.IsNaN(_epochTime))
                     {
-                        _epochTime += ((long)Mcu.Cycles - (long)_epochCycles) / Mcu.ClockHz;
-                        _epochCycles = Mcu.Cycles;
+                        _epochTime += ((long)_mcu.Cycles - (long)_epochCycles) / _mcu.ClockHz;
+                        _epochCycles = _mcu.Cycles;
                     }
 
-                    Mcu.ClockError = error;
+                    _mcu.ClockError = error;
                 }
             }
 
-            ulong startCycle = Mcu.Cycles;
-            Mcu.PortLog.Clear();
-            Mcu.RecordPortWrites = true;
-            long target = (long)_epochCycles + (long)Math.Round((now + dt - _epochTime) * Mcu.ClockHz);
-            if (target > (long)Mcu.Cycles) Mcu.RunCycles(target - (long)Mcu.Cycles);
-            Mcu.RecordPortWrites = false;
-            foreach (var (decoder, _) in _ledPins.Values) decoder.Poll(Mcu.Cycles / Mcu.ClockHz);   // [neopixel-avr] a frame latched by the quiet line
+            long from = System.Diagnostics.Stopwatch.GetTimestamp();
+            _startCycle = RunTo((long)_epochCycles + (long)Math.Round((now + dt - _epochTime) * _mcu.ClockHz));
+            if (_ahead is { } a) a.Mean += (System.Diagnostics.Stopwatch.GetTimestamp() - from - a.Mean) / 16;
+            return true;
+        }
+
+        /// <summary>Runs the chip to <paramref name="target"/>, its port writes recorded with their cycles; the cycle it began at.</summary>
+        private ulong RunTo(long target)
+        {
+            ulong startCycle = _mcu.Cycles;
+            _mcu.PortLog.Clear();
+            _mcu.RecordPortWrites = true;
+            if (target > (long)_mcu.Cycles) _mcu.RunCycles(target - (long)_mcu.Cycles);
+            _mcu.RecordPortWrites = false;
+            return startCycle;
+        }
+
+        /// <summary>What the slice did, given to the circuit's pins, the strips and the serial monitor.</summary>
+        private void GiveOutputs(double dt, double now)
+        {
+            ulong startCycle = _startCycle;
+            foreach (var (decoder, _) in _ledPins.Values) decoder.Poll(_mcu.Cycles / _mcu.ClockHz);   // [neopixel-avr] a frame latched by the quiet line
 
             for (int i = 0; i < _pins.Length; i++)
             {
@@ -188,7 +214,7 @@ namespace RobotTwin.CoreSim.Firmware
                     continue;
                 }
 
-                var state = Mcu.GetPin(i);
+                var state = _mcu.GetPin(i);
                 if (state.IsPwm && state.PwmDuty > 0.0 && state.PwmDuty < 1.0)
                 {
                     if (double.IsNaN(_appliedDuty[i]) || Math.Abs(_appliedDuty[i] - state.PwmDuty) > 1e-9)
@@ -202,7 +228,7 @@ namespace RobotTwin.CoreSim.Firmware
                 }
 
                 StopPwm(pin, i);
-                if (i == 1 && Mcu.UartTxEnabled)
+                if (i == 1 && _mcu.UartTxEnabled)
                 {
                     ScheduleUartTx(pin, startCycle, now, dt);   // [uart] the frames' bits on D1
                     continue;
@@ -214,9 +240,8 @@ namespace RobotTwin.CoreSim.Firmware
                 else pin.Mode = state.Pullup ? PinMode.InputPullup : PinMode.Input;
             }
 
-            string text = Mcu.ReadSerial();
+            string text = _mcu.ReadSerial();
             if (text.Length > 0) SerialOutput?.Invoke(text);
-            return Mcu.Halted ? Math.Max(0, Math.Min(dt, ProgramTime - now)) : dt;
         }
 
         /// <summary>
@@ -245,14 +270,14 @@ namespace RobotTwin.CoreSim.Firmware
         {
             _inputTimed ??= new bool[_pins.Length];
             _queuedLevel ??= new bool[_pins.Length];
-            ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * Mcu.ClockHz));
-            ulong latency = (ulong)Math.Round(Latency * Mcu.ClockHz);
+            ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * _mcu.ClockHz));
+            ulong latency = (ulong)Math.Round(Latency * _mcu.ClockHz);
             for (int i = 0; i < _pins.Length; i++)
             {
                 var pin = _pins[i];
                 if (pin == null) continue;
-                if (i >= 14) Mcu.SetAnalogInput(i - 14, pin.Voltage);
-                bool driven = Mcu.GetPin(i).Driving;
+                if (i >= 14) _mcu.SetAnalogInput(i - 14, pin.Voltage);
+                bool driven = _mcu.GetPin(i).Driving;
                 if (i == 0 || driven || !_inputTimed[i])
                 {
                     // D0 (the USART's when on), a pin the chip drives, or the first look: the level as it is now
@@ -267,7 +292,7 @@ namespace RobotTwin.CoreSim.Firmware
                         pin.TakeEdges();
                     }
 
-                    Mcu.SetPinInput(i, pin.DigitalValue);
+                    _mcu.SetPinInput(i, pin.DigitalValue);
                     _queuedLevel[i] = pin.DigitalValue;
                     continue;
                 }
@@ -275,14 +300,14 @@ namespace RobotTwin.CoreSim.Firmware
                 foreach (var (t, level) in pin.TakeEdges())
                 {
                     if (level == _queuedLevel[i]) continue;
-                    Mcu.QueuePinInput(i, level, Math.Max(Mcu.Cycles, Cycle(t) + latency));
+                    _mcu.QueuePinInput(i, level, Math.Max(_mcu.Cycles, Cycle(t) + latency));
                     _queuedLevel[i] = level;
                 }
 
                 if (pin.DigitalValue != _queuedLevel[i])
                 {
                     // a change no edge was recorded for (the operating point): from now, a latency later
-                    Mcu.QueuePinInput(i, pin.DigitalValue, Mcu.Cycles + latency);
+                    _mcu.QueuePinInput(i, pin.DigitalValue, _mcu.Cycles + latency);
                     _queuedLevel[i] = pin.DigitalValue;
                 }
             }
@@ -296,7 +321,7 @@ namespace RobotTwin.CoreSim.Firmware
         private void FeedUartRx(double now)
         {
             if (_pins.Length == 0 || _pins[0] is not { } rx) return;
-            bool on = Mcu.UartRxEnabled;
+            bool on = _mcu.UartRxEnabled;
             if (!on)
             {
                 if (rx.RecordEdges)
@@ -310,11 +335,11 @@ namespace RobotTwin.CoreSim.Firmware
 
             bool first = !rx.RecordEdges;
             rx.RecordEdges = true;
-            ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * Mcu.ClockHz));
+            ulong Cycle(double t) => (ulong)Math.Max(0, (long)_epochCycles + (long)Math.Round((t - _epochTime) * _mcu.ClockHz));
             var edges = rx.TakeEdges();
             var timed = new List<(ulong, bool)>(edges.Count);
             foreach (var (t, level) in edges) timed.Add((Cycle(t), level));
-            Mcu.FeedUartRxLine(timed, Cycle(now), first ? rx.DigitalValue : (bool?)null);
+            _mcu.FeedUartRxLine(timed, Cycle(now), first ? rx.DigitalValue : (bool?)null);
         }
 
         /// <summary>
@@ -323,9 +348,9 @@ namespace RobotTwin.CoreSim.Firmware
         /// </summary>
         private bool ScheduleEdges(DigitalPin pin, int index, ulong startCycle, double now, PinOutput final)
         {
-            var log = Mcu.PortLog;
+            var log = _mcu.PortLog;
             if (log.Count == 0) return false;
-            bool twiPin = Mcu.TwiEnabled && (index == 18 || index == 19);
+            bool twiPin = _mcu.TwiEnabled && (index == 18 || index == 19);
             if (twiPin) return false;
             bool any = false;
             PinMode last = pin.Mode;
@@ -334,7 +359,7 @@ namespace RobotTwin.CoreSim.Firmware
                 var (output, high) = snap.Pin(index);
                 var mode = output ? (high ? PinMode.OutputHigh : PinMode.OutputLow) : (high ? PinMode.InputPullup : PinMode.Input);
                 if (mode == last) continue;
-                double t = Math.Max(now, _epochTime + ((long)snap.Cycle - (long)_epochCycles) / Mcu.ClockHz);
+                double t = Math.Max(now, _epochTime + ((long)snap.Cycle - (long)_epochCycles) / _mcu.ClockHz);
                 pin.Schedule(t, mode);
                 last = mode;
                 any = true;
@@ -349,9 +374,9 @@ namespace RobotTwin.CoreSim.Firmware
         /// </summary>
         private void ScheduleUartTx(DigitalPin pin, ulong startCycle, double now, double dt)
         {
-            var frames = Mcu.TxFrames;
-            double bit = Mcu.UartBitCycles;
-            int frameBits = Mcu.UartFrameBits;   // start, data, parity, stop bits as UCSR0B/C set them
+            var frames = _mcu.TxFrames;
+            double bit = _mcu.UartBitCycles;
+            int frameBits = _mcu.UartFrameBits;   // start, data, parity, stop bits as UCSR0B/C set them
             frames.RemoveAll(f => f.Cycle + frameBits * bit < startCycle);
             PinMode last = pin.Mode is PinMode.OutputHigh or PinMode.OutputLow ? pin.Mode : PinMode.OutputHigh;
             if (pin.Mode != PinMode.OutputHigh && pin.Mode != PinMode.OutputLow) pin.Mode = PinMode.OutputHigh;   // the transmitter idles high
@@ -359,10 +384,10 @@ namespace RobotTwin.CoreSim.Firmware
             {
                 for (int k = 0; k < frameBits; k++)
                 {
-                    bool high = Mcu.UartTxBit(value, k);
+                    bool high = _mcu.UartTxBit(value, k);
                     var mode = high ? PinMode.OutputHigh : PinMode.OutputLow;
                     if (mode == last) continue;
-                    double t = _epochTime + ((double)cycle + k * bit - _epochCycles) / Mcu.ClockHz;
+                    double t = _epochTime + ((double)cycle + k * bit - _epochCycles) / _mcu.ClockHz;
                     if (t >= now + dt) break;   // the next slice's
                     if (t >= now) pin.Schedule(t, mode);
                     else pin.Mode = mode;   // already passed: the level it is at

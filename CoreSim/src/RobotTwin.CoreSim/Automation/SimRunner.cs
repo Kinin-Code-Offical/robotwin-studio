@@ -884,6 +884,9 @@ namespace RobotTwin.CoreSim.Automation
                             dt = Math.Min(dt, ran);
                         }
 
+                    // [cip-onde] the chips' next slice beside the circuit's this one, when there is a next one
+                    if (stopped == null && Avr.Count < ParallelBoardsFrom && seconds - (whole + 1) * chunk > chunk * (1 - 1e-6))
+                        for (int i = 0; i < Avr.Count; i++) Avr[i].StartAhead(chunk, sim.Time + dt);
                     long ta = Stopwatch.GetTimestamp();
                     AvrSeconds += (ta - tf) / (double)Stopwatch.Frequency;
                     if (dt > 0)
@@ -944,6 +947,10 @@ namespace RobotTwin.CoreSim.Automation
             catch (AnalogSimulationException ex)
             {
                 SolverStopped(ex);
+            }
+            finally
+            {
+                for (int i = 0; i < Avr.Count; i++) Avr[i].DropAhead();   // [cip-onde] nobody finds a chip ahead of the circuit after a step
             }
 
             if (settle) Settle();   // [yan-yana] what was left beside the last slices: the caller sees a whole step

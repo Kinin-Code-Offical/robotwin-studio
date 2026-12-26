@@ -93,6 +93,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private bool Begins() => Volatile.Read(ref _open) == 1 && Interlocked.Exchange(ref _open, 0) == 1;
 
+        /// <summary>[cip-onde] Takes the job back when nobody has begun it: it is not done at all, and the lane is given back. False: it has begun, <see cref="Wait"/> must follow.</summary>
+        public bool Withdraw()
+        {
+            if (!Begins()) return false;
+            _under = false;
+            GiveBack();
+            return true;
+        }
+
         /// <summary>Waits for the job, or does it if nobody has begun it; the lane is not given back.</summary>
         public void Join()
         {
@@ -116,10 +125,15 @@ namespace RobotTwin.CoreSim.Sandbox
             Join();
             var error = _error;
             _error = null;
+            GiveBack();
+            error?.Throw();
+        }
+
+        private void GiveBack()
+        {
             _job = null;
             lock (Idle) Idle.Push(this);
             Interlocked.Decrement(ref _lent);
-            error?.Throw();
         }
 
         private void Loop()

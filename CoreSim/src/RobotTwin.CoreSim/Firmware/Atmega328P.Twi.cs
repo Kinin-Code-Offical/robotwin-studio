@@ -104,7 +104,7 @@ namespace RobotTwin.CoreSim.Firmware
         private void DisableTwi()
         {
             // TWEN = 0 switches the TWI off and terminates any transmission at once.
-            if (_twiMaster || _twiAction != TwiAction.None) I2c.EndTransfer();
+            if ((_twiMaster || _twiAction != TwiAction.None) && Outside()) I2c.EndTransfer();
             _twiAction = TwiAction.None;
             _twiCycles = 0;
             _twiMaster = false;
@@ -120,7 +120,7 @@ namespace RobotTwin.CoreSim.Firmware
             if ((c & TwSto) != 0)
             {
                 // STOP: completes immediately, clears TWSTO, TWINT stays clear.
-                if (_twiMaster) I2c.EndTransfer();
+                if (_twiMaster && Outside()) I2c.EndTransfer();
                 _twiMaster = false;
                 _d[TWCR] = (byte)(c & ~TwSto);
                 SetTwiStatus(0xF8);
@@ -166,6 +166,7 @@ namespace RobotTwin.CoreSim.Firmware
         {
             _twiCycles -= cycles;
             if (_twiCycles > 0) return;
+            if (_twiAction != TwiAction.Start && !Outside()) return;   // [cip-onde] a byte crosses the bus
             var action = _twiAction;
             _twiAction = TwiAction.None;
             _twiCycles = 0;

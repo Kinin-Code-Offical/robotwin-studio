@@ -286,6 +286,7 @@ namespace RobotTwin.CoreSim.Firmware
                 case PINC: _d[PORTC] ^= v; DetectPinChanges(); LogPorts(); return;
                 case PIND: _d[PORTD] ^= v; DetectPinChanges(); LogPorts(); return;
                 case DDRB: case PORTB: case DDRC: case PORTC: case DDRD: case PORTD:
+                    if (_ask != null && a is DDRB or DDRC or DDRD && (_d[a] & ~v) != 0 && !Outside()) return;   // [cip-onde] an output let go reads the wire
                     _d[a] = v;
                     DetectPinChanges();
                     LogPorts();
@@ -415,7 +416,7 @@ namespace RobotTwin.CoreSim.Firmware
             foreach (var (pin, onEdge) in _pinWatchers)
             {
                 bool now = PinLevel(b, c, d, pin);
-                if (now != PinLevel(_lastPinB, _lastPinC, _lastPinD, pin)) onEdge(now, at);
+                if (now != PinLevel(_lastPinB, _lastPinC, _lastPinD, pin) && Outside()) onEdge(now, at);
             }
         }
 
@@ -453,7 +454,7 @@ namespace RobotTwin.CoreSim.Firmware
             {
                 if (s.Cs < 0 || s.Cs >= PinCount) continue;
                 bool now = PinLevel(b, c, d, s.Cs);
-                if (now != PinLevel(_lastPinB, _lastPinC, _lastPinD, s.Cs)) Spi.PinChanged(s.Cs, now);
+                if (now != PinLevel(_lastPinB, _lastPinC, _lastPinD, s.Cs) && Outside()) Spi.PinChanged(s.Cs, now);
             }
         }
 
@@ -559,6 +560,7 @@ namespace RobotTwin.CoreSim.Firmware
                     if ((wdt & 0x40) != 0) _d[WDTCSR] |= 0x80;
                     else if ((wdt & 0x08) != 0)
                     {
+                        if (!Outside()) return;   // [cip-onde] its outputs let go, its buses too
                         Reset();
                         _d[0x54] |= 0x08; // MCUSR.WDRF
                     }
@@ -851,6 +853,7 @@ namespace RobotTwin.CoreSim.Firmware
 
         private void FinishAdc()
         {
+            if (!Outside()) return;   // [cip-onde] the voltages are the circuit's
             _adcCycles = -1;
             byte admux = _d[ADMUX];
             int refs = admux >> 6;
@@ -889,6 +892,7 @@ namespace RobotTwin.CoreSim.Firmware
 
             if ((v & 0x02) != 0 && _eempeWindow > 0 && (cur & 0x02) == 0)
             {
+                if (!Outside()) return;   // [cip-onde] a kilobyte not kept before each slice for a write in a thousand
                 int mode = (v >> 4) & 3;
                 byte value = mode == 1 ? (byte)0xFF : mode == 2 ? (byte)(_eeprom[address] & _d[EEDR]) : _d[EEDR];
                 _eeprom[address] = value;

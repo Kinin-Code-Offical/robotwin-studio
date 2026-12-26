@@ -234,13 +234,13 @@ namespace RobotTwin.CoreSim.Firmware
         /// <summary>Runs for at least <paramref name="cycles"/> clock cycles (fewer when the debugger stops it: <see cref="Halted"/>).</summary>
         public void RunCycles(long cycles)
         {
-            long target = (long)Cycles + cycles;
-            while ((long)Cycles < target)
+            _runTo = (long)Cycles + cycles;
+            while ((long)Cycles < _runTo)
             {
                 if (Halted) return;
                 if (HoldReset)
                 {
-                    long rest = target - (long)Cycles;
+                    long rest = _runTo - (long)Cycles;
                     Cycles += (ulong)rest;
                     _pc = 0;
                     return;
@@ -251,7 +251,7 @@ namespace RobotTwin.CoreSim.Firmware
                 if (_sleeping)
                 {
                     // asleep until something wakes it: a queued edge wakes it at its own cycle, not up to 64 later
-                    long until = Math.Min(target, NextTimedInput > Cycles ? (long)Math.Min(NextTimedInput, (ulong)long.MaxValue) : target);
+                    long target = _runTo, until = Math.Min(target, NextTimedInput > Cycles ? (long)Math.Min(NextTimedInput, (ulong)long.MaxValue) : target);
                     spent = (int)Math.Min(64, until - (long)Cycles);
                     if (spent < 1) spent = 1;
                 }

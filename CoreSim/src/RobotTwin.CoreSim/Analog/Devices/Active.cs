@@ -1359,6 +1359,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private readonly List<(double Time, bool Level)> _edges = new List<(double, bool)>();
 
+        /// <summary>[cip-onde] Whether <see cref="TakeEdges"/> has any to give.</summary>
+        internal bool HasEdges => _edges.Count > 0;
+
         /// <summary>[uart-rx] The level changes since the last call, oldest first.</summary>
         public List<(double Time, bool Level)> TakeEdges()
         {

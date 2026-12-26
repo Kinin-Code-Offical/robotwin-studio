@@ -87,6 +87,7 @@ namespace RobotTwin.CoreSim.Firmware
         private void WriteSpcr(byte v)
         {
             bool was = (_d[SPCR] & SpEn) != 0;
+            if (_ask != null && !SpiMaster && (v & (SpEn | SpMstr)) == (SpEn | SpMstr) && !Outside()) return;   // [cip-onde] MISO becomes an input
             _d[SPCR] = v;
             if ((v & SpEn) == 0)
             {
@@ -142,6 +143,7 @@ namespace RobotTwin.CoreSim.Firmware
 
             if (_spiFromBus)
             {
+                if (!Outside()) return;   // [cip-onde]
                 byte wire = lsbFirst ? Reverse(v) : v;
                 byte reply = Spi.Transfer(SpiSckPin, SpiMisoPin, SpiMosiPin, wire, SpiMode, SpiClockHz);
                 _spiReply = lsbFirst ? Reverse(reply) : reply;
