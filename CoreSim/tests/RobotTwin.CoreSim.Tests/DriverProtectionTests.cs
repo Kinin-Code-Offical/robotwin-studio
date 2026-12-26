@@ -213,6 +213,53 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>[tek-yonga] Too hot, the whole chip waits until it has cooled by 45 K, as the DRV8833's sheet says, and tells of it once.</summary>
+        /// <summary>[flt-cikisi] A DRV8825's FLT stands at SLP's voltage while it runs, falls while it is too hot, and comes back with it.</summary>
+        [Fact]
+        public void AStepperDriversFaultOutputFallsWhileItIsHot()
+        {
+            var lib = PartLibrary.Default;
+            var sch = new Schematic();
+            void Source(string volts, string net, double x)
+            {
+                var s = sch.AddPart(lib, "psu-5v", new GridPoint(x, 40));
+                s.Parameters["voltage"] = volts;
+                ToleranceAndSourceTests.Tie(sch, s, "+", net);
+                ToleranceAndSourceTests.Tie(sch, s, "-", "GND");
+            }
+
+            Source("12", "VM", 0);
+            Source("5", "AWAKE", 20);
+            var drv = sch.AddPart(lib, "drv8825", new GridPoint(60, 0));
+            drv.Parameters["imax"] = "2.2";
+            foreach (var (pin, net) in new[] { ("VMOT", "VM"), ("GND", "GND"), ("RST", "AWAKE"), ("SLP", "AWAKE"), ("FLT", "FLT"), ("A1", "A1"), ("A2", "A2"), ("B1", "B1"), ("B2", "B2") })
+                ToleranceAndSourceTests.Tie(sch, drv, pin, net);
+            var compiled = CircuitCompiler.Compile(sch, lib);
+            var c = compiled.Circuit;
+            foreach (var (a, b) in new[] { ("A1", "A2"), ("B1", "B2") })
+            {
+                int mid = c.Node("mid" + a);
+                c.Add(new Resistor("RW" + a, c.Node(a), mid, 1.5));
+                c.Add(new Inductor("LW" + a, mid, c.Node(b), 2.8e-3));
+            }
+
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-3, QuietMaxStep = 0.02, AmbientTempC = 100 });
+            sim.Initialize();
+            var chip = compiled.DevicesOf(drv.RefDes).OfType<StepperDriver>().Single();
+            int falls = 0;
+            bool was = false;
+            for (int k = 0; k < 3000; k++)
+            {
+                sim.Step(0.02);
+                bool hot = chip.InThermalShutdown;
+                if (hot && !was) falls++;
+                if (hot == was) Assert.Equal(hot ? 5 * 1.5 / 11.5 : 5, sim.NodeVoltage(c.Node("FLT")), 2);
+                was = hot;
+            }
+
+            _out.WriteLine($"hot {falls} times in a minute, {chip.Thermal.TemperatureC:F0} °C at the end");
+            Assert.InRange(falls, 2, 100);
+        }
+
         [Fact]
         public void TheWholeChipWaitsUntilItHasCooled()
         {

@@ -75,7 +75,7 @@ namespace RobotTwin.CoreSim.Design
                 new[] { "EN", "MS1", "MS2", "MS3", "RST", "SLP", "STEP", "DIR" }, new[] { "VMOT", "GND", "2B", "2A", "1A", "1B", "VDD", "GND2" }, 1.0);
             Preset(lib, "a4988", "A4988 Step Motor Sürücü", A4988Id, "1/16 mikro adım, 1 A (soğutucusuz), 8–35 V");
             Driver(lib, Drv8825Id, "DRV8825 Step Motor Sürücü", StepperChip.Drv8825,
-                "A4988 ile aynı ayaklar, 1/32 mikro adım (M0–M2), kendi 3,3 V mantığı (VDD yok: o ayak FAULT), VMOT 8,2–45 V. Akım sınırı Vref × 2.",
+                "A4988 ile aynı ayaklar, 1/32 mikro adım (M0–M2), kendi 3,3 V mantığı (VDD yok: o ayak FLT, sürücü aşırı ısınıp kapanınca alçalır), VMOT 8,2–45 V. Akım sınırı Vref × 2.",
                 new[] { "EN", "M0", "M1", "M2", "RST", "SLP", "STEP", "DIR" }, new[] { "VMOT", "GND", "B2", "B1", "A1", "A2", "FLT", "GND2" }, 1.5);
             Preset(lib, "drv8825", "DRV8825 Step Motor Sürücü", Drv8825Id, "1/32 mikro adım, 1,5 A (soğutucusuz), 8,2–45 V");
             Driver(lib, Tmc2209Id, "TMC2209 Step Motor Sürücü", StepperChip.Tmc2209,
@@ -106,7 +106,8 @@ namespace RobotTwin.CoreSim.Design
                         chip == StepperChip.Drv8825 ? -1 : Pin(right[6]), Pin("STEP"), Pin("DIR"), Pin("EN"), Pin(left[1]), Pin(left[2]),
                         chip == StepperChip.Tmc2209 ? -1 : Pin(left[3]), chip == StepperChip.Tmc2209 ? -1 : Pin("SLP"), chip == StepperChip.Tmc2209 ? -1 : Pin("RST"))
                     {
-                        CurrentLimit = c.Num("imax", current)
+                        CurrentLimit = c.Num("imax", current),
+                        Fault = chip == StepperChip.Drv8825 ? Pin(right[6]) : -1
                     };
                     if (c.Num("rds", 0) > 0) d.OnResistance = c.Num("rds", 0);
                     c.Add(d);

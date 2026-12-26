@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What supply each part got, through the API.** `circuit.supplies` tells, against each data sheet's range, when a part came up, the least and the most it saw, and how often, how long and how far its supply dipped. Seven more modules have a range: HC-05 and HC-06, both OLEDs, the BMP280 board and the QTR-8 line arrays. Tests: CircuitDiagnoseTests, SupplyMonitorTests [besleme-api]
 - **A board's chip gives in to too high a supply.** 12 V on an Uno's 5V pin left its program running. Fault finding now tells a chip fed above its data sheet's maximum; 15 % above it the chip burns out and its program stops, in a circuit, a vehicle and a world alike. `circuit.repair` starts it anew, and `sim.status` tells each board's `power`. What fails on a board is told by its name, such as the USB fuse. Tests: ChipSupplyTests [cip-besleme]
 - **Resettable fuses reset.** The 500 mA polyfuse and an Arduino's USB fuse melted for good. They now warm up, cut the current off and conduct again once they are cold; what they hold, how fast they trip and how much less they hold in the heat follow their maker's sheets. A fuse's `body` can be `ptc`. Tests: ResettableFuseTests [ptc-sigorta]
+- **A DRV8825 tells when it is too hot.** Its FLT pin falls while the chip holds its outputs off, so a program can read it. It is pulled up to SLP, as on the carrier. Tests: DriverProtectionTests [flt-cikisi]
 
 ### Changed
 

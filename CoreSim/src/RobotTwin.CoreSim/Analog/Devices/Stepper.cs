@@ -513,6 +513,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public int Sleep { get; }
         public int ResetPin { get; }
 
+        /// <summary>
+        /// [flt-cikisi] Its fault output, −1 when the chip has none: an open drain that goes low while it holds its bridges off for being too
+        /// hot. The carrier has 1.5 kΩ in series with it and 10 kΩ from it to SLP, so it is high only while SLP is held high.
+        /// </summary>
+        public int Fault { get; set; } = -1;
+
+        private double FaultSink => _hot && !IsFailed ? 1 / 1500.0 : 1e-9;
+
         /// <summary>The current limit (A, the peak of each phase's sine), as the carrier's Vref sets it.</summary>
         public double CurrentLimit { get; set; } = 1.0;
 
@@ -761,6 +769,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (ResetPin > 0) ctx.AddConductance(ResetPin, Gnd, PullsDown ? 1e-5 : 1e-7);
             if (PullsDown && Step > 0) ctx.AddConductance(Step, Gnd, 1e-5);
             if (PullsDown && Dir > 0) ctx.AddConductance(Dir, Gnd, 1e-5);
+            if (Fault > 0)
+            {
+                ctx.AddConductance(Fault, Gnd, FaultSink);
+                if (Sleep > 0) ctx.AddConductance(Fault, Sleep, 1e-4);
+            }
+
             ctx.AddConductance(Vmot, Gnd, Vdd > 0 ? 1e-4 : 5e-4);   // quiescent draw (the DRV8825 runs its logic from VMOT)
         }
 
@@ -934,6 +948,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double Across(int a, int b, double g) => a > 0 ? g * ctx.V(a, b) * ctx.V(a, b) : 0;
             _loss = lost + Down(Ms1) + Down(Ms2) + Down(Ms3) + Down(Enable) + Across(Sleep, PullsDown ? Gnd : Vdd, PullsDown ? 1e-6 : 1e-4)
                 + Across(ResetPin, Gnd, PullsDown ? 1e-5 : 1e-7) + (PullsDown ? Down(Step) + Down(Dir) : 0) + (Vdd > 0 ? 8e-3 / 5.0 * ctx.V(Vdd, Gnd) * ctx.V(Vdd, Gnd) : 0) + _vmot * _vmot * (Vdd > 0 ? 1e-4 : 5e-4);
+            if (Fault > 0) _loss += Across(Fault, Gnd, FaultSink) + (Sleep > 0 ? Across(Fault, Sleep, 1e-4) : 0);
             Thermal.ThermalResistance = ThermalResistance;
             Thermal.Advance(_loss, ctx.Dt, ctx.AmbientTempC);
             // Thermal shutdown, back on 15 °C cooler.
