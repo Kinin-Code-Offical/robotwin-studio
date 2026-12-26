@@ -216,7 +216,7 @@ TOOLS: List[Tool] = [
          "connect {a: 'object:pin', b: 'object:pin', awg?, length?, color?, soldered_a?, soldered_b?}; cable {cable, ...} changes "
          "one; disconnect {cable}; layers {a, b, collide}; join {a, b, kind?: fixed|hinge|slider|character|configurable, axis?, anchor?} "
          "and joint {joint, ...} with lower, upper, break_force, motor {mode, target, max_force}, spring, bearing, follows; "
-         "unjoin {joint}; couple; air {wind_speed, wind_direction_deg, ...}; field; behavior {id, type, params}; script "
+         "unjoin {joint}; couple; fit_belt {a, b}; air {wind_speed, wind_direction_deg, ...}; field; behavior {id, type, params}; script "
          "{name, source}. api_call method \"methods\" tells each op's fields. Returns the ids made and the world's description.",
          _schema({"ops": {"type": "array", "items": {"type": "object"}, "minItems": 1, "maxItems": 500}}, ["ops"]),
          lambda sim, a: sim.call("world.edit", ops=a["ops"])),

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Gears, pulleys, bearings, shafts, lead screws and racks through the API too.** `parts.list` lists them, `world.edit`'s `add_part` places them, and they join themselves by where they stand as in the app: a shaft turns in its bearings, a gear is fixed on its shaft, gears whose pitch circles touch mesh. The answer's `mechanism` says what joined and what keeps the machine from working; `fit_belt` puts a closed GT2 belt round two pulleys and says how long it is. [guc-aktarim-api]
 - `render.frame`, `render.record` and `analysis.frame` take `device`: auto, cpu or gpu, and a realistic picture's answer names what drew it. `cpu` gives the same picture on every computer. [bas-gpu]
 - The material editor asks for a brittle material's Weibull modulus, beside its compressive strength. [kucuk-parca]
 - **Fault finding through the API.** `circuit.diagnose` tells what is wrong with a circuit, why it matters and what to do, in English: of a draft's drawing, or of a running circuit, vehicle or world with its cables, whose parts are judged by what they have borne since the run began. `circuit.part` tells how much of each rating a part uses and has used at most. Tests: CircuitDiagnoseTests, DiagnosticsTests [ariza-api]

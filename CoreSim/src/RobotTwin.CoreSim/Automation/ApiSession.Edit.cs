@@ -33,6 +33,7 @@ namespace RobotTwin.CoreSim.Automation
                 var rows = lib.Presets.Where(x => Wanted(x.Id, x.Name, x.Category, x.Description))
                     .Select(x => (x.Id, x.Name, x.Category, Part: x.PartId))
                     .Concat(lib.Parts.Where(d => Wanted(d.Id, d.Name, d.Category, d.Description)).Select(d => (d.Id, d.Name, d.Category, Part: d.Id)))
+                    .Concat(DriveParts.All.Where(d => Wanted(d.Id, d.Name, DriveParts.Group, d.Description)).Select(d => (d.Id, d.Name, Category: DriveParts.Group, Part: d.Id)))   // [guc-aktarim-api]
                     .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
                     .Take(max);
                 return new JsonArray(rows.Select(x => (JsonNode)new JsonObject
@@ -42,7 +43,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["pins"] = J.Strs(lib.Find(x.Part)?.Pins.Select(pin => pin.Name) ?? Enumerable.Empty<string>()),
                 }).ToArray());
             });
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|uncouple|mate|mate_joint|explode|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|assemble|fit_belt|uncouple|mate|mate_joint|explode|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?, mechanism?{joined[], problems[]}} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -150,6 +151,7 @@ namespace RobotTwin.CoreSim.Automation
             if (ops.Count > 500) throw ApiException.BadParam("ops", "at most 500 edits in one request");
             var doc = Design(w).Clone();   // a copy of the design (its terrain too): an edit that fails leaves the loaded world as it was
             _warnings = new List<string>();
+            _joined.Clear();
             var ids = new JsonArray();
             for (int i = 0; i < ops.Count; i++)
             {
@@ -168,13 +170,35 @@ namespace RobotTwin.CoreSim.Automation
             SayBuried(Design(w), doc, ops);   // [arazi-api]
             SayPanelProblems(doc, ops);   // [panel-api]
             var before = Design(w);
-            if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
+            // [guc-aktarim-api] what the drive parts' places join, before the answer: a gear on its shaft, a shaft in its bearings, two gears that mesh
+            JsonObject? machine = null;
+            if (doc.Objects.Any(o => DriveParts.Of(o) != null))
+            {
+                var found = DriveAssembly.Assemble(doc);
+                machine = Mechanism(_joined.Concat(found.Links), found.Problems);
+            }
+
+            if (J.Bool(p, "dry_run", false))
+            {
+                var tried = new JsonObject { ["dry_run"] = true, ["ids"] = ids, ["would"] = Would(before, doc) };   // [api-atomik] checked, not applied
+                if (machine != null) tried["mechanism"] = machine;
+                return tried;
+            }
+
             Remember(new EditState { Kind = "world", World = before.ToBytes() });   // [api-atomik] the design before the edit, for edit.undo
             Reload(w, doc);
             var result = new JsonObject { ["ids"] = ids, ["world"] = R.Describe() };
+            if (machine != null) result["mechanism"] = machine;
             if (_warnings is { Count: > 0 } said) result["warnings"] = J.Strs(said);   // [api-parametre] parameters no body reads, kept
             return result;
         }
+
+        /// <summary>[guc-aktarim-api] What this request's edits have joined already, in the assembler's words.</summary>
+        private readonly List<string> _joined = new List<string>();
+
+        /// <summary>[guc-aktarim-api] What the drive parts joined and what keeps them from working, in the language asked for.</summary>
+        private static JsonObject Mechanism(IEnumerable<string> links, IEnumerable<string> problems) =>
+            new JsonObject { ["joined"] = J.Strs(links.Select(NewNames.Of)), ["problems"] = J.Strs(problems.Select(NewNames.Of)) };
 
         /// <summary>[arazi-api] Ground raised over what stands on it: a start inside the ground throws it out, so the edit says which.</summary>
         private static void SayBuried(WorldDocument before, WorldDocument after, JsonArray ops)
@@ -248,7 +272,15 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     string part = J.ReqStr(op, "part");
                     if (_host.Library.FindPreset(part) == null && _host.Library.Find(part) == null)
-                        throw ApiException.UnknownPart(part, _host.Library.Presets.Select(x => x.Id).Concat(_host.Library.Parts.Select(x => x.Id)));
+                    {
+                        // [guc-aktarim-api] a gear, a pulley, a bearing, a shaft, a lead screw …: the World page's own list
+                        if (DriveParts.Find(part) is not { } drive)
+                            throw ApiException.UnknownPart(part, _host.Library.Presets.Select(x => x.Id).Concat(_host.Library.Parts.Select(x => x.Id)).Concat(DriveParts.All.Select(x => x.Id)));
+                        var made = DriveParts.Add(doc, drive.Id, Pose(op, new WorldPose()));
+                        Common(doc, made, op);
+                        return made.Id;
+                    }
+
                     var o = doc.AddComponent(_host.Library, part, Pose(op, new WorldPose()));
                     Common(doc, o, op);
                     if (EnglishNames && !o.Parameters.ContainsKey("program")) ExampleText.Program(o, CatalogueEnglish.Of);   // [adsiz-adlar] the program a PLC comes with
@@ -503,6 +535,29 @@ namespace RobotTwin.CoreSim.Automation
 
                     doc.Couplings.Add(coupling);
                     return coupling.Id;
+                }
+
+                case "assemble":
+                {
+                    // [guc-aktarim-api] what the drive parts placed so far join, now: the edits after it can name the joints (the app's "Mekanizmayı kur")
+                    var known = new HashSet<string>(doc.Joints.Select(j => j.Id));
+                    _joined.AddRange(DriveAssembly.Assemble(doc).Links);
+                    return J.Strs(doc.Joints.Where(j => !known.Contains(j.Id)).Select(j => j.Id));
+                }
+
+                case "fit_belt":
+                {
+                    // [guc-aktarim-api] a closed GT2 belt round two pulleys, as the app's "Kayış tak" fits it: the shafts they sit on are joined first
+                    WorldObject Pulley(string field) => ObjectNamed(doc, J.ReqStr(op, field), field) is var o && DriveParts.Of(o)?.Kind == DrivePartKind.Pulley
+                        ? o
+                        : throw ApiException.BadParam(field, "'" + o.Name + "' is no timing pulley (parts.list has them under 'Power transmission')");
+
+                    var (pa, pb) = (Pulley("a"), Pulley("b"));
+                    _joined.AddRange(DriveAssembly.Assemble(doc).Links);
+                    var (belt, message) = DriveAssembly.Belt(doc, pa, pb);
+                    if (belt == null) throw ApiException.BadParam("b", CatalogueEnglish.Say(message));
+                    _joined.Add(message);
+                    return belt.Id;
                 }
 
                 case "uncouple":
@@ -868,6 +923,8 @@ namespace RobotTwin.CoreSim.Automation
             ["joint"] = new[] { "op", "joint", "name", "axis", "anchor" }.Concat(JointSettings.Fields).ToArray(),   // [eklem-api]
             ["unjoin"] = new[] { "op", "joint" },
             ["couple"] = new[] { "op", "kind", "joint_a", "joint_b", "size_a", "size_b", "reverse", "efficiency", "backlash", "belt_stiffness", "part_a", "part_b" },   // [api-bag]
+            ["assemble"] = new[] { "op" },   // [guc-aktarim-api]
+            ["fit_belt"] = new[] { "op", "a", "b" },
             ["uncouple"] = new[] { "op", "coupling" },
             ["mate"] = new[] { "op", "mate", "kind", "a", "b", "c", "d", "value", "value2", "press_fit", "remove" },   // [montaj-api]
             ["mate_joint"] = new[] { "op", "id", "name" },

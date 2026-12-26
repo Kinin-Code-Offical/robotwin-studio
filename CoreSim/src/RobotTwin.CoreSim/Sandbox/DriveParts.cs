@@ -328,7 +328,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var o = new WorldObject
             {
                 Id = world.NextId("O"),
-                Name = world.UniqueName(ShortName(spec)),
+                Name = world.UniqueName(NewNames.Of(ShortName(spec))),
                 Kind = WorldObjectKind.Body,
                 Shape = Shape,
                 PresetId = spec.Id,
