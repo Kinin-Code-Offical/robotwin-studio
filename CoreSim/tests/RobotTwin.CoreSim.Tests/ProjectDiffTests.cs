@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine(value.Detail + " | " + value.Turkish);
             string own = PartLibrary.Default.Get("resistor").Parameters.Single(d => d.Key == "resistance").DefaultValue;
             Assert.Equal("resistance " + own + " → 4k7", value.Detail);
-            Assert.StartsWith("Direnç " + own + " → 4k7", value.Turkish);
+            Assert.StartsWith("Direnç değeri " + own + " → 4k7", value.Turkish);
         }
 
         [Fact]
