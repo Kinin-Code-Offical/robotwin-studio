@@ -965,7 +965,7 @@ namespace RobotTwin.CoreSim.Design
             return netlist;
         }
 
-        private static bool IsGroundName(string name)
+        internal static bool IsGroundName(string name)
         {
             name = name.Trim();
             if (name.StartsWith("/", StringComparison.Ordinal)) name = name.Substring(name.LastIndexOf('/') + 1);   // [kicad-kimlik] a sub-sheet's own ground by its whole name

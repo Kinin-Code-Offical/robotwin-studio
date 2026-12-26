@@ -499,11 +499,17 @@ namespace RobotWin.Studio.Editor
             }
 
             var ft = Text(label.Name, 10.5 * k, LabelColor, true);
-            double w = ft.Width + 18 * k;
+            double w = ft.Width + (PointsAway(label) ? 26 : 18) * k;
             return LabelFacesLeft(label)
                 ? new Rect(origin.X - w, origin.Y - ft.Height / 2 - 3 * k, w, ft.Height + 6 * k)
                 : new Rect(origin.X, origin.Y - ft.Height / 2 - 3 * k, w, ft.Height + 6 * k);
         }
+
+        /// <summary>[fmu-uclari] KiCad's outlines: an input points at its wire, an output away from it, one that goes both ways at both ends.</summary>
+        private static bool PointsAway(NetLabel label) =>
+            (label.Global || label.Hierarchical) && label.Shape is LabelShape.Output or LabelShape.Bidirectional or LabelShape.TriState;
+
+        private static bool PointsAtWire(NetLabel label) => !(label.Global || label.Hierarchical) || label.Shape is not (LabelShape.Output or LabelShape.Passive);
 
         /// <summary>A label on a pin that points left (into the part body on its right) is drawn leftwards.</summary>
         private bool LabelFacesLeft(NetLabel label)
@@ -894,22 +900,15 @@ namespace RobotWin.Studio.Editor
             var g = new StreamGeometry();
             using (var s = g.Open())
             {
-                if (left)
-                {
-                    s.BeginFigure(new Point(r.Right, r.Top + r.Height / 2), true, true);
-                    s.LineTo(new Point(r.Right - 8 * k, r.Top), true, true);
-                    s.LineTo(new Point(r.Left, r.Top), true, true);
-                    s.LineTo(new Point(r.Left, r.Bottom), true, true);
-                    s.LineTo(new Point(r.Right - 8 * k, r.Bottom), true, true);
-                }
-                else
-                {
-                    s.BeginFigure(new Point(r.Left, r.Top + r.Height / 2), true, true);
-                    s.LineTo(new Point(r.Left + 8 * k, r.Top), true, true);
-                    s.LineTo(new Point(r.Right, r.Top), true, true);
-                    s.LineTo(new Point(r.Right, r.Bottom), true, true);
-                    s.LineTo(new Point(r.Left + 8 * k, r.Bottom), true, true);
-                }
+                // from the end at the wire to the far one and back; a pointed end is a corner in the middle
+                double wire = left ? r.Right : r.Left, far = left ? r.Left : r.Right, middle = r.Top + r.Height / 2, cut = (left ? -8 : 8) * k;
+                double from = wire + (PointsAtWire(label) ? cut : 0), to = far - (PointsAway(label) ? cut : 0);
+                s.BeginFigure(new Point(from, r.Top), true, true);
+                s.LineTo(new Point(to, r.Top), true, true);
+                if (PointsAway(label)) s.LineTo(new Point(far, middle), true, true);
+                s.LineTo(new Point(to, r.Bottom), true, true);
+                s.LineTo(new Point(from, r.Bottom), true, true);
+                if (PointsAtWire(label)) s.LineTo(new Point(wire, middle), true, true);
             }
 
             g.Freeze();
@@ -924,7 +923,7 @@ namespace RobotWin.Studio.Editor
 
             dc.DrawGeometry(SymbolRenderer.Brush(label.Global ? PanelColor : CanvasColor), outline, g);
             var ft = Text(label.Name, 10.5 * k, color, false);
-            dc.DrawText(ft, new Point(left ? r.Left + 6 * k : r.Left + 12 * k, r.Top + 3 * k));
+            dc.DrawText(ft, new Point(r.Left + (left && !PointsAway(label) ? 6 : left ? 14 : 12) * k, r.Top + 3 * k));
             dc.DrawEllipse(SymbolRenderer.Brush(WireColor), null, ToScreen(label.Position), 2.2 * k, 2.2 * k);
 
             if (Simulating && net != null)

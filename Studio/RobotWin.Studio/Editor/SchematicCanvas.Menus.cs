@@ -209,8 +209,16 @@ namespace RobotWin.Studio.Editor
                     {
                         W.BeginChange();
                         label.Global = !label.Global;
+                        label.Shape = label.Global ? LabelShape.Bidirectional : default;
                         W.CommitChange(label.Global ? "Global etiket" : "Yerel etiket");
                     });
+                    if (label.Global)
+                        ShapeItems(label.Shape, shape =>   // [fmu-uclari]
+                        {
+                            W.BeginChange();
+                            label.Shape = shape;
+                            W.CommitChange(Shell.Lang.T("Global etiket") + ": " + label.Name);
+                        });
                     Sep();
                     Item("Taşı", "M", () => BeginKeyMove(false));
                     Item("Kopyala", "Ctrl+C", CopySelection);

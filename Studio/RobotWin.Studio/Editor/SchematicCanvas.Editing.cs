@@ -774,6 +774,7 @@ namespace RobotWin.Studio.Editor
             int n = 1;
             while (Doc.Labels.Any(l => l.Name == "NET" + n.ToString(CultureInfo.InvariantCulture))) n++;
             var label = new NetLabel { Name = "NET" + n.ToString(CultureInfo.InvariantCulture), Position = at, Global = global, Sheet = CurrentSheet };
+            if (global) label.Shape = LabelShape.Bidirectional;   // [fmu-uclari] an input or an output by choice
             Doc.Labels.Add(label);
             W.CommitChange(global ? "Global etiket eklendi" : "Hat etiketi eklendi");
             SelectItems(new object[] { label });

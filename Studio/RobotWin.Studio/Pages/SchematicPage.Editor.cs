@@ -1104,22 +1104,16 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>
-        /// [fmu-export] The circuit (its active alternative) as an FMI 2.0 co-simulation FMU: the root sheet's input and
-        /// output labels are its ports, the FMU carries the schematic and RobotWin's solver (FmuRuntime/robotwin_fmu.dll).
+        /// [fmu-export] The circuit (its active alternative) as an FMI 2.0 co-simulation FMU: the root sheet's global labels
+        /// shaped as inputs and outputs are its ports, the FMU carries the schematic and RobotWin's solver (FmuRuntime/robotwin_fmu.dll).
         /// </summary>
         private void ExportFmu()
         {
             var schematic = Variants.Active(W.Schematic);
-            if (CircuitFmuExporter.Ports(schematic).Count == 0)
+            var ports = CircuitFmuExporter.Ports(schematic);
+            if (ports.All(p => p.Input))
             {
-                ShowToast("FMU'nun girişi ya da çıkışı yok: kök sayfaya giriş ya da çıkış biçimli bir etiket koyun (etiketin biçimi: Giriş / Çıkış).");
-                return;
-            }
-
-            var foreign = schematic.Parts.Where(p => PartLibrary.Default.Find(p.PartId) == null).Select(p => p.RefDes).ToList();
-            if (foreign.Count > 0)
-            {
-                ShowToast($"FMU yalnız yerleşik parçaları taşır; kütüphane dışı parçalar: {string.Join(", ", foreign.Take(6))}{(foreign.Count > 6 ? " …" : string.Empty)}");
+                ShowToast("FMU'nun çıkışı yok: kök sayfadaki bir global etiketin yönünü Çıkış yapın.");
                 return;
             }
 
@@ -1143,7 +1137,7 @@ namespace RobotWin.Studio.Pages
             try
             {
                 string name = string.IsNullOrWhiteSpace(schematic.Title) ? Path.GetFileNameWithoutExtension(path) : schematic.Title;
-                File.WriteAllBytes(path, CircuitFmuExporter.Export(schematic, name, runtime, fmiVersion: version));
+                File.WriteAllBytes(path, CircuitFmuExporter.Export(schematic, W.Library, CircuitFmuExporter.Interface(name, ports), runtime, version));
                 W.Status = $"FMU (FMI {version}.0) kaydedildi → {Path.GetFileName(path)}";
                 if (schematic.Parts.Any(p => p.PartId.StartsWith("arduino", StringComparison.OrdinalIgnoreCase) || p.PartId.StartsWith("esp32", StringComparison.OrdinalIgnoreCase)))
                     ShowToast("Kartların yazılımı FMU'da çalışmaz: FMU yalnız devrenin elektriksel modelini taşır.");

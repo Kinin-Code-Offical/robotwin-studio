@@ -47,8 +47,8 @@ namespace RobotWin.FmuRuntime
         /// <summary>[fmu-disa] A world when the resources hold one, else the circuit.</summary>
         internal static IFmuModel LoadModel(string resources)
         {
-            if (!WorldFmuModel.IsWorld(resources)) return CircuitFmuModel.Load(resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
             RobotTwin.CoreSim.Formats.RobotWinFormats.UseResolver(System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine(WorldJson.Default, SchematicJson.Default));
+            if (!WorldFmuModel.IsWorld(resources)) return CircuitFmuModel.Load(resources, InterfaceJson.Default.CircuitFmuInterface, SchematicJson.Default.Schematic);
             return WorldFmuModel.Load(resources, WorldInterfaceJson.Default.WorldFmuInterface);
         }
 

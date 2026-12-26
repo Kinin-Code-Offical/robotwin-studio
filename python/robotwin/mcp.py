@@ -512,6 +512,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("circuit_ac", "circuit.ac", "A circuit's frequency response", True),
     ("circuit_noise", "circuit.noise", "A circuit's noise and where it comes from", True),
     ("circuit_export_spice", "circuit.export_spice", "Write a circuit as a SPICE netlist", False),
+    ("circuit_export_fmu", "circuit.export_fmu", "Export a circuit as an FMI 2.0 or 3.0 co-simulation FMU", False),
     ("pcb_layout", "pcb.layout", "Lay out the board", False),
     ("pcb_edit", "pcb.edit", "Edit the board: places, copper, layers, rules, net classes, drawings", False),
     ("pcb_get", "pcb.get", "The board's parts, nets and what is not routed", True),

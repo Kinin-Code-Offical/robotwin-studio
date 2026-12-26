@@ -985,6 +985,52 @@
    "type": "object"
   }
  },
+ "circuit.export_fmu": {
+  "help": "{path (.fmu), inputs?[] (a net's name or a pin: U1.OUT), outputs?[] (the same), fmi_version=2|3, step_s=0.0001, name?, runtime? (robotwin_fmu.dll, .so on Linux)} → {path, bytes, identifier, guid, step_s, fmi_version, inputs[], outputs[], left_out[], warnings[]} — the draft's circuit as an FMI 2.0 or 3.0 co-simulation FMU, its own parts with it: an input drives its net against GND, an output tells its net's voltage, the parameter ambient is the room's temperature; without inputs and outputs the ports are the first sheet's global labels shaped as inputs and outputs; left_out: the boards whose program does not run in it (errors: runtime_missing, invalid_param)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "fmi_version": {
+     "default": 2,
+     "description": "fmi_version=2",
+     "enum": [
+      2,
+      3
+     ],
+     "type": "integer"
+    },
+    "inputs": {
+     "description": "inputs?[] (a net's name or a pin: U1.OUT)",
+     "type": "array"
+    },
+    "name": {
+     "description": "name?",
+     "type": "string"
+    },
+    "outputs": {
+     "description": "outputs?[] (the same)",
+     "type": "array"
+    },
+    "path": {
+     "description": "path (.fmu)",
+     "type": "string"
+    },
+    "runtime": {
+     "description": "runtime? (robotwin_fmu.dll, .so on Linux)",
+     "type": "string"
+    },
+    "step_s": {
+     "default": 0.0001,
+     "description": "step_s=0.0001",
+     "type": "number"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
  "circuit.export_spice": {
   "help": "{path?} → {netlist, left_out[]}, or {path, left_out[]} with a path — writes the circuit as a SPICE netlist (.cir); left_out: the parts it could not write",
   "params": {

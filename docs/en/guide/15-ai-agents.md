@@ -75,6 +75,7 @@ report with its video, `diagnose` reproduces a problem, finds its cause and test
 | Put a real board in the loop over its serial line | `hil.connect` | `hardware_connect` |
 | Follow a real robot live: its ROS 2 joint states beside the simulated ones | `twin.shadow`, `twin.status` | `hardware_twin`, `hardware_twin_status` |
 | Hand the world to another tool as an FMI 2.0 FMU | `world.export_fmu` | `world_export_fmu` |
+| Hand a circuit to another tool as an FMI 2.0 or 3.0 FMU | `circuit.export_fmu` | `circuit_export_fmu` |
 | The real boards in the loop, round trip and losses | `hil.status` | `hardware_status` |
 | Take a real board out of the loop | `hil.disconnect` | `hardware_disconnect` |
 | The computer's serial ports | `hil.ports` | `hardware_ports` |

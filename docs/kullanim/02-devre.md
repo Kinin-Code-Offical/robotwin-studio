@@ -210,10 +210,11 @@ Devre sayfasından şunları dışa aktarabilirsiniz (araç çubuğunda **…** 
 
 **FMU (FMI 2.0 / 3.0 ortak benzetim, .fmu)…** devreyi (etkin seçeneğini) başka araçların (Modelica araçları, Simulink, Python'un FMPy'si, başka bir RobotWin) blok olarak çalıştırdığı bir FMU olarak kaydeder. Sürüm kayıt penceresindeki dosya türüyle seçilir: FMI 2.0 en çok araçta açılır, FMI 3.0'da zaman bağımsız değişken olarak da okunur. İki sürüm de FMPy'nin doğrulamasından sorunsuz geçer ve bir RC süzgeci RC eğrisini 0,02 V içinde izler.
 
-- **Uçları** kök sayfadaki **giriş** ya da **çıkış** biçimli etiketlerdir. Giriş etiketinin hattı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi hattının GND'ye göre gerilimini verir. İkisi de volttur.
+- **Uçları** kök sayfada **Yön**'ü (etikete sağ tık) **Giriş** ya da **Çıkış** olan global etiketlerdir. Giriş etiketinin hattı, açan aracın verdiği değerde ideal bir kaynakla GND'ye göre sürülür (her iletişim adımı boyunca tutulur); çıkış etiketi hattının GND'ye göre gerilimini verir. İkisi de volttur.
 - Odanın sıcaklığı bir **parametredir**: `ambient` (açan araç ilk adımdan önce vermezse 25 °C).
 - FMU şemayı ve RobotWin'in kendi çözücüsünü 64 bit Windows ikilisi olarak taşır: açan tarafta hiçbir şey kurulu olmak zorunda değildir.
-- Yalnız yerleşik parçalar dışa aktarılır (kütüphane dışı parçalar, dışa aktarma reddedilirken adlarıyla söylenir) ve kartların yazılımı FMU'da çalışmaz: FMU devrenin elektriksel modelini taşır.
+- Kendi yaptığınız ya da içe aktardığınız parçalar 3B modelleri ve ayak izleri olmadan FMU'yla gider. Kartların yazılımı FMU'da çalışmaz: FMU devrenin elektriksel modelini taşır.
+- Betikten: `circuit.export_fmu`; orada her hat ya da pin uç olabilir.
 
 ### Malzeme listesi ve tedarik
 

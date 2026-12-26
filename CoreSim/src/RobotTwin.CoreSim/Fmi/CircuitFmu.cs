@@ -10,6 +10,7 @@ using System.Text.Json;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Design;
+using RobotTwin.CoreSim.Formats;
 
 namespace RobotTwin.CoreSim.Fmi
 {
@@ -36,26 +37,30 @@ namespace RobotTwin.CoreSim.Fmi
     }
 
     /// <summary>
-    /// [fmu-export] A circuit as an FMI 2.0 co-simulation FMU. Its ports are the root sheet's input and output labels
+    /// [fmu-export] A circuit as an FMI 2.0 co-simulation FMU. Its ports are the root sheet's global labels shaped as inputs and outputs
     /// (KiCad's label shapes): an input label's net is driven against ground by an ideal source at the value the importer
     /// sets (held over each communication step), an output label's net voltage is read. The FMU carries the schematic
-    /// (resources/circuit.json), its ports (resources/interface.json) and RobotWin's own solver compiled to a native
+    /// (resources/circuit.json), its ports (resources/interface.json), the parts of it that came from files
+    /// (resources/parts.json) and RobotWin's own solver compiled to a native
     /// binary (binaries/win64/&lt;id&gt;.dll, built with NativeAOT from tools/RobotWin.FmuRuntime): the importer needs
     /// nothing installed.
     /// </summary>
     public static class CircuitFmuExporter
     {
-        /// <summary>The ports a schematic offers: its root sheet's input and output labels, one per name.</summary>
+        /// <summary>
+        /// The ports a schematic offers: its root sheet's global labels shaped as inputs and outputs, one per name. [fmu-uclari] A plain
+        /// label has no shape (what it is saved with reads as "input": every net named was driven, the ground too); a name is an output
+        /// when any of its labels says so.
+        /// </summary>
         public static List<CircuitFmuPort> Ports(Schematic schematic)
         {
             var ports = new List<CircuitFmuPort>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            uint vr = 0;
-            foreach (var l in schematic.Labels.Where(l => l.Sheet == null && !l.IsDirective && !string.IsNullOrWhiteSpace(l.Name)))
+            foreach (var l in schematic.Labels.Where(l => l.Sheet == null && (l.Global || l.Hierarchical) && !l.IsDirective && !string.IsNullOrWhiteSpace(l.Name)))
             {
-                if (l.Shape != LabelShape.Input && l.Shape != LabelShape.Output) continue;
-                if (!seen.Add(l.Name)) continue;
-                ports.Add(new CircuitFmuPort { Name = l.Name, Input = l.Shape == LabelShape.Input, ValueReference = vr++ });
+                if (l.Shape != LabelShape.Input && l.Shape != LabelShape.Output || Schematic.IsGroundName(l.Name)) continue;
+                var port = ports.Find(p => string.Equals(p.Name, l.Name, StringComparison.OrdinalIgnoreCase));
+                if (port == null) ports.Add(port = new CircuitFmuPort { Name = l.Name, Input = true, ValueReference = (uint)ports.Count });
+                port.Input &= l.Shape == LabelShape.Input;
             }
 
             return ports;
@@ -163,13 +168,24 @@ namespace RobotTwin.CoreSim.Fmi
         /// NativeAOT runtime, which answers FMI 2.0 and 3.0 alike) as the binary under the model's identifier, where the version
         /// asked looks for it (<see cref="AddRuntime"/>).
         /// </summary>
-        public static byte[] Export(Schematic schematic, string modelName, string runtimeDll, double step = 1e-4, int fmiVersion = 2)
+        public static byte[] Export(Schematic schematic, string modelName, string runtimeDll, double step = 1e-4, int fmiVersion = 2) =>
+            Export(schematic, PartLibrary.Default, Interface(modelName, Ports(schematic), step), runtimeDll, fmiVersion);
+
+        /// <summary>What an FMU says of itself: its name, its ports and a GUID of its own.</summary>
+        public static CircuitFmuInterface Interface(string modelName, List<CircuitFmuPort> ports, double step = 1e-4) =>
+            new CircuitFmuInterface { Guid = "{" + System.Guid.NewGuid() + "}", ModelName = modelName, Step = step, Ports = ports };
+
+        /// <summary>
+        /// [fmu-parca] The same with a library that holds more than the catalogue: the parts of the circuit that came from files
+        /// (one's own, a module, an import) go along. A port is a net's name or a pin's ("U1.OUT").
+        /// </summary>
+        public static byte[] Export(Schematic schematic, PartLibrary library, CircuitFmuInterface iface, string runtimeDll, int fmiVersion = 2)
         {
             if (fmiVersion != 2 && fmiVersion != 3) throw new ArgumentOutOfRangeException(nameof(fmiVersion), "FMI 2.0 ya da 3.0");
-            var ports = Ports(schematic);
-            if (ports.Count == 0) throw new InvalidOperationException("Devrede giriş ya da çıkış etiketi yok: FMU'nun girişleri ve çıkışları kök sayfadaki giriş / çıkış biçimli etiketlerdir.");
-            var iface = new CircuitFmuInterface { Guid = "{" + System.Guid.NewGuid() + "}", ModelName = modelName, Step = step, Ports = ports };
-            string id = Identifier(modelName);
+            var unknown = schematic.Parts.Where(p => library.Find(p.PartId) == null).Select(p => p.RefDes + " (" + p.PartId + ")").ToList();
+            if (unknown.Count > 0) throw Told.Invalid("Bilinmeyen parça: " + string.Join(", ", unknown), "not a known part: " + string.Join(", ", unknown));
+            if (iface.Ports.All(p => p.Input)) throw Told.Invalid("Devrede FMU'nun çıkışı yok.", "The circuit has no output for the FMU.");
+            string id = Identifier(iface.ModelName);
             using var ms = new MemoryStream();
             using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
             {
@@ -182,11 +198,24 @@ namespace RobotTwin.CoreSim.Fmi
                 string described = $"RobotWin circuit: {schematic.Title}";
                 Text("modelDescription.xml", fmiVersion == 3 ? ModelDescription3(iface, id, described) : ModelDescription(iface, id, described));
                 Text("resources/circuit.json", schematic.ToJson());
+                if (Carried(schematic, library) is { } parts) Text("resources/parts.json", parts);
                 Text("resources/interface.json", JsonSerializer.Serialize(iface, new JsonSerializerOptions { WriteIndented = true }));
                 AddRuntime(zip, runtimeDll, id, fmiVersion);
             }
 
             return ms.ToArray();
+        }
+
+        /// <summary>The circuit's parts that came from files, as they are solved: without their 3D models and footprints.</summary>
+        private static string? Carried(Schematic schematic, PartLibrary library)
+        {
+            var own = new List<CustomPart>();
+            library.Carry(own, schematic.Parts.Select(p => (p.PresetId, (string?)p.PartId)));
+            if (own.Count == 0) return null;
+            var parts = JsonSerializer.SerializeToNode(own, RobotWinFormats.Json)!.AsArray();
+            foreach (var part in parts)
+                foreach (string shape in new[] { nameof(CustomPart.Model3D), nameof(CustomPart.Footprint) }) part!.AsObject().Remove(JsonNamingPolicy.CamelCase.ConvertName(shape));
+            return parts.ToJsonString();
         }
 
         /// <summary>
@@ -211,24 +240,26 @@ namespace RobotTwin.CoreSim.Fmi
     }
 
     /// <summary>
-    /// [fmu-export] The exported FMU's model, run by its native binary: the schematic compiled with the built-in parts, an
+    /// [fmu-export] The exported FMU's model, run by its native binary: the schematic compiled with its parts, an
     /// ideal source on every input net, the solver started at the operating point and stepped over each communication step
     /// with the inputs held.
     /// </summary>
     public sealed class CircuitFmuModel : IFmuModel
     {
         private readonly Schematic _schematic;
+        private readonly PartLibrary _library;
         private readonly Dictionary<uint, DcWaveform> _inputs = new Dictionary<uint, DcWaveform>();
-        private readonly Dictionary<uint, string> _outputs = new Dictionary<uint, string>();
+        private readonly Dictionary<uint, int> _outputs = new Dictionary<uint, int>();
         private AnalogSimulator? _sim;
         private CompiledCircuit? _compiled;
         private double _ambient = 25;
         private bool _ran;
 
-        public CircuitFmuModel(CircuitFmuInterface iface, Schematic schematic)
+        public CircuitFmuModel(CircuitFmuInterface iface, Schematic schematic, PartLibrary? library = null)
         {
             Interface = iface;
             _schematic = schematic;
+            _library = library ?? PartLibrary.Default;
         }
 
         public CircuitFmuInterface Interface { get; }
@@ -249,9 +280,20 @@ namespace RobotTwin.CoreSim.Fmi
             string ifaceJson = File.ReadAllText(Path.Combine(resources, "interface.json"));
             var iface = (interfaceInfo != null ? JsonSerializer.Deserialize(ifaceJson, interfaceInfo) : JsonSerializer.Deserialize<CircuitFmuInterface>(ifaceJson))
                         ?? throw new InvalidDataException("interface.json could not be read");
-            string circuit = File.ReadAllText(Path.Combine(resources, "circuit.json"));
-            return new CircuitFmuModel(iface, schematicInfo != null ? Schematic.FromJson(circuit, schematicInfo) : Schematic.FromJson(circuit));
+            string circuit = File.ReadAllText(Path.Combine(resources, "circuit.json")), parts = Path.Combine(resources, "parts.json");
+            PartLibrary? library = null;
+            if (File.Exists(parts))
+            {
+                library = PartLibrary.Default.Catalogue();   // (another FMU in the same tool may have parts of the same names)
+                ProjectPackage.RegisterParts(JsonSerializer.Deserialize<List<CustomPart>>(File.ReadAllText(parts), RobotWinFormats.Json) ?? new List<CustomPart>(), library);
+            }
+
+            return new CircuitFmuModel(iface, schematicInfo != null ? Schematic.FromJson(circuit, schematicInfo) : Schematic.FromJson(circuit), library);
         }
+
+        /// <summary>The node of a port: a net of its name, or a pin ("U1.OUT"); -1 when the circuit has neither.</summary>
+        internal static int NodeOf(CompiledCircuit compiled, string port) =>
+            compiled.NodeByNet.TryGetValue(port, out int net) ? net : compiled.NodeByPin.TryGetValue(port, out int pin) ? pin : -1;
 
         /// <summary>Compiles the circuit with its input sources, and starts it at the operating point with the inputs given so far.</summary>
         public void Initialise(double startTime)
@@ -261,10 +303,10 @@ namespace RobotTwin.CoreSim.Fmi
             _outputs.Clear();
             Warnings.Clear();   // (asked for an output, the importer starts it again when the initialisation ends)
             _ran = false;
-            _compiled = CircuitCompiler.Compile(_schematic, PartLibrary.Default, new CompileOptions { Tolerances = _schematic.Tolerances, AmbientC = _ambient });   // [gercek-deger]
+            _compiled = CircuitCompiler.Compile(_schematic, _library, new CompileOptions { Tolerances = _schematic.Tolerances, AmbientC = _ambient });   // [gercek-deger]
             var circuit = _compiled.Circuit;
             // a pin alone on an input port's net is not left open: the port's source drives that net
-            var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : -1));
+            var portNodes = new HashSet<int>(Interface.Ports.Where(p => p.Input).Select(p => NodeOf(_compiled, p.Name)));
             foreach (var w in _compiled.WarningsTold)
             {
                 var open = System.Text.RegularExpressions.Regex.Match(w.Turkish, @"^(\S+) hiçbir yere bağlı değil\.$");
@@ -273,14 +315,14 @@ namespace RobotTwin.CoreSim.Fmi
             }
             foreach (var p in Interface.Ports)
             {
-                int node = _compiled.NodeByNet.TryGetValue(p.Name, out int n) ? n : circuit.Node(p.Name);
+                int node = NodeOf(_compiled, p.Name) is >= 0 and var known ? known : circuit.Node(p.Name);
                 if (p.Input)
                 {
                     var level = new DcWaveform(levels.TryGetValue(p.ValueReference, out double v) ? v : 0);
                     circuit.Add(new VoltageSource("FMU." + p.Name, node, AnalogCircuit.Ground, level));
                     _inputs[p.ValueReference] = level;
                 }
-                else _outputs[p.ValueReference] = p.Name;
+                else _outputs[p.ValueReference] = node;
             }
 
             _sim = new AnalogSimulator(circuit, new AnalogOptions { MaxStep = Math.Min(Interface.Step, 1e-4), AmbientTempC = _ambient });
@@ -326,9 +368,9 @@ namespace RobotTwin.CoreSim.Fmi
                 return true;
             }
 
-            if (_sim != null && _outputs.TryGetValue(vr, out string? name))
+            if (_sim != null && _outputs.TryGetValue(vr, out int node))
             {
-                value = _sim.NodeVoltage(name);
+                value = _sim.NodeVoltage(node);
                 return true;
             }
 
