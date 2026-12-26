@@ -31,7 +31,7 @@ namespace RobotWin.Studio.Editor
                 {
                     foreach (var s in CircuitDiagnostics.Stresses(d))
                     {
-                        if (double.IsNaN(s.Ratio) || s.Ratio <= ratio) continue;
+                        if (double.IsNaN(s.Ratio) || s.Ratio <= ratio || s.Ratio <= 1 && CircuitDiagnostics.NearByNature(d, s.Key)) continue;
                         ratio = s.Ratio;
                         what = s.Quantity;
                     }

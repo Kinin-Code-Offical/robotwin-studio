@@ -499,7 +499,8 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>
         /// [rib] The rib: a slab of its thickness on its plane, from its line (run on past its ends) towards the side of
         /// the part that is nearer it, out to the part's bounds (kept a hair inside, so no face of it lies on one of the
-        /// part's), joined to the part. In a bracket's corner it fills the triangle between the line and the walls.
+        /// part's), joined to the part. In a bracket's corner it fills the triangle between the line and the walls. [kaburga-ucu] What
+        /// the part itself parts from the line (the far side of a boss the line runs into) stays empty.
         /// </summary>
         private static PolyMesh AddRib(PolyMesh mesh, ModelFeature f)
         {
@@ -511,7 +512,7 @@ namespace RobotTwin.CoreSim.Modeling
             if (d.Length < 1e-9 || n.Length < 0.5) return mesh;
             d = d.Normalized();
             var across = n.Cross(d).Normalized();   // in the plane, square to the line
-            var mid = (a + b) * 0.5;
+            var mid = Looks(a, b).OrderBy(p => (p - (a + b) * 0.5).Length).Prepend((a + b) * 0.5).Where(p => !Holds(mesh, p)).DefaultIfEmpty((a + b) * 0.5).First();   // [kaburga-ucu] where it is out of the part
             double toPlus = Hit(mesh, mid, across), toMinus = Hit(mesh, mid, across * -1);
             var side = toMinus < toPlus ? across * -1 : across;   // towards the part
             var bounds = mesh.Bounds;
@@ -538,7 +539,40 @@ namespace RobotTwin.CoreSim.Modeling
             var box = PrimitiveBuilder.Box(Math.Max(size.X - 2 * inside, 1e-3), Math.Max(size.Y - 2 * inside, 1e-3), Math.Max(size.Z - 2 * inside, 1e-3))
                 .Translate((bounds.Min + bounds.Max) * 0.5);
             var rib = Csg.Apply(slab, box, BooleanOp.Intersection);
-            return rib.IsEmpty ? mesh : Csg.Apply(mesh, rib, BooleanOp.Union);
+            return rib.IsEmpty ? mesh : Csg.Apply(mesh, ByItsLine(rib, mesh, a, b, side), BooleanOp.Union);
+        }
+
+        /// <summary>Points along a line, clear of its ends.</summary>
+        private static IEnumerable<Vec3> Looks(Vec3 a, Vec3 b) => Enumerable.Range(0, 16).Select(i => a + (b - a) * ((i + 0.5) / 16));
+
+        /// <summary>[kaburga-ucu] Of the pieces a part cuts a rib into, those the rib's line runs along; the whole rib where that is all of them or none.</summary>
+        private static PolyMesh ByItsLine(PolyMesh rib, PolyMesh part, Vec3 a, Vec3 b, Vec3 side)
+        {
+            var free = Csg.Apply(rib, part, BooleanOp.Difference);
+            var root = Enumerable.Range(0, free.Vertices.Count).ToArray();
+            int Of(int v)
+            {
+                while (root[v] != v) v = root[v] = root[root[v]];
+                return v;
+            }
+
+            foreach (var f in free.Faces)
+                for (int i = 1; i < f.Length; i++) root[Of(f[i])] = Of(f[0]);
+            var pieces = new List<PolyMesh>();
+            foreach (var faces in free.Faces.GroupBy(f => Of(f[0])))
+            {
+                var piece = new PolyMesh();
+                var at = new Dictionary<int, int>();
+                foreach (var f in faces) piece.AddFace(f.Select(v => at.TryGetValue(v, out int k) ? k : at[v] = piece.AddVertex(free.Vertices[v])).ToArray());
+                pieces.Add(piece);
+            }
+
+            if (pieces.Count < 2) return rib;
+            var under = side * ((b - a).Length * 1e-4);
+            var kept = pieces.Where(p => Looks(a, b).Any(q => Holds(p, q + under))).ToList();
+            if (kept.Count == 0 || kept.Count == pieces.Count) return rib;
+            foreach (var p in kept.Skip(1)) kept[0].Append(p);
+            return kept[0];
         }
 
         /// <summary>The distance along a ray to the first face of the mesh it meets (infinity when none).</summary>

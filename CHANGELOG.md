@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A stepper motor costs half as much to simulate.** Each step of a turning motor was solved twice, because its currents move far while its equations hardly bend. The motor now judges that itself: the ready Z axis takes 41,000 solves a second in place of 79,500, with the same result. Tests: CircuitStepReuseTests [adim-turu]
 - A flexible part's wear costs next to nothing while it is far from breaking: every fibre's cycles were counted out in each step to ask whether one had reached its end. The flexible bodies' world runs a tenth faster. Test: FlexFatigueTests [omur-hizi]
 - A cloth that lies still is not worked out again until something stirs it, as a wire and a part are. A tablecloth over a box, which cost a second of computing for every second it lay there, costs 15 ms; `cloth.list` and `cloth.state` tell `asleep`. Tests: ClothRestTests [kumas-uyku]
 - Warm small parts let a world rest: a part wakes for its own growth once its surface has gone 5 µm, not at every fifth of a micrometre. A second of the ready lights, 21 wires and 17 LEDs and resistors on a table, costs a third of what it did, and all of it is asleep after six seconds. [isi-uyku]
@@ -51,6 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An Arduino at its ordinary 5 V is no longer painted red on the circuit sheet.** The load layer took a chip's supply for a load near its limit, as 5 V is 83 % of the highest an ATmega328P may have. It shows only above the limit now, as in fault finding. Tests: ChipSupplyTests [cip-besleme]
+- **A rib beside a boss stays on its own side.** A rib whose line ended at a boss, a pillar or an inner wall ran on through it and filled the far side too, up to the part's bounds; a second rib there then had nothing left to do. It now fills only where its line runs. A line that crosses the boss fills both sides down to the plate, and no longer up along the boss when its middle lies inside it. Tests: RibTests [kaburga-ucu]
 - A sheet is pushed where it is touched, not in the middle of the triangle that is touched. A stiff sheet laid on a narrow ledge stood with its middle up to 8 mm past the ledge's edge; it now tips within a millimetre of it, however its cells lie. A cloth with a point just over a table's corner no longer rocks there for ever. Tests: ClothRestTests [kumas-nokta]
 - A cloth no longer holds back what slides under it. A box struck to 0.5 m/s under a cloth of 37 g stopped after 11 mm, 42 mm without the cloth; now after 33 mm. What the box stood on was solved from a free fall in every step, pressed on the table with a thousand newtons for a moment, and the friction of that stayed. Test: ClothRestTests [kumas-fren]
 - A cloth comes to rest. One that hung over a table's edge sank by some micrometres in every step to be borne and was lifted out again, which strained it anew: its corners went on at 5 mm/s for ever, over a box at 25–50 mm/s, a cloth a centimetre wider than the table at 12–20 mm/s, and a cup on it never stood quite still. Its touches now go on with the load they bore. Of 200 random sheets let fall, 128 instead of 72 lie still after four seconds. Tests: ClothRestTests, ClothTouchTests [kumas-uyku]

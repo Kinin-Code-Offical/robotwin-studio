@@ -50,6 +50,19 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(volts / 10.1, chip.SupplyCurrent, 6);
         }
 
+        /// <summary>An ordinary 5 V is 83 % of what an ATmega328P may have: near its limit by nature, so no layer of the sheet warns of it.</summary>
+        [Fact]
+        public void ItsOrdinarySupplyIsNearItsLimitByNature()
+        {
+            var (sim, chip) = OnSource(new DcWaveform(5));
+            for (int i = 0; i < 100; i++) sim.Step(1e-4);
+            var supply = Assert.Single(CircuitDiagnostics.Stresses(chip), s => s.Key == "VDD");
+            Assert.InRange(supply.Ratio, 0.8, 0.85);
+            Assert.True(CircuitDiagnostics.NearByNature(chip, "VDD"));
+            Assert.False(CircuitDiagnostics.NearByNature(chip, "T"));
+            Assert.False(CircuitDiagnostics.NearByNature(new Resistor("R1", 1, 0, 100), "P"));
+        }
+
         [Fact]
         public void AShortSpikeDoesNotBurnIt()
         {

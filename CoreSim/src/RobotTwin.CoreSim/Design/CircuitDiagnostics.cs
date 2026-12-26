@@ -463,6 +463,9 @@ namespace RobotTwin.CoreSim.Design
             if (Heat(device, ambientC) is { } heat) yield return heat;
         }
 
+        /// <summary>[cip-besleme] Whether a quantity stands near its limit by nature (a chip on its ordinary supply), so that being near it says nothing.</summary>
+        public static bool NearByNature(AnalogDevice device, string key) => Loads(device).Any(l => l.CloseByNature && l.Key == key);
+
         /// <summary>[ariza-api] What a device bears that it has a rating for, beside its temperature.</summary>
         internal static IEnumerable<DeviceLoad> Loads(AnalogDevice device)
         {
@@ -1835,11 +1838,10 @@ namespace RobotTwin.CoreSim.Design
                             if (stress.Counted(device, load) is { } counted) byKey[load.Key] = counted;
                     }
 
-                    string? close = Loads(device).Where(l => l.CloseByNature).Select(l => l.Key).FirstOrDefault();   // [cip-besleme]
                     foreach (var s in byKey.Values)
                     {
                         if (s.Ratio < 0.6 || s.Key == "T" && device is AveragedPwmDriver { SpeaksForItsChip: false }) continue;
-                        if (s.Key == close && !(s.Ratio > 1.0)) continue;
+                        if (!(s.Ratio > 1.0) && NearByNature(device, s.Key)) continue;   // [cip-besleme]
                         Told who = device.Id == kv.Key ? Named(Called(kv.Key))
                             : PieceOf(kv.Key, kv.Value, device) is { } piece ? ($"{kv.Key} ({piece.Turkish})", $"{kv.Key} ({piece.English})")
                             : Named($"{kv.Key} ({device.Id.Substring(Math.Min(device.Id.Length, kv.Key.Length)).TrimStart('.')})");

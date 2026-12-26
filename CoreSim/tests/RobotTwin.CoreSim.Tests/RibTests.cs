@@ -45,5 +45,42 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(a.LocalMesh().Volume(), b.LocalMesh().Volume(), 1);
             Assert.True(a.LocalMesh().Bounds.Max.X <= 40 + 1e-6);   // never past the part's bounds
         }
+
+        /// <summary>
+        /// [kaburga-ucu] A boss on the middle of a plate, a rib each side of it: the first one's line ran on through the boss, and the
+        /// whole of its far side was filled up to the boss's top.
+        /// </summary>
+        [Theory]
+        [InlineData(20)]   // the line starts on the boss's wall
+        [InlineData(17)]   // or inside it
+        public void ARibBesideABossLeavesTheFarSideEmpty(double from)
+        {
+            var doc = new ModelDocument();
+            var plate = PrimitiveBuilder.Box(100, 44, 10).Translate(new Vec3(0, 0, 5));
+            var boss = PrimitiveBuilder.Box(40, 40, 24).Translate(new Vec3(0, 0, 22));   // a square one, its walls at ±20
+            var part = ModelOps.AddMesh(doc, Csg.Union(plate, boss), "Yatak");
+            double bare = part.LocalMesh().Volume(), slope = 20.0 / 25, high = 10 + 20;
+            Assert.Equal(100 * 44 * 10 + 40 * 40 * 24, bare, 3);
+            Vec3 On(double x, int way) => new Vec3(way * x, 0, high - slope * (x - 20));   // 30 high at the wall, on the plate at 45
+            var shift = part.LocalMesh().Bounds.Min - new Vec3(-50, -22, 0);
+
+            ModelFeatures.AddRib(part, On(from, 1) + shift, On(45, 1) + shift, Vec3.UnitY, 6);
+            Assert.Equal(bare + 25 * 20 / 2.0 * 6, part.LocalMesh().Volume(), 1);
+            ModelFeatures.AddRib(part, On(45, -1) + shift, On(from, -1) + shift, Vec3.UnitY, 6);
+            Assert.Equal(bare + 2 * (25 * 20 / 2.0 * 6), part.LocalMesh().Volume(), 1);
+            Assert.True(part.LocalMesh().IsClosed);
+        }
+
+        /// <summary>[kaburga-ucu] A line drawn over the whole part, both sides of the boss: it fills both, as it always did.</summary>
+        [Fact]
+        public void ARibWhoseLineRunsOverTheBossFillsBothSides()
+        {
+            var doc = new ModelDocument();
+            var part = ModelOps.AddMesh(doc, Csg.Union(PrimitiveBuilder.Box(100, 44, 10).Translate(new Vec3(0, 0, 5)), PrimitiveBuilder.Box(40, 40, 24).Translate(new Vec3(0, 0, 22))), "Yatak");
+            double bare = part.LocalMesh().Volume();
+            var shift = part.LocalMesh().Bounds.Min - new Vec3(-50, -22, 0);
+            ModelFeatures.AddRib(part, new Vec3(-45, 0, 20) + shift, new Vec3(45, 0, 20) + shift, Vec3.UnitY, 6);
+            Assert.Equal(bare + 2 * 30 * 10 * 6, part.LocalMesh().Volume(), 0);   // a wall 10 high from the boss to the plate's ends
+        }
     }
 }
