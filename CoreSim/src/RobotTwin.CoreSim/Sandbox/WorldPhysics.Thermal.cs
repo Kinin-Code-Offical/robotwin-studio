@@ -807,24 +807,25 @@ namespace RobotTwin.CoreSim.Sandbox
             double v = ((body.Goes ? body.Velocity : Vec3.Zero) - flow).Length;
             double rho = water?.Density ?? Scene.AirDensity;
             if (rho <= 0) return 0;
-            foreach (var pr in Scene.Propellers)
-            {
-                if (pr.Body == null || pr.Detached || Math.Abs(pr.Thrust) < 1e-4) continue;
-                var axis = pr.Body.Orientation.Rotate(pr.Axis).Normalized();
-                var dir = axis * -Math.Sign(pr.Thrust);   // the slipstream leaves against the thrust
-                double r = pr.Diameter / 2, area = Math.PI * r * r;
-                double vi = Math.Sqrt(Math.Abs(pr.Thrust) / (2 * rho * area));   // induced velocity at the disc
-                var d = p - pr.Body.Position;
-                double along = d.Dot(dir);
-                if (along < -0.02 || along > 8 * pr.Diameter) continue;
-                double radial = (d - dir * along).Length;
-                if (radial > 1.1 * r) continue;
-                // Actuator disc: v_i at the disc, rising to 2·v_i in the contracted wake.
-                double slip = vi * (1 + Math.Max(0, along) / Math.Sqrt(along * along + r * r));
-                v = Math.Max(v, slip);
-            }
-
+            foreach (var pr in Scene.Propellers) v = Math.Max(v, SlipOver(pr, p, rho));
             return v + n.SelfAir;
+        }
+
+        /// <summary>A propeller's slipstream at a point (m/s); 0 outside it.</summary>
+        private static double SlipOver(Propeller pr, Vec3 p, double rho)
+        {
+            if (pr.Body == null || pr.Detached || Math.Abs(pr.Thrust) < 1e-4 || rho <= 0) return 0;
+            var axis = pr.Body.Orientation.Rotate(pr.Axis).Normalized();
+            var dir = axis * -Math.Sign(pr.Thrust);   // the slipstream leaves against the thrust
+            double r = pr.Diameter / 2, area = Math.PI * r * r;
+            double vi = Math.Sqrt(Math.Abs(pr.Thrust) / (2 * rho * area));   // induced velocity at the disc
+            var d = p - pr.Body.Position;
+            double along = d.Dot(dir);
+            if (along < -0.02 || along > 8 * pr.Diameter) return 0;
+            double radial = (d - dir * along).Length;
+            if (radial > 1.1 * r) return 0;
+            // Actuator disc: v_i at the disc, rising to 2·v_i in the contracted wake.
+            return vi * (1 + Math.Max(0, along) / Math.Sqrt(along * along + r * r));
         }
 
         /// <summary>
@@ -1011,6 +1012,7 @@ namespace RobotTwin.CoreSim.Sandbox
             const double sigma = 5.670374419e-8;
             double fall = Scene.Gravity.Length;   // [cekim-isi] warm air rises by the world's own gravity: on the Moon it cools a part less
             HangWires(fall);
+            if (Scene.Propellers.Count > 0 || _blown.Count > 0) NoteBlown();   // [cizge-neden] Sandbox/WorldPhysics.Graph.cs
             UpdateTouching(h);   // [temas-isi] what rests on what, and how well it conducts (Sandbox/WorldPhysics.TouchHeat.cs)
             UpdateRadiation(h);   // [d4-11] the parts' view of each other as they now stand (Sandbox/WorldPhysics.Radiation.cs)
             foreach (var n in _thermalNodes)

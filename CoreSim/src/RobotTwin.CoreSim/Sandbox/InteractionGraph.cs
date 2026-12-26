@@ -12,7 +12,7 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>A joint between two parts or a part and the world: its reaction force (N).</summary>
         Joint,
 
-        /// <summary>A mechanical rope from one end to the other: its tension (N).</summary>
+        /// <summary>A mechanical rope from one end to the other, and between each and the pulleys it runs round: its tension (N).</summary>
         Rope,
 
         /// <summary>A cable between two parts' pins: its current (A).</summary>
@@ -34,14 +34,24 @@ namespace RobotTwin.CoreSim.Sandbox
         Induction,
 
         /// <summary>A light lighting a light sensor's face: its share of the illuminance there (lx).</summary>
-        Light
+        Light,
+
+        /// <summary>[cizge-neden] Two parts that see each other giving each other heat as light: the conductance their temperatures make of it (W/K).</summary>
+        Radiation,
+
+        /// <summary>[cizge-neden] Gears, a belt, a screw's nut, a cam or a joint that follows another: what it pushes the first joint's part with (N·m at a hinge, N at a slide).</summary>
+        Coupling,
+
+        /// <summary>[cizge-neden] The air one part throws over another, a propeller's slipstream or a nozzle's jet: its speed there (m/s).</summary>
+        Air
     }
 
     /// <summary>[hf-cizge] One edge of the interaction graph: its two ends (object ids, "world" for the floor and the room), its kind, the operator that made it and its measure.</summary>
     public readonly struct Interaction
     {
-        public Interaction(string a, string b, InteractionKind kind, PhysicsOperator op, double measure, string? id = null)
+        public Interaction(string a, string b, InteractionKind kind, PhysicsOperator op, double measure, string? id = null, string? unit = null)
         {
+            Unit = unit ?? UnitOf(kind);
             A = a;
             B = b;
             Kind = kind;
@@ -59,23 +69,28 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The operator whose application made it.</summary>
         public PhysicsOperator Operator { get; }
 
-        /// <summary>Its measure in its kind's unit (<see cref="UnitOf"/>).</summary>
+        /// <summary>Its measure in <see cref="Unit"/>.</summary>
         public double Measure { get; }
 
-        /// <summary>The joint's, rope's or cable's own id; null for the others.</summary>
+        /// <summary>The measure's unit: its kind's (<see cref="UnitOf"/>), or for a coupling at a slide N.</summary>
+        public string Unit { get; }
+
+        /// <summary>The joint's, coupling's, rope's or cable's own id; null for the others.</summary>
         public string? Id { get; }
 
         /// <summary>The unit of a kind's measure.</summary>
         public static string UnitOf(InteractionKind kind) => kind switch
         {
             InteractionKind.Cable => "A",
-            InteractionKind.Heat => "W/K",
+            InteractionKind.Heat or InteractionKind.Radiation => "W/K",
             InteractionKind.Induction => "H",
             InteractionKind.Light => "lx",
+            InteractionKind.Coupling => "N·m",
+            InteractionKind.Air => "m/s",
             _ => "N"
         };
 
-        public override string ToString() => $"{A} -{Kind}- {B} ({Operator.Id}, {Measure:G4} {UnitOf(Kind)})";
+        public override string ToString() => $"{A} -{Kind}- {B} ({Operator.Id}, {Measure:G4} {Unit})";
     }
 
     /// <summary>[hf-cizge] An edge made or gone at the end of a step: when, which, and the operator whose application it is.</summary>

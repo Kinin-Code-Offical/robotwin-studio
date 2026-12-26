@@ -94,6 +94,7 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var (target, sum, threads, heat) in _jetHits)
             {
                 _jetSpot[target.Id] = sum / threads;
+                Act(v.Item.Object.Id, target.Id, InteractionKind.Air, PhysicsOperator.Gas, Math.Abs(v.Thrust) / v.MassFlow * Math.Min(1, 6 * de / Math.Max(de, (sum / threads - nozzle).Dot(jet))));   // [cizge-neden]
                 _jetHeat[target.Id] = (_jetHeat.TryGetValue(target.Id, out var had) ? had : 0) + heat * dt;
                 _jetHeatTotal[target.Id] = (_jetHeatTotal.TryGetValue(target.Id, out var tot) ? tot : 0) + heat * dt;
             }

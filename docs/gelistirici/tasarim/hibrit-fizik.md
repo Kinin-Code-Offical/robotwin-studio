@@ -167,6 +167,15 @@ bunlardan yalnız eklemleri, kabloları ve anlık temasları her sorguda yeniden
 - **Sıra.** (1) Grafik türü; temas, eklem, ip, kablo, ısı yolu, mıknatıs ve bobin kenarları; her biri sahibinin
   durumuyla aynı (test). (2) Adım sonu güncelleme ve kurulma/kalkma değişimleri. (3) Sıvı, gaz, ışık ve elektrik
   kenarları; bölge ve alan düğümleri. Fizik değişmez, altın izler aynen geçer.
+- **Bölge ve alan düğümleri.** Ayrı düğüm açılmadı: bir alan, onu tutan nesnenin durumudur. Sıvı kendi nesnesi, kapalı
+  gaz kabı, pervanenin hava akımı pervanesi, odanın havası `world`; bir parçanın sıcaklık hücreleri parçanın kendisi.
+  Kenar o nesneden çıkar ve alanın oradaki değerini taşır (W/K, m/s, N). Kart içi devre düğümleri kartın kaydında kalır.
+- **Tamlık ölçütü: nedensellik.** Hazır bir dünyada bir parça itilir (3 cm/s) ya da ısıtılır (40 K); bir saniye içinde
+  1 µm'den ya da 10⁻⁴ K'den çok değişen her şey, grafiğin kenarlarıyla ona bağlı olmalıdır
+  (`InteractionCausalityTests`). Ölçüt ilk koşusunda eksik kenarları kendisi gösterdi: ışınımla ısı alışverişi (fabrika
+  hücresinde 42, sarkaç dünyasında 27 bağsız etki), ıslak parçanın sıvısıyla ısı alışverişi, dişli ve kayışlar, makaradan
+  geçen ip, pervane ve jet havası. Eklendikten sonra 46 hazır dünyada bağsız etki kalmadı.
+- **Durum.** Bitti: 13 kenar türü, her birinin ölçüsü kuramla sınanıyor (`InteractionGraphTests`, `InteractionEdgeTests`).
 
 ## Adım 6: fizik derleyicisi
 

@@ -222,7 +222,7 @@ namespace RobotTwin.CoreSim.Automation
                     ["cables"] = ropes,
                 };
             });
-            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|heat|magnet|liquid|gas|induction|light, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, heat-linked, magnetically pulled, pressed by a liquid or a vessel's gas, coupled through a field and lit, \"world\" for the floor and the room", p =>
+            Add("world.graph", "{contacts=true} → {nodes[{id, name, kind}], edges[{a, b, kind: joint|cable|contact|rope|coupling|heat|radiation|air|magnet|liquid|gas|induction|light, id?, detail?, measure?, unit?, operator?}]} — who acts on whom now: what is joined, wired, touching, roped, geared or belted, heat-linked, warmed by radiation, blown on, magnetically pulled, pressed by a liquid or a vessel's gas, coupled through a field and lit, \"world\" for the floor and the room", p =>
             {
                 var w = WorldOnly("world.graph");
                 var nodes = new JsonArray(w.World.Objects.Select(o => (JsonNode)new JsonObject { ["id"] = o.Id, ["name"] = o.Name, ["kind"] = o.Kind.ToString().ToLowerInvariant() }).ToArray());
@@ -236,7 +236,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (e is { } x)
                     {
                         o["measure"] = J.N(x.Measure);
-                        o["unit"] = Interaction.UnitOf(x.Kind);
+                        o["unit"] = x.Unit;
                         o["operator"] = x.Operator.Id;
                     }
 

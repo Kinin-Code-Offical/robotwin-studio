@@ -260,7 +260,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (b.PeakImpactForce > 0) Live(IdOfBody(b), IdOfBody(b.PeakImpactWith), InteractionKind.Contact, PhysicsOperator.Bodies);
             foreach (var j in Scene.Joints)
                 if (j.Enabled) Live(IdOfBody(j.A), IdOfBody(j.B), InteractionKind.Joint, PhysicsOperator.Bodies);
-            foreach (var t in _ropes.Values) Live(IdOfBody(t.A), IdOfBody(t.B), InteractionKind.Rope, PhysicsOperator.Bodies);
+            foreach (var t in _ropes.Values)
+            {
+                Live(IdOfBody(t.A), IdOfBody(t.B), InteractionKind.Rope, PhysicsOperator.Bodies);
+                for (int i = 0; i <= t.On.Count && t.On.Count > 0; i++)
+                    if (Run(t, i) is var (from, to, _)) Live(IdOfBody(from), IdOfBody(to), InteractionKind.Rope, PhysicsOperator.Bodies);
+            }
+
+            foreach (var (_, a, b, _, _, op) in Linked()) Live(IdOfBody(a), IdOfBody(b), InteractionKind.Coupling, op);
+            foreach (var (from, over, _) in _blown) Live(from, over, InteractionKind.Air, PhysicsOperator.Thermal);
             foreach (var (id, a, b) in _cableEnds)
                 if (!CableBroken(id)) Live(a, b, InteractionKind.Cable, PhysicsOperator.Cables);
             foreach (var e in _acts) Live(e.A, e.B, e.Kind, e.Operator);
@@ -301,6 +309,7 @@ namespace RobotTwin.CoreSim.Sandbox
             nodes.Add(InteractionGraph.World);
             var sums = new Dictionary<(string, string, InteractionKind, PhysicsOperator, string?), double>();
             var order = new List<(string, string, InteractionKind, PhysicsOperator, string?)>();
+            var units = new Dictionary<string, string>();   // a coupling's own
 
             void Add(string? a, string? b, InteractionKind kind, PhysicsOperator op, double measure, string? id = null)
             {
@@ -327,7 +336,20 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var j in Scene.Joints)
                 if (j.Enabled) Add(IdOfBody(j.A), IdOfBody(j.B), InteractionKind.Joint, PhysicsOperator.Bodies, j.ReactionForce.Length, j.Id);
 
-            foreach (var (id, tether) in _ropes) Add(IdOfBody(tether.A), IdOfBody(tether.B), InteractionKind.Rope, PhysicsOperator.Bodies, tether.Tension, id);
+            foreach (var (id, tether) in _ropes)
+            {
+                Add(IdOfBody(tether.A), IdOfBody(tether.B), InteractionKind.Rope, PhysicsOperator.Bodies, tether.Tension, id);
+                for (int i = 0; i <= tether.On.Count && tether.On.Count > 0; i++)
+                    if (Run(tether, i) is var (from, to, pull)) Add(IdOfBody(from), IdOfBody(to), InteractionKind.Rope, PhysicsOperator.Bodies, pull, id);
+            }
+
+            foreach (var (id, a, b, push, unit, op) in Linked())
+            {
+                Add(IdOfBody(a), IdOfBody(b), InteractionKind.Coupling, op, push, id);
+                units[id] = unit;
+            }
+
+            foreach (var (from, over, speed) in _blown) Add(from, over, InteractionKind.Air, PhysicsOperator.Thermal, speed);
 
             // the cables: their current, the wire's in the circuit (its rope, simulated, can break)
             foreach (var (id, a, b) in _cableEnds)
@@ -337,11 +359,15 @@ namespace RobotTwin.CoreSim.Sandbox
                 Add(a, b, InteractionKind.Cable, PhysicsOperator.Cables, amps, id);
             }
 
-            // the heat network's conduction paths between objects and to the room's air (radiation and paths inside a part left out)
-            foreach (var link in _thermalLinks)
-                if (!link.Radiation) Add(link.A.Item.Object.Id, link.B.Item.Object.Id, InteractionKind.Heat, PhysicsOperator.Thermal, link.G);
+            // the heat network's paths between objects, by touch and by sight, to the liquids that wet them and to the room's air (paths inside a part left out)
+            foreach (var link in _thermalLinks) Add(link.A.Item.Object.Id, link.B.Item.Object.Id, InteractionKind.Heat, PhysicsOperator.Thermal, link.G);
+            foreach (var link in _radiationLinks)
+                if (link.G > 0) Add(link.A.Item.Object.Id, link.B.Item.Object.Id, InteractionKind.Radiation, PhysicsOperator.Thermal, link.G);
             foreach (var n in _thermalNodes)
+            {
+                foreach (var (l, g) in n.Wet) Add(n.Item.Object.Id, l.Object.Id, InteractionKind.Heat, PhysicsOperator.Thermal, g);
                 if (!n.Inner && n.GAmbient > 0) Add(n.Item.Object.Id, InteractionGraph.World, InteractionKind.Heat, PhysicsOperator.Thermal, n.GAmbient);
+            }
 
             foreach (var e in _acts) Add(e.A, e.B, e.Kind, e.Operator, e.Measure, e.Id);
             foreach (var (a, b, force, _) in LiquidPushes()) Add(a, b, InteractionKind.Liquid, PhysicsOperator.Liquids, force);
@@ -350,8 +376,45 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var e in source()) Add(e.A, e.B, e.Kind, e.Operator, e.Measure, e.Id);
 
             var edges = new List<Interaction>(order.Count);
-            foreach (var k in order) edges.Add(new Interaction(k.Item1, k.Item2, k.Item3, k.Item4, sums[k], k.Item5));
+            foreach (var k in order) edges.Add(new Interaction(k.Item1, k.Item2, k.Item3, k.Item4, sums[k], k.Item5, k.Item3 == InteractionKind.Coupling && k.Item5 != null ? units[k.Item5] : null));
             return new InteractionGraph(nodes, edges);
+        }
+
+        /// <summary>A wrapped rope's i-th straight run: what it leaves (its end A or a pulley it lies on), what it goes to, and its pull (N).</summary>
+        private static (SceneBody? From, SceneBody? To, double Pull) Run(SceneTether t, int i)
+        {
+            int n = t.On.Count;
+            double pull = i < n && t.Wraps[t.On[i]].TensionA is var before && before > 0 ? before : i > 0 && t.Wraps[t.On[i - 1]].TensionB is var after && after > 0 ? after : t.Tension;
+            return (i > 0 ? t.Wraps[t.On[i - 1]].Body : t.A, i < n ? t.Wraps[t.On[i]].Body : t.B, pull);
+        }
+
+        /// <summary>
+        /// [cizge-neden] The joints' parts that gears, belts, screws and cams join, and those of joints that follow others: what each is pushed with (N·m at a hinge, N at a
+        /// slide). Two shafts in bearings of their own, their gears meshing, had no edge between them.
+        /// </summary>
+        private IEnumerable<(string Id, SceneBody? A, SceneBody? B, double Push, string Unit, PhysicsOperator Operator)> Linked()
+        {
+            static SceneBody? Moved(SceneJoint j) => j.ChildBody.IsStatic ? j.ParentBody : j.ChildBody;
+            static string Unit(SceneJoint j) => j.Kind == JointKind.Slider ? "N" : "N·m";
+            foreach (var c in Scene.Couplings)
+                if (c.A.Enabled && !c.A.Broken && c.B.Enabled && !c.B.Broken) yield return (c.Id, Moved(c.A), Moved(c.B), Math.Abs(c.PushOnA), Unit(c.A), PhysicsOperator.Bodies);
+            foreach (var m in _motors.Values)
+                if (m.Master is { Enabled: true, Broken: false } master && m.Joint.Enabled && !m.Joint.Broken)
+                    yield return (m.Joint.Id, Moved(m.Joint), Moved(master), m.Joint.MotorPush.Length, Unit(m.Joint), PhysicsOperator.JointDrives);
+        }
+
+        /// <summary>[cizge-neden] Whose slipstream blows over which part, and how fast there (m/s), as the last thermal step found it.</summary>
+        private readonly List<(string From, string Over, double Speed)> _blown = new List<(string, string, double)>();
+
+        private void NoteBlown()
+        {
+            _blown.Clear();
+            foreach (var pr in Scene.Propellers)
+            {
+                if (pr.Body == null || IdOfBody(pr.Body as SceneBody) is not { } from) continue;
+                foreach (var n in _thermalNodes)
+                    if (!n.Inner && SlipOver(pr, n.Item.Body.Position, Scene.AirDensity) is var speed && speed > 0) _blown.Add((from, n.Item.Object.Id, speed));
+            }
         }
 
         /// <summary>Each liquid's last push on each part it touched: the liquid's object, the part's, the force (N) and the part's body.</summary>
