@@ -694,6 +694,7 @@ namespace RobotWin.Studio.World
                 File.WriteAllText(Path.Combine(folder, "summary.csv"), r.SummaryCsv(), utf8);
                 File.WriteAllText(Path.Combine(folder, "report.md"), r.Markdown(world.Title), utf8);
                 File.WriteAllText(Path.Combine(folder, "experiment.json"), r.Spec.ToJson(), utf8);
+                RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(world);
                 world.Save(Path.Combine(folder, "world" + WorldDocument.Extension));   // the world as run, to repeat it
                 _folder = folder;
                 _openFolder.Visibility = Visibility.Visible;

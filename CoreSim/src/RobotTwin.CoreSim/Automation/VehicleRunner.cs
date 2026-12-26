@@ -85,7 +85,7 @@ namespace RobotTwin.CoreSim.Automation
 
         protected override void Build()
         {
-            var active = Variants.Active(Schematic);   // [varyant-her-yerde] its parts are the chosen alternative's: solved, weighed, driven
+            var active = Variants.Active(Schematic, Library);   // [varyant-her-yerde] its parts are the chosen alternative's: solved, weighed, driven
             _parts = active;
             try
             {

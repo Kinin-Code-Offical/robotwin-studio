@@ -264,7 +264,7 @@ namespace RobotTwin.CoreSim.Tests
 
             // a part nobody knows is told of, not left out
             var told = Assert.Throws<InvalidOperationException>(() => CircuitFmuExporter.Export(sch, PartLibrary.Default, Divider(sch), RuntimeDll));
-            Assert.Equal("not a known part: M1 (my-load)", Told.Of(told).English);
+            Assert.Equal("not a known part: R1 (my-47k), M1 (my-load)", Told.Of(told).English);   // [kayip-parca] a ready part too: it ran as the bare part's default
         }
 
         /// <summary>[fmu-parca] And in the native binary, whose reading of them has no reflection.</summary>

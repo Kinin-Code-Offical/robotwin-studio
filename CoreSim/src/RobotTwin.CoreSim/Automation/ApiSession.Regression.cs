@@ -42,6 +42,7 @@ namespace RobotTwin.CoreSim.Automation
             var original = _runSpecs.TryGetValue(id, out var s) ? s : r.Spec;
             for (int f = 0; f < original.Factors.Count && f < run.Levels.Length; f++) ExperimentRunner.Apply(world, original.Factors[f].Target, run.Levels[f]);
             string worldPath = Path.Combine(folder, "world.rwworld");
+            world.CarryParts(_host.Library);
             world.Save(worldPath);   // the app's own world file: it opens there too
 
             var spec = ExperimentSpec.FromJson(original.ToJson());

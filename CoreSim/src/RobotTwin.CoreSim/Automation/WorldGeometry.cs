@@ -134,7 +134,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             var masses = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             if (_world.FindDesign(o.DesignId)?.Package.Schematic is not { } drawn || PinPlaces.BoardOf(drawn, _library) is not { } board) return masses;
-            var design = Variants.Active(drawn);   // [varyant-her-yerde] what is left off is not on it
+            var design = Variants.Active(drawn, _library);   // [varyant-her-yerde] what is left off is not on it
             foreach (var on in board.Components)
             {
                 if (on.FootprintId.StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase)) continue;   // only its wires are on the board (a battery beside it)

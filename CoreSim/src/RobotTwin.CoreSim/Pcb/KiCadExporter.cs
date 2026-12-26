@@ -1634,7 +1634,7 @@ namespace RobotTwin.CoreSim.Pcb
                 [dir + name + ".kicad_pcb"] = ExportPcb(board, schematic.Title, false, ExportParts(schematic, library, out _).GroupBy(p => p.Part.RefDes, StringComparer.OrdinalIgnoreCase)
                     .ToDictionary(g => g.Key, g => (SheetIds(schematic, g.First().Part.Sheet) + SymbolUuid(g.Key), DescriptionOf(library, g.First())), StringComparer.OrdinalIgnoreCase)),
                 [dir + name + ".net"] = ExportNetlist(schematic, library, name),
-                [dir + name + ".cir"] = SpiceExporter.ExportSpice(Variants.Active(schematic), library),   // [varyant-her-yerde] what is simulated and built
+                [dir + name + ".cir"] = SpiceExporter.ExportSpice(Variants.Active(schematic, library), library),   // [varyant-her-yerde] what is simulated and built
                 [dir + "fp-lib-table"] = FootprintLibTable(),
                 [dir + "sym-lib-table"] = SymbolLibTable(),
                 [dir + DefaultLibrary + ".kicad_sym"] = ExportSymbolLibrary(schematic, library)

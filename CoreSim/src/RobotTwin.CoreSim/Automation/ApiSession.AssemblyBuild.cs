@@ -91,6 +91,7 @@ namespace RobotTwin.CoreSim.Automation
             if (before != null && (draft.Montaj == null || report.Changed || world.ToJson() != was))
             {
                 Remember(before);   // edit.undo takes it back as any edit of the draft
+                world.CarryParts(_host.Library);
                 draft.Montaj = world.ToBytes();
             }
 

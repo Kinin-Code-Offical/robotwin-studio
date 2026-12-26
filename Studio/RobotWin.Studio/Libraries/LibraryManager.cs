@@ -287,27 +287,35 @@ namespace RobotWin.Studio.Libraries
         /// <summary>
         /// Copies every user/imported part the design uses into the project package, so a .rwproj opens
         /// with its parts on a computer that does not have the same libraries. A part changed in the library since is taken anew:
-        /// the project kept the copy of its first save.
+        /// the project kept the copy of its first save. [parca-yolculugu] Those of its alternatives and inside its modules go too.
         /// </summary>
         public static int EmbedUsedParts(ProjectPackage project)
         {
-            int added = 0;
-            foreach (var id in project.Schematic.Parts.Select(p => p.PresetId).Where(id => id != null && UserLibrary.PartIds.Contains(id!)).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+            int before = project.Parts.Count;
+            project.CarryParts(PartLibrary.Default);
+            TakeAnew(project.Parts, project.Schematic.Parts.Select(p => p.PresetId).Concat(project.Schematic.Variants.SelectMany(v => v.Parts.Values).Select(o => o.PresetId)));
+            return project.Parts.Count - before;
+        }
+
+        /// <summary>[parca-yolculugu] A world's, and its boards': a world left one's own parts behind.</summary>
+        public static void EmbedUsedParts(RobotTwin.CoreSim.Sandbox.WorldDocument world)
+        {
+            world.CarryParts(PartLibrary.Default);
+            TakeAnew(world.Parts, world.Objects.Where(o => o.Kind == RobotTwin.CoreSim.Sandbox.WorldObjectKind.Component).Select(o => o.PresetId));
+            foreach (var design in world.Designs) EmbedUsedParts(design.Package);
+        }
+
+        /// <summary>The parts as the library's files have them: a 3D model given since stands only there.</summary>
+        private static void TakeAnew(List<CustomPart> parts, IEnumerable<string?> used)
+        {
+            foreach (var id in used.Concat(parts.Select(p => p.Id)).Where(id => id != null && UserLibrary.PartIds.Contains(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
             {
                 var part = FindUserPart(id!);
                 if (part == null) continue;
-                int at = project.Parts.FindIndex(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
-                if (at >= 0)
-                {
-                    project.Parts[at] = part;
-                    continue;
-                }
-
-                project.Parts.Add(part);
-                added++;
+                int at = parts.FindIndex(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (at >= 0) parts[at] = part;
+                else parts.Add(part);
             }
-
-            return added;
         }
 
         /// <summary>Saves (or replaces) one user part as .rwpart and (re-)registers it.</summary>

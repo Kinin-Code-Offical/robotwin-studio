@@ -99,7 +99,8 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>The schematic as its active alternative has it (<see cref="Resolve"/>).</summary>
-        public static Schematic Active(Schematic schematic) => Resolve(schematic, Find(schematic, schematic.ActiveVariant));
+        /// <param name="library">Where its ready parts are found (null: the catalogue).</param>
+        public static Schematic Active(Schematic schematic, PartLibrary? library = null) => Resolve(schematic, Find(schematic, schematic.ActiveVariant), library);
 
         /// <summary>The designators the active alternative leaves off the board (empty for the design as drawn).</summary>
         public static HashSet<string> LeftOff(Schematic schematic)
@@ -119,7 +120,7 @@ namespace RobotTwin.CoreSim.Design
         {
             var variant = Find(schematic, schematic.ActiveVariant);
             if (variant == null) return null;
-            var resolved = Resolve(schematic, variant);
+            var resolved = Resolve(schematic, variant, library);
             var fitting = new Fitting { Name = variant.Name };
             foreach (var part in schematic.Parts)
             {

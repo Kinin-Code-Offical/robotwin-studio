@@ -122,6 +122,7 @@ The **Library** (Ctrl+Shift+L) page shows every part with its schematic symbol, 
 - **Change 3D model…**: replaces a part's 3D look with your own STL / OBJ / PLY / WRL or STEP / IGES file. **Revert to the generated model** restores it.
 - **Import…**: `.rwpart` / `.rwlib` files and KiCad symbol (`.kicad_sym`) and footprint (`.kicad_mod`, `.pretty` folder) files.
 - **Export my library**: share your parts in one `.rwlib` file.
+- A saved project or world carries your own parts it uses, those of its alternatives, modules and boards too: it opens the same on a computer without your library.
 
 ## Settings
 

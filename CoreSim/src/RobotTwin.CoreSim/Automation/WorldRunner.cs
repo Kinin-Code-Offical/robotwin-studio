@@ -1030,7 +1030,7 @@ namespace RobotTwin.CoreSim.Automation
             if (o.Kind != WorldObjectKind.Board || pieces.Count == 0 || pieces.Any(p => p.Mesh.InWhole == null || p.Mesh.Carries == null)) return false;
             if (!_brokenLooks.TryGetValue(o.Id, out var looks))
                 _brokenLooks[o.Id] = looks = World.FindDesign(o.DesignId)?.Package.Schematic is { } design && PinPlaces.BoardOf(design, Library) is { Width: > 0, Height: > 0 } board
-                    ? new BoardLook.Broken(board, Variants.Active(design), Library) : null;
+                    ? new BoardLook.Broken(board, Variants.Active(design, Library), Library) : null;
             if (looks == null) return false;
             foreach (var (mesh, position, turned) in pieces)
             {

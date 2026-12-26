@@ -283,11 +283,12 @@ namespace RobotTwin.CoreSim.Formats
         public void RegisterParts(PartLibrary library, bool models = false) => RegisterParts(Parts, library, models);
 
         /// <summary>[parca-al-api] Takes along the parts of the circuit that came from files, as the library has them now.</summary>
-        public void CarryParts(PartLibrary library) => library.Carry(Parts, Schematic.Parts.Select(p => (p.PresetId, (string?)p.PartId)));
+        public void CarryParts(PartLibrary library) => library.Carry(Parts, Schematic.Parts.Select(p => (p.PresetId, (string?)p.PartId))
+            .Concat(Schematic.Variants.SelectMany(v => v.Parts.Values).Select(o => (o.PresetId, o.PartId))));   // [parca-yolculugu] and of its alternatives
 
         internal static void RegisterParts(IEnumerable<CustomPart> parts, PartLibrary library, bool models = false)
         {
-            foreach (var part in parts)
+            foreach (var part in parts.OrderBy(p => p.Definition == null && p.Module == null))   // the models first, then the values resting on them
             {
                 if (!models && library.FindPreset(part.Id) != null) continue;
                 try
@@ -734,7 +735,7 @@ namespace RobotTwin.CoreSim.Formats
 
             if (Module != null && library.Find(BasePartId) == null)
             {
-                library.Add(ModuleBuilder.ToDefinition(BasePartId, Name, Category, Description, Module));
+                library.Add(ModuleBuilder.ToDefinition(BasePartId, Name, Category, Description, Module, library));
             }
 
             if (Definition != null && library.Find(BasePartId) == null) // [libs] user-defined part
@@ -762,6 +763,14 @@ namespace RobotTwin.CoreSim.Formats
             library.AddPreset(new PartPreset(Id, Name, BasePartId, Category, Description, parameters));
             library.Own(this);
             return true;
+        }
+
+        /// <summary>The part as it is solved: without its looks, whose 3D model and footprint are kept by name for the whole program.</summary>
+        internal CustomPart Bare()
+        {
+            var bare = (CustomPart)MemberwiseClone();
+            (bare.Model3D, bare.Footprint) = (null, null);
+            return bare;
         }
 
         public static CustomPart FromPreset(PartPreset preset, string newId, string newName)

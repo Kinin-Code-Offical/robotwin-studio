@@ -584,6 +584,7 @@ namespace RobotWin.Studio.Pages
             {
                 var dlg = new SaveFileDialog { Filter = RobotWin.Studio.Shell.Lang.Filter("RobotWin projesi (*.rwproj)|*.rwproj"), FileName = d.Name, DefaultExt = ".rwproj" };
                 if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+                RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(d.Package);
                 d.Package.Save(dlg.FileName);
                 W.Status = "Kart dışa aktarıldı: " + Path.GetFileName(dlg.FileName);
             }));

@@ -78,6 +78,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("assembly.save", "→ {objects, joints} — writes the session's world as the draft's assembly (circuit.save puts it in the .rwproj)", p =>
             {
                 var world = WorldOnly("assembly.save").World;
+                world.CarryParts(_host.Library);
                 Draft.Montaj = world.ToBytes();
                 return new JsonObject { ["objects"] = world.Objects.Count, ["joints"] = world.Joints.Count };
             });

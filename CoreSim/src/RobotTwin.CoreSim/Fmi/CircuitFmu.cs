@@ -182,7 +182,7 @@ namespace RobotTwin.CoreSim.Fmi
         public static byte[] Export(Schematic schematic, PartLibrary library, CircuitFmuInterface iface, string runtimeDll, int fmiVersion = 2)
         {
             if (fmiVersion != 2 && fmiVersion != 3) throw new ArgumentOutOfRangeException(nameof(fmiVersion), "FMI 2.0 ya da 3.0");
-            var unknown = schematic.Parts.Where(p => library.Find(p.PartId) == null).Select(p => p.RefDes + " (" + p.PartId + ")").ToList();
+            var unknown = library.Unknown(schematic.Parts).Select(u => u.Ref + " (" + u.Id + ")").ToList();
             if (unknown.Count > 0) throw Told.Invalid("Bilinmeyen parça: " + string.Join(", ", unknown), "not a known part: " + string.Join(", ", unknown));
             if (iface.Ports.All(p => p.Input)) throw Told.Invalid("Devrede FMU'nun çıkışı yok.", "The circuit has no output for the FMU.");
             string id = Identifier(iface.ModelName);

@@ -369,14 +369,44 @@ namespace RobotTwin.CoreSim.Design
             if (_own.IsEmpty) return;
             foreach (var (preset, part) in used.Distinct().ToList())
             {
-                var own = OwnPart(preset) ?? (preset == null && part != null
-                    ? _own.Values.FirstOrDefault(p => (p.Definition != null || p.Module != null) && string.Equals(p.BasePartId, part, StringComparison.OrdinalIgnoreCase)) : null);
+                var own = OwnPart(preset) ?? (preset == null && part != null ? Maker(part) : null);
                 if (own == null || !seen.Add(own.Id)) continue;
+                if (own.Definition == null && own.Module == null && Maker(own.BasePartId) is { } model) Carry(carried, new[] { ((string?)model.Id, (string?)null) }, seen);   // [parca-yolculugu] the values of one's own model
                 int at = carried.FindIndex(p => string.Equals(p.Id, own.Id, StringComparison.OrdinalIgnoreCase));
                 if (at < 0) carried.Add(own);
                 else carried[at] = own;
                 if (own.Module != null) Carry(carried, own.Module.Inner().Parts.Select(p => (p.PresetId, (string?)p.PartId)), seen);
             }
+        }
+
+        /// <summary>The part that came with this model of its own (its pins, or its module's circuit).</summary>
+        private Formats.CustomPart? Maker(string definition) =>
+            _own.Values.FirstOrDefault(p => (p.Definition != null || p.Module != null) && string.Equals(p.BasePartId, definition, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// [kayip-parca] What a circuit names and this library does not have, inside its modules too: a part (nothing is solved for it),
+        /// or a ready part (<c>Solved</c>: what the drawing does not give is its model's default). A project whose 47 kΩ was one's own
+        /// ran with 1 kΩ on another computer and nothing said so.
+        /// </summary>
+        internal IEnumerable<(SchematicPart Part, string Ref, string Id, bool Solved)> Unknown(IEnumerable<SchematicPart> parts, int depth = 0)
+        {
+            foreach (var part in parts)
+            {
+                bool solved = Find(part.PartId) != null;
+                if (!solved || !string.IsNullOrWhiteSpace(part.PresetId) && FindPreset(part.PresetId!) == null)
+                    yield return (part, part.RefDes, solved ? part.PresetId! : part.PartId, solved);
+                if (_own.IsEmpty || depth >= 4 || (OwnPart(part.PresetId) ?? (part.PresetId == null ? Maker(part.PartId) : null))?.Module is not { } module) continue;
+                foreach (var inside in Unknown(module.Inner().Parts, depth + 1)) yield return (part, part.RefDes + "/" + inside.Ref, inside.Id, inside.Solved);
+            }
+        }
+
+        /// <summary>[kayip-parca] This library and the parts a document brings, apart from it: what the document is judged with, nothing being added here.</summary>
+        internal PartLibrary With(IReadOnlyCollection<Formats.CustomPart> brought)
+        {
+            if (brought.All(p => _presetById.ContainsKey(p.Id))) return this;
+            var all = Catalogue();
+            Formats.ProjectPackage.RegisterParts(_own.Values.Concat(brought).Select(p => p.Bare()), all);
+            return all;
         }
 
         public PartPreset? FindPreset(string id) => _presetById.TryGetValue(id, out var preset) ? preset : null;

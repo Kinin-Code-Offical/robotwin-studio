@@ -495,6 +495,7 @@ namespace RobotWin.Studio.Shell
             if (montaj.OwnerProject == null || montaj.World == null) return;
             var owner = montaj.OwnerProject;
             if (owner == _design) FlushActiveDesign();
+            RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(montaj.World);
             owner.Package.Montaj = montaj.World.ToBytes();
             if (montaj.IsDirty)
             {
@@ -871,6 +872,7 @@ namespace RobotWin.Studio.Shell
             RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(Project); // [libs] projects carry their user/imported parts
             if (MontajOf(_design) is { World: { } montaj } montajTab)
             {
+                RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(montaj);
                 Project.Montaj = montaj.ToBytes();   // [assembly] the Montaj is saved inside its project
                 montajTab.IsDirty = false;
             }
@@ -1001,6 +1003,7 @@ namespace RobotWin.Studio.Shell
             }
 
             Backups.KeepPrevious(path);   // [backup]
+            RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(doc.World);
             doc.World.Save(path);
             doc.FilePath = path;
             doc.IsDirty = false;

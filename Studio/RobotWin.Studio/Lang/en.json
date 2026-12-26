@@ -16609,6 +16609,7 @@
   "{…}: besleme girişi ({…}) hiçbir kaynaktan beslenmiyor.": "{0}: power input ({1}) isn't fed by any source.",
   "{…}: besleme kısa devre": "{0}: supply short circuit",
   "{…}: bilinmeyen parça '{…}'.": "{0}: unknown part '{1}'.",
+  "{…}: bilinmeyen parça '{…}', değerleri öntanımlı.": "{0}: unknown part '{1}', its values are the defaults.",
   "{…}: bilinmeyen ped türü '{…}'.": "{0}: unknown pad type '{1}'.",
   "{…}: bilinmeyen şekil '{…}', dikdörtgen olarak alındı.": "{0}: unknown shape '{1}', taken as a rectangle.",
   "{…}: birden fazla besleme kaynağı aynı hatta ({…}).": "{0}: more than one supply source on the same net ({1}).",

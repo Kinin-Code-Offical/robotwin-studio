@@ -329,6 +329,7 @@ namespace RobotWin.Studio
                 W.FlushActiveDesign();
                 try
                 {
+                    RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(doc.Package);
                     doc.Package.Save(export.FileName);
                     W.Status = "Kart ayrı proje olarak kaydedildi: " + Path.GetFileName(export.FileName);
                     return true;

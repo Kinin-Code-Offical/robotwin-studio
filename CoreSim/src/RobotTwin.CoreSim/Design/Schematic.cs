@@ -827,15 +827,13 @@ namespace RobotTwin.CoreSim.Design
                 }
             }
 
+            foreach (var u in library.Unknown(Parts))   // [kayip-parca]
+                netlist.WarningsTold.Add(u.Solved ? ($"{u.Ref}: bilinmeyen parça '{u.Id}', değerleri öntanımlı.", $"{u.Ref}: unknown part '{u.Id}', its values are the defaults.")
+                    : ($"{u.Ref}: bilinmeyen parça '{u.Id}'.", $"{u.Ref}: unknown part '{u.Id}'."));
             foreach (var part in Parts)
             {
                 var def = library.Find(part.PartId);
-                if (def == null)
-                {
-                    netlist.WarningsTold.Add(($"{part.RefDes}: bilinmeyen parça '{part.PartId}'.", $"{part.RefDes}: unknown part '{part.PartId}'."));
-                    continue;
-                }
-
+                if (def == null) continue;
                 foreach (var group in def.InternalConnections)
                 {
                     for (int i = 1; i < group.Length; i++)

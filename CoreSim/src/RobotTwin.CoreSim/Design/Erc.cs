@@ -127,15 +127,14 @@ namespace RobotTwin.CoreSim.Design
             var result = new List<ErcViolation>();
             var netlist = doc.BuildNetlist(library);
 
+            foreach (var u in library.Unknown(doc.Parts))   // [kayip-parca] a ready part too, and those inside a module
+                result.Add(new ErcViolation(ErcSeverity.Error, "unknown-part", $"{u.Ref}: kütüphanede olmayan parça '{u.Id}'.", u.Part.Position, u.Part.RefDes));
+
             // Designators.
             foreach (var part in doc.Parts)
             {
                 var def = library.Find(part.PartId);
-                if (def == null)
-                {
-                    result.Add(new ErcViolation(ErcSeverity.Error, "unknown-part", $"{part.RefDes}: kütüphanede olmayan parça '{part.PartId}'.", part.Position, part.RefDes));
-                    continue;
-                }
+                if (def == null) continue;
 
                 if (!Annotator.IsAnnotated(part.RefDes))
                 {

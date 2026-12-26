@@ -91,15 +91,10 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static void Project(ProjectPackage project, PartLibrary library, Action<string, string, string, string> add)
         {
-            var custom = Brought(project.Parts);
-            bool unknown = false;
+            library = library.With(project.Parts);
             foreach (var part in project.Schematic.Parts)
-            {
                 if (string.IsNullOrWhiteSpace(part.RefDes)) add("error", "missing_field", part.PartId, "a part without a reference (R1, U2 …)");
-                if (library.Find(part.PartId) != null || custom.Contains(part.PartId)) continue;
-                unknown = true;
-                add("error", "unknown_part", part.RefDes, "'" + part.PartId + "' is not in the library nor among the project's own parts: the app shows an empty box it cannot edit");
-            }
+            bool unknown = Unknown(project.Schematic, library, string.Empty, add);
 
             foreach (var c in new[] { project.Schematic.Board }.Concat(project.Schematic.ExtraBoards.Select(b => b.Document)).Where(b => b != null).SelectMany(b => b!.WithoutFootprint()))
                 add("error", "unknown_footprint", c.RefDes, "'" + c.FootprintId + "' is not a footprint known here nor among the project's own: the part has no pads or holes on the board");
@@ -114,24 +109,34 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (project.FirmwareFor(part.RefDes) == null) add("warning", "no_firmware", part.RefDes, "a programmable part with no sketch");
             }
 
-            if (unknown || custom.Count > 0) return;   // the rules want every part known
+            if (unknown) return;   // the rules want every part known
             // [sema-api] with the severities and the accepted markers its owner set, as the Circuit page counts them
             foreach (var v in ErcPolicy.Apply(project.Schematic, ElectricalRulesChecker.Check(project.Schematic, library)).Shown.Where(v => v.Severity == ErcSeverity.Error))
                 add("error", "erc", v.RefDes ?? v.Net ?? v.Code, v.Code + ": " + v.English);
         }
 
-        /// <summary>The parts a document brings, by what a part placed from them names: their own id, or the definition they come with.</summary>
-        private static HashSet<string> Brought(IEnumerable<CustomPart> parts) =>
-            new HashSet<string>(parts.SelectMany(p => p.Definition != null || p.Module != null ? new[] { p.Id, p.BasePartId } : new[] { p.Id }), StringComparer.OrdinalIgnoreCase);
+        /// <summary>[kayip-parca] What the circuit and its alternatives name and nobody knows, each once; false when all is known.</summary>
+        private static bool Unknown(Schematic circuit, PartLibrary library, string on, Action<string, string, string, string> add)
+        {
+            var told = new HashSet<(string, string)>();
+            foreach (var variant in new DesignVariant?[] { null }.Concat(circuit.Variants))
+                foreach (var u in library.Unknown(Variants.Resolve(circuit, variant, library).Parts))
+                    if (told.Add((u.Ref, u.Id)))
+                        add("error", "unknown_part", on + u.Ref + (variant == null ? string.Empty : " (" + variant.Name + ")"), "'" + u.Id + "' is not in the library nor among the project's own parts: "
+                            + (u.Solved ? "it is solved with the default values of '" + u.Part.PartId + "' where the drawing gives none" : "the app shows an empty box it cannot edit"));
+            return told.Count > 0;
+        }
 
         private static void World(WorldDocument world, string file, PartLibrary library, Action<string, string, string, string> add, Func<string?, bool> reachable)
         {
-            var custom = Brought(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)));
+            library = library.With(world.Parts.Concat(world.Designs.SelectMany(d => d.Package.Parts)).ToList());
+            foreach (var d in world.Designs) Unknown(d.Package.Schematic, library, d.Name + "/", add);   // [kayip-parca]
             var ids = new HashSet<string>(world.Objects.Select(o => o.Id), StringComparer.Ordinal);
             foreach (var o in world.Objects)
             {
-                if (o.PartId != null && o.Kind == WorldObjectKind.Component && library.Find(o.PartId) == null && !custom.Contains(o.PartId) && o.Robot == null)
-                    add("error", "unknown_part", o.Name, "'" + o.PartId + "' is not in the library");
+                if (o.PartId != null && o.Kind == WorldObjectKind.Component && o.Robot == null)
+                    foreach (var u in library.Unknown(new[] { new SchematicPart { RefDes = o.Name, PartId = o.PartId, PresetId = o.PresetId } }))
+                        add("error", "unknown_part", u.Ref, "'" + u.Id + "' is not in the library" + (u.Solved ? ": it is solved with the default values of '" + u.Part.PartId + "' where the world gives none" : string.Empty));
                 if (string.IsNullOrEmpty(o.ModelPath)) continue;
                 if (!reachable(Resolve(file, o.ModelPath!))) add("warning", "outside_workspace", o.Name, "its model " + o.ModelPath + " is outside the API's workspace: not looked at");
                 else if (!File.Exists(Resolve(file, o.ModelPath!)))

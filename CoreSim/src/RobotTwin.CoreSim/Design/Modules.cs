@@ -153,7 +153,7 @@ namespace RobotTwin.CoreSim.Design
         /// footprint (board outline + connector pads, or a header), and the electrical
         /// model that instantiates every inner part with its nets mapped.
         /// </summary>
-        public static PartDefinition ToDefinition(string id, string name, string category, string description, ModuleSpec spec)
+        public static PartDefinition ToDefinition(string id, string name, string category, string description, ModuleSpec spec, PartLibrary? library = null)
         {
             var def = new PartDefinition
             {
@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Design
             def.HalfHeight = Math.Max(2, rows + 0.5);
             def.Parameters.Add(new ParameterDefinition("model", "Model", name));
             RegisterFootprint(def.Footprint, spec);
-            def.Build = ctx => BuildInner(ctx, spec);
+            def.Build = ctx => BuildInner(ctx, spec, library ?? PartLibrary.Default);   // [parca-yolculugu] the library it stands in: its own parts were looked for in the program's
             return def;
         }
 
@@ -225,10 +225,9 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>Instantiates the inner design inside the outer circuit ("M1/R3", net "M1/VOUT" …).</summary>
-        private static void BuildInner(PartBuildContext ctx, ModuleSpec spec)
+        private static void BuildInner(PartBuildContext ctx, ModuleSpec spec, PartLibrary library)
         {
             var inner = spec.Inner();
-            var library = PartLibrary.Default;
             var netlist = inner.BuildNetlist(library);
             var portByNet = spec.Ports.ToDictionary(p => p.Net, p => p.Name, StringComparer.OrdinalIgnoreCase);
             string prefix = ctx.RefDes + "/";

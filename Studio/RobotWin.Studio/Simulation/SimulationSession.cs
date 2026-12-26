@@ -295,8 +295,9 @@ namespace RobotWin.Studio.Simulation
             {
                 Schematic = Schematic.FromJson(_workspace.Schematic.ToJson()),
                 Firmware = _workspace.Project.Firmware,
-                Parts = _workspace.Project.Parts
+                Parts = new List<CustomPart>(_workspace.Project.Parts)
             };
+            RobotWin.Studio.Libraries.LibraryManager.EmbedUsedParts(project);   // [parca-yolculugu]
             rec.Project = project;
             return rec;
         }

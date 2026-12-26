@@ -33,7 +33,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>Run the schematic exactly as given, not its active alternative (a comparison resolves each alternative itself).</summary>
         public bool AsGiven { get; }
 
-        private Schematic Effective => AsGiven ? Schematic : Variants.Active(Schematic);
+        private Schematic Effective => AsGiven ? Schematic : Variants.Active(Schematic, Library);
         public override string Kind => "circuit";
         public override string Title => Schematic.Title;
         protected override double AmbientC => Ambient;

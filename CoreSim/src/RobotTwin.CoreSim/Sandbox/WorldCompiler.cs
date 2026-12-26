@@ -163,7 +163,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     pkg = design.Package;
-                    sch = Variants.Active(pkg.Schematic);   // [variants] the board runs its design's active alternative
+                    sch = Variants.Active(pkg.Schematic, library);   // [variants] the board runs its design's active alternative
                 }
                 else if (o.Kind == WorldObjectKind.Component && o.PartId != null)
                 {

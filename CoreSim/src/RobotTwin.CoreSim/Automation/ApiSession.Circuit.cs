@@ -146,7 +146,7 @@ namespace RobotTwin.CoreSim.Automation
             Add("circuit.param_sweep", "{ref, param, from, to, points=21, log?, nets?[], ambient?} → {ref, param, values[], nets{name: []}, current[], failed}", p =>
             {
                 string r = J.ReqStr(p, "ref"), param = J.ReqStr(p, "param");
-                var circuit = Variants.Active(CopyOf(Draft).Schematic);   // swept on a copy: the draft is not touched
+                var circuit = Variants.Active(CopyOf(Draft).Schematic, _host.Library);   // swept on a copy: the draft is not touched
                 var part = circuit.Parts.FirstOrDefault(x => string.Equals(x.RefDes, r, StringComparison.OrdinalIgnoreCase))
                            ?? throw ApiException.Missing("part", r, circuit.Parts.Select(x => x.RefDes));
                 var keys = ParameterSweep.Sweepable(part, _host.Library).Select(x => x.Key).ToList();
@@ -739,7 +739,7 @@ namespace RobotTwin.CoreSim.Automation
             double ambient = J.Celsius(p, "ambient", 25);
             sch.Tolerances = set.Mode == ToleranceMode.Nominal && set.Seed == 1 && set.Runs == 50 ? null : set;
             var values = new JsonArray();
-            var active = Variants.Active(sch);
+            var active = Variants.Active(sch, _host.Library);
             foreach (var part in active.Parts)
                 foreach (var d in ToleranceModel.Preview(active, _host.Library, part, set, 0, ambient))
                     values.Add(new JsonObject
@@ -753,7 +753,7 @@ namespace RobotTwin.CoreSim.Automation
         private JsonNode CircuitMonteCarlo(JsonObject p)
         {
             var design = CopyOf(Draft).Schematic;
-            var circuit = Variants.Active(design);
+            var circuit = Variants.Active(design, _host.Library);
             string net = J.ReqStr(p, "net");
             var nets = CircuitCompiler.Compile(circuit, _host.Library).NodeByNet.Keys;
             net = nets.FirstOrDefault(n => string.Equals(n, net, StringComparison.OrdinalIgnoreCase)) ?? throw ApiException.Missing("net", net, nets);
