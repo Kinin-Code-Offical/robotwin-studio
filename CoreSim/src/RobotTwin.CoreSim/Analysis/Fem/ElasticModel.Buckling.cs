@@ -48,8 +48,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
+                var six = way != null ? new double[6] : null;
                 Array.Clear(ke, 0, ke.Length);
                 foreach (var (l, wq) in Degree5)
                 {
@@ -72,6 +72,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                     double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                     double sxx = tr + 2 * mu * exx, syy = tr + 2 * mu * eyy, szz = tr + 2 * mu * ezz, sxy = mu * gxy, syz = mu * gyz, szx = mu * gzx;
+                    if (way != null)
+                    {
+                        (six![0], six[1], six[2], six[3], six[4], six[5]) = (sxx, syy, szz, sxy, syz, szx);
+                        way.AddStress(exx - free, eyy - free, ezz - free, gxy, gyz, gzx, six, 0);
+                        (sxx, syy, szz, sxy, syz, szx) = (six[0], six[1], six[2], six[3], six[4], six[5]);
+                    }
+
                     for (int a = 0; a < _npe; a++)
                     {
                         // σ·∇Na

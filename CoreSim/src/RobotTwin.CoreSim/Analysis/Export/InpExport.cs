@@ -49,9 +49,26 @@ namespace RobotTwin.CoreSim.Analysis.Export
             }
 
             sb.AppendLine("*MATERIAL, NAME=MAT");
-            sb.AppendLine("*ELASTIC");
-            sb.AppendLine($"{F(r.ExportYoung)}, {r.ExportPoisson.ToString(ci)}");
-            sb.AppendLine("*SOLID SECTION, ELSET=EALL, MATERIAL=MAT");
+            if (r.Fibres is { } fibres)
+            {
+                // [lif-esnekligi] its fibres along the first axis of its own directions
+                sb.AppendLine("*ELASTIC, TYPE=ENGINEERING CONSTANTS");
+                var c = fibres.Constants;
+                sb.AppendLine($"{F(c.Along)}, {F(c.Across)}, {F(c.Across)}, {F(c.Nu)}, {F(c.Nu)}, {F(c.NuAcross)}, {F(c.Slide)}, {F(c.Slide)}");
+                sb.AppendLine(F(c.Across / (2 * (1 + c.NuAcross))));
+                var way = fibres.Way;
+                var side = (Math.Abs(way.X) < 0.6 ? Mechanics.Vec3.UnitX : Mechanics.Vec3.UnitY).Cross(way).Normalized();
+                sb.AppendLine("*ORIENTATION, NAME=GRAIN");
+                sb.AppendLine($"{F(way.X)}, {F(way.Y)}, {F(way.Z)}, {F(side.X)}, {F(side.Y)}, {F(side.Z)}");
+                sb.AppendLine("*SOLID SECTION, ELSET=EALL, MATERIAL=MAT, ORIENTATION=GRAIN");
+            }
+            else
+            {
+                sb.AppendLine("*ELASTIC");
+                sb.AppendLine($"{F(r.ExportYoung)}, {r.ExportPoisson.ToString(ci)}");
+                sb.AppendLine("*SOLID SECTION, ELSET=EALL, MATERIAL=MAT");
+            }
+
             sb.AppendLine("*BOUNDARY");
             foreach (int dof in r.ExportFixed!) sb.Append(dof / 3 + 1).Append(", ").Append(dof % 3 + 1).Append(", ").Append(dof % 3 + 1).AppendLine(", 0.");
             sb.AppendLine("*STEP");

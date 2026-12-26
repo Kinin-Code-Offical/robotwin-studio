@@ -243,7 +243,6 @@ namespace RobotTwin.CoreSim.Sandbox
             // a rigid part's balance under all of it at its hardest: a swing goes past that by so much and no more
             if (Balance(body, part, hard, gravity, strength) is not { } stiff || !(stiff.Item2.Used * MostAhead >= 1)) return null;
 
-            var material = part.Solid;
             var (others, ends) = Beside(body, turn);
             var places = new List<Vec3>();
             double shortest = double.PositiveInfinity;
@@ -256,6 +255,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var axis = body.PrincipalAxes.Rotate(unit);
                 if (ultimate < part.Material.Ultimate && part.Span(axis) < 0.6 * longest) continue;   // [canli-hasar] it bends along its length, not across it
                 if (part.Along(axis, SectionChain.Fewest, null) is not { } rough) continue;
+                var material = part.Material.Weak is { Layers: false } grain ? part.Solid.Lengthwise(grain.Axis.Dot(axis)) : part.Solid;   // [lif-esnekligi]
                 var probe = new StruckPart(rough, material.E, material.Nu, strength, others);
                 Into(probe);
                 if (double.IsInfinity(shortest)) return null;

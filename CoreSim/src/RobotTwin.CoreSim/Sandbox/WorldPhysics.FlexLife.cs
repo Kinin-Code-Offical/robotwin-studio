@@ -92,11 +92,12 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly double[] _closed;
         private readonly double[] _cycles;
 
-        internal FlexFatigueLife(string part, string name, StructuralMaterial material, int sections)
+        internal FlexFatigueLife(string part, string name, StructuralMaterial material, int sections, WeakPlanes? weak = null)
         {
             Part = part;
             Name = name;
             Material = material;
+            Weak = weak;
             _fibres = Enumerable.Range(0, 4 * (sections + 1)).Select(_ => new StreamingRainflow()).ToArray();
             _closed = new double[_fibres.Length];
             _cycles = new double[_fibres.Length];
@@ -115,8 +116,43 @@ namespace RobotTwin.CoreSim.Sandbox
 
         internal bool Told;
 
+        /// <summary>[katman-esnek] The planes it comes apart along, in its sections' frame; null for a material as strong every way.</summary>
+        internal WeakPlanes? Weak { get; }
+
+        // what the most worn plane feels of a fibre's stress, pulled and pressed (a plane whose normal has x of the pull's way takes x² of it as pull, x·√(1 − x²) as slide)
+        private (double Pulled, double Pressed)[]? _felt;
+
+        private (double Pulled, double Pressed)[] Felt()
+        {
+            if (_felt != null) return _felt;
+            var felt = new System.Collections.Generic.List<(double, double)>();
+            foreach (var q in Weak?.Counted() ?? Array.Empty<Vec3>())
+            {
+                double pull = q.X * q.X / Weak!.Opens, slide = Math.Abs(q.X) * Math.Sqrt(Math.Max(0, 1 - q.X * q.X)) / Weak.Slides;
+                felt.Add((Math.Sqrt(pull * pull + slide * slide), slide));
+            }
+
+            // one that feels no more than another, pulled and pressed, is never the worst; nor is one that feels nothing
+            return _felt = felt.Where((a, i) => (a.Item1 > 1e-9 || a.Item2 > 1e-9) && !felt.Where((b, j) => b.Item1 >= a.Item1 && b.Item2 >= a.Item2 && (b != a || j < i)).Any()).ToArray();
+        }
+
         /// <summary>A cycle's damage: Goodman's fully reversed amplitude on the S-N line.</summary>
         public double CycleDamage(double range, double mean, double count)
+        {
+            double worst = Damaged(range, mean, count);
+            foreach (var (pulled, pressed) in Felt())
+            {
+                // [katman-esnek] between its layers it wears as the whole would under what they feel: pressed, they only slide
+                double hi = mean + range / 2, lo = mean - range / 2;
+                hi *= hi > 0 ? pulled : pressed;
+                lo *= lo > 0 ? pulled : pressed;
+                worst = Math.Max(worst, Damaged(hi - lo, (hi + lo) / 2, count));
+            }
+
+            return worst;
+        }
+
+        private double Damaged(double range, double mean, double count)
         {
             double amplitude = range / 2, ultimate = Material.Ultimate;
             if (mean >= ultimate) return count;
@@ -196,7 +232,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (it.FlexInfo?.Last is not { } r || r.SectionMoments == null) continue;
                 if (!_flexLives.TryGetValue(it.Object.Id, out var life))
-                    _flexLives[it.Object.Id] = life = new FlexFatigueLife(it.Object.Id, it.Object.Name, it.FlexInfo.Material, r.SectionMoments.Length);
+                    _flexLives[it.Object.Id] = life = new FlexFatigueLife(it.Object.Id, it.Object.Name, it.FlexInfo.Material, r.SectionMoments.Length, it.FlexInfo.Weak);
                 life.Add(r, dt);
                 if (life.Told) continue;
                 var worst = life.Worst;

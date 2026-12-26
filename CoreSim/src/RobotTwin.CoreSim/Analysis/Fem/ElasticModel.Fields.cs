@@ -50,8 +50,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             strain[3] = 0.5 * (gradU[1] + gradU[3]);
             strain[4] = 0.5 * (gradU[5] + gradU[7]);
             strain[5] = 0.5 * (gradU[2] + gradU[6]);
-            var m = Effective(element);
-            double lam = m.Lame, mu = m.ShearModulus;
+            var way = Elastic(element, out _, out double lam, out double mu);
             double tr = lam * (strain[0] + strain[1] + strain[2]) - (3 * lam + 2 * mu) * free;
             stress[0] = tr + 2 * mu * strain[0];
             stress[1] = tr + 2 * mu * strain[1];
@@ -59,11 +58,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             stress[3] = 2 * mu * strain[3];
             stress[4] = 2 * mu * strain[4];
             stress[5] = 2 * mu * strain[5];
+            way?.AddStress(strain[0] - free, strain[1] - free, strain[2] - free, 2 * strain[3], 2 * strain[4], 2 * strain[5], stress, 0);
             if (InitialStrain != null)
             {
                 // [sunme] less what its initial strain carries
                 var s0 = new double[6];
-                InitialStress(element, l, lam, mu, s0);
+                InitialStress(element, l, way, lam, mu, s0);
                 for (int c = 0; c < 6; c++) stress[c] -= s0[c];
             }
 

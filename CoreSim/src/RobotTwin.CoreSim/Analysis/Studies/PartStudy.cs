@@ -808,6 +808,7 @@ namespace RobotTwin.CoreSim.Analysis.Studies
 
             Contradictions(part, study, c);   // [fem-yukler]
             if (study.Weak != null && study.Kind is PartStudy.RandomVibration or PartStudy.Crack) c.Warnings.Add(study.Weak.Layers ? "Bu analiz katmanların arasını zayıf saymaz." : "Bu analiz lifin yanını zayıf saymaz.");   // [katman-calisma]
+            if (study.Weak is { Layers: false } && study.Kind == PartStudy.Plastic) c.Warnings.Add("Akma hesabı lifin yanını boyu kadar sert sayar.");   // [lif-esnekligi]
             if (StructuralMaterial.Names.All(n => !string.Equals(StructuralMaterial.For(study.Material).Name, StructuralMaterial.For(n).Name, StringComparison.Ordinal)))
                 c.Warnings.Add("Malzeme tanınmadı: PLA kullanılır.");
             return c;

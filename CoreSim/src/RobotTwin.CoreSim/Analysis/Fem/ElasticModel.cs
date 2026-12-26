@@ -390,8 +390,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
-                var me = Effective(e);   // [fem-isil-gerilme] a layered part: each element its own material; [malzeme-sicaklik] at its temperature
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);   // [fem-isil-gerilme] a layered part: each element its own material; [malzeme-sicaklik] at its temperature
                 Array.Clear(ke, 0, ke.Length);
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -415,6 +414,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             ke[r0 + 2 * m3] += w * (lam * az * bx + mu * ax * bz);
                             ke[r0 + 2 * m3 + 1] += w * (lam * az * by + mu * ay * bz);
                             ke[r0 + 2 * m3 + 2] += w * (lam * az * bz + mu * az * bz + dot);
+                            way?.AddStiffness(ke, r0, m3, w, new Vec3(ax, ay, az), new Vec3(bx, by, bz));
                         }
                     }
                 }
@@ -1102,8 +1102,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out var me, out double lam, out double mu);
                 for (int a = 0; a < _npe; a++)
                 {
                     Gradients(el, shapes[a], g);
@@ -1122,7 +1121,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     }
 
                     // [fem-isil-gerilme] the free thermal strain where the node is: the part's uniform α·ΔT and its own temperature's
-                    double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * (ThermalStrain + FreeStrainAt(e, el[a]));
+                    double free = ThermalStrain + FreeStrainAt(e, el[a]), tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                     int o = el[a] * 6;
                     yieldAt[el[a]] = Math.Min(yieldAt[el[a]], me.Yield);
                     if (partsAt != null) partsAt[el[a]] = Math.Min(partsAt[el[a]], me.Ultimate);
@@ -1132,11 +1131,12 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     s[o + 3] += mu * gxy;
                     s[o + 4] += mu * gyz;
                     s[o + 5] += mu * gzx;
-                    Prestress(e, lam, mu, s, o);   // [fem-ag-iyilestirme] a bolt's preload strain
+                    way?.AddStress(exx - free, eyy - free, ezz - free, gxy, gyz, gzx, s, o);
+                    Prestress(e, way, lam, mu, s, o);   // [fem-ag-iyilestirme] a bolt's preload strain
                     if (InitialStrain != null)
                     {
                         // [sunme] less what its initial strain carries
-                        InitialStress(e, own[a], lam, mu, s0);
+                        InitialStress(e, own[a], way, lam, mu, s0);
                         for (int c = 0; c < 6; c++) s[o + c] -= s0[c];
                     }
                     count[el[a]]++;

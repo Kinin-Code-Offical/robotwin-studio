@@ -78,6 +78,58 @@ namespace RobotTwin.CoreSim.Sandbox
         internal static double SolidShare(WorldObject o, string material) =>
             o.Infill < 1 && MechatronicSystem.IsPrinted(material) ? MaterialDensity.Printed(1, o.Infill) : 1;
 
+        /// <summary>[katman-esnek] A flexible body's own: its material as its infill leaves it, a fibrous one as stiff as its fibres are along this axis of it.</summary>
+        private static StructuralMaterial FlexStuff(WorldObject o, Vec3 size, int axis)
+        {
+            var m = MaterialOf(o).Structure().Filled(SolidShare(o, o.Material ?? string.Empty));
+            return m.Grain == MaterialGrain.Fibres && GrainOf(o, size) is { } way ? m.Lengthwise(way.Dot(Along(axis, 1))) : m;   // [lif-esnekligi]
+        }
+
+        /// <summary>
+        /// [katman-esnek] A flexible body's weak planes in the frame of its sections (x along it, y its side A, z its side B); null for one as strong every way.
+        /// </summary>
+        private static WeakPlanes? FlexWeak(WorldObject o, Vec3 size, StructuralMaterial m, int axis) =>
+            GrainOf(o, size) is { } way ? WeakPlanes.Of(m, new Vec3(way.Dot(Along(axis, 1)), way.Dot(Along((axis + 1) % 3, 1)), way.Dot(Along((axis + 2) % 3, 1)))) : null;
+
+        /// <summary>
+        /// [katman-esnek] How near a beam's section is to coming apart along its weak planes, at the fibre its bending pulls most and with torsion's shear at the
+        /// middle of its long side and of its short one (0.743 of it for a thin section, as much for a square: Saint-Venant).
+        /// </summary>
+        private static double SplitOf(FlexInfo f, WeakPlanes w, double sigma, double tau, out Vec3 across)
+        {
+            double ultimate = f.Ultimate0 * (f.Yield0 > 0 ? f.Yield / f.Yield0 : 1);
+            if (!w.Layers && Math.Abs(w.Axis.X) > 0.9999)
+            {
+                across = Vec3.UnitY;
+                return tau / (w.Slides * ultimate);   // its fibres run along it: only torsion slides them
+            }
+
+            var s = f.Stress6 ??= new double[6];
+            (s[0], s[1], s[2], s[4]) = (sigma, 0, 0, 0);
+            double y, z, most = 0;
+            across = Vec3.UnitX;
+            if (f.Rod)
+            {
+                double l = Math.Sqrt(w.Axis.Y * w.Axis.Y + w.Axis.Z * w.Axis.Z);
+                (y, z) = l > 1e-6 ? (w.Axis.Y / l, w.Axis.Z / l) : (1, 0);
+                (s[3], s[5]) = (tau * y, tau * z);
+                return w.At(s, 0, ultimate, out across);
+            }
+
+            double r = Math.Min(f.SideA, f.SideB) / Math.Max(f.SideA, f.SideB), less = 0.743 + 0.257 * r * r;
+            for (int k = 0; k < 2; k++)
+            {
+                bool alongA = k == 0;
+                double here = tau * (alongA == f.SideA >= f.SideB ? 1 : less);
+                (s[3], s[5]) = alongA ? (here, 0.0) : (0.0, here);
+                double v = w.At(s, 0, ultimate, out var q);
+                if (v <= most) continue;
+                (most, across) = (v, q);
+            }
+
+            return most;
+        }
+
         /// <summary>What an object is as a solid: its material, a print that is not solid as weak and as soft as its walls and its infill leave it.</summary>
         public static StructuralMaterial SolidOf(WorldObject o, string material) => StructuralMaterial.For(material).Filled(SolidShare(o, material));
     }

@@ -167,6 +167,8 @@ Testler: `CableStretchTests`. 22 AWG tel: 0,3255 mm² bakır, E·A 38,1 kN, akma
 | <!--v:flex.arc-sag-->200 mm yarıçaplı çeyrek daire çelik şerit (20 × 1 mm), ayağından ankastre, kendi ağırlığı: uç sehimi (aynı merkez çizgisinde birim yük yöntemi) | 2,267 mm | 2,314 mm | +0,047 mm | +2,1 % | ±5 % |
 | <!--v:flex.arc-forward-->Aynı şeridin ucunun öne yatması | 2,910 mm | 2,933 mm | +0,022 mm | +0,8 % | ±5 % |
 | <!--v:flex.panel-->200 mm genişliğinde çeyrek silindir panel, aynı yük: serbest kenarın yer değiştirmesi (geniş plaka D·b; şerit E·I 3,843 mm) | 3,520 mm | 3,527 mm | +0,007 mm | +0,2 % | D·b'nin −%10'u … E·I'nın +%10'u |
+| <!--v:flex.wood-across-->Bir ucundan tutulan, lifi enine duran 200 × 10 × 3 mm çam çıta, kendi ağırlığı: uç sehimi (q·L⁴/(8·E⊥·I)) | 1,863 mm | 1,854 mm | −0,009 mm | −0,5 % | −6 / +3 % |
+| <!--v:flex.layers-snap-->Katmanları boyuna dik basılmış, bir ucundan tutulan esnek PLA şerit, ağırlığı artırılıyor: katmanlarının arasından koptuğu ağırlık (Z·b·h²/6 momentinde) | 1,000 N | 1,019 N | +0,019 N | +1,9 % | ±%4 |
 | <!--v:flex.bimetal-->100 × 10 × 1 mm bimetal şerit (yarısı Invar, yarısı pirinç), bir ucu ankastre, +49,7 K: ucun kıvrılması (Timoshenko) | 6,930 mm | 6,933 mm | +0,003 mm | +0,05 % | ±3 % |
 | <!--v:flex.hinge-hardening-->İlk kesitini plastik momentine getiren ağırlığın 1,15 katı altındaki 100 × 10 × 3 mm çelik çubuk: ağırlığının mafsala verdiği moment, Mp + (H/E)·k·θp'ye göre (Mp 5,288 N·m) | 5,645 N·m | 5,692 N·m | +0,047 N·m | +0,8 % | (H/E)·k·θp'nin ±%25'i |
 | <!--v:flex.plate-hinge-->Bir kenarından sıkılı 200 × 200 × 3 mm çelik plaka, ilk mafsalının ağırlığının 1,05 katı altında: ağırlığının ilk sırasına birim genişlikte verdiği moment, mp + (H/E)·(D/ℓ)·θp'ye göre (mp = σy·h²/4 = 528,75 N·m/m) | 536,6 N·m/m | 533,6 N·m/m | −3,0 N·m/m | −0,6 % | ±3 % |
@@ -342,6 +344,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.modal-1-->Doğal frekans: 200 × 10 × 10 mm çelik konsol, 1. eğilme (Euler–Bernoulli, βL = 1,8751) | 203,8 Hz | 204,1 Hz | +0,3 Hz | +0,14 % | ±2 % |
 | <!--v:fem.modal-2-->Aynı konsol, 2. eğilme (βL = 4,6941; kayma ve dönme ataleti düşürür) | 1277,5 Hz | 1264,8 Hz | −12,7 Hz | −1,0 % | −4 / +2 % |
 | <!--v:fem.buckling-1-->Burkulma: 200 × 10 × 10 mm çelik kolon, bir ucu tutulu, öbür ucundan ekseni boyunca itilen (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0,13 % | −2 / +1 % |
+| <!--v:fem.fibres-askew-->Lifi çekme yönüne 45° duran çam blok: esneklik modülü (1/E = c⁴/E∥ + s⁴/E⊥ + s²c²(1/G − 2ν/E∥)) | 1,3557 GPa | 1,3557 GPa | 0,0000 GPa | ≈0 % | ±10⁻⁶ |
+| <!--v:fem.wood-across-->Bir ucu ankastre, lifi enine duran çam çıta: uç sehimi (Timoshenko kirişi, E⊥ ile) | 6,025 mm | 6,010 mm | −0,015 mm | −0,25 % | ±%3 |
 | <!--v:fem.large-bend-->Büyük sehim: ucunda 2·EI/L² ölü yük taşıyan 200 × 5 × 5 mm çelik konsolun ucunun inişi (elastika) | 98,69 mm | 98,45 mm | −0,25 mm | −0,2 % | ±%2 |
 | <!--v:fem.postbuckling-->Burkulma sonrası: aynı çubuk ekseni boyunca Euler yükünün 1,2 katına itilince ucunun yana sehimi (burkulma sonrası elastika) | 129,8 mm | 128,2 mm | −1,6 mm | −1,2 % | ±%2 |
 | <!--v:fem.hertz-->Temas: 1,5 mm temas yarıçapı için katı düzleme bastırılan çelik kürenin (R 10 mm) tepe basıncı (Hertz; ağ altında 0,15 mm'ye ikiye bölünerek inceltildi) | 20,99 GPa | 20,94 GPa | −0,05 GPa | −0,2 % | ±%5 |

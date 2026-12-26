@@ -145,13 +145,22 @@ namespace RobotTwin.CoreSim.Sandbox
         private void AddFlexPlate(Item it, double mass, string material, FlexPlate p)
         {
             var o = it.Object;
-            var mat = MaterialOf(o).Structure();
+            var whole = new Vec3(o.SizeX, o.SizeY, o.SizeZ);
+            var mat = FlexStuff(o, whole, p.AxisU);   // [lif-esnekligi] fibres: as stiff as they are along u
             double e = mat.E, nu = Math.Max(0, Math.Min(0.49, mat.Nu)), h = p.Wall, cu = p.CellU, cv = p.CellV;
-            double d = e * h * h * h / (12 * (1 - nu * nu));
+            double d = e * h * h * h / (12 * (1 - nu * nu)), v = 1, c = nu, t = 1 - nu, eV = e, g = e / (2 * (1 + nu));
+            if (GrainOf(o, whole) is { } run && FibreStiffness.Of(MaterialOf(o).Structure(), new Vec3(run.Dot(Along(p.AxisU, 1)), run.Dot(Along(p.AxisV, 1)), run.Dot(Along(p.AxisN, 1)))) is { } fibres)
+            {
+                var (quu, qvv, quv, shear) = fibres.InPlane();
+                double solid = SolidShare(o, o.Material ?? string.Empty), i = solid * h * h * h / 12;
+                (d, v, c, t) = (quu * i, qvv / quu, quv / quu, 2 * shear / quu);
+                (eV, g) = (FlexStuff(o, whole, p.AxisV).E, shear * solid);
+            }
+
             double c2 = cu * cu / (cu * cu + cv * cv), s2 = 1 - c2;
-            double kd = nu * d / (4 * c2 * s2);                     // each diagonal family's energy coefficient
-            double kU = d / 2 - 2 * c2 * c2 * kd, kV = d / 2 - 2 * s2 * s2 * kd;
-            double tw = Math.Max(0, d * (1 - 3 * nu) / 2);          // each side's twist
+            double kd = c * d / (4 * c2 * s2);                      // each diagonal family's energy coefficient
+            double kU = Math.Max(0, d / 2 - 2 * c2 * c2 * kd), kV = Math.Max(0, v * d / 2 - 2 * s2 * s2 * kd);
+            double tw = Math.Max(0, d * (t - 2 * c) / 2);           // each side's twist
             double zeta = Within(o, FlexDampingKey, MaterialOf(o).LossFactor / 2);   // [d2-9] its material's
             double rhoH = mass / (p.Lu * p.Lv);
             // stiffness-proportional damping tuned at the cantilever plate's first mode (λ² ≈ 3.5 on the long side)
@@ -208,10 +217,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
 
             it.Flex = pieces.ToList();
-            foreach (var piece in pieces) (piece.BendImpedance, piece.FaceAxis) = (8 * Math.Sqrt(d * rhoH), p.AxisN);   // [darbe-levha]
+            foreach (var piece in pieces) (piece.BendImpedance, piece.FaceAxis) = (8 * Math.Sqrt(d * Math.Sqrt(v) * rhoH), p.AxisN);   // [darbe-levha]
             it.FlexLengths = lengths;
             it.FlexAxis = p.AxisU;
-            var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateNu = nu, Material = mat, Yield0 = mat.Yield };
+            var info = new FlexInfo { Plate = p, Yield = mat.Yield, Length = p.Lu, Piece = cu, RootStatic = o.IsStatic, PlateD = d, PlateV = v, PlateC = c, PlateT = t, Material = mat, Yield0 = mat.Yield, Ultimate0 = mat.Ultimate };
+            // [katman-esnek] its planes in its cells' own axes; layers that lie in it are not opened by its bending
+            if (GrainOf(o, whole) is { } way && WeakPlanes.Of(mat, new Vec3(way.Dot(Along(p.AxisU, 1)), way.Dot(Along(p.AxisV, 1)), way.Dot(Along(p.AxisN, 1)))) is { } weak && !(weak.Layers && Math.Abs(weak.Axis.Z) > 0.9999)) info.Weak = weak;
             it.FlexInfo = info;
             var V = q.Rotate(Along(p.AxisV, 1));   // the arc turns about it: the same everywhere
             Vec3 UAt(Quat turn) => q.Rotate(turn.Rotate(alongU));   // u's direction where the panel has turned so
@@ -220,8 +231,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             // [esnek-birlikte] each side also stretches and shears as the sheet between its two pieces does: across the gap E·h, in
             // the plane 2·G·h (the sides of u and of v share a shear, each turned half of it), through the thickness 5/6·G·h
-            double g = e / (2 * (1 + nu));
-            Vec3 Stretch(double w, double gap) => new Vec3(e, 2 * g, g * 5 / 6) * (h * w / gap);
+            Vec3 Stretch(double e, double w, double gap) => new Vec3(e, 2 * g, g * 5 / 6) * (h * w / gap);
 
             SceneJoint Join(SceneBody a, SceneBody b, Vec3 anchorLocal, Vec3 axis, Vec3 secondary, Vec3 k, bool point, string name)
             {
@@ -249,17 +259,17 @@ namespace RobotTwin.CoreSim.Sandbox
                         var k = new Vec3(2 * tw * w / cu, 2 * kU * w / cu, e * h * w * w * w / 12 / cu);
                         var (at, bend) = Surface(-p.Lu / 2 + (i - 0.5) * cu, p.CentresV[j]);
                         var joint = Join(pieces[p.Index(i - 1, j)], pieces[p.Index(i, j)], at, UAt(bend), V, k, true, o.Id + ":esnek-u" + i + "-" + j);
-                        joint.PointStiffness = Stretch(w, cu);
+                        joint.PointStiffness = Stretch(e, w, cu);
                         info.PlateJoints.Add((joint, 0, w, i, j));
                     }
 
                     if (j > 0)
                     {
                         double w = p.LengthsU[i];
-                        var k = new Vec3(2 * tw * w / cv, 2 * kV * w / cv, e * h * w * w * w / 12 / cv);
+                        var k = new Vec3(2 * tw * w / cv, 2 * kV * w / cv, eV * h * w * w * w / 12 / cv);
                         var (at, bend) = Surface(p.CentresU[i], -p.Lv / 2 + (j - 0.5) * cv);
                         var joint = Join(pieces[p.Index(i, j - 1)], pieces[p.Index(i, j)], at, V, UAt(bend), k, true, o.Id + ":esnek-v" + i + "-" + j);
-                        joint.PointStiffness = Stretch(w, cv);
+                        joint.PointStiffness = Stretch(eV, w, cv);
                         info.PlateJoints.Add((joint, 1, w, i, j));
                     }
                 }
@@ -373,16 +383,16 @@ namespace RobotTwin.CoreSim.Sandbox
         private static bool PlateHinges(FlexInfo f, double[] ku, double[] kv)
         {
             var p = f.Plate!;
-            double h = p.Wall, d = f.PlateD, nu = f.PlateNu, mp = f.Yield * h * h / 4;
+            double h = p.Wall, mp = f.Yield * h * h / 4;
             double hard = f.Material is { } m0 && m0.E > 0 ? m0.Hardening / m0.E : 0;
-            if (mp <= 0 || d <= 0) return false;
+            if (mp <= 0 || f.PlateD <= 0) return false;
             double[,]? setU = null, setV = null;
             for (int q = 0; q < f.PlateJoints.Count; q++)
             {
                 var (joint, dir, _, i, j) = f.PlateJoints[q];
                 if (joint.Broken) continue;
                 int a = dir == 0 ? p.Index(i - 1, j) : p.Index(i, j - 1), b = p.Index(i, j);
-                double l = dir == 0 ? p.CellU : p.CellV, k1 = d / l;
+                double l = dir == 0 ? p.CellU : p.CellV, d = dir == 0 ? f.PlateD : f.PlateD * f.PlateV, nu = dir == 0 ? f.PlateC : f.PlateC / f.PlateV, k1 = d / l;
                 double across = dir == 0 ? (kv[a] + kv[b]) / 2 : (ku[a] + ku[b]) / 2;
                 double m = d * ((joint.Swing1 - f.PlateRest![q]) / l + nu * across);
                 double cap = mp + hard * k1 * f.PlateHardened![q];
@@ -421,7 +431,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var stresses = f.PlateStresses!;
             // [flex-plate] [shared] held at both ends its thermal stress adds to the bending stress on the compressed face, in every cell
             double thermal = f.ThermalStress;
-            double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Wall, d = f.PlateD, nu = f.PlateNu;
+            double split = 0, splitAt = 0, ultimate = f.Ultimate0 * (f.Yield0 > 0 ? f.Yield / f.Yield0 : 1);   // [katman-esnek]
+            double best = 0, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, h = p.Wall, d = f.PlateD, c = f.PlateC;
             for (int i = 0; i <= p.Nu; i++)
             {
                 for (int j = 0; j <= p.Nv; j++)
@@ -433,7 +444,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         continue;
                     }
 
-                    double mu = d * (ku[k] + nu * kv[k]), mv = d * (kv[k] + nu * ku[k]), muv = d * (1 - nu) * kuv[k];
+                    double mu = d * (ku[k] + c * kv[k]), mv = d * (f.PlateV * kv[k] + c * ku[k]), muv = d * f.PlateT * kuv[k];
                     double su = 6 * mu / (h * h), sv = 6 * mv / (h * h), tau = 6 * muv / (h * h);
                     double sigma = Math.Max(Math.Abs(su), Math.Abs(sv)), eq;
                     if (thermal != 0)
@@ -442,6 +453,18 @@ namespace RobotTwin.CoreSim.Sandbox
                         eq = Math.Sqrt(sigma * sigma + 3 * tau * tau);
                     }
                     else eq = Math.Sqrt(su * su - su * sv + sv * sv + 3 * tau * tau);   // von Mises' plane stress
+
+                    if (f.Weak is { } weak && (Math.Abs(su) + Math.Abs(sv) + 2 * Math.Abs(tau) + Math.Abs(thermal)) > split * weak.Least * ultimate)
+                    {
+                        // both faces: what bends one open presses the other
+                        var s = f.Stress6 ??= new double[6];
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            (s[0], s[1], s[2], s[3], s[4], s[5]) = (side * su + thermal, side * sv, 0, side * tau, 0, 0);
+                            double v = weak.At(s, 0, ultimate, out _);
+                            if (v > split) (split, splitAt) = (v, p.Lu / 2 + p.CentresU[i]);
+                        }
+                    }
 
                     stresses[k] = eq;
                     if (eq <= best) continue;
@@ -463,7 +486,17 @@ namespace RobotTwin.CoreSim.Sandbox
             if (f.Plastic)
                 for (int q = 0; q < f.PlateJoints.Count; q++)
                     if (f.PlateJoints[q] is { Dir: 0 } side && side.J == p.Nv / 2) residual += Math.Abs(f.PlateRest![q]) * (p.Lu - (side.I - 0.5) * p.CellU);
-            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, f.Plastic, residual, thermalStress: thermal);
+            f.Last = new FlexReading((tip - rigid).Length, bestM, bestSigma, bestTau, best, f.Yield, where, f.Plastic, residual, thermalStress: thermal, split: split, layered: f.Weak?.Layers == true);
+            if (split >= 1 && !f.SplitTold)
+            {
+                f.SplitTold = true;
+                bool layers = f.Weak!.Layers;
+                Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, PhysicsEventKind.Yielded, EventCodes.FlexSplit,
+                    $"{it.Object.Name}: kökten {splitAt * 1000:0} mm'de {(layers ? "katmanlarının arası açıldı" : "lifi boyunca yarıldı")}: taşıdığının {split:0.00} katı",
+                    Invariant($"{it.Object.Name}: {(layers ? "its layers parted" : "split along its grain")} {splitAt * 1000:0} mm from the root: {split:0.00} times what it bears"),
+                    split, true));
+            }
+
             if (!f.Yielded && best >= f.Yield && f.Yield > 0)
             {
                 f.Yielded = true;

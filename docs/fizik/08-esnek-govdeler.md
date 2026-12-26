@@ -38,6 +38,24 @@ D = \frac{E\,h^3}{12(1 - \nu^2)}, \qquad U = \frac{D}{2}\left[\kappa_u^2 + \kapp
 
 Bu yüzden dar bir şerit kiriş gibi $`E\,I`$ ile eğilir ve enine serbestçe kıvrılır, geniş bir levha $`D`$ ile eğilir. Her parçanın eğrilikleri kenarlarının dönüşlerinden gelir. $`m = D(\kappa + \nu\kappa')`$ ve $`D(1-\nu)\kappa_{uv}`$ momentlerinden yüzey gerilmeleri $`6m/h^2`$ ve düzlem gerilmede von Mises çıkar. Her parçanın gerilmesi tutulur; render plakayı hücre hücre bununla boyar. Kendi ağırlığıyla sarkan 200 mm'lik çelik plakanın ortasında kökteki hücre 3,63 MPa taşır; geniş konsolun $`6m/h^2`$'si o hücrenin kenarında 3,88 MPa'dır, enine $`\nu\sigma`$ kısıtı von Mises'i biraz düşürür. Gerilme serbest kenara doğru $`q(a-x)^2/2`$ momenti gibi düşer, serbest kenarda 0,15 MPa olur. Plakada akma yalnızca olay olarak yazılır; plastik mafsal yoktur. Sabit plaka −u kenarı boyunca ankastredir. Parçaların çarpışma kutuları en az 1 mm kalındır; plaka çizilen kalınlığıyla eğilir ve gerilme taşır (0,1 mm'lik bir kâğıt 1 mm'lik bir kart gibi bin kat sert eğilmez). Hiçbir şeye bağlı olmayan esnek plaka havada tek bir yaprak gibi uçar ([düşen plaka](04-aerodinamik.md)).
 
+Ahşap ve karbonda kafesin iki yönü ayrı sertliktedir. Düzlem gerilmenin katsayıları lif yönünden bulunur ($`D_u`$, $`D_v`$, bağlaşım $`D_{uv}`$, burulma $`D_t = G h^3/12`$):
+
+```math
+U = \tfrac12\left[D_u\kappa_u^2 + D_v\kappa_v^2 + 2D_{uv}\,\kappa_u\kappa_v + 4D_t\,\kappa_{uv}^2\right]
+```
+
+Plakanın kenarlarına eğik duran lifin eğilmeyle burulma arasında kurduğu bağ alınmaz.
+
+## Doluluk, katman ve lif
+
+Baskının doluluğu $`E`$'yi, akmayı ve dayanımı ağırlığıyla aynı payla indirir ($`0{,}35 + 0{,}65\times`$doluluk). Lifli malzemede kirişin $`E`$'si boyunun lifle yaptığı açıdan gelir:
+
+```math
+\frac1E = \frac{\cos^4\theta}{E_\parallel} + \frac{\sin^4\theta}{E_\perp} + \sin^2\theta\cos^2\theta\left(\frac1G - \frac{2\nu}{E_\parallel}\right)
+```
+
+Çamda $`E_\perp = 0{,}078\,E_\parallel`$, $`G = 0{,}075\,E_\parallel`$. Kesitin çekilen dış lifinde katmanların ya da lifin payı ölçülür: $`(\sigma/Z)^2 + (\tau/S)^2`$. Bire varınca, zayıf düzlem gövdeyi enine kesiyorsa gövde orada kopar; boyunca gidiyorsa bir kez söylenir, iki yarı yan yana durur. Yorulma da o düzlemde sayılır; bastırılan düzlem yıpranmaz. Ölçütün ayrıntısı: [katman ve lif](../gelistirici/tasarim/katman-dayanimi.md).
+
 ## İnce cidarlı borular
 
 $`r/t \ge 5`$ olan boru kendi duvarıyla da eğilir:

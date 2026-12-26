@@ -79,9 +79,32 @@ Baskının ağırlığı duvarlar (%35) ile içinin doluluğundan bulunuyor. Day
 - Render, kırılma sınamasının ankastre çubuğuna onu koparan yükün 1,3 katında 1,3 der.
 - Hazır dünyaların hiçbirinde kendiliğinden kopan parça yok.
 
-## Kalan
+## Esnek gövdeler
 
-Esnek parçaların akma denetimi yönü bilmez: malzemeyi her yönden aynı sayar.
+Doluluk, esnek gövdenin sertliğini, akmasını ve dayanımını da indirir; önceden yalnız ağırlığı iniyordu ve %20 dolu bir şerit olması gerekenin 0,48'i
+kadar eğiliyordu. Kirişte her kesitin, plakada her hücrenin çekilen yüzünde zayıf düzlemin payı ölçülür. Pay bire varınca düzlem gövdeyi enine
+kesiyorsa eklem kopar, boyunca gidiyorsa olaya bir kez yazılır. Yorulma da düzlemde sayılır.
+
+## Lif yönünde esneklik
+
+Dayanımı yöne bağlayıp sertliği her yönde aynı bırakmak yanlış sonuç veriyordu. Ankastre bir çıtanın dibinde enine daralma engellenir, orada enine
+ν·σ kadar gerilme doğar; E⊥ gerçekte 12 kat küçük olduğu için bu gerilme de küçüktür. Her yönde aynı E ile çıta dayanımının 0,044'ünde yarılmaya
+0,595 yakın çıkıyordu; doğrusu 0,052.
+
+Lifli malzeme life dik her yönde aynıdır (enine izotrop). Beş sabiti vardır:
+
+| Malzeme | E⊥/E∥ | G/E∥ | ν (boyuna) | ν (enine) | Kaynak |
+|---|---|---|---|---|---|
+| Çam | 0,078 | 0,075 | malzemenin | 0,39 | Wood Handbook çizelge 5-1, altı çamın ortası (teğet ve ışın yönlerinin ortalaması) |
+| Balsa | 0,03 | 0,045 | malzemenin | 0,45 | aynı çizelge |
+| Karbon çubuk | 0,08 | 0,04 | malzemenin | 0,4 | tek yönlü karbon–epoksi levhanın bilinen değerleri |
+
+- **Katı çözücü** (`FibreStiffness`): gerilme λ, μ ve lif yönündeki üç ek terimle bulunur; ısıl gerilme, cıvata, burkulma, büyük yer değiştirme, topoloji
+  ve ağ sıklaştırma aynı sınıfı kullanır. Plastik analiz her yönde aynı E ile çözer; ön denetim bunu yazar.
+- **Kirişler** (render'ın kirişi, esnek gövde, vurulan parça): boyun lifle yaptığı açıdaki E, `StructuralMaterial.Lengthwise`.
+- **Esnek plaka**: düzlem gerilmenin Q₁₁, Q₂₂, Q₁₂, Q₆₆ katsayıları. Kenarlara eğik duran lifin eğilme–burulma bağı alınmaz.
+
+Kontrplak, MDF ve FR4 kalınlıkları boyunca da düzlemlerindeki kadar sert sayılır.
 
 ## Tasarım sayfasının analizi
 

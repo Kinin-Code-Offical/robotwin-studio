@@ -100,6 +100,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return _hot[e] ??= MaterialOf(e).AtTemperature(MeanTemperature(e, _nodeTemperature));
         }
 
+        /// <summary>[lif-esnekligi] An element's elasticity: its material, λ and μ, and what its fibres add (null for one as stiff every way).</summary>
+        private FibreStiffness? Elastic(int e, out StructuralMaterial m, out double lam, out double mu)
+        {
+            m = Effective(e);
+            var way = Weak is { Layers: false } weak ? FibreStiffness.Of(m, weak.Axis) : null;
+            (lam, mu) = way != null ? (way.Lame, way.Shear) : (m.Lame, m.ShearModulus);
+            return way;
+        }
+
         private double MeanTemperature(int e, double[] t)
         {
             var el = Mesh.Elements[e];
@@ -138,8 +147,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double k = 3 * me.Lame + 2 * me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
+                double k = 3 * lam + 2 * mu;
                 for (int q = 0; q < rules.Length; q++)
                 {
                     double det = Gradients(el, rules[q], n, dn, g);
@@ -158,6 +167,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                         f[o] += w * g[3 * a];
                         f[o + 1] += w * g[3 * a + 1];
                         f[o + 2] += w * g[3 * a + 2];
+                        if (way == null) continue;
+                        var more = way.FreeLoad(new Vec3(g[3 * a], g[3 * a + 1], g[3 * a + 2])) * (w / k);
+                        f[o] += more.X;
+                        f[o + 1] += more.Y;
+                        f[o + 2] += more.Z;
                     }
                 }
             }
@@ -321,7 +335,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
+                var way = Elastic(e, out var me, out double lam, out double mu);
                 double det = Gradients(el, centre, n, dn, g);
                 double exx = 0, eyy = 0, ezz = 0, gxy = 0, gyz = 0, gzx = 0, t = 0;
                 for (int a = 0; a < _npe; a++)
@@ -338,14 +352,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     if (NodeTemperature != null) t += n[a] * NodeTemperature[na];
                 }
 
-                double lam = me.Lame, mu = me.ShearModulus;
                 double free = ThermalStrain + (NodeTemperature != null ? MaterialOf(e).FreeStrain(ReferenceTemperature, t) : 0);
                 double tr = lam * (exx + eyy + ezz) - (3 * lam + 2 * mu) * free;
                 double sxx = tr + 2 * mu * exx, syy = tr + 2 * mu * eyy, szz = tr + 2 * mu * ezz, txy = mu * gxy, tyz = mu * gyz, tzx = mu * gzx;
-                if (_prestrain != null && _prestrain.TryGetValue(e, out var pre))
+                if (way != null || (_prestrain != null && _prestrain.ContainsKey(e)))
                 {
                     var c6 = new[] { sxx, syy, szz, txy, tyz, tzx };
-                    Prestress(e, lam, mu, c6, 0);
+                    way?.AddStress(exx - free, eyy - free, ezz - free, gxy, gyz, gzx, c6, 0);
+                    Prestress(e, way, lam, mu, c6, 0);
                     (sxx, syy, szz, txy, tyz, tzx) = (c6[0], c6[1], c6[2], c6[3], c6[4], c6[5]);
                 }
                 double along = axis.X * (sxx * axis.X + txy * axis.Y + tzx * axis.Z)

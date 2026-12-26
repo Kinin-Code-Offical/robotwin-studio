@@ -217,7 +217,7 @@ namespace RobotTwin.CoreSim.Sandbox
         public static (double EIa, double EIb, double GJ, double MassPerMetre, Vec3 AxisA, Vec3 AxisB) FlexSection(WorldObject o, Vec3 size, double mass)
         {
             var (axis, _, _) = FlexLayout(size, 2);   // its axis is its longest side, however it is cut
-            var mat = MaterialOf(o).Structure();
+            var mat = FlexStuff(o, size, axis);
             // the two cross-section sides (a after the beam's axis, b after that), each axis the section bends about
             double a = axis == 0 ? size.Y : axis == 1 ? size.Z : size.X, b = axis == 0 ? size.Z : axis == 1 ? size.X : size.Y;
             Vec3 axisA = Along((axis + 1) % 3, 1), axisB = Along((axis + 2) % 3, 1);
@@ -351,6 +351,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             var (axis, centres, lengths) = FlexLayout(size, n);
+            var structure = FlexStuff(o, size, axis);
             double length = axis == 0 ? size.X : axis == 1 ? size.Y : size.Z, l = length / n;
             var (eiA, eiB, gj, perMetre, axisA, axisB) = FlexSection(o, size, mass);
             // [d2-9] its own material's damping unless set: ζ = η/2 (steel 0.0003, PLA 0.015, rubber 0.05)
@@ -368,7 +369,7 @@ namespace RobotTwin.CoreSim.Sandbox
             bool layerOnB = sb <= sa;
             if (layer != null)
             {
-                var m1 = MaterialOf(o).Structure();
+                var m1 = structure;
                 double th = layerOnB ? sb : sa, wd = layerOnB ? sa : sb, t2 = layerShare * th, t1 = th - t2;
                 double zn = (m1.E * t1 * t1 / 2 + layer.E * t2 * (t1 + t2 / 2)) / (m1.E * t1 + layer.E * t2);
                 double ei = wd * (m1.E * (t1 * t1 * t1 / 12 + t1 * (t1 / 2 - zn) * (t1 / 2 - zn)) + layer.E * (t2 * t2 * t2 / 12 + t2 * (t1 + t2 / 2 - zn) * (t1 + t2 / 2 - zn)));
@@ -409,8 +410,9 @@ namespace RobotTwin.CoreSim.Sandbox
             it.Flex = new List<SceneBody> { root };
             it.FlexLengths = lengths;
             it.FlexAxis = axis;
-            it.FlexInfo = NewFlexInfo(o, size, k, length, l, centres[0], sa, sb);
+            it.FlexInfo = NewFlexInfo(o, structure, k, length, l, centres[0], sa, sb);
             it.FlexInfo.C = c;
+            if (layer == null) it.FlexInfo.Weak = FlexWeak(o, size, structure, axis);   // [katman-esnek]
             it.FlexInfo.Layer = layer;
             it.FlexInfo.LayerShare = layerShare;
             it.FlexInfo.LayerOnB = layerOnB;
@@ -430,7 +432,6 @@ namespace RobotTwin.CoreSim.Sandbox
             var previous = root;
             int flexBody = ++_flexBodies;   // [esnek-birlikte]
             // and its length stretches and its section shears as its material does (Timoshenko's 5/6; a round one's 0.9)
-            var structure = MaterialOf(o).Structure();
             double area = rod ? Math.PI * (rOut * rOut - rIn * rIn) : sa * sb, shear = structure.ShearModulus * area * (rod ? 0.9 : 5.0 / 6) / l;
             var stretch = new Vec3(structure.E * area / l, shear, shear);
             for (int i = 1; i <= n; i++)

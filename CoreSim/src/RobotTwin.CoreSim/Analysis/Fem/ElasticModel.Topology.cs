@@ -302,7 +302,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 var el = Mesh.Elements[e];
                 var me = MaterialOf(e);
-                double lam = me.Lame, mu = me.ShearModulus, sum = 0;
+                var way = Weak is { Layers: false } weak ? FibreStiffness.Of(me, weak.Axis) : null;
+                double lam = way?.Lame ?? me.Lame, mu = way?.Shear ?? me.ShearModulus, sum = 0;
+                var six = way != null ? new double[6] : null;
                 for (int q = 0; q < rules.Length; q++)
                 {
                     double det = Gradients(el, rules[q], n, dn, g);
@@ -321,7 +323,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
 
                     double tr = exx + eyy + ezz;
                     double ee = exx * exx + eyy * eyy + ezz * ezz + 0.5 * (gxy * gxy + gyz * gyz + gzx * gzx);
-                    sum += weights[q] * Math.Abs(det) * (lam * tr * tr + 2 * mu * ee);
+                    double more = 0;
+                    if (way != null)
+                    {
+                        Array.Clear(six!, 0, 6);
+                        way.AddStress(exx, eyy, ezz, gxy, gyz, gzx, six!, 0);
+                        more = six![0] * exx + six[1] * eyy + six[2] * ezz + six[3] * gxy + six[4] * gyz + six[5] * gzx;
+                    }
+
+                    sum += weights[q] * Math.Abs(det) * (lam * tr * tr + 2 * mu * ee + more);
                 }
 
                 energy[e] = sum;

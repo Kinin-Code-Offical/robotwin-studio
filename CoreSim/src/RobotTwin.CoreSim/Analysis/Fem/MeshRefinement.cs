@@ -56,8 +56,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out var me, out double lam, out double mu);
                 double sum = 0;
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -87,9 +86,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     sh[3] = mu * gxy;
                     sh[4] = mu * gyz;
                     sh[5] = mu * gzx;
-                    Prestress(e, lam, mu, sh, 0);
-                    sum += w * Compliance(me, ss[0] - sh[0], ss[1] - sh[1], ss[2] - sh[2], ss[3] - sh[3], ss[4] - sh[4], ss[5] - sh[5]);
-                    energy += w * Compliance(me, sh[0], sh[1], sh[2], sh[3], sh[4], sh[5]);
+                    way?.AddStress(exx - free, eyy - free, ezz - free, gxy, gyz, gzx, sh, 0);
+                    Prestress(e, way, lam, mu, sh, 0);
+                    sum += w * Compliance(me, way, ss[0] - sh[0], ss[1] - sh[1], ss[2] - sh[2], ss[3] - sh[3], ss[4] - sh[4], ss[5] - sh[5]);
+                    energy += w * Compliance(me, way, sh[0], sh[1], sh[2], sh[3], sh[4], sh[5]);
                 }
 
                 err[e] = Math.Sqrt(Math.Max(0, sum));
@@ -100,8 +100,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>σᵀ·C·σ for an isotropic material: ((1 + ν)·Σσii² − ν·(tr σ)²)/E + Στ²/G.</summary>
-        private static double Compliance(StructuralMaterial m, double sxx, double syy, double szz, double txy, double tyz, double tzx)
+        private static double Compliance(StructuralMaterial m, FibreStiffness? way, double sxx, double syy, double szz, double txy, double tyz, double tzx)
         {
+            if (way != null) return way.Compliance(sxx, syy, szz, txy, tyz, tzx);
             double tr = sxx + syy + szz;
             return ((1 + m.Nu) * (sxx * sxx + syy * syy + szz * szz) - m.Nu * tr * tr) / m.E + (txy * txy + tyz * tyz + tzx * tzx) / m.ShearModulus;
         }

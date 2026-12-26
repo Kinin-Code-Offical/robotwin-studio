@@ -103,8 +103,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             foreach (int e in elements)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
                 double det = Gradients(el, centre, n, dn, g);
                 double exx = 0, eyy = 0, ezz = 0, gxy = 0, gyz = 0, gzx = 0;
                 for (int k = 0; k < _npe; k++)
@@ -127,7 +126,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 c6[3] = mu * gxy;
                 c6[4] = mu * gyz;
                 c6[5] = mu * gzx;
-                Prestress(e, lam, mu, c6, 0);
+                way?.AddStress(exx, eyy, ezz, gxy, gyz, gzx, c6, 0);
+                Prestress(e, way, lam, mu, c6, 0);
                 double along = a.X * (c6[0] * a.X + c6[3] * a.Y + c6[5] * a.Z) + a.Y * (c6[3] * a.X + c6[1] * a.Y + c6[4] * a.Z) + a.Z * (c6[5] * a.X + c6[4] * a.Y + c6[2] * a.Z);
                 sum += along * Math.Abs(det) / 6;
                 for (int k = 0; k < 4; k++)
@@ -152,7 +152,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>Takes an element's initial strain's stress D·ε0·(a⊗a) = ε0·(λ·I + 2μ·a⊗a) off a stress (six components from <paramref name="at"/>).</summary>
-        private void Prestress(int e, double lam, double mu, double[] s, int at)
+        private void Prestress(int e, FibreStiffness? way, double lam, double mu, double[] s, int at)
         {
             if (_prestrain == null || !_prestrain.TryGetValue(e, out var p)) return;
             var a = p.Axis;
@@ -163,6 +163,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             s[at + 3] -= k * 2 * mu * a.X * a.Y;
             s[at + 4] -= k * 2 * mu * a.Y * a.Z;
             s[at + 5] -= k * 2 * mu * a.Z * a.X;
+            way?.AddStress(-k * a.X * a.X, -k * a.Y * a.Y, -k * a.Z * a.Z, -2 * k * a.X * a.Y, -2 * k * a.Y * a.Z, -2 * k * a.Z * a.X, s, at);
         }
 
         /// <summary>Equivalent nodal loads of the initial strains: ∫Bᵀ·D·ε0·(a⊗a) dV = ε0·∫(λ·∇N + 2μ·a·(a·∇N)) dV.</summary>
@@ -174,11 +175,11 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var g = new double[30];
             var rules = Mesh.Order == 2 ? Gauss4 : new[] { new[] { 0.25, 0.25, 0.25, 0.25 } };
             var weights = Mesh.Order == 2 ? Gauss4W : new[] { 1.0 / 6 };
+            var more = new double[6];
             foreach (var (e, p) in _prestrain)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
                 var a = p.Axis;
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -187,6 +188,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     {
                         var grad = new Vec3(g[3 * k], g[3 * k + 1], g[3 * k + 2]);
                         var load = grad * lam + a * (2 * mu * a.Dot(grad));
+                        if (way != null)
+                        {
+                            Array.Clear(more, 0, 6);
+                            way.AddStress(a.X * a.X, a.Y * a.Y, a.Z * a.Z, 2 * a.X * a.Y, 2 * a.Y * a.Z, 2 * a.Z * a.X, more, 0);
+                            load += new Vec3(more[0] * grad.X + more[3] * grad.Y + more[5] * grad.Z, more[3] * grad.X + more[1] * grad.Y + more[4] * grad.Z, more[5] * grad.X + more[4] * grad.Y + more[2] * grad.Z);
+                        }
+
                         int o = 3 * el[k];
                         f[o] += w * load.X;
                         f[o + 1] += w * load.Y;

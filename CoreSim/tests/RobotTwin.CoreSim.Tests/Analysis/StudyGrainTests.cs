@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
                 var (mesh, study) = Pulled(Bar(material, axis, infill), 500);
                 var r = PartStudyRunner.Run(mesh, study);
                 double yields = m.Yield * solid / sigma, parts = m.OpensShare * m.Ultimate * solid / sigma, expected = across ? Math.Min(yields, parts) : yields;
-                double stretch = sigma / (m.E * solid) * Long * 1e-3;
+                double stretch = sigma / (m.E * solid * (across ? m.AcrossShare : 1)) * Long * 1e-3;   // [lif-esnekligi] wood is as much softer across its fibres
                 _out.WriteLine($"{material} {infill:P0} along {axis}: safety {r.MinSafetyFactor:F4} (by hand {expected:F4}), split {r.Split:F4}, stretch {r.MaxDisplacement * 1e6:F2} µm (≥ {stretch * 1e6:F2})");
                 Assert.InRange(r.MinSafetyFactor / expected, 0.9999, 1.0001);
                 Assert.Equal(across, r.SplitsFirst);

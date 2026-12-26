@@ -12,8 +12,10 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         public FlexReading(double tip, double moment, double bending, double shear, double equivalent, double yield, double where, bool plastic, double residual,
             double ovalization = 0, bool buckled = false, double thermalStress = 0, bool thermalBuckled = false,
-            Vec3[]? sectionMoments = null, Vec3 rootMoments = default, double modulusA = 0, double modulusB = 0, double[]? sectionAt = null)
+            Vec3[]? sectionMoments = null, Vec3 rootMoments = default, double modulusA = 0, double modulusB = 0, double[]? sectionAt = null, double split = 0, bool layered = false)
         {
+            Split = split;
+            Layered = layered;
             SectionMoments = sectionMoments ?? Array.Empty<Vec3>();
             RootMoments = rootMoments;
             ModulusA = modulusA;
@@ -76,7 +78,15 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Where that section is, from the −axis end (m).</summary>
         public double Where { get; }
 
-        public double SafetyFactor => EquivalentStress > 0 ? Yield / EquivalentStress : double.PositiveInfinity;
+        /// <summary>[katman-esnek] The largest share of what its layers or its grain bear (1: they part), and whether they are layers; 0 for a material as strong every way.</summary>
+        public double Split { get; }
+
+        public bool Layered { get; }
+
+        /// <summary>It comes apart there before it yields.</summary>
+        public bool SplitsFirst => Split > 0 && Split * Yield > EquivalentStress;
+
+        public double SafetyFactor => SplitsFirst ? 1 / Split : EquivalentStress > 0 ? Yield / EquivalentStress : double.PositiveInfinity;
 
         /// <summary>A section has yielded through (a plastic hinge): the body stays bent when the load goes.</summary>
         public bool Plastic { get; }
@@ -141,6 +151,12 @@ namespace RobotTwin.CoreSim.Sandbox
             // arm sags, past its glass transition it droops), from the build's values at 25 °C
             public StructuralMaterial? Material;
             public double Yield0, PlateD0, Softening = 1;
+
+            /// <summary>[katman-esnek] Its weak planes (a beam's in its sections' frame, a plate's in its cells'), its strength as made, whether it has said they part, and room for a stress.</summary>
+            public WeakPlanes? Weak;
+            public double Ultimate0;
+            public bool SplitTold;
+            public double[]? Stress6;
             public List<(SceneJoint Joint, Vec3? K, Vec3? C)>? Springs;   // a plate's, as built
 
             // [shell] a beam's springs as built (twist, about A, about B) and, for a thin tube, each joint's bending stiffness
@@ -198,18 +214,23 @@ namespace RobotTwin.CoreSim.Sandbox
 
             /// <summary>[flex-plate] A plate's lattice (null for a beam), its D and ν, and its sides' joints (direction 0 u, 1 v; the width each carries; the piece it ends at).</summary>
             public FlexPlate? Plate;
-            public double PlateD, PlateNu;
+            public double PlateD;
+
+            /// <summary>
+            /// [lif-esnekligi] A plate's other moduli over <see cref="PlateD"/>, its bending's along u: bending along v, each one's part in the other (ν in a
+            /// plate alike every way) and twisting (1 − ν).
+            /// </summary>
+            public double PlateV = 1, PlateC, PlateT;
             public double[]? PlateStresses;   // [render] each piece's stress now (Pa, von Mises), in the lattice's order
             public readonly List<(SceneJoint Joint, int Dir, double Width, int I, int J)> PlateJoints = new List<(SceneJoint, int, double, int, int)>();
         }
 
-        private static FlexInfo NewFlexInfo(WorldObject o, Vec3 size, Vec3 k, double length, double piece, double centre0, double sideA, double sideB)
+        private static FlexInfo NewFlexInfo(WorldObject o, StructuralMaterial mat, Vec3 k, double length, double piece, double centre0, double sideA, double sideB)
         {
-            var mat = MaterialOf(o).Structure();
             return new FlexInfo
             {
                 K = k, SideA = sideA, SideB = sideB, Yield = mat.Yield, Length = length, Piece = piece, Centre0 = centre0,
-                RootStatic = o.IsStatic, Material = mat, Yield0 = mat.Yield
+                RootStatic = o.IsStatic, Material = mat, Yield0 = mat.Yield, Ultimate0 = mat.Ultimate
             };
         }
 
@@ -644,7 +665,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
                 var root = it.Flex[0];
                 var rootTurn = root.Orientation;
-                double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0;
+                double best = -1, bestM = 0, bestSigma = 0, bestTau = 0, where = 0, split = 0, parting = 0;
+                var opened = Vec3.UnitX;
 
                 if (f.Sections == null || f.Sections.Length != f.Joints.Count) f.Sections = new double[f.Joints.Count];
                 if (f.Moments == null || f.Moments.Length != f.Joints.Count)
@@ -669,6 +691,14 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     if (index >= 0) f.Sections![index] = eq;   // [render] each section's, for colouring the body
                     else f.RootSection = eq;
+                    parting = 0;
+                    if (f.Weak != null)
+                    {
+                        // [katman-esnek] its layers or its grain, at the fibre that is pulled: what its warmth presses, it presses
+                        double bend = f.ThermalStress != 0 ? sigma - Math.Abs(f.ThermalStress) + f.ThermalStress : sigma;
+                        parting = SplitOf(f, f.Weak, bend, tau, out opened);
+                        split = Math.Max(split, parting);
+                    }
 
                     if (eq <= best) return;
                     best = eq;
@@ -689,6 +719,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int i = 0; i < f.Joints.Count; i++)
                 {
                     var j = f.Joints[i];
+                    if (j.Broken)
+                    {
+                        Section(0, 0, 0, (i + 0.5) * f.Piece, i);   // it came apart there: its turn is no strain
+                        continue;
+                    }
+
                     // the joint's springs as they are now (its temperature, a tube's ovalisation): what its moments come from
                     double s = f.Oval?[i] ?? 1;
                     var K = new Vec3(f.K.X * f.Softening, f.K.Y * f.Softening * s, f.K.Z * f.Softening * s);
@@ -858,6 +894,8 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
 
                     Section(ma, mb, K.X * eT, at, i);
+                    double partsAt = at, most = parting;
+                    var plane = opened;
                     if (i == 0 && f.RootStatic)
                     {
                         // the clamp: the first joint's moment plus its shear's arm from the clamped end, in the root's frame
@@ -865,7 +903,10 @@ namespace RobotTwin.CoreSim.Sandbox
                         var wall = rootTurn.Conjugate.Rotate(j.ReactionTorque + arm.Cross(j.ReactionForce));
                         double Comp(Vec3 v, int axis) => axis == 0 ? v.X : axis == 1 ? v.Y : v.Z;
                         Section(Comp(wall, (it.FlexAxis + 1) % 3), Comp(wall, (it.FlexAxis + 2) % 3), Comp(wall, it.FlexAxis), 0, -1);
+                        if (parting > most) (most, partsAt, plane) = (parting, 0, opened);
                     }
+
+                    if (most >= 1) PartWeak(it, f, j, most, partsAt, plane);   // [katman-esnek]
                 }
 
                 // the tip against where a rigid body would hold it, and the set the hinges keep
@@ -886,7 +927,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 f.WorstOval = worstOval;
                 var (wa, wb) = SectionModuli(f);
                 f.Last = new FlexReading((tip - rigidTip).Length, bestM, bestSigma, bestTau, Math.Max(0, best), f.Yield, where, f.Plastic, residual, worstOval, f.Buckled,
-                    f.ThermalStress, f.ThermalBuckled, (Vec3[])f.Moments!.Clone(), f.RootMoments, wa, wb, (double[])f.MomentsAt!.Clone());
+                    f.ThermalStress, f.ThermalBuckled, (Vec3[])f.Moments!.Clone(), f.RootMoments, wa, wb, (double[])f.MomentsAt!.Clone(),
+                    split, f.Weak?.Layers == true);
                 if (!f.Yielded && best >= f.Yield && f.Yield > 0)
                 {
                     f.Yielded = true;
@@ -896,6 +938,24 @@ namespace RobotTwin.CoreSim.Sandbox
                         best, true));
                 }
             }
+        }
+
+        /// <summary>
+        /// [katman-esnek] A section bears no more between its layers or along its grain. Where the plane runs across the body it comes apart there, at once: such a
+        /// parting does not stretch first. Where it runs along the body it is said once; the two halves go on side by side.
+        /// </summary>
+        private void PartWeak(Item it, FlexInfo f, SceneJoint joint, double share, double at, Vec3 plane)
+        {
+            bool layers = f.Weak!.Layers, across = Math.Abs(plane.X) > 0.5;
+            if (!across && f.SplitTold) return;
+            if (across) joint.Broken = true;
+            else f.SplitTold = true;
+            string tr = across ? layers ? "katmanlarının arasından ayrıldı" : "lifi boyunca yarılıp koptu" : layers ? "katmanlarının arası açıldı" : "lifi boyunca yarıldı";
+            string en = across ? layers ? "came apart between its layers" : "split along its grain and came apart" : layers ? "its layers parted" : "split along its grain";
+            Scene.Report(new PhysicsEvent(Scene.Time, it.Object.Id, across ? PhysicsEventKind.JointBroken : PhysicsEventKind.Yielded, EventCodes.FlexSplit,
+                $"{it.Object.Name}: kökten {at * 1000:0} mm'de {tr}: taşıdığının {share:0.00} katı",
+                Invariant($"{it.Object.Name}: {en} {at * 1000:0} mm from the root: {share:0.00} times what it bears"),
+                share, true));
         }
     }
 }

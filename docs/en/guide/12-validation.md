@@ -167,6 +167,8 @@ Tests: `CableStretchTests`. 22 AWG wire: 0.3255 mm² of copper, E·A 38.1 kN, yi
 | <!--v:flex.arc-sag-->A quarter-circle steel strip of 200 mm radius (20 × 1 mm) clamped at its foot, its own weight: tip sag (the unit-load method on the same centreline) | 2.267 mm | 2.314 mm | +0.047 mm | +2.1 % | ±5 % |
 | <!--v:flex.arc-forward-->The same strip's tip leaning forward | 2.910 mm | 2.933 mm | +0.022 mm | +0.8 % | ±5 % |
 | <!--v:flex.panel-->A quarter-cylinder panel 200 mm wide, the same load: its free edge's move (a wide plate's D·b; the strip's E·I 3.843 mm) | 3.520 mm | 3.527 mm | +0.007 mm | +0.2 % | −10 % of D·b … +10 % of E·I |
+| <!--v:flex.wood-across-->A 200 × 10 × 3 mm pine lath held at one end, its grain across it, under its own weight: its tip's sag (q·L⁴/(8·E⊥·I)) | 1.863 mm | 1.854 mm | −0.009 mm | −0.5 % | −6 / +3 % |
+| <!--v:flex.layers-snap-->A flexible PLA strip held at one end, its layers square to its length, its weight raised: the weight it snaps between them at (at the moment Z·b·h²/6) | 1.000 N | 1.019 N | +0.019 N | +1.9 % | ±4 % |
 | <!--v:flex.bimetal-->A 100 × 10 × 1 mm bimetal strip (half Invar, half brass) clamped at one end, +49.7 K: its tip's curl (Timoshenko) | 6.930 mm | 6.933 mm | +0.003 mm | +0.05 % | ±3 % |
 | <!--v:flex.hinge-hardening-->A 100 × 10 × 3 mm steel bar under 1.15 times the weight that brings its first section to its plastic moment: the moment its weight puts on its hinge against Mp + (H/E)·k·θp (Mp 5.288 N·m) | 5.645 N·m | 5.692 N·m | +0.047 N·m | +0.8 % | ±25 % of (H/E)·k·θp |
 | <!--v:flex.plate-hinge-->A 200 × 200 × 3 mm steel plate clamped along one edge under 1.05 times its first hinge's weight: the moment a unit width its weight puts on its first row against mp + (H/E)·(D/ℓ)·θp (mp = σy·h²/4 = 528.75 N·m/m) | 536.6 N·m/m | 533.6 N·m/m | −3.0 N·m/m | −0.6 % | ±3 % |
@@ -342,6 +344,8 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.modal-1-->Natural frequency: 200 × 10 × 10 mm steel cantilever, 1st bending (Euler–Bernoulli, βL = 1.8751) | 203.8 Hz | 204.1 Hz | +0.3 Hz | +0.14 % | ±2 % |
 | <!--v:fem.modal-2-->Same cantilever, 2nd bending (βL = 4.6941; shear and rotary inertia lower it) | 1277.5 Hz | 1264.8 Hz | −12.7 Hz | −1.0 % | −4 / +2 % |
 | <!--v:fem.buckling-1-->Buckling: 200 × 10 × 10 mm steel column, held at one end and pushed along its axis at the other (Euler, π²EI/(4L²)) | 10281 N | 10294 N | +13 N | +0.13 % | −2 / +1 % |
+| <!--v:fem.fibres-askew-->A pine block pulled at 45° to its fibres: its modulus (1/E = c⁴/E∥ + s⁴/E⊥ + s²c²(1/G − 2ν/E∥)) | 1.3557 GPa | 1.3557 GPa | 0.0000 GPa | ≈0 % | ±10⁻⁶ |
+| <!--v:fem.wood-across-->A pine lath clamped at one end, its grain across it: its tip's sag (Timoshenko's beam with E⊥) | 6.025 mm | 6.010 mm | −0.015 mm | −0.25 % | ±3 % |
 | <!--v:fem.large-bend-->Large deflection: 200 × 5 × 5 mm steel cantilever under a dead tip load of 2·EI/L², its tip's drop (the elastica) | 98.69 mm | 98.45 mm | −0.25 mm | −0.2 % | ±2 % |
 | <!--v:fem.postbuckling-->Past buckling: the same bar pushed along its axis to 1.2 × Euler's load, its tip's sideways deflection (the post-buckled elastica) | 129.8 mm | 128.2 mm | −1.6 mm | −1.2 % | ±2 % |
 | <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 20.94 GPa | −0.05 GPa | −0.2 % | ±5 % |

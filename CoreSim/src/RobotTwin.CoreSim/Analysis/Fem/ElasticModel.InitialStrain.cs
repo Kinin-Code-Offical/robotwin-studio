@@ -67,7 +67,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         }
 
         /// <summary>The stress the initial strain at a point would carry if held: D·ε₀ (6, Pa).</summary>
-        private void InitialStress(int e, double[] l, double lam, double mu, double[] s0)
+        private void InitialStress(int e, double[] l, FibreStiffness? way, double lam, double mu, double[] s0)
         {
             var eps = new double[6];
             InitialStrainAt(e, l, eps);
@@ -78,6 +78,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             s0[3] = 2 * mu * eps[3];
             s0[4] = 2 * mu * eps[4];
             s0[5] = 2 * mu * eps[5];
+            way?.AddStress(eps[0], eps[1], eps[2], 2 * eps[3], 2 * eps[4], 2 * eps[5], s0, 0);
         }
 
         /// <summary>Adds the initial strain's equivalent load ∫∇N·(D·ε₀) dV, at the stiffness's points, to <paramref name="f"/>.</summary>
@@ -92,10 +93,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
+                var way = Elastic(e, out _, out double lam, out double mu);
                 foreach (var (l, wq) in rule)
                 {
-                    InitialStress(e, l, me.Lame, me.ShearModulus, s0);
+                    InitialStress(e, l, way, lam, mu, s0);
                     if (s0[0] == 0 && s0[1] == 0 && s0[2] == 0 && s0[3] == 0 && s0[4] == 0 && s0[5] == 0) continue;
                     double w = wq * Math.Abs(Gradients(el, l, n, dn, g));
                     for (int a = 0; a < _npe; a++)

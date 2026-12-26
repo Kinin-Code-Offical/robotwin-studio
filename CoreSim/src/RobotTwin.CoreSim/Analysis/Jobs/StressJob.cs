@@ -167,7 +167,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
         public static StressResult Run(PartGeometry part, AnalysisSettings s, IReadOnlyList<LoadSample> loads, CancellationToken cancel, Action<double>? progress = null, StressModels? models = null)
         {
             var mat = part.Stuff;
-            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Solidity = part.Solidity, Layered = part.Weak?.Layers == true, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
+            var result = new StressResult { ObjectId = part.ObjectId, Name = part.Name, Material = mat.Name, Yield = mat.Yield, Solidity = part.Solidity, Layered = part.Weak?.Layers == true, Grain = part.Weak is { Layers: false } fibres ? fibres.Axis : Vec3.Zero, BodyOffset = part.BodyOffset, BodyTurn = part.BodyTurn };
             var instants = ChooseInstants(loads, s.StressInstants);
             if (instants.Count == 0)
             {
@@ -911,6 +911,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             var end = c + axis * (len / 2);
             const int elements = 24;
             result.Method = "beam";
+            if (part.Weak is { Layers: false } grain) mat = mat.Lengthwise(grain.Axis.Dot(axis));   // [lif-esnekligi]
             result.BeamCircular = section.Circular;
             result.BeamUp = up;
             result.BeamWidth = section.Circular ? section.Diameter : section.Width;

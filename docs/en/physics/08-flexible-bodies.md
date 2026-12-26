@@ -38,6 +38,24 @@ D = \frac{E\,h^3}{12(1 - \nu^2)}, \qquad U = \frac{D}{2}\left[\kappa_u^2 + \kapp
 
 A narrow strip therefore bends with $`E\,I`$ as a beam and curls across freely, a wide sheet with $`D`$. Each piece's curvatures come from its edges' turns; the moments $`m = D(\kappa + \nu\kappa')`$ and $`D(1-\nu)\kappa_{uv}`$ give the surface stresses $`6m/h^2`$ and von Mises' plane stress. Every piece's stress is kept; the render colours the plate cell by cell with it. A 200 mm steel plate sagging under its own weight carries 3.63 MPa in the root cell at its middle; a wide cantilever's $`6m/h^2`$ at that cell's side is 3.88 MPa, and the restraint across, $`\nu\sigma`$, takes von Mises a little lower. The stress falls towards the free edge as the moment $`q(a-x)^2/2`$ does, to 0.15 MPa there. A plate reports yield as an event and has no plastic hinges. A static plate is clamped along its −u edge. Its pieces' collision boxes are at least 1 mm thick; the plate bends and carries stress at its drawn thickness (a 0.1 mm sheet of paper does not bend a thousand times as stiffly as a 1 mm card). A flexible plate joined to nothing flies through the air as one sheet ([a falling plate](04-aerodynamics.md)).
 
+In wood and carbon the lattice's two ways are of different stiffness. The coefficients of plane stress come from the way the fibres run ($`D_u`$, $`D_v`$, their coupling $`D_{uv}`$, twisting $`D_t = G h^3/12`$):
+
+```math
+U = \tfrac12\left[D_u\kappa_u^2 + D_v\kappa_v^2 + 2D_{uv}\,\kappa_u\kappa_v + 4D_t\,\kappa_{uv}^2\right]
+```
+
+What fibres askew to the plate's edges couple between bending and twisting is left out.
+
+## Infill, layers and grain
+
+A print's infill lowers $`E`$, its yield and its strength by the same share as its weight ($`0.35 + 0.65\times`$infill). In a fibrous material a beam's $`E`$ comes from the angle its length makes with the fibres:
+
+```math
+\frac1E = \frac{\cos^4\theta}{E_\parallel} + \frac{\sin^4\theta}{E_\perp} + \sin^2\theta\cos^2\theta\left(\frac1G - \frac{2\nu}{E_\parallel}\right)
+```
+
+In pine $`E_\perp = 0.078\,E_\parallel`$ and $`G = 0.075\,E_\parallel`$. At the pulled outer fibre of a section the share its layers or its grain bear is measured: $`(\sigma/Z)^2 + (\tau/S)^2`$. At one, a weak plane that runs across the body snaps it there; one that runs along it is told once, and the two halves stay side by side. Wear is counted in that plane too; a plane that is pressed does not wear. The criterion in full (in Turkish): [layers and grain](../../gelistirici/tasarim/katman-dayanimi.md).
+
 ## Thin-walled tubes
 
 A tube with $`r/t \ge 5`$ also bends with its own wall:

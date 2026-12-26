@@ -397,6 +397,11 @@ namespace RobotTwin.CoreSim.Analysis
         /// <summary>How much of a print is solid (1: all of it): its stiffness and strength are its material's by as much.</summary>
         public double Solidity { get; set; } = 1;
 
+        /// <summary>[lif-esnekligi] The way its fibres run, in the part's frame; zero for a material as stiff every way.</summary>
+        public Vec3 Grain { get; set; }
+
+        internal Fem.FibreStiffness? Fibres => Fem.FibreStiffness.Of(Stuff, Grain);
+
         /// <summary>What it was solved as.</summary>
         internal Fem.StructuralMaterial Stuff => Fem.StructuralMaterial.For(Material).Filled(Solidity);
 
@@ -2052,14 +2057,15 @@ namespace RobotTwin.CoreSim.Analysis
             w.Write(x.Solidity);
             bool weak = x.Frames.Exists(f => f.Split > 0);
             w.Write(weak);
-            if (!weak) return;
-            w.Write(x.Layered);
-            foreach (var f in x.Frames)
+            if (weak) w.Write(x.Layered);
+            foreach (var f in weak ? x.Frames : new List<StressFrame>())
             {
                 w.Write(f.Split);
                 w.Write(f.SplitNode);
                 W(w, f.Used);
             }
+
+            if (x.Grain.LengthSquared > 0) W(w, x.Grain);   // [lif-esnekligi]
         }
 
         private static void Place(BinaryWriter w, Vec3 offset, Quat turn)
@@ -2154,6 +2160,8 @@ namespace RobotTwin.CoreSim.Analysis
                         x.Layered = r.ReadBoolean();
                         foreach (var f in x.Frames) (f.Split, f.SplitNode, f.Used) = (r.ReadDouble(), r.ReadInt32(), Fa(r) ?? Array.Empty<float>());
                     }
+
+                    if (r.BaseStream.Length - r.BaseStream.Position >= 24) x.Grain = V(r);   // [lif-esnekligi]
                 }
             }
 

@@ -1,4 +1,5 @@
 using System;
+using RobotTwin.CoreSim.Mechanics;
 using System.Collections.Generic;
 using System.Threading;
 using RobotTwin.CoreSim.Analysis.Numerics;
@@ -201,8 +202,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             for (int e = 0; e < Mesh.Elements.Count; e++)
             {
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
+                var six = way != null ? new double[6] : null;
                 for (int a = 0; a < _npe; a++)
                 {
                     Array.Clear(l, 0, 4);
@@ -232,6 +233,13 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double tr = lam * 0.5 * (c[0] + c[4] + c[8] - 3);
                     var sp = new double[9];
                     for (int i = 0; i < 9; i++) sp[i] = mu * (c[i] - (i % 4 == 0 ? 1 : 0)) + (i % 4 == 0 ? tr : 0);
+                    if (way != null)
+                    {
+                        Array.Clear(six!, 0, 6);
+                        way.AddStress(0.5 * (c[0] - 1), 0.5 * (c[4] - 1), 0.5 * (c[8] - 1), c[1], c[5], c[2], six!, 0);
+                        for (int i = 0; i < 9; i++) sp[i] += six![i % 4 == 0 ? i / 4 : i is 1 or 3 ? 3 : i is 5 or 7 ? 4 : 5];
+                    }
+
                     double det = f[0] * (f[4] * f[8] - f[5] * f[7]) - f[1] * (f[3] * f[8] - f[5] * f[6]) + f[2] * (f[3] * f[7] - f[4] * f[6]);
                     var sig = new double[9];
                     for (int i = 0; i < 3; i++)
@@ -325,8 +333,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             {
                 if ((e & 1023) == 0) cancel.ThrowIfCancellationRequested();
                 var el = Mesh.Elements[e];
-                var me = Effective(e);
-                double lam = me.Lame, mu = me.ShearModulus;
+                var way = Elastic(e, out _, out double lam, out double mu);
+                var six = way != null ? new double[6] : null;
                 Array.Clear(ke, 0, ke.Length);
                 for (int q = 0; q < rules.Length; q++)
                 {
@@ -349,6 +357,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double e00 = 0.5 * (c00 - 1), e11 = 0.5 * (c11 - 1), e22 = 0.5 * (c22 - 1), e01 = 0.5 * c01, e12 = 0.5 * c12, e02 = 0.5 * c02;
                     double tr = lam * (e00 + e11 + e22);
                     double s00 = tr + 2 * mu * e00, s11 = tr + 2 * mu * e11, s22 = tr + 2 * mu * e22, s01 = 2 * mu * e01, s12 = 2 * mu * e12, s02 = 2 * mu * e02;
+                    var fp = Vec3.Zero;
+                    if (way != null)
+                    {
+                        (six![0], six[1], six[2], six[3], six[4], six[5]) = (s00, s11, s22, s01, s12, s02);
+                        way.AddStress(e00, e11, e22, c01, c12, c02, six, 0);
+                        (s00, s11, s22, s01, s12, s02) = (six[0], six[1], six[2], six[3], six[4], six[5]);
+                        var y = way.Way;
+                        fp = new Vec3(f00 * y.X + f01 * y.Y + f02 * y.Z, f10 * y.X + f11 * y.Y + f12 * y.Z, f20 * y.X + f21 * y.Y + f22 * y.Z);
+                    }
+
                     // P = F·S, internal force Σ P·∇Na
                     double p00 = f00 * s00 + f01 * s01 + f02 * s02, p01 = f00 * s01 + f01 * s11 + f02 * s12, p02 = f00 * s02 + f01 * s12 + f02 * s22;
                     double p10 = f10 * s00 + f11 * s01 + f12 * s02, p11 = f10 * s01 + f11 * s11 + f12 * s12, p12 = f10 * s02 + f11 * s12 + f12 * s22;
@@ -378,6 +396,8 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             double bx = g[3 * b], by = g[3 * b + 1], bz = g[3 * b + 2];
                             double dot = ax * bx + ay * by + az * bz, geo = sa0 * bx + sa1 * by + sa2 * bz;
                             int r0 = 3 * a * m3 + 3 * b;
+                            way?.AddTangent(ke, r0, m3, w, new Vec3(ax, ay, az), new Vec3(bx, by, bz), new Vec3(fg[3 * a], fg[3 * a + 1], fg[3 * a + 2]),
+                                new Vec3(fg[3 * b], fg[3 * b + 1], fg[3 * b + 2]), fp, b00, b01, b02, b11, b12, b22);
                             for (int i = 0; i < 3; i++)
                             {
                                 double fai = fg[3 * a + i], fbi = fg[3 * b + i];

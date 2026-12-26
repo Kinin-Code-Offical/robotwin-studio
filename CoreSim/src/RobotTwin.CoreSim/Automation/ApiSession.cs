@@ -1921,6 +1921,8 @@ namespace RobotTwin.CoreSim.Automation
                 ["yield_pa"] = J.N(f.Yield),
                 ["where_m"] = J.N(f.Where),
                 ["safety"] = J.N(f.SafetyFactor),
+                ["split"] = f.Split > 0 ? J.N(f.Split) : null,
+                ["along"] = f.SplitsFirst ? f.Layered ? "layers" : "grain" : null,   // [katman-esnek]
                 ["plastic"] = f.Plastic,
                 ["residual_tip_m"] = J.N(f.ResidualTip),
                 ["ovalization"] = J.N(f.Ovalization),

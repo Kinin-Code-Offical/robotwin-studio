@@ -33,6 +33,7 @@ namespace RobotTwin.CoreSim.Analysis
             if (s.Method == "beam")
             {
                 // a beam's stress is along it: its strain is that stress over the modulus (no tetrahedra to differentiate)
+                if (n > 1 && s.Grain.LengthSquared > 0) m = m.Lengthwise(s.Grain.Dot((s.Node(n - 1) - s.Node(0)).Normalized()));
                 for (int i = 0; i < n && i < f.VonMises.Length; i++) result.EquivalentStrain[i] = f.VonMises[i] / m.E;
                 return result;
             }
@@ -40,6 +41,9 @@ namespace RobotTwin.CoreSim.Analysis
             if (f.Displacement.Length < 3 * n || s.Elements.Length == 0) return result;
             double E = m.E, nu = Math.Max(0, Math.Min(0.49, m.Nu));
             double lambda = E * nu / ((1 + nu) * (1 - 2 * nu)), mu = E / (2 * (1 + nu));
+            var fibres = s.Fibres;
+            var six = new double[6];
+            if (fibres != null) (lambda, mu) = (fibres.Lame, fibres.Shear);
             int per = s.NodesPerElement;
             var sum = new double[n, 6];
             var weight = new double[n];
@@ -101,6 +105,13 @@ namespace RobotTwin.CoreSim.Analysis
                 double tr = exx + eyy + ezz;
                 double sxx = lambda * tr + 2 * mu * exx, syy = lambda * tr + 2 * mu * eyy, szz = lambda * tr + 2 * mu * ezz;
                 double sxy = 2 * mu * exy, syz = 2 * mu * eyz, sxz = 2 * mu * exz;
+                if (fibres != null)
+                {
+                    (six[0], six[1], six[2], six[3], six[4], six[5]) = (sxx, syy, szz, sxy, syz, sxz);
+                    fibres.AddStress(exx, eyy, ezz, 2 * exy, 2 * eyz, 2 * exz, six, 0);
+                    (sxx, syy, szz, sxy, syz, sxz) = (six[0], six[1], six[2], six[3], six[4], six[5]);
+                }
+
                 var (p1, _, p3) = Principal(sxx, syy, szz, sxy, syz, sxz);
                 result.Principal1[i] = p1;
                 result.Principal3[i] = p3;

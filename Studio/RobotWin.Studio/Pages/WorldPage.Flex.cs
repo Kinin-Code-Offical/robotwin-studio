@@ -87,6 +87,7 @@ namespace RobotWin.Studio.Pages
             var c = CultureInfo.CurrentCulture;
             string text = string.Format(c, RobotWin.Studio.Shell.Lang.T("Uç sehimi {0:0.00} mm · en büyük moment {1:0.###} N·m · σeş {2:0.0} MPa (akma {3:0} MPa), kökten {4:0} mm · güvenlik {5:0.0}"),
                 f.TipDeflection * 1000, f.Moment, f.EquivalentStress / 1e6, f.Yield / 1e6, f.Where * 1000, double.IsInfinity(f.SafetyFactor) ? 0 : f.SafetyFactor);
+            if (f.SplitsFirst) text += RobotWin.Studio.Shell.Lang.T(f.Layered ? " · önce katmanları ayrılır" : " · önce lifi boyunca yarılır");   // [katman-esnek]
             if (f.Plastic) text += string.Format(c, RobotWin.Studio.Shell.Lang.T(" · akmış: kalıcı uç şekli {0:0.0} mm"), f.ResidualTip * 1000);
             // [shell] a thin tube's flattening and kink; [shared] the stress its temperature puts in it when its ends are held
             if (f.Ovalization > 0.001)
