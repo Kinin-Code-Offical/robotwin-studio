@@ -357,7 +357,8 @@ What the step leaves grows as the motion gets quicker for its size: a pendulum's
 | <!--v:fem.fibres-askew-->A pine block pulled at 45° to its fibres: its modulus (1/E = c⁴/E∥ + s⁴/E⊥ + s²c²(1/G − 2ν/E∥)) | 1.3557 GPa | 1.3557 GPa | 0 GPa | ≈0 % | ±10⁻⁶ |
 | <!--v:fem.wood-across-->A pine lath clamped at one end, its grain across it: its tip's sag (Timoshenko's beam with E⊥) | 6.025 mm | 6.010 mm | −0.015 mm | −0.26 % | ±3 % |
 | <!--v:fem.mdf-through-->An MDF block pulled through its thickness: its modulus (0.027 of that in its plane) | 94.50 MPa | 94.50 MPa | 0 MPa | ≈0 % | ±10⁻⁶ |
-| <!--v:fem.plywood-slides-->A short thick piece of plywood (90 × 30 × 18 mm) clamped at one end, 100 N on the other: its tip's sag (P·L³/(3·E·I) + 1.2·P·L/(G·A), 18 % of it its plies sliding) | 0.2555 mm | 0.2519 mm | −0.0036 mm | −1.42 % | ±3 % |
+| <!--v:fem.plywood-askew-->Plywood pulled in its own plane at 45° to its plies: its modulus (4/(2/E + 1/G − 2ν/E)) | 2.0742 GPa | 2.0742 GPa | 0 GPa | ≈0 % | ±10⁻⁶ |
+| <!--v:fem.plywood-slides-->A short thick piece of plywood (90 × 30 × 18 mm) clamped at one end, 100 N on the other: its tip's sag (P·L³/(3·E·I) + 1.2·P·L/(G·A), 35 % of it its plies sliding) | 0.3220 mm | 0.3197 mm | −0.0022 mm | −0.69 % | ±3 % |
 | <!--v:fem.large-bend-->Large deflection: 200 × 5 × 5 mm steel cantilever under a dead tip load of 2·EI/L², its tip's drop (the elastica) | 98.69 mm | 98.45 mm | −0.25 mm | −0.2 % | ±2 % |
 | <!--v:fem.postbuckling-->Past buckling: the same bar pushed along its axis to 1.2 × Euler's load, its tip's sideways deflection (the post-buckled elastica) | 129.8 mm | 128.2 mm | −1.6 mm | −1.2 % | ±2 % |
 | <!--v:fem.hertz-->Contact: a steel sphere (R 10 mm) pressed on a rigid flat for a 1.5 mm contact radius, its peak pressure (Hertz; the mesh bisected to 0.15 mm under it) | 20.99 GPa | 20.94 GPa | −0.05 GPa | −0.2 % | ±5 % |

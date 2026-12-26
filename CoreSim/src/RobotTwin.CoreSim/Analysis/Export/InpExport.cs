@@ -55,9 +55,9 @@ namespace RobotTwin.CoreSim.Analysis.Export
                 sb.AppendLine("*ELASTIC, TYPE=ENGINEERING CONSTANTS");
                 var c = fibres.Constants;
                 sb.AppendLine($"{F(c.Along)}, {F(c.Across)}, {F(c.Across)}, {F(c.Nu)}, {F(c.Nu)}, {F(c.NuAcross)}, {F(c.Slide)}, {F(c.Slide)}");
-                sb.AppendLine(F(c.Across / (2 * (1 + c.NuAcross))));
+                sb.AppendLine(F(c.Plane));
                 var way = fibres.Way;
-                var side = (Math.Abs(way.X) < 0.6 ? Mechanics.Vec3.UnitX : Mechanics.Vec3.UnitY).Cross(way).Normalized();
+                var side = fibres.Side;
                 sb.AppendLine("*ORIENTATION, NAME=GRAIN");
                 sb.AppendLine($"{F(way.X)}, {F(way.Y)}, {F(way.Z)}, {F(side.X)}, {F(side.Y)}, {F(side.Z)}");
                 sb.AppendLine("*SOLID SECTION, ELSET=EALL, MATERIAL=MAT, ORIENTATION=GRAIN");

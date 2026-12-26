@@ -8,12 +8,18 @@ namespace RobotTwin.CoreSim.Analysis.Fem
     /// all round them. σ = λ·tr(ε)·I + 2μ·ε + α·[(p·ε·p)·I + tr(ε)·p⊗p] + 2δ·(p⊗ε·p + ε·p⊗p) + β·(p·ε·p)·p⊗p with p the fibres' way: what a material
     /// alike every way has (λ, μ) and what the fibres add to it, so every sum of the solver keeps its shape and takes the rest from here.
     /// [katman-esnekligi] Plywood and MDF are the same the other way round: alike all round in their plane, soft the one way through their layers.
+    /// [kontrplak-kayma] Plywood's plies run two ways, at right angles: pulled along either it is as stiff, slid in its plane much softer than that says. Its
+    /// sums are those of a sheet alike all round that slides as softly, and κ·(M:ε)·M beside them, M = a⊗a − b⊗b with a and b the plies' two ways.
     /// </summary>
     internal sealed class FibreStiffness
     {
         public readonly double Lame, Shear;
         private readonly double _al, _de, _be, _along, _across, _nu, _nuAcross, _slide;
         private readonly Vec3 _p;
+        private readonly bool _crossed;
+        private readonly Vec3 _a, _b;                 // the plies' two ways
+        private readonly double _ka, _sa, _ew, _nw;   // κ, half of what it takes off the strain; the board's own modulus and narrowing in its plane
+        private readonly double _m0, _m1, _m2, _m3, _m4, _m5;
 
         private FibreStiffness(StructuralMaterial m, Vec3 way)
         {
@@ -21,6 +27,24 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             (_along, _across, _nu, _nuAcross, _slide) = m.Grain == MaterialGrain.Layers
                 ? (m.E * m.AcrossShare, m.E, m.NuAcross * m.AcrossShare, m.Nu, m.E * m.SlideStiffness)
                 : (m.E, m.E * m.AcrossShare, m.Nu, m.NuAcross, m.E * m.SlideStiffness);
+            (_ew, _nw) = (_across, _nuAcross);
+            if (m.Grain == MaterialGrain.Layers && m.PlaneSlide is { } share)
+            {
+                // the sheet alike all round that stretches as it both ways at once, and slides as it: 1/E* = ½·((1 − ν)/E + 1/2G), ν*/E* = ½·(1/2G − (1 − ν)/E)
+                double g = m.E * share, both = (1 - m.Nu) / m.E, slid = 1 / (2 * g);
+                (_across, _nuAcross) = (2 / (both + slid), (slid - both) / (slid + both));
+                _crossed = true;
+                _ka = m.E / (2 * (1 + m.Nu)) - g;
+                _sa = ((1 + m.Nu) / m.E - slid) / 2;
+                // a sheet is cut along its plies: the part's own axis that lies flattest in it
+                double ax = Math.Abs(_p.X), ay = Math.Abs(_p.Y), az = Math.Abs(_p.Z), least = Math.Min(ax, Math.Min(ay, az)) + 1e-9;
+                var flat = ax <= least ? Vec3.UnitX : ay <= least ? Vec3.UnitY : Vec3.UnitZ;
+                _a = (flat - _p * _p.Dot(flat)).Normalized();
+                _b = _p.Cross(_a);
+                (_m0, _m1, _m2) = (_a.X * _a.X - _b.X * _b.X, _a.Y * _a.Y - _b.Y * _b.Y, _a.Z * _a.Z - _b.Z * _b.Z);
+                (_m3, _m4, _m5) = (_a.X * _a.Y - _b.X * _b.Y, _a.Y * _a.Z - _b.Y * _b.Z, _a.Z * _a.X - _b.Z * _b.X);
+            }
+
             double n = _across / _along, d = 1 - _nuAcross - 2 * n * _nu * _nu;
             double c11 = _along * (1 - _nuAcross) / d, c12 = _across * _nu / d;
             Lame = _across * (_nuAcross + n * _nu * _nu) / ((1 + _nuAcross) * d);
@@ -45,8 +69,15 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             s[o + 3] += own * x * y + d * (x * ey + y * ex);
             s[o + 4] += own * y * z + d * (y * ez + z * ey);
             s[o + 5] += own * z * x + d * (z * ex + x * ez);
+            if (!_crossed) return;
+            double k = _ka * (_m0 * exx + _m1 * eyy + _m2 * ezz + _m3 * gxy + _m4 * gyz + _m5 * gzx);
+            s[o] += k * _m0;
+            s[o + 1] += k * _m1;
+            s[o + 2] += k * _m2;
+            s[o + 3] += k * _m3;
+            s[o + 4] += k * _m4;
+            s[o + 5] += k * _m5;
         }
-
 
         /// <summary>The load a free strain ε puts on a node, over ε and beyond (3λ + 2μ)·∇N.</summary>
         public Vec3 FreeLoad(Vec3 grad) => grad * _al + _p * ((3 * _al + 4 * _de + _be) * _p.Dot(grad));
@@ -55,17 +86,40 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         public void AddStiffness(double[] ke, int at, int row, double w, Vec3 a, Vec3 b)
         {
             Add(ke, at, row, w, a, b, a, b, _p, 1, 0, 0, 1, 0, 1);
+            if (_crossed) AddCrossed(ke, at, row, w, a, b, _a, _b);
         }
 
         /// <summary>The same bent far: what points into space goes with the part, F·a, F·b, F·p and F·Fᵀ in place of a, b, p and I.</summary>
-        public void AddTangent(double[] ke, int at, int row, double w, Vec3 a, Vec3 b, Vec3 fa, Vec3 fb, Vec3 fp, double b00, double b01, double b02, double b11, double b12, double b22)
+        public void AddTangent(double[] ke, int at, int row, double w, Vec3 a, Vec3 b, Vec3 fa, Vec3 fb, Vec3 fp, Vec3 fSide, Vec3 fOther, double b00, double b01, double b02, double b11, double b12, double b22)
         {
             Add(ke, at, row, w, a, b, fa, fb, fp, b00, b01, b02, b11, b12, b22);
+            if (_crossed) AddCrossed(ke, at, row, w, a, b, fSide, fOther);
+        }
+
+        /// <summary>κ·(F·M·a)⊗(F·M·b), F the turn and stretch the plies' ways <paramref name="fSide"/> and <paramref name="fOther"/> have had.</summary>
+        private void AddCrossed(double[] ke, int at, int row, double w, Vec3 a, Vec3 b, Vec3 fSide, Vec3 fOther)
+        {
+            Vec3 ma = (fSide * _a.Dot(a) - fOther * _b.Dot(a)) * (w * _ka), mb = fSide * _a.Dot(b) - fOther * _b.Dot(b);
+            ke[at] += ma.X * mb.X;
+            ke[at + 1] += ma.X * mb.Y;
+            ke[at + 2] += ma.X * mb.Z;
+            ke[at + row] += ma.Y * mb.X;
+            ke[at + row + 1] += ma.Y * mb.Y;
+            ke[at + row + 2] += ma.Y * mb.Z;
+            ke[at + 2 * row] += ma.Z * mb.X;
+            ke[at + 2 * row + 1] += ma.Z * mb.Y;
+            ke[at + 2 * row + 2] += ma.Z * mb.Z;
         }
 
         public Vec3 Way => _p;
 
-        public (double Along, double Across, double Nu, double NuAcross, double Slide) Constants => (_along, _across, _nu, _nuAcross, _slide);
+        /// <summary>Its plies' two ways; for a material alike all round <see cref="Way"/>, any two at right angles.</summary>
+        public Vec3 Side => _crossed ? _a : (Math.Abs(_p.X) < 0.6 ? Vec3.UnitX : Vec3.UnitY).Cross(_p).Normalized();
+
+        public Vec3 Other => _p.Cross(Side);
+
+        /// <summary>Its moduli and narrowing along <see cref="Way"/> and in the plane across it, and what it slides by along the way and in that plane.</summary>
+        public (double Along, double Across, double Nu, double NuAcross, double Slide, double Plane) Constants => (_along, _ew, _nu, _nw, _slide, Shear);
 
         private void Add(double[] ke, int at, int row, double w, Vec3 a, Vec3 b, Vec3 fa, Vec3 fb, Vec3 fp, double b00, double b01, double b02, double b11, double b12, double b22)
         {
@@ -102,6 +156,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             into[at + 3] = 2 * E(s[o + 3], x, y, tx, ty, 0);
             into[at + 4] = 2 * E(s[o + 4], y, z, ty, tz, 0);
             into[at + 5] = 2 * E(s[o + 5], z, x, tz, tx, 0);
+            if (!_crossed) return;
+            double k = _sa * Crossed(s[o], s[o + 1], s[o + 2], s[o + 3], s[o + 4], s[o + 5]);
+            into[at] += k * _m0;
+            into[at + 1] += k * _m1;
+            into[at + 2] += k * _m2;
+            into[at + 3] += 2 * k * _m3;
+            into[at + 4] += 2 * k * _m4;
+            into[at + 5] += 2 * k * _m5;
         }
 
         /// <summary>
@@ -129,6 +191,9 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             return (b[1] / det, a[0] / det, -a[1] / det, 1 / c[3]);   // (fibres askew to both ways also couple stretch and shear: left out)
         }
 
+        /// <summary>M:σ, how much more it is pulled along one way of its plies than along the other.</summary>
+        private double Crossed(double sxx, double syy, double szz, double txy, double tyz, double tzx) => _m0 * sxx + _m1 * syy + _m2 * szz + 2 * (_m3 * txy + _m4 * tyz + _m5 * tzx);
+
         /// <summary>σᵀ·C·σ.</summary>
         public double Compliance(double sxx, double syy, double szz, double txy, double tyz, double tzx)
         {
@@ -136,7 +201,10 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             double tx = sxx * x + txy * y + tzx * z, ty = txy * x + syy * y + tyz * z, tz = tzx * x + tyz * y + szz * z;
             double pull = tx * x + ty * y + tz * z, on = tx * tx + ty * ty + tz * tz, slide = on - pull * pull, round = sxx + syy + szz - pull;
             double all = sxx * sxx + syy * syy + szz * szz + 2 * (txy * txy + tyz * tyz + tzx * tzx), across = all - 2 * slide - pull * pull;
-            return pull * pull / _along - 2 * _nu * pull * round / _along + ((1 + _nuAcross) * across - _nuAcross * round * round) / _across + slide / _slide;
+            double sum = pull * pull / _along - 2 * _nu * pull * round / _along + ((1 + _nuAcross) * across - _nuAcross * round * round) / _across + slide / _slide;
+            if (!_crossed) return sum;
+            double k = Crossed(sxx, syy, szz, txy, tyz, tzx);
+            return sum + _sa * k * k;
         }
     }
 }

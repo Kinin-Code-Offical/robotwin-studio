@@ -357,14 +357,14 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                     double e00 = 0.5 * (c00 - 1), e11 = 0.5 * (c11 - 1), e22 = 0.5 * (c22 - 1), e01 = 0.5 * c01, e12 = 0.5 * c12, e02 = 0.5 * c02;
                     double tr = lam * (e00 + e11 + e22);
                     double s00 = tr + 2 * mu * e00, s11 = tr + 2 * mu * e11, s22 = tr + 2 * mu * e22, s01 = 2 * mu * e01, s12 = 2 * mu * e12, s02 = 2 * mu * e02;
-                    var fp = Vec3.Zero;
+                    Vec3 fp = Vec3.Zero, fSide = Vec3.Zero, fOther = Vec3.Zero;
                     if (way != null)
                     {
                         (six![0], six[1], six[2], six[3], six[4], six[5]) = (s00, s11, s22, s01, s12, s02);
                         way.AddStress(e00, e11, e22, c01, c12, c02, six, 0);
                         (s00, s11, s22, s01, s12, s02) = (six[0], six[1], six[2], six[3], six[4], six[5]);
-                        var y = way.Way;
-                        fp = new Vec3(f00 * y.X + f01 * y.Y + f02 * y.Z, f10 * y.X + f11 * y.Y + f12 * y.Z, f20 * y.X + f21 * y.Y + f22 * y.Z);
+                        Vec3 Gone(Vec3 y) => new Vec3(f00 * y.X + f01 * y.Y + f02 * y.Z, f10 * y.X + f11 * y.Y + f12 * y.Z, f20 * y.X + f21 * y.Y + f22 * y.Z);
+                        (fp, fSide, fOther) = (Gone(way.Way), Gone(way.Side), Gone(way.Other));
                     }
 
                     // P = F·S, internal force Σ P·∇Na
@@ -397,7 +397,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                             double dot = ax * bx + ay * by + az * bz, geo = sa0 * bx + sa1 * by + sa2 * bz;
                             int r0 = 3 * a * m3 + 3 * b;
                             way?.AddTangent(ke, r0, m3, w, new Vec3(ax, ay, az), new Vec3(bx, by, bz), new Vec3(fg[3 * a], fg[3 * a + 1], fg[3 * a + 2]),
-                                new Vec3(fg[3 * b], fg[3 * b + 1], fg[3 * b + 2]), fp, b00, b01, b02, b11, b12, b22);
+                                new Vec3(fg[3 * b], fg[3 * b + 1], fg[3 * b + 2]), fp, fSide, fOther, b00, b01, b02, b11, b12, b22);
                             for (int i = 0; i < 3; i++)
                             {
                                 double fai = fg[3 * a + i], fbi = fg[3 * b + i];

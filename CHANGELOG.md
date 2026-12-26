@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Plywood slides as softly as it does.** In its own plane it was taken five times too stiff against sliding, through its plies twice: a sheet racked or twisted, or cut askew to its plies, gave too little (at 45° it is 2.1 GPa stiff, not 8), and a short thick shelf sags a third by its plies' sliding, not a fifth. A render, a design study, a flexible sheet and the exported mesh all take it from measured boards. [kontrplak-kayma]
 - **RobotWin.Headless ends at once after it used the graphics card.** A picture or an airflow on the card held its closing for 14 s; it takes 0.2 s now. [cikis-karti]
 - **Light sent back by walls in the realistic headless picture is what falls on them.** A wall was taken to get the horizon's light from all sides, nearly twice what the open sky and the ground give it, so what stands beside one was drawn a little too bright. [duvar-gok]
 - **A warm part wears by the strength it then has, in a render as in the running world.** Each moment's stress is weighed against the strength at its own temperature; a print at 45 °C had two thirds of its wear, and which moment's warmth counted hung on the processor's cores, so the last digits differed from one render to the next. The loads written into an exported stress case are the shown moment's own too. [yorulma-isi]

@@ -168,6 +168,51 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [kontrplak-kayma] A plywood sheet clamped along one edge twists at under six tenths of the pace of a sheet as stiff every way: its plies hold it only by sliding.
+        /// The running world's sheet and the same sheet solved as a solid agree on both of its first ways to swing.
+        /// </summary>
+        [Fact]
+        public void APlywoodSheetTwistsAsSoftlyAsItsPliesSlide()
+        {
+            const double side = 0.3, thick = 0.004;
+            var m = StructuralMaterial.For("KONTRPLAK");
+            var w = new WorldDocument();
+            var sheet = w.AddBody("box", side, side, thick, new WorldPose { Z = 0.5 }, "KONTRPLAK");
+            sheet.MassKg = m.Density * side * side * thick;
+            sheet.IsStatic = true;
+            sheet.Parameters[WorldPhysics.FlexKey] = "true";
+            sheet.Parameters[WorldPhysics.FlexDampingKey] = "0.002";
+            var p = WorldPhysics.Build(w, Geometry, null);
+            var lattice = p.FlexPlateOf(sheet.Id)!;
+            int c1 = lattice.Index(lattice.Nu, lattice.Nv), c0 = lattice.Index(lattice.Nu, 0);
+            p.Scene.FindBody(sheet.Id + ":esnek" + c1)!.Velocity = new Vec3(0, 0, 0.05);
+            p.Scene.FindBody(sheet.Id + ":esnek" + c0)!.Velocity = new Vec3(0, 0, -0.05);
+            List<(double T, double Z)> edge = new List<(double T, double Z)>(), twist = new List<(double T, double Z)>();
+            for (int i = 1; i <= 1500; i++)
+            {
+                p.Advance(1e-3, null);
+                var pieces = p.FlexPieces(sheet.Id)!;
+                edge.Add((i * 1e-3, pieces[c1].Position.Z + pieces[c0].Position.Z));
+                twist.Add((i * 1e-3, pieces[c1].Position.Z - pieces[c0].Position.Z));
+            }
+
+            double[] Solid(StructuralMaterial of)
+            {
+                var model = new ElasticModel(TetMesh.Box(new Vec3(-side / 2, -side / 2, 0), new Vec3(side / 2, side / 2, thick), 12, 12, 1, 2), of) { Weak = WeakPlanes.Of(of, Vec3.UnitZ) };
+                model.FixNodes(q => q.X < -side / 2 + 1e-9);
+                return model.NaturalFrequencies(3, model.Fixed).Frequencies.ToArray();
+            }
+
+            var alike = m.Clone();
+            (alike.PlaneSlide, alike.AcrossShare, alike.Nu) = (null, 1, 0.3);
+            double[] solid = Solid(m), before = Solid(alike);
+            double bends = Frequency(edge.Where(s => s.T > 0.05).ToList()), twists = Frequency(twist.Where(s => s.T > 0.05).ToList());
+            _out.WriteLine($"in the world {bends:F2} and {twists:F2} Hz; as a solid {solid[0]:F2} and {solid[1]:F2} Hz (alike every way {before[0]:F2} and {before[1]:F2})");
+            Assert.InRange(bends / solid[0], 0.96, 1.04);
+            Assert.InRange(twists / solid[1], 0.93, 1.07);
+        }
+
+        /// <summary>
         /// [render] A plate's stress cell by cell, what colours it in a replay: clamped along one edge and sagging under its own
         /// weight it carries its largest at the clamp (the body's own reading, within 7 % of a wide cantilever's 6·m/h² at its
         /// root cell's side), falling towards its free edge as the moment q·(a − x)²/2 does (3.6 MPa to 0.15 MPa), alike across

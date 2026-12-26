@@ -166,6 +166,48 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             }
         }
 
+        /// <summary>
+        /// [kontrplak-kayma] Plywood pulled in its own plane, askew to its plies by this much: as stiff along either way of them, softest between the two, where only
+        /// their sliding holds: 1/E(θ) = (c⁴ + s⁴)/E + c²s²·(1/G − 2ν/E). And a square of it slid along its plies gives G.
+        /// </summary>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(22.5)]
+        [InlineData(45)]
+        [InlineData(90)]
+        public void PlywoodIsSoftestBetweenItsPliesWays(double degrees)
+        {
+            double t = degrees * Math.PI / 180, l = 0.04, b = 0.02, pull = 1e6, c = Math.Cos(t), s = Math.Sin(t);
+            var m = StructuralMaterial.For("KONTRPLAK");
+            double g = m.E * m.PlaneSlide!.Value;
+            // the block's length lies along a way of the plies: it is the stress that is turned, pull·q⊗q, held by tractions on all its sides
+            var model = Bar(l, b, b, 4, 2, 2, m, Vec3.UnitZ);
+            var f = new double[model.DofCount];
+            Vec3 q = new Vec3(c, s, 0);
+            void Side(Func<Vec3, bool> at, Vec3 n) => model.AddTraction(f, at, q * (pull * q.Dot(n)));
+            Side(p => p.X > l - 1e-9, Vec3.UnitX);
+            Side(p => p.X < 1e-9, -Vec3.UnitX);
+            Side(p => p.Y > b / 2 - 1e-9, Vec3.UnitY);
+            Side(p => p.Y < -b / 2 + 1e-9, -Vec3.UnitY);
+            var u = model.Solve(f, model.ThreeTwoOne()).Displacement;
+            double work = 0;
+            for (int i = 0; i < f.Length; i++) work += f[i] * u[i];
+            double e = pull * pull * l * b * b / work, hand = 1 / ((c * c * c * c + s * s * s * s) / m.E + c * c * s * s * (1 / g - 2 * m.Nu / m.E));
+            _out.WriteLine($"{degrees}°: E {e / 1e9:F4} GPa (by hand {hand / 1e9:F4}; alike all round {m.E / 1e9:F1})");
+            if (degrees == 45) ValidationRecord.Row("fem.plywood-askew", hand / 1e9, e / 1e9, "GPa", 4, 2);
+            Assert.InRange(e / hand, 1 - 1e-6, 1 + 1e-6);
+
+            f = new double[model.DofCount];
+            model.AddTraction(f, p => p.X > l - 1e-9, new Vec3(0, pull, 0));
+            model.AddTraction(f, p => p.X < 1e-9, new Vec3(0, -pull, 0));
+            model.AddTraction(f, p => p.Y > b / 2 - 1e-9, new Vec3(pull, 0, 0));
+            model.AddTraction(f, p => p.Y < -b / 2 + 1e-9, new Vec3(-pull, 0, 0));
+            u = model.Solve(f, model.ThreeTwoOne()).Displacement;
+            work = 0;
+            for (int i = 0; i < f.Length; i++) work += f[i] * u[i];
+            Assert.InRange(pull * pull * l * b * b / work / g, 1 - 1e-6, 1 + 1e-6);
+        }
+
         /// <summary>A short thick plywood shelf held at one end: it hangs by its bending and by its plies sliding over each other, PL³/3EI + 1.2·PL/GA.</summary>
         [Fact]
         public void AThickPlywoodStubSlidesInItsPlies()
@@ -232,11 +274,13 @@ namespace RobotTwin.CoreSim.Tests.Analysis
         }
 
         /// <summary>Bent far, its tangent is the slope of its own forces, and a small load gives the linear answer; turned as a whole it bears nothing.</summary>
-        [Fact]
-        public void BentFarItIsTheSameMaterial()
+        [Theory]
+        [InlineData("AHŞAP")]
+        [InlineData("KONTRPLAK")]
+        public void BentFarItIsTheSameMaterial(string material)
         {
             const double l = 0.06, b = 0.01;
-            var m = Pine;
+            var m = StructuralMaterial.For(material);
             var model = Bar(l, b, b, 8, 2, 2, m, new Vec3(0.8, 0, 0.6));
             model.FixNodes(q => q.X < 1e-9);
             var f = new double[model.DofCount];

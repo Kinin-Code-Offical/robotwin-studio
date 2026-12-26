@@ -298,11 +298,16 @@ namespace RobotTwin.CoreSim.Analysis.Fem
         /// [katman-esnekligi] Layers the other way round: <see cref="E"/> and <see cref="Nu"/> are the board's in its plane, the share is its modulus through its
         /// thickness, the shear modulus the one its layers slide over each other with, and the last how it narrows through its thickness when pulled in its plane.
         /// MDF from measured boards of 667 and 786 kg/m³ at 7 % moisture (Ganev and others: E 2226, 59.9 through, G 135.7 MPa, ν 0.32); plywood from its birch
-        /// plies' own ratios (Wood Handbook, Table 5–1), half of them each way: E_R over (E_L + E_T)/2, and G_LR and G_RT one after the other.
+        /// plies' own ratios (Wood Handbook, Table 5–1), half of them each way: E_R over (E_L + E_T)/2, and in its plane ν = 2·ν_LT·E_T/(E_L + E_T).
+        /// [kontrplak-kayma] What plywood slides by is measured, not its plies' put together (its veneers are cracked from being peeled): through its layers 155–207
+        /// N/mm² beside 6100–11400 bent, birch boards of 9–30 mm (Metsä Wood, EN 789); in its plane 520 beside 7000 (EN 12369-2, 700 kg/m³).
         /// </summary>
         public double AcrossShare { get; set; } = 1;
         public double SlideStiffness { get; set; } = 0.38;
         public double NuAcross { get; set; } = 0.4;
+
+        /// <summary>[kontrplak-kayma] Plies that run two ways: the board's shear modulus in its plane, along them, over <see cref="E"/>; null for one alike all round there.</summary>
+        public double? PlaneSlide { get; set; }
 
         private double _shear = double.NaN;
 
@@ -320,7 +325,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
             var m = Clone();
             m.E = 1 / (c * c / along + s * s / across + c * s * (1 / slide - 2 * narrows));
             // sliding in the plane of the length and the fibres (or the stack), and in the one square to it
-            double inPlane = 4 * c * s * (1 / along + 2 * narrows + 1 / across) + (c - s) * (c - s) / slide, square = c / slide + s * 2 * (1 + round) / across;
+            double inPlane = 4 * c * s * (1 / along + 2 * narrows + 1 / across) + (c - s) * (c - s) / slide, square = c / slide + s * (layers && PlaneSlide is { } plane ? 1 / (E * plane) : 2 * (1 + round) / across);
             m._shear = 2 / (inPlane + square);
             return m;
         }
@@ -358,7 +363,7 @@ namespace RobotTwin.CoreSim.Analysis.Fem
                 ECurve = TemperatureCurves.SteelE, YieldCurve = TemperatureCurves.SteelYield, ConductivityCurve = TemperatureCurves.SteelConductivity, SpecificHeatCurve = TemperatureCurves.SteelSpecificHeat, AlphaCurve = TemperatureCurves.SteelExpansion },
             ["AHŞAP"] = new StructuralMaterial { Grain = MaterialGrain.Fibres, AcrossShare = 0.078, SlideStiffness = 0.075, NuAcross = 0.39, OpensShare = 0.03625, SlidesShare = 0.0975, SplitEnergy = 250, Name = "Ahşap (çam, lif yönü)", E = 9e9, Nu = 0.3, Yield = 40e6, Density = 500, Conductivity = 0.12, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 5e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 80e6, FatigueStrength = 24e6, Elongation = 0.01 },
             ["MDF"] = new StructuralMaterial { Grain = MaterialGrain.Layers, AcrossShare = 0.027, SlideStiffness = 0.066, NuAcross = 0.32, OpensShare = 0.0275, SlidesShare = 0.075, SplitEnergy = 50, Name = "MDF", E = 3.5e9, Nu = 0.25, Yield = 18e6, Density = 750, Conductivity = 0.1, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 10e-6, SofteningPerK = 0.002, MeltingPoint = 250, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 0.01 },
-            ["KONTRPLAK"] = new StructuralMaterial { Grain = MaterialGrain.Layers, AcrossShare = 0.149, SlideStiffness = 0.053, NuAcross = 0.426, OpensShare = 0.05, SlidesShare = 0.05, SplitEnergy = 300, Name = "Kontrplak", E = 8e9, Nu = 0.3, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },
+            ["KONTRPLAK"] = new StructuralMaterial { Grain = MaterialGrain.Layers, AcrossShare = 0.149, SlideStiffness = 0.022, PlaneSlide = 0.074, NuAcross = 0.426, OpensShare = 0.05, SlidesShare = 0.05, SplitEnergy = 300, Name = "Kontrplak", E = 8e9, Nu = 0.043, Yield = 35e6, Density = 600, Conductivity = 0.13, SpecificHeat = 1700, Emissivity = 0.9, Alpha = 6e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 40e6, FatigueStrength = 12e6, Elongation = 0.01 },
             ["FR4"] = new StructuralMaterial { Name = "FR4", E = 22e9, Nu = 0.14, Yield = 300e6, Density = 1850, Conductivity = 0.3, SpecificHeat = 1100, Emissivity = 0.9, Alpha = 14e-6, GlassTransition = 135, MeltingPoint = 300, RubberyRatio = 0.3, Ultimate = 320e6, FatigueStrength = 96e6, Elongation = 0.02 },
             ["KAUÇUK"] = new StructuralMaterial { Name = "Kauçuk", E = 5e6, Nu = 0.48, Yield = 15e6, Density = 1100, Conductivity = 0.16, SpecificHeat = 2000, Emissivity = 0.92, Alpha = 200e-6, SofteningPerK = 0.003, MeltingPoint = 200, Ultimate = 20e6, FatigueStrength = 6e6, Elongation = 5 },
             ["BALSA"] = new StructuralMaterial { Grain = MaterialGrain.Fibres, AcrossShare = 0.03, SlideStiffness = 0.045, NuAcross = 0.45, OpensShare = 0.066, SlidesShare = 0.15, SplitEnergy = 100, Name = "Balsa (lif yönü)", E = 3.4e9, Nu = 0.3, Yield = 12e6, Density = 160, Conductivity = 0.05, SpecificHeat = 2900, Emissivity = 0.9, Alpha = 4e-6, SofteningPerK = 0.002, MeltingPoint = 270, Ultimate = 14e6, FatigueStrength = 4e6, Elongation = 0.01 },

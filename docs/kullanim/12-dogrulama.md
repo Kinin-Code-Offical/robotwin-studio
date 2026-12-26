@@ -357,7 +357,8 @@ Adımın bıraktığı hata, hareket boyuna göre hızlandıkça büyür: sarkac
 | <!--v:fem.fibres-askew-->Lifi çekme yönüne 45° duran çam blok: esneklik modülü (1/E = c⁴/E∥ + s⁴/E⊥ + s²c²(1/G − 2ν/E∥)) | 1,3557 GPa | 1,3557 GPa | 0 GPa | ≈0 % | ±10⁻⁶ |
 | <!--v:fem.wood-across-->Bir ucu ankastre, lifi enine duran çam çıta: uç sehimi (Timoshenko kirişi, E⊥ ile) | 6,025 mm | 6,010 mm | −0,015 mm | −0,26 % | ±%3 |
 | <!--v:fem.mdf-through-->Kalınlığı boyunca çekilen MDF blok: esneklik modülü (düzlemindekinin 0,027'si) | 94,50 MPa | 94,50 MPa | 0 MPa | ≈0 % | ±10⁻⁶ |
-| <!--v:fem.plywood-slides-->Bir ucu ankastre kısa kalın kontrplak (90 × 30 × 18 mm), ucunda 100 N: uç sehimi (P·L³/(3·E·I) + 1,2·P·L/(G·A), %18'i katların kayması) | 0,2555 mm | 0,2519 mm | −0,0036 mm | −1,42 % | ±%3 |
+| <!--v:fem.plywood-askew-->Kendi düzleminde, katlarının lifine 45° eğik çekilen kontrplak: esneklik modülü (4/(2/E + 1/G − 2ν/E)) | 2,0742 GPa | 2,0742 GPa | 0 GPa | ≈0 % | ±10⁻⁶ |
+| <!--v:fem.plywood-slides-->Bir ucu ankastre kısa kalın kontrplak (90 × 30 × 18 mm), ucunda 100 N: uç sehimi (P·L³/(3·E·I) + 1,2·P·L/(G·A), %35'i katların kayması) | 0,3220 mm | 0,3197 mm | −0,0022 mm | −0,69 % | ±%3 |
 | <!--v:fem.large-bend-->Büyük sehim: ucunda 2·EI/L² ölü yük taşıyan 200 × 5 × 5 mm çelik konsolun ucunun inişi (elastika) | 98,69 mm | 98,45 mm | −0,25 mm | −0,2 % | ±%2 |
 | <!--v:fem.postbuckling-->Burkulma sonrası: aynı çubuk ekseni boyunca Euler yükünün 1,2 katına itilince ucunun yana sehimi (burkulma sonrası elastika) | 129,8 mm | 128,2 mm | −1,6 mm | −1,2 % | ±%2 |
 | <!--v:fem.hertz-->Temas: 1,5 mm temas yarıçapı için katı düzleme bastırılan çelik kürenin (R 10 mm) tepe basıncı (Hertz; ağ altında 0,15 mm'ye ikiye bölünerek inceltildi) | 20,99 GPa | 20,94 GPa | −0,05 GPa | −0,2 % | ±%5 |
