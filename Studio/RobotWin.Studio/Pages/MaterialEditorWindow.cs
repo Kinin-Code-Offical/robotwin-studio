@@ -260,7 +260,7 @@ namespace RobotWin.Studio.Pages
             else
             {
                 _libraryKey = key;
-                _working = ProjectMaterial.From(key, Unique(StructuralMaterial.Library(key).Name + " (proje)", null));
+                _working = ProjectMaterial.From(key, Unique($"{Shell.Lang.T(StructuralMaterial.Library(key).Name)} ({Shell.Lang.T("proje")})", null));
                 _original = null;
             }
 
@@ -308,10 +308,11 @@ namespace RobotWin.Studio.Pages
             _fields.Children.Add(from);
 
             // [gevrek-olcut] what it bears pressed, where it breaks without flowing; its base's ratio while none is given
-            (Grid Row, Action<double> Show) pressed = default;
+            (Grid Row, Action<double> Show) pressed = default, even = default;
             void Pressed()
             {
-                pressed.Row.Visibility = m.Elongation < 0.05 ? Visibility.Visible : Visibility.Collapsed;
+                pressed.Row.Visibility = even.Row.Visibility = m.Elongation < 0.05 ? Visibility.Visible : Visibility.Collapsed;
+                if (!(m.Weibull > 0)) even.Show(m.ToStructural().Weibull);
                 if (!(m.Crushes > 0)) pressed.Show(m.ToStructural().Crushes / 1e6);
             }
 
@@ -325,6 +326,7 @@ namespace RobotWin.Studio.Pages
                 Pressed();
             }, 0.01, 1e5, "0.#");
             pressed = Field("Basma dayanımı (MPa)", m.ToStructural().Crushes / 1e6, v => m.Crushes = v > 0 ? Math.Max(v * 1e6, m.Ultimate) : 0, 0, 1e6, "0.#");
+            even = Field("Weibull modülü", m.ToStructural().Weibull, v => m.Weibull = v > 0 ? Math.Max(1, v) : 0, 0, 200, "0.#");   // [kucuk-parca]
             Pressed();
             Field("Kopma uzaması (%)", m.Elongation * 100, v =>
             {

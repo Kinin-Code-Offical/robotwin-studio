@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The material editor asks for a brittle material's Weibull modulus, beside its compressive strength. [kucuk-parca]
+
 ### Changed
 
 - **Glass, ceramic, concrete and acrylic wear by what pulls them.** A render, a run's live wear, a flexible strip and a random vibration counted a press as a pull: glass pressed by 100 MPa and let go was given up at once, though it bears that a million million times. All four now read the share of its strength a cycle takes, as the Design page's life map does; a twist counts as the pull across it, not √3 times that. [gevrek-yorulma]
@@ -14,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Words in side-by-side choices (the tabs of the material editor among them) keep their distance from the frame.
+- In the material editor a new material is offered a name in the app's language, and the yield's label no longer lies on the curve.
 - **Light parts on wires come to rest:** an LED or resistor lighter than the wires in its ends (0.1 g) hopped at about 10 mm/s for good; it now settles to about 1 mm/s in two seconds, and one of 0.2 g to 0.1 mm/s. A wire meets a light part where it is going, each of a part's wires by its own share. [hafif-tel-ucu]
 - **A wire at rest goes on leaning on what it lies on:** once it had come to rest only its plugs carried it, and the part under it lost the wire's weight. [uyuyan-tel]
 

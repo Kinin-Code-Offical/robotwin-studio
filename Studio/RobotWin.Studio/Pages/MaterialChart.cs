@@ -161,10 +161,10 @@ namespace RobotWin.Studio.Pages
             dc.DrawText(ft, new Point(x, at.Y - ft.Height / 2));
         }
 
-        private void Handle(DrawingContext dc, Point at, string label, bool labelLeft = false)
+        private void Handle(DrawingContext dc, Point at, string label, bool labelLeft = false, bool below = false)
         {
             dc.DrawEllipse(B("B.Surface"), new Pen(B("B.Accent"), 2), at, Grip - 1, Grip - 1);
-            Label(dc, label, new Point(at.X + (labelLeft ? -10 : 10), at.Y - 14), B("B.Text"), right: labelLeft);
+            Label(dc, label, new Point(at.X + (labelLeft ? -10 : 10), at.Y + (below ? 12 : -14)), B("B.Text"), right: labelLeft);
         }
 
         private void Dots(DrawingContext dc, IEnumerable<Point> points)
@@ -212,7 +212,7 @@ namespace RobotWin.Studio.Pages
             var top = Ss(Math.Max(m.Elongation, ey), m.Ultimate, s);
             Line(dc, new[] { Ss(0, 0, s), knee, top }, B("B.Accent"));
             dc.DrawLine(new Pen(B("B.Accent"), 1) { DashStyle = DashStyles.Dash }, top, new Point(top.X, p.Bottom));   // the break
-            Handle(dc, knee, "akma " + Num(m.Yield / 1e6, "0"));
+            Handle(dc, knee, "akma " + Num(m.Yield / 1e6, "0"), below: true);   // (the curve goes on up from it)
             Handle(dc, top, "çekme " + Num(m.Ultimate / 1e6, "0") + " · %" + Num(m.Elongation * 100, "0.#"), labelLeft: true);
         }
 
