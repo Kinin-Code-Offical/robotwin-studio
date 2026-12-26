@@ -26,7 +26,7 @@ namespace RobotTwin.CoreSim.Firmware
             Func<string, Ws2812Load?> device)
         {
             var gpioOf = new Dictionary<int, int>();
-            for (int g = 0; g < 48; g++)
+            for (int g = 0; g < SpiWiring.Gpios; g++)
             {
                 int n = gpioNode(g);
                 if (n <= 0) continue;

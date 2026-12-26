@@ -122,6 +122,9 @@ namespace RobotTwin.CoreSim.Firmware
             return null;
         }
 
+        /// <summary>The most pins a board's program numbers: a Nucleo-64 has 52, its A2–A5 the last of them.</summary>
+        internal const int Gpios = 64;
+
         /// <summary>
         /// Builds the bus slaves for <paramref name="boardRef"/>'s MCU. <paramref name="gpioNode"/> gives
         /// the circuit node of a GPIO (−1 if the board has no such pin); <paramref name="reach"/> the nodes
@@ -144,7 +147,7 @@ namespace RobotTwin.CoreSim.Firmware
 
             // Node → GPIO over everything the MCU's pins reach.
             var gpioOf = new Dictionary<int, int>();
-            for (int g = 0; g < 48; g++)
+            for (int g = 0; g < Gpios; g++)
             {
                 int n = gpioNode(g);
                 if (n <= 0) continue;

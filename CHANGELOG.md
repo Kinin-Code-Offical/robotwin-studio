@@ -132,6 +132,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A coil, a solenoid and an electromagnet have their inductance in a circuit without a world.** They were plain resistors there: no spike as a transistor lets go of them, no slow rise. They now have the inductance a world gives them, and fault finding asks for the missing diode as it does for a motor. Tests: CoilInductanceTests [sargi-enduktans]
 - **A line sensor's tolerance seed chooses its eyes.** Another seed changed nothing. Tests: CoilInductanceTests [qtr-tohum]
 - **A board's second IMU or compass feels the motion too.** In a world only the first one on a board was moved; the one at the other address lay still for ever. Tests: CoilInductanceTests [ikinci-imu]
+- **A module on a Nucleo's A2–A5 answers.** The board's last four pins were not looked at: an SPI module selected from one of them was not on the bus, and an LED strip there stayed dark. Tests: BoardPinReachTests [nucleo-uc]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 
