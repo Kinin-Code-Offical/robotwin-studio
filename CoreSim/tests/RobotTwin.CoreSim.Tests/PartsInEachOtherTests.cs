@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using RobotTwin.CoreSim.Mechanics;
 using Xunit;
 using Xunit.Abstractions;
@@ -33,8 +34,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(flown.Count == 0, $"{flown.Count} of {seeds.Length} flew apart");   // [ic-ice-kopus] (1612 went to no number at all: what held it was pushed against its own rounding)
         }
 
-        /// <summary>The fastest any of its parts goes in 0.4 s (m/s).</summary>
-        private static double Fastest(int seed, double apart)
+        /// <summary>
+        /// [kama-kilidi] Nor when it is nudged: of 58 000 random machines these flew apart, each at some of the nudges of a few picometres a second. A contact solved both with its joints
+        /// and as a heavy one beside them; a slide that rubbed as it lay on its stop; two parts touching in line with their hinges;
+        /// pushes let go by lines of before (below); a jam no friction answers. (All stay under 6 m/s.)
+        /// </summary>
+        [Theory]
+        [InlineData(0.03)]
+        [InlineData(0.015)]
+        public void AMachineWithItsPartsInOneAnotherStaysTogetherHoweverItIsNudged(double apart)
+        {
+            int[] seeds = apart > 0.02 ? new[] { 7811, 12221, 18312, 28025, 28134 } : new[] { 6118, 17920, 23506, 24752, 28134, 28281 };
+            var runs = (from seed in seeds from nudge in Enumerable.Range(0, 12) select (Seed: seed, Nudge: nudge)).ToList();
+            if (apart < 0.02) runs.AddRange(new[] { 10, 43, 46, 82 }.Select(nudge => (3421, nudge)));   // [en-yakin-tur] (the jam: these four of a hundred)
+            var speeds = new double[runs.Count];
+            Parallel.For(0, runs.Count, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => speeds[i] = Fastest(runs[i].Seed, apart, runs[i].Nudge));
+            foreach (var g in runs.Zip(speeds).GroupBy(q => q.First.Seed))
+                _out.WriteLine($"{g.Key}: {g.Count(q => !(q.Second < 10))} of {g.Count()} flew apart, {g.Max(q => q.Second):G3} m/s at most");
+            Assert.All(runs.Zip(speeds), q => Assert.True(q.Second < 10, $"{q.First.Seed}, nudged by {q.First.Nudge}: {q.Second:G3} m/s"));
+        }
+
+        /// <summary>
+        /// [bayat-kolay] Two parts face to face on hinges with a spring: what the corners of the face pushed against each other was let go by the lines it had before its middle moved, and
+        /// gave them a speed where it should give none (a tenth of a m/s at 100 N). Friction and loads took that up, and doubled each round: at one of a hundred nudges to 10⁸ m/s and
+        /// more. These are eight of them.
+        /// </summary>
+        [Fact]
+        public void WhatACornerPushesAgainstAnotherIsLetGoAsTheFaceLiesNow()
+        {
+            int[] nudges = { 89, 114, 148, 176, 240, 328, 336, 358 };
+            var speeds = new double[nudges.Length];
+            Parallel.For(0, nudges.Length, new ParallelOptions { MaxDegreeOfParallelism = 4 }, i => speeds[i] = Fastest(28025, 0.03, nudges[i]));
+            _out.WriteLine(string.Join(", ", speeds.Select(v => v.ToString("G3"))) + " m/s");
+            Assert.All(speeds, v => Assert.InRange(v, 0, 10));
+        }
+
+        /// <summary>The fastest any of its parts goes in 0.4 s (m/s), its parts nudged by some 10⁻¹² m/s (0: not at all).</summary>
+        private static double Fastest(int seed, double apart, int nudge = 0)
         {
             var rng = new Random(seed);
             double U(double a, double b) => a + (b - a) * rng.NextDouble();
@@ -101,6 +137,12 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             foreach (var b in s.Bodies) (b.LinearDrag, b.AngularDrag, b.DragArea) = (0, 0, Vec3.Zero);
+            if (nudge > 0)
+            {
+                var by = new Random(nudge * 7919 + seed);
+                foreach (var b in s.Bodies) b.Velocity += new Vec3(by.NextDouble() - 0.5, by.NextDouble() - 0.5, by.NextDouble() - 0.5) * 2e-12;
+            }
+
             double dt = Chance(0.5) ? 1e-3 : 2.5e-4, most = 0;
             for (int i = 0; i < (int)(0.4 / dt + 0.5) && most < 40; i++)
             {

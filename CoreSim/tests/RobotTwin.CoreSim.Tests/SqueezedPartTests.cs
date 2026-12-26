@@ -163,6 +163,41 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         /// <summary>
+        /// [yalanci-durus] And what holds it is the same from one step to the next, wherever in a millionth of a micrometre it was put. The friction of all four sides together could
+        /// just not hold this roller where its springs wanted it: the solve took a part that did not move for one it had solved, the floor's share grew by 3 N a round, and
+        /// every tenth of a second the roller slipped by half a micrometre and lost it all. On 77 of 120 such places it went between 160 and 2000 N for good.
+        /// </summary>
+        [Fact]
+        public void WhatHoldsAJammedPartDoesNotChangeFromStepToStep()
+        {
+            var changed = new System.Collections.Concurrent.ConcurrentBag<(double Least, double Most, int Nudge)>();
+            System.Threading.Tasks.Parallel.For(0, 12, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, nudge =>
+            {
+                var (s, part) = Jam(143);
+                part.Position += new Vec3(1e-12 * (nudge % 5), 1e-12 * (nudge % 3), 1e-12 * (nudge / 5));
+                var ball = s.AddBody(SceneBody.Sphere("ball", 0.003, 0.001, new Vec3(-0.045, 0, 0.003), "steel"));
+                s.AddJoint(JointKind.Hinge, ball, part, ball.Position, Vec3.UnitY).CollideConnected = false;
+                var touches = new List<ContactSample>();
+                double least = double.PositiveInfinity, most = 0;
+                for (int i = 0; i < 2000; i++)
+                {
+                    s.Step(1e-3);
+                    if (i < 1500) continue;
+                    touches.Clear();
+                    s.CopyContacts(touches);
+                    double floor = touches.Where(c => c.A == part && Math.Abs(c.Normal.Z) > 0.9).Sum(c => c.NormalForce);
+                    (least, most) = (Math.Min(least, floor), Math.Max(most, floor));
+                }
+
+                changed.Add((least, most, nudge));
+            });
+
+            foreach (var c in changed.OrderByDescending(c => c.Most - c.Least).Take(4)) _out.WriteLine($"{c.Least:F1} to {c.Most:F1} N on the floor: {c.Nudge}");
+            _out.WriteLine($"{changed.Count(c => c.Most - c.Least > 0.01 * c.Most)} of {changed.Count} change");
+            Assert.All(changed, c => Assert.InRange(c.Most - c.Least, 0, 0.01 * c.Most));
+        }
+
+        /// <summary>
         /// And with 300 N on it from above, which its contacts are to bear without giving: what comes on top is some times that load, as a wedge makes it, and does not grow.
         /// 435 was held by 257 MN; 837 by 86 kN where the way out alone was asked for, whatever its friction held.
         /// </summary>

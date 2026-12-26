@@ -262,7 +262,7 @@ namespace RobotTwin.CoreSim.Mechanics
             int heavy = 0;
             for (int u = 0; u < _unitCount; u++)
             {
-                _unitHeavy[u] = !_unitHeavy[u] && _unitLoad[u] > 0 && !Squeezes(u);
+                _unitHeavy[u] = !_unitHeavy[u] && _unitLoad[u] > 0 && !Squeezes(u) && !SolvedWithJoints(_unitA[u], _unitB[u]);   // [kama-kilidi]
                 if (_unitHeavy[u]) heavy++;
             }
 

@@ -19,6 +19,25 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>A push that moves its bodies by less than this of what it would with no joint to them moves nothing: what is left is rounding.</summary>
         private const double NothingMoves = 1e-9;
 
+        /// <summary>
+        /// [kama-kilidi] And so a load, with friction holding beside it: what holds may leave it next to nothing to move (two parts hinged to a third, touching almost in line
+        /// with both hinges). Of 6·10⁻⁹ that was left, 0.3 mm/s asked for 2.5 MN. No part is stiff enough to pass on a push made three thousand times as large.
+        /// </summary>
+        private const double HeldMoves = 1e-7;
+
+        /// <summary>[en-yakin-tur] From which round on a pass that has not settled remembers the one that came nearest (<see cref="KeepRound"/>).</summary>
+        private const int NearestFrom = 4;
+
+        /// <summary>And from what change of a speed (m/s) in its last round on it has wound itself up, and goes back to that one.</summary>
+        private const double WoundUp = 1;
+
+        /// <summary>
+        /// [yalanci-durus] And it does not stand while what rubs takes back more than this (m/s) of what the loads gave in the same round, however little the round changed in all:
+        /// the loads are still on their way. Of a jammed part that all its friction together could just not hold, a round brought the floor 3 N of the 340 it lacked and moved
+        /// nothing; called standing there, it slipped a tenth of a second later, was let go of, and began again: 160 to 2000 N on a part that lay still.
+        /// </summary>
+        private const double TakesBack = 3e-3;
+
         /// <summary>How near its loads are solved, a thirtieth of what a round of its rows may leave (<see cref="StillMet"/>).</summary>
         private const double LoadsMet = 1e-2 * SettledSpeed;
 
@@ -297,6 +316,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
             }
 
+            bool began = relax && n > 0 && rounds > NearestFrom;   // [en-yakin-tur] (what the first pass left is a round's end too, and one that has been lived with)
+            if (began) KeepRound(ch, n, w);
             bool starts = ch.Starts && (relax || useBias);   // [gecis-basi] Mechanics/PhysicsScene.PassStarts.cs
             ch.Starts = false;
             if (relax || useBias)
@@ -321,6 +342,7 @@ namespace RobotTwin.CoreSim.Mechanics
             ch.MixCount = 0;
             ch.AsPushed = false;
             Span<byte> holds = stackalloc byte[Math.Min(n, MostGrips)];
+            double nearest = double.PositiveInfinity, apart = 0;   // [en-yakin-tur]
             for (int round = 0; round < rounds; round++)
             {
                 bool moved = false;
@@ -381,8 +403,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (n <= MostGrips) SolveGrips(ch, n, w, holds);
                 for (int t = 0; t < n; t++) SolveTouch(ch, t, w, n > MostGrips ? 0 : holds[t]);
                 // [tek-tur] its axes and its loads stand together, and what rubs moved nothing after them: no other round has anything to do
-                double after = n > 0 && met ? Changed(speed, ch.SpeedMet, m) : double.PositiveInfinity;
-                if ((after < StillMet * ease || rounds > 1 && Stand(speed, ch.SpeedWas, m, ref last, mixed ? 0.5 : 0.1, ease)) && (n == 0 || round + 1 == rounds || AxesHold(ch, speed.AsSpan(m, ch.YieldCount))))
+                double back = n > 0 ? Changed(speed, ch.SpeedMet, m) : 0, after = n > 0 && met ? back : double.PositiveInfinity;
+                if ((after < StillMet * ease || rounds > 1 && Stand(speed, ch.SpeedWas, m, ref last, mixed ? 0.5 : 0.1, ease) && back * SettledSpeed < TakesBack) && (n == 0 || round + 1 == rounds || AxesHold(ch, speed.AsSpan(m, ch.YieldCount))))
                 {
                     (ch.Stands, ch.Loose) = (true, ease > 1 && !(after < StillMet));
                     if (!ch.Loose || !ch.Alone || n == 0) break;
@@ -394,9 +416,17 @@ namespace RobotTwin.CoreSim.Mechanics
                     (ch.Stands, ch.Loose) = (false, false);
                 }
 
+                if (began) apart = Changed(speed, ch.SpeedWas, m);
+                else if (n > 0 && round >= NearestFrom && (apart = Changed(speed, ch.SpeedWas, m)) < nearest)
+                {
+                    nearest = apart;
+                    KeepRound(ch, n, w);
+                }
+
                 if (n > 0 && round + 1 < rounds) mixed |= MixRounds(ch, n, m, w, moved);
             }
 
+            if (!ch.Stands && (began || apart > nearest) && apart * SettledSpeed > WoundUp) TakeRound(ch, n, w);   // [en-yakin-tur]
             NoteRounds(ch, ch.RoundsDone - done);   // [sakin-adim]
             if (relax || useBias)
             {
@@ -767,11 +797,11 @@ namespace RobotTwin.CoreSim.Mechanics
                         for (int i = 0; i < m; i++)
                             if (double.IsNaN(loads.K[rows[i] * n])) LoadGives(ch, n, rows[i], loads.K.AsSpan(rows[i] * n, n));
                     ch.LoadsOn = on;
-                    double odd = fastest;
+                    double odd = fastest, nothing = (ch.HeldCount > 0 ? HeldMoves : NothingMoves) * alone;
                     for (double before = double.PositiveInfinity; far >= 1 && odd > LoadsMet && odd < 0.5 * before;)
                     {
-                        loads.Solve(on, rows.Slice(0, m), own, NothingMoves * alone, r, x);
-                        if (ch.RubCount > 0 && !WithRubs(ch, on, rows.Slice(0, m), own, NothingMoves * alone, x, turned))
+                        loads.Solve(on, rows.Slice(0, m), own, nothing, r, x);
+                        if (ch.RubCount > 0 && !WithRubs(ch, on, rows.Slice(0, m), own, nothing, x, turned))
                         {
                             if (turn && ch.TurnCount > 0) turn = false;
                             else rub = false;   // (the rounds do it)

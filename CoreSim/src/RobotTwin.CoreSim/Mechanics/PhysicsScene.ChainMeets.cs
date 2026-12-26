@@ -95,6 +95,7 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int l = 0; l < ch.LiveCount; l++)   // (what the others give it)
                 if (ch.AllMet && ch.Met[l]) ch.Meets[l * ch.LiveWide + at] = Across(ch.TouchJac, 12 * row, ch.TouchBody[2 * t], ch.TouchBody[2 * t + 1], ref ch.TouchGives[ch.LiveRow[l] * ch.Width]);
             ch.Grips.Forget();
+            ch.Eased.Forget();   // [bayat-kolay] (by lines a face no longer had, what its corners pushed against each other was let go into its parts: twice as much each round)
         }
 
         /// <summary>The speed along each row for its chain's bodies' speeds.</summary>

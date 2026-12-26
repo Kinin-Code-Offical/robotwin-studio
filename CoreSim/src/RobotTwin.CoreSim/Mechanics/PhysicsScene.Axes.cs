@@ -196,7 +196,9 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             to = Math.Max(low, Math.Min(high, (fixedPart - total + x / k) / (slope + 1 / k)));
-            foreach (ref var l in laws) l.Push = PushAt(in l, to, 1);
+            // [durdurucu-berabere] what does not give pushes the same all along the stretch: asked at its end, where rounding may put the speed to the bit, it answered for the far
+            // side of it, and a slide that rubbed as it lay on its stop was held there by a push without end
+            foreach (ref var l in laws) l.Push = PushAt(in l, l.Gamma > 0 ? to : mid, 1);
             return to;
         }
 

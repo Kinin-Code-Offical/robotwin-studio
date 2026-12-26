@@ -394,7 +394,8 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// [ic-ice] Whether two parts are of one set of joints that answers a push as one: what touches between them is solved with those joints
         /// (Mechanics/PhysicsScene.ChainRows.cs), however light one of them is. As a stack of its own beside them, rigid and rubbing, it asked for a push where
-        /// they held, they gave it back, and each pass was a tenfold of the one before it.
+        /// they held, they gave it back, and each pass was a tenfold of the one before it. [kama-kilidi] However much it bears, too: two parts hinged to a third, one pressed on
+        /// the other by a motor with 200 N, were a stack for that load, and as the third came down on the floor they went off at 10¹⁷ m/s in four passes.
         /// </summary>
         private bool SolvedWithJoints(int a, int b) => a >= 0 && b >= 0 && Hung(a) && Hung(b) && GroupOf(a) is var g && g == GroupOf(b) && _groupBodies[g] <= MostAnswering;
 

@@ -81,6 +81,60 @@ namespace RobotTwin.CoreSim.Mechanics
             }
         }
 
+        private sealed partial class JointChain
+        {
+            public double[] NearestRound = Array.Empty<double>();   // its speeds, what its contacts and its axes push; by contact the most it pushed and where its friction acts
+        }
+
+        /// <summary>
+        /// [en-yakin-tur] The round a pass came nearest to standing in: the one that changed the least. Some never stand (Coulomb's friction has places where no push answers it): of two
+        /// parts put together 19 mm inside each other, jammed with 8.5 kN and sliding in every place they touch, one went from 13 to 680 m/s in a round, and where the pass ended was
+        /// where its thirty-second happened to be. Where it has wound itself up, it ends with the nearest; the relaxation, with what it began with.
+        /// </summary>
+        private void KeepRound(JointChain ch, int n, int w)
+        {
+            int q = w + 6 * n + MostLaws * ch.AxisCount;
+            Grow(ref ch.NearestRound, q + 4 * n);
+            var to = ch.NearestRound;
+            Array.Copy(ch.Speed, to, w);
+            PushesOf(ch, n, to.AsSpan(w, q - w));
+            for (int t = 0; t < n; t++, q += 4)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                (to[q], to[q + 1], to[q + 2], to[q + 3]) = (c.MaxPn, c.In.X, c.In.Y, c.In.Z);
+            }
+        }
+
+        private void TakeRound(JointChain ch, int n, int w)
+        {
+            var was = ch.NearestRound;
+            Array.Copy(was, ch.Speed, w);
+            int q = w;
+            for (int t = 0, o = w + 6 * n + MostLaws * ch.AxisCount; t < n; t++, q += 6, o += 4)
+            {
+                ref var c = ref _contacts[ch.Touch[t]];
+                (c.Pn, c.Pt1, c.Pt2, c.Pr1, c.Pr2, c.Ps, c.MaxPn) = (was[q], was[q + 1], was[q + 2], was[q + 3], was[q + 4], was[q + 5], was[o]);
+                var at = new Vec3(was[o + 1], was[o + 2], was[o + 3]);
+                if (at.Equals(c.In)) continue;
+                c.In = at;
+                for (int d = 1; d < 3; d++)
+                {
+                    Lines(ch, t, d, in c);
+                    RowTurned(ch, RowsOfContact * t + d);
+                }
+
+                if (ch.HeldCount > 0) ch.LoadsKnown = false;
+            }
+
+            for (int a = 0; a < ch.AxisCount; a++, q += MostLaws)
+            {
+                ref var ax = ref _axes[ch.Axes[a]];
+                if (ax.Coupling > 0) (_couplingRows[ax.Coupling - 1].Coupling.Impulse, _couplingRows[ax.Coupling - 1].Coupling.ImpulseHi) = (was[q], was[q + 1]);
+                else
+                    for (int i = ax.First, k = q; i >= 0; i = _axisNext[i], k++) _rows[i].Acc = was[k];
+            }
+        }
+
         /// <summary>
         /// After a round that has not settled: where they are going, once two of them tell. <paramref name="moved"/>: the round moved what the pushes act on
         /// (a face's middle, an axis that let go), and says nothing of the ones before it. Whether it mixed.
