@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A flexible part's wear costs next to nothing while it is far from breaking: every fibre's cycles were counted out in each step to ask whether one had reached its end. The flexible bodies' world runs a tenth faster. Test: FlexFatigueTests [omur-hizi]
 - Warm small parts let a world rest: a part wakes for its own growth once its surface has gone 5 µm, not at every fifth of a micrometre. A second of the ready lights, 21 wires and 17 LEDs and resistors on a table, costs a third of what it did, and all of it is asleep after six seconds. [isi-uyku]
 - A sheet of paper coming down on its own air is worked out faster: the film under it is solved in a third of the time, and the second in which it nears the floor takes a fifth less (650 to 505 ms). Tests: PlateFilmTests [kagit-hiz]
 - Sheets of cloth are worked out side by side where they push no part in common: a world of four tablecloths runs two and a half to three times as fast, and to the bit as before [kumas-yan-yana]

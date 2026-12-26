@@ -92,6 +92,8 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly StreamingRainflow[] _fibres;
         private readonly double[] _closed;
         private readonly double[] _cycles;
+        private readonly double[] _highest, _lowest, _dearest;   // [omur-hizi] each fibre's stresses so far, and the most a whole cycle between them wears it
+        private readonly Action<double, double, double>[] _fold;   // a closed cycle, into its fibre's sums
         private readonly BrittleStrength? _breaks;
 
         internal FlexFatigueLife(string part, string name, StructuralMaterial material, int sections, WeakPlanes? weak = null)
@@ -104,6 +106,14 @@ namespace RobotTwin.CoreSim.Sandbox
             _fibres = Enumerable.Range(0, 4 * (sections + 1)).Select(_ => new StreamingRainflow()).ToArray();
             _closed = new double[_fibres.Length];
             _cycles = new double[_fibres.Length];
+            _dearest = new double[_fibres.Length];
+            _highest = Enumerable.Repeat(double.NegativeInfinity, _fibres.Length).ToArray();
+            _lowest = Enumerable.Repeat(double.PositiveInfinity, _fibres.Length).ToArray();
+            _fold = Enumerable.Range(0, _fibres.Length).Select(k => (Action<double, double, double>)((range, mean, count) =>
+            {
+                _closed[k] += CycleDamage(range, mean, count);
+                _cycles[k] += count;
+            })).ToArray();
         }
 
         public string Part { get; }
@@ -164,6 +174,46 @@ namespace RobotTwin.CoreSim.Sandbox
             return double.IsInfinity(n) ? 0 : count / n;
         }
 
+        /// <summary>
+        /// [omur-hizi] No less than what any whole cycle wears that stays between two stresses: the widest one, since a cycle wears more the
+        /// higher it goes and the deeper it comes back, as long as its top stays under the strength; ∞ past that.
+        /// </summary>
+        internal double Dearest(double high, double low)
+        {
+            double most = 0;
+            if (_breaks is { } b)
+            {
+                double peak = Math.Max(Math.Abs(high), Math.Abs(low));   // (a press counts for no more than a pull as large)
+                if (peak >= b.Pulled) return double.PositiveInfinity;
+                most = 1 / Fatigue.CyclesToFailure(Material, b.Reversed((high - low) / 2, peak));
+            }
+            else
+            {
+                if (high >= Material.Ultimate) return double.PositiveInfinity;
+                most = Damaged(high - low, (high + low) / 2, 1);
+            }
+
+            foreach (var (pulled, pressed) in Felt())
+            {
+                double hi = high * (high > 0 ? pulled : pressed), lo = low * (low > 0 ? pulled : pressed);
+                if (hi >= Material.Ultimate) return double.PositiveInfinity;
+                most = Math.Max(most, Damaged(hi - lo, (hi + lo) / 2, 1));
+            }
+
+            return most;
+        }
+
+        /// <summary>
+        /// [omur-hizi] Whether the damage may have come to <paramref name="limit"/>: never no when it has. Every turning point still open
+        /// counts for half a cycle at most. Counted out at every step, the open cycles of a dozen strips took a fifteenth of their world's time.
+        /// </summary>
+        internal bool MayReach(double limit)
+        {
+            for (int k = 0; k < _fibres.Length; k++)
+                if (_closed[k] + (_dearest[k] > 0 ? 0.5 * (_fibres[k].Open + 1) * _dearest[k] : 0) >= limit) return true;
+            return false;
+        }
+
         /// <summary>Each fibre's Miner sum, its closed cycles and its open half cycles.</summary>
         public double[] FibreDamage()
         {
@@ -211,11 +261,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     int k = 4 * s + c;
                     double v = r.ThermalStress + sb * a + sa * b;
                     Stress[k] = v;
-                    _fibres[k].Add(v, (range, mean, count) =>
-                    {
-                        _closed[k] += CycleDamage(range, mean, count);
-                        _cycles[k] += count;
-                    });
+                    _fibres[k].Add(v, _fold[k]);
+                    if (v <= _highest[k] && v >= _lowest[k]) continue;
+                    _highest[k] = Math.Max(_highest[k], v);
+                    _lowest[k] = Math.Min(_lowest[k], v);
+                    _dearest[k] = Dearest(_highest[k], _lowest[k]);
                 }
             }
         }
@@ -237,7 +287,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!_flexLives.TryGetValue(it.Object.Id, out var life))
                     _flexLives[it.Object.Id] = life = new FlexFatigueLife(it.Object.Id, it.Object.Name, it.FlexInfo.Material, r.SectionMoments.Length, it.FlexInfo.Weak);
                 life.Add(r, dt);
-                if (life.Told) continue;
+                if (life.Told || !life.MayReach(1)) continue;
                 var worst = life.Worst;
                 if (worst.Damage < 1) continue;
                 life.Told = true;

@@ -46,6 +46,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(counted.Count - closed, again.Count);   // asking does not change the count
         }
 
+        /// <summary>
+        /// [omur-hizi] What a step asks before it counts the open cycles out never says no when the damage has come that far, whatever its
+        /// fibres went through; and it asks for the count seldom.
+        /// </summary>
+        [Theory]
+        [InlineData("aluminium", null)]
+        [InlineData("ÇELİK", null)]
+        [InlineData("PLA", "x")]    // wears between its layers too
+        [InlineData("PLA", null)]
+        [InlineData("CAM", null)]   // breaks without flowing: pressed it bears more
+        public void TheQuickAskNeverMissesAWornFibre(string material, string? grain)
+        {
+            var m = StructuralMaterial.For(material);
+            var random = new Random(5);
+            int asked = 0, steps = 0, missed = 0;
+            for (int run = 0; run < 60; run++)
+            {
+                var life = new FlexFatigueLife("P", "strip", m, 1, grain != null ? WeakPlanes.Of(m, WorldPhysics.GrainNamed(grain) ?? Vec3.UnitZ) : null);
+                double size = m.Ultimate * (0.05 + 0.6 * random.NextDouble()), thermal = m.Ultimate * 0.2 * (random.NextDouble() - 0.5), y = 0, z = 0;
+                for (int i = 0; i < 400; i++, steps++)
+                {
+                    y = 0.7 * y + size * (random.NextDouble() - 0.5);
+                    z = 0.7 * z + size * (random.NextDouble() - 0.5);
+                    life.Add(new FlexReading(0, 0, 0, 0, 0, m.Yield, 0, false, 0, thermalStress: thermal, sectionMoments: new[] { new Vec3(0, y, z) }, rootMoments: new Vec3(0, z, y), modulusA: 1, modulusB: 1), 1e-3);
+                    double worn = life.Damage;
+                    if (worn > 0 && !life.MayReach(worn)) missed++;
+                    if (life.MayReach(1)) asked++;
+                    Assert.False(worn >= 1 && !life.MayReach(1), $"{material} run {run} step {i}: worn {worn:E3}");
+                }
+            }
+
+            _out.WriteLine($"{material} {grain}: the count asked for in {asked} of {steps} steps");
+            Assert.Equal(0, missed);
+        }
+
         [Fact]
         public void ASwingingRulersClampFibreWearsAsItsRecordedStressSays()
         {
