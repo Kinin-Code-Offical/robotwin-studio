@@ -352,8 +352,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Points spread evenly over the touching face's outline (its middle when it is too thin for them).</summary>
         private List<Vec3> Lattice(Vec3 at, Vec3 u, Vec3 v)
         {
-            double x0 = _touchHull.Min(p => p.X), x1 = _touchHull.Max(p => p.X), y0 = _touchHull.Min(p => p.Y), y1 = _touchHull.Max(p => p.Y);
-            var list = new List<Vec3>();
+            double x0 = double.PositiveInfinity, x1 = double.NegativeInfinity, y0 = x0, y1 = x1;
+            foreach (var p in _touchHull) (x0, x1, y0, y1) = (Math.Min(x0, p.X), Math.Max(x1, p.X), Math.Min(y0, p.Y), Math.Max(y1, p.Y));
+            var list = _cuts.Places;
+            list.Clear();
             for (int i = 0; i < TouchLattice; i++)
             for (int j = 0; j < TouchLattice; j++)
             {
@@ -432,7 +434,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>The contacts' convex outline in the plane across their normal, counter-clockwise.</summary>
         private void Hull(List<ContactSample> contacts, Vec3 at, Vec3 u, Vec3 v)
         {
-            var points = contacts.Select(c => (X: (c.Point - at).Dot(u), Y: (c.Point - at).Dot(v))).OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+            var points = _cuts.Points;
+            points.Clear();
+            foreach (var c in contacts)
+            {
+                (double X, double Y) p = ((c.Point - at).Dot(u), (c.Point - at).Dot(v));
+                points.Add(p);
+                int k = points.Count - 1;
+                for (; k > 0 && (points[k - 1].X > p.X || points[k - 1].X == p.X && points[k - 1].Y > p.Y); k--) points[k] = points[k - 1];
+                points[k] = p;
+            }
+
             _touchHull.Clear();
             static double Turn((double X, double Y) o, (double X, double Y) p, (double X, double Y) q) => (p.X - o.X) * (q.Y - o.Y) - (p.Y - o.Y) * (q.X - o.X);
             for (int side = 0; side < 2; side++)

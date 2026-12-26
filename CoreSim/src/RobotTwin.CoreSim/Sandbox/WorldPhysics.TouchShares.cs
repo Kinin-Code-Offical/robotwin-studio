@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
@@ -15,6 +14,34 @@ namespace RobotTwin.CoreSim.Sandbox
     {
         /// <summary>A strip of a cell narrower than this share of it is its neighbour's: a face that ends at a cell's side does not lie on the next.</summary>
         private const double CellSliver = 1e-3;
+
+        /// <summary>[dokunma-cop] The outlines, their pieces and the shares of the touch at hand, in lists kept from one touch to the next: nothing in them outlives it.</summary>
+        internal sealed class TouchCuts
+        {
+            public readonly Dictionary<(int A, int B), double> Shares = new Dictionary<(int, int), double>();
+            public readonly List<(int Cell, List<(double X, double Y)> Piece)> OverA = new List<(int, List<(double, double)>)>(), OverB = new List<(int, List<(double, double)>)>();
+            public readonly List<Vec3> Places = new List<Vec3>();
+            public readonly List<(double X, double Y)> Points = new List<(double, double)>();
+            public List<List<(double X, double Y)>> Pieces = new List<List<(double, double)>>(), Cut = new List<List<(double, double)>>();
+            private readonly List<List<(double X, double Y)>> _outlines = new List<List<(double, double)>>();
+            private int _used;
+
+            public void Begin()
+            {
+                _used = 0;
+                Shares.Clear();
+            }
+
+            public List<(double X, double Y)> Outline()
+            {
+                if (_used == _outlines.Count) _outlines.Add(new List<(double, double)>(8));
+                var one = _outlines[_used++];
+                one.Clear();
+                return one;
+            }
+        }
+
+        private readonly TouchCuts _cuts = new TouchCuts();
 
         /// <summary>
         /// The direction across the normal in which the contacts reach farthest, and how far: the same whichever way the parts stand in the
@@ -41,7 +68,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// </summary>
         private Dictionary<(int A, int B), double> SharesOf(ThermalNode a, ThermalNode? b, bool face, Vec3 at, Vec3 u, Vec3 v)
         {
-            var shares = new Dictionary<(int, int), double>();
+            _cuts.Begin();
+            var shares = _cuts.Shares;
             int Cell(ThermalNode? n, Vec3 p) => n?.Field == null ? -1 : CellOf(n, n.Item.Body, p);
             if (!face || a.Field == null && b?.Field == null)
             {
@@ -59,39 +87,47 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             double whole = Area(_touchHull);
-            foreach (var (cellA, over) in OverCells(a, _touchHull, at, u, v))
-                foreach (var (cellB, both) in OverCells(b, over, at, u, v))
+            foreach (var (cellA, over) in OverCells(_cuts.OverA, a, _touchHull, at, u, v))
+                foreach (var (cellB, both) in OverCells(_cuts.OverB, b, over, at, u, v))
                     Add((cellA, cellB), Area(both) / whole);
             return shares;
         }
 
         /// <summary>An outline in the plane through <paramref name="at"/> cut along the sides of a part's cells: each piece and the cell it is over.</summary>
-        private static List<(int Cell, List<(double X, double Y)> Piece)> OverCells(ThermalNode? n, List<(double X, double Y)> outline, Vec3 at, Vec3 u, Vec3 v)
+        private List<(int Cell, List<(double X, double Y)> Piece)> OverCells(List<(int Cell, List<(double X, double Y)> Piece)> list, ThermalNode? n, List<(double X, double Y)> outline, Vec3 at, Vec3 u, Vec3 v)
         {
-            if (n?.Field == null) return new List<(int, List<(double, double)>)> { (-1, outline) };
+            list.Clear();
+            if (n?.Field == null)
+            {
+                list.Add((-1, outline));
+                return list;
+            }
+
             var grid = n.Field.Grid;
             var q = n.Item.Body.Orientation;
             Vec3 o = q.InverseRotate(at - n.Item.Body.Position), du = q.InverseRotate(u), dv = q.InverseRotate(v), size = grid.CellSize;
-            var pieces = new List<List<(double X, double Y)>> { outline };
-            pieces = CutAlong(pieces, o.X - grid.Min.X, du.X, dv.X, size.X, grid.Nx);
-            pieces = CutAlong(pieces, o.Y - grid.Min.Y, du.Y, dv.Y, size.Y, grid.Ny);
-            pieces = CutAlong(pieces, o.Z - grid.Min.Z, du.Z, dv.Z, size.Z, grid.Nz);
-            var list = new List<(int, List<(double, double)>)>(pieces.Count);
-            foreach (var p in pieces)
+            _cuts.Pieces.Clear();
+            _cuts.Pieces.Add(outline);
+            CutAlong(o.X - grid.Min.X, du.X, dv.X, size.X, grid.Nx);
+            CutAlong(o.Y - grid.Min.Y, du.Y, dv.Y, size.Y, grid.Ny);
+            CutAlong(o.Z - grid.Min.Z, du.Z, dv.Z, size.Z, grid.Nz);
+            foreach (var p in _cuts.Pieces)
             {
-                double x = p.Average(c => c.X), y = p.Average(c => c.Y);   // (inside it: it is convex)
-                list.Add((grid.CellAt(o + du * x + dv * y), p));
+                double x = 0, y = 0;
+                foreach (var c in p) (x, y) = (x + c.X, y + c.Y);
+                list.Add((grid.CellAt(o + du * (x / p.Count) + dv * (y / p.Count)), p));   // (its corners' middle is inside it: it is convex)
             }
 
             return list;
         }
 
         /// <summary>The pieces cut where the coordinate from + x·gx + y·gy crosses a side between two of the <paramref name="count"/> cells of this size.</summary>
-        private static List<List<(double X, double Y)>> CutAlong(List<List<(double X, double Y)>> pieces, double from, double gx, double gy, double size, int count)
+        private void CutAlong(double from, double gx, double gy, double size, int count)
         {
-            if (count < 2) return pieces;
-            var done = new List<List<(double X, double Y)>>(pieces.Count);
-            foreach (var piece in pieces)
+            if (count < 2) return;
+            var done = _cuts.Cut;
+            done.Clear();
+            foreach (var piece in _cuts.Pieces)
             {
                 var rest = piece;
                 double least = double.PositiveInfinity, most = double.NegativeInfinity;
@@ -115,13 +151,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (rest.Count >= 3) done.Add(rest);
             }
 
-            return done;
+            (_cuts.Pieces, _cuts.Cut) = (done, _cuts.Pieces);
         }
 
         /// <summary>The part of a convex outline where <paramref name="sign"/>·(c + x·gx + y·gy) ≥ 0.</summary>
-        private static List<(double X, double Y)> Half(List<(double X, double Y)> outline, double c, double gx, double gy, int sign)
+        private List<(double X, double Y)> Half(List<(double X, double Y)> outline, double c, double gx, double gy, int sign)
         {
-            var kept = new List<(double, double)>(outline.Count + 1);
+            var kept = _cuts.Outline();
             for (int i = 0; i < outline.Count; i++)
             {
                 var p = outline[i];
