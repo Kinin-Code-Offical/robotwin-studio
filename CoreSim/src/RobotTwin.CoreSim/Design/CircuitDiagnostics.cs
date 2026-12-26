@@ -140,6 +140,7 @@ namespace RobotTwin.CoreSim.Design
 
             public readonly string Device, Key;
             public double Sum, Most, Over;
+            public int Followers;   // how many parts of the circuit it has been in, one after the other
             public DeviceStress? Now;
             public Peak? Peak;
 
@@ -178,6 +179,8 @@ namespace RobotTwin.CoreSim.Design
         {
             public Followed(List<(AnalogDevice Device, DeviceLoad Load, Window Window)> all)
             {
+                Turn = 1 + all.Select(x => x.Window.Followers).DefaultIfEmpty().Max();
+                foreach (var x in all) x.Window.Followers = Turn;
                 all = all.OrderBy(x => x.Load.Judged).ToList();
                 _devices = all.Select(x => x.Device).ToArray();
                 _of = all.Select(x => x.Load.Of).ToArray();
@@ -192,6 +195,10 @@ namespace RobotTwin.CoreSim.Design
             private readonly Window[] _windows;
             private readonly double[] _held;
             private readonly int _squares, _peaks;   // the means, then the squares, then the peaks
+
+            /// <summary>[ayni-ozet] After every part that had one of its devices before it: a load is summed in the order of its time.</summary>
+            public readonly int Turn;
+
             private double _over;
 
             public void Took(double dt)
@@ -290,10 +297,15 @@ namespace RobotTwin.CoreSim.Design
         private Followed Follow(AnalogDevice[] devices) =>
             new Followed(devices.SelectMany(d => CircuitDiagnostics.Loads(d).Select(load => (d, load, WindowOf(d, load.Key)))).ToList());
 
+        private void CloseAll()
+        {
+            foreach (var part in _parts.Values.OrderBy(p => p.Turn)) part.Close();
+        }
+
         /// <summary>[ariza-api] A new part has been put in: what the old one bore is not its own.</summary>
         public void Forget(string deviceId)
         {
-            foreach (var part in _parts.Values) part.Close();
+            CloseAll();
             foreach (var w in WindowsOf(deviceId)) w.Forget();
         }
 
@@ -307,7 +319,7 @@ namespace RobotTwin.CoreSim.Design
             double dt = double.IsNaN(_lastTime) ? 0.0 : Math.Max(0.0, time - _lastTime);
             _lastTime = time;
             double a = dt <= 0 ? 1.0 : 1.0 - Math.Exp(-dt / SmoothingTime);
-            foreach (var part in _parts.Values) part.Close();
+            CloseAll();
             if (_parts.Count > 64) _parts.Clear();   // the solver's parts changed over and over
             var devices = circuit.Devices;
             if (_rows.Length != devices.Count) Array.Resize(ref _rows, devices.Count);

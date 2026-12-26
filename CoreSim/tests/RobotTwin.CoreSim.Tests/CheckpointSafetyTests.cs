@@ -310,18 +310,47 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("kagit-dusurme")]
         public void TwoRunsOfOneWorldAreTheSameState(string example)
         {
-            string Digest(bool looked)
+            using var first = new ApiSession();
+            string was = Digest(first, false);
+            foreach (bool looked in new[] { false, true })
             {
-                using var s = new ApiSession();
+                using var again = new ApiSession();
+                if (Digest(again, looked) == was) continue;
+                var d = StateDiff.Of(first.Runner, again.Runner, "run", 0);   // (says where: it has been seen once in some seven hundred runs)
+                Assert.Fail($"{example}{(looked ? ", looked at" : "")}: {d.Differences} differences, at {d.FirstKey}: {d.FirstA} / {d.FirstB}; {string.Join(" ", d.Fields.Take(20))}");
+            }
+
+            string Digest(ApiSession s, bool looked)
+            {
                 Ok(s, "world.load", "{\"example\":\"" + example + "\",\"world\":" + (example == "quadcopter" ? "false" : "true") + ",\"seed\":3,\"clock\":1700000000}");
                 Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":12}");
                 if (looked) Ok(s, "render.frame", "{\"width\":48,\"height\":32}");
                 return ((JsonObject)Ok(s, "sim.checkpoint", "{\"name\":\"k\"}")!["parts"]!).ToJsonString();
             }
+        }
 
-            string first = Digest(false);
-            Assert.Equal(first, Digest(false));
-            Assert.Equal(first, Digest(true));
+        /// <summary>
+        /// [ayni-ozet] The parts of a circuit are solved side by side or in turn, whichever was measured to be cheaper: how busy the
+        /// computer was is no part of the state.
+        /// </summary>
+        [Fact]
+        public void HowTheCircuitsPartsWereSolvedIsNoPartOfTheState()
+        {
+            string Digest(bool sideBySide)
+            {
+                using var s = new ApiSession();
+                Ok(s, "world.load", "{\"example\":\"lights\",\"world\":true,\"seed\":3,\"clock\":1700000000}");
+                var sim = s.Runner!.Simulator!;
+                sim.ForceSideBySide = sideBySide;
+                Ok(s, "sim.step", "{\"dt\":0.01,\"steps\":4}");
+                Assert.Equal(sideBySide, sim.PartsSideBySide);
+                Assert.True(sim.PartCount > 1, sim.PartCount + " part");
+                sim.ForceSideBySide = null;
+                return ((JsonObject)Ok(s, "sim.checkpoint", "{\"name\":\"k\"}")!["parts"]!).ToJsonString();
+            }
+
+            string inTurn = Digest(false);
+            for (int i = 0; i < 6; i++) Assert.Equal(inTurn, Digest(true));   // (the parts come in another order each time)
         }
 
         /// <summary>

@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A part on PWM is judged by all of its wave.** The fault finding of a run looked at the parts' loads now and then, so a load on 490 Hz or 1 kHz read as nothing or as twice its mean, by where the look fell. Through the API every step of the solver counts: what heats is judged by its mean, what breaks down at once by its peak. Tests: CircuitDiagnoseTests.APulsedLoadIsJudgedByItsMeanAndItsPeak [ariza-api]
 - **A blown fuse, a melted cable and a relay's worn contacts are explained as what they are.** A library's fuse was explained as a resistor that had been too small, and a relay's contacts had no reason. Tests: CircuitDiagnoseTests [ariza-api]
 - **The wind lab's magnet draws its ball in English too.** The behaviour kept its target by name, and in English that part has another name: the magnet had no target and the steel ball lay still. It is kept by its id. Tests: ExampleTextTests [ornek-dili]
+- **Whether a circuit's parts were solved side by side or in turn no longer counts as a run's state.** The way is chosen by what was measured to be cheaper, so two equal runs longer than two seconds could have different digests in `sim.checkpoint` when the computer was busy with something else. The results were the same. Tests: CheckpointSafetyTests [ayni-ozet]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

@@ -489,6 +489,8 @@ namespace RobotTwin.CoreSim.Automation
             "WorldPhysics._steamBeside", "WorldPhysics._steamWork", "WorldPhysics._ropesAheadTicks", "WorldPhysics._ropesBeside", "WorldPhysics._publishDue", "WorldPhysics._bodiesWork", "WorldPhysics._ropesWork", "WorldPhysics._lateWork", "WorldPhysics._meanwhile",
             "WorldPhysics._bodiesApart", "WorldPhysics._ropesApart", "WorldPhysics._lateApart", "WorldPhysics._handedOver", "WorldPhysics.StepsOnLanes", "WorldPhysics._besideTicks", "WorldPhysics._lateTicks", "WorldPhysics._ropesAfter", "WorldPhysics._bodiesTicks", "WorldPhysics.BodiesTicksByProcessor",
             "AnalogSimulator._costInTurn", "AnalogSimulator._costSideBySide", "AnalogSimulator._measured", "AnalogSimulator._measuredCalls", "AnalogSimulator._measuringSideBySide",
+            "AnalogSimulator.PartsSideBySide",   // which of the two ways was found cheaper
+            "CircuitBooks._all",   // its entries once more, in the order the parts solved side by side came in
         };
 
         /// <summary>
