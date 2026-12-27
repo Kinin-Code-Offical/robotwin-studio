@@ -569,7 +569,7 @@ Vakum tutunca vantuzun körüğü kapanır ve parçayı kendiliğinden en çok 1
 - **Hız**, valfin iki kenarındaki akıştan gelir: basınç tarafından giren ve tanka çıkan yağ aynı hızla akar, her kenarda Q = Kv √Δp (türbülanslı lüle akışı). **Valf anma debisi** bir kenarın 10 bar düşümdeki debisidir. Yük arttıkça giriş kenarındaki düşüm azalır ve silindir yavaşlar.
 - **Kuvvet** basınç × alandır. Yük yağın verebileceğinden büyükse silindir durur. Uç konumda ya da bir engele dayanınca pompanın debisi emniyet valfinden döner, basınç valfin ayarına çıkar ve silindir tam kuvvetle iter.
 - Geri dönüş daha hızlıdır: milin tarafındaki alan daha küçük olduğundan aynı debi pistonu daha hızlı taşır.
-- Bobinler devrede gerçek yüktür (öntanımlı 10 W: 24 V'ta 0,42 A). Hücre G/Ç'lerinin çıkışları 0,5 A'lik transistör çıkışlarıdır; daha güçlü bir bobin araya bir röle ister, yoksa çıkış ısınıp yanar.
+- Bobinler devrede gerçek yüktür (öntanımlı 10 W: 24 V'ta 0,42 A). Hücre G/Ç'lerinin 24 V çıkışları 0,5 A'lik, korumalı transistör çıkışlarıdır; daha güçlü bir bobin araya bir röle ister, yoksa çıkış ısınıp kapanır.
 
 **Mekanik → Robot hücresi → Hidrolik Ünite** bir elektrik motoru, sabit deplasmanlı dişli pompa, yağ tankı ve basınç emniyet valfidir:
 
@@ -611,7 +611,7 @@ Böylece yazılımın bozuk ölçüme tepkisi denenir: yönü tümleyen hesabın
 | Giriş yazmacı (04) | 0 | Girişlerin bit sözcüğü (DI1 = bit 0) |
 | Tutma yazmacı (03, 06, 16, 23) | 0 | Çıkışların bit sözcüğü; yazılırsa bobinler ondan alınır |
 | Giriş yazmacı (04) | 1–4 | AI1–AI4: 0–10 V analog giriş, milivolt (12 bit, 2,44 mV adım; giriş direnci 100 kΩ) |
-| Tutma yazmacı (03, 06, 16) | 1–2 | AO1–AO2: 0–10 V analog çıkış, milivolt (12 bit) |
+| Tutma yazmacı (03, 06, 16) | 1–2 | AO1–AO2: 0–10 V analog çıkış, milivolt (12 bit); yük en az 1 kΩ |
 
 Aynı portu paylaşan modüller birim kimlikleriyle ayrılır (ağ geçidi arkasındaki cihazlar gibi). Açılan portlar ve açılamayanlar **Olaylar** sekmesinde yazar.
 

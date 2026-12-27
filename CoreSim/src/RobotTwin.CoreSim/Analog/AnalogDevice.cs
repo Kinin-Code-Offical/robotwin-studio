@@ -40,7 +40,7 @@ namespace RobotTwin.CoreSim.Analog
         public bool OwnPackage { get; set; }
 
         /// <summary>
-        /// [regulator-siniri] The package of a chip that stands on its part's own board ("SOT223", "SOT23-5", "SOT23", "DPAK", "DFN3X3"): it warms by itself and
+        /// [regulator-siniri] The package of a chip that stands on its part's own board ("SOT223", "SOT23-5", "SOT23", "DPAK", "DFN3X3", "POWERSSO36"): it warms by itself and
         /// gives its heat to that board. Null: the part's body is the device's.
         /// </summary>
         public string? ChipPackage { get; set; }

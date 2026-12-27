@@ -113,6 +113,7 @@ namespace RobotTwin.CoreSim.Design
                 "SOT223" => new PackageHeat(Sot223Holds, Sot223),
                 "DPAK" => new PackageHeat(DPakHolds, DPak),
                 "DFN3X3" => new PackageHeat(Dfn3Holds, Dfn3),
+                "POWERSSO36" => HighSide.Package,   // [pnp-cikis]
                 _ => null
             };
         }
@@ -148,6 +149,7 @@ namespace RobotTwin.CoreSim.Design
             Bjt x => x.ThermalResistance,
             Mosfet x => x.ThermalResistance,
             LinearRegulator x => x.ThermalResistance,
+            DigitalPin { HighSide: { } side } => side.Thermal.ThermalResistance,
             _ => 0
         };
 

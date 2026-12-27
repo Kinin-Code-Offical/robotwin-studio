@@ -570,7 +570,7 @@ Once the vacuum holds, the cup's bellows closes and draws the part up by itself,
 - The **speed** comes from the flow through the valve's two edges: the oil coming in from the pressure side and going out to the tank flows at the same rate, Q = Kv √Δp at each edge (turbulent orifice flow). The **valve rated flow** is one edge's flow at a 10 bar drop. A bigger load leaves less drop for the inlet edge, and the cylinder slows.
 - The **force** is pressure × area. A load more than the oil can give stops the cylinder. At an end or against an obstacle the pump's flow goes over the relief valve, the pressure rises to the valve's setting and the cylinder pushes with its full force.
 - It comes back faster: the rod side's area is smaller, so the same flow moves the piston faster.
-- The coils are real loads in the circuit (10 W by default: 0.42 A at 24 V). The cell I/O's outputs are 0.5 A transistor outputs; a stronger coil needs a relay in between, or the output overheats and fails.
+- The coils are real loads in the circuit (10 W by default: 0.42 A at 24 V). The cell I/O's 24 V outputs are protected 0.5 A transistor outputs; a stronger coil needs a relay in between, or the output overheats and turns off.
 
 **Mechanical → Robot cell → Hydraulic Power Unit** is an electric motor, a fixed-displacement gear pump, an oil tank and a pressure-relief valve:
 
@@ -612,7 +612,7 @@ The **Mechanical → Robot cell → Modbus TCP Remote I/O** module has 8 digital
 | Input register (04) | 0 | The inputs' bit word (DI1 = bit 0) |
 | Holding register (03, 06, 16, 23) | 0 | The outputs' bit word; writing it sets the coils |
 | Input register (04) | 1–4 | AI1–AI4: 0–10 V analog inputs, in millivolts (12 bits, 2.44 mV steps; 100 kΩ input) |
-| Holding register (03, 06, 16) | 1–2 | AO1–AO2: 0–10 V analog outputs, in millivolts (12 bits) |
+| Holding register (03, 06, 16) | 1–2 | AO1–AO2: 0–10 V analog outputs, in millivolts (12 bits); load at least 1 kΩ |
 
 Modules sharing a port are told apart by their unit ID (as devices behind a gateway). The ports opened, and any that could not be, are listed in the **Events** tab.
 

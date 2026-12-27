@@ -130,6 +130,10 @@ where $`E_\text{chem}`$ is the energy its charge gave up, and the last term is w
 
 The port that feeds a board is a power switch in front of 5 V (the TPS2041B's data sheet). Up to 1 A only the resistance of the cable and the connector is seen; above it the switch holds the current at 1 A. A port that stays at its limit for 8 ms without a pause turns off, and the computer turns it on again 100 ms later (the time in Linux's hub driver). Current that flows back into the port is not held up. The switch's heat stays in the computer and is not booked to the board. The diagnosis tells of a port that turned off (`USB_PORT_OFF`), and of a lasting current above 0.5 A on boards without a fuse of their own. An Uno and a Nano are protected by their own 0.5 A fuse. USB 3 ports and chargers give more; for those, feed the board from a source at its 5V pin.
 
+### 24 V outputs
+
+The 24 V outputs of the PLC, the remote I/O module and the sensors of cylinders and power units only give current (PNP). On, an output is joined to its supply by 1 Ω; off, it is free, so several outputs may share one input. Into a short the current is held at 1.1 A, and the output turns off at 180 °C and tries again whenever it has cooled to 160 °C (ST's VNI8200XP; its heat path is the sheet's curve). An output that turns off lets a coil's current die 50 V under the supply: on 24 V its pin goes down to −26 V. The event is `output_off` and the finding `OUTPUT_OFF`; a lasting current above 0.5 A is told too. Outputs with `io_v=5` drive both ways, as a microcontroller's input needs. The remote I/O module's 0–10 V analog outputs give no more than 24 mA.
+
 ### USB-C rechargeable lithium battery
 
 The electronics inside the pack are built from real devices:

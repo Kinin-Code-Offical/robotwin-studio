@@ -538,6 +538,12 @@ namespace RobotTwin.CoreSim.Design
                 case Fuse f:
                     yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current, lasting: true);
                     break;
+                case ControlledSource { CurrentLimit: > 0 }:   // [pnp-cikis] 10 V into the least load, 1 kΩ
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", 0.010, LoadJudged.ByMean, d => ((ControlledSource)d).Current, lasting: true);
+                    break;
+                case DigitalPin { HighSide: { } } output:   // [pnp-cikis]
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", output.AbsoluteMaxCurrent, LoadJudged.ByMean, d => ((DigitalPin)d).Current, lasting: true);
+                    break;
                 case DigitalPin p:
                     yield return new DeviceLoad("I", "Pin akımı", "A", p.AbsoluteMaxCurrent, LoadJudged.ByPeak, d => ((DigitalPin)d).Current);
                     break;
@@ -970,6 +976,8 @@ namespace RobotTwin.CoreSim.Design
                 case InputPad _:   // [giris-siniri]
                 case DigitalPin { Guard: { OverTime: > 0 } or { UnderTime: > 0 } }:
                     return reason + "Bir çipin bacaklarından beslemesine ve toprağına koruma diyotları vardır; akımı yalnız sinyalin kaynağı sınırlar.";
+                case DigitalPin { HighSide: { } }:   // [pnp-cikis]
+                    return reason + "Çıkış besleme geriliminin üstünde bir gerilimle geriye doğru beslendi: akım, anahtarın gövde diyodundan geçer ve onu yalnız kaynak sınırlar.";
                 case DigitalPin pin:
                     return reason + Peak("I", string.Empty) +
                            " Mikrodenetleyici pini en çok 20 mA (mutlak sınır 40 mA) verebilir; LED'i seri dirençle, motor/röle gibi yükleri transistör veya MOSFET ile sürün.";
@@ -1055,6 +1063,8 @@ namespace RobotTwin.CoreSim.Design
                 case InputPad _:   // [giris-siniri]
                 case DigitalPin { Guard: { OverTime: > 0 } or { UnderTime: > 0 } }:
                     return "Araya gerilim bölücü ya da seviye dönüştürücü koyun. Sonra parçayı onarın (değiştirin).";
+                case DigitalPin { HighSide: { } }:   // [pnp-cikis]
+                    return "Çıkışa beslemesinden yüksek gerilim vermeyin. Sonra parçayı onarın (değiştirin).";
                 case DigitalPin _:
                     return DriveIt;
                 case DcMotor _:
@@ -2156,6 +2166,17 @@ namespace RobotTwin.CoreSim.Design
                         });
                     }
 
+                    if (device is DigitalPin { HighSide: { Cuts: true } side, IsFailed: false } output)   // [pnp-cikis]
+                    {
+                        string most = SiValue.Format(side.CurrentLimit, "A"), pin = output.Id.Substring(output.Id.LastIndexOf('.') + 1);
+                        list.Add(new Diagnosis(DiagnosisSeverity.Error, "OUTPUT_OFF", $"{kv.Key}: {pin} çıkışı ısınıp kapanıyor",
+                            I($"Yük, çıkışın {most} sınırından fazlasını istiyor. Çıkış {side.OffC:0} °C'de kapanır, {side.OnC:0} °C'ye soğuyunca yeniden dener ve yük durdukça yine kapanır."), RelayIt, Called(kv.Key))
+                        {
+                            TitleEnglish = $"{kv.Key}: output {pin} keeps turning off, too hot",
+                            DetailEnglish = I($"The load asks for more than the output's limit of {most}. The output turns off at {side.OffC:0} °C, tries again once it has cooled to {side.OnC:0} °C, and turns off again as long as the load is there.")
+                        });
+                    }
+
                     if (device is UsbPort { Cuts: true } port)   // [usb-portu]
                     {
                         string most = SiValue.Format(port.CurrentLimit, "A");
@@ -2178,6 +2199,7 @@ namespace RobotTwin.CoreSim.Design
         }
 
         private const string FeedApart = "Kısa devre varsa kaldırın; motorları, servoları ve LED şeritlerini USB'den değil ayrı bir kaynaktan besleyin, topraklarını birleştirin.";   // [usb-portu]
+        private const string RelayIt = "Kısa devre varsa kaldırın; 0,5 A'ten çok çeken yükü araya bir röle koyarak sürün.";   // [pnp-cikis]
         private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
         private const string DriveIt = "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
 
@@ -2256,6 +2278,10 @@ namespace RobotTwin.CoreSim.Design
                     return "Yükü azaltın ya da daha çok akım veren bir pil kullanın.";
                 case Fuse _:
                     return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
+                case ControlledSource _:   // [pnp-cikis]
+                    return "Analog çıkışa en az 1 kΩ'luk yük bağlayın.";
+                case DigitalPin { HighSide: { } }:   // [pnp-cikis]
+                    return RelayIt;
                 case DigitalPin _:
                     return "Yükü transistör/MOSFET ile sürün ya da seri direnci büyütün (pin başına ≤ 20 mA).";
                 case Coil _:   // [bobin-sozu]

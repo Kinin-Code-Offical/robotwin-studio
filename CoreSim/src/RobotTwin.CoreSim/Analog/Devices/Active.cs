@@ -1554,6 +1554,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double InputLeakage { get; set; } = 1e-8;
         public double AbsoluteMaxCurrent { get; set; } = 0.04;
 
+        /// <summary>[pnp-cikis] Set for a protected output that only gives ("PNP"), as a PLC's: high joins it to the supply, low leaves it free. Null: it drives both ways.</summary>
+        public HighSide? HighSide { get; set; }
+
+        public ThermalState? Thermal => HighSide?.Thermal;
+
+        public override bool IsNonlinear => HighSide != null;
+
+        internal override bool TellsIfHeld => HighSide != null;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) =>
+            HighSide == null || Failure != FailureMode.None || HighSide.Holds(ctx.V(Supply) - ctx.V(Pin), EffectiveMode == PinMode.OutputHigh, DriveResistance);
+
         /// <summary>[pin-koruma] What it does with a voltage outside its supply. Null: not told, it takes any.</summary>
         public PinProtection? Protection
         {
@@ -1753,7 +1765,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         internal bool? Drives => Failure != FailureMode.None ? (bool?)null : EffectiveMode switch
         {
             PinMode.OutputHigh => true,
-            PinMode.OutputLow => false,
+            PinMode.OutputLow when HighSide == null => false,
             _ => null
         };
 
@@ -1772,6 +1784,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
+            HighSide?.BeginStep();
             double stepStart = step.Time - step.Dt;
             while (_scheduled.Count > 0 && _scheduled.Peek().Time <= stepStart + 1e-12)
             {
@@ -1797,7 +1810,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _pwmHigh = phase < _pwmDuty;
         }
 
-        public override double NextBreakpoint(double time)
+        public override double NextBreakpoint(double time) => HighSide == null ? NextEdge(time) : Math.Min(NextEdge(time), HighSide.NextBreakpoint(time));
+
+        private double NextEdge(double time)
         {
             var last = _mode;
             foreach (var (t, mode) in _scheduled)
@@ -1837,6 +1852,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (Failure == FailureMode.Open) return;
+            if (HighSide != null)
+            {
+                HighSide.Stamp(ctx, Supply, Pin, Ground, EffectiveMode == PinMode.OutputHigh, DriveResistance);
+                return;
+            }
+
             Guard?.Stamp(ctx, Pin, Supply, Ground);
 
             if (DrivingAverage)
@@ -1891,6 +1912,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             _heat = 0.0;
             Guard?.Reset();
+            HighSide?.Reset();
             _overRated = false;
         }
 
@@ -1913,6 +1935,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
             };
             double r = Failure == FailureMode.Short ? 50.0 : EffectiveMode == PinMode.InputPullup && !DrivingAverage ? PullupResistance : DriveResistance;
             double driven = Current * Current * r, guarded = 0.0;
+            if (HighSide is { } side && Failure == FailureMode.None)
+            {
+                double across = ctx.V(Supply) - ctx.V(Pin), given = side.Current(across, DriveResistance);
+                Current = given - v * HighSide.Leak;
+                driven = given * across + v * v * HighSide.Leak;
+            }
+
             if (Guard is { } guard)
             {
                 if (Failure == FailureMode.None)
@@ -1952,6 +1981,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 if (ctx.AfterBreak && ctx.Dt > 0) t = ctx.Time - ctx.Dt;
                 else if (ctx.Dt > 0 && Math.Abs(v - before) > 1e-12) t = ctx.Time - ctx.Dt * Math.Max(0, Math.Min(1, (v - threshold) / (v - before)));
                 Edge(t);
+            }
+
+            if (HighSide is { } protecting)
+            {
+                if (!ctx.IsDc && Failure == FailureMode.None && protecting.Accept(ctx, Id, driven, EffectiveMode == PinMode.OutputHigh))
+                    Fail(FailureMode.Open, EventCodes.PinDriverBurnt, Invariant($"çıkış {protecting.Thermal.TemperatureC:F0} °C'de yandı ({Current:F1} A)"),
+                        Invariant($"the output burnt out at {protecting.Thermal.TemperatureC:F0} °C ({Current:F1} A)"), ctx);
+                return;
             }
 
             if (ctx.IsDc || !ctx.EnableDamage || IsFailed) return;
@@ -2015,6 +2052,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "I", Current);
             sink.Write(Id, "D", _level ? 1.0 : 0.0);
             sink.Write(Id, "PWM", _pwmFrequency > 0.0 ? _pwmDuty : -1.0);
+            if (HighSide == null) return;
+            sink.Write(Id, "SHUTDOWN", HighSide.IsOff ? 1.0 : 0.0);
+            sink.Write(Id, "T", HighSide.Thermal.TemperatureC);
         }
     }
 

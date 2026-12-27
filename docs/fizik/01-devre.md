@@ -130,6 +130,10 @@ Q_\text{ısı} = E_\text{kimya} - \int V I\,dt - \Delta\left(\tfrac12 \frac{\tau
 
 Kartı besleyen port, 5 V'un önünde bir güç anahtarıdır (TPS2041B'nin veri sayfası). 1 A'e kadar yalnız kablonun ve konnektörün direnci görünür, üstünde anahtar akımı 1 A'de tutar. 8 ms kesintisiz sınırda kalan port kapanır; bilgisayar onu 100 ms sonra yeniden açar (Linux'un hub sürücüsündeki süre). Porta geri akan akım tutulmaz. Anahtarın ısısı bilgisayarda kalır, karta yazılmaz. Arıza tespiti kapanan portu (`USB_PORT_OFF`), kendi sigortası olmayan kartlarda 0,5 A'i aşan sürekli akımı da söyler. Uno ve Nano'yu kendi 0,5 A'lik sigortaları korur. USB 3 portları ve şarj aletleri daha çok verir; onlar için kart 5V pininden bir kaynakla beslenir.
 
+### 24 V çıkışlar
+
+PLC'nin, uzak G/Ç modülünün, silindir ve ünite sensörlerinin 24 V çıkışları yalnız akım verir (PNP). Açıkken 1 Ω ile beslemeye bağlıdır, kapalıyken boştadır; bu yüzden birkaç çıkış bir girişe bağlanabilir. Kısa devrede akım 1,1 A'de tutulur, çıkış 180 °C'de kapanır ve 160 °C'ye soğudukça yeniden dener (ST'nin VNI8200XP'si; ısı yolu sayfasının eğrisidir). Kapanan çıkış bir bobinin akımını beslemenin 50 V altında söndürür: 24 V beslemede çıkış −26 V'a iner. Olay `output_off`, arıza tespiti `OUTPUT_OFF`'tur; 0,5 A'i aşan sürekli akım da söylenir. `io_v=5` olan çıkışlar iki yönlü sürer, bir mikrodenetleyicinin girişine göredir. Uzak G/Ç modülünün 0–10 V analog çıkışları 24 mA'den fazlasını vermez.
+
 ### USB-C şarjlı lityum pil
 
 Pilin içindeki devre gerçek elemanlardan kurulur:

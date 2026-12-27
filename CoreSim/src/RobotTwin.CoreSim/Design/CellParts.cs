@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Design
                 c.Add(new Resistor(c.Sub("RRX"), c.Pin("RX"), vlog, 10e3));   // the line idles high when nothing drives it
                 c.Add(new DigitalPin(c.Sub("TX"), c.Pin("TX"), vlog, gnd) { Mode = PinMode.OutputHigh, DriveResistance = 50 });
 
-                // [modbus] analog: 100 kΩ inputs measured against GND; outputs from a 24 V analog supply, 10 mA-class drivers
+                // [modbus] analog: 100 kΩ inputs measured against GND; outputs from a 24 V analog supply, 10 V into a kilohm and 24 mA into a short
                 int vana = c.Internal("VANA");
                 c.Add(new VoltageSource(c.Sub("VANA"), vana, gnd, new DcWaveform(24)) { SeriesResistance = 0.1 });
                 foreach (var ai in ModbusAnalogInputs)
@@ -234,7 +234,7 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 foreach (var ao in ModbusAnalogOutputs)
-                    c.Add(new ControlledSource(c.Sub(ao), c.Pin(ao), vana, gnd, false) { Level = 0, OutputResistance = 10, SupplyCurrent = 1e-3 });
+                    c.Add(new ControlledSource(c.Sub(ao), c.Pin(ao), vana, gnd, false) { Level = 0, OutputResistance = 10, SupplyCurrent = 1e-3, CurrentLimit = 0.024 });
             };
             AddPins(modbus, ModbusInputs, ModbusOutputs);
             modbus.Pins.Remove(modbus.Pins.First(p => p.Name == "GND"));
@@ -582,7 +582,7 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>
         /// Controller I/O: an internal I/O supply (5 V or 24 V), sinking inputs (10 kΩ load,
-        /// Schmitt trigger at 30/60 % of the I/O supply) and push-pull outputs (50 Ω).
+        /// Schmitt trigger at 30/60 % of the I/O supply), and outputs that only give at 24 V ([pnp-cikis]) and drive both ways at 5 V.
         /// </summary>
         private static void BuildIo(PartBuildContext c, IReadOnlyList<string> inputs, IReadOnlyList<string> outputs)
         {
@@ -600,8 +600,11 @@ namespace RobotTwin.CoreSim.Design
             foreach (var name in outputs)
             {
                 // [hydr] a 0.5 A PNP transistor output: about half a volt lost at its full current (it was 50 Ω, which could not
-                // pull in any valve coil above a few watts); beyond 0.5 A it heats and fails, so a big coil needs a relay
-                c.Add(new DigitalPin(c.Sub(name), c.Pin(name), vio, gnd) { Mode = PinMode.OutputLow, DriveResistance = 1, AbsoluteMaxCurrent = 0.5 });
+                // pull in any valve coil above a few watts); a big coil needs a relay
+                var output = c.Add(new DigitalPin(c.Sub(name), c.Pin(name), vio, gnd) { Mode = PinMode.OutputLow, DriveResistance = 1, AbsoluteMaxCurrent = 0.5 });
+                if (v < 10) continue;
+                output.HighSide = new HighSide();
+                output.ChipPackage = "POWERSSO36";
             }
         }
 

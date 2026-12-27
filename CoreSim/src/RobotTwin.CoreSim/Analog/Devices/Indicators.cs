@@ -138,6 +138,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OutputResistance { get; set; } = 100.0;
         public double SupplyCurrent { get; set; } = 5e-3;
 
+        /// <summary>[pnp-cikis] The most it gives or takes (A). 0: as much as its resistance lets through.</summary>
+        public double CurrentLimit { get; set; }
+
+        /// <summary>What it gives (A).</summary>
+        public double Current { get; private set; }
+
         /// <summary>Ratiometric: 0..1 of the supply. Absolute: volts.</summary>
         public double Level
         {
@@ -170,13 +176,25 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private SupplyShare _fed;
         private (double Share, double Volts) _aimed;
         private double _solvedLevel, _lost;
+        private int _limits, _turns;    // [pnp-cikis] which way it stands at its limit
         private bool _sinks;    // [devre-isi] its output takes current in, which goes to ground (it went up into the supply)
 
         public override void Reset()
         {
             _fed = default;
-            _lost = 0.0;
+            _lost = Current = 0.0;
+            _limits = 0;
         }
+
+        /// <summary>[pnp-cikis] Which way it stands at its limit with this current and this far under what it aims at: free again once less would do.</summary>
+        private int Limits(double amperes, double under)
+        {
+            if (CurrentLimit <= 0.0) return 0;
+            if (_limits != 0) return _limits * under >= OutputResistance * CurrentLimit ? _limits : 0;
+            return amperes > CurrentLimit ? 1 : amperes < -CurrentLimit ? -1 : 0;
+        }
+
+        private double Under(double supply, double output) => _aimed.Share * supply + _aimed.Volts - output;
 
         public override bool IsNonlinear => true;
 
@@ -186,14 +204,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
         internal override bool Held(StampContext ctx, double relative, double volts, double amperes)
         {
             double supply = ctx.V(Supply, Ground), i = ctx.Unknown(BranchBase);
-            return _fed.Share >= 1.0 && supply >= WholeVolts && (Math.Abs(i) <= amperes || i < 0.0 == _sinks) && Aims(_solvedLevel, supply) == _aimed;
+            return _fed.Share >= 1.0 && supply >= WholeVolts && (Math.Abs(i) <= amperes || i < 0.0 == _sinks) && Aims(_solvedLevel, supply) == _aimed &&
+                   Limits(i, Under(supply, ctx.V(Output, Ground))) == _limits;
         }
 
-        public override void BeginStep(StepInfo step) => _fed.BeginStep();
+        public override void BeginStep(StepInfo step)
+        {
+            _fed.BeginStep();
+            _turns = 0;
+        }
 
         public override void Accept(AcceptContext ctx)
         {
-            double i = ctx.Unknown(BranchBase), supply = ctx.V(Supply, Ground);
+            double i = Current = ctx.Unknown(BranchBase), supply = ctx.V(Supply, Ground);
             _lost = supply * supply * SupplyCurrent / 5.0 + ctx.V(i < 0.0 ? Ground : Supply, Output) * i;
             _fed.Look(supply, 0.0, WholeVolts);
         }
@@ -229,6 +252,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // [zayif-besleme] and R·i = (level − V) times what its dying supply still lets it pass
             var (share, volts) = _aimed = Aims(level, supply);
             double fed = _fed.Share;
+            int limits = Limits(ctx.Unknown(k), Under(supply, ctx.V(Output, Ground)));
+            if (limits != _limits && (limits == 0 || ctx.IsDc || _turns < 8))
+            {
+                _limits = limits;
+                _turns++;
+                ctx.LimitingApplied = true;
+            }
+
+            if (_limits != 0)
+            {
+                ctx.AddMatrix(k, k, 1.0);
+                ctx.AddRhs(k, _limits * CurrentLimit * fed);
+                return;
+            }
+
             ctx.AddRowNode(k, Output, fed);
             ctx.AddRowNode(k, Ground, fed * (share - 1.0));
             ctx.AddRowNode(k, Supply, -fed * share);
@@ -241,6 +279,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
             ctx.AddRhs(k, bend * _fed.At);
         }
 
-        public override void Report(ISignalSink sink) => sink.Write(Id, "LEVEL", _level);
+        public override void Report(ISignalSink sink)
+        {
+            sink.Write(Id, "LEVEL", _level);
+            if (CurrentLimit > 0.0) sink.Write(Id, "I", Current);
+        }
     }
 }

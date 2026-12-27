@@ -113,6 +113,8 @@ namespace RobotTwin.CoreSim
         public const string FuseTripped = "fuse_tripped";   // [ptc-sigorta]
         public const string UsbPortOff = "usb_port_off";   // [usb-portu]
         public const string UsbPortOn = "usb_port_on";
+        public const string OutputOff = "output_off";   // [pnp-cikis]
+        public const string OutputOn = "output_on";
         public const string FuseReset = "fuse_reset";
         public const string BreakerTripped = "breaker_tripped";   // [sigorta-kutusu]
         public const string ResidualTripped = "rcd_tripped";   // [sigorta-kutusu]
@@ -363,6 +365,8 @@ namespace RobotTwin.CoreSim
             [FuseBlown] = "A fuse blew.",
             [UsbPortOff] = "A computer's USB port turned its power off: the load asked for more than its switch lets through (1 A). It is tried again every tenth of a second.",
             [UsbPortOn] = "A USB port that had turned off has fed its load for half a second without a cut.",
+            [OutputOff] = "A 24 V output of a PLC, an I/O module or a sensor turned itself off, too hot: its load asked for more than it lets through (1.1 A). It tries again as it cools.",
+            [OutputOn] = "A 24 V output that had turned itself off has fed its load for half a second without a cut.",
             [FuseTripped] = "A resettable fuse warmed up and cut the current off: it stays so until it has cooled down.",
             [FuseReset] = "A resettable fuse cooled down and conducts again.",
             [BreakerTripped] = "A circuit breaker tripped: its thermal release on an overload or its magnetic release on a short circuit.",
