@@ -47,6 +47,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Part definition id of every part, by full designator.</summary>
         public Dictionary<string, string> PartDefinitions { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>[kart-isi] The parts of the designs' boards that hang on wires, by full designator: each as an object of its own, and its body.</summary>
+        internal Dictionary<string, (WorldObject Part, WorldBodyGeometry Body)> OnWires { get; } = new Dictionary<string, (WorldObject, WorldBodyGeometry)>(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>Designator a component object's single part gets inside its object ("M1").</summary>
         public Dictionary<string, string> ComponentRefDes { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -301,6 +304,15 @@ namespace RobotTwin.CoreSim.Sandbox
 
                     foreach (var d in devices) d.Group = fullRef;   // [split] one component, one part of the circuit
                     compiled.DevicesByPart[fullRef] = devices;
+                    if (u.Object.Kind == WorldObjectKind.Board && PartHeat.OnWires(def, parameters, devices))
+                    {
+                        var alone = new WorldObject
+                        {
+                            Id = fullRef, Name = u.Object.Name + " " + part.RefDes, Kind = WorldObjectKind.Component, PartId = def.Id, PresetId = part.PresetId,
+                            Parameters = parameters.ToDictionary(p => p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase)
+                        };
+                        result.OnWires[fullRef] = (alone, new Automation.ApproximateGeometry(new WorldDocument(), library).GeometryOf(alone));
+                    }
 
                     if (def.Symbol == SymbolKind.Board)
                     {

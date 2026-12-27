@@ -66,7 +66,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (_thermal.Count == 0) return default;
             double lost = 0, rubbed = Scene.ContactHeatTotal - _contactHeatBooked;
             foreach (var n in _thermalNodes)
-                if (!n.Inner) lost += n.LossJ;
+                if (n.Whole) lost += n.LossJ;
             foreach (var mt in _motorThermal) lost += mt.CopperJ + mt.FrictionJ + mt.GearJ;
             foreach (double q in _batteryLossJ) lost += q;
             foreach (var j in Scene.Joints) rubbed += j.FrictionSince;

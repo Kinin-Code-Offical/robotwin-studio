@@ -54,6 +54,15 @@ namespace RobotTwin.CoreSim.Design
             };
         }
 
+        /// <summary>
+        /// [kart-isi] Whether a part of a design stands beside its board, on wires or on its own cable: its heat is its own body's then, and
+        /// the air's. A cell on a board of 30 g warmed as slowly as the board, and a second one's heat went nowhere.
+        /// </summary>
+        internal static bool OnWires(PartDefinition def, IReadOnlyDictionary<string, string> parameters, IReadOnlyList<AnalogDevice> devices) =>
+            devices.Any(d => !(d is VoltageSource && !(d is Battery) || d is CurrentSource || d is BenchSupply)) &&
+            ((parameters.TryGetValue("footprint", out var own) && !string.IsNullOrWhiteSpace(own) ? own : def.Footprint).StartsWith("WIRE-", StringComparison.OrdinalIgnoreCase) ||
+             devices.Any(d => d is DcMotor || d is StepperMotor || d is Servo || d is Battery || d is Peltier));
+
         /// <summary>Gives the part's devices that warm the package they are in; after its build, in every compiler.</summary>
         public static void Lay(PartBuildContext c, PartDefinition def, PartLibrary library)
         {

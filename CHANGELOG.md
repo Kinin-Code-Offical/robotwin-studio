@@ -83,6 +83,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A module warms as its board lets it.** In a world a sensor module shed all its heat through one of its resistors: a line sensor of 0.14 W read 75 °C. It now holds what its board weighs and cools by its faces, and stands 8 K over its room. Tests: ModuleHeatTests [modul-isi]
 - **A fan's work on the air is not its heat, outside a world too.** In a circuit alone all it drew was heat and its work was nought. An 80 mm fan on 12 V now gives 1.37 of its 1.80 W to the air, as in a world. Tests: FanAirTests [fan-havasi]
 - **An electromagnet on a pulsed supply pulls as it should.** Its pull was read from the current at the end of each step of the bodies. On 1 kHz PWM every step ended on the same place of the pulse, so it pulled with nothing or with 2.4 times its force, by the pulse's phase. The pull now follows the mean square of the current, and the field of a coil or a wire its mean. Tests: PulsedMagnetTests [darbe-cekme]
+- **A cell, motor, servo or Peltier module wired to a design's board warms its own body.** In a world its heat went into the whole board, and the heat of a second one went nowhere. A button cell across 12 V stayed at 41 °C where the same circuit on the bench set it on fire. Each now warms and cools as it does on the bench, and the energy books hold the heat of both. Tests: HungPartsTests [kart-isi]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 

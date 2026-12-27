@@ -43,7 +43,8 @@ namespace RobotTwin.CoreSim.Sandbox
         internal bool HasInside(string objectId) => _thermal.TryGetValue(objectId, out var n) && _motorThermal.Exists(m => m.Mount == n);
 
         /// <summary>The hottest of a part's nodes (a motor's winding), °C.</summary>
-        internal double HottestOf(string objectId) => _thermal.ContainsKey(objectId) ? PartTemperatures(objectId).Max(p => p.T) : _ambient;
+        internal double HottestOf(string objectId) => _thermal.TryGetValue(objectId, out var n)
+            ? _motorThermal.Where(m => m.Mount == n).Select(m => Math.Max(m.Can.T, m.Winding.T)).Append(n.T).Max() : _ambient;
 
         /// <summary>The designators of a board's parts whose devices can lose power.</summary>
         internal IReadOnlyList<string> HeatedParts(string boardId) => !_thermal.TryGetValue(boardId, out var n)

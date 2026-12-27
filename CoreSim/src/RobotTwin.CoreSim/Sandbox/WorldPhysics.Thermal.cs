@@ -41,6 +41,12 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>An inner node (a winding, a can inside a gearbox): no joints, no structural response.</summary>
             public bool Inner;
 
+            /// <summary>[kart-isi] A part that hangs on wires from a design's board: no body in the scene, but devices and faces of its own.</summary>
+            public bool Hung;
+
+            /// <summary>Whether its devices' heat goes into it: a part, not a winding or a can inside one.</summary>
+            public bool Whole => !Inner || Hung;
+
             /// <summary>[fir-isi] Its own heater or thermostat ("heat.w", "heat.hold").</summary>
             public HeatSource? Source;
 
@@ -254,27 +260,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 foreach (var b in solids)
                     if (!_thermalByBody.ContainsKey(b)) _thermalByBody[b] = node;   // [bearing-heat] a bearing on any of its solids
                 _thermalNodes.Add(node);
-                if (node.Devices.OfType<DcMotor>().FirstOrDefault() is { } motor) SplitMotor(o, node, motor, mass);
-                if (node.Devices.OfType<Peltier>().FirstOrDefault() is { } tec) SplitPeltier(node, tec);   // [cf-aktuator]
-                // [shared] a stand-in body (nothing known of the part's shape: a 30 × 20 × 12 mm, 10 g box) holds the heat its
-                // datasheet gives the part, not the box's: a quarter-watt resistor's body held fifty times its own and stayed
-                // near the room's while its element read 87 °C (the test session). A mass given for the part is its own.
-                if (it.HeatUnknown && !(o.MassKg is double given && given > 0))
-                {
-                    double cth = 0;
-                    foreach (var d in node.Devices)
-                        if (!(d is DcMotor || d is Battery) && DeviceThermal(d) is { } ts && ts.BodyCapacity > 0) cth += ts.BodyCapacity;
-                    if (cth > 0) node.Capacity = cth;
-                }
-
-                if (node.Devices.OfType<Battery>().FirstOrDefault() is { } battery)
-                {
-                    // A cell stack: ~1 J/gK whatever the wrapping is.
-                    node.Capacity = Math.Max(0.05, mass * 1000);
-                    battery.Thermal.Driven = true;
-                    battery.Thermal.Follow(() => node.T);   // [hf-ortak-nesne] the cell reads its part's temperature, no copy
-                    _batteryThermal.Add((battery, node));
-                }
+                if (o.Kind == WorldObjectKind.Board) HangParts(node);
+                PartsInside(node, mass);
 
                 // [e-render-fizik] a part of one solid with no circuit inside: a temperature field over it where its material
                 // and shape ask for one (a plastic part, a long thin metal one); a small or well-conducting part stays one
@@ -343,6 +330,79 @@ namespace RobotTwin.CoreSim.Sandbox
 
             n.CellLinks ??= new List<(ThermalLink, bool)>?[n.Field.Count];
             (n.CellLinks[cell] ??= new List<(ThermalLink, bool)>()).Add((l, atA));
+        }
+
+        /// <summary>What a part's own devices make of its node: a motor's or a Peltier module's inner nodes, a cell's or a stand-in's capacity.</summary>
+        private void PartsInside(ThermalNode node, double mass)
+        {
+            var (it, o) = (node.Item, node.Item.Object);
+            if (node.Devices.OfType<DcMotor>().FirstOrDefault() is { } motor) SplitMotor(o, node, motor, mass);
+            if (node.Devices.OfType<Peltier>().FirstOrDefault() is { } tec) SplitPeltier(node, tec);   // [cf-aktuator]
+            // [shared] a stand-in body (nothing known of the part's shape: a 30 × 20 × 12 mm, 10 g box) holds the heat its
+            // datasheet gives the part, not the box's: a quarter-watt resistor's body held fifty times its own and stayed
+            // near the room's while its element read 87 °C (the test session). A mass given for the part is its own.
+            if (it.HeatUnknown && !(o.MassKg is double given && given > 0))
+            {
+                double cth = 0;
+                foreach (var d in node.Devices)
+                    if (!(d is DcMotor || d is Battery) && DeviceThermal(d) is { } ts && ts.BodyCapacity > 0) cth += ts.BodyCapacity;
+                if (cth > 0) node.Capacity = cth;
+            }
+
+            if (node.Devices.OfType<Battery>().FirstOrDefault() is { } battery)
+            {
+                // A cell stack: ~1 J/gK whatever the wrapping is.
+                node.Capacity = Math.Max(0.05, mass * 1000);
+                battery.Thermal.Driven = true;
+                battery.Thermal.Follow(() => node.T);   // [hf-ortak-nesne] the cell reads its part's temperature, no copy
+                _batteryThermal.Add((battery, node));
+            }
+        }
+
+        /// <summary>
+        /// [kart-isi] The parts of a design's board that hang on wires: each warms the body it has as an object of its own and gives its heat to
+        /// the air round the board. All of them warmed the board; of several motors, cells or Peltier modules the first alone, and the others' heat was in no book.
+        /// </summary>
+        private void HangParts(ThermalNode board)
+        {
+            string prefix = WorldCircuit.Prefix(board.Item.Object.Id);
+            foreach (var (full, (o, g)) in _circuit?.OnWires.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => (p.Key, p.Value)) ?? Array.Empty<(string, (WorldObject, WorldBodyGeometry))>())
+            {
+                if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                var body = IsCoil(o) ? CoilGeometry(o) : g;
+                var size = body.Max - body.Min;
+                size = new Vec3(Math.Max(size.X, 0.002), Math.Max(size.Y, 0.002), Math.Max(size.Z, 0.001));
+                SaneMass(o, size, body.MassKg, out double mass);
+                double across = Math.Max(size.X, size.Y);
+                var solid = body.Shape switch
+                {
+                    "sphere" => SceneBody.Sphere(full, Math.Max(across, size.Z) / 2, mass, default, "ABS"),
+                    "cylinder-x" => SceneBody.Cylinder(full, Math.Max(size.Y, size.Z) / 2, size.X, mass, default, "ABS"),
+                    "cylinder-y" => SceneBody.Cylinder(full, Math.Max(size.X, size.Z) / 2, size.Y, mass, default, "ABS"),
+                    "cylinder-z" => SceneBody.Cylinder(full, across / 2, size.Z, mass, default, "ABS"),
+                    "hull" when HullBody(full, body.Hull, mass, "ABS") is { } hull => hull,
+                    _ => SceneBody.Box(full, size, mass, default, "ABS")
+                };
+                var it = new Item { Object = o, Body = solid, Sides = size, StandIn = body.Assumed, SpecificHeat = body.SpecificHeat, HeatSize = body.HeatSize, Mass = mass };
+                var mat = MaterialOf(o).Structure();
+                double area = Math.Max(1e-8, SkinOf(it, solid));
+                var extent = ThermalSize(it);
+                var shape = it.HeatSize is { } package ? CollisionShape.Box(package * 0.5) : solid.EffectiveShape;
+                it.Body = board.Item.Body;   // the air it hangs in is the board's
+                var node = new ThermalNode
+                {
+                    Item = it, Material = mat, Capacity = Math.Max(1e-5, mass * (it.SpecificHeat > 0 ? it.SpecificHeat : mat.SpecificHeat)), Area = area,
+                    Across = Middle(extent), Rest = RestOver(extent, shape, area), Ball = shape?.Kind == ShapeKind.Sphere, T = board.T, Inner = true, Hung = true
+                };
+                foreach (var d in _circuit!.Compiled.DevicesOf(full))
+                {
+                    node.Devices.Add(d);
+                    board.Devices.Remove(d);
+                }
+
+                _thermalNodes.Add(node);
+                PartsInside(node, mass);
+            }
         }
 
         /// <summary>The motor's inner nodes by its construction (see <see cref="MotorThermal"/>).</summary>
@@ -622,7 +682,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[shared] What a part's own parameters state under this name (its rth, K/W; its cth, J/K), 0 when it takes its model's default.</summary>
         private double Given(WorldObject o, string name) =>
-            _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue(name, out var v)
+            _circuit != null && (_circuit.ComponentRef(o.Id) ?? o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue(name, out var v)
                 ? Math.Max(0, Design.SiValue.Parse(v, 0))
                 : 0;
 
@@ -773,7 +833,7 @@ namespace RobotTwin.CoreSim.Sandbox
             return (sMax, sSum / sArea, f.T[core], mean, f.Coldest, f.Hottest, false);
         }
 
-        /// <summary>Every thermal node of an object with its temperature (gearbox, can, winding …).</summary>
+        /// <summary>Every thermal node of an object with its temperature (gearbox, can, winding …), of a board also what hangs on its wires, by designator.</summary>
         public IReadOnlyList<(string Label, double T)> PartTemperatures(string objectId)
         {
             var list = new List<(string, double)>();
@@ -786,6 +846,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 list.Add((mt.Winding.Label, mt.Winding.T));
             }
 
+            if (n.Item.Object.Kind == WorldObjectKind.Board)
+                foreach (var hung in _thermalNodes)
+                    if (hung.Hung && ReferenceEquals(hung.Item.Body, n.Item.Body)) list.Add((hung.Item.Object.Id.Substring(objectId.Length + 1), _motorThermal.Find(m => m.Mount == hung)?.Can.T ?? hung.T));
             return list;
         }
 
@@ -895,7 +958,7 @@ namespace RobotTwin.CoreSim.Sandbox
             double booked = 0;   // [cf-enerji-defteri] the circuit's losses into the parts' heat
             foreach (var n in _thermalNodes)
             {
-                n.Power = sim == null || n.Inner ? 0 : n.LossJ / h;   // their mean over the thermal step
+                n.Power = sim == null || !n.Whole ? 0 : n.LossJ / h;   // their mean over the thermal step
                 n.LossJ = 0;
                 booked += n.Power;
                 if (n.Field != null) Array.Clear(n.Field.Local, 0, n.Field.Count);
@@ -1115,7 +1178,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // a prop's slipstream or a liquid cools the surface on top of them; they used to make up only the shortfall,
                 // so a rated part in a draught ran as hot as in still air)
                 double rated = 0, apart = 0;
-                if (!n.Inner)
+                if (n.Whole)
                     foreach (var d in n.Devices)
                         if (d is DcMotor && n.MotorRated >= 0) rated = Math.Max(rated, n.MotorRated);
                         else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0)
@@ -1314,7 +1377,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var n in _thermalNodes)
             {
-                if (n.Inner || n.Devices.Count == 0) continue;
+                if (!n.Whole || n.Devices.Count == 0) continue;
                 // the node's still-air conductance, not its present one: what the part keeps is its own (its element to its
                 // body), so a draught, a liquid or a heat sink cools the part through its node (measured against the present
                 // one, the part's share grew as the node's fell, and it ran exactly as hot in water as in still air)
@@ -1345,7 +1408,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void GatherLosses(double dt, AnalogSimulator sim)
         {
             foreach (var n in _thermalNodes)
-                if (!n.Inner) n.LossJ += HeatOf(n, sim, dt) * dt;
+                if (n.Whole) n.LossJ += HeatOf(n, sim, dt) * dt;
             foreach (var mt in _motorThermal)
             {
                 var (copper, friction, gear) = _booksKept ? _circuitBooks.MotorLoss(mt.Motor)
