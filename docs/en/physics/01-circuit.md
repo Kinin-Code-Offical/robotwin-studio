@@ -126,6 +126,10 @@ Q_\text{heat} = E_\text{chem} - \int V I\,dt - \Delta\left(\tfrac12 \frac{\tau}{
 
 where $`E_\text{chem}`$ is the energy its charge gave up, and the last term is what its polarization holds and lets go as heat once the load is gone. The diagnosis tells of a cell being charged that cannot be recharged (`BATTERY_CHARGED`), of current still pushed into a full one (`BATTERY_OVERCHARGED`), and of a charging current above its limit (1C for lithium and NiMH, 0.4C for lead–acid).
 
+### A computer's USB port
+
+The port that feeds a board is a power switch in front of 5 V (the TPS2041B's data sheet). Up to 1 A only the resistance of the cable and the connector is seen; above it the switch holds the current at 1 A. A port that stays at its limit for 8 ms without a pause turns off, and the computer turns it on again 100 ms later (the time in Linux's hub driver). Current that flows back into the port is not held up. The switch's heat stays in the computer and is not booked to the board. The diagnosis tells of a port that turned off (`USB_PORT_OFF`), and of a lasting current above 0.5 A on boards without a fuse of their own. An Uno and a Nano are protected by their own 0.5 A fuse. USB 3 ports and chargers give more; for those, feed the board from a source at its 5V pin.
+
 ### USB-C rechargeable lithium battery
 
 The electronics inside the pack are built from real devices:

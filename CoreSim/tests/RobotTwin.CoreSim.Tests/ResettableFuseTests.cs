@@ -182,6 +182,7 @@ namespace RobotTwin.CoreSim.Tests
             var compiled = CircuitCompiler.Compile(sch, Lib);
             var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize();
+            compiled.Circuit.Devices.OfType<UsbPort>().Single().CurrentLimit = 50;   // [usb-portu] a computer without a switch before its port: that would act first
             var fuse = compiled.Circuit.Devices.OfType<ResettableFuse>().Single();
             var short_ = compiled.DevicesOf(s.RefDes).OfType<Switch>().Single();
             double Rail() => compiled.PinVoltage(sim, u.RefDes, "5V");

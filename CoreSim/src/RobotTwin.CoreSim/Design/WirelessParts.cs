@@ -230,18 +230,23 @@ namespace RobotTwin.CoreSim.Design
         /// The board's USB 5 V source; returns the VBUS node. With usb = "cable" the source
         /// sits behind a switch ("USBSW") that the world's USB plug opens and closes at run
         /// time (initial state from the "usbplugged" parameter); otherwise it is the fixed source.
+        /// [usb-portu] It is a computer's port, good for <paramref name="rated"/> amperes (0: the board's own fuse tells of more), or a charger.
         /// </summary>
-        public static int UsbSupply(PartBuildContext c, int gnd, double seriesResistance)
+        public static int UsbSupply(PartBuildContext c, int gnd, double seriesResistance, double rated = 0.5, bool charger = false)
         {
+            VoltageSource Source(int plus) => charger
+                ? new VoltageSource(c.Sub("USB"), plus, gnd, 5.0) { SeriesResistance = seriesResistance }
+                : new UsbPort(c.Sub("USB"), plus, gnd) { SeriesResistance = seriesResistance, RatedCurrent = rated };
+
             int usb = c.Internal("usb");
             if (!UsbFromCable(c))
             {
-                c.Add(new VoltageSource(c.Sub("USB"), usb, gnd, 5.0) { SeriesResistance = seriesResistance });
+                c.Add(Source(usb));
                 return usb;
             }
 
             int host = c.Internal("vbus");
-            c.Add(new VoltageSource(c.Sub("USB"), host, gnd, 5.0) { SeriesResistance = seriesResistance });
+            c.Add(Source(host));
             c.Add(new Switch(c.Sub("USBSW"), host, usb, c.Flag("usbplugged")) { OnResistance = 0.05 });
             return usb;
         }

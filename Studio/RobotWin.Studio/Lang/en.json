@@ -359,6 +359,7 @@
   "Isıl kapanma": "Thermal shutdown",
   "Motorun yükünü azaltın, sürücüyü soğutun veya daha düşük dirençli bir sürücü kullanın.": "Reduce the motor's load, cool the driver or use a driver of lower resistance.",
   "Çıkışı kısa devre eden bağlantıyı kaldırın, sonra sürücüyü sıfırlayın.": "Remove what shorts the output, then reset the driver.",
+  "Kısa devre varsa kaldırın; motorları, servoları ve LED şeritlerini USB'den değil ayrı bir kaynaktan besleyin, topraklarını birleştirin.": "Remove any short; feed motors, servos and LED strips from a supply of their own instead of the USB, and join their grounds.",
   "Motorun önünü açın, çıkıştaki kısa devreyi giderin ya da daha yüksek akımlı bir sürücü kullanın.": "Free the motor, remove the short at the output or use a driver for more current.",
   "Dünya kuruluyor…": "Building the world…",
   "Kuruluyor…": "Building…",

@@ -142,6 +142,7 @@ Most semiconductors first burn out as a short. If the supply keeps giving curren
 - **Fuse box:** one supply in, four fused ways out; each way's rating and body are typed (0 = an empty slot). An overloaded way blows alone.
 - **Circuit breaker (B, C, D):** a click in the simulation opens and closes it as a switch. The thermal release trips on an overload by its bimetal (in 1–60 s at 2.55 In), the magnetic release on a short circuit at its curve's threshold (B 3–5, C 5–10, D 10–20 times). After a trip the bimetal stays warm for a while.
 - **Residual-current device:** compares the current going out on the line with the current coming back on the neutral. When the difference (what leaks to earth) passes its rated residual current (30 mA) it opens both poles: not at half of it, within 300 ms at it, within 40 ms at five times it. A click opens and closes both poles together.
+- **USB port:** the computer's port that feeds a board gives 1 A at most. When the load asks for more, the port turns off after 8 ms and is tried again 0.1 s later; it goes on turning on and off for as long as a short is there. The **USB 5 V** source has a limit of 1 A as well, and every fixed source has a **Current limit** setting (0 = none).
 
 ### Nets (net navigator)
 

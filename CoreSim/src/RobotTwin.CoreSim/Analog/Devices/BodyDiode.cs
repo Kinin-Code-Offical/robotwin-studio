@@ -26,7 +26,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public void Stamp(StampContext ctx, int anode, int cathode)
         {
-            if (!Holds(ctx.V(anode) - ctx.V(cathode)) && (ctx.IsDc || _turns < 8))   // over time the next step puts it right; an operating point has none
+            // Over time the next step puts it right; an operating point has none. [diyot-kapali] It may always turn off: left on where its current
+            // came out backwards, a regulator's diode fed 0.36 A into a board that nothing else fed, step after step, 0.24 W out of nothing.
+            if (!Holds(ctx.V(anode) - ctx.V(cathode)) && (ctx.IsDc || _on || _turns < 8))
             {
                 _on = !_on;
                 _turns++;

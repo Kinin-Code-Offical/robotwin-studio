@@ -91,6 +91,61 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(sim.DrainEvents(), e => e.Code == EventCodes.RegulatorBurnt);
         }
 
+        /// <summary>
+        /// [diyot-kapali] An Uno's VIN shorted to ground takes its 5 V line down through its regulator's diode, and the USB port turns off. Nothing
+        /// feeds the board then: the diode stayed on with 0.36 A coming out of it backwards, 0.24 W out of nothing.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ABoardWhoseUsbPortIsOffIsFedByNoDiode(bool shorted)
+        {
+            var sch = new Schematic();
+            var u = sch.AddPart(Lib, "arduino-uno", new GridPoint(0, 0));
+            foreach (var pin in shorted ? new[] { "GND1", "VIN", "3V3" } : new[] { "GND1", "VIN" }) ToleranceAndSourceTests.Tie(sch, u, pin, "GND");
+            var compiled = CircuitCompiler.Compile(sch, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            var port = compiled.DevicesOf(u.RefDes).OfType<UsbPort>().Single();
+            var regulator = compiled.DevicesOf(u.RefDes).OfType<LinearRegulator>().Single(d => d.OutputVoltage > 4);
+            int looked = 0;
+            double most = 0;
+            for (int i = 0; i < 100; i++)
+            {
+                sim.Step(1e-3);
+                if (!port.IsOff || i < 50) continue;
+                looked++;
+                most = Math.Max(most, Math.Abs(compiled.PinVoltage(sim, u.RefDes, "5V")));
+                Assert.InRange(regulator.BackCurrent, 0, 1e-3);
+            }
+
+            _out.WriteLine($"{looked} ms off, at most {most:F4} V");
+            Assert.InRange(looked, 20, 50);
+            Assert.InRange(most, 0, 0.05);
+        }
+
+        /// <summary>... and so when its USB cable is pulled out: the line stood at −0.56 V and the regulator told of 0.84 W, solved at half a minute for 50 ms.</summary>
+        [Fact]
+        public void ABoardWhoseCableIsPulledOutFallsToNought()
+        {
+            var sch = new Schematic();
+            var u = sch.AddPart(Lib, "arduino-uno", new GridPoint(0, 0));
+            u.Parameters["usb"] = "cable";
+            u.Parameters["usbplugged"] = "true";
+            foreach (var pin in new[] { "GND1", "VIN", "3V3" }) ToleranceAndSourceTests.Tie(sch, u, pin, "GND");
+            var compiled = CircuitCompiler.Compile(sch, Lib);
+            compiled.DevicesOf(u.RefDes).OfType<UsbPort>().Single().CurrentLimit = 1000;   // the port on until then
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3 });
+            sim.Initialize();
+            var regulator = compiled.DevicesOf(u.RefDes).OfType<LinearRegulator>().Single(d => d.OutputVoltage > 4);
+            for (int i = 0; i < 20; i++) sim.Step(1e-3);
+            Assert.InRange(compiled.PinVoltage(sim, u.RefDes, "5V"), 0.7, 1.2);   // held up by its diode
+            compiled.DevicesOf(u.RefDes).OfType<Switch>().Single().Closed = false;
+            for (int i = 0; i < 20; i++) sim.Step(1e-3);
+            Assert.InRange(compiled.PinVoltage(sim, u.RefDes, "5V"), -0.01, 0.01);
+            Assert.InRange(regulator.Power, -1e-4, 1e-4);
+        }
+
         /// <summary>A battery switched onto VIN of a board that feeds it from behind: the diode lets go within the step, and the 5 V line sees nothing of it.</summary>
         [Theory]
         [InlineData(1e-3)]

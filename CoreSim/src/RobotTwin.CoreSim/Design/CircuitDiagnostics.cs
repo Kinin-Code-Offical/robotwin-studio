@@ -529,6 +529,9 @@ namespace RobotTwin.CoreSim.Design
                     if (reg.RatedCurrent > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.RatedCurrent, LoadJudged.ByMean, d => ((LinearRegulator)d).Current, lasting: true);   // [regulator-siniri]
                     else if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
                     break;
+                case UsbPort port:   // [usb-portu]
+                    if (port.RatedCurrent > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", port.RatedCurrent, LoadJudged.ByMean, d => ((UsbPort)d).Current, lasting: true);
+                    break;
                 case Fuse f:
                     yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current, lasting: true);
                     break;
@@ -861,6 +864,7 @@ namespace RobotTwin.CoreSim.Design
                 LinearRegulator { OutputVoltage: > 4 } => ("5 V regülatörü", "5 V regulator"),
                 LinearRegulator _ or SwitchingRegulator _ => ("3,3 V regülatörü", "3.3 V regulator"),
                 Fuse _ or ResettableFuse _ => ("USB sigortası", "USB fuse"),
+                UsbPort _ => ("USB portu", "USB port"),
                 Diode _ when id is "D1" or "DUSB" => ("USB diyodu", "USB diode"),   // [usb-yolu]
                 DigitalPin _ => (id + " pini", "pin " + id),
                 _ => (Told?)null
@@ -1106,6 +1110,17 @@ namespace RobotTwin.CoreSim.Design
             return false;
         }
 
+        private static bool GroundOf(string pin) => pin.TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9') is "GND" or "AGND";
+
+        /// <summary>[usb-portu] Where a part gives a supply: its plus and its minus pin, several pairs for a board.</summary>
+        private static IEnumerable<(string Plus, string Minus)> SupplyEnds(PartDefinition def)
+        {
+            if (def.Id is "dc-source" or "bench-psu" or "acdc-psu" or "battery") return new[] { ("+", "-") };
+            if (def.Id == "regulator") return new[] { ("OUT", "GND") };
+            if (def.Symbol != SymbolKind.Board || def.Pins.FirstOrDefault(p => GroundOf(p.Name)) is not { } ground) return Array.Empty<(string, string)>();
+            return new[] { "5V", "3V3", "VBUS", "VSYS", "U5V" }.Where(n => def.FindPin(n) != null).Select(n => (n, ground.Name));
+        }
+
         private static void CheckShorts(Model m, List<Diagnosis> list)
         {
             var parent = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1131,38 +1146,18 @@ namespace RobotTwin.CoreSim.Design
 
             string Root(string? net) => net == null ? string.Empty : Find(net);
 
-            foreach (var (part, def, p) in m.Parts.Values)
+            var told = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (part, def, plusPin, minusPin) in m.Parts.Values.SelectMany(x => SupplyEnds(x.Def).Select(e => (x.Part, x.Def, e.Plus, e.Minus))))
             {
-                string plusPin, minusPin;
-                switch (def.Id)
-                {
-                    case "dc-source":
-                    case "bench-psu":
-                    case "acdc-psu":
-                    case "battery":
-                        plusPin = "+";
-                        minusPin = "-";
-                        break;
-                    case "regulator":
-                        plusPin = "OUT";
-                        minusPin = "GND";
-                        break;
-                    default:
-                        if (def.Symbol != SymbolKind.Board) continue;
-                        plusPin = "5V";
-                        minusPin = "GND1";
-                        break;
-                }
-
                 string? np = m.Net(part.RefDes, plusPin), nn = m.Net(part.RefDes, minusPin);
                 if (np == null || nn == null) continue;
                 if (m.Conns(np).Count() <= 1 && !string.Equals(np, nn, StringComparison.OrdinalIgnoreCase)) continue;
-                if (!string.Equals(Root(np), Root(nn), StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(Root(np), Root(nn), StringComparison.OrdinalIgnoreCase) || !told.Add(part.RefDes + "|" + Root(np))) continue;
                 var chain = new List<string> { part.RefDes };
                 chain.AddRange(low.Where(x => string.Equals(Root(x.Net), Root(np), StringComparison.OrdinalIgnoreCase)).Select(x => x.RefDes));
                 bool direct = string.Equals(np, nn, StringComparison.OrdinalIgnoreCase);
                 Told what = def.Id == "regulator" ? ("regülatör çıkışı", "The regulator's output and its ground")
-                    : def.Symbol == SymbolKind.Board ? ("kartın 5V beslemesi", "The board's 5 V supply and its ground") : ("kaynağın + ve − ucu", "The source's + and − terminals");
+                    : def.Symbol == SymbolKind.Board ? ($"kartın {plusPin} beslemesi", $"The board's {(plusPin == "5V" ? "5 V" : plusPin == "3V3" ? "3.3 V" : plusPin)} supply and its ground") : ("kaynağın + ve − ucu", "The source's + and − terminals");
                 string through = string.Join(", ", chain.Skip(1).Distinct());
                 var d = new Diagnosis(DiagnosisSeverity.Error, "SUPPLY_SHORT", $"{part.RefDes}: besleme kısa devre",
                     direct
@@ -2158,6 +2153,17 @@ namespace RobotTwin.CoreSim.Design
                         });
                     }
 
+                    if (device is UsbPort { Cuts: true } port)   // [usb-portu]
+                    {
+                        string most = SiValue.Format(port.CurrentLimit, "A");
+                        list.Add(new Diagnosis(DiagnosisSeverity.Error, "USB_PORT_OFF", $"{kv.Key}: USB portu akımı kesiyor",
+                            I($"Yük, portun {most} sınırından fazlasını istiyor. Port 8 ms sonra kapanır, 0,1 s sonra yeniden açılır ve yük durdukça yine kapanır."), FeedApart, Called(kv.Key))
+                        {
+                            TitleEnglish = $"{kv.Key}: the USB port keeps turning off",
+                            DetailEnglish = $"The load asks for more than the port's limit of {most}. The port turns off after 8 ms, comes on again 0.1 s later, and turns off again as long as the load is there."
+                        });
+                    }
+
                     if (device is BenchSupply psu && psu.Regulation == SupplyRegulation.ConstantCurrent)
                     {
                         list.Add(new Diagnosis(DiagnosisSeverity.Info, "PSU_CC", $"{kv.Key}: güç kaynağı akım sınırında (CC)",
@@ -2168,6 +2174,7 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
+        private const string FeedApart = "Kısa devre varsa kaldırın; motorları, servoları ve LED şeritlerini USB'den değil ayrı bir kaynaktan besleyin, topraklarını birleştirin.";   // [usb-portu]
         private const string TurnIt = "Besleme uçlarını yer değiştirin.";   // [ters-besleme]
         private const string DriveIt = "Yükü pinden doğrudan değil, seri direnç ya da transistör/MOSFET üzerinden sürün.";
 
@@ -2234,6 +2241,8 @@ namespace RobotTwin.CoreSim.Design
                 case Timer555 _:   // [zamanlayici-555]
                 case LogicGate _:   // [kapi-akimi]
                     return DriveIt;
+                case UsbPort _:   // [usb-portu]
+                    return FeedApart;
                 case LinearRegulator _ when s.Key == "VIN":
                     return "Giriş gerilimini düşürün veya daha yüksek gerilimli regülatör seçin.";
                 case LinearRegulator _ when s.Key == "T":

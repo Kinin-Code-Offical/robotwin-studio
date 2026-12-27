@@ -126,6 +126,10 @@ Q_\text{ısı} = E_\text{kimya} - \int V I\,dt - \Delta\left(\tfrac12 \frac{\tau
 
 ısınır; $`E_\text{kimya}`$ dolulukla değişen enerjidir, son terim polarizasyonun tuttuğudur ve yük kalkınca ısıya döner. Arıza tespiti şarj edilemeyen bir pilin şarj edildiğini (`BATTERY_CHARGED`), dolu bir pile akım basılmaya devam edildiğini (`BATTERY_OVERCHARGED`) ve şarj akımının sınırı aştığını söyler (lityum ve NiMH'de 1C, kurşun–asitte 0,4C).
 
+### Bilgisayarın USB portu
+
+Kartı besleyen port, 5 V'un önünde bir güç anahtarıdır (TPS2041B'nin veri sayfası). 1 A'e kadar yalnız kablonun ve konnektörün direnci görünür, üstünde anahtar akımı 1 A'de tutar. 8 ms kesintisiz sınırda kalan port kapanır; bilgisayar onu 100 ms sonra yeniden açar (Linux'un hub sürücüsündeki süre). Porta geri akan akım tutulmaz. Anahtarın ısısı bilgisayarda kalır, karta yazılmaz. Arıza tespiti kapanan portu (`USB_PORT_OFF`), kendi sigortası olmayan kartlarda 0,5 A'i aşan sürekli akımı da söyler. Uno ve Nano'yu kendi 0,5 A'lik sigortaları korur. USB 3 portları ve şarj aletleri daha çok verir; onlar için kart 5V pininden bir kaynakla beslenir.
+
 ### USB-C şarjlı lityum pil
 
 Pilin içindeki devre gerçek elemanlardan kurulur:

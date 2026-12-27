@@ -160,7 +160,7 @@ namespace RobotTwin.CoreSim.Design
             string usb = c.Text("usb").Trim();
             if (charge > 0 && (usb.Equals("true", StringComparison.OrdinalIgnoreCase) || usb.Equals("cable", StringComparison.OrdinalIgnoreCase)))
             {
-                int vbus = WirelessParts.UsbSupply(c, minus, 0.1);
+                int vbus = WirelessParts.UsbSupply(c, minus, 0.1, charger: true);
                 double full = (chem == BatteryChemistry.LiFePO4 ? 3.6 : 4.2) * cells;
                 c.Add(new LinearRegulator(c.Sub("CHG"), vbus, minus, cellPlus, full)
                 {
@@ -764,11 +764,14 @@ namespace RobotTwin.CoreSim.Design
                 "model=4×AA USB-C Li-ion;chemistry=LithiumIon;cells=4;capacity=1.7;charge=0.6;protect=true;regulated=6");
 
             Def(lib, "dc-source", "DC Güç Kaynağı", Instruments, "V", SymbolKind.VoltageSource, "WIRE-2", "voltage",
-                c => c.Add(new VoltageSource(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 5))
+                c =>
                 {
-                    SeriesResistance = c.Num("rs", 0.01)
-                }),
-                P("voltage", "Gerilim", "5", "V"), P("rs", "İç direnç", "0.01", "Ω"))
+                    double volts = c.Num("voltage", 5), most = c.Num("ilimit", 0);   // [usb-portu]
+                    c.Add(most > 0
+                        ? new UsbPort(c.RefDes, c.Pin("+"), c.Pin("-"), volts) { SeriesResistance = c.Num("rs", 0.01), CurrentLimit = most, RatedCurrent = 0 }
+                        : new VoltageSource(c.RefDes, c.Pin("+"), c.Pin("-"), volts) { SeriesResistance = c.Num("rs", 0.01) });
+                },
+                P("voltage", "Gerilim", "5", "V"), P("rs", "İç direnç", "0.01", "Ω"), P("ilimit", "Akım sınırı", "0", "A"))
                 .Vertical();
 
             Def(lib, "current-source", "Akım Kaynağı", Instruments, "I", SymbolKind.CurrentSource, "", "current",
@@ -854,7 +857,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "psu-3v3", "Güç Kaynağı 3.3 V", "dc-source", Instruments, "Sabit 3.3 V", "voltage=3.3");
             Preset(lib, "psu-9v", "Güç Kaynağı 9 V", "dc-source", Instruments, "Sabit 9 V", "voltage=9");
             Preset(lib, "psu-12v", "Güç Kaynağı 12 V", "dc-source", Instruments, "Sabit 12 V", "voltage=12");
-            Preset(lib, "usb-5v", "USB 5 V", "dc-source", Instruments, "USB portu beslemesi", "voltage=5;rs=0.2");
+            Preset(lib, "usb-5v", "USB 5 V", "dc-source", Instruments, "USB portu beslemesi", "voltage=5;rs=0.2;ilimit=1");
             Preset(lib, "isrc-10m", "Akım Kaynağı 10 mA", "current-source", Instruments, "Sabit akım");
             Preset(lib, "siggen-square", "Kare Dalga 1 kHz", "signal-generator", Instruments, "0-5 V kare dalga");
             Preset(lib, "siggen-sine", "Sinüs 1 kHz", "signal-generator", Instruments, "±1 V sinüs", "shape=sine;amplitude=1");
@@ -1348,7 +1351,7 @@ namespace RobotTwin.CoreSim.Design
 
             if (c.Flag("usb") || WirelessParts.UsbFromCable(c))
             {
-                int usb = WirelessParts.UsbSupply(c, gnd, 0.1);   // [radio] usb=cable: VBUS switched by the world's USB cable
+                int usb = WirelessParts.UsbSupply(c, gnd, 0.1, rated: 0);   // [radio] usb=cable: VBUS switched by the world's USB cable
                 int fused = c.Internal("usbvcc");
                 c.Add(ResettableFuse.Msmf050(c.Sub("F1"), usb, fused));   // [ptc-sigorta] both boards' schematics: MF-MSMF050-2
                 // [usb-yolu] from there to the 5 V line: the Nano's Schottky diode (D1, an SS1P3L: its curve at 25 °C, 0.31 V at

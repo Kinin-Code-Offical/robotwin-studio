@@ -142,6 +142,7 @@ Gerçek hayatta yanacak bir devre burada da yanar: dirençsiz LED, aşırı akı
 - **Sigorta kutusu:** bir giriş, dört sigortalı çıkış; her yolun akımı ve gövdesi ayrı yazılır (0 = boş yuva). Aşırı yüklenen yol tek başına atar.
 - **Otomatik sigorta (B, C, D):** simülasyonda tıklanınca anahtar gibi açılır ve kapanır. Isıl açtırma aşırı yükte bimetalle (2,55·In'de 1–60 s içinde), manyetik açtırma kısa devrede eğrisinin eşiğinde (B 3–5, C 5–10, D 10–20 kat) atar. Attıktan sonra bimetal bir süre ılık kalır.
 - **Kaçak akım rölesi:** hattan çıkan akımla nötrden dönen akımı karşılaştırır. Fark (topraktan kaçan) anma kaçak akımını (30 mA) geçince iki kutbu birden açar: yarısında açmaz, anmasında 300 ms'de, beş katında 40 ms'de açar. Tıklanınca iki kutup birlikte açılıp kapanır.
+- **USB portu:** kartı besleyen bilgisayar portu en çok 1 A verir. Yük daha fazlasını isterse port 8 ms sonra kapanır, 0,1 s sonra yeniden denenir; kısa devre sürdükçe böyle açılıp kapanır. **USB 5 V** kaynağının sınırı da 1 A'dir; bütün sabit kaynaklarda **Akım sınırı** yazılabilir (0 = sınırsız).
 
 ### Hatlar (hat gezgini)
 
