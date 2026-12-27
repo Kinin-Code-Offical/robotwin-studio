@@ -319,7 +319,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private void DropIdle(JointChain ch, PassStart to, int n, bool relax)
         {
-            if (n > MostLoads)
+            if (n > MostLoads || ch.Together)
             {
                 Array.Clear(to.Loads, 0, 2 * n);   // (not looked into: they begin where the other pass left them)
                 return;

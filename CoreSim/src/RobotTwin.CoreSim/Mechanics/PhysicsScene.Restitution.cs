@@ -96,11 +96,11 @@ namespace RobotTwin.CoreSim.Mechanics
             _calmCouplings.Clear();
             _calmContacts.Clear();
             int islands = Math.Max(1, _islandCount);
-            if (_blow.Length < islands) (_blow, _calm) = (new double[2 * islands], new bool[2 * islands]);
+            if (_blow.Length < islands) (_blow, _calm, _crowded) = (new double[2 * islands], new bool[2 * islands], new bool[2 * islands]);
             for (int n = 0; n < islands; n++)
             {
                 int k = _islandCount < 2 ? -1 : n;
-                (_blow[n], _calm[n]) = (0, false);
+                (_blow[n], _calm[n], _crowded[n]) = (0, false, false);
                 if (!Jointed(k)) continue;
                 var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
                 for (int t = cf; t < ct && !_calm[n]; t++)
@@ -256,7 +256,7 @@ namespace RobotTwin.CoreSim.Mechanics
             _bouncing = false;
             SolveCouplings(moving, p.JBias, 1, 0, k);
             if (_ropeCount > 0) SolveRopes(k);   // [ip-darbe]
-            if (pass != BlowPass.Bouncing) SolveContacts(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
+            if (pass != BlowPass.Bouncing) SolveTouches(moving, p.CBias, p.CMass, p.CImp, p.H, !moving, k);
             TakeAllGiven(k);   // [zincir-yanit]
         }
 
@@ -273,8 +273,15 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_next.Length < size) _next = new double[2 * size];
             if (_way.Length < size) _way = new double[2 * size];
             double before = 0;
+            int together = 0;
             for (int round = 0; round < MostBlowRounds; round++)
             {
+                if (round == TogetherFrom && pass != BlowPass.Bouncing && !_crowded[Math.Max(0, k)])
+                {
+                    _crowded[Math.Max(0, k)] = true;   // [birlikte-temas] (no end of it one after the other)
+                    before = 0;
+                }
+
                 BlowRound(k, pass);
                 Carry(k, ref _next, false);
                 double most = 0, size2 = 0;
@@ -295,9 +302,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     size2 += (v + w * reach * reach) / st.InvMass;
                 }
 
+                bool whole = pass != BlowPass.Bouncing && _crowded[Math.Max(0, k)];
+                if (whole && ++together > 1) break;   // [birlikte-temas] (what is solved whole gains nothing by being gone round; how it bounces is not)
                 if (Math.Sqrt(most) < BlowNear * met || !double.IsFinite(size2)) break;
                 // the last steps followed on by how much this one shrank; none shrinking, from here anew. The last round stands as solved.
-                double on = round == 0 || before <= 0 || size2 >= before ? 0 : size2 / before;
+                double on = round == 0 || before <= 0 || size2 >= before || whole ? 0 : size2 / before;
                 before = size2;
                 if (round == MostBlowRounds - 1) break;
                 for (int i = 0; i < size; i++)

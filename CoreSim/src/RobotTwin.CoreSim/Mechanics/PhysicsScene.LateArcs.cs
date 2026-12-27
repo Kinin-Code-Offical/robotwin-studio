@@ -130,6 +130,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private void SeeArcsSettle(JointChain ch, double moved)
         {
             if (!(ch.AimMoved > SettledArc && ch.AimMoved > SlowestSettling * moved)) return;
+            if (_crowded[Math.Max(0, ch.Island)] && ch.Aimed < 2 * Iterations) return;   // [birlikte-temas] (it is what touches that has not come to rest yet)
             double limit = _pass.H / 2;
             if (limit < LeastSettling) return;
             var own = new HashSet<int>();

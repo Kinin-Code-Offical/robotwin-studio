@@ -84,13 +84,14 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 2; i++) w.Joints.Add(new WorldJoint { Id = "J" + i, Kind = WorldJointKind.Fixed, ObjectA = bar.Id, ObjectB = w.Objects[i].Id, AnchorX = 0.2 * i, AnchorZ = 1 });
             var ball = w.AddBody("sphere", 0.03, 0.03, 0.03, new WorldPose { X = 0.08, Y = 0.001, Z = 1.007 }, "ÇELİK");
             var p = WorldPhysics.Build(w, new Automation.ApproximateGeometry(w, PartLibrary.Default).GeometryOf, null);
+            p.Scene.MaxSubstep = 1e-4;   // (its pieces jam into an arch between the two posts and stop the ball; at half a millisecond chance has it whether they do: 6 to 48 pieces)
             p.BodiesOf(ball.Id).Single().Velocity = new Vec3(0, 0, -5);
             while (p.Scene.Time < 0.05) p.Advance(p.Step, null);
             int pieces = p.BodiesOf(bar.Id).Count();
             double spent = p.Breaks.Sum(b => b.Energy), brought = p.BodiesOf(ball.Id).Single().Mass * 12.5;
             foreach (var g in p.Breaks.GroupBy(b => Math.Round(b.Time * 1e3))) _out.WriteLine($"{g.Key} ms: {g.Count()} breaks, {g.Min(b => b.Stress) / 1e6:F0}–{g.Max(b => b.Stress) / 1e6:F0} MPa");
             _out.WriteLine($"{pieces} pieces, {spent * 1e3:F1} mJ of {brought * 1e3:F0}");
-            Assert.InRange(pieces, 6, 40);   // (as weak as the whole they broke on until there were as many as are kept, 48)
+            Assert.InRange(pieces, 6, 25);   // (6 to 20 a micrometre aside; as weak as the whole they broke on, into 42)
             Assert.InRange(spent, 0, 0.1 * brought);
         }
     }

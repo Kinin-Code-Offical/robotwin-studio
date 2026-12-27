@@ -336,12 +336,12 @@ namespace RobotTwin.CoreSim.Mechanics
             var only = OneChain(k);
             double last = 0;
             int most = Jammed(k) ? JammedPasses * Iterations : Iterations;
-            for (int it = 0; it < most; it++)
+            for (int it = 0; it < (_crowded[Math.Max(0, k)] ? Iterations : most); it++)
             {
                 SolveJoints(true, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(true, p.JBias, 1, 0, k);   // [sert-bag] a rigid coupling without the soft step's give (Mechanics/PhysicsScene.Couplings.cs)
                 if (_ropeCount > 0) SolveRopes(k);
-                SolveContacts(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
+                SolveTouches(true, p.CBias, p.CMass, p.CImp, p.H, false, k);
                 // (a chain takes its aim anew in the second pass; where the first one's are what it would aim at now, there is nothing for it to do)
                 if (HasSettled(k, ref last) && it > 0 || only is { Stands: true, Loose: false } && AimsStand(only, _pass.H)) break;
             }
@@ -361,7 +361,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 SolveJoints(false, p.JBias, p.JMass, p.JImp, p.H, k);
                 SolveCouplings(false, p.JBias, p.JMass, p.JImp, k);
                 if (_ropeCount > 0) SolveRopes(k);   // [dr-ip-makara]
-                SolveContacts(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
+                SolveTouches(false, p.CBias, p.CMass, p.CImp, p.H, true, k);
                 if (HasSettled(k, ref last) || only is { Stands: true }) break;
             }
 

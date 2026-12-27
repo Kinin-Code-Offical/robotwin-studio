@@ -222,6 +222,7 @@ namespace RobotTwin.CoreSim.Mechanics
             }
 
             ch.MovedKnown = true;
+            ch.WaysKnown = false;
 
             static void Put(ref double to, double a, double b, double c)
             {

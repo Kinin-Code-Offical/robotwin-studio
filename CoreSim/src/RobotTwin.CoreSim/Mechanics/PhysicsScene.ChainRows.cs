@@ -350,10 +350,17 @@ namespace RobotTwin.CoreSim.Mechanics
             ch.AsPushed = false;
             Span<byte> holds = stackalloc byte[Math.Min(n, MostGrips)];
             double nearest = double.PositiveInfinity, apart = 0;   // [en-yakin-tur]
+            ch.Together = false;
             for (int round = 0; round < rounds; round++)
             {
                 bool moved = false;
                 ch.RoundsDone++;
+                if (round == TogetherFrom && n > 1 && FewWays(ch))   // [birlikte-temas] Mechanics/PhysicsScene.Crowds.cs
+                {
+                    (ch.Together, ch.MixCount, rounds) = (true, 0, Math.Min(rounds, TogetherFrom + MostTogether));
+                    ch.RubKey = 0;
+                }
+
                 if (rounds > 1) Array.Copy(speed, ch.SpeedWas, m);
                 if (n > 0 && ch.MixCount > 0)
                 {
@@ -384,7 +391,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     bool loaded = n > 0 && SolveLoads(ch, n, w, relax);
-                    while (n > 0 && useBias && HoldBlows(ch, n)) loaded |= SolveLoads(ch, n, w, relax);   // [darbe-yayi]
+                    while (n > 0 && useBias && !ch.Together && HoldBlows(ch, n)) loaded |= SolveLoads(ch, n, w, relax);   // [darbe-yayi]
                     double aside = n > 0 ? SlipsAside(ch) : 0;   // [yon-ici]
                     for (int more = 0; more < MostTurns && aside > TurnsMet; more++)
                     {
@@ -412,8 +419,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (n > 0) Array.Copy(speed, ch.SpeedMet, m);
                 moved |= CentreFaces(ch, n, w);
                 holds.Clear();
-                if (n <= MostGrips) SolveGrips(ch, n, w, holds);
-                for (int t = 0; t < n; t++) SolveTouch(ch, t, w, n > MostGrips ? 0 : holds[t]);
+                if (n <= MostGrips && !ch.Together) SolveGrips(ch, n, w, holds);
+                for (int t = 0; t < n && !ch.Together; t++) SolveTouch(ch, t, w, n > MostGrips ? 0 : holds[t]);
                 // [tek-tur] its axes and its loads stand together, and what rubs moved nothing after them: no other round has anything to do
                 double back = n > 0 ? Changed(speed, ch.SpeedMet, m) : 0, after = n > 0 && met ? back : double.PositiveInfinity;
                 if ((after < StillMet * ease || rounds > 1 && Stand(speed, ch.SpeedWas, m, ref last, mixed ? 0.5 : 0.1, ease) && back * SettledSpeed < TakesBack) && (n == 0 || round + 1 == rounds || AxesHold(ch, speed.AsSpan(m, ch.YieldCount))))
@@ -440,6 +447,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (!ch.Stands && (began || apart > nearest) && apart * SettledSpeed > WoundUp) TakeRound(ch, n, w);   // [en-yakin-tur]
             NoteRounds(ch, ch.RoundsDone - done);   // [sakin-adim]
+            if (ch.Together) _crowded[Math.Max(0, ch.Island)] = true;
             if (relax || useBias)
             {
                 if (ch.YieldCount > 0) TakeGivenAxes(ch, speed.AsSpan(m, ch.YieldCount));
@@ -447,6 +455,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 KeepSpeeds(ch, relax, m);
             }
 
+            ch.Together = false;
             Leave();
             Array.Copy(speed, m, ch.GivenAxes, 0, ch.YieldCount);
             for (int t = 0, q = 0; t < n; t++, q += HadOfContact)
@@ -722,6 +731,7 @@ namespace RobotTwin.CoreSim.Mechanics
         private bool SolveLoads(JointChain ch, int n, int w, bool relax)
         {
             ch.RubCount = ch.TurnCount = 0;
+            if (ch.Together) return LoadsTogether(ch, n, w, relax);
             if (n == 1 || n > MostLoads)
             {
                 bool any = false;
