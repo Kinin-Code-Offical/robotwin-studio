@@ -90,12 +90,15 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [en-yakin-tur] The round a pass came nearest to standing in: the one that changed the least. Some never stand (Coulomb's friction has places where no push answers it): of two
         /// parts put together 19 mm inside each other, jammed with 8.5 kN and sliding in every place they touch, one went from 13 to 680 m/s in a round, and where the pass ended was
         /// where its thirty-second happened to be. Where it has wound itself up, it ends with the nearest; the relaxation, with what it began with.
+        /// <para>[bekleyen-pay] What the axes that give way were given and have not taken yet goes to them first: gone back to after another had come to hold, or to give way, it was the wrong
+        /// one's, or no one's, and 5 µN·s of a machine's push on the world was in no book.</para>
         /// </summary>
         private void KeepRound(JointChain ch, int n, int w)
         {
             int q = w + 6 * n + MostLaws * ch.AxisCount;
             Grow(ref ch.NearestRound, q + 4 * n);
             var to = ch.NearestRound;
+            if (ch.YieldCount > 0) TakeGivenAxes(ch, ch.Speed.AsSpan(6 * ch.BodyCount, ch.YieldCount));
             Array.Copy(ch.Speed, to, w);
             PushesOf(ch, n, to.AsSpan(w, q - w));
             for (int t = 0; t < n; t++, q += 4)

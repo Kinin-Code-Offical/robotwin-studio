@@ -160,6 +160,32 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(105)]
         public void ManyRandomMachinesLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35, false);
 
+        /// <summary>
+        /// [bekleyen-pay] Whatever the last bit is: 8, each part of it put down a millionth of a nanometre off, forty times over. In one of twelve a pass that did not settle went back to its
+        /// nearest round after an axis had come to hold that gave way there, and what that axis had still to take was in no book: 5 µN·s, on one kind of machine and not on another.
+        /// </summary>
+        [Fact]
+        public void AllThatPushesAMachineIsBookedWhateverItsLastBit()
+        {
+            double worst = 0;
+            System.Threading.Tasks.Parallel.For(0, 40, n =>
+            {
+                var s = Machine(8);
+                s.MultiRate = false;
+                var random = new Random(n);
+                double Off() => 1e-15 * (random.NextDouble() - 0.5);
+                foreach (var b in s.Bodies) b.Position += new Vec3(Off(), Off(), Off());
+                var began = s.BodiesMomentum().Linear;
+                for (int i = 0; i < 100; i++) s.Step(1e-3);
+                var left = s.BodiesMomentum().Linear - began;
+                foreach (MomentumSource source in Enum.GetValues(typeof(MomentumSource))) left -= s.MomentumFrom(source);
+                lock (_out) worst = Math.Max(worst, left.Length);
+            });
+
+            _out.WriteLine($"{worst:G3} N·s in no book at most");
+            Assert.True(worst < 1e-10, $"{worst:G3} N·s in no book");
+        }
+
         private static void LivesTwiceAndIsBooked(int from, int to, bool rates)
         {
             for (int seed = from; seed < to; seed++)
