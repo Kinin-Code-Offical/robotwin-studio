@@ -871,6 +871,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Current { get; private set; }
         public double Voltage { get; private set; }
 
+        /// <summary>[darbe-ses] The power it takes (W) over the last milliseconds: its noise goes by it.</summary>
+        internal double MeanPower { get; private set; }
+
         /// <summary>Motor shaft speed in rad/s.</summary>
         public double AngularVelocity => _wPrev;
 
@@ -1064,7 +1067,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            _iPrev = _vPrev = _wPrev = _wDotPrev = _ironPrev = _ironVoltsPrev = _eddyPrev = _benchAmperes = 0.0;
+            _iPrev = _vPrev = _wPrev = _wDotPrev = _ironPrev = _ironVoltsPrev = _eddyPrev = _benchAmperes = MeanPower = 0.0;
             _bench = null;
             _teeth = 0;
             OutputAngle = 0.0;
@@ -1273,6 +1276,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 Voltage = double.IsNaN(bench) ? K * w : bench;   // open, its leads show what it makes as it is turned
             }
 
+            MeanPower = ctx.IsDc ? Voltage * Current : HeardNoise.Over(MeanPower, Voltage * Current, ctx.Dt);
             if (ctx.IsDc) return;
             // Only the motor's own friction is heat here; the load torque is shaft power delivered to the load.
             FrictionLoss = Math.Abs(_dry * turned) + ViscousFriction * w * w;

@@ -14,13 +14,30 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double RatedCurrent { get; }
 
-        /// <summary>Loudness relative to the rated drive (0..1); a reversed buzzer stays silent.</summary>
-        public double Loudness => Current <= RatedCurrent * 0.3 ? 0.0 : Math.Min(1.0, Current / RatedCurrent);
+        /// <summary>Loudness at this moment relative to the rated drive (0..1); a reversed buzzer stays silent.</summary>
+        public double LoudNow => Current <= RatedCurrent * 0.3 ? 0.0 : Math.Min(1.0, Current / RatedCurrent);
+
+        /// <summary>[darbe-ses] Loudness as it is heard: its pressure over the last milliseconds. On a pulse of 1 kHz it was silent or at its loudest, by the pulse's phase.</summary>
+        public double Loudness => _heard < 1e-6 ? 0 : _heard;
+
+        private double _heard;
+
+        public override void Reset()
+        {
+            base.Reset();
+            _heard = 0;
+        }
+
+        public override void Accept(AcceptContext ctx)
+        {
+            base.Accept(ctx);
+            _heard = ctx.IsDc ? LoudNow : HeardNoise.Over(_heard, LoudNow, ctx.Dt);
+        }
 
         public override void Report(ISignalSink sink)
         {
             base.Report(sink);
-            sink.Write(Id, "SOUND", Loudness);
+            sink.Write(Id, "SOUND", LoudNow);
         }
     }
 

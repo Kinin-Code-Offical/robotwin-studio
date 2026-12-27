@@ -240,9 +240,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double TotalInertia => Inertia + LoadInertia;
 
+        /// <summary>[darbe-ses] Its phases' currents squared, together (A²), over the last milliseconds: its noise goes by them.</summary>
+        internal double MeanSquareAmperes { get; private set; }
+
         public override void Reset()
         {
-            _ia = _ib = _w = _wDot = _va = _vb = 0;
+            _ia = _ib = _w = _wDot = _va = _vb = MeanSquareAmperes = 0;
             _unplugged = false;
             ForgetShaft();
             Angle = 0;
@@ -437,6 +440,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _ib = ib;
             _w = w;
             Torque = torque;
+            MeanSquareAmperes = ctx.IsDc ? ia * ia + ib * ib : HeardNoise.Over(MeanSquareAmperes, ia * ia + ib * ib, ctx.Dt);
             if (ctx.IsDc) return;
             if (Swings) Swung(wasA, wasB, was, pulled, ctx.Dt);
             CountSlips(ctx);

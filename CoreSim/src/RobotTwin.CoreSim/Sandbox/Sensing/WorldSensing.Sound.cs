@@ -197,7 +197,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     {
                         double turns = Math.Abs(m.AngularVelocity) / (2 * Math.PI);
                         if (turns < 0.5) break;
-                        double watts = MotorAcoustic * Math.Abs(m.Voltage * m.Current);
+                        double watts = MotorAcoustic * Math.Abs(m.MeanPower);   // [darbe-ses]
                         if (s.PolePairs > 0)   // a brushless motor: its electrical frequency, and six-step commutation's ripple
                             Add(key, s.Object, "brushless", at, watts, s.PolePairs * turns, (1, 0.5), (6, 0.5));
                         else   // a brushed one: six commutations a turn (three slots, two brushes)
@@ -209,7 +209,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     {
                         double w = Math.Abs(s.MeanSpeed), turns = w / (2 * Math.PI);
                         if (turns < 0.05) break;
-                        double i2 = st.CurrentA * st.CurrentA + st.CurrentB * st.CurrentB;
+                        double i2 = st.MeanSquareAmperes;
                         double watts = MotorAcoustic * (st.Resistance * i2 + st.TorqueConstant * w * Math.Sqrt(i2));
                         // its full-step rate: 4 steps an electrical turn, N electrical turns a turn (TI SLVAES8: the step
                         // frequency is the spectrum's largest peak, its harmonics run on through it)
@@ -221,7 +221,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     {
                         double turns = Math.Abs(f.Speed) / (2 * Math.PI);
                         if (turns < 0.5) break;
-                        Add(key, s.Object, "fan", at, MotorAcoustic * Math.Abs(f.Voltage * f.Current), 7 * turns, (1, 0.8), (2, 0.2));   // seven blades
+                        Add(key, s.Object, "fan", at, MotorAcoustic * Math.Abs(f.MeanPower), 7 * turns, (1, 0.8), (2, 0.2));   // seven blades
                         break;
                     }
                 }

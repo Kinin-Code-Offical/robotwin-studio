@@ -39,6 +39,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double Voltage { get; private set; }
         public double Current { get; private set; }
 
+        /// <summary>[darbe-ses] The power it takes (W) over the last milliseconds: its noise goes by it.</summary>
+        internal double MeanPower { get; private set; }
+
         /// <summary>The rotor's speed (rad/s).</summary>
         public double Speed { get; private set; }
 
@@ -97,6 +100,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Current = Math.Max(0, Voltage) * RatedCurrent / RatedVoltage;
             if (_dc || _time == _accepted) return;   // once a step
             _accepted = _time;
+            MeanPower = HeardNoise.Over(MeanPower, Voltage * Current, _dt);
             bool turns = Voltage >= StartVoltage || (Speed > 0.05 * RatedSpeed && Voltage >= 0.6 * StartVoltage);
             double target = turns ? RatedSpeed * Math.Min(1.3, Voltage / RatedVoltage) : 0;
             Speed = target + (Speed - target) * Math.Exp(-_dt / SpinUp);
@@ -111,7 +115,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            Voltage = Current = Speed = AirPower = AirWork = _owed = 0;
+            Voltage = Current = MeanPower = Speed = AirPower = AirWork = _owed = 0;
             _fed = true;
             _accepted = double.NaN;
         }
