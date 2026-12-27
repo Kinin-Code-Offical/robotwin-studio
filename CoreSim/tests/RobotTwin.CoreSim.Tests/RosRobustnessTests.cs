@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Tests
 
             public double ElbowTarget => Runner.Physics!.JointDriveState(Elbow)!.Value.Target * Math.PI / 180;
 
-            public async Task Until(Func<bool> done, double seconds = 60)
+            public async Task Until(Func<bool> done, double seconds = 240)
             {
                 for (var w = Stopwatch.StartNew(); !done() && w.Elapsed.TotalSeconds < seconds; await Task.Delay(2)) Link.Step(Runner.Time);
             }
@@ -198,7 +198,7 @@ namespace RobotTwin.CoreSim.Tests
             var good = new[] { Command("{\"name\":[\"j3_elbow\",\"j2_shoulder\"],\"position\":[0.1,-0.2],\"velocity\":[1,2]}"), Path1(Good), Goal("\"g\"", "{\"trajectory\":" + Good + ",\"goal_tolerance\":[{\"name\":\"j3_elbow\",\"position\":0.1}],\"goal_time_tolerance\":{\"sec\":1}}") };
             var pieces = new[] { "null", "5", "-1", "1e308", "1e999", "\"x\"", "[]", "{}", "true", "[null]", "{\"sec\":null}" };
             int sent = 0;
-            for (var clock = Stopwatch.StartNew(); clock.Elapsed.TotalSeconds < 2; sent++)
+            for (; sent < 150; sent++)   // (a count, not two seconds: with every core taken 29 went out in them)
             {
                 var o = JsonNode.Parse(good[rnd.Next(good.Length)])!;
                 var places = new List<(JsonNode Parent, string? Key, int Index)>();
@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Tests
             await a.Server.Send(Command("{\"name\":[\"j3_elbow\"],\"position\":[0.5]}"));
             await a.Until(() => a.Link.Commands > before);
             _out.WriteLine($"{sent} sent: {a.Ros.Unreadable} unreadable, {a.Link.Refused} refused, {a.Link.Commands} commands, {a.Link.Trajectories} trajectories; {a.Link.Refusal?.English}");
-            Assert.True(sent > 50 && a.Link.Commands > before && !double.IsNaN(a.ElbowRad), $"{sent}");
+            Assert.True(a.Link.Commands > before && !double.IsNaN(a.ElbowRad), $"{sent}");
         }
 
         /// <summary>What rosbridge complains of (a message type its machine does not have) is kept for whoever looks.</summary>
