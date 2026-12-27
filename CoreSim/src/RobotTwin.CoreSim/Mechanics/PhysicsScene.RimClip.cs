@@ -24,8 +24,9 @@ namespace RobotTwin.CoreSim.Mechanics
 
             double along = axis.Dot(dir);
             if (Math.Abs(along) < 0.98) return;   // not its end (a lean past 11 degrees stands on a point)
+            var (endZ, radius) = si.EndOf(!(along < 0));
             if (along < 0) axis = -axis;
-            var end = xi + axis * si.HalfHeight;
+            var end = xi + axis * Math.Abs(endZ);
             var pair = props;
             var normal = -dir;   // of the other's face, towards the cylinder
             int first = Narrow.Count;
@@ -39,7 +40,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int q = first; q < Narrow.Count; q++)
                 {
                     ref var c = ref Narrow.Contacts[q];
-                    if ((_state[c.SA].X + c.RA - at).LengthSquared < 4e-4 * si.Radius * si.Radius) return;
+                    if ((_state[c.SA].X + c.RA - at).LengthSquared < 4e-4 * radius * radius) return;
                 }
 
                 if (flip) AddContact(k, i, at, -normal, sep, featureBase + 16 + feature, pair, 0, h, onB: true);
@@ -49,15 +50,16 @@ namespace RobotTwin.CoreSim.Mechanics
             if (sk.Kind == ShapeKind.Cylinder)
             {
                 // two ends: their rims cross at two points, the same from either side
-                var theirs = xk - dir * sk.HalfHeight;
+                var (theirZ, theirR) = sk.EndOf(!(qk.Rotate(Vec3.UnitZ).Dot(dir) > 0));
+                var theirs = xk - dir * Math.Abs(theirZ);
                 var between = theirs - end;
                 between -= axis * axis.Dot(between);
                 double d = between.Length;
-                if (d < 1e-6 || d >= si.Radius + sk.Radius || d <= Math.Abs(si.Radius - sk.Radius)) return;
+                if (d < 1e-6 || d >= radius + theirR || d <= Math.Abs(radius - theirR)) return;
                 between /= d;
-                double a = (d * d + si.Radius * si.Radius - sk.Radius * sk.Radius) / (2 * d), b = Math.Sqrt(Math.Max(0, si.Radius * si.Radius - a * a));
+                double a = (d * d + radius * radius - theirR * theirR) / (2 * d), b = Math.Sqrt(Math.Max(0, radius * radius - a * a));
                 var across = axis.Cross(between);
-                double level = normal.Dot(theirs), beside = si.Radius + sk.Radius - d;
+                double level = normal.Dot(theirs), beside = radius + theirR - d;
                 for (int s = 0; s < 2; s++)
                 {
                     var p = end + between * a + across * (s == 0 ? b : -b);
@@ -91,7 +93,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 var v = to - from;
                 u -= axis * axis.Dot(u);
                 v -= axis * axis.Dot(v);
-                double vv = v.LengthSquared, uv = u.Dot(v), root = uv * uv - vv * (u.LengthSquared - si.Radius * si.Radius);
+                double vv = v.LengthSquared, uv = u.Dot(v), root = uv * uv - vv * (u.LengthSquared - radius * radius);
                 if (vv < 1e-16 || root <= 0) continue;
                 root = Math.Sqrt(root);
                 for (int s = 0; s < 2; s++)

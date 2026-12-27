@@ -122,10 +122,9 @@ namespace RobotTwin.CoreSim.Mechanics
                     continue;
                 }
 
-                var round = Bodies[c.RoundB ? c.B : c.A];
                 bool second = c.RoundB;
-                var axis = round.Orientation.Rotate(Vec3.UnitZ);
-                var middle = round.Position - st.X - st.DX;
+                var axis = AxleOf(c.RoundB ? c.B : c.A);
+                var middle = MiddleOf(c.RoundB ? c.B : c.A) - st.X - st.DX;
                 double turn = st.DTheta.Length;
                 var back = Quat.FromAxisAngle(st.DTheta / turn, -turn);
                 Vec3 was = back.Rotate(axis), from = back.Rotate(middle), by = was.Cross(axis);
@@ -157,9 +156,10 @@ namespace RobotTwin.CoreSim.Mechanics
             int round = c.RoundB ? c.B : c.A;
             ref var st = ref _state[c.RoundB ? c.SB : c.SA];
             double turn = st.DTheta.Length;
-            Vec3 n = c.RoundB ? -c.N : c.N, axis = Bodies[round].Orientation.Rotate(Vec3.UnitZ), was = Quat.FromAxisAngle(st.DTheta / turn, -turn).Rotate(axis);
+            Vec3 n = c.RoundB ? -c.N : c.N, axis = AxleOf(round), was = Quat.FromAxisAngle(st.DTheta / turn, -turn).Rotate(axis);
             c.Runs = Vec3.Zero;
-            double radius = _shapes[round]!.Radius, half = _shapes[round]!.HalfHeight;
+            var shape = _rounds[round] ?? _shapes[round]!;
+            double radius = shape.Radius, half = shape.HalfHeight;
             if (LowOf(was, n, radius, half) is not { } from || LowOf(axis, n, radius, half) is not { } to || LowOf((was + axis).Normalized(), n, radius, half) is not { } halfway
                 || (to - from).LengthSquared > radius * radius) return;
             c.Left += (to - from - st.DTheta.Cross(from)).Dot(n);
@@ -168,6 +168,11 @@ namespace RobotTwin.CoreSim.Mechanics
             c.RB += moved;
             Weigh(i, false);
         }
+
+        /// <summary>The way a round body's axle lies, and its tread's middle [yuvarlak-zarf].</summary>
+        private Vec3 AxleOf(int body) => Bodies[body].Orientation.Rotate(_rounds[body] is { } turned ? turned.Axle : Vec3.UnitZ);
+
+        private Vec3 MiddleOf(int body) => _rounds[body] is { } turned ? Bodies[body].Position + Bodies[body].Orientation.Rotate(turned.Middle) : Bodies[body].Position;
 
         /// <summary>Where, from its middle, a disc is lowest as its axle lies (null: flat).</summary>
         private static Vec3? LowOf(Vec3 axle, Vec3 n, double radius, double half)
@@ -184,7 +189,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private Vec3 RunsBy(in Contact c, double radius, double half, double h)
         {
-            Vec3 n = c.RoundB ? -c.N : c.N, axle = Bodies[c.RoundB ? c.B : c.A].Orientation.Rotate(Vec3.UnitZ), turn = _state[c.RoundB ? c.SB : c.SA].W * (0.5 * h);
+            Vec3 n = c.RoundB ? -c.N : c.N, axle = AxleOf(c.RoundB ? c.B : c.A), turn = _state[c.RoundB ? c.SB : c.SA].W * (0.5 * h);
             return LowOf(axle, n, radius, half) is { } from && LowOf((axle + turn.Cross(axle)).Normalized(), n, radius, half) is { } halfway
                 && (halfway - from).LengthSquared < 0.25 * radius * radius ? halfway - from : Vec3.Zero;
         }

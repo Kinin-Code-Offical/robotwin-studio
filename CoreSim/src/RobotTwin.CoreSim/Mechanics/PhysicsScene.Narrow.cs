@@ -23,6 +23,7 @@ namespace RobotTwin.CoreSim.Mechanics
             internal Vec3[] Na = new Vec3[32], Nb = new Vec3[32];
             internal double[] Oa = new double[32], Ob = new double[32];
             internal readonly Vec3[] Candidates = new Vec3[16];
+            internal bool[] OnTreads = new bool[16];   // [yuvarlak-zarf] by piece: met by the other's tread, or out of its reach
             internal Vec3[] PieceCentres = Array.Empty<Vec3>();
             internal bool Ahead;   // [temas-payi] this pair is looked for as far ahead as each of the two goes
             internal readonly List<(int A, int B)> Far = new List<(int A, int B)>();   // and those that were not

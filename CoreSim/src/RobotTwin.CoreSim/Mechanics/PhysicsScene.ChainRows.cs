@@ -176,8 +176,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 bool second = c.RoundB;
                 int round = second ? c.SB : c.SA;
                 if (c.TreadCount == 0 || !Moves(round)) continue;
-                var axis = Bodies[second ? c.B : c.A].Orientation.Rotate(Vec3.UnitZ);
-                var middle = Bodies[second ? c.B : c.A].Position - _state[round].X;
+                var axis = AxleOf(second ? c.B : c.A);
+                var middle = MiddleOf(second ? c.B : c.A) - _state[round].X;
                 for (int q = c.TreadFirst; q < c.TreadFirst + c.TreadCount; q++)
                     if (_touchOf[q] == _touchOf[ch.Touch[t]]) ch.TouchAim[2 * _touchAt[q] + 1] = Line(in _contacts[q]);
                 ch.TouchAim[2 * t + 1] = Line(in c);

@@ -93,7 +93,8 @@ namespace RobotTwin.CoreSim.Mechanics
             if (round == (sb.Kind == ShapeKind.Cylinder)) return false;
             var (cyl, body, other, its) = round ? (sa, A, sb, B) : (sb, B, sa, A);
             if (other.Verts.Length < 2 || other.Planes.Length == 0) return false;
-            var axis = body.Orientation.Rotate(Vec3.UnitZ);
+            cyl.Stands(body.Position, body.Orientation, out var middle, out var lies);
+            var axis = lies.Rotate(Vec3.UnitZ);
             if (Math.Abs(axis.Dot(n)) > 0.05) return false;   // its rim, or its end
             var towards = round ? n : -n;   // from the edge to the cylinder
             var aside = axis.Cross(n);
@@ -105,13 +106,13 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var w = its.Position + its.Orientation.Rotate(v);
                 double up = towards.Dot(w);
-                if (up > level) (level, levelAt, levelAside) = (up, axis.Dot(w - body.Position), aside.Dot(w - pa));
+                if (up > level) (level, levelAt, levelAside) = (up, axis.Dot(w - middle), aside.Dot(w - pa));
             }
 
             foreach (var v in other.Verts)
             {
                 var w = its.Position + its.Orientation.Rotate(v);
-                double up = towards.Dot(w), t = axis.Dot(w - body.Position), s = aside.Dot(w - pa), off = 2e-5 + 0.06 * Math.Abs(t - levelAt);
+                double up = towards.Dot(w), t = axis.Dot(w - middle), s = aside.Dot(w - pa), off = 2e-5 + 0.06 * Math.Abs(t - levelAt);
                 if (level - up > off || Math.Abs(s - levelAside) > off) continue;
                 if (t < low) (low, lowEnd) = (t, w);
                 if (t > high) (high, highEnd) = (t, w);
@@ -123,7 +124,7 @@ namespace RobotTwin.CoreSim.Mechanics
             // the edge's points there, straight out from the cylinder's axis
             Vec3 Out(double t)
             {
-                var rel = lowEnd + (highEnd - lowEnd) * ((t - low) / (high - low)) - body.Position;
+                var rel = lowEnd + (highEnd - lowEnd) * ((t - low) / (high - low)) - middle;
                 return rel - axis * axis.Dot(rel);
             }
 
@@ -141,8 +142,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var outward = rel / away;   // from the cylinder's axis to the edge
                 double sep = away - cyl.Radius;
                 if (sep >= margin) continue;
-                if (PastCut(other, its, body.Position + axis * t + outward * away, -outward)) continue;   // [ince-dilim]
-                var at = body.Position + axis * t + outward * (round ? cyl.Radius : away);
+                if (PastCut(other, its, middle + axis * t + outward * away, -outward)) continue;   // [ince-dilim]
+                var at = middle + axis * t + outward * (round ? cyl.Radius : away);
                 AddContact(a, b, at, round ? -outward : outward, sep, (1 << 13) + 2 + end, props, 0, h);
             }
 
@@ -269,12 +270,17 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 if (s.Kind == ShapeKind.Cylinder)
                 {
-                    var axis = body.Orientation.Rotate(Vec3.UnitZ);
+                    s.Stands(body.Position, body.Orientation, out var middle, out var lies);
+                    var axis = lies.Rotate(Vec3.UnitZ);
                     Try(axis);
                     Try(-axis);
-                    var aside = other - body.Position;
+                    var aside = other - middle;
                     aside -= axis * axis.Dot(aside);
-                    if (aside.LengthSquared > 1e-18) Try(aside.Normalized() * sign);
+                    if (!(aside.LengthSquared > 1e-18)) return;
+                    aside = aside.Normalized();
+                    Try(aside * sign);
+                    for (int r = 0; s.Rings is { } rings && r + 1 < rings.Length; r++)
+                        if (rings[r].R != rings[r + 1].R) Try((aside * (rings[r + 1].Z - rings[r].Z) - axis * (rings[r + 1].R - rings[r].R)).Normalized() * sign);
                 }
                 else
                 {

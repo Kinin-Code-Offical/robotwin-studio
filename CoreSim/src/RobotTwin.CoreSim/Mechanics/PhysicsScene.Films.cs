@@ -190,7 +190,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private bool Cap(int body, Vec3 normal, ref double area, ref Vec3 centre)
         {
-            if (body < 0 || body >= Bodies.Count || _shapes[body] is not { Kind: ShapeKind.Cylinder } shape) return false;
+            if (body < 0 || body >= Bodies.Count || _shapes[body] is not { Kind: ShapeKind.Cylinder, Rings: null } shape) return false;
             double circle = Math.PI * shape.Radius * shape.Radius;
             var axis = Bodies[body].Orientation.Rotate(Vec3.UnitZ);
             if (!(Math.Abs(axis.Dot(normal)) > 0.99) || !(area > 0.8 * circle)) return false;

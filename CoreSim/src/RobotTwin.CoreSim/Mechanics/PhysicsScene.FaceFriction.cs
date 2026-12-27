@@ -138,10 +138,11 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 int body = e == 0 ? c.A : c.B;
                 if (body < 0) continue;
-                var b = Bodies[body];
-                var shape = b.EffectiveShape;
-                if (b.Pieces == null && shape != null && shape.Kind == ShapeKind.Cylinder && Math.Abs(b.Orientation.Rotate(Vec3.UnitZ).Dot(c.N)) > 1 - 1e-6)
-                    r = r == 0 ? shape.Radius : Math.Min(r, shape.Radius);
+                if (Bodies[body].Pieces != null || _shapes[body] is not { Kind: ShapeKind.Cylinder } shape) continue;
+                double up = AxleOf(body).Dot(c.N);
+                if (!(Math.Abs(up) > 1 - 1e-6)) continue;
+                double wide = shape.EndOf(up > 0 == (e == 1)).R;
+                r = r == 0 ? wide : Math.Min(r, wide);
             }
 
             return r;

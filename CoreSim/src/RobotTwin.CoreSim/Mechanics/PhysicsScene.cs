@@ -1282,6 +1282,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 Array.Resize(ref _lo, cap);
                 Array.Resize(ref _hi, cap);
                 Array.Resize(ref _shapes, cap);
+                Array.Resize(ref _rounds, cap);
             }
         }
 
@@ -1671,7 +1672,9 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 var b = Bodies[i];
                 var shape = b.EffectiveShape;
+                if (shape != null && b.Pieces == null && !shape.HasFloorFace) shape = shape.AsTurned;   // [yuvarlak-zarf] Mechanics/CollisionShape.Turned.cs
                 _shapes[i] = b.Collides ? shape : null;
+                _rounds[i] = shape != null && b.Collides ? RoundOf(b, shape) : null;
                 if (shape == null) continue;
                 if (b.IsStatic)
                 {
@@ -1830,7 +1833,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var nw = Narrow;
             var body = Bodies[a];
-            var shape = _shapes[a]!;
+            var shape = _rounds[a] ?? _shapes[a]!;
             double margin = Margin(a, -1, h);
             double top = Terrain == null ? 0 : Terrain.HeightRange.Max;
             if (body.Position.Z - shape.BoundingRadius > top + margin) return;
@@ -1855,6 +1858,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 case ShapeKind.Cylinder:
                 {
+                    shape.Stands(x, q, out x, out q);
                     TerrainSeparation(x, out var n0);
                     var dirLocal = q.InverseRotate(-n0);
                     int k = shape.CylinderCandidates(dirLocal, nw.Candidates);
@@ -2008,6 +2012,13 @@ namespace RobotTwin.CoreSim.Mechanics
             var B = Bodies[b];
             double margin = Margin(a, b, h);
             int first = nw.Count;
+            bool treads = pa != null && _rounds[a] != null || pb != null && _rounds[b] != null, doneB = false;   // [yuvarlak-zarf] Mechanics/PhysicsScene.Rounds.cs
+            if (treads && CollideTreads(a, b, pa, pb, margin, h, ref nw.OnTreads, out doneB))
+            {
+                MergeCoincident(first);
+                return;
+            }
+
             if (nw.PieceCentres.Length < nb) nw.PieceCentres = new Vec3[nb * 2];
             for (int j = 0; j < nb; j++)
             {
@@ -2017,10 +2028,12 @@ namespace RobotTwin.CoreSim.Mechanics
 
             for (int i = 0; i < na; i++)
             {
+                if (treads && !doneB && nw.OnTreads[i]) continue;
                 var si = pa != null ? pa[i] : _shapes[a]!;
                 var ci = A.Position + A.Orientation.Rotate(si.LocalCentre);
                 for (int j = 0; j < nb; j++)
                 {
+                    if (treads && doneB && nw.OnTreads[j]) continue;
                     var sj = pb != null ? pb[j] : _shapes[b]!;
                     double reach = si.LocalRadius + sj.LocalRadius + margin;
                     if ((ci - nw.PieceCentres[j]).LengthSquared > reach * reach) continue;
@@ -2583,6 +2596,8 @@ namespace RobotTwin.CoreSim.Mechanics
             var centre = xi + qi.Rotate(si.LocalCentre);
             if (si.Kind == ShapeKind.Cylinder)
             {
+                si.Stands(xi, qi, out var xo, out var qo);   // its middle, its axle along z
+                sk.Stands(xk, qk, out var xs, out var qs);
                 // Direction from the cylinder into the other solid.
                 Vec3 dirW;
                 double deep = 0;
@@ -2616,23 +2631,25 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
                 else if (sk.Kind == ShapeKind.Mesh)
                 {
-                    if (!sk.SignedDistance(qk.InverseRotate(xi - xk), si.BoundingRadius + margin, out _, out var nm)) return;
+                    if (!sk.SignedDistance(qk.InverseRotate(xo - xk), si.BoundingRadius + margin, out _, out var nm)) return;
                     dirW = -qk.Rotate(nm);
                 }
                 else if (sk.Kind == ShapeKind.Cylinder)
                 {
                     // [kose-yeri] Another cylinder has two ends and a side: towards the one that parts them most. Towards its middle, the rim looked at was the one nearest that, not the
                     // lowest: a cylinder leaning on a disc beside the disc's middle was held up 3 mm from its corner, and tipped 15 % too slowly.
-                    var axis = qk.Rotate(Vec3.UnitZ);
-                    var from = xi - xk;
-                    double up = axis.Dot(from);
+                    var axis = qs.Rotate(Vec3.UnitZ);
+                    var from = xo - xs;
+                    double up = axis.Dot(from), theirs = Math.Abs(sk.EndOf(up >= 0).Z);
                     if (up < 0) (axis, up) = (-axis, -up);
                     var aside = from - axis * up;
                     double away = aside.Length;
-                    double end = up + axis.Dot(qi.Rotate(si.Support(qi.InverseRotate(-axis)))) - sk.HalfHeight, beside = double.NegativeInfinity;
+                    if (si.Rings != null) up = axis.Dot(xi - xs);   // (what is furthest is told from its body's origin)
+                    double end = up + axis.Dot(qi.Rotate(si.Support(qi.InverseRotate(-axis)))) - theirs, beside = double.NegativeInfinity;
                     if (away > 1e-9)
                     {
                         aside /= away;
+                        if (si.Rings != null) away = aside.Dot(xi - xs);
                         beside = away + aside.Dot(qi.Rotate(si.Support(qi.InverseRotate(-aside)))) - sk.Radius;
                     }
 
@@ -2644,7 +2661,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     dirW = (xk - xi).Normalized();
                 }
 
-                var dl = qi.InverseRotate(dirW);
+                var dl = qo.InverseRotate(dirW);
                 int nc = si.CylinderCandidates(dl, nw.Candidates);
                 bool support = Math.Sqrt(dl.X * dl.X + dl.Y * dl.Y) > 1e-6;
                 var tread = new TreadPoints();
@@ -2652,14 +2669,14 @@ namespace RobotTwin.CoreSim.Mechanics
                 var under = Vec3.Zero;   // the lowest one's normal, once it is there
                 for (int c = 0; c < nc; c++)
                 {
-                    var p = xi + qi.Rotate(nw.Candidates[c]);
+                    var p = xo + qo.Rotate(nw.Candidates[c]);
                     if (!Facing(si, xi, qi, sk, xk, qk, p, centre, margin, out double d, out var n)) continue;
                     // [kenar-yani] apart, what it meets lies the way its own surface looks there: straight out from its side, out or past
                     // its end at a rim. The middle of a pin's side coming down to a hole's rim 0.1 mm beside it was held up by the
                     // corner under it, which that point is not the nearest to (the corner's own contact, below, is).
                     if (d > 0 && (sk.Planes.Length > 0 || sk.Kind == ShapeKind.Cylinder))
                     {
-                        double up = -qi.InverseRotate(n).Z, z = nw.Candidates[c].Z;
+                        double up = -qo.InverseRotate(n).Z, z = nw.Candidates[c].Z;
                         if (z == 0 ? Math.Abs(up) > 0.2 : up * Math.Sign(z) < -0.2) continue;
                     }
 
@@ -2680,7 +2697,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 // [kenar-govde] (its side against an edge is no end in a face: a cylinder lying against a step's corner was told to have its
                 // end 6 mm in the face round that corner, and thrown out of it)
                 if (deep < -2e-4 && OnEdges(si, bi, sk, bk, deep)) return;
-                RimCrossings(i, k, si, xi, qi, sk, xk, qk, dirW, margin, props, h, flip, featureBase);   // [tepe-kenar] Mechanics/PhysicsScene.RimClip.cs
+                RimCrossings(i, k, si, xo, qo, sk, xs, qs, dirW, margin, props, h, flip, featureBase);   // [tepe-kenar] Mechanics/PhysicsScene.RimClip.cs
                 return;
             }
 
@@ -2740,14 +2757,26 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if (sk.Kind == ShapeKind.Cylinder)
             {
-                var axis = qk.Rotate(Vec3.UnitZ);
-                double up = axis.Dot(xk);
-                Try(axis, up + sk.HalfHeight, ref at, ref first);
-                Try(-axis, sk.HalfHeight - up, ref at, ref first);
-                var out1 = centre - xk;
+                sk.Stands(xk, qk, out var xs, out var qs);
+                var axis = qs.Rotate(Vec3.UnitZ);
+                double up = axis.Dot(xs);
+                Try(axis, up + sk.EndOf(true).Z, ref at, ref first);
+                Try(-axis, -sk.EndOf(false).Z - up, ref at, ref first);
+                var out1 = centre - xs;
                 out1 -= axis * axis.Dot(out1);
                 double far = out1.Length;
-                if (far > 1e-9) Try(out1 / far, (out1 / far).Dot(xk) + sk.Radius, ref at, ref first);
+                if (far > 1e-9)
+                {
+                    out1 /= far;
+                    Try(out1, out1.Dot(xs) + sk.Radius, ref at, ref first);
+                    for (int r = 0; sk.Rings is { } rings && r + 1 < rings.Length; r++)
+                    {
+                        if (rings[r].R == rings[r + 1].R) continue;
+                        double dz = rings[r + 1].Z - rings[r].Z, dr = rings[r + 1].R - rings[r].R, along = Math.Sqrt(dz * dz + dr * dr);
+                        var slope = out1 * (dz / along) - axis * (dr / along);
+                        Try(slope, slope.Dot(xs) + (rings[r].R * dz - rings[r].Z * dr) / along, ref at, ref first);
+                    }
+                }
             }
             else
             {

@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Mechanics
         {
             var turn = _state[c.SA].W;
             if (c.SB >= 0) turn -= _state[c.SB].W;
-            double rolls = radius * Math.Abs(turn.Dot(Bodies[round].Orientation.Rotate(Vec3.UnitZ))), most = c.Mu * load * c.SpinR;
+            double rolls = radius * Math.Abs(turn.Dot(AxleOf(round))), most = c.Mu * load * c.SpinR;
             if (!(rolls > 0) || !(most > 0) || !(deep > 0)) return;
             double edge = rolls * c.Mu * Math.Sqrt(2 * deep / radius) / (2 * c.SpinR), u = Math.Abs(turn.Dot(c.N)) / edge;   // (how fast it turns as its edge comes to slide)
             if (u < MostCreep) c.Creep = edge / (most * (u < 1 ? 4.0 / 3 - u / 2 : (1 - 1 / (6 * u * u)) / u));

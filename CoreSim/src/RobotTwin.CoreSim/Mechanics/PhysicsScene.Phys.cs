@@ -209,7 +209,7 @@ namespace RobotTwin.CoreSim.Mechanics
             load = 0;
             for (int i = first; i < nw.Count; i++) load += nw.Contacts[i].Pn;
             ref var c = ref nw.Contacts[first];
-            double lift = 2 * halfWidth * Math.Abs(Bodies[round].Orientation.Rotate(Vec3.UnitZ).Dot(n));
+            double lift = 2 * halfWidth * Math.Abs(AxleOf(round).Dot(n));
             deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
             if (lift > deep) return 2 * halfWidth * (16.0 / 81) * deep / lift;
             double less = lift > 0 ? lift / deep : 0, whole = 1 - less / 2, middle = (0.5 - less / 3) / whole;
@@ -224,7 +224,7 @@ namespace RobotTwin.CoreSim.Mechanics
         /// </summary>
         private double RollsBy(int a, int b, int round, Vec3 n, double sep, double radius)
         {
-            var axle = Bodies[round].Orientation.Rotate(Vec3.UnitZ);
+            var axle = AxleOf(round);
             axle -= n * axle.Dot(n);
             double level = axle.Length;
             double off = Math.Min(1, (sep + 2 * radius * level) / TreadDeflection);

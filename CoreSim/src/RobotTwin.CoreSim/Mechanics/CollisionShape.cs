@@ -490,6 +490,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 case ShapeKind.Sphere:
                     return new Aabb(position - new Vec3(Radius, Radius, Radius), position + new Vec3(Radius, Radius, Radius));
+                case ShapeKind.Cylinder when Rings != null: return TurnedBounds(position, orientation);   // [yuvarlak-zarf] Mechanics/CollisionShape.Turned.cs
                 case ShapeKind.Cylinder:
                 {
                     var a = orientation.Rotate(Vec3.UnitZ);
@@ -590,6 +591,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     return true;
+                }
+
+                case ShapeKind.Cylinder when Rings != null:
+                {
+                    double reach = LocalRadius + maxDistance;
+                    return (reach >= 1e150 || (q - LocalCentre).LengthSquared <= reach * reach) && TurnedDistance(q, maxDistance, out distance, out normal);
                 }
 
                 case ShapeKind.Cylinder:
@@ -711,6 +718,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 }
 
                 if (Kind == ShapeKind.ConvexHull) return _core = HullCore(out _skin);
+                if (Rings != null) return _core = TurnedCore(out _skin);
                 double thin = Kind == ShapeKind.Box ? Math.Min(HalfExtents.X, Math.Min(HalfExtents.Y, HalfExtents.Z)) : Kind == ShapeKind.Cylinder ? Math.Min(Radius, HalfHeight) : 0;
                 double skin = Math.Min(1e-3, 0.4 * thin);
                 var core = Kind switch
@@ -792,6 +800,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 case ShapeKind.Sphere:
                     return dir.Normalized() * Radius;
+                case ShapeKind.Cylinder when Rings != null: return TurnedSupport(dir);
                 case ShapeKind.Cylinder:
                 {
                     var radial = new Vec3(dir.X, dir.Y, 0);
@@ -838,6 +847,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
         internal int CylinderCandidates(Vec3 dir, Span<Vec3> output)
         {
+            if (Tapers(dir)) return TurnedCandidates(dir, output);
             int n = 0;
             var radial = new Vec3(dir.X, dir.Y, 0);
             double len = radial.Length;
@@ -874,7 +884,9 @@ namespace RobotTwin.CoreSim.Mechanics
             lowest = dir.Z > 0 ? 0 : 1;
             double len = Math.Sqrt(dir.X * dir.X + dir.Y * dir.Y), dl = dir.Length;
             if (!(Math.Abs(dir.Z) > 0.2 * dl) || !(len * Radius > 5e-6 * dl)) return -1;
-            return 3 + ((int)Math.Round(Math.Atan2(dir.Y, dir.X) * 3 / Math.PI) + 6) % 6;
+            bool tapers = Tapers(dir);
+            if (tapers) lowest = 3;
+            return (tapers ? 4 : 3) + ((int)Math.Round(Math.Atan2(dir.Y, dir.X) * 3 / Math.PI) + 6) % 6;
         }
 
         /// <summary>
