@@ -28,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
         /// <summary>A stand-in for rosbridge_server: takes one client, records what it sends, sends what it is given.</summary>
         internal sealed class FakeRosbridge : IDisposable
         {
-            private readonly HttpListener _http = new HttpListener();
+            private readonly HttpListener _http;
             private WebSocket? _socket;
             public readonly ConcurrentQueue<JsonObject> Got = new ConcurrentQueue<JsonObject>();
 
@@ -43,17 +43,31 @@ namespace RobotTwin.CoreSim.Tests
             public FakeRosbridge(bool reads = true)
             {
                 _reads = reads;
-                var probe = new TcpListener(IPAddress.Loopback, 0);
-                probe.Start();
-                Port = ((IPEndPoint)probe.LocalEndpoint).Port;
-                probe.Stop();
-                _http.Prefixes.Add($"http://localhost:{Port}/");
-                _http.Start();
+                for (int tries = 1; ; tries++)
+                {
+                    var probe = new TcpListener(IPAddress.Loopback, 0);
+                    probe.Start();
+                    Port = ((IPEndPoint)probe.LocalEndpoint).Port;
+                    probe.Stop();
+                    _http = new HttpListener();
+                    _http.Prefixes.Add($"http://localhost:{Port}/");
+                    try
+                    {
+                        _http.Start();
+                        break;
+                    }
+                    catch (HttpListenerException) when (tries < 50)
+                    {
+                        // [port-israfi] an old connection still waits on that port, or another program took it: the next one
+                    }
+                }
+
+                var first = _http.GetContextAsync();   // here, not on the thread: a bridge closed before that one ran ended the whole test run
                 // its own thread: on a busy CI machine the thread pool can starve the handshake past the client's timeout
-                new Thread(() => Serve().GetAwaiter().GetResult()) { IsBackground = true, Name = "fake rosbridge" }.Start();
+                new Thread(() => Serve(first).GetAwaiter().GetResult()) { IsBackground = true, Name = "fake rosbridge" }.Start();
             }
 
-            private async Task Serve()
+            private async Task Serve(Task<HttpListenerContext> first)
             {
                 var buffer = new byte[65536];
                 var raw = new MemoryStream();
@@ -61,7 +75,7 @@ namespace RobotTwin.CoreSim.Tests
                 // thread, unhandled, and took the whole test run down with it (seen on a Windows CI machine)
                 try
                 {
-                    var ctx = await _http.GetContextAsync();
+                    var ctx = await first;
                     var ws = await ctx.AcceptWebSocketAsync(null);
                     _socket = ws.WebSocket;
                     if (!_reads) return;

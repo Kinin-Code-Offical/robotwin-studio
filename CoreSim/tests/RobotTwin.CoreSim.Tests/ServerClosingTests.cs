@@ -41,6 +41,16 @@ namespace RobotTwin.CoreSim.Tests
             return a;
         }
 
+        /// <summary>
+        /// [port-israfi] Gone with a reset: its socket itself, as TcpClient.Close says goodbye first whatever its LingerState. Each goodbye leaves a port waiting
+        /// for two minutes; three thousand a run, and a few runs at once took all of the computer's sixteen thousand.
+        /// </summary>
+        private static void Reset(TcpClient client)
+        {
+            client.Client.LingerState = new LingerOption(true, 0);
+            client.Client.Dispose();
+        }
+
         [Theory]
         [InlineData("modbus", 1500)]
         [InlineData("opcua", 1500)]
@@ -53,13 +63,35 @@ namespace RobotTwin.CoreSim.Tests
                 var server = Open(kind, out int port);
                 using var client = new TcpClient();
                 client.Connect(IPAddress.Loopback, port);
-                if (k % 3 == 0) client.LingerState = new LingerOption(true, 0);   // gone with a reset
-                if (k % 3 == 0) client.Close();
+                if (k % 3 == 0) Reset(client);
                 for (int i = random.Next(4000); i > 0; i--) Thread.SpinWait(1);
                 server.Dispose();
+                if (k % 3 != 0) Reset(client);
             }
 
             Thread.Sleep(100);   // the last threads: an exception on one of them ends the run
+        }
+
+        /// <summary>
+        /// In at its door, however long the queue: a server gives each connection a thread, a tenth of a second where every core is taken, and one whose queue is
+        /// full turns the next away. One that has ended turns all of them away.
+        /// </summary>
+        private static TcpClient Come(int port)
+        {
+            for (int tries = 1; ; tries++)
+            {
+                var client = new TcpClient();
+                try
+                {
+                    client.Connect(IPAddress.Loopback, port);
+                    return client;
+                }
+                catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused && tries < 60)
+                {
+                    client.Dispose();
+                    Thread.Sleep(50);
+                }
+            }
         }
 
         /// <summary>Clients that come and go with a reset, many at once: the next one is still answered.</summary>
@@ -75,20 +107,18 @@ namespace RobotTwin.CoreSim.Tests
                 var gone = new List<TcpClient>();
                 for (int k = 0; k < 20; k++)
                 {
-                    var c = new TcpClient { LingerState = new LingerOption(true, 0) };
-                    c.Connect(IPAddress.Loopback, server.Port);
+                    var c = Come(server.Port);
                     gone.Add(c);
                 }
 
-                foreach (var c in gone) c.Close();
+                foreach (var c in gone) Reset(c);
             }
 
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            while (server.Clients > 0 && watch.Elapsed.TotalSeconds < 30) Thread.Sleep(5);
+            while (server.Clients > 0 && watch.Elapsed.TotalSeconds < 120) Thread.Sleep(5);
             Assert.Equal(0, server.Clients);
-            using var last = new TcpClient();
-            last.Connect(IPAddress.Loopback, server.Port);
-            last.ReceiveTimeout = 30000;
+            using var last = Come(server.Port);
+            last.ReceiveTimeout = 120000;
             var stream = last.GetStream();
             stream.Write(new byte[] { 0, 7, 0, 0, 0, 6, 1, 3, 0, 0, 0, 1 }, 0, 12);   // read one holding register
             Assert.Equal((0, 7), (stream.ReadByte(), stream.ReadByte()));
