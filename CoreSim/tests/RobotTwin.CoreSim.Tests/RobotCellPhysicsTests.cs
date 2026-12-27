@@ -418,6 +418,24 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(wc.Compiled.PinVoltage(sim, wc.ComponentRef(armObj.Id)!, "DO2"), 4.5, 5.1);
         }
 
+        /// <summary>[ders-olcu] The learning path's lesson: lifted before the gripper has closed, the first block stays; given the time, it goes with it.</summary>
+        [Theory]
+        [InlineData("0.1", false)]
+        [InlineData("0.3", true)]
+        public void TheScaraMissesABlockItDoesNotWaitFor(string wait, bool taken)
+        {
+            var w = FactoryCell.Scara();
+            var robot = w.Objects.First(o => o.PartId == CellParts.ArmId);
+            string program = robot.Parameters["program"];
+            int at = program.IndexOf("TUTUSBEKLE 1.0", StringComparison.Ordinal);
+            robot.Parameters["program"] = program.Substring(0, at) + "BEKLE " + wait + program.Substring(at + "TUTUSBEKLE 1.0".Length);
+            var p = WorldPhysics.Build(w, Geometry, null);
+            Run(p, 3);
+            double y = p.PoseOf(w.Objects.First(o => o.Name == "Blok 1").Id)!.Value.Position.Y;
+            _out.WriteLine($"{wait} s: Blok 1 y = {y:0.000} m, {p.ArmOf(robot.Id)!.Controller.State}");
+            Assert.InRange(y, taken ? 0.18 : -0.17, taken ? 0.22 : -0.13);
+        }
+
         [Fact]
         public void ScaraTemplateMovesTheBlocksWithItsGripper()
         {

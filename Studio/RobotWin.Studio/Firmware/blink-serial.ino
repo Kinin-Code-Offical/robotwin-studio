@@ -6,7 +6,7 @@ void setup()
 
 void loop()
 {
-    Serial.println("Hello from RoboTwin!");
+    Serial.println("RobotWin'den merhaba!");
     digitalWrite(13, HIGH);
     delay(1000);
     digitalWrite(13, LOW);

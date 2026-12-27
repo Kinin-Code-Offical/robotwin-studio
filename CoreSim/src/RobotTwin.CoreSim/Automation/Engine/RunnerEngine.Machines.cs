@@ -136,7 +136,7 @@ namespace RobotTwin.CoreSim.Automation
                 plc.Modbus is { } mb ? (mb.Bind, mb.Port, mb.Image.Requests) : null,
                 plc.OpcUa is { } ua ? (ua.Bind, ua.Port, ua.Tags.Count) : null,
                 p.Inputs.Take(8).ToArray(), p.Outputs.Take(8).ToArray(), StationOf(plc),
-                p.Watch.Where(w => !w.Name.StartsWith("%", StringComparison.Ordinal)).Take(16).Select(w => (w.Name, w.Value)).ToList());
+                p.Watch.Where(w => !w.Name.StartsWith("%", StringComparison.Ordinal)).Take(16).Select(w => (p.Spelled(w.Name), w.Value)).ToList());
         }
 
         private PlcStation? StationOf(MachinePlc plc)

@@ -400,13 +400,13 @@ The drive wheels are the speed-driven joints on the base whose axis points acros
 
 ### Path checking on the robot arm
 
-The arm with a controller in **Parts → Robot Cell** tries every move along its whole path before it starts: the move is sampled so that no joint turns more than 1° (a prismatic one 2 mm) between samples, and at each sample the link boxes, the tool on the flange and the part it carries are tested against every other solid in the world, the floor, and the arm's own links two joints away. Contacts that already exist when the move starts (the box it picks touching the conveyor) do not count. With **Collision check along the path** on *warn* (the default) a move that would collide goes to **Events** with what hits what and how many seconds into the move, and the arm goes ahead (the physics plays the collision out); on *stop* the arm faults before it moves; *off* turns the check off. Obstacles are taken where they are now: where a box riding the conveyor will be later is not predicted.
+The arm with a controller in **Mechanical → Robot cell** tries every move along its whole path before it starts: the move is sampled so that no joint turns more than 1° (a prismatic one 2 mm) between samples, and at each sample the link boxes, the tool on the flange and the part it carries are tested against every other solid in the world, the floor, and the arm's own links two joints away. Contacts that already exist when the move starts (the box it picks touching the conveyor) do not count. With **Collision check along the path** on *warn* (the default) a move that would collide goes to **Events** with what hits what and how many seconds into the move, and the arm goes ahead (the physics plays the collision out); on *stop* the arm faults before it moves; *off* turns the check off. Obstacles are taken where they are now: where a box riding the conveyor will be later is not predicted.
 
 The **Sag** line on the cell panel gives how far the arm's tool sinks under the weight it holds: each axis's reducer winds up under load (about 350 N·m/rad per N·m of rating for an industrial reducer, about 6 for a hobby servo's position loop) and those small joint angles are carried to the tool through the Jacobian. **from the load** is what the picked part adds: a point taught with no load sits that much lower once the box is held. A six-axis industrial arm reaching out sags a few tenths of a millimetre with 5 kg, a servo arm millimetres with 150 g.
 
 ### Photoelectric sensor and limit switch
 
-Under **Parts → Robot Cell**. The **photoelectric sensor**'s lens faces the part's +X. In *diffuse* mode it sees the light an object returns: its range is for a white card (90 % reflectance), and as the returned light falls with the square of the distance it is shorter on a dark object (rubber, 8 %: about 90 mm on a 300 mm sensor). In *retro-reflective* and *through-beam* modes the beam goes to a reflector or receiver at the range, and anything that comes between cuts it, whatever its colour. **Output on** chooses whether OUT is high while an object is there or while none is; the output follows after the **response time**. While the world runs the beam is drawn in the scene.
+Under **Mechanical → Robot cell**. The **photoelectric sensor**'s lens faces the part's +X. In *diffuse* mode it sees the light an object returns: its range is for a white card (90 % reflectance), and as the returned light falls with the square of the distance it is shorter on a dark object (rubber, 8 %: about 90 mm on a 300 mm sensor). In *retro-reflective* and *through-beam* modes the beam goes to a reflector or receiver at the range, and anything that comes between cuts it, whatever its colour. **Output on** chooses whether OUT is high while an object is there or while none is; the output follows after the **response time**. While the world runs the beam is drawn in the scene.
 
 The **limit switch**'s roller lever reaches out along +X. When something pushes the roller past the **pre-travel**, C–NO closes and C–NC opens; it lets go half a millimetre before. The contacts are real switches in the circuit: wire them to a PLC input, a Modbus module, a relay or straight into a motor's circuit.
 
@@ -425,7 +425,7 @@ middle) and its **width**; any cylinder takes a **push plate** (width × height,
 
 ### Emergency stop, safety relay and guard door
 
-Under **Parts → Robot Cell** (*Safety*). The **emergency stop** is a latching red mushroom with two NC contacts (11–12, 21–22):
+Under **Mechanical → Robot cell** (*Safety*). The **emergency stop** is a latching red mushroom with two NC contacts (11–12, 21–22):
 a click in the world (or **Close/Open** in its inspector, `switch.set` in the API) presses it, both contacts open and stay
 open until it is twisted to release. The **guard door switch** closes its two channels while the door's tongue is in its head
 (its head faces +X; a body within 12 mm counts as the tongue, 8 mm in closes it), and forces them open when the door opens.
@@ -437,7 +437,7 @@ NC auxiliary contact for a PLC; wire 13–14 to a contactor's coil or a robot's 
 
 ### PLC (Structured Text)
 
-**Parts → Robot Cell → PLC** is a PLC with eight digital inputs (I0–I7 → `%IX0.0`–`%IX0.7`) and eight outputs (Q0–Q7 ← `%QX0.0`–`%QX0.7`) that runs IEC 61131-3 Structured Text (ST). Every **cycle time** it reads its inputs (1 above half the I/O voltage), runs the program once and writes its outputs. The editor in the inspector checks the program as you write it and shows errors with their line. **Save and download to the PLC** also downloads the program into a running world's PLC (it starts cold). The panel shows RUN/STOP, the scan count, the input and output bits and the variables live; the PLC's lamp is green in RUN and red in STOP.
+**Mechanical → Robot cell → PLC** is a PLC with eight digital inputs (I0–I7 → `%IX0.0`–`%IX0.7`) and eight outputs (Q0–Q7 ← `%QX0.0`–`%QX0.7`) that runs IEC 61131-3 Structured Text (ST). Every **cycle time** it reads its inputs (1 above half the I/O voltage), runs the program once and writes its outputs. The editor in the inspector checks the program as you write it and shows errors with their line. **Save and download to the PLC** also downloads the program into a running world's PLC (it starts cold). The panel shows RUN/STOP, the scan count, the input and output bits and the variables live; the PLC's lamp is green in RUN and red in STOP.
 
 **Workspace…** (on Structured Text and ladder PLCs) opens the program in a window of its own: the project tree on the left (the program, its variables, the function blocks and functions it defines; a click goes to the line) and the block library (timers, counters, edges, latches, Modbus, functions; a click writes the call at the cursor), the **Program**, **Variables** and **Watch** tabs in the middle, and the console below. **Variables** shows the `VAR` blocks as a table: section, name, address (`%IX0.0`, `%QX0.0`, `%MW0`), type, initial value, comment and, while the world runs, the live value; every change in the table is written into the program's text, and lines the table cannot hold (several names on one line, `TYPE` blocks) stay as they are. Variables ticked **Watch** (up to four) are drawn with their last seconds in the **Watch** tab. The console shows the check's messages; a click on an error goes to its line. The title shows RUN/STOP, the scan count and the cycle time live; **Save and download to the PLC** (Ctrl+S) saves the program and, if the world is running, downloads it into the PLC. On a ladder PLC the **Program** tab is the ladder editor (with live contacts and coils), the variable table edits its declarations (**As text** edits the `VAR` blocks as text too), and the library's TON, TOF, TP, CTU and edge blocks go on the selected cell.
 
@@ -530,7 +530,7 @@ While the world runs the panel is live: lamps, numbers, the bar and the dial sho
 
 ### Pneumatic cylinder
 
-**Parts → Robot Cell → Pneumatic Cylinder** is a double-acting cylinder with a single-coil 5/2 valve on top; the rod comes out along the part's +X. When the **SOL** coil is energised (it pulls in at 70 % of the coil voltage and drops out at 40 %) the supply goes to the cap end, the rod end to exhaust, and the piston goes out; released, it comes back. Each chamber is solved with its own mass and temperature of air: the valve's flow follows ISO 6358 (choked below the critical pressure ratio), filling air heats, expanding air cools and the wall brings it back to room temperature. Pressure × area pushes the piston, the seals rub and the stroke ends at the stops. **Speed** throttles the exhaust (meter-out speed control). **EXT** and **RET** are the outputs of the magnetic sensors at the end positions. The coil is a real load in the circuit: drive it from a Modbus module, a board or a limit switch's contacts. The rod pushes boxes; the panel shows the position, speed, both chambers' pressures, the force and the air used (normal litres).
+**Mechanical → Robot cell → Pneumatic Cylinder** is a double-acting cylinder with a single-coil 5/2 valve on top; the rod comes out along the part's +X. When the **SOL** coil is energised (it pulls in at 70 % of the coil voltage and drops out at 40 %) the supply goes to the cap end, the rod end to exhaust, and the piston goes out; released, it comes back. Each chamber is solved with its own mass and temperature of air: the valve's flow follows ISO 6358 (choked below the critical pressure ratio), filling air heats, expanding air cools and the wall brings it back to room temperature. Pressure × area pushes the piston, the seals rub and the stroke ends at the stops. **Speed** throttles the exhaust (meter-out speed control). **EXT** and **RET** are the outputs of the magnetic sensors at the end positions. The coil is a real load in the circuit: drive it from a Modbus module, a board or a limit switch's contacts. The rod pushes boxes; the panel shows the position, speed, both chambers' pressures, the force and the air used (normal litres).
 
 With **Valve** set to `double coil` (or with the *double solenoid* ready-made part) the valve has no spring: **SOL** sends the piston out, **SOL2** back, with both released it stays where it was (a valve with memory), and with both energised it does not move. Choose it when the cylinder must stay where it is when the power goes.
 
@@ -540,14 +540,14 @@ end breathes the room through its vent, so it takes no air from the supply: abou
 pushes back with some 6 % of the full force retracted and 12 % at full stroke (set them under **Spring force**), so against
 a wall a Ø20 single-acting cylinder at 6 bar pushes 188.5 N less the spring's 18 N.
 
-**Parts → Robot Cell → Rotary actuator** is a rack-and-pinion rotary actuator with a 5/2 valve: energised, its table on top
+**Mechanical → Robot cell → Rotary actuator** is a rack-and-pinion rotary actuator with a 5/2 valve: energised, its table on top
 turns about the part's +Z through its **angle** (90° or 180°); released, it turns back. It is the cylinder's air: the rack
 travels the pinion's radius times the angle, and the torque is the pressure times the piston's area times that radius
 (Ø32 on an 8 mm pinion at 6 bar: 3.86 N·m). Fix a part to the table to turn it; EXT and RET are its end sensors.
 
 ### Compressor and air tank
 
-**Parts → Robot Cell → Compressor** is a piston compressor, its tank and its pressure switch:
+**Mechanical → Robot cell → Compressor** is a piston compressor, its tank and its pressure switch:
 
 - the motor starts when the tank falls to the **cut-in pressure** (6 bar by default) and stops at the **cut-out pressure** (8 bar); the pump delivers its **free air delivery**, a little less the harder the pressure it works against;
 - name the compressor (e.g. `KMP1`) as a cylinder's **Air source** and the cylinder takes its air from that tank. Its supply is the lower of its own **supply pressure** (the regulator) and the tank's;
@@ -566,14 +566,14 @@ Once the vacuum holds, the cup's bellows closes and draws the part up by itself,
 
 ### Hydraulic cylinder and hydraulic power unit
 
-**Parts → Robot Cell → Hydraulic Cylinder** is a double-acting cylinder with a 4/3 directional valve on it (closed centre, spring-centred); the rod comes out along the part's +X. With **SOLA** energised the pressure goes to the cap end and the piston goes out, with **SOLB** to the rod end and it comes back; with both released the ports close and the trapped oil holds the rod where it is (a load does not drop when the power goes).
+**Mechanical → Robot cell → Hydraulic Cylinder** is a double-acting cylinder with a 4/3 directional valve on it (closed centre, spring-centred); the rod comes out along the part's +X. With **SOLA** energised the pressure goes to the cap end and the piston goes out, with **SOLB** to the rod end and it comes back; with both released the ports close and the trapped oil holds the rod where it is (a load does not drop when the power goes).
 
 - The **speed** comes from the flow through the valve's two edges: the oil coming in from the pressure side and going out to the tank flows at the same rate, Q = Kv √Δp at each edge (turbulent orifice flow). The **valve rated flow** is one edge's flow at a 10 bar drop. A bigger load leaves less drop for the inlet edge, and the cylinder slows.
 - The **force** is pressure × area. A load more than the oil can give stops the cylinder. At an end or against an obstacle the pump's flow goes over the relief valve, the pressure rises to the valve's setting and the cylinder pushes with its full force.
 - It comes back faster: the rod side's area is smaller, so the same flow moves the piston faster.
 - The coils are real loads in the circuit (10 W by default: 0.42 A at 24 V). The cell I/O's outputs are 0.5 A transistor outputs; a stronger coil needs a relay in between, or the output overheats and fails.
 
-**Parts → Robot Cell → Hydraulic Power Unit** is an electric motor, a fixed-displacement gear pump, an oil tank and a pressure-relief valve:
+**Mechanical → Robot cell → Hydraulic Power Unit** is an electric motor, a fixed-displacement gear pump, an oil tank and a pressure-relief valve:
 
 - the pump's flow is **displacement × speed** (with a 93 % volumetric efficiency): 8 cm³ × 1450 rpm ≈ 10.8 L/min;
 - with the unit's name in a cylinder's **Hydraulic unit** (e.g. `HPU1`) the cylinder is fed from it. The line pressure is where the pump's flow equals what the cylinders take plus what returns to the tank over the relief valve: with a large valve and a small pump the cylinders' speed is set by the pump's flow (a Ø40 mm cylinder on 10.8 L/min ≈ 0.14 m/s);
@@ -604,7 +604,7 @@ The firmware's reaction to bad readings can so be tried: a heading integrator dr
 
 ### Modbus TCP remote I/O
 
-The **Parts → Robot Cell → Modbus TCP Remote I/O** module has 8 digital inputs (DI1–DI8) and 8 digital outputs (DO1–DO8), wired with cables to a light curtain, a conveyor's photo-eye or a robot's inputs. While the world runs the module is a Modbus TCP server (by default `127.0.0.1:5020`, unit 1): a PLC, HMI or SCADA program on the same computer (Codesys, Node-RED, `pymodbus` …) connects as to a real module. Set **Listening address** to `0.0.0.0` to let other computers on the network connect.
+The **Mechanical → Robot cell → Modbus TCP Remote I/O** module has 8 digital inputs (DI1–DI8) and 8 digital outputs (DO1–DO8), wired with cables to a light curtain, a conveyor's photo-eye or a robot's inputs. While the world runs the module is a Modbus TCP server (by default `127.0.0.1:5020`, unit 1): a PLC, HMI or SCADA program on the same computer (Codesys, Node-RED, `pymodbus` …) connects as to a real module. Set **Listening address** to `0.0.0.0` to let other computers on the network connect.
 
 | Modbus | Address | Meaning |
 | --- | --- | --- |
@@ -1348,7 +1348,7 @@ If a board has no firmware, the **Events** tab says "No firmware loaded (the boa
 Real-time running has to keep up with the screen. A **render** recomputes a recording from start to end, independent of the screen, then plays it like a video.
 
 1. Press **● Record** on the toolbar (Ctrl+R). A stopped world starts from the beginning; a running one goes on and the recording starts from that moment. The render then steps from the run's start to that moment unrecorded, with the same inputs (gamepad, serial text, switches).
-2. Press **Stop recording** whenever you like. The render window opens and first shows the live run's own recording: the timeline (the boards' pin edges and interrupts, serial lines, events), the circuit and motion channels and the replay, recorded as the world ran, with no render to wait for. Then it starts computing that span with full physics (stress, flow, heat), which takes the recording's place when done. You can also enter the duration yourself with **Simulation → Render: full physics, stress, flow, heat…** (Ctrl+F5).
+2. Press **Stop recording** whenever you like. The render window opens and first shows the live run's own recording: the timeline (the boards' pin edges and interrupts, serial lines, events), the circuit and motion channels and the replay, recorded as the world ran, with no render to wait for. Then it starts computing that span with full physics (stress, flow, heat), which takes the recording's place when done. You can also enter the duration yourself with **Simulation → Render…** (Ctrl+F5).
 
 ![Render: stress, forces and air flow](../../images/world-render.png)
 

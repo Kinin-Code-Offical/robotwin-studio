@@ -33,8 +33,14 @@ namespace RobotWin.Studio
             /// <summary>Runs when the step is shown (puts the user where the step starts).</summary>
             public Action? Enter;
 
+            /// <summary>[rehber-guncel] How long what the step brought up stays in view before the next step, in seconds (a table to read).</summary>
+            public double Look;
+
             /// <summary>[learning] A step the guide cannot see done (reading a value, an edit of one's own): "Yaptım, sonraki".</summary>
             public bool Manual;
+
+            /// <summary>[adim-kalir] What it opens is only its beginning: the card keeps its text while the learner works there, then "Yaptım, sonraki".</summary>
+            public bool Stay;
         }
 
         /// <summary>[learning] The card's heading: the guide's name ("İLK ROBOTUN", "ÖĞRENME YOLU · DÜZEY 2").</summary>
@@ -52,6 +58,7 @@ namespace RobotWin.Studio
         private WorldDocument? _guideWorld;
         private bool _guideUploaded;
         private DateTime _guideStepShown;
+        private DateTime? _guideStepDone;
 
         /// <summary>
         /// First start: [quicksetup] the language, the theme, the interface size and the first-robot guide, once (never during
@@ -169,7 +176,7 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Çalıştırın ve izleyin",
-                Text = "Üstteki ▶ Dünyayı çalıştır'a basın (F5). Arduino kodu çalışır, omuz 0–180° tarar, dirsek onu izler.",
+                Text = "Üstteki ▶ düğmesine basın (F5). Arduino kodu çalışır, omuz 0–180° tarar, dirsek onu izler.",
                 DoText = "Çalıştır",
                 Do = () =>
                 {
@@ -182,7 +189,7 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Kodu açın",
-                Text = "Soldaki Kod'a geçin: kolun Arduino kodu açılır. Kod, iki servoya 50 Hz'lik darbeler gönderen kısa bir çizim.",
+                Text = "Gezginde Arduino'nun altındaki Kod'a tıklayın: kolun kodu açılır. İki servoya 50 Hz'lik darbeler gönderen kısa bir çizimdir.",
                 DoText = "Kod'a geç",
                 Do = () =>
                 {
@@ -208,7 +215,7 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Karta yükleyin",
-                Text = "Karta yükle ve çalıştır'a basın (F5). Kod derlenir, Uno'ya yüklenir ve dünya baştan çalışır: kol artık hızlı tarıyor.",
+                Text = "Üstteki ▶ düğmesine basın (F5). Kod derlenir, Uno'ya yüklenir ve dünya baştan çalışır: kol artık hızlı tarar.",
                 DoText = "Yükle ve çalıştır",
                 Do = () => _code.Upload(),
                 Done = () => _guideUploaded && GuideWorldRunning(1.0),
@@ -217,8 +224,9 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Akımı ölçün",
-                Text = "Dünyada alttaki 'Kablolar ve ölçümler' sekmesini açın. Her kablonun akımı canlı görünür; servoların kırmızı 5V kabloları kol hareket ederken birkaç yüz mA çeker.",
+                Text = "Alttaki Ölçüm'ü açın. Her kablonun akımı canlı görünür; servoların 5V kabloları kol hareket ederken birkaç yüz mA çeker.",
                 DoText = "Sekmeyi aç",
+                Look = 7,
                 Do = () =>
                 {
                     if (_current != "world") Navigate("world");
@@ -243,9 +251,8 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Tebrikler, ilk projeniz çalıştı!",
-                Text = "Hazır bir kolu açtınız, Arduino kodunu değiştirip karta yüklediniz, motorların akımını ölçtünüz ve kaydettiniz. " +
-                       "Kol çalıştıkça taban yavaşça kayar: masaya vidalı değil, hızlı kolun tepkisi onu yürütür (gerçekte de öyle). Tabanı seçip Denetçi'de Sabit'i açarsanız yerinde durur. " +
-                       "Sırada: kendi devrenizi Devre'de çizin, gövdesini Parça'da modelleyin, hepsini Montaj'da birleştirin.",
+                Text = "Kol çalıştıkça taban yavaşça kayar: masaya vidalı değildir, hızlı kolun tepkisi onu yürütür. Tabanı seçip Özellikler'de Yerinde sabit'i açarsanız yerinde durur. " +
+                       "Sırada: Yeni proje ile kendi devrenizi çizin, gövdesini Parça'da modelleyin, hepsini Montaj'da birleştirin.",
                 DoText = "Bitir",
                 Do = CloseGuide
             }
@@ -266,6 +273,8 @@ namespace RobotWin.Studio
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             head.Children.Add(_guideStepText);
+            head.Background = System.Windows.Media.Brushes.Transparent;
+            head.Cursor = System.Windows.Input.Cursors.SizeAll;
             _guideTitle = new TextBlock { FontSize = Shell.TypeScale.Subtitle, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
             _guideTitle.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");
             _guideBody = new TextBlock { TextWrapping = TextWrapping.Wrap, Style = (Style)FindResource("Text.Body"), Margin = new Thickness(0, 0, 0, 12) };
@@ -302,6 +311,52 @@ namespace RobotWin.Studio
             Panel.SetZIndex(_guideCard, 80);
             Grid.SetRow(_guideCard, 1);
             Root.Children.Add(_guideCard);
+            MoveByHead(_guideCard, head);
+        }
+
+        /// <summary>[rehber-guncel] The card taken by its head and put elsewhere in the window: it lay over the very panel a step spoke of.</summary>
+        private void MoveByHead(FrameworkElement card, UIElement head)
+        {
+            var at = new System.Windows.Media.TranslateTransform();
+            card.RenderTransform = at;
+            Point from = default;
+            Vector start = default;
+            FrameworkElement Host() => card.Parent as FrameworkElement ?? Root;
+            head.MouseLeftButtonDown += (_, e) =>
+            {
+                from = e.GetPosition(Host());
+                start = new Vector(at.X, at.Y);
+                e.Handled = head.CaptureMouse();
+            };
+            head.MouseMove += (_, e) =>
+            {
+                if (!head.IsMouseCaptured) return;
+                var host = Host();
+                var d = e.GetPosition(host) - from + start;
+                var own = System.Windows.Media.VisualTreeHelper.GetOffset(card);   // where the layout puts it, without the shift
+                double top = host == Root ? 48 : 0;   // the title bar stays free
+                at.X = Math.Clamp(d.X, -own.X, Math.Max(-own.X, host.ActualWidth - card.ActualWidth - own.X));
+                at.Y = Math.Clamp(d.Y, top - own.Y, Math.Max(top - own.Y, host.ActualHeight - card.ActualHeight - own.Y));
+            };
+            head.MouseLeftButtonUp += (_, _) => head.ReleaseMouseCapture();
+            Root.SizeChanged += (_, _) => (at.X, at.Y) = (0, 0);
+        }
+
+        /// <summary>
+        /// [rehber-onde] The card stands in the window in front: the render window opened over it, and the steps that speak of that
+        /// window were hidden under it. There it takes the lower left, away from the settings and the button that starts a render.
+        /// </summary>
+        private void GuideFollowsFront()
+        {
+            var front = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+            Panel? host = front == this ? Root : front is Analysis.RenderWindow { Content: Panel p } ? p : null;
+            if (_guideCard == null || host == null || _guideCard.Parent == host) return;
+            (_guideCard.Parent as Panel)?.Children.Remove(_guideCard);
+            Grid.SetRow(_guideCard, host == Root ? 1 : 0);
+            _guideCard.HorizontalAlignment = host == Root ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+            _guideCard.Margin = host == Root ? new Thickness(18) : new Thickness(18, 18, 18, 128);   // clear of the playback row
+            if (_guideCard.RenderTransform is System.Windows.Media.TranslateTransform at) (at.X, at.Y) = (0, 0);
+            host.Children.Add(_guideCard);
         }
 
         private void ShowGuideStep()
@@ -312,10 +367,9 @@ namespace RobotWin.Studio
             _guideStepText.Text = Lang.T(_guideIndex < last ? $"{_guideName} · ADIM {_guideIndex + 1}/{last}" : _guideName);
             _guideTitle.Text = Lang.T(step.Title);
             _guideBody.Text = Lang.T(step.Text);
-            _guideDo.Visibility = step.Do != null ? Visibility.Visible : Visibility.Collapsed;
             _guideDo.Content = Lang.T(step.DoText ?? "Benim yerime yap");
             _guideSkip.Visibility = _guideIndex < last ? Visibility.Visible : Visibility.Collapsed;   // the last card only closes
-            _guideSkip.Content = Lang.T(step.Manual ? "Yaptım, sonraki" : "Bu adımı atla");   // [learning] a step it cannot see
+            GuideButtons(step, begun: false);
             _guideDots.Children.Clear();
             for (int i = 0; i < last; i++)
             {
@@ -325,6 +379,7 @@ namespace RobotWin.Studio
             }
 
             _guideStepShown = DateTime.UtcNow;
+            _guideStepDone = null;
             try
             {
                 step.Enter?.Invoke();
@@ -336,9 +391,17 @@ namespace RobotWin.Studio
             MarkGuideTarget(step);
         }
 
-        private void MarkGuideTarget(GuideStep step)
+        private void GuideButtons(GuideStep step, bool begun)
         {
-            var target = step.Target?.Invoke();
+            bool own = step.Do != null && !begun;
+            _guideDo.Visibility = own ? Visibility.Visible : Visibility.Collapsed;
+            _guideSkip.Margin = new Thickness(own ? 8 : -8, 0, 0, 0);   // alone, its words stand under the text's
+            _guideSkip.Content = Lang.T(step.Manual || begun ? "Yaptım, sonraki" : "Bu adımı atla");   // [learning] a step it cannot see
+        }
+
+        private void MarkGuideTarget(GuideStep? step)
+        {
+            var target = step?.Target?.Invoke();
             if (target == _guideMarked && _guideMark != null) return;
             _guideMark?.Remove();
             _guideMark = null;
@@ -349,6 +412,7 @@ namespace RobotWin.Studio
         private void OnGuideTick(object? sender, EventArgs e)
         {
             if (_guideCard == null || _guideCard.Visibility != Visibility.Visible || _guideIndex >= _guide.Count) return;
+            GuideFollowsFront();
             var step = _guide[_guideIndex];
             bool done;
             try
@@ -360,7 +424,16 @@ namespace RobotWin.Studio
                 done = false;
             }
 
-            if (done && (DateTime.UtcNow - _guideStepShown).TotalSeconds > 0.6) NextGuideStep();
+            if (step.Stay)
+            {
+                GuideButtons(step, begun: done);
+                MarkGuideTarget(done ? null : step);   // begun, it no longer points at the way there
+                return;
+            }
+
+            if (!done) _guideStepDone = null;
+            else _guideStepDone ??= DateTime.UtcNow;
+            if (_guideStepDone is { } at && (DateTime.UtcNow - _guideStepShown).TotalSeconds > 0.6 && (DateTime.UtcNow - at).TotalSeconds >= step.Look) NextGuideStep();
             else MarkGuideTarget(step);   // the control may have appeared (another page) since the step began
         }
 

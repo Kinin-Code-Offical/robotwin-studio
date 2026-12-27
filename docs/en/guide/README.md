@@ -1,6 +1,6 @@
 # RobotWin Studio user guide
 
-With RobotWin Studio you take a robot project from start to finish in one app: draw the circuit, lay out its PCB, write its code, model its body, then run it all together in a world with real physics.
+With RobotWin Studio you take an engineering project from start to finish in one app: draw the circuit, lay out its PCB, write its code, model its body, then run it all together in a world with real physics.
 
 ![RobotWin Studio home page](../../images/en/home.png)
 

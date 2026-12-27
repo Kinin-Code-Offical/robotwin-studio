@@ -110,6 +110,23 @@ namespace RobotTwin.CoreSim.Industrial
 
         public long Scans { get; private set; }
 
+        private string _source = string.Empty;
+        private Dictionary<string, string>? _spelled;
+
+        /// <summary>[plc-ad] A variable's name as its program writes it ("ADIM" → "Adim", "PARCALAR[3]" → "Parcalar[3]").</summary>
+        public string Spelled(string name)
+        {
+            if (_spelled == null)
+            {
+                var spelled = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string n in StDeclarations.Names(_source)) spelled[n] = n;
+                _spelled = spelled;
+            }
+
+            int end = name.IndexOfAny(new[] { '.', '[' });
+            return _spelled.TryGetValue(end < 0 ? name : name.Substring(0, end), out var own) ? own + (end < 0 ? string.Empty : name.Substring(end)) : name;
+        }
+
         /// <summary>The variables by name (upper case), for watching: their type and value as text (a STRING in quotes: 'abc').</summary>
         public IEnumerable<(string Name, StType Type, string Value)> Watch =>
             _vars.Values.Where(v => v.Type != StType.Block && v.Type != StType.Struct).SelectMany(v => v.Texts != null
@@ -254,6 +271,7 @@ namespace RobotTwin.CoreSim.Industrial
                 var tokens = Lexer.Read(source);
                 var parser = new Parser(tokens) { Undeclared = undeclared == null ? null : new HashSet<string>(undeclared.Select(n => n.ToUpperInvariant()), StringComparer.Ordinal) };
                 var program = parser.Program();
+                program._source = source;
                 return program;
             }
             catch (StCompileException ex)

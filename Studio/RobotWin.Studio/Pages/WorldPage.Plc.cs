@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
             {
                 var program = StProgram.Compile(editor.Text.Replace("\r", string.Empty), out var errors);
                 check.Text = program != null
-                    ? $"Program geçerli: {program.Watch.Count()} değişken."
+                    ? $"Program geçerli: {StDeclarations.Names(editor.Text).Count} değişken."
                     : string.Join("\n", errors.Take(4).Select(Shell.Lang.Of));
                 check.Foreground = (Brush)FindResource(program != null ? "B.Success" : "B.Danger");
             }
@@ -241,7 +241,7 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            sb.AppendLine(plc.Fault == null ? $"RUN · {plc.Scans} tarama · çevrim {plc.ScanMicros:0.0} µs" : "STOP · " + Shell.Lang.FaultOf(plc));
+            sb.AppendLine(plc.Fault == null ? $"RUN · {plc.Scans} tarama · {plc.ScanMicros:0.0} µs" : "STOP · " + Shell.Lang.FaultOf(plc));
             if (plc.Modbus is { } mb) sb.AppendLine($"Modbus     : {mb.Bind}:{mb.Port} · {mb.Requests} istek");   // [modbus]
             if (plc.OpcUa is { } ua) sb.AppendLine($"OPC UA     : opc.tcp://{ua.Bind}:{ua.Port} · {ua.Tags} değişken");   // [opcua]
             sb.AppendLine("I0–I7      : " + string.Concat(plc.Inputs.Select(x => x ? '1' : '0')));

@@ -49,14 +49,16 @@ namespace RobotWin.Studio
         {
             "parca" => new List<GuideStep>
             {
-                GuidePage("model", "Parça sayfasına geçin", "Soldaki Parça'ya geçin: 3B parçalar burada çizilir."),
+                GuidePage("model", "Parça sayfasına geçin", "3B parçalar bu sayfada çizilir; yeni bir parça gezginin + düğmesiyle de açılır."),
                 new GuideStep
                 {
                     Title = "Bir kutu ekleyin", Text = "Shift+A ile Ekle panelini açıp Kutu'yu seçin.",
                     DoText = "Ekle", Do = () => _model.AddPrimitiveForGuide(PrimitiveKind.Box), Done = () => _model.Editor.Doc.Objects.Count > 0
                 },
-                GuideManual("Ölçülerini verin", "Kutuyu seçin; Özellikler'in Nesne sekmesinde genişliğini, derinliğini ve yüksekliğini yazın."),
-                GuideManual("Bir delik açın", "Delik aracıyla üst yüze bir M4 delik koyun: Özellikler'in Geçmiş sekmesinde bir özellik olarak durur; kapatıp açabilir, ölçüsünü değiştirebilirsiniz."),
+                GuideSeen("Ölçülerini verin", "Kutuyu seçin; Özellikler'in Nesne sekmesinde genişliğini, derinliğini ve yüksekliğini yazın.",
+                    () => _model.Editor.Doc.Objects.Any(o => o.Primitive is { Kind: PrimitiveKind.Box } b && PrimitiveSchema.Create(PrimitiveKind.Box).Values is { } plain && b.Values.Any(v => plain.TryGetValue(v.Key, out double was) && was != v.Value)), 4),
+                GuideSeen("Bir delik açın", "Özellikler'in İşlemler sekmesinden Delik sihirbazı'nı açın, M4'ü seçip üst yüze tıklayın: delik Geçmiş panelinde bir özellik olarak durur; kapatıp açabilir, ölçüsünü değiştirebilirsiniz.",
+                    () => _model.Editor.Doc.Objects.Any(o => o.Features is { } f && f.Any(x => x.Drill != null)), 3),
                 GuideManual("Kütlesine bakın", "Malzemeyi seçin; Analiz sekmesinde kütle, hacim ve ağırlık merkezi yazar."),
                 TutorialTask("Bir motor tutucu çizin: taban, dik bir kulak ve motorun dört vida deliği; kütlesini PLA ve alüminyumla karşılaştırın.")
             },
@@ -69,7 +71,7 @@ namespace RobotWin.Studio
                 },
                 new GuideStep
                 {
-                    Title = "İki parça koyun", Text = "Ekle panelinden bir kutu ve bir silindir sürükleyin.",
+                    Title = "İki parça koyun", Text = "Ekle panelinin Mekanik sekmesinden bir kutu ve bir silindir ekleyin: tıklayın ya da sahneye sürükleyin.",
                     DoText = "Koy", Done = () => W.ActiveWorld is { IsAssembly: true } w && w.Objects.Count >= 2,
                     Do = () =>
                     {
@@ -84,9 +86,10 @@ namespace RobotWin.Studio
                         });
                     }
                 },
-                GuideManual("Bir bağ kurun", "Şeritte Bağla'yı seçin, tabanın üst yüzüne ve milin alt yüzüne tıklayın; panelde önerilen bağ başta durur, Ekle'ye basın."),
-                GuideManual("Kalan serbestliğe bakın", "Ağaçta milin yanındaki işaret kaç yönde serbest kaldığını söyler; mili sürükleyin: yalnız serbest yönlerinde kayar."),
-                GuideManual("Dünyada deneyin", "Şeridin sonundaki Dünyada dene montajı bir dünyaya koyar ve açar; bağlar orada eklem olur."),
+                GuideSeen("Bir bağ kurun", "Şeritte Bağ kur'u seçin (H), tabanın üst yüzüne ve milin alt yüzüne tıklayın; panelde önerilen bağ seçili gelir, Ekle'ye basın.",
+                    () => W.ActiveWorld?.Mates is { Count: > 0 }, 1.5, () => _world.MateButtonElement),
+                GuideManual("Kalan serbestliğe bakın", "Milin üstündeki SD sayısı kaç yönde serbest kaldığını söyler; mili sürükleyin: yalnız serbest yönlerinde kayar."),
+                GuideManual("Dünyada deneyin", "Şeridin sonundaki Dünyada dene (F5) montajı bir dünyaya koyar ve açar; bağlar orada eklem olur."),
                 TutorialTask("Bir menteşe kurun: iki levha ve bir mil, eş eksenli ve yüz yüze bağlarla; levha yalnız mil çevresinde dönsün.")
             },
             "analiz" => new List<GuideStep>
@@ -94,53 +97,53 @@ namespace RobotWin.Studio
                 GuideTemplate("servo-arm", "Servo kolu açın", "İki servolu bir kol: Arduino kodu kolu iki yana sallar."),
                 new GuideStep
                 {
-                    Title = "Analizi açın", Text = "Simülasyon › Render (Ctrl+F5) ile render penceresini açın.",
+                    Title = "Analizi açın", Text = "Render penceresini açın: Simülasyon › Render, ya da Ctrl+F5.",
                     DoText = "Aç", Do = () => _world.OpenRender(), Done = () => Application.Current.Windows.OfType<RobotWin.Studio.Analysis.RenderWindow>().Any()
                 },
-                GuideManual("Render edin", "Render'a basın; bittiğinde parçalar gerilmelerine göre renklenir, zaman çubuğunda gezebilirsiniz."),
-                GuideManual("Sıcaklığa geçin", "Renk seçeneklerinden sıcaklığı seçin: servoların ısınması aynı kayıttan görünür."),
-                GuideManual("Raporu yazın", "Rapor ile kaydın özetini, en büyük gerilmeyi, emniyet katsayısını ve sıcaklıkları bir belgeye yazın."),
+                GuideManual("Render edin", "Render al'a basın; bittiğinde parçalar gerilmelerine göre renklenir, zaman çubuğunda gezebilirsiniz."),
+                GuideManual("Sıcaklığa geçin", "Renk listesinden sıcaklığı seçin: servoların ısınması aynı kayıttan görünür."),
+                GuideManual("Raporu yazın", "HTML raporu düğmesi kaydın özetini, en büyük gerilmeyi, emniyet katsayısını ve sıcaklıkları bir belgeye yazar."),
                 TutorialTask("Kol 2'nin malzemesini PLA'dan alüminyuma çevirip yeniden render edin; emniyet katsayısını ve servonun ısınmasını karşılaştırın.")
             },
             "sivi" => new List<GuideStep>
             {
                 GuideTemplate("su-bardagi", "Su bardağını açın", "Bir servo dolu bardağı eğer, su öbür bardağa dökülür."),
-                RunStep("▶ Dünyayı çalıştır'a basın: servo bardağı eğer."),
+                RunStep("▶ düğmesine basın: servo bardağı eğer."),
                 GuideManual("Suyu izleyin", "Bardağın kenarından dökülen suyun akışına bakın: su parçacıklarla çözülür, öbür bardağa ya da masaya düşer."),
                 TutorialTask("Servonun eğme hızını yarıya indirin ve dökülen suyun ne kadarının öbür bardağa ulaştığını karşılaştırın.")
             },
             "isi" => new List<GuideStep>
             {
                 GuideTemplate("buhar-kapak", "Buhar şablonunu açın", "Isıtılan su kaynar; buharı üstteki soğuk kapağa yükselir."),
-                RunStep("▶ Dünyayı çalıştır'a basın: su ısınmaya başlar."),
-                GuideManual("Buharı izleyin", "Su ısındıkça buharlaşır; buhar yükselip soğuk kapağa ulaşır. Görünüm menüsündeki Buhar yoğunluğu onu renkle gösterir."),
+                RunStep("▶ düğmesine basın: su ısınmaya başlar."),
+                GuideManual("Buharı izleyin", "Su ısındıkça buharlaşır; buhar yükselip soğuk kapağa ulaşır. Görünüm düğmesinin Kaplamalar listesindeki Buhar yoğunluğu onu renkle gösterir."),
                 TutorialTask("Kapağın malzemesini değiştirin (alüminyum, cam) ve kapağın ısınmasını karşılaştırın.")
             },
             "kumas" => new List<GuideStep>
             {
                 GuideTemplate("cloth", "Kumaş şablonunu açın", "Masaya serilen bir örtü ve rüzgârda dalgalanan bir bayrak."),
-                RunStep("▶ Dünyayı çalıştır'a basın: örtü masaya düşer, bayrak dalgalanır."),
+                RunStep("▶ düğmesine basın: örtü masaya düşer, bayrak dalgalanır."),
                 GuideManual("Rüzgârı değiştirin", "Ekle panelinin Ortam sekmesinde rüzgârın hızını değiştirip yeniden çalıştırın: bayrağın dalgalanması değişir."),
                 TutorialTask("Örtüyü daha ağır bir kumaşla değiştirin ve masanın kenarından sarkışını karşılaştırın.")
             },
             "hava" => new List<GuideStep>
             {
                 GuideTemplate("kagit-dusurme", "Kâğıt düşürmeyi açın", "Bir A4 kâğıt havada bırakılır."),
-                RunStep("▶ Dünyayı çalıştır'a basın: kâğıt düşer."),
+                RunStep("▶ düğmesine basın: kâğıt düşer."),
                 GuideManual("Düşüşü izleyin", "Hava direnci kâğıdı yavaşlatır; düşerken salınır ve kayar."),
                 TutorialTask("Ortam › Yerçekimi'ni Ay'ınkine çevirip kâğıdın yere iniş süresini karşılaştırın.")
             },
             "esnek" => new List<GuideStep>
             {
                 GuideTemplate("esnek-govdeler", "Esnek gövdeleri açın", "Cetvel, plaka, kemer ve bimetal şerit."),
-                RunStep("▶ Dünyayı çalıştır'a basın: gövdeler eğilir ve titreşir."),
+                RunStep("▶ düğmesine basın: gövdeler eğilir ve titreşir."),
                 GuideManual("Bimetale bakın", "Bimetal şerit ısınınca iki metalinin farklı genleşmesiyle bükülür."),
                 TutorialTask("Cetvelin malzemesini değiştirin ve eğilmesini karşılaştırın.")
             },
             "tel" => new List<GuideStep>
             {
                 GuideTemplate("kizaran-tel", "Kızaran tel şablonunu açın", "İnce bir bakır tel bir aküye bağlı."),
-                RunStep("▶ Dünyayı çalıştır'a basın: tel ısınır."),
+                RunStep("▶ düğmesine basın: tel ısınır."),
                 GuideManual("Isınmayı izleyin", "Telin rengi sıcaklığıyla koyu kızıldan sarıya döner; eriyince kopar, uçlar arasında kısa bir ark yanar."),
                 TutorialTask("Teli kalın bir kabloyla değiştirin: aynı akımda ne kadar ısındığını karşılaştırın.")
             },

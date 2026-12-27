@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Tests
                 var reading = engine.Plcs.Of(plc)!;
                 Assert.True(reading.Running);
                 Assert.True(reading.Scans > 10, $"{reading.Scans} scans in 0.2 s");
-                Assert.Contains(reading.Watch, w => w.Name.Equals("Sayac", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(reading.Watch, w => w.Name == "Sayac");
                 Assert.Equal(8, reading.Inputs.Count);
 
                 Assert.True(engine.Plcs.Write(plc, "Hiz", 42));

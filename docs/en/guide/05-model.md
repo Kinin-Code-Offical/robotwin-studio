@@ -149,7 +149,7 @@ With a part selected, **Properties** is split into four tabs under its name; one
 | Tab | What is in it |
 | --- | --- |
 | **Object** | Transform (Position, Rotation and Scale, each on one row as X · Y · Z; dragging the letter changes the value), Size and the shape's own dimensions |
-| **History** | The feature history and **Cut, trim, join**; a ⚠ on the tab when a feature does nothing |
+| **Operations** | The feature history and **Cut, trim, join** (the hole wizard is here too: the pointer on a face shows the hole's mouth, a click drills it); a ⚠ on the tab when a feature does nothing |
 | **Material** | Material, infill, layer or grain direction, colour (the colour box opens the palette, a #RRGGBB is typed beside it) and shading |
 | **Analysis** | Measurement (size, volume, mass, centre of mass, inertia) and the 3D print check |
 

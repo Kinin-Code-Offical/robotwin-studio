@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             foreach (var g in lanes.GroupBy(l => l.Group)) _out.WriteLine($"{g.Key}: {string.Join(", ", g.Select(l => l.Title + (l.Default ? "" : "*")))}");
             var serial = Assert.Single(lanes, l => l.Title == "Seri port");
             Assert.StartsWith("Yazılım · Uno", serial.Group, StringComparison.Ordinal);   // the board's prints sit with its pins
-            Assert.Contains(serial.Marks, m => m.Text.Contains("Hello"));
+            Assert.Contains(serial.Marks, m => m.Text.Contains("RobotWin"));
             Assert.Contains(lanes, l => l.Group.StartsWith("Yazılım · Uno", StringComparison.Ordinal) && l.Kind == TimelineLaneKind.Spans && l.Title == "TIMER0_OVF");
             var pin = Assert.Single(lanes, l => l.Group.StartsWith("Yazılım · Uno", StringComparison.Ordinal) && l.Title == "D13");
             Assert.Equal("HIGH", pin.ReadAt(high + 0.5, 0.001, r.Channels));

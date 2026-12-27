@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A PLC's variables are listed as its program writes them, not in capitals, and a program is said to have as many variables in Properties as in its workspace. Tests: RunnerEngineTests [plc-ad]
+- **A lesson that opens a circuit or a world keeps its text while the work in it is done**, then goes on with "Done, next": it used to vanish as the example opened. Level 5 is walked on the production line now, whose PLC counts its station's steps, and says what will be seen at each step. Tests: EverySecondCartonGoesToTheBinAndTheRestOntoThePallet, TheScaraMissesABlockItDoesNotWaitFor [adim-kalir] [hat-adim]
+- **The first project guide, the learning path and the tutorials say what the app has now:** the places, names and steps were walked one by one. The card can be moved, steps that can be seen done go on by themselves, a finished step stays long enough to look, and the card follows into the render window [rehber-guncel] [rehber-onde]
 - A new part's round faces are drawn round on the Part page, and an edge sharper than 35° stays an edge; a ball and a tube stood in flat facets there. A saved part keeps what was chosen for it, and the switch is where it was. Working out a part of 360,000 triangles takes 27 ms this way, 192 ms before. Tests: the app's self-test `model-lines` [yumusak]
 
 ### Fixed

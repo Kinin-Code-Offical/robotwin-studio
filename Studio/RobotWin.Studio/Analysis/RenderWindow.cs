@@ -77,7 +77,7 @@ namespace RobotWin.Studio.Analysis
 
         // [colour-scale] the scale of the coloured result, on the view's top right
         private readonly ColorBar _colorBar = new ColorBar { Visibility = Visibility.Collapsed };
-        private readonly ComboBox _unit = new ComboBox { Width = 120, ToolTip = null };
+        private readonly ComboBox _unit = new ComboBox { Width = 140, ToolTip = null };
         private readonly TextBox _scaleLow = new TextBox { Width = 60, Text = "0", ToolTip = "Ölçeğin alt ucu (mavi)" };
         private readonly TextBox _scaleHigh = new TextBox { Width = 60, Text = "100", ToolTip = "Ölçeğin üst ucu (kırmızı)" };
         private readonly TextBlock _scaleUnit = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), Foreground = Brushes.White };

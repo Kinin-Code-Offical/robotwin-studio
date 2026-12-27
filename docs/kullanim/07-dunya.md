@@ -400,13 +400,13 @@ Sürüş tekerlekleri, tabana takılı, hız motorlu ve ekseni robotun yanına b
 
 ### Robot kolda yol denetimi
 
-**Parçalar → Robot Hücresi**ndeki kontrolörlü kol her hareketi başlamadan önce yolun tamamında dener: hareket, hiçbir eksen örnekler arasında 1°'den (kayar eksen 2 mm'den) fazla dönmeyecek sıklıkta örneklenir; her örnekte bağlantıların kutuları, flanştaki tutucu ve taşıdığı parça dünyadaki öteki katı cisimlere, zemine ve kolun iki eklem ötedeki kendi bağlantılarına karşı sınanır. Hareketin başında zaten süren temaslar (alınacak kutunun konveyöre değmesi gibi) sayılmaz. **Yolda çarpışma denetimi** ayarı *uyar* ise (öntanımlı) çarpışacak hareket **Olaylar**'a neyin neye, hareketin kaçıncı saniyesinde çarpacağıyla yazılır ve kol yine gider (fizik çarpışmayı gerçekten yaşatır); *durdur* ise kol hareket etmeden arızaya geçer; *kapalı* denetimi kaldırır. Engellerin o anki yerleri kullanılır: konveyörde ilerleyen bir kutunun ileride nerede olacağı hesaba katılmaz.
+**Mekanik → Robot hücresi**ndeki kontrolörlü kol her hareketi başlamadan önce yolun tamamında dener: hareket, hiçbir eksen örnekler arasında 1°'den (kayar eksen 2 mm'den) fazla dönmeyecek sıklıkta örneklenir; her örnekte bağlantıların kutuları, flanştaki tutucu ve taşıdığı parça dünyadaki öteki katı cisimlere, zemine ve kolun iki eklem ötedeki kendi bağlantılarına karşı sınanır. Hareketin başında zaten süren temaslar (alınacak kutunun konveyöre değmesi gibi) sayılmaz. **Yolda çarpışma denetimi** ayarı *uyar* ise (öntanımlı) çarpışacak hareket **Olaylar**'a neyin neye, hareketin kaçıncı saniyesinde çarpacağıyla yazılır ve kol yine gider (fizik çarpışmayı gerçekten yaşatır); *durdur* ise kol hareket etmeden arızaya geçer; *kapalı* denetimi kaldırır. Engellerin o anki yerleri kullanılır: konveyörde ilerleyen bir kutunun ileride nerede olacağı hesaba katılmaz.
 
 Hücre panelindeki **Sapma** satırı, kolun ucunun tuttuğu ağırlık altında ne kadar indiğini verir: her eksenin redüktörü yük altında burulur (endüstriyel redüktörde anma torkunun N·m'si başına ~350 N·m/rad, hobi servosunun konum döngüsünde ~6), eklemlerin bu küçük açıları Jacobian ile uca taşınır. **yükten** kısmı, alınan parçanın eklediğidir: yüksüz öğretilen bir nokta, kutu alındığında bu kadar aşağıda kalır. 6 eksenli endüstriyel kol uzanmışken 5 kg ile birkaç onda bir milimetre, servo kol 150 g ile milimetreler.
 
 ### Fotoelektrik sensör ve sınır anahtarı
 
-**Parçalar → Robot Hücresi** altında. **Fotoelektrik sensör**ün merceği parçanın +X yönüne bakar. *Difüz* kipte cisimden yansıyan ışığı görür: menzil beyaz kart (%90 yansıtma) içindir; yansıyan ışık uzaklığın karesiyle azaldığından koyu cisimde kısalır (kauçuk, %8: 300 mm'lik sensörde yaklaşık 90 mm). *Reflektörlü* ve *karşılıklı* kipte ışın menzil uzaklığındaki reflektöre ya da alıcıya gider, rengi ne olursa olsun araya giren her cisim keser. **Çıkış açık** ayarı OUT'un cisim varken mi yokken mi yüksek olacağını seçer; çıkış **tepki süresi** kadar gecikir. Dünya çalışırken ışın sahnede çizilir.
+**Mekanik → Robot hücresi** altında. **Fotoelektrik sensör**ün merceği parçanın +X yönüne bakar. *Difüz* kipte cisimden yansıyan ışığı görür: menzil beyaz kart (%90 yansıtma) içindir; yansıyan ışık uzaklığın karesiyle azaldığından koyu cisimde kısalır (kauçuk, %8: 300 mm'lik sensörde yaklaşık 90 mm). *Reflektörlü* ve *karşılıklı* kipte ışın menzil uzaklığındaki reflektöre ya da alıcıya gider, rengi ne olursa olsun araya giren her cisim keser. **Çıkış açık** ayarı OUT'un cisim varken mi yokken mi yüksek olacağını seçer; çıkış **tepki süresi** kadar gecikir. Dünya çalışırken ışın sahnede çizilir.
 
 **Sınır anahtarı**nın makaralı kolu +X yönüne uzanır. Bir cisim makarayı **ön strok**tan fazla bastırınca C–NO kapanır, C–NC açılır; yarım milimetre geri gelince bırakır. Kontaklar devrede gerçek anahtardır: bir PLC girişine, Modbus modülüne, röleye ya da doğrudan motorun devresine bağlanır.
 
@@ -424,7 +424,7 @@ açıklık** (bant boyunca, ortadan) ve **genişliği**; her silindire **itme pl
 
 ### Acil durdurma, emniyet rölesi ve koruma kapısı
 
-**Parçalar → Robot Hücresi** altında (*Güvenlik*). **Acil durdurma** kilitlenen kırmızı bir mantar butondur, iki NC kontağı vardır
+**Mekanik → Robot hücresi** altında (*Güvenlik*). **Acil durdurma** kilitlenen kırmızı bir mantar butondur, iki NC kontağı vardır
 (11–12, 21–22): dünyada tıklamak (ya da denetçideki **Kapat/Aç**, API'de `switch.set`) ona basar, iki kontak da açılır ve
 çevirerek bırakılana dek açık kalır. **Koruma kapısı anahtarı** kapının dili başındayken iki kanalını kapalı tutar (başı +X'e
 bakar; 12 mm içindeki bir cisim dil sayılır, 8 mm girince kapanır), kapı açılınca onları zorla açar. **Emniyet rölesi**
@@ -436,7 +436,7 @@ kontaktörün bobinine ya da robotun SAFE girişine bağlayın.
 
 ### PLC (Yapısal Metin)
 
-**Parçalar → Robot Hücresi → PLC** sekiz sayısal girişi (I0–I7 → `%IX0.0`–`%IX0.7`) ve sekiz çıkışı (Q0–Q7 ← `%QX0.0`–`%QX0.7`) olan, IEC 61131-3 Yapısal Metin (ST) çalıştıran bir PLC'dir. Her **çevrim süresinde** girişleri okur (G/Ç geriliminin yarısının üstü 1), programı bir kez çalıştırır ve çıkışları yazar. Denetçideki düzenleyicide program yazılırken denetlenir; hata satırıyla birlikte gösterilir. **Kaydet ve PLC'ye yükle** dünya çalışırken programı PLC'ye de yükler (soğuk başlar). Panelde RUN/STOP, tarama sayısı, giriş ve çıkış bitleri ve değişkenler canlı görünür; PLC'nin lambası RUN'da yeşil, STOP'ta kırmızıdır.
+**Mekanik → Robot hücresi → PLC** sekiz sayısal girişi (I0–I7 → `%IX0.0`–`%IX0.7`) ve sekiz çıkışı (Q0–Q7 ← `%QX0.0`–`%QX0.7`) olan, IEC 61131-3 Yapısal Metin (ST) çalıştıran bir PLC'dir. Her **çevrim süresinde** girişleri okur (G/Ç geriliminin yarısının üstü 1), programı bir kez çalıştırır ve çıkışları yazar. Denetçideki düzenleyicide program yazılırken denetlenir; hata satırıyla birlikte gösterilir. **Kaydet ve PLC'ye yükle** dünya çalışırken programı PLC'ye de yükler (soğuk başlar). Panelde RUN/STOP, tarama sayısı, giriş ve çıkış bitleri ve değişkenler canlı görünür; PLC'nin lambası RUN'da yeşil, STOP'ta kırmızıdır.
 
 **Çalışma alanı…** (Yapısal Metin ve merdiven PLC'lerinde) programı kendi penceresinde açar: solda proje ağacı (program, değişkenler, programın tanımladığı fonksiyon blokları ve fonksiyonlar; birine tıklayınca satırına gidilir) ve blok kütüphanesi (zamanlayıcılar, sayıcılar, kenarlar, tutucular, Modbus, fonksiyonlar; tıklayınca çağrısı imlecin yerine yazılır), ortada **Program**, **Değişkenler** ve **İzleme** sekmeleri, altta konsol. **Değişkenler** `VAR` bloklarını tablo olarak gösterir: bölüm, ad, adres (`%IX0.0`, `%QX0.0`, `%MW0`), tür, ilk değer, açıklama ve dünya çalışırken canlı değer; tabloda yapılan her değişiklik program metnine yazılır, tablonun tutamadığı satırlar (aynı satırda birden çok ad, `TYPE` blokları) olduğu gibi kalır. **İzle** kutusu işaretli değişkenler (en çok dört) **İzleme** sekmesinde son saniyeleriyle çizilir. Konsol denetimin iletilerini gösterir; bir hataya tıklayınca satırına gidilir. Başlıkta RUN/STOP, tarama sayısı ve çevrim süresi canlı yazar; **Kaydet ve PLC'ye yükle** (Ctrl+S) programı kaydeder, dünya çalışıyorsa PLC'ye de yükler. Merdiven PLC'sinde **Program** sekmesi merdiven düzenleyicisidir (canlı kontaklar ve bobinlerle), değişken tablosu bildirimleri düzenler (**Metin olarak** düğmesiyle `VAR` blokları metin olarak da), kütüphanedeki TON, TOF, TP, CTU ve kenar blokları seçili hücreye konur.
 
@@ -529,7 +529,7 @@ Dünya çalışırken panel canlıdır: lambalar, sayılar, çubuk ve kadran pro
 
 ### Pnömatik silindir
 
-**Parçalar → Robot Hücresi → Pnömatik Silindir** çift etkili bir silindir ve üstündeki tek bobinli 5/2 valftir; mil parçanın +X yönünde çıkar. **SOL** bobini enerjilenince (bobin gerilimin %70'inde çeker, %40'ında bırakır) besleme ön hazneye, arka hazne egzoza bağlanır ve piston ileri gider; bobin bırakılınca geri döner. Her hazne kendi hava kütlesi ve sıcaklığıyla çözülür: valften akış ISO 6358'e göredir (kritik basınç oranının altında boğulmuş), dolan hava ısınır, genleşen soğur, duvar oda sıcaklığına çeker. Pistonu basınç × alan iter, contalar sürtünür; uçlarda strok biter. **Hız ayarı** egzozu kısar (çıkış kısmalı hız denetimi). **EXT** ve **RET** uç konumlardaki manyetik sensörlerin çıkışlarıdır. Bobin devrede gerçek bir yüktür: bir Modbus modülünün, kartın ya da sınır anahtarının devresinden sürülür. Mil kutuları iter; panelde konum, hız, iki haznenin basıncı, kuvvet ve harcanan hava (normal litre) görünür.
+**Mekanik → Robot hücresi → Pnömatik Silindir** çift etkili bir silindir ve üstündeki tek bobinli 5/2 valftir; mil parçanın +X yönünde çıkar. **SOL** bobini enerjilenince (bobin gerilimin %70'inde çeker, %40'ında bırakır) besleme ön hazneye, arka hazne egzoza bağlanır ve piston ileri gider; bobin bırakılınca geri döner. Her hazne kendi hava kütlesi ve sıcaklığıyla çözülür: valften akış ISO 6358'e göredir (kritik basınç oranının altında boğulmuş), dolan hava ısınır, genleşen soğur, duvar oda sıcaklığına çeker. Pistonu basınç × alan iter, contalar sürtünür; uçlarda strok biter. **Hız ayarı** egzozu kısar (çıkış kısmalı hız denetimi). **EXT** ve **RET** uç konumlardaki manyetik sensörlerin çıkışlarıdır. Bobin devrede gerçek bir yüktür: bir Modbus modülünün, kartın ya da sınır anahtarının devresinden sürülür. Mil kutuları iter; panelde konum, hız, iki haznenin basıncı, kuvvet ve harcanan hava (normal litre) görünür.
 
 **Valf** `çift bobin` yapılırsa (ya da *çift bobinli* hazır parçayla) valf yaysızdır: **SOL** ileri, **SOL2** geri gönderir, ikisi de bırakılınca son konumunda kalır (hafızalı valf), ikisi birden enerjiliyse kımıldamaz. Elektrik kesilince silindir olduğu yerde kalsın isteniyorsa bu valf seçilir.
 
@@ -539,14 +539,14 @@ odanın havasını solur, beslemeden hava almaz: çift etkili bir strokun yarıs
 strok sonunda %12'si kadar geri iter (**Yay kuvveti** altında ayarlanır); duvara dayalı Ø20 tek etkili silindir 6 barda
 188,5 N eksi yayın 18 N'ini iter.
 
-**Parçalar → Robot Hücresi → Döner Aktüatör** 5/2 valfli, kremayer-pinyonlu bir döner aktüatördür: enerjilenince üstündeki
+**Mekanik → Robot hücresi → Döner Aktüatör** 5/2 valfli, kremayer-pinyonlu bir döner aktüatördür: enerjilenince üstündeki
 tabla parçanın +Z ekseni çevresinde **dönme açısı** kadar (90° ya da 180°) döner, bırakılınca geri döner. Silindirin havasıdır:
 kremayer pinyonun yarıçapı × açı kadar yol alır, tork basınç × piston alanı × o yarıçaptır (Ø32, 8 mm pinyon, 6 bar: 3,86 N·m).
 Döndürmek için tablaya bir parça bağlanır; EXT ve RET uç sensörleridir.
 
 ### Kompresör ve hava tankı
 
-**Parçalar → Robot Hücresi → Kompresör** pistonlu bir kompresör, tankı ve basınç anahtarıdır:
+**Mekanik → Robot hücresi → Kompresör** pistonlu bir kompresör, tankı ve basınç anahtarıdır:
 
 - tank basıncı **çalışma basıncına** (öntanımlı 6 bar) düşünce motor çalışır, **durma basıncında** (8 bar) durur; pompa **serbest hava verimi** kadar hava basar, karşısındaki basınç arttıkça biraz azalarak;
 - silindirin **Hava kaynağı**na kompresörün adı yazılırsa (ör. `KMP1`) silindir havasını o tanktan alır. Besleme, silindirin kendi **besleme basıncı** (regülatör) ile tank basıncından küçük olanıdır;
@@ -565,14 +565,14 @@ Vakum tutunca vantuzun körüğü kapanır ve parçayı kendiliğinden en çok 1
 
 ### Hidrolik silindir ve hidrolik ünite
 
-**Parçalar → Robot Hücresi → Hidrolik Silindir** çift etkili bir silindir ve üstündeki 4/3 yön valfidir (kapalı orta konum, yaylı merkezleme); mil parçanın +X yönünde çıkar. **SOLA** enerjilenince basınç ön hazneye gider ve piston ileri çıkar, **SOLB** enerjilenince arka hazneye gider ve geri döner; ikisi de bırakılınca kanallar kapanır, sıkışan yağ mili olduğu yerde tutar (elektrik kesilince yük düşmez).
+**Mekanik → Robot hücresi → Hidrolik Silindir** çift etkili bir silindir ve üstündeki 4/3 yön valfidir (kapalı orta konum, yaylı merkezleme); mil parçanın +X yönünde çıkar. **SOLA** enerjilenince basınç ön hazneye gider ve piston ileri çıkar, **SOLB** enerjilenince arka hazneye gider ve geri döner; ikisi de bırakılınca kanallar kapanır, sıkışan yağ mili olduğu yerde tutar (elektrik kesilince yük düşmez).
 
 - **Hız**, valfin iki kenarındaki akıştan gelir: basınç tarafından giren ve tanka çıkan yağ aynı hızla akar, her kenarda Q = Kv √Δp (türbülanslı lüle akışı). **Valf anma debisi** bir kenarın 10 bar düşümdeki debisidir. Yük arttıkça giriş kenarındaki düşüm azalır ve silindir yavaşlar.
 - **Kuvvet** basınç × alandır. Yük yağın verebileceğinden büyükse silindir durur. Uç konumda ya da bir engele dayanınca pompanın debisi emniyet valfinden döner, basınç valfin ayarına çıkar ve silindir tam kuvvetle iter.
 - Geri dönüş daha hızlıdır: milin tarafındaki alan daha küçük olduğundan aynı debi pistonu daha hızlı taşır.
 - Bobinler devrede gerçek yüktür (öntanımlı 10 W: 24 V'ta 0,42 A). Hücre G/Ç'lerinin çıkışları 0,5 A'lik transistör çıkışlarıdır; daha güçlü bir bobin araya bir röle ister, yoksa çıkış ısınıp yanar.
 
-**Parçalar → Robot Hücresi → Hidrolik Ünite** bir elektrik motoru, sabit deplasmanlı dişli pompa, yağ tankı ve basınç emniyet valfidir:
+**Mekanik → Robot hücresi → Hidrolik Ünite** bir elektrik motoru, sabit deplasmanlı dişli pompa, yağ tankı ve basınç emniyet valfidir:
 
 - pompanın debisi **deplasman × devir**dir (%93 hacimsel verimle): 8 cm³ × 1450 dev/dk ≈ 10,8 L/dk;
 - silindirin **Hidrolik ünite**sine ünitenin adı yazılırsa (ör. `HPU1`) silindir ondan beslenir. Hat basıncı, pompanın debisi silindirlerin çektiği ile emniyet valfinden tanka dönenin toplamına eşit olduğu yerdedir: valf geniş, pompa küçükse silindirlerin hızı pompanın debisiyle sınırlanır (Ø40 mm'lik silindir 10,8 L/dk ile ≈ 0,14 m/s);
@@ -603,7 +603,7 @@ Böylece yazılımın bozuk ölçüme tepkisi denenir: yönü tümleyen hesabın
 
 ### Modbus TCP uzak G/Ç
 
-**Parçalar → Robot Hücresi → Modbus TCP Uzak G/Ç** modülünün 8 sayısal girişi (DI1–DI8) ve 8 sayısal çıkışı (DO1–DO8) vardır; kablolarla ışık perdesine, konveyörün fotoseline, robotun girişlerine bağlanır. Dünya çalışırken modül bir Modbus TCP sunucusudur (öntanımlı `127.0.0.1:5020`, birim 1): aynı bilgisayardaki PLC, HMI ya da SCADA programı (Codesys, Node-RED, `pymodbus` …) gerçek bir modüle bağlanır gibi bağlanır. **Dinlenen adres** `0.0.0.0` yapılırsa ağdaki başka bilgisayarlar da bağlanabilir.
+**Mekanik → Robot hücresi → Modbus TCP Uzak G/Ç** modülünün 8 sayısal girişi (DI1–DI8) ve 8 sayısal çıkışı (DO1–DO8) vardır; kablolarla ışık perdesine, konveyörün fotoseline, robotun girişlerine bağlanır. Dünya çalışırken modül bir Modbus TCP sunucusudur (öntanımlı `127.0.0.1:5020`, birim 1): aynı bilgisayardaki PLC, HMI ya da SCADA programı (Codesys, Node-RED, `pymodbus` …) gerçek bir modüle bağlanır gibi bağlanır. **Dinlenen adres** `0.0.0.0` yapılırsa ağdaki başka bilgisayarlar da bağlanabilir.
 
 | Modbus | Adres | Anlamı |
 | --- | --- | --- |

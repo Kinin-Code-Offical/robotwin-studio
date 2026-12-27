@@ -323,7 +323,8 @@ namespace RobotTwin.CoreSim.Sandbox
         public const string LineProgram =
             "(* Üretim hattı: I0 ayıklama fotoseli, I1 emniyet rölesi (hat çalışabilir); Q0 itici, Q1 konveyör.\n" +
             "   Her ikinci kutu iticiyle ret tablasına; emniyet açılınca bant ve itici durur.\n" +
-            "   Fotosel kapının 35 cm önünde: kutu 0,3 m/s ile kapıya 1,25 s'de gelir (bant hızı değişirse bu süre de değişir). *)\n" +
+            "   Fotosel kapının 35 cm önünde: kutu 0,3 m/s ile kapıya 1,25 s'de gelir (bant hızı değişirse bu süre de değişir).\n" +
+            "   İstasyonun adımları: 0 ayrılacak kutuyu bekler, 1 kutu kapıya gider, 2 itici iter. *)\n" +
             "VAR\n" +
             "    Foto AT %IX0.0 : BOOL;\n" +
             "    Guvenli AT %IX0.1 : BOOL;\n" +
@@ -333,6 +334,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "    Gecikme : TON;\n" +
             "    Vur : TP;\n" +
             "    Istek : BOOL;\n" +
+            "    Adim : INT := 0;\n" +
             "    Sayac AT %MW0 : INT := 0;\n" +
             "    Ayiklanan AT %MW1 : INT := 0;\n" +
             "END_VAR\n" +
@@ -346,6 +348,7 @@ namespace RobotTwin.CoreSim.Sandbox
             "IF Gecikme.Q THEN Istek := FALSE; END_IF\n" +
             "Vur(IN := Gecikme.Q, PT := T#900ms);\n" +
             "Itici := Vur.Q AND Guvenli;\n" +
+            "IF Vur.Q THEN Adim := 2; ELSIF Istek THEN Adim := 1; ELSE Adim := 0; END_IF\n" +
             "Bant := Guvenli;\n";
 
         private static string Fmt(string name, double x, double y, double z) =>

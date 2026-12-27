@@ -1,6 +1,6 @@
 # RobotWin Studio kullanım kılavuzu
 
-RobotWin Studio ile bir robot projesini baştan sona tek uygulamada yaparsınız: devreyi çizer, PCB'sini çıkarır, kodunu yazar, gövdesini modeller, sonra hepsini gerçek fizikli bir dünyada birlikte çalıştırırsınız.
+RobotWin Studio ile bir mühendislik projesini baştan sona tek uygulamada yaparsınız: devreyi çizer, PCB'sini çıkarır, kodunu yazar, gövdesini modeller, sonra hepsini gerçek fizikli bir dünyada birlikte çalıştırırsınız.
 
 ![RobotWin Studio başlangıç sayfası](../images/home.png)
 

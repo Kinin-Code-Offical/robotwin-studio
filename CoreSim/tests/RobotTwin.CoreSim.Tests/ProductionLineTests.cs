@@ -44,10 +44,15 @@ namespace RobotTwin.CoreSim.Tests
             var (bin, pallet, belt, other) = Where(r, before);
             var plc = r.Physics.PlcOf(r.World.Objects.First(o => o.Name == "PLC").Id)!;
             _out.WriteLine($"62 s: kasada {bin}, palette {pallet}, bantta {belt}, başka yerde {other}");
+            _out.WriteLine($"çevrimler: {string.Join(" ", plc.Cycles.Select(c => c.ToString("0.00")))} s · adımlar: {string.Join(" ", plc.Steps.Select(s => $"{s.Key}: {s.Value.Seconds:0.00} s/{s.Value.Visits}"))}");
             Assert.Equal(0, other);   // no carton lost on the floor
             Assert.InRange(bin, 5, 7);   // a carton every 5 s, every second one sorted out
             Assert.InRange(pallet, 4, 6);
             Assert.True(bin + pallet + belt >= 11);
+            // [hat-adim] the station's steps: every second carton is a cycle, 1.25 s on its way to the gate and 0.9 s of the pusher in it
+            Assert.All(plc.Cycles.Skip(1), c => Assert.InRange(c, 9.5, 10.5));
+            Assert.InRange(plc.Steps[1].Seconds / plc.Steps[1].Visits, 1.24, 1.27);
+            Assert.InRange(plc.Steps[2].Seconds / plc.Steps[2].Visits, 0.89, 0.92);
         }
 
         /// <summary>[hat-kablo] Six wires lay over the belt, 1–33 mm above it: every carton dragged them, and at 13.5 s one had pulled a plug out of its socket.</summary>

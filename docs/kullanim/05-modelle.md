@@ -149,7 +149,7 @@ Paneller öbür sayfalardaki gibidir: **Kütüphane** solda, **Parçalar** ve **
 | Sekme | İçinde |
 | --- | --- |
 | **Nesne** | Dönüşüm (Konum, Döndürme ve Ölçek, her biri tek satırda X · Y · Z; harfi sürüklemek değeri değiştirir), Boyut ve şeklin kendi ölçüleri |
-| **Geçmiş** | Özellik geçmişi ve **Kes, kırp, birleştir**; işini yapmayan bir özellik varsa sekmede ⚠ |
+| **İşlemler** | Özellik geçmişi ve **Kes, kırp, birleştir** (delik sihirbazı da burada: yüzde gezdirilen imleç deliğin ağzını gösterir, tıklamak açar); işini yapmayan bir özellik varsa sekmede ⚠ |
 | **Malzeme** | Malzeme, doluluk, katman ya da lif yönü, renk (renk kutusu paleti açar, yanına #RRGGBB yazılır) ve gölgelendirme |
 | **Analiz** | Ölçüm (boyut, hacim, kütle, ağırlık merkezi, atalet) ve 3B baskı denetimi |
 
