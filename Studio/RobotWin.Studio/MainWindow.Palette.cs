@@ -267,7 +267,8 @@ namespace RobotWin.Studio
                 ("X-ray (saydam)", "Alt+Z", "transparent see-through", () => _model.Shade(Modeling.ShadingMode.XRay)),
                 ("Kenarlar", null, "edges tel kafes", () => _model.ToggleEdges()),
                 ("İçe aktar…", null, "import stl obj step ply", () => _model.Import()),
-                ("Dışa aktar…", null, "export stl obj step ply 3mf dxf pdf teknik resim technical drawing", () => _model.Export()),
+                ("Dışa aktar…", null, "export stl obj step ply 3mf dxf pdf", () => _model.Export()),
+                ("Teknik resim…", null, "technical drawing sheet section detail kesit ayrıntı pafta pdf svg dxf", () => _model.TechnicalDrawing()),
             })
             {
                 var run = act;

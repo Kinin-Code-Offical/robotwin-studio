@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RobotTwin.CoreSim.Formats;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
@@ -167,11 +168,11 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A view's lines on the sheet: the view's middle at (<paramref name="cx"/>, <paramref name="cy"/>), <paramref name="s"/> points a metre.</summary>
-        private static int DrawView(VectorPlot plot, MeshModel mesh, Vec3 view, Vec3 up, double cx, double cy, double s, bool hidden, string name, List<(double X1, double Y1, double X2, double Y2)>? drawn = null)
+        private static int DrawView(VectorPlot plot, MeshModel mesh, Vec3 view, Vec3 up, double cx, double cy, double s, bool hidden, string name, List<(double X1, double Y1, double X2, double Y2)>? drawn = null, Kept? kept = null)
         {
             var (u0, v0, u1, v1) = Extent(mesh, view, up);
             double um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
-            var lines = HiddenLines.Project(mesh, view, up, 30, hidden);
+            var lines = kept?.Lines(mesh, view, up, hidden) ?? HiddenLines.Project(mesh, view, up, 30, hidden);
             foreach (var l in lines)
             {
                 var (x1, y1, x2, y2) = (cx + (l.U1 - um) * s, cy - (l.V1 - vm) * s, cx + (l.U2 - um) * s, cy - (l.V2 - vm) * s);
@@ -248,19 +249,31 @@ namespace RobotTwin.CoreSim.Automation
 
             /// <summary>Holes no view looks straight into.</summary>
             public int TiltedHoles { get; set; }
+
+            /// <summary>[kesit-gorunus] A4 … A0, landscape.</summary>
+            public string SheetName { get; set; } = "A4";
+
+            /// <summary>Where each view, section and detail stands.</summary>
+            public IReadOnlyList<SheetView> Views { get; set; } = Array.Empty<SheetView>();
+
+            /// <summary>The letters of the sections and details asked for that do not meet the part.</summary>
+            public IReadOnlyList<string> LeftOut { get; set; } = Array.Empty<string>();
         }
 
         /// <summary>One part on a sheet: front, top, left and isometric views at a standard scale, its sizes, its title block.</summary>
-        public static PartDrawing Part(WorldObject o, IWorldGeometry geometry, bool hidden = true) =>
+        public static PartDrawing Part(WorldObject o, IWorldGeometry geometry, SheetSetup? setup = null) =>
             Part(o.Name, SurfaceOf(o, geometry) ?? throw new ArgumentException("'" + o.Name + "' has no surface to draw"),
                 o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-",
-                o.MassKg ?? geometry.GeometryOf(o).MassKg, hidden);
+                o.MassKg ?? geometry.GeometryOf(o).MassKg, setup);
 
         /// <summary>[teknik-resim] The sheet of a part given by its surface (metres); its material by the library's name, "-" for none.</summary>
-        public static PartDrawing Part(string name, MeshModel mesh, string material, double massKg, bool hidden = true)
+        public static PartDrawing Part(string name, MeshModel mesh, string material, double massKg, SheetSetup? setup = null) => Part(name, mesh, material, massKg, setup, new Kept());
+
+        internal static PartDrawing Part(string name, MeshModel mesh, string material, double massKg, SheetSetup? setup, Kept kept)
         {
+            bool hidden = setup?.Hidden ?? true;
             var b = mesh.Bounds;
-            var holes = HolesOf(mesh, out int tilted);
+            var (holes, tilted) = kept.HolesIn(mesh);
             // the holes' table stands on the right, over the title block
             int rows = holes.Count == 0 ? 0 : holes.Count + 1 + (tilted > 0 ? 1 : 0);
             bool wide = rows > TableRows(SheetH);
@@ -272,16 +285,23 @@ namespace RobotTwin.CoreSim.Automation
             double areaW = sheetW - x0 - Border - 10 - 2 * Gap - tableW, areaH = sheetH - y0 - Border - 10 - 2 * Gap;
             double fit = Math.Min(areaW / Math.Max(W + D, 1e-9), areaH / Math.Max(H + D, 1e-9)) / PtPerM;
             double scale = StandardScale(fit), s = scale * PtPerM;
+            if (setup != null && setup.Sections.Count + setup.Details.Count > 0) return Sheet(name, mesh, material, massKg, setup, holes, tilted, scale, sheetW, kept);
             var plot = new VectorPlot(sheetW, sheetH);
-            var d = new PartDrawing { Plot = plot, Scale = scale, WidthMm = W * 1000, DepthMm = D * 1000, HeightMm = H * 1000, Holes = holes, TiltedHoles = tilted };
+            var d = new PartDrawing { Plot = plot, SheetName = wide ? "A3" : "A4", Scale = scale, WidthMm = W * 1000, DepthMm = D * 1000, HeightMm = H * 1000, Holes = holes, TiltedHoles = tilted };
 
             // first angle: front; its top view below; its left view to its right
             double fx = x0 + W * s / 2, fy = y0 + H * s / 2;
             double lx = x0 + W * s + Gap * 2 + D * s / 2, ty = y0 + H * s + Gap * 2 + D * s / 2;
             var drawn = new List<(double X1, double Y1, double X2, double Y2)>();
-            d.Lines += DrawView(plot, mesh, Front, Vec3.UnitZ, fx, fy, s, hidden, "front", drawn);
-            d.Lines += DrawView(plot, mesh, Left, Vec3.UnitZ, lx, fy, s, hidden, "left", drawn);
-            d.Lines += DrawView(plot, mesh, Top, Vec3.UnitY, fx, ty, s, hidden, "top", drawn);
+            var views = new List<SheetView>
+            {
+                new SheetView { Name = "front", X = x0, Y = y0, Width = W * s, Height = H * s, Scale = scale }, new SheetView { Name = "left", X = lx - D * s / 2, Y = y0, Width = D * s, Height = H * s, Scale = scale },
+                new SheetView { Name = "top", X = x0, Y = ty - D * s / 2, Width = W * s, Height = D * s, Scale = scale }
+            };
+            d.Views = views;
+            d.Lines += DrawView(plot, mesh, Front, Vec3.UnitZ, fx, fy, s, hidden, "front", drawn, kept);
+            d.Lines += DrawView(plot, mesh, Left, Vec3.UnitZ, lx, fy, s, hidden, "left", drawn, kept);
+            d.Lines += DrawView(plot, mesh, Top, Vec3.UnitY, fx, ty, s, hidden, "top", drawn, kept);
             Dimension(plot, x0, y0, x0 + W * s, y0, true, -1, 16, W * 1000);
             Dimension(plot, x0, y0, x0, y0 + H * s, false, -1, 16, H * 1000);
             Dimension(plot, lx - D * s / 2, y0, lx + D * s / 2, y0, true, -1, 16, D * 1000);
@@ -302,19 +322,25 @@ namespace RobotTwin.CoreSim.Automation
             if (isoW > 60 && isoH > 60)
             {
                 double si = Math.Min(isoW / Math.Max(iu1 - iu0, 1e-9), isoH / Math.Max(iv1 - iv0, 1e-9)) * 0.9;
-                d.Lines += DrawView(plot, mesh, Iso, Vec3.UnitZ, isoLeft + isoW / 2, isoTop + isoH / 2, si, false, "iso");
+                d.Lines += DrawView(plot, mesh, Iso, Vec3.UnitZ, isoLeft + isoW / 2, isoTop + isoH / 2, si, false, "iso", null, kept);
+                views.Add(new SheetView
+                {
+                    Name = "iso", X = isoLeft + isoW / 2 - (iu1 - iu0) * si / 2, Y = isoTop + isoH / 2 - (iv1 - iv0) * si / 2, Width = (iu1 - iu0) * si, Height = (iv1 - iv0) * si, Scale = si / PtPerM
+                });
             }
 
-            Frame(plot, name, new[]
-            {
-                ("Material", material == "-" ? material : CatalogueEnglish.Of(material)),   // [cizim-malzeme] the sheet is in English
-                ("Mass", N(Math.Round(massKg * 1000, 2)) + " g"),
-                ("Scale", ScaleText(scale)),
-                ("Units", "mm"),
-                ("Projection", "ISO 5456-2 first angle")
-            });
+            Titles(plot, name, material, massKg, scale);
             return d;
         }
+
+        private static void Titles(VectorPlot plot, string name, string material, double massKg, double scale) => Frame(plot, name, new[]
+        {
+            ("Material", material == "-" ? material : CatalogueEnglish.Of(material)),   // [cizim-malzeme] the sheet is in English
+            ("Mass", N(Math.Round(massKg * 1000, 2)) + " g"),
+            ("Scale", ScaleText(scale)),
+            ("Units", "mm"),
+            ("Projection", "ISO 5456-2 first angle")
+        });
 
         public sealed class BomItem
         {

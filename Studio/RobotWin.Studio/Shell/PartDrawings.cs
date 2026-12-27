@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Modeling;
 
 namespace RobotWin.Studio.Shell
 {
@@ -9,6 +10,7 @@ namespace RobotWin.Studio.Shell
     internal static class PartDrawings
     {
         public const string Pdf = "PDF teknik resim (*.pdf)|*.pdf";
+        public const string Svg = "SVG teknik resim (*.svg)|*.svg";
         public const string Dxf = "DXF üstten, milimetre (*.dxf)|*.dxf|DXF önden, milimetre (*.dxf)|*.dxf|DXF soldan, milimetre (*.dxf)|*.dxf";
 
         /// <summary>The view of the DXF kind picked: 0, 1, 2 in the order <see cref="Dxf"/> lists them.</summary>
@@ -16,9 +18,9 @@ namespace RobotWin.Studio.Shell
 
         public static bool Is(string path) => Path.GetExtension(path).ToLowerInvariant() is ".pdf" or ".dxf";
 
-        public static byte[] Bytes(string path, int kind, string name, MeshModel surface, string material, double massKg) =>
+        public static byte[] Bytes(string path, int kind, string name, MeshModel surface, string material, double massKg, SheetSetup? setup = null) =>
             Path.GetExtension(path).Equals(".dxf", StringComparison.OrdinalIgnoreCase)
                 ? WorldDrawing.Dxf(surface, View(kind)).Bytes()
-                : WorldDrawing.Part(name, surface, material, massKg).Plot.Pdf();
+                : WorldDrawing.Part(name, surface, material, massKg, setup).Plot.Pdf();
     }
 }

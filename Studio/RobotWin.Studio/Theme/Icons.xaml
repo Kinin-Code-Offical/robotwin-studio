@@ -166,6 +166,10 @@
     <Geometry x:Key="I.ShadeSolid">M12,4 A8,8 0 1 1 11.99,4 Z</Geometry>
     <Geometry x:Key="I.ShadeXray">M12,3 A9,9 0 1 1 11.99,3 M12,8 A4,4 0 1 1 11.99,8 M3,12 H8 M16,12 H21</Geometry>
     <Geometry x:Key="I.Edges">M4,4 H20 V20 H4 Z M4,12 H20 M12,4 V20 M4,4 L20,20</Geometry>
+    <Geometry x:Key="I.CutUpright">M8,2 V6 M8,9 V10.5 M8,13.5 V15 M8,18 V22 M8,4 H18 M15,1 L18,4 L15,7 M8,20 H18 M15,17 L18,20 L15,23</Geometry>
+    <Geometry x:Key="I.CutLevel">M2,16 H6 M9,16 H10.5 M13.5,16 H15 M18,16 H22 M4,16 V6 M1,9 L4,6 L7,9 M20,16 V6 M17,9 L20,6 L23,9</Geometry>
+    <Geometry x:Key="I.DetailView">M2,18 A3.5,3.5 0 1 0 9,18 A3.5,3.5 0 1 0 2,18 M9,9 A6.5,6.5 0 1 0 22,9 A6.5,6.5 0 1 0 9,9 M8,15.5 L11,13.5 M12.5,9 H18.5 M15.5,6 V12</Geometry>
+    <Geometry x:Key="I.HiddenLines">M3,5 H21 V19 H3 Z M9,5 V7.5 M9,10.5 V13.5 M9,16.5 V19 M15,5 V7.5 M15,10.5 V13.5 M15,16.5 V19</Geometry>
     <Geometry x:Key="I.Section">M5,10 L12,6 L19,10 V14 M5,10 V14 M12,14 V10 M5,10 L12,14 L19,10 M2,15 H22 M5,18 H19</Geometry>
     <Geometry x:Key="I.Analysis">M12,3 A9,9 0 1 1 11.99,3 M4,9 C9,11 15,11 20,9 M3.5,14 C9,16.5 15,16.5 20.5,14</Geometry>
     <Geometry x:Key="I.Stress">M4,5 V19 M4,10 H17 V14 H4 M19,4 V9 M17,7 L19,9 L21,7</Geometry>

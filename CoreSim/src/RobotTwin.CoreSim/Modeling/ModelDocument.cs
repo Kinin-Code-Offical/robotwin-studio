@@ -471,6 +471,10 @@ namespace RobotTwin.CoreSim.Modeling
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string? Grain { get; set; }
 
+        /// <summary>[kesit-gorunus] The sections and details of its technical drawing; null for the plain sheet.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public SheetSetup? Drawing { get; set; }
+
         /// <summary>Display colour "#RRGGBB".</summary>
         public string Color { get; set; } = "#B9BFC9";
 
@@ -618,6 +622,7 @@ namespace RobotTwin.CoreSim.Modeling
             c.Transform = Transform.Clone();
             c.Primitive = Primitive?.Clone();
             c.Reference = Reference?.Clone();
+            c.Drawing = Drawing?.Clone();
             c.Features = Features?.Select(f => f.Clone()).ToList();
             c.Regions = Regions?.Select(r => r.Clone()).ToList();   // [mesh-bolge]
             c.Laminate = Laminate?.Clone();   // [kompozit]
@@ -674,6 +679,10 @@ namespace RobotTwin.CoreSim.Modeling
         public double GridMm { get; set; } = 1;
 
         public List<ModelObject> Objects { get; set; } = new List<ModelObject>();
+
+        /// <summary>[kesit-gorunus] The sections and details of the whole part's technical drawing; null for the plain sheet.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public SheetSetup? Drawing { get; set; }
 
         /// <summary>[param] Named values and formulas the dimensions can use (Modeling/ModelParameters.cs); null when none.</summary>
         public List<ModelParameter>? Parameters { get; set; }

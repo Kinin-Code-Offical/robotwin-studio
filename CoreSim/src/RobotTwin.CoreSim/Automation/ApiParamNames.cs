@@ -28,6 +28,7 @@ namespace RobotTwin.CoreSim.Automation
             "spring", "swing_axis", "swing_deg", "tightening_torque", "turn", "turn_drive", "upper",
             "infill", "soldered_a", "soldered_b",   // [nesne-api]
             "grain",   // [katman-dayanimi]
+            "at_mm", "details", "flip", "radius_mm",   // [kesit-gorunus]
             "comments", "description", "grid_mm", "parent", "smooth_deg", "visible",   // [parca-gorunus] model.edit set, about; model.constrain
             "arm_length", "axle_x", "axle2_x", "breakable", "pitch_deg", "prop_diameter", "role", "tyre", "wheel_width",   // [arac-yerlesim] circuit.edit vehicle, mount
             "servo", "servo_scale", "servo_zero_deg",   // [arac-kollari] circuit.edit link

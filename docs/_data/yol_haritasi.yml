@@ -8112,13 +8112,13 @@ asamalar:
     not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: OCCT ile katı modelleme (ekstrüzyon, döndürme, pah, yuvarlatma, kabuk, delik özellikleri B-rep üzerinde), topolojik adlandırma (özellik ağacı değişince seçilen yüzler kaybolmasın), STEP ve IGES alıp verme B-rep olarak. Bitti: bir mahfaza 20 özellikle modellenip STEP olarak başka bir CAD''de açılıyor.'
   - id: d10-12
     baslik: Teknik resim oluşturma ve tolerans yönetimi
-    ayrinti: 'Bir parçanın üç görünüşlü ölçülü resmi delik tablosuyla PDF, bir görünüşü 1:1 DXF olarak alınır; montajın patlatılmış resmi ve parça listesi, iki yüz arasındaki aralığın bağlardan bulunan tolerans zinciri (en kötü durum, ±3σ, sınır dışı pay) var. Kesit ve ayrıntı görünüşü ile geometrik tolerans çerçeveleri yok.'
+    ayrinti: 'Bir parçanın üç görünüşlü ölçülü resmi delik tablosuyla PDF, bir görünüşü 1:1 DXF olarak alınır; montajın patlatılmış resmi ve parça listesi, iki yüz arasındaki aralığın bağlardan bulunan tolerans zinciri (en kötü durum, ±3σ, sınır dışı pay) var. Paftaya kesit ve ayrıntı görünüşü kendi penceresinde konur. Geometrik tolerans çerçeveleri yok.'
     alan: CAD
     oncelik: P3
     kim: Ana oturum
     durum: kismen
     dis: '10.12'
-    kanit: 'CoreSim/src/RobotTwin.CoreSim/Automation/WorldDrawing.cs, WorldDrawing.Holes.cs, PartHoles.cs, Formats/DxfDrawing.cs, Sandbox/ToleranceLoop.cs; PartDrawingTests, ToleranceLoopTests; docs/gelistirici/tasarim/teknik-resim.md'
+    kanit: 'CoreSim/src/RobotTwin.CoreSim/Automation/WorldDrawing.cs, WorldDrawing.Holes.cs, WorldDrawing.Sheet.cs, PartHoles.cs, Formats/DxfDrawing.cs, Sandbox/ToleranceLoop.cs, Studio/RobotWin.Studio/Shell/DrawingWindow.cs; PartDrawingTests, SheetSectionTests, SheetSectionApiTests, ToleranceLoopTests; docs/gelistirici/tasarim/teknik-resim.md, teknik-resim-kesit.md'
     not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: 2B teknik resim (görünüşler, kesitler, detay), ölçülendirme, GD&T çerçeveleri, delik ve diş tabloları, PDF ve DXF çıktısı; tolerans yığını hesabı (en kötü durum ve RSS). Bitti: bir parçanın üç görünüşlü ölçülü resmi PDF olarak, bir montajın tolerans yığını raporu.'
   - id: d7-11
     baslik: PCB sinyal bütünlüğü ve parazitik etkiler

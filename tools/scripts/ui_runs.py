@@ -26,6 +26,7 @@ WINDOWS = {
     'part creator': ['--page', 'library', '--fault', 'creator'],
     'library manager': ['--page', 'library', '--fault', 'manager'],
     'materials': WORLD + ['material-editor', '--wait', '3'],
+    'drawing sheet': ['--page', 'model', '--fault', 'drawing', '--wait', '2'],
     'tolerance chain': WORLD + ['tolerance', '--wait', '2'],
     'experiment': ['ROBOTWIN_EXPERIMENT=1'] + WORLD + ['sarkac'],
     'measure graph': ['ROBOTWIN_EXPERIMENT=graph'] + WORLD + ['sarkac'],

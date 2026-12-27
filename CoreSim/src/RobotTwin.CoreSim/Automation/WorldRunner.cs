@@ -2305,6 +2305,7 @@ namespace RobotTwin.CoreSim.Automation
                 if (o.Kind is WorldObjectKind.Body or WorldObjectKind.Model && Geometry.GeometryOf(o) is var solid && WorldPhysics.GrainOf(o, solid.Max - solid.Min) is { } grain)   // [katman-dayanimi]
                     (j["grain"], j["grain_axis"]) = (WorldPhysics.GrainGiven(o) == null ? "auto" : WorldPhysics.GrainName(grain), WorldPhysics.GrainName(grain));
                 if (WorldLayers.LayerOf(o) is > 0 and var layer) j["layer"] = LayerName(layer);
+                if (o.Drawing != null) j["drawing"] = ApiSession.SheetJson(o.Drawing);   // [kesit-gorunus]
                 if (o.Parameters.Any(p => p.Key != WorldLayers.LayerKey && p.Key != WorldPhysics.GrainKey))
                     j["params"] = new JsonObject(o.Parameters.Where(p => p.Key != WorldLayers.LayerKey && p.Key != WorldPhysics.GrainKey).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
                 if (o.Kind == WorldObjectKind.Body)

@@ -183,6 +183,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Infill fraction for 3D-printed models and bodies (mass).</summary>
         public double Infill { get; set; } = 1.0;
 
+        /// <summary>[kesit-gorunus] The sections and details of its technical drawing; null for the plain sheet.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Modeling.SheetSetup? Drawing { get; set; }
+
         public WorldObject Clone()
         {
             var json = JsonSerializer.Serialize(this, RobotWinFormats.Json);

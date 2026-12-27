@@ -409,6 +409,14 @@ namespace RobotWin.Studio.Shell
         public static readonly Color LogicUndefined = Color.FromRgb(0xE8, 0xA3, 0x3D);
         public static readonly Color CurrentPath = Color.FromRgb(0xE8, 0xA3, 0x3D);
 
+        /// <summary>The brush of a printed colour, given as 0xRRGGBB: a sheet is white in every theme, and its lines keep the colours they are printed in.</summary>
+        public static Brush Print(uint rgb)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+            brush.Freeze();
+            return brush;
+        }
+
         public static bool Light { get; private set; }
         public static Color Paper { get; private set; } = Color.FromRgb(0x0E, 0x0E, 0x10);
         public static Color GridDot { get; private set; } = Color.FromRgb(0x24, 0x24, 0x28);

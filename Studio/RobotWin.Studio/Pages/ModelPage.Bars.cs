@@ -70,6 +70,7 @@ namespace RobotWin.Studio.Pages
             var menu = new ContextMenu { PlacementTarget = MoreButton, Placement = PlacementMode.Bottom };
             menu.Items.Add(Item(Lang.T("İçe aktar…"), null, Import));
             menu.Items.Add(Item(Lang.T("Dışa aktar…"), null, Export));
+            menu.Items.Add(Item(Lang.T("Teknik resim…"), null, TechnicalDrawing));
             menu.IsOpen = true;
         }
 

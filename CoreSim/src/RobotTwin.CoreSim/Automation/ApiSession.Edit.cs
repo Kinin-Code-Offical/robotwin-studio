@@ -395,6 +395,7 @@ namespace RobotTwin.CoreSim.Automation
                 {
                     var o = Find(doc, op);
                     Common(doc, o, op);
+                    o.Drawing = KeptSheet(op, o.Drawing);   // [kesit-gorunus]
                     return o.Id;
                 }
 
@@ -915,7 +916,7 @@ namespace RobotTwin.CoreSim.Automation
             ["add_model"] = new[] { "op", "path", "objects", "origin", "name", "fixed", "mass_g", "material", "infill", "grain", "color", "layer", "position", "rpy_deg", "params" },
             ["scatter"] = new[] { "op", "shape", "count", "center", "radius", "size_min", "size_max", "seed", "material", "fixed" },
             ["move"] = new[] { "op", "id", "position", "rpy_deg" },
-            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "size", "infill", "grain", "color", "layer", "position", "rpy_deg", "params" },
+            ["set"] = new[] { "op", "id", "name", "fixed", "mass_g", "material", "size", "infill", "grain", "color", "layer", "position", "rpy_deg", "params", "drawing" },
             ["remove"] = new[] { "op", "id" },
             ["connect"] = new[] { "op", "a", "b", "name" }.Concat(CableFields).ToArray(),
             ["cable"] = new[] { "op", "cable", "name" }.Concat(CableFields).ToArray(),   // [nesne-api]

@@ -497,6 +497,10 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "drawing":   // [kesit-gorunus] Pages/ModelPage.Drawing.cs
+                    DrawingSnapshot(doc);
+                    break;
+
                 case "edithole":   // [duz-kenar] a plate with holes, its edges in edit mode
                 {
                     var plate = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);

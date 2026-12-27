@@ -914,7 +914,8 @@ namespace RobotWin.Studio.Pages
                     // [teknik-resim] the sheet, or one view at full size
                     var solids = set.Where(o => !o.IsReference).ToList();
                     string material = solids.Select(o => o.Material).Distinct().Count() == 1 ? solids[0].Material : "-";
-                    File.WriteAllBytes(dlg.FileName, PartDrawings.Bytes(dlg.FileName, dlg.FilterIndex - 6, name, mesh, material, ModelMeasure.Total(_ed.Doc, solids).MassG / 1000));
+                    File.WriteAllBytes(dlg.FileName, PartDrawings.Bytes(dlg.FileName, dlg.FilterIndex - 6, name, mesh, material, ModelMeasure.Total(_ed.Doc, solids).MassG / 1000,
+                        solids.Count == 1 ? solids[0].Drawing : _ed.Doc.Drawing));
                     _ed.Status(string.Format(CultureInfo.CurrentCulture, Lang.T("Teknik resim kaydedildi: {0}"), Path.GetFileName(dlg.FileName)));
                     return;
                 }

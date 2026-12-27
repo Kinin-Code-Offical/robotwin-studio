@@ -1493,7 +1493,7 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png|dxf, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso (drawing as dxf: top|front|left), width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, holes?, tilted_holes?, items?}",
+  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png|dxf, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), sections?: [{axis: x|y|z, at_mm: number, flip?: bool}] (drawing; else the object's own), details?: [{view: front|top|left|<a section's letter>, x_mm: number, y_mm: number, radius_mm: number, scale?: number}] (drawing), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso (drawing as dxf: top|front|left), width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, sheet?, scale?, sizes_mm?, views?, left_out?, holes?, tilted_holes?, items?}",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1503,6 +1503,36 @@
     },
     "channels": {
      "description": "channels?[] (scope: the last analysis's)",
+     "type": "array"
+    },
+    "details": {
+     "description": "details?: [{view: front|top|left|<a section's letter>, x_mm: number, y_mm: number, radius_mm: number, scale?: number}] (drawing)",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "radius_mm": {
+        "description": "radius_mm: number",
+        "type": "number"
+       },
+       "scale": {
+        "description": "scale?: number",
+        "type": "number"
+       },
+       "view": {
+        "description": "view: front",
+        "type": "string"
+       },
+       "x_mm": {
+        "description": "x_mm: number",
+        "type": "number"
+       },
+       "y_mm": {
+        "description": "y_mm: number",
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
      "type": "array"
     },
     "distance": {
@@ -1609,6 +1639,33 @@
       "orthographic"
      ],
      "type": "string"
+    },
+    "sections": {
+     "description": "sections?: [{axis: x|y|z, at_mm: number, flip?: bool}] (drawing; else the object's own)",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "at_mm": {
+        "description": "at_mm: number",
+        "type": "number"
+       },
+       "axis": {
+        "description": "axis: x",
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ],
+        "type": "string"
+       },
+       "flip": {
+        "description": "flip?: bool",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
     },
     "side": {
      "description": "side?: top",
@@ -2707,16 +2764,86 @@
   }
  },
  "model.export": {
-  "help": "{path, objects?[]} → {path, triangles, faces?, solids?} — exports it as a mesh (.stl, .obj, .ply) or a solid (.step, .stp); mm",
+  "help": "{path, objects?[], sections?: [{axis: x|y|z, at_mm: number, flip?: bool}], details?: [{view: front|top|left|<a section's letter>, x_mm: number, y_mm: number, radius_mm: number, scale?: number}], hidden?: bool (.pdf, .svg; else those kept with it), view?: top|front|left (.dxf)} → {path, triangles?, faces?, solids?, sheet?, scale?, views?, holes?} — exports it as a mesh (.stl, .obj, .ply), a solid (.step, .stp), its technical drawing (.pdf, .svg) or one view at full size (.dxf); mm",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "details": {
+     "description": "details?: [{view: front|top|left|<a section's letter>, x_mm: number, y_mm: number, radius_mm: number, scale?: number}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "radius_mm": {
+        "description": "radius_mm: number",
+        "type": "number"
+       },
+       "scale": {
+        "description": "scale?: number",
+        "type": "number"
+       },
+       "view": {
+        "description": "view: front",
+        "type": "string"
+       },
+       "x_mm": {
+        "description": "x_mm: number",
+        "type": "number"
+       },
+       "y_mm": {
+        "description": "y_mm: number",
+        "type": "number"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "hidden": {
+     "description": "hidden?: bool (.pdf, .svg; else those kept with it)",
+     "type": "boolean"
+    },
     "objects": {
      "description": "objects?[]",
      "type": "array"
     },
     "path": {
      "description": "path",
+     "type": "string"
+    },
+    "sections": {
+     "description": "sections?: [{axis: x|y|z, at_mm: number, flip?: bool}]",
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "at_mm": {
+        "description": "at_mm: number",
+        "type": "number"
+       },
+       "axis": {
+        "description": "axis: x",
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ],
+        "type": "string"
+       },
+       "flip": {
+        "description": "flip?: bool",
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "view": {
+     "description": "view?: top",
+     "enum": [
+      "top",
+      "front",
+      "left"
+     ],
      "type": "string"
     }
    },

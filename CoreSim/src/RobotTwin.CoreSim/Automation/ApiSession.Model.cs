@@ -44,14 +44,15 @@ namespace RobotTwin.CoreSim.Automation
                 return path;
             });
             AddModelLibraryMethods();   // [api-cad] model.library, model.import (Automation/ApiSession.ModelLibrary.cs)
-            Add("model.export", "{path, objects?[]} → {path, triangles, faces?, solids?} — exports it as a mesh (.stl, .obj, .ply) or a solid (.step, .stp); mm", p =>
+            Add("model.export", "{path, objects?[], sections?: [{axis: x|y|z, at_mm: number, flip?: bool}], details?: [{view: front|top|left|<a section's letter>, x_mm: number, y_mm: number, radius_mm: number, scale?: number}], hidden?: bool (.pdf, .svg; else those kept with it), view?: top|front|left (.dxf)} → {path, triangles?, faces?, solids?, sheet?, scale?, views?, holes?} — exports it as a mesh (.stl, .obj, .ply), a solid (.step, .stp), its technical drawing (.pdf, .svg) or one view at full size (.dxf); mm", p =>
             {
-                string path = SafePath(J.ReqStr(p, "path"), ".stl", ".obj", ".ply", ".step", ".stp");
+                string path = SafePath(J.ReqStr(p, "path"), ".stl", ".obj", ".ply", ".step", ".stp", ".pdf", ".svg", ".dxf");
                 var doc = ModelDraft;
                 var ids = J.StrList(p, "objects");
                 var objects = ids.Count == 0 ? doc.Objects.Where(o => o.Visible).ToList() : ids.Select(id => FindModelObject(doc, id)).ToList();
                 if (objects.Count == 0) throw ApiException.BadParam("objects", "the draft has nothing to export");
                 if (path.EndsWith(".step", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".stp", StringComparison.OrdinalIgnoreCase)) return ExportStep(doc, objects, path);
+                if (Path.GetExtension(path).ToLowerInvariant() is ".pdf" or ".svg" or ".dxf") return ExportDrawing(p!, doc, objects, path);   // [kesit-gorunus]
                 var mesh = ModelOps.ToMeshModel(doc, objects, doc.Title);
                 mesh.Save(path, new MeshSaveOptions { Units = MeshUnits.Millimeter });
                 return new JsonObject { ["path"] = path, ["triangles"] = mesh.Indices.Count / 3 };
@@ -126,12 +127,12 @@ namespace RobotTwin.CoreSim.Automation
             ["add_shape"] = new[] { "op", "kind", "params", "at", "name", "path", "heights", "holes", "material", "infill", "grain", "color" },
             ["add_part"] = new[] { "op", "template", "params", "at", "name", "material", "infill", "grain", "color" },
             ["move"] = new[] { "op", "id", "position", "rotation", "scale" },
-            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes", "material", "infill", "grain", "color", "visible", "parent", "smooth_deg" },
+            ["set"] = new[] { "op", "id", "params", "name", "path", "heights", "holes", "material", "infill", "grain", "color", "visible", "parent", "smooth_deg", "drawing" },
             ["boolean"] = new[] { "op", "target", "tools", "mode", "keep_tools" },
             ["duplicate"] = new[] { "op", "id" },
             ["array"] = new[] { "op", "id", "count", "step", "axis", "center", "angle" },
             ["remove"] = new[] { "op", "id" },
-            ["about"] = new[] { "op", "title", "description", "grid_mm" },   // [parca-gorunus]
+            ["about"] = new[] { "op", "title", "description", "grid_mm", "drawing" },   // [parca-gorunus]
         };
 
         /// <summary>The shapes the API adds, by the names the Part page's library gives them in English.</summary>
@@ -205,9 +206,10 @@ namespace RobotTwin.CoreSim.Automation
                         SetParams(doc, o, specs, ps);
                     }
 
-                    if (o.IsReference && ModelFields["add_shape"].Skip(5).Concat(new[] { "smooth_deg" }).FirstOrDefault(op.ContainsKey) is { } solid) throw ApiException.BadParam(solid, "'" + o.Name + "' is a reference, not a part");
+                    if (o.IsReference && ModelFields["add_shape"].Skip(5).Concat(new[] { "smooth_deg", "drawing" }).FirstOrDefault(op.ContainsKey) is { } solid) throw ApiException.BadParam(solid, "'" + o.Name + "' is a reference, not a part");
                     Looks(o, op);
                     if (op.ContainsKey("visible")) o.Visible = J.Bool(op, "visible", true);
+                    o.Drawing = KeptSheet(op, o.Drawing);   // [kesit-gorunus]
                     if (op.ContainsKey("smooth_deg")) (o.SmoothShading, o.AutoSmoothAngle) = J.Num(op, "smooth_deg", 0, 180) is { } sharp ? (true, sharp) : (false, o.AutoSmoothAngle);
                     if (op.ContainsKey("parent")) Under(doc, o, J.Str(op, "parent") is { } above ? FindModelObject(doc, above) : null);
                     return o.Id;
@@ -216,10 +218,11 @@ namespace RobotTwin.CoreSim.Automation
                 case "about":
                 {
                     // [parca-gorunus] what the part is called and what it is, and the step the page's own grid holds to
-                    if (!op.ContainsKey("title") && !op.ContainsKey("description") && !op.ContainsKey("grid_mm")) throw ApiException.BadParam("about", "title, description or grid_mm");
+                    if (!op.ContainsKey("title") && !op.ContainsKey("description") && !op.ContainsKey("grid_mm") && !op.ContainsKey("drawing")) throw ApiException.BadParam("about", "title, description, grid_mm or drawing");
                     if (op.ContainsKey("title")) doc.Title = Words(op, "title", 200) is { Length: > 0 } title ? title : throw ApiException.BadParam("title", "1 … 200 characters");
                     if (op.ContainsKey("description")) doc.Description = Words(op, "description", 4000);
                     if (op.ContainsKey("grid_mm")) doc.GridMm = J.ReqNum(op, "grid_mm", 1e-3, 1e4);
+                    doc.Drawing = KeptSheet(op, doc.Drawing);
                     return "about";
                 }
 
@@ -411,6 +414,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (of.Printed) j["infill"] = J.N(o.Infill);
                     if (PartGrain.AxisOf(o, Analysis.Fem.StructuralMaterial.For(o.Material).Grain) is { } grain) (j["grain"], j["grain_axis"]) = (o.Grain ?? "auto", Sandbox.WorldPhysics.GrainName(grain));   // [katman-calisma]
                     j["color"] = o.Color;
+                    if (o.Drawing != null) j["drawing"] = SheetJson(o.Drawing);
                     if (o.SmoothShading) j["smooth_deg"] = J.N(o.AutoSmoothAngle);
                     j["mass_g"] = J.N((double)j["volume_mm3"]! * 1e-6 * of.EffectiveDensity(o.Infill));
                 }
@@ -438,6 +442,7 @@ namespace RobotTwin.CoreSim.Automation
             var all = ModelOps.WorldBounds(doc, doc.Objects);
             var json = new JsonObject { ["title"] = doc.Title, ["grid_mm"] = J.N(doc.GridMm), ["objects"] = objects, ["size"] = all.IsEmpty ? null : V(all.Max - all.Min) };
             if (!string.IsNullOrEmpty(doc.Description)) json["description"] = doc.Description;
+            if (doc.Drawing != null) json["drawing"] = SheetJson(doc.Drawing);
             if (doc.Parameters is { Count: > 0 })
             {
                 ModelParameters.Evaluate(doc);

@@ -81,26 +81,28 @@ namespace RobotWin.Studio.Pages
             menu.IsOpen = true;
         }
 
-        /// <summary>
-        /// [belge-goruntu-kalan] A part on an A4 sheet as doc.render's drawing gives it: three first-angle views and an isometric
-        /// one, hidden lines dashed, its sizes, title block and an ISO scale.
-        /// </summary>
-        private async void SaveDrawing(WorldObject o)
+        /// <summary>[kesit-gorunus] A part's sheet: seen, cut and saved in its own window; its sections and details stay with the part.</summary>
+        private void SaveDrawing(WorldObject o) => DrawingOf(o, Window.GetWindow(this))?.ShowDialog();
+
+        internal DrawingWindow? DrawingOf(WorldObject o, Window? owner)
         {
-            if (World is not { } world) return;
-            string name = string.Concat(o.Name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
-            var dlg = new SaveFileDialog { Filter = Lang.Filter(PartDrawings.Pdf + "|" + PartDrawings.Dxf), FileName = name + ".pdf", DefaultExt = ".pdf" };
-            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            if (World is not { } world) return null;
             var geometry = new CapturedGeometry(world, Scene.GeometryOf, Scene.CableLength, Scene.CablePinsOf);
             if (RobotTwin.CoreSim.Automation.WorldDrawing.SurfaceOf(o, geometry) is not { } surface)
             {
                 W.Status = Lang.T("Çizilecek yüzeyi yok: ") + o.Name;
-                return;
+                return null;
             }
 
-            W.Status = Lang.T("Teknik resim çiziliyor…");
-            await WriteDrawing(dlg.FileName, () => PartDrawings.Bytes(dlg.FileName, dlg.FilterIndex - 2, o.Name, surface,
-                o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-", o.MassKg ?? geometry.GeometryOf(o).MassKg), "Teknik resim kaydedildi: {0}");
+            var window = new DrawingWindow(owner, o.Name, surface, o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-", o.MassKg ?? geometry.GeometryOf(o).MassKg, o.Drawing);
+            string id = o.Id;
+            var was = window.Setup;
+            window.Closed += (_, _) =>
+            {
+                if (window.Setup.Same(was) || World?.Objects.FirstOrDefault(x => x.Id == id) is not { } now) return;
+                Edit("Teknik resim ayarı değişti", () => now.Drawing = window.Setup.IsPlain ? null : window.Setup);
+            };
+            return window;
         }
 
         /// <summary>[belge-goruntu-kalan] The world's parts as an exploded isometric view with balloons and a parts list (doc.render's assembly).</summary>
