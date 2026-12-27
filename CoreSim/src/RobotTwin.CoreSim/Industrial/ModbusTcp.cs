@@ -92,12 +92,18 @@ namespace RobotTwin.CoreSim.Industrial
                 {
                     client = _listener.AcceptTcpClient();
                 }
+                catch (SocketException) when (!_stop.IsCancellationRequested)
+                {
+                    IPC.Accepted.Rest();   // [baglanti-kopar] that one went as it came: the next may stay
+                    continue;
+                }
                 catch (Exception ex) when (ex is ObjectDisposedException || ex is SocketException || ex is InvalidOperationException)
                 {
                     if (!_stop.IsCancellationRequested) Error = ex.Message;
                     return;
                 }
 
+                if (!IPC.Accepted.Ready(client, out var stream, out _)) continue;
                 lock (_clients)
                 {
                     if (_stop.IsCancellationRequested)
@@ -109,17 +115,15 @@ namespace RobotTwin.CoreSim.Industrial
                     _clients.Add(client);
                 }
 
-                new Thread(() => Serve(client)) { IsBackground = true, Name = "Modbus TCP client" }.Start();
+                new Thread(() => Serve(client, stream)) { IsBackground = true, Name = "Modbus TCP client" }.Start();
             }
         }
 
-        private void Serve(TcpClient client)
+        private void Serve(TcpClient client, NetworkStream stream)
         {
             Interlocked.Increment(ref _connected);
             try
             {
-                client.NoDelay = true;
-                var stream = client.GetStream();
                 var header = new byte[7];
                 while (!_stop.IsCancellationRequested)
                 {

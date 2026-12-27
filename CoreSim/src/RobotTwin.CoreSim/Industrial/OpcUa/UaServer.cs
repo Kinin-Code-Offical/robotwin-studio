@@ -157,6 +157,11 @@ namespace RobotTwin.CoreSim.Industrial.OpcUa
                 {
                     client = _listener.AcceptTcpClient();
                 }
+                catch (SocketException) when (_running)
+                {
+                    IPC.Accepted.Rest();   // [baglanti-kopar] that one went as it came: the next may stay
+                    continue;
+                }
                 catch (Exception ex) when (ex is ObjectDisposedException || ex is SocketException || ex is InvalidOperationException)
                 {
                     return;   // stopped (a program loaded, the world closed): nothing more to accept

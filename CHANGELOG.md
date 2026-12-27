@@ -180,6 +180,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The scene tree's search is cleared when another document is shown, and a world's Assemblies tab lists the project's assemblies when the world opens with its project. [ara-kalir] [montaj-listesi]
 - The exploded view, clearance and hole alignment windows open beside the part, not over it. [yan-pencere]
 - A board's pin panel says that its chip is burnt out, or the voltage it stands still at; both read `BROWN-OUT (Vcc < 2.7 V)`. The PLC in the library is no longer named after one of its three languages. [cip-durumu]
+- **A client that comes in as a server closes no longer ends the program.** The Modbus and API servers disposed the connection under the thread that had just begun to serve it, and the exception there took the whole program down; a connection reset before it was taken stopped the Modbus and OPC UA servers from taking any more. Tests: ServerClosingTests [baglanti-kopar]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

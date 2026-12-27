@@ -67,6 +67,7 @@ namespace RobotTwin.CoreSim.Automation
                 catch (SocketException)
                 {
                     if (_stopping) return;
+                    IPC.Accepted.Rest();
                     continue;
                 }
                 catch (ObjectDisposedException)
@@ -78,7 +79,9 @@ namespace RobotTwin.CoreSim.Automation
                     return;
                 }
 
-                client.NoDelay = true;
+                if (!IPC.Accepted.Ready(client, out var stream, out string endpoint)) continue;   // [baglanti-kopar]
+                var reader = new StreamReader(stream, new UTF8Encoding(false), false, 1 << 16);
+                var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n", AutoFlush = false };
                 lock (_clients)
                 {
                     if (_clients.Count >= MaxClients)
@@ -90,7 +93,7 @@ namespace RobotTwin.CoreSim.Automation
                     _clients.Add(client);
                 }
 
-                var t = new Thread(() => Serve(client)) { IsBackground = true, Name = "RobotWin API client" };
+                var t = new Thread(() => Serve(client, reader, writer, endpoint)) { IsBackground = true, Name = "RobotWin API client" };
                 t.Start();
             }
         }
@@ -109,17 +112,13 @@ namespace RobotTwin.CoreSim.Automation
             }
         }
 
-        private void Serve(TcpClient client)
+        private void Serve(TcpClient client, StreamReader reader, StreamWriter writer, string endpoint)
         {
-            string endpoint = client.Client.RemoteEndPoint?.ToString() ?? "?";
             ClientChanged?.Invoke(endpoint, true);
             bool authorized = false;   // the session checks its host token (if any)
             ApiPush? push = null;
             try
             {
-                using var stream = client.GetStream();
-                using var reader = new StreamReader(stream, new UTF8Encoding(false), false, 1 << 16);
-                using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1 << 16) { NewLine = "\n", AutoFlush = false };
                 // [api-anlik] the session's way to this connection unasked: subscribed events while a step runs
                 push = new ApiPush(text =>
                 {
