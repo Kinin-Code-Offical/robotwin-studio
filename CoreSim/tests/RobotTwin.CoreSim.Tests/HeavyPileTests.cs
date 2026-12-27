@@ -214,12 +214,13 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Theory]
-        [InlineData(15.0, 0.02, 0.004)]
-        [InlineData(17.0, 0.05, -0.006)]
-        public void WhatABlowShattersIsNotOnePile(double speed, double aside, double above)
+        [InlineData(15.0, 0.02, 0.004, 5e6)]
+        [InlineData(17.0, 0.05, -0.006, 2.5e6)]
+        public void WhatABlowShattersIsNotOnePile(double speed, double aside, double above, double most)
         {
             // a steel ball through a free glass strip: some fifty splinters about it, that no load holds together. Taken for one pile, their thousand points slid, opened and closed without
-            // an end, and the step that breaks it took twenty seconds
+            // an end, and the step that breaks it took twenty seconds. How often is chance, down to the last bit: forty strips a nanometre apart took 1.2 to 3.6 million at 15 m/s and at most
+            // 1.2 at 17; as one pile some 8.5 and 4.4
             var w = new WorldDocument();
             (w.Environment.Gravity, w.Environment.Fracture, w.Sdk.Aero.Drag) = (0, true, false);
             var ball = w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = -0.05, Y = aside, Z = 10 + above }, "ÇELİK");
@@ -229,7 +230,7 @@ namespace RobotTwin.CoreSim.Tests
             while (p.Scene.Time < 0.01) p.Advance(p.Step, null);
             _out.WriteLine($"{speed} m/s: {p.Breaks.Count} breaks, {p.Scene.LargeStackWork} points solved in large stacks");
             Assert.InRange(p.Breaks.Count, 20, 100);
-            Assert.InRange(p.Scene.LargeStackWork, 0, 3_000_000);
+            Assert.InRange((double)p.Scene.LargeStackWork, 0, most);
         }
     }
 }
