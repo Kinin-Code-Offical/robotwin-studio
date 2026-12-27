@@ -48,8 +48,6 @@ namespace RobotWin.Studio.Pages
             StatusBar.Margin = new Thickness(width < 760 ? 70 : 120, 0, 10, 6);
             CursorText.Visibility = width < 680 ? Visibility.Collapsed : Visibility.Visible;
 
-            bool slim = width < 1000;   // [parca-tablosu] on a small window the parts' table waits in …
-            if (slim != _slim) (_slim, _toolbarLevel) = (slim, -1);
             double available = width - 20;   // toolbar grid margins
             for (int level = 0; level <= 4; level++)
             {
@@ -76,8 +74,6 @@ namespace RobotWin.Studio.Pages
             (ModuleButton, 1), (KiCadButton, 1), (DrcButton, 2), (ExportButton, 2), (KiCadInButton, 1)
         };
 
-        private bool _slim;
-
         private void ApplyToolbarLevel(int level)
         {
             if (level == _toolbarLevel) return;
@@ -91,12 +87,12 @@ namespace RobotWin.Studio.Pages
             ActiveLayerBox.Width = level >= 2 ? 92 : 118;
             var overflow = new (UIElement Item, string Label, RoutedEventHandler Click)[]
             {
-                (SyncButton, "Şematikten güncelle", OnSync), (PartTableButton, "Parça tablosu", OnPartTable)
+                (SyncButton, "Şematikten güncelle", OnSync)
             };
             // [araclar] the rare ones always in …: the footprint editor, a module, KiCad both ways
             var rare = new (UIElement Item, string Label, RoutedEventHandler Click)[]
             {
-                (SetupButton, "Kart ayarları…", OnBoardSetup), (FootprintButton, "Footprint düzenleyici…", OnFootprintEditor), (ModuleButton, "Modül yap…", OnSaveAsModule),
+                (PartTableButton, "Parça tablosu…", OnPartTable), (SetupButton, "Kart ayarları…", OnBoardSetup), (FootprintButton, "Footprint düzenleyici…", OnFootprintEditor), (ModuleButton, "Modül yap…", OnSaveAsModule),
                 (KiCadButton, "KiCad'e aktar…", OnExportKiCad), (KiCadInButton, "KiCad'den al…", OnImportKiCadLayout)
             };
             OverflowList.Children.Clear();
@@ -105,7 +101,7 @@ namespace RobotWin.Studio.Pages
             OverflowList.Children.Add(PageOverlays.Divider(Orientation.Vertical, stretch: true));
             foreach (var (item, label, click, isRare) in overflow.Select(x => (x.Item, x.Label, x.Click, false)).Concat(rare.Select(x => (x.Item, x.Label, x.Click, true))))
             {
-                bool inMenu = level >= 3 || isRare || _slim && item == PartTableButton;
+                bool inMenu = level >= 3 || isRare;
                 item.Visibility = inMenu ? Visibility.Collapsed : Visibility.Visible;
                 if (!inMenu) continue;
                 var b = new Button { Content = label, Style = S("Btn.Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 2) };

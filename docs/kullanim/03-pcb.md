@@ -234,7 +234,7 @@ Kartı **KiCad'e aktar** ile KiCad'e götürüp orada yerleştirdiyseniz ya da y
 ## Ayak izi ve modül
 
 - **Footprint:** ayak izi düzenleyicisi. SMD ve THT pedler, serigrafi, avlu ve üretim katmanı çizip kullanıcı kütüphanenize kaydedersiniz. Birlikte seçilen pedlerin boyu, şekli ve deliği bir kerede değişir; yapıştırılan pedler sıradaki numaraları alır. Karta koyduğunuz ayak izi projeyle birlikte de kaydedilir: proje başka bilgisayarda aynı kartı verir. Ayak izi bulunamayan parça kartta kesik çizgili çerçeveyle durur; başka bir ayak izi seçilene dek üretim dosyası yazılmaz.
-- **Parça tablosu** (araç çubuğunda): karttaki her parça değeri, ayak izi, yeri, açısı, yüzü ve kilidiyle tek tabloda, her biri kendi hücresinde düzenlenir. Seçili satırlardan birine yazdığınız tek adımda hepsine geçer; değer yalnız aynı birimle ölçülen parçalara gider ve Devre sayfasında da değişir. Tabloda seçili satırlar kartta seçili parçalardır. Taşınan parçanın pedlerindeki yol uçları onunla gider. Bir pinin ayak izinde pedi yoksa hücre kırmızı olur ve pedsiz kalan pinleri yazar.
+- **Parça tablosu** (araç çubuğunun **…** listesinde): karttaki her parça değeri, ayak izi, yeri, açısı, yüzü ve kilidiyle tek tabloda, her biri kendi hücresinde düzenlenir. Seçili satırlardan birine yazdığınız tek adımda hepsine geçer; değer yalnız aynı birimle ölçülen parçalara gider ve Devre sayfasında da değişir. Tabloda seçili satırlar kartta seçili parçalardır. Taşınan parçanın pedlerindeki yol uçları onunla gider. Bir pinin ayak izinde pedi yoksa hücre kırmızı olur ve pedsiz kalan pinleri yazar.
 - **Modül yap:** bu kartı kütüphaneye tek bir parça olarak kaydeder. Başka devrelere tek parça gibi eklenir, içi yine tam simüle edilir.
 
 ## Görünüm
