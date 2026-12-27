@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A battery in a circuit warms as fast as the same battery in a world.** Its body held up to three times the heat its weight can: 81 J/K for a 3 Ah 18650 that weighs 47 g. Tests: CellFireTests [hucre-yangini]
 - **A zener is as warm as its data sheet says.** A BZX55 had 120 K/W for the 300 of its sheet and a 1N47xx 60 for its 110, so both ran too cool. At their rated power they are now at the sheets' highest temperature, 175 °C. Tests: PackageHeatTests [zener-isi]
 - **A LED strip in a world is as warm as its LEDs' data sheets say.** The strip's own rise was added to nearly the whole of each LED's: a 150 mm white strip on 12 V read 103 °C and now reads 63 °C. Tests: PackageHeatTests [serit-isi]
+- **A quadrature encoder at rest on an edge no longer chatters.** Its Hall latches switch with the hysteresis real ones have, so a shaft trembling at a line gives no counts. Tests: EncoderLineTests [kodlayici-titreme]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 

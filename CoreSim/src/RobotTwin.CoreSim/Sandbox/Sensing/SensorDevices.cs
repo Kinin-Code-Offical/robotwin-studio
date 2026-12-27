@@ -227,25 +227,36 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         public override void BeginStep(StepInfo step) => Update();
 
+        /// <summary>
+        /// [kodlayici-titreme] How far past a line the disc turns before its Hall latch does (quarters of a line): it operates and
+        /// lets go some 3 mT either side of nothing, under a disc of some 17 mT. Without it a shaft at rest on a line went from
+        /// one side to the other at every step: millions of edges a second that no real encoder gives.
+        /// </summary>
+        internal const double Latch = 0.1;
+
         /// <summary>The disc's angle in quarters of a line.</summary>
         private double Phase => Angle() / (2 * Math.PI) * PulsesPerRevolution * 4;
 
         private void Update()
         {
-            long q = (long)Math.Floor(Phase);
-            if (_state >= 0 && q == _quarters) return;
-            _quarters = _state < 0 ? q : _quarters + Math.Sign(q - _quarters);   // one line after the other: what is behind follows (NextBreakpoint)
+            double phase = Phase;
+            int passed = Passed(phase);
+            if (_state >= 0 && passed == 0) return;
+            _quarters = _state < 0 ? (long)Math.Floor(phase) : _quarters + passed;   // one line after the other: what is behind follows (NextBreakpoint)
             _state = (int)((_quarters % 4 + 4) % 4);
             PendingDiscontinuity = true;
         }
+
+        /// <summary>Which way a line has passed that its outputs do not show yet; 0 for none.</summary>
+        private int Passed(double phase) => phase >= _quarters + 1 + Latch ? 1 : phase < _quarters - Latch ? -1 : 0;
 
         public override double NextBreakpoint(double time)
         {
             double phase = Phase, rate = Speed() / (2 * Math.PI) * PulsesPerRevolution * 4;   // quarters a second
             if (_state < 0 || double.IsNaN(phase)) return double.PositiveInfinity;
             // lines passed and not shown yet (a rotor that gained speed within the step): the next one shortly
-            if ((long)Math.Floor(phase) != _quarters) return time + Math.Min(1e-6, 0.1 / Math.Abs(rate));
-            double left = rate > 0 ? _quarters + 1 - phase : phase - _quarters;
+            if (Passed(phase) != 0) return time + Math.Min(1e-6, 0.1 / Math.Abs(rate));
+            double left = rate > 0 ? _quarters + 1 + Latch - phase : phase - (_quarters - Latch);
             return Math.Abs(rate) > 1e-9 ? time + (left + 1e-4) / Math.Abs(rate) : double.PositiveInfinity;   // just past it
         }
 
