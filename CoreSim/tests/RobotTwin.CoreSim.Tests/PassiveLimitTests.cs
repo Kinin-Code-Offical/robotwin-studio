@@ -176,8 +176,9 @@ namespace RobotTwin.CoreSim.Tests
                     continue;
                 }
 
-                // sixteen times the heat: 225 K above the room after −τ·ln(1 − 225/(16·rise))
-                double due = -180 * Math.Log(1 - 225 / (16 * coil.Thermal!.ThermalResistance * coil.RatedCurrent * coil.RatedCurrent * coil.SeriesResistance));
+                // sixteen times the heat, and more as its copper warms: τ·dθ/dt = G·(1 + αθ) − θ has 225 K after τ/b·ln(1 + 225·b/G), b = αG − 1
+                double g = 16 * coil.Thermal!.ThermalResistance * coil.RatedCurrent * coil.RatedCurrent * coil.SeriesResistance, b = 3.93e-3 * g - 1;
+                double due = 180 / b * Math.Log(1 + 225 * b / g);
                 double at = double.NaN;
                 for (int i = 0; i < 1200 && double.IsNaN(at); i++)
                 {

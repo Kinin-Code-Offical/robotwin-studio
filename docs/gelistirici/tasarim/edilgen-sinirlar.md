@@ -25,7 +25,7 @@
 
 1. **Potansiyometrenin direnç yolu, havaya ısı veren bir şerittir.** Isı, akımın geçtiği parçada ve orta ucun değdiği yerde çıkar, şerit boyunca yayılır. İki ucun ve orta ucun son sıcaklığı kapalı formülle bulunur; en sıcağı 250 °C'ye varınca orası yanar. Akımın çok geçtiği yarı ya da orta uç açık devre olur.
 2. **Yayılma karbonda yolun beşte biri, sermette dört katıdır.** Karbon yol fenolik karton üstündedir, sermet yol seramik üstündedir: seramikte bütün yol aynı sıcaklıktadır.
-3. **Bobin I²·R ile ısınır.** Isıl direnci veri sayfasındaki ısınmadan gelir, sargısı 250 °C'de yanar (`inductor_burnt`).
+3. **Bobin I²·R ile ısınır.** Isıl direnci veri sayfasındaki ısınmadan gelir, sargısı 250 °C'de yanar (`inductor_burnt`). Bakırının ısındıkça artan direnci sonradan eklendi: [sargi-isisi.md](sargi-isisi.md).
 4. **Doyma akımı aşılınca arıza tespiti söyler.** Endüktansın akımla düşmesi sonradan eklendi: [bobin-doymasi.md](bobin-doymasi.md).
 5. **MOSFET'in akaç akımı `idmax` değeridir.** Arıza tespiti ortalamasını ona karşı tutar; model sınırı uyarısı 10 ms süren aşımda verilir.
 6. **Peltier'in dört değeri de kullanılır.** Üç değerden kurulan modül `qmax`'tan %12 fazla ısı taşır. Eksik olan, direncin sıcaklıkla artışıdır: öteki üç değer modül soğukken, `qmax` bütün modül sıcak yüzün sıcaklığındayken ölçülür. Artış `qmax`'tan bulunur ve veri sayfasının iki sütununda da aynı çıkar (25 °C'de %0,45/K, 50 °C'de %0,48/K). Dört değer tam tutar.
@@ -33,8 +33,6 @@
 ## Sınırlar
 
 - 250 °C ve yayılma payları kabuldür. Yolun ısınma süresi tek noktayla izlenir.
-- Bakırın sıcaklıkla artan direnci bobinde yoktur.
-- Bobinin endüktansı doymada düşmez.
 - Peltier'in veri sayfasındaki eğriler kendi anma değerleriyle tam örtüşmez: 6 A eğrisi modelin %13 üstünde gerilim gösterir. Model anma değerlerini tutar.
 
 ## Doğrulama

@@ -104,6 +104,7 @@ namespace RobotTwin.CoreSim
         public const string LampFilamentBroken = "lamp_filament_broken";
         public const string ResistorBurnt = "resistor_burnt";
         public const string InductorBurnt = "inductor_burnt";   // [bobin-akimi]
+        public const string RelayCoilBurnt = "relay_coil_burnt";   // [role-bobini]
         public const string CapacitorOvervoltage = "capacitor_overvoltage";
         public const string CapacitorReversed = "capacitor_reversed";
         public const string FuseBlown = "fuse_blown";
@@ -350,6 +351,7 @@ namespace RobotTwin.CoreSim
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",
             [ResistorBurnt] = "A resistor, or a potentiometer's track, burnt open on more power than its rating.",
             [InductorBurnt] = "An inductor's winding burnt open on more current than its rating.",
+            [RelayCoilBurnt] = "A relay's coil burnt open on more voltage than it is wound for.",
             [CapacitorOvervoltage] = "A capacitor's dielectric broke down on an overvoltage.",
             [CapacitorReversed] = "An electrolytic capacitor burst on a reverse voltage.",
             [FuseBlown] = "A fuse blew.",

@@ -1302,6 +1302,27 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public double CoilResistance { get; set; } = 70.0;
         public double CoilInductance { get; set; } = 0.1;
+
+        /// <summary>[role-bobini] The voltage its coil is wound for (V); 0: not told.</summary>
+        public double CoilVoltage { get; set; }
+
+        /// <summary>[role-bobini] What its coil may have on it all day (V): 130 % of its rated voltage (Songle SRD, Panasonic JS); 0: not told.</summary>
+        public double MaxCoilVoltage => 1.3 * CoilVoltage;
+
+        /// <summary>
+        /// [role-bobini] How much a watt in its coil warms it (K/W): between what Panasonic measured inside a relay of this size at its
+        /// rated voltage (84) and at half as much again (68).
+        /// </summary>
+        public double CoilThermalResistance { get; set; } = 75;
+
+        /// <summary>[role-bobini] The temperature its coil's wire gives way at: polyurethane enamel as relays are wound with (Elektrisola P155, 0.05 mm: 225 °C).</summary>
+        public double MaxCoilTempC { get; set; } = 225;
+
+        /// <summary>[role-bobini] Its coil's temperature.</summary>
+        public ThermalState? Thermal => _coilR?.Thermal;
+
+        /// <summary>[role-bobini] The voltage its coil's copper takes now (V).</summary>
+        public double CoilVoltageNow => _coilR?.Voltage ?? 0;
         public double PullInCurrent { get; set; } = 0.05;
         public double DropOutCurrent { get; set; } = 0.015;
         public double OperateTime { get; set; } = 5e-3;
@@ -1334,10 +1355,31 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (_setupDone) return;
             _setupDone = true;
             int mid = circuit.InternalNode(Id, "coil");
-            _coilR = circuit.Add(new Resistor(Id + "#rcoil", CoilA, mid, CoilResistance));
+            _coilR = circuit.Add(new CoilWire(this, CoilA, mid));
             _coil = circuit.Add(new Inductor(Id + "#lcoil", mid, CoilB, CoilInductance) { SeriesResistance = 0.0 });
             _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = BounceTime });
             _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = 2.6 * BounceTime });
+        }
+
+        /// <summary>[role-bobini] Its coil's copper: it warms, its resistance rises, and at the end its enamel lets go.</summary>
+        private sealed class CoilWire : Resistor
+        {
+            private readonly Relay _of;
+
+            public CoilWire(Relay of, int a, int b) : base(of.Id + "#rcoil", a, b, of.CoilResistance)
+            {
+                _of = of;
+                (TempCoefficient, MaxTempC) = (3.93e-3, of.MaxCoilTempC);
+            }
+
+            public override void Setup(AnalogCircuit circuit)
+            {
+                if (_of.CoilThermalResistance > 0) Thermal ??= new ThermalState(_of.CoilThermalResistance, 180 / _of.CoilThermalResistance);   // about three minutes
+            }
+
+            protected override void Burn(AcceptContext ctx) =>
+                Fail(FailureMode.Open, EventCodes.RelayCoilBurnt, $"bobini {Thermal!.TemperatureC:F0} °C'de yandı ({Math.Abs(Voltage):F1} V{(_of.CoilVoltage > 0 ? $", anma {_of.CoilVoltage:G3} V" : string.Empty)})",
+                    Invariant($"its coil burnt out at {Thermal.TemperatureC:F0} °C ({Math.Abs(Voltage):F1} V") + (_of.CoilVoltage > 0 ? Invariant($", rated {_of.CoilVoltage:G3} V)") : ")"), ctx);
         }
 
         public override void Reset()

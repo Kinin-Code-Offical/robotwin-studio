@@ -401,12 +401,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private double _at, _fluxLine, _slopeLine;   // [bobin-doyma] the current its flux was last drawn as a line at, and that line
 
-        private double Copper => IsFailed ? 1e12 : SeriesResistance;
+        /// <summary>[sargi-bakir] How much its copper's resistance rises per kelvin (from 25 °C); it follows its temperature when it has one.</summary>
+        public double TempCoefficient { get; set; } = 3.93e-3;
+
+        /// <summary>Its winding's resistance as this step is solved: at its temperature, or burnt through.</summary>
+        public double Copper { get; private set; } = double.NaN;
 
         public override void Setup(AnalogCircuit circuit)
         {
             if (!(RatedCurrent > 0) || !(SeriesResistance > 0) || Thermal != null) return;
-            double rth = ThermalResistance > 0 ? ThermalResistance : 40 / (RatedCurrent * RatedCurrent * SeriesResistance);
+            double rth = ThermalResistance > 0 ? ThermalResistance : 40 / (RatedCurrent * RatedCurrent * SeriesResistance * (1 + 40 * TempCoefficient));
             Thermal = new ThermalState(rth, 180 / rth);   // a drum of ferrite and copper: about three minutes
         }
 
@@ -452,6 +456,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void BeginStep(StepInfo step)
         {
             _through.Begin(step);
+            // [yanan-bobin] held for the step: what burns at its end warmed it with the resistance it had, not with an open circuit's
+            Copper = IsFailed ? 1e12 : Thermal == null ? SeriesResistance : SeriesResistance * Math.Max(0.5, 1 + TempCoefficient * (Thermal.TemperatureC - 25));
             if (step.IsDc)
             {
                 _factor = 0.0;

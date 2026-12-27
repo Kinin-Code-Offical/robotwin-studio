@@ -373,10 +373,10 @@ namespace RobotTwin.CoreSim.Design
             // [datasheet] Bourns RLB0914 (40 K at its rated current, 10 % less inductance at its saturation current); 10 mH: RLB1314 (20 K, no saturation current told)
             foreach (var (value, label, dcr, amps, isat, rth, about) in new[]
             {
-                ("10u", "10 µH", "0.048", "2.7", "6.7", "114", "Radyal güç bobini, 2,7 A, 48 mΩ"),
-                ("100u", "100 µH", "0.28", "1.1", "2.1", "118", "Radyal güç bobini, 1,1 A, 0,28 Ω"),
-                ("1m", "1 mH", "2.1", "0.42", "0.65", "108", "Radyal güç bobini, 0,42 A, 2,1 Ω"),
-                ("10m", "10 mH", "12", "0.1", "0", "167", "Radyal bobin, 0,1 A, 12 Ω")
+                ("10u", "10 µH", "0.048", "2.7", "6.7", "99", "Radyal güç bobini, 2,7 A, 48 mΩ"),
+                ("100u", "100 µH", "0.28", "1.1", "2.1", "102", "Radyal güç bobini, 1,1 A, 0,28 Ω"),
+                ("1m", "1 mH", "2.1", "0.42", "0.65", "93", "Radyal güç bobini, 0,42 A, 2,1 Ω"),
+                ("10m", "10 mH", "12", "0.1", "0", "155", "Radyal bobin, 0,1 A, 12 Ω")
             })
             {
                 Preset(lib, "ind-" + value, "Bobin " + label, "inductor", Passive, about, $"inductance={value};dcr={dcr};current={amps};isat={isat};rth={rth}");
@@ -937,11 +937,13 @@ namespace RobotTwin.CoreSim.Design
             Def(lib, "relay", "Röle", Switching, "K", SymbolKind.Relay, "RELAY-SRD", "model",
                 c =>
                 {
-                    double rc = c.Num("rcoil", 70);
+                    double rc = c.Num("rcoil", 70), rated = c.Num("vcoil", 0);
                     c.Add(new Relay(c.RefDes, c.Pin("COIL1"), c.Pin("COIL2"), c.Pin("COM"), c.Pin("NO"), c.Pin("NC"))
                     {
                         CoilResistance = rc,
                         CoilInductance = c.Num("lcoil", 0.15),
+                        CoilVoltage = rated > 0 ? rated : c.Num("vpull", 3.75) / 0.75,   // [role-bobini] makers tell the pull-in at 75 % of it
+                        CoilThermalResistance = c.Num("rth", 75),
                         PullInCurrent = c.Num("vpull", 3.75) / rc,
                         DropOutCurrent = c.Num("vdrop", 0.5) / rc,
                         OperateTime = c.Num("toperate", 8e-3),
@@ -949,7 +951,7 @@ namespace RobotTwin.CoreSim.Design
                         RatedCurrent = c.Num("icontact", 10)
                     });
                 },
-                P("model", "Model", "SRD-05VDC-SL-C"), P("rcoil", "Bobin direnci", "70", "Ω"), P("lcoil", "Bobin endüktansı", "0.15", "H"),
+                P("model", "Model", "SRD-05VDC-SL-C"), P("vcoil", "Bobin gerilimi", "0", "V"), P("rcoil", "Bobin direnci", "70", "Ω"), P("lcoil", "Bobin endüktansı", "0.15", "H"), P("rth", "Rth", "75", "K/W"),
                 P("vpull", "Çekme gerilimi", "3.75", "V"), P("vdrop", "Bırakma gerilimi", "0.5", "V"), P("toperate", "Çalışma süresi", "8m", "s"), P("bounce", "Kontak sıçraması", "1m", "s"),
                 P("icontact", "Kontak akımı", "10", "A"))
                 .Pin("COIL1", "1", -4, -2).Pin("COIL2", "2", -4, 2).Pin("NO", "4", 4, -2).Pin("COM", "3", 4, 0).Pin("NC", "5", 4, 2).Size(3, 3);
@@ -962,11 +964,11 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "toggle-spst", "Açma/Kapama Anahtarı", "switch", Switching, "SPST toggle anahtar");
             Preset(lib, "limit-switch", "Sınır Anahtarı", "switch", Switching, "Mikro switch (uç durdurucu)", "bounce=0.6m;icontact=5");
             Preset(lib, "reed-switch", "Reed Anahtar", "switch", Switching, "Mıknatısla kapanan cam reed", "footprint=AXIAL-600;bounce=0.1m;icontact=0.5");
-            Preset(lib, "relay-srd-05", "Röle SRD-05VDC", "relay", Switching, "5 V bobinli 10 A röle");
+            Preset(lib, "relay-srd-05", "Röle SRD-05VDC", "relay", Switching, "5 V bobinli 10 A röle", "vcoil=5");
             Preset(lib, "relay-srd-12", "Röle SRD-12VDC", "relay", Switching, "12 V bobinli 10 A röle",
-                "model=SRD-12VDC-SL-C;rcoil=400;vpull=9;vdrop=1.2");
+                "model=SRD-12VDC-SL-C;vcoil=12;rcoil=400;vpull=9;vdrop=1.2");
             Preset(lib, "relay-srd-03", "Röle SRD-03VDC", "relay", Switching, "3 V bobinli röle",
-                "model=SRD-03VDC-SL-C;rcoil=25;vpull=2.25;vdrop=0.3");
+                "model=SRD-03VDC-SL-C;vcoil=3;rcoil=25;vpull=2.25;vdrop=0.3");
         }
 
         // ------------------------------------------------------------------ motors, servos, outputs

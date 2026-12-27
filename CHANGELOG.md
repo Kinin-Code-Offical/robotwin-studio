@@ -66,6 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every value a part offers does something.** A test changes each value of each part in the library and looks for what it changes; it found the figures above. Tests: DeclaredValuesTests [olu-deger]
 - The ruler measures between the same things a mate is made of: faces, hole and shaft axes, edges and corners, each lit before it is clicked. [bag-secim]
 - **An inductor saturates.** Its saturation current was only held against the peaks, and at three times it the current still ran up a straight line. Now a tenth of the inductance is gone at that current and four fifths at twice it, as makers' tables of six ferrite drum inductors and a measured seventh say: 12 V left on a 100 µH inductor rated 2.1 A for 60 µs drives 20.4 A, not 6.2 A. The AC analysis sees what is left at the operating point, the stored energy is that of the saturated core, and the SPICE netlist carries the same core (ngspice-47 agrees within 0.02 %). An inductor whose saturation current is 0 does not saturate. Tests: InductorSaturationTests [bobin-doyma]
+- **A relay's coil warms, and burns on too much voltage.** A 5 V relay stood 24 V (8 W in its coil) for ever, and nothing was said. Its coil now warms as a relay of its size was measured to (24 K at its rated voltage), its copper's resistance rises, so a hot relay pulls in later (24 % more volts at 80 °C than at 20 °C, 22 % on the maker's curve), fault finding tells when it has more than 130 % of its rated voltage, and at 225 °C its enamel gives way (`relay_coil_burnt`). A relay has the settings `vcoil` and `rth`. Tests: WindingHeatTests [role-bobini]
+- **An inductor's copper resistance rises as it warms.** It now takes 40 K (20 K for the 10 mH) at its rated current with its hot winding, and an overloaded one runs away sooner: at four times its rated current it burns in 60 s, not 78. Tests: PassiveLimitTests, WindingHeatTests [sargi-bakir]
 
 ### Fixed
 
@@ -181,6 +183,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The exploded view, clearance and hole alignment windows open beside the part, not over it. [yan-pencere]
 - A board's pin panel says that its chip is burnt out, or the voltage it stands still at; both read `BROWN-OUT (Vcc < 2.7 V)`. The PLC in the library is no longer named after one of its three languages. [cip-durumu]
 - **A client that comes in as a server closes no longer ends the program.** The Modbus and API servers disposed the connection under the thread that had just begun to serve it, and the exception there took the whole program down; a connection reset before it was taken stopped the Modbus and OPC UA servers from taking any more. Tests: ServerClosingTests [baglanti-kopar]
+- **A burning inductor no longer tells 10¹⁴ W.** The step it gave way in reckoned its heat with the open circuit's resistance; in a world its body's temperature became no number. Tests: WindingHeatTests [yanan-bobin]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 
