@@ -126,7 +126,7 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[cf-parca-boyutu] Its body's specific heat as its package gives it (J/kg·K), NaN for its material's.</summary>
             public double SpecificHeat = double.NaN;
 
-            /// <summary>[sabit-isi] What it weighs, its rotor with it (kg), held in place or not: a solid held in place has no mass of its own to ask.</summary>
+            /// <summary>[sabit-isi] What it weighs, its rotor with it (kg), held in place or not: a solid held in place has no mass of its own to ask, and one under a tenth of a gram is moved as that.</summary>
             public double Mass;
             public SceneJoint? RotorJoint;
             public KnobShaft? Knob;   // [pot-mil] (Sandbox/WorldPhysics.Knobs.cs)
@@ -337,13 +337,13 @@ namespace RobotTwin.CoreSim.Sandbox
             size = SaneSize(o, size);   // [robust] not a number, or larger than a part can be (Sandbox/WorldPhysics.Inputs.cs)
             var centre = (g.Min + g.Max) * 0.5;
             if (!Finite(centre)) centre = Vec3.Zero;
-            double mass = SaneMass(o, size, g.MassKg);
+            double mass = SaneMass(o, size, g.MassKg, out double weighs);
             // [mil-kutle] What turns is a part of the part: up to ten grams, heavy enough not to starve the joint solver between a
             // motor and a wheel, taken from the rest. It stood beside it, and a servo of nine grams weighed nineteen.
             double hub = 0;
             if (g.PortName != null) mass -= hub = Math.Min(0.01, 0.3 * mass);
             string material = MaterialOf(o).Surface;
-            var it = new Item { Object = o, Centre = centre, Sides = size, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize, Mass = mass + hub };
+            var it = new Item { Object = o, Centre = centre, Sides = size, StandIn = g.Assumed, SpecificHeat = g.SpecificHeat, HeatSize = g.HeatSize, Mass = weighs };
             var regions = RegionsFor(o, g);   // [mesh-bolge]
             SceneBody body;
             switch (g.Shape)

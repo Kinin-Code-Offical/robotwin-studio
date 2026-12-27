@@ -655,6 +655,9 @@ namespace RobotTwin.CoreSim.Design
             ModbusIoId => 0.2,
             PhotoId => 0.06,
             LimitId => 0.12,
+            EstopId => 0.19,         // [guvenlik-agirlik] makers' net weights of an enclosed button, a 22.5 mm relay and a keyed plastic switch
+            SafetyRelayId => 0.2,
+            DoorSwitchId => 0.11,
             PlcId => 0.35,
             CylinderId => 0.25 + 2.5 * Num(p, "stroke", 100) / 1000 * Num(p, "bore", 20) / 20,
             CompressorId => 8 + 0.7 * Num(p, "tank", 24),   // pump, motor and a steel tank

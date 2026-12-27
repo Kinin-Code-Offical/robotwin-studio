@@ -228,7 +228,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 double area = it.Walls != null ? solids.Sum(b => BoxArea(SizeOf(b))) : it.Flex != null ? BoxArea(size) : SkinOf(it, it.Body);   // a shell's walls: both faces in the air
                 double mass = it.Flex != null || it.Walls != null || it.Pieces != null
                     ? solids.Sum(b => b.IsStatic ? mat.Density * Math.Max(1e-11, SizeOf(b).X * SizeOf(b).Y * SizeOf(b).Z) : b.OwnMass)
-                    : it.Body.IsStatic ? it.Mass   // [sabit-isi] held in place it is as heavy as let go: a Peltier module of 22 g was a 6 g box of plastic, a hollow model a solid box
+                    : it.Body.IsStatic || it.Mass < LeastPartMass ? it.Mass   // [sabit-isi] held in place it is as heavy as let go: a Peltier module of 22 g was a 6 g box of plastic, a hollow model a solid box; a 2 mm ball holds its 11 mg's heat, not the least mass's a body is moved with
                     : it.Body.OwnMass + (it.Rotor?.Mass ?? 0);   // [mil-kutle] its shaft is of it, and as warm
                 // [cf-parca-boyutu] a circuit part on its package's body holds the heat its package does (a resistor's ceramic
                 // under epoxy 850 J/kgK, a cartridge heater's stainless 500), unless a material was chosen for it: the ABS of

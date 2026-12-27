@@ -93,7 +93,7 @@ namespace RobotTwin.CoreSim.Automation
                         var b = mesh.Bounds;
                         double density = MechatronicSystem.EffectiveDensity(o.Material, o.Infill);   // infill lightens a print only, as the part editor weighs it
                         double mass = Math.Abs(MassProperties.FromMesh(mesh, density).Mass);
-                        return new WorldBodyGeometry { Min = b.Min, Max = b.Max, Shape = "mesh", Mesh = mesh, MassKg = Math.Max(1e-4, mass) };
+                        return new WorldBodyGeometry { Min = b.Min, Max = b.Max, Shape = "mesh", Mesh = mesh, MassKg = Math.Max(1e-9, mass) };
                     }
                     catch (FormatException)
                     {
@@ -254,7 +254,7 @@ namespace RobotTwin.CoreSim.Automation
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeZ / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeZ / 2, o.SizeX),
-                        Shape = "cylinder-y", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
+                        Shape = "cylinder-y", MassKg = Math.Max(1e-9, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
                 case "cylinder":
                 {
@@ -262,25 +262,25 @@ namespace RobotTwin.CoreSim.Automation
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeZ),
-                        Shape = "cylinder-z", MassKg = Math.Max(1e-4, volume * density)
+                        Shape = "cylinder-z", MassKg = Math.Max(1e-9, volume * density)
                     };
                 }
                 case "sphere":
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeX / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeX / 2, o.SizeX),
-                        Shape = "sphere", MassKg = Math.Max(1e-4, Sandbox.WorldPhysics.BodyVolume(o) * density)
+                        Shape = "sphere", MassKg = Math.Max(1e-9, Sandbox.WorldPhysics.BodyVolume(o) * density)
                     };
                 case "wing":   // [kanat-govde] a wing's own solid: its dihedral, sweep and taper; a fin stands on its root, its span along z
                 {
                     var bounds = Sandbox.WingShape.Mesh(o).Bounds;
-                    return new WorldBodyGeometry { Min = bounds.Min, Max = bounds.Max, MassKg = Math.Max(1e-4, Sandbox.WingShape.Volume(o) * density) };
+                    return new WorldBodyGeometry { Min = bounds.Min, Max = bounds.Max, MassKg = Math.Max(1e-9, Sandbox.WingShape.Volume(o) * density) };
                 }
                 default:
                     return new WorldBodyGeometry
                     {
                         Min = new Vec3(-o.SizeX / 2, -o.SizeY / 2, 0), Max = new Vec3(o.SizeX / 2, o.SizeY / 2, o.SizeZ),
-                        MassKg = Math.Max(1e-4, WorldPhysics.MaterialVolume(o) * density)   // [shell] hollow bodies weigh their walls
+                        MassKg = Math.Max(1e-9, WorldPhysics.MaterialVolume(o) * density)   // [shell] hollow bodies weigh their walls
                     };
             }
         }

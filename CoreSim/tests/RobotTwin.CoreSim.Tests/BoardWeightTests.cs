@@ -55,6 +55,9 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("dualshock4", 0.210, 0.150)]
         [InlineData("xbox-pad", 0.287, 0.150)]
         [InlineData("wifi-router", 0.300, 0.180)]
+        [InlineData("estop-40", 0.190, 0.070)]
+        [InlineData("safety-relay-24", 0.200, 0.0225)]
+        [InlineData("door-switch-tongue", 0.110, 0.030)]
         [InlineData("servo-mg996r", 0.055, 0.054)]
         [InlineData("servo-sg90", 0.009, 0.0313)]
         public void TheThingsBesideABoardAreAsLargeAndHeavyAsTheyAre(string preset, double mass, double width)

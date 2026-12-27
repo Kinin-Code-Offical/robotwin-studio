@@ -20,6 +20,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[robust] The heaviest part a run takes (kg): a million tonnes.</summary>
         public const double MaxPartMass = 1e9;
 
+        /// <summary>The least mass a body is moved with (kg): lighter ones are carried as this. The heat a part holds is its true weight's.</summary>
+        internal const double LeastPartMass = 1e-4;
+
         /// <summary>[robust] How far from the origin a part may stand (m).</summary>
         public const double MaxReach = 1e6;
 
@@ -82,12 +85,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// A part's mass as the run takes it: its own when it is a positive number (at least 0.1 g, at most a million tonnes),
         /// else the automatic one from its shape and material (0 means automatic), else a litre of water's per its volume.
         /// </summary>
-        private double SaneMass(WorldObject o, Vec3 size, double automatic)
+        private double SaneMass(WorldObject o, Vec3 size, double automatic, out double weighs)
         {
             double? own = o.MassKg;
             double m = o.MassOr(automatic);
             if (!(m > 0) || !double.IsFinite(m)) m = 1000 * size.X * size.Y * size.Z;
-            double sane = Math.Max(1e-4, Math.Min(MaxPartMass, m));
+            double sane = Math.Max(LeastPartMass, weighs = Math.Min(MaxPartMass, m));
             if (own is double given && given != 0 && (!double.IsFinite(given) || given < 0 || given > MaxPartMass))
                 Issue($"{NameOf(o)}: kütlesi geçersiz ({Shown(given)} kg); {Shown(sane)} kg alındı.",
                     $"{NameOf(o)}: its mass is not valid ({Shown(given)} kg); {Shown(sane)} kg is used");

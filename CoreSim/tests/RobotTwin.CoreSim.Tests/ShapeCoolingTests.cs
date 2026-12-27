@@ -23,11 +23,11 @@ namespace RobotTwin.CoreSim.Tests
         /// Yovanovich's law for a body of any shape, on √A: its number at rest and G·F(Pr)·Ra^¼, F = 0.670/[1 + (0.5/Pr)^(9/16)]^(4/9)
         /// (a ball 3.545 and 1.023, a cube 3.388 and 0.951). The engine's laws are Churchill's for a ball and Churchill and Chu's for the rest.
         /// </summary>
-        private static double Film(double rest, double g, double area, double t, double air)
+        private static double Film(double rest, double g, double area, double t, double air, double fall)
         {
             double tf = (t + air) / 2, rho = Sdk.Atmosphere.Density(tf, 101325, 0), k = 0.0241 + 7.6e-5 * tf;
             double nu = Sdk.Atmosphere.Viscosity(tf) / rho, alpha = k / (rho * 1006), l = Math.Sqrt(area);
-            double ra = 9.81 * Math.Abs(t - air) / (tf + 273.15) * l * l * l / (nu * alpha);
+            double ra = fall * Math.Abs(t - air) / (tf + 273.15) * l * l * l / (nu * alpha);
             return (rest + g * 0.670 / Math.Pow(1 + Math.Pow(0.5 * alpha / nu, 9.0 / 16), 4.0 / 9) * Math.Pow(ra, 0.25)) * k / l;
         }
 
@@ -37,14 +37,17 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData("box", 0.025)]
         [InlineData("box", 0.005)]
         [InlineData("sphere", 0.002)]
-        public void ASmallPartCoolsByItsOwnSurfaceAndShape(string shape, double size)
+        [InlineData("sphere", 0.002, true)]
+        public void ASmallPartCoolsByItsOwnSurfaceAndShape(string shape, double size, bool loose = false)
         {
             const double air = 25;
             var w = new WorldDocument();
             w.Environment.AmbientC = air;
             var b = w.AddBody(shape, size, size, size, new WorldPose { Z = 0.5 }, "ALÜMİNYUM");
-            b.IsStatic = true;
+            b.IsStatic = !loose;
             b.Parameters["temperature"] = "80";
+            double fall = loose ? 0 : 9.81;   // let go it hangs where it is, and its warm air with it
+            w.Environment.Gravity = fall;
             var p = Build(w);
 
             bool ball = shape == "sphere";
@@ -55,7 +58,7 @@ namespace RobotTwin.CoreSim.Tests
             while (p.Scene.Time < seconds - 1e-9)
             {
                 p.Advance(dt, null);
-                double h = ball ? Film(3.545, 1.023, area, t, air) : Film(3.388, 0.951, area, t, air);
+                double h = ball ? Film(3.545, 1.023, area, t, air, fall) : Film(3.388, 0.951, area, t, air, fall);
                 double tk = t + 273.15, ta = air + 273.15;
                 t -= (h * (t - air) + mat.Emissivity * Sigma * (tk * tk * tk * tk - ta * ta * ta * ta)) * area * dt / (mat.Density * volume * mat.SpecificHeatAt(t));
             }
