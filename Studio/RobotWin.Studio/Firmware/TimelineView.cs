@@ -307,7 +307,7 @@ namespace RobotWin.Studio.Firmware
 
             foreach (int v in vectors)
             {
-                dc.DrawText(T(AvrRegisters.VectorName(v), accent, 11.5, mono), new Point(8, y + 4));
+                dc.DrawText(T(AvrRegisters.VectorName(v), Res("B.AccentText", accent), 11.5, mono), new Point(8, y + 4));
                 double longest = 0;
                 int count = 0;
                 foreach (var (vec, enter, ret) in isrs)
