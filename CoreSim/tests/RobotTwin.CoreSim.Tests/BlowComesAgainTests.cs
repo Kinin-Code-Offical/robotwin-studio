@@ -41,7 +41,7 @@ namespace RobotTwin.CoreSim.Tests
         [Theory]
         [InlineData(0.05, 25)]
         [InlineData(0.03, 25)]
-        [InlineData(0.04, 18)]
+        [InlineData(0.04, 22)]
         [InlineData(0.04, 60)]
         public void WhatBreaksAPartGoesOnAsFastAsItMoves(double from, double speed)
         {

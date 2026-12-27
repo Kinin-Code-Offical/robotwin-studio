@@ -113,11 +113,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (!(spring > 0)) continue;
                 int end = by is { IsStatic: false } ? ends[by] : StruckPart.Ground;
                 Vec3 normal = turn.Rotate(n), push = turn.Rotate(pushed) / pressed;   // (its friction beside it)
+                double slides = face.Sum(i => _breakContacts[i].NormalForce * Slides(body, by, _breakContacts[i].Point, pushed - n * pushed.Dot(n))) / pressed;
                 // (landing on it, all of the contact's springs together stop the part; lying on it, each place is as hard as a flat punch of its share of
                 // the face, 2·E*·√(A/π): the contact's own spring is a small round spot's, and the part would bend down into it)
                 if (speed > 0) spring /= places.Count;
                 else spring = Math.Max(spring, 2 * Together(body.Material, by?.Material ?? Scene.GroundMaterialAt(origin.X, origin.Y)) * Math.Sqrt(plane.Area / places.Count / Math.PI));
-                foreach (var p in places) to.Touch(StruckPart.Part, end, turn.Rotate(p - body.Position), normal, push, spring, held / places.Count, speed, start, back);
+                foreach (var p in places) to.Touch(StruckPart.Part, end, turn.Rotate(p - body.Position), normal, push, spring, held / places.Count, speed, start, back, slides);
             }
 
             return gone;

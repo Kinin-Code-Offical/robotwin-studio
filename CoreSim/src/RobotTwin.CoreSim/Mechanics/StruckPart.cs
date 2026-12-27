@@ -155,6 +155,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>Steps in a blow, the steps after which they grow, and the most of them.</summary>
         private const int InBlow = 30, Even = 2000, Most = 7000;
 
+        /// <summary>How often the contacts that press are found all at once before it is one at a time.</summary>
+        private const int Together = 8;
+
         /// <summary>One thing beside the part: rigid, of this mass, middle and inertia (the part's frame).</summary>
         internal readonly struct Other
         {
@@ -184,7 +187,18 @@ namespace RobotTwin.CoreSim.Mechanics
             public double From, Closes, Deepest;
             public int Mode;             // 0 open, 1 squeezed further, 2 let go
             public double Was, Pushed, Share = 1;   // [sekme-adimi] how deep and how hard it was pressed as the step before ended; the share of its push a step it meets within takes
+
+            // [sacma-gerilme] how far its push counts as the step's end has it, not half as the start had it (0: half and half, 1: the end's alone, for a contact
+            // far too stiff for what it pushes on to be followed), and what of the push the next step still gets
+            public double Late, Left;
             public double[] Moves = Array.Empty<double>();
+
+            // [surtunme-yonu] the friction beside its push: how much of it, its way at both ends, how fast the two slid along that way as they met (against
+            // it: under nought), whether it acts in this step, and how the push moves them all without it
+            public double Rub, Slid;
+            public readonly double[] Ta = new double[6], Tb = new double[6];
+            public bool Rubs;
+            public double[] Bare = Array.Empty<double>();
         }
 
         private readonly SectionChain _c;
@@ -262,9 +276,10 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>
         /// A contact: <paramref name="normal"/> the way it pushes the first, <paramref name="push"/> its whole push over the push along the
         /// normal (its friction beside it); squeezed by <paramref name="held"/> newtons before, the two closing at <paramref name="speed"/> from
-        /// <paramref name="start"/> on (0: they stood on each other), giving <paramref name="back"/> of that speed back.
+        /// <paramref name="start"/> on (0: they stood on each other), giving <paramref name="back"/> of that speed back. <paramref name="slides"/>: how fast
+        /// the first slid over the second, the way its friction pushes it, as they met (m/s; under nought, for friction brakes).
         /// </summary>
-        public void Touch(int a, int b, Vec3 point, Vec3 normal, Vec3 push, double spring, double held, double speed = 0, double start = 0, double back = 1)
+        public void Touch(int a, int b, Vec3 point, Vec3 normal, Vec3 push, double spring, double held, double speed = 0, double start = 0, double back = 1, double slides = 0)
         {
             var r = Add(a, b, point, normal, push);
             r.Touch = true;
@@ -275,6 +290,15 @@ namespace RobotTwin.CoreSim.Mechanics
             r.Start = start;
             r.Struck = speed > 0;
             r.Back = Math.Max(0.2, Math.Min(1, back));
+            var rub = push - normal * push.Dot(normal);
+            if (!(rub.Length > 1e-9)) return;
+            (r.Rub, r.Slid) = (rub.Length, Math.Min(0, slides));
+            rub /= r.Rub;
+            foreach (var (t, on) in new[] { (r.Ta, r.A), (r.Tb, r.B) })
+            {
+                var turns = (point - MiddleOf(on)).Cross(rub);
+                (t[0], t[1], t[2], t[3], t[4], t[5]) = (rub.X, rub.Y, rub.Z, turns.X, turns.Y, turns.Z);
+            }
         }
 
         /// <summary>What a blow did: the section most used and what it carried then, when (s from the blow's start), and whether the blow still pressed.</summary>
@@ -369,8 +393,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
         private double _h, _by;      // the step, and 1/(βh²)
         private double[] _band = Array.Empty<double>();
-        private Mat3[] _turns = Array.Empty<Mat3>();      // the others' inverse inertias
-        private double[,] _between = new double[0, 0];
+        private Mat3[] _turns = Array.Empty<Mat3>(), _sliceTurns = Array.Empty<Mat3>();      // the others' inverse inertias, and the slices'
+        private double[,] _between = new double[0, 0], _slides = new double[0, 0];
         private double[] _lu = Array.Empty<double>();
         private double[] _y = Array.Empty<double>();
         private int[] _active = Array.Empty<int>(), _swap = Array.Empty<int>();
@@ -412,9 +436,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int i = 0; i < _turns.Length; i++) _turns[i] = _others[i].Inertia.Inverse();
             }
 
-            foreach (var r in _rows)
+            if (_sliceTurns.Length != _slices)
             {
-                r.Moves = new double[_n];
+                _sliceTurns = new Mat3[_slices];
+                for (int i = 0; i < _slices; i++) _sliceTurns[i] = _c.SliceInertia[i].Inverse();
+            }
+
+            double[] Moves(Row r, double[] fa, double[] fb)
+            {
+                var moves = new double[_n];
                 bool within = false;
                 void Put(int on, double[] f, double sign)
                 {
@@ -422,45 +452,88 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (on < _slices)
                     {
                         within = true;
-                        for (int k = 0; k < 6; k++) r.Moves[6 * on + k] += sign * f[k];
+                        for (int k = 0; k < 6; k++) moves[6 * on + k] += sign * f[k];
                         return;
                     }
 
                     var o = _others[on - _slices];
                     double s = sign / (_by * o.Mass);
                     var t = _turns[on - _slices] * new Vec3(f[3], f[4], f[5]) * (sign / _by);
-                    for (int k = 0; k < 3; k++) r.Moves[6 * on + k] += s * f[k];
-                    r.Moves[6 * on + 3] += t.X;
-                    r.Moves[6 * on + 4] += t.Y;
-                    r.Moves[6 * on + 5] += t.Z;
+                    for (int k = 0; k < 3; k++) moves[6 * on + k] += s * f[k];
+                    moves[6 * on + 3] += t.X;
+                    moves[6 * on + 4] += t.Y;
+                    moves[6 * on + 5] += t.Z;
                 }
 
-                Put(r.A, r.Fa, 1);
-                Put(r.B, r.Fb, -1);
-                if (within) PhysicsScene.SolveBand(_band, n, Band, r.Moves);
+                Put(r.A, fa, 1);
+                Put(r.B, fb, -1);
+                if (within) PhysicsScene.SolveBand(_band, n, Band, moves);
+                return moves;
+            }
+
+            foreach (var r in _rows)
+            {
+                r.Moves = Moves(r, r.Fa, r.Fb);
+                r.Bare = r.Rub > 0 ? Moves(r, r.Ja, r.Jb) : r.Moves;
             }
 
             int c = _rows.Count;
             _between = new double[c, c];
-            for (int i = 0; i < c; i++)
-                for (int j = 0; j < c; j++) _between[i, j] = Apart(_rows[i], _rows[j].Moves);
+            _slides = new double[c, c];
+            for (int j = 0; j < c; j++) Column(j);
             for (int i = 0; i < c; i++)
                 if (!_rows[i].Touch) _rows[i].Soft = 1e-5 * Math.Max(_between[i, i], 1e-300);
+                else _rows[i].Late = Math.Max(0, 1 - _rows[i].Soft / Math.Max(_between[i, i], 1e-300));
             _count = -1;
         }
 
+        /// <summary>How a row's push moves every row's two ends, with its friction or without it, whichever it has now.</summary>
+        private void Column(int j)
+        {
+            var moves = Moved(_rows[j]);
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                _between[i, j] = Apart(_rows[i], moves);
+                if (_rows[i].Rub > 0) _slides[i, j] = Along(_rows[i], moves);
+            }
+        }
+
+        private static double[] Moved(Row r) => r.Rub > 0 && !r.Rubs ? r.Bare : r.Moves;
+
         /// <summary>How far a row's two ends have come apart along it.</summary>
-        private static double Apart(Row r, double[] x)
+        private static double Apart(Row r, double[] x) => Between(r, r.Ja, r.Jb, x);
+
+        /// <summary>[surtunme-yonu] How far (or how fast) the first has slid over the second the way the friction pushes it.</summary>
+        private static double Along(Row r, double[] x) => Between(r, r.Ta, r.Tb, x);
+
+        private static double Between(Row r, double[] a, double[] b, double[] x)
         {
             double s = 0;
             if (r.A >= 0)
-                for (int k = 0; k < 6; k++) s += r.Ja[k] * x[6 * r.A + k];
+                for (int k = 0; k < 6; k++) s += a[k] * x[6 * r.A + k];
             if (r.B >= 0)
-                for (int k = 0; k < 6; k++) s -= r.Jb[k] * x[6 * r.B + k];
+                for (int k = 0; k < 6; k++) s -= b[k] * x[6 * r.B + k];
             return s;
         }
 
-        private double SoftOf(Row r) => (r.Mode == 2 ? r.Soft * r.Back * r.Back : r.Soft) / r.Share;
+        /// <summary>
+        /// [surtunme-yonu] Friction only brakes: it acts on two that slide against it, and lets go of them where they would slide along with it. A push that
+        /// always came with its friction drove what it should have held: a splinter's tip, light and far out from where it was pressed, got 33 times the
+        /// energy at every step.
+        /// </summary>
+        private void Rub(int i, bool on)
+        {
+            _rows[i].Rubs = on;
+            Column(i);
+            _count = -1;
+        }
+
+        private static double SoftOf(Row r) => r.Touch ? OwnSoft(r) / ((1 + r.Late) * r.Share) : r.Soft;
+
+        private static double OwnSoft(Row r) => r.Mode == 2 ? r.Soft * r.Back * r.Back : r.Soft;
+
+        /// <summary>[sacma-gerilme] What a contact's spring presses with as the step ends (N), of the push the step takes of it.</summary>
+        private static double Force(Row r, double push) => push / ((1 + r.Late) * r.Share);
 
         /// <summary>The pushes of the rows that act now, for how far apart they would be without them.</summary>
         private void Push(double[] want, double[] push)
@@ -565,11 +638,12 @@ namespace RobotTwin.CoreSim.Mechanics
             foreach (var r in _rows)
                 if (r.Struck) (first, last) = (Math.Min(first, r.Start), Math.Max(last, r.Start));
             if (double.IsInfinity(first)) return null;
+            foreach (var r in _rows) r.Rubs = r.Rub > 0;
             Prepare(shortest / (_bounce != null ? _steps : InBlow));
             double end = last - first + shortest + (_bounce != null ? 2 : 0.75) * with, over = double.NaN;
 
             int rows = _rows.Count, k = _c.Sections.Length;
-            double[] x = new double[_n], v = new double[_n], a = new double[_n], to = new double[_n], free = new double[_n], want = new double[rows], push = new double[rows], apart = new double[rows];
+            double[] x = new double[_n], v = new double[_n], a = new double[_n], to = new double[_n], free = new double[_n], before = new double[_n], want = new double[rows], push = new double[rows], apart = new double[rows];
             foreach (var r in _rows)
             {
                 r.Mode = r.Touch && r.Held > 0 ? 1 : 0;
@@ -577,7 +651,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 r.Closes = r.Speed;
                 r.From = 0;
                 r.Deepest = r.Held;
-                (r.Was, r.Pushed, r.Share) = (r.Held, r.Held / r.Soft, 1);
+                (r.Was, r.Pushed, r.Share, r.Left) = (r.Held, r.Held / r.Soft, 1, 0);
             }
 
             _ghost = new double[rows];
@@ -625,7 +699,11 @@ namespace RobotTwin.CoreSim.Mechanics
                     var r = _rows[i];
                     if (!r.Begun && t >= r.Start - first) Begin(r, x, v);
                     apart[i] = Apart(r, free);
+                    if (r.Rub > 0 && r.Slid + Along(r, v) <= 0 != r.Rubs) Rub(i, !r.Rubs);
                 }
+
+                int rounds = Together + 4 * rows;
+                bool plain = false;
 
                 for (int round = 0; ; round++)
                 {
@@ -636,11 +714,12 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
 
                     Push(want, push);
-                    bool changed = false;
-                    for (int i = 0; i < rows; i++)
+                    // (all that are wrong at once, and where that goes round in circles the first of them alone, which comes to an end)
+                    bool changed = false, alone = round >= Together;
+                    for (int i = 0; i < rows && !(alone && changed); i++)
                     {
                         var r = _rows[i];
-                        if (!r.Touch || !r.Begun) continue;
+                        if (!There(r)) continue;
                         if (r.Mode == 0)
                         {
                             double deep = Closed(r, t - first0(r)) - apart[i];
@@ -654,19 +733,40 @@ namespace RobotTwin.CoreSim.Mechanics
                             r.Mode = 0;
                             changed = true;
                         }
-                        else if (r.Mode == 1 && push[i] * r.Soft < r.Deepest * (1 - 1e-9))
+                        else if (r.Mode == 1 && Force(r, push[i]) * r.Soft < r.Deepest * (1 - 1e-9))
                         {
                             r.Mode = 2;
                             changed = true;
                         }
-                        else if (r.Mode == 2 && push[i] * r.Soft > r.Deepest * (1 + 1e-9))
+                        else if (r.Mode == 2 && Force(r, push[i]) * r.Soft > r.Deepest * (1 + 1e-9))
                         {
                             r.Mode = 1;
                             changed = true;
                         }
                     }
 
-                    if (!changed || round >= 12) break;
+                    if (!changed)
+                        for (int i = 0; i < rows; i++)
+                        {
+                            var r = _rows[i];
+                            if (!r.Rubs || !(push[i] > 0)) continue;
+                            double slides = r.Slid + Along(r, v) + _h * (1 - Gamma) * Along(r, a) + _h * Gamma * _by * (Along(r, free) - Along(r, to));
+                            for (int j = 0; j < rows; j++) slides += _h * Gamma * _by * _slides[i, j] * push[j];
+                            if (!(slides > 0)) continue;
+                            Rub(i, false);
+                            changed = true;
+                            rounds++;
+                        }
+
+                    if (!changed) break;
+                    if (round < rounds) continue;
+                    if (plain) break;
+
+                    // (what friction pushes sideways may leave them without an answer; without it there is always one)
+                    plain = true;
+                    rounds = round + Together + 4 * rows;
+                    for (int i = 0; i < rows; i++)
+                        if (_rows[i].Rubs) Rub(i, false);
                 }
 
                 bool within = Within(t, first, apart, want, push);
@@ -678,26 +778,36 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (r.Touch)
                     {
                         if (push[i] < 0 && !(within && r.Mode == 0)) push[i] = 0;
-                        if (r.Mode == 1) r.Deepest = Math.Max(r.Deepest, push[i] * SoftOf(r));
+                        if (r.Mode == 1) r.Deepest = Math.Max(r.Deepest, Force(r, push[i]) * r.Soft);
                         if (r.Struck)
                         {
                             pressing |= r.Mode != 0 || !r.Begun || r.Deepest <= r.Held;
-                            struck += push[i];
+                            struck += r.Mode == 0 ? push[i] : Force(r, push[i]);
                         }
                     }
 
                     double p = push[i];
-                    if (p != 0) Add(r.Moves, p, free);
+                    if (p != 0) Add(Moved(r), p, free);
                 }
 
                 peak = Math.Max(peak, struck);
+                if (_bounce == null) Array.Copy(x, before, _n);
                 Arrive(free, to, x, v, a);
                 for (int i = 0; i < rows; i++)
                 {
                     var r = _rows[i];
                     if (!r.Touch) continue;
+                    r.Pushed = r.Mode == 0 ? 0 : Force(r, push[i]);
+                    r.Left = (1 - r.Late) * r.Pushed;
+                    if (r.Left != push[i]) Leave(r, r.Left - push[i], a);
+                }
+
+                for (int i = 0; i < rows; i++)
+                {
+                    var r = _rows[i];
+                    if (!r.Touch) continue;
                     if (r.Share != 1) (r.Share, _count) = (1, -1);
-                    (r.Was, r.Pushed) = (r.Begun ? Closed(r, t - first0(r)) - Apart(r, x) : 0, r.Mode == 0 ? 0 : push[i]);
+                    r.Was = There(r) ? Closed(r, t - first0(r)) - Apart(r, x) : 0;
                 }
 
                 // [canli-hasar] past its strength: watched on, for whether what struck it is gone or comes again
@@ -720,6 +830,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 if (!double.IsNaN(over) && t > over + 0.5 * own) break;
 
+                double soonest = 2;   // [kopma-ani] how far into this step the first section parts
                 for (int i = 0; i < k; i++)
                 {
                     if (!_c.Parts[i] || AtMost(passes, i, x) <= most * _least) continue;
@@ -732,6 +843,15 @@ namespace RobotTwin.CoreSim.Mechanics
                     if (rough <= most * _least) continue;
                     var load = s.Of(force, moment, _strength);
                     if (load.Used <= most) continue;
+                    if (load.Used > 1 && !toTheEnd)
+                    {
+                        var (at, then) = Parts(i, before, force, moment, load);
+                        if (at >= soonest) continue;
+                        (soonest, most) = (at, 1);
+                        worst = new Outcome(s, then, first + t - (1 - at) * _h, pressing, peak, steps);
+                        continue;
+                    }
+
                     most = load.Used;
                     worst = new Outcome(s, load, first + t, pressing, peak, steps);
                 }
@@ -746,12 +866,36 @@ namespace RobotTwin.CoreSim.Mechanics
             double first0(Row r) => r.Struck ? r.Start - first : 0;
         }
 
+        /// <summary>
+        /// [kopma-ani] How far into the step a section that held as it began reaches its strength, and what goes through it then: a hard thing on a splinter's tip
+        /// presses, a step on, with a hundred times what the tip bears, and it has long parted by then.
+        /// </summary>
+        private (double At, SolidSection.Load Load) Parts(int i, double[] before, Vec3 force, Vec3 moment, SolidSection.Load after)
+        {
+            var (f0, m0) = Through(i, before);
+            if (_calmForce != null) (f0, m0) = (f0 + _calmForce[i], m0 + _calmMoment![i]);
+            var s = _c.Sections[i];
+            SolidSection.Load At(double share) => s.Of(f0 + (force - f0) * share, m0 + (moment - m0) * share, _strength);
+            double low = 0, high = 1, under = At(0).Used - 1, past = after.Used - 1;
+            if (under >= 0) return (0, At(0));
+            for (int turn = 0; turn < 30 && past > 1e-3; turn++)
+            {
+                double next = low + (high - low) * Math.Clamp(-under / (past - under), 0.02, 0.98);
+                var load = At(next);
+                if (load.Used >= 1) (high, past, after) = (next, load.Used - 1, load);
+                else (low, under) = (next, load.Used - 1);
+            }
+
+            return (high, after);
+        }
+
         private static double Closed(Row r, double since) => r.Touch ? r.Held + r.From + (since > 0 ? r.Closes * since : 0) : 0;
 
         /// <summary>
-        /// [sekme-adimi] A touch begins and ends within a step, and the step's push counts for half of it and half of the next: one that meets with a share θ of
-        /// the step left gives (1 + θ)/2 of its push, and one that parts with a share 1 − θ left takes back half of that share of what it pushed before. So the
-        /// touch gives what its spring does; else each gave a little too much or too little by where in the step it fell, and a hundred in a row added up.
+        /// [sekme-adimi] A touch begins and ends within a step. What a contact does in a step is its mean push over the way the two go in it, so one that meets
+        /// with a share θ of the way left pushes θ/2 of what its spring has at the end, and one that parts with a share θ of the way done θ/2 of what it had
+        /// at the start: just what the spring takes up, and gives back. [sacma-gerilme] All of it in that same step: what was too much was once taken back in
+        /// the next as well, and a tip that swings many times within a step came towards that pull and got more from it at every touch.
         /// </summary>
         private bool Within(double t, double first, double[] apart, double[] want, double[] push)
         {
@@ -759,18 +903,30 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rows.Count; i++)
             {
                 var r = _rows[i];
-                if (!r.Touch || !r.Begun || (r.Mode == 0) == (r.Pushed == 0)) continue;
+                if (!There(r) || (r.Mode == 0) == (r.Pushed == 0)) continue;
                 double rests = (1 - r.Back * r.Back) * r.Deepest, deep = Closed(r, t - (r.Struck ? r.Start - first : 0)) - apart[i];
                 for (int j = 0; j < _rows.Count; j++) deep -= _between[i, j] * push[j];
-                double gone = Math.Abs(deep - r.Was);
-                if (!(gone > 0)) continue;
-                double share = r.Mode == 0 ? (r.Was - rests) / gone : (deep - (r.Deepest > 0 ? rests : 0)) / gone;
+                double share;
+                if (r.Mode == 0)
+                {
+                    double gone = r.Was - deep;
+                    if (!(gone > 0)) continue;
+                    share = Math.Max(0, (r.Was - rests) / gone) * r.Pushed / Math.Max(r.Left, 1e-300);
+                }
+                else
+                {
+                    // (how deep it goes with that share of its push, its own give and the bodies' together)
+                    double way = deep + _between[i, i] * push[i] - rests, gap = Math.Max(0, rests - r.Was), stiff = 1 + _between[i, i] / OwnSoft(r);
+                    if (!(way > 0) || gap == 0) continue;
+                    double into = (way - gap + Math.Sqrt((way - gap) * (way - gap) + 4 * stiff * way * gap)) / (2 * stiff);
+                    share = into / (into + gap) / (1 + r.Late);
+                }
+
                 if (!(share < 1)) continue;
-                share = Math.Max(0, share);
                 if (!any) Array.Clear(_ghost, 0, _ghost.Length);
                 any = true;
-                if (r.Mode == 0) _ghost[i] = -0.5 * (1 - share) * r.Pushed;
-                else (r.Share, _count) = (0.5 * (1 + share), -1);
+                if (r.Mode == 0) _ghost[i] = -(1 - share) * r.Left;
+                else (r.Share, _count) = (Math.Max(share, 1e-12), -1);
             }
 
             if (!any) return false;
@@ -780,6 +936,27 @@ namespace RobotTwin.CoreSim.Mechanics
             for (int i = 0; i < _rows.Count; i++)
                 if (_rows[i].Touch && _rows[i].Mode == 0) push[i] = _ghost[i];
             return true;
+        }
+
+        /// <summary>A contact there now: met, or one that stood on the other before.</summary>
+        private static bool There(Row r) => r.Touch && (r.Begun || r.Held > 0);
+
+        /// <summary>[sacma-gerilme] More of a contact's push (N) in how its two ends speed up as the step ends: the next step's half of it.</summary>
+        private void Leave(Row r, double push, double[] a)
+        {
+            bool rubs = r.Rub == 0 || r.Rubs;
+            void Put(int on, double[] f, double by)
+            {
+                if (on < 0) return;
+                var turns = (on < _slices ? _sliceTurns[on] : _turns[on - _slices]) * new Vec3(f[3], f[4], f[5]);
+                double m = by / (on < _slices ? _c.SliceMass[on] : _others[on - _slices].Mass);
+                int at = 6 * on;
+                (a[at], a[at + 1], a[at + 2]) = (a[at] + m * f[0], a[at + 1] + m * f[1], a[at + 2] + m * f[2]);
+                (a[at + 3], a[at + 4], a[at + 5]) = (a[at + 3] + by * turns.X, a[at + 4] + by * turns.Y, a[at + 5] + by * turns.Z);
+            }
+
+            Put(r.A, rubs ? r.Fa : r.Ja, push);
+            Put(r.B, rubs ? r.Fb : r.Jb, -push);
         }
 
         private double[] _ghost = Array.Empty<double>();

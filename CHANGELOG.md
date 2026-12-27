@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A part that turns and is struck is no longer bent by its own turning.** How its spin changes by itself was taken for a load: a free glass strip came to three times its strength from it alone. Now only what its turning pulls (ρω²L²/8) counts. Tests: StruckSplinterTests [donen-sakin]
+- **A part breaks at its strength, at the moment within the step it reaches it.** The stress was read at the step's end, up to ninety times past it; a break's place, time and stress are now those of the section that got there first. A glass strip on two posts breaks from 0.95–1.0 m/s, a beam solved on its own from 0.85–0.98. Tests: StruckSplinterTests [kopma-ani]
+- **What a break leaves no longer shakes itself to pieces.** Splinters that end in next to nothing, struck again among the others at once, were found under up to 10^43 MPa: friction in a blow drove them on instead of braking them, a contact that opened gave back work it had not taken in that step, and contacts that had only just been standing there could pull. In a blow friction now acts only against the sliding, a contact's work stays in the step it is done in, and which contacts press is found one at a time where all at once goes round in circles. In sixty random splinters held by three to nine contacts none leaves with more than the ball brought (it was up to 710 times that). Tests: StruckSplinterTests [sacma-gerilme] [surtunme-yonu]
+
 ## [0.15.15] - 2026-12-27 (Early access)
 
 ### Added

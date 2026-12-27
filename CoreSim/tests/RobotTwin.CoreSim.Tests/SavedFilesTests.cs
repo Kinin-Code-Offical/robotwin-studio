@@ -116,9 +116,9 @@ namespace RobotTwin.CoreSim.Tests
         {
             var w = new WorldDocument { Title = "Cam" };
             w.Environment.Fracture = true;
-            foreach (double x in new[] { -0.12, 0.12 }) w.AddBody("box", 0.02, 0.08, 0.12, new WorldPose { X = x, Z = 0.06 }, "AHŞAP").IsStatic = true;
-            var strip = w.AddBody("box", 0.28, 0.06, 0.006, new WorldPose { Z = 0.123 }, "CAM");
-            w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = 0.004, Z = 0.206 }, "ÇELİK");
+            foreach (double x in new[] { -0.12, 0.12 }) w.AddBody("box", 0.02, 0.08, 0.12, new WorldPose { X = x }, "AHŞAP").IsStatic = true;
+            var strip = w.AddBody("box", 0.28, 0.06, 0.006, new WorldPose { Z = 0.12 }, "CAM");
+            w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = 0.004, Z = 0.226 }, "ÇELİK");
             return AnalysisRun.Run(w, new AnalysisSettings
             {
                 Preset = AnalysisPreset.Custom, Duration = 0.2, OutputRate = 200, Accuracy = AccuracyPreset.Fast, Firmware = false,

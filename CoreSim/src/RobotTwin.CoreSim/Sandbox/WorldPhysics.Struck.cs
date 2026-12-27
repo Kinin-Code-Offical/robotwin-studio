@@ -269,8 +269,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 Into(whole);
                 int n = chain.Sections.Length;
                 Vec3[] pull = new Vec3[n], bend = new Vec3[n];
+                // [donen-sakin] (its own turning with it: how fast that changes without a push is part of the balance, and alone bent a free splinter's tip)
+                var spin = body.Orientation.InverseRotate(body.AngularVelocity);
                 var (moves, spinning) = Moving(body, calm, gravity);
-                for (int i = 0; i < n; i++) (pull[i], bend[i]) = SolidSections.Through(chain.Sections[i], calm, moves, Vec3.Zero, spinning, gravity);
+                for (int i = 0; i < n; i++) (pull[i], bend[i]) = SolidSections.Through(chain.Sections[i], calm, moves, spin, spinning, gravity);
                 whole.Carries(pull, bend);
                 blow.Along.Add((whole, shortest, ultimate < part.Material.Ultimate));
             }
@@ -319,7 +321,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 var at = a == StruckPart.Part && c.OnA is { } onA ? onA : b == StruckPart.Part && c.OnB is { } onB ? onB : In(c.Point);
                 if (a == StruckPart.Part || b == StruckPart.Part) places.Add(at);
                 Vec3 normal = turn.Rotate(c.Normal), push = turn.Rotate(c.ForceOnA) / c.NormalForce;
-                to.Touch(a, b, at, normal, push, spring, held, struck ? still ? Math.Max(m.Speed, Closing(c)) : m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1);
+                to.Touch(a, b, at, normal, push, spring, held, struck ? still ? Math.Max(m.Speed, Closing(c)) : m.Speed : 0, struck && !double.IsNaN(c.When) ? c.When : 0, struck ? m.Back : 1, Slides(c.A, c.B, c.Point, c.Friction));
                 if (struck && Matters(i, group)) shortest = Math.Min(shortest, m.Time);
             }
 

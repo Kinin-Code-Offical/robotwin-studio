@@ -179,12 +179,17 @@ namespace RobotTwin.CoreSim.Sandbox
         /// How fast two came at each other where they met, as the step began (m/s): the solver may stop a fast one at the surface in one step and bounce
         /// it in the next, and knows only what was left then.
         /// </summary>
-        private double Closing(in ContactSample c)
+        private double Closing(in ContactSample c) => -Meets(c.A, c.B, c.Point).Dot(c.Normal);
+
+        /// <summary>How fast the first went over the second at a point of both as the step began.</summary>
+        private Vec3 Meets(SceneBody? a, SceneBody? b, Vec3 at)
         {
-            var at = c.Point;
-            Vec3 Speed(SceneBody? b) => b is not { IsStatic: false } ? Vec3.Zero : b.StepFromVelocity + Scene.Gravity * Scene.StepTime + b.StepFrom.Spin.Cross(at - b.Position);
-            return -(Speed(c.A) - Speed(c.B)).Dot(c.Normal);
+            Vec3 Speed(SceneBody? x) => x is not { IsStatic: false } ? Vec3.Zero : x.StepFromVelocity + Scene.Gravity * Scene.StepTime + x.StepFrom.Spin.Cross(at - x.Position);
+            return Speed(a) - Speed(b);
         }
+
+        /// <summary>[surtunme-yonu] The same along the friction on the first, a force: under nought where that brakes it.</summary>
+        private double Slides(SceneBody? a, SceneBody? b, Vec3 at, Vec3 friction) => friction.LengthSquared > 0 ? Meets(a, b, at).Dot(friction.Normalized()) : 0;
 
         /// <summary>The blow of these on the part to its end, against how the solver let them go.</summary>
         private List<Throw>? Thrown(SceneBody part, Breakable its, int group, List<SceneBody> strikers, bool held, bool lies)
