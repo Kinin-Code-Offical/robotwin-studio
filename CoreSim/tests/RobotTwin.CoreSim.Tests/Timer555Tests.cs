@@ -320,5 +320,88 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal("timer555", made!.BasePartId);
             Assert.Equal(type, made.Parameters.TryGetValue("type", out var t) ? t : "bipolar");
         }
+
+        /// <summary>
+        /// [555-besleme] A timer whose DISCH is on its own weak supply, or whose output is below its ground: it pulls down what turns its transistors on. The
+        /// solver was told of their own voltages only, and found no step short enough from 0.7 V of supply on, or took a dozen turns and more for each.
+        /// </summary>
+        [Theory]
+        [InlineData(false, 1000.0, 0.0)]
+        [InlineData(false, 10000.0, -5.0)]
+        [InlineData(true, 1000.0, 0.0)]
+        [InlineData(true, 100.0, -5.0)]
+        public void ATimerThatPullsItsOwnSupplyDownIsSolved(bool cmos, double ohms, double under)
+        {
+            var c = new AnalogCircuit();
+            int source = c.Node("source"), supply = c.Node("supply"), output = c.Node("output"), below = c.Node("below");
+            c.Add(new VoltageSource("V", source, 0, 9));
+            c.Add(new Resistor("R", source, supply, ohms));
+            c.Add(new Capacitor("C", supply, 0, 1e-9));
+            c.Add(new VoltageSource("U", below, 0, under));
+            c.Add(new Resistor("L", output, below, 100));
+            var timer = c.Add(new Timer555("T", supply, 0, source, output, supply, c.Node("control"), source, supply, cmos));
+            var solver = new AnalogSimulator(c);
+            solver.Initialize();
+            int steps = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                solver.Step(1e-3);
+                steps += solver.Statistics.Substeps;
+                Assert.Equal(0, solver.Statistics.ForcedSteps);
+            }
+
+            double v = solver.NodeVoltage(supply);
+            _out.WriteLine(Invariant($"{v:F4} V on its supply, {timer.DischargeCurrent * 1e3:F3} mA into DISCH, {steps} steps"));
+            Assert.False(timer.OutputState);
+            Assert.InRange(v, 0.05, 3);
+            Assert.InRange(steps, 1, 2000);
+            double taken = timer.DischargeCurrent + v / timer.DividerResistance / 3 + timer.Draws(v, out _) + (cmos ? 0 : 0.1e-3 * v / Math.Max(1, v));
+            Assert.InRange(taken / ((9 - v) / ohms), 0.9999, 1.0001);   // Kirchhoff at its supply
+        }
+
+        /// <summary>
+        /// [555-besleme] A timer being wired: any of its pins still open, its ground among them, the supply the right way round or not. An unfed chip's
+        /// base currents were still there, sources between nodes that nothing held, and a circuit with its two supply pins open was given up.
+        /// </summary>
+        [Theory]
+        [InlineData(5.0)]
+        [InlineData(-9.0)]
+        public void ATimerHalfWiredIsSolved(double volts)
+        {
+            var wrong = new List<string>();
+            for (int open = 0; open < 512; open++)
+            {
+                bool cmos = open >= 256;
+                var c = new AnalogCircuit();
+                int v = c.Node("v"), d = c.Node("d"), t = c.Node("t"), cv = c.Node("cv"), o = c.Node("o");
+                c.Add(new VoltageSource("V", v, 0, volts));
+                c.Add(new Resistor("R1", v, d, 1000));
+                c.Add(new Resistor("R2", d, t, 10000));
+                c.Add(new Capacitor("C", t, 0, 1e-7));
+                c.Add(new Capacitor("CV", cv, 0, 1e-8));
+                c.Add(new Resistor("RL", o, 0, 430));
+                int Pin(int k, int to) => (open >> k & 1) != 0 ? c.Node("open" + k) : to;
+                c.Add(new Timer555("T", Pin(0, v), Pin(1, 0), Pin(2, t), Pin(3, o), Pin(4, v), Pin(5, cv), Pin(6, t), Pin(7, d), cmos));
+                var solver = new AnalogSimulator(c);
+                try
+                {
+                    solver.Initialize();
+                    int forced = 0;
+                    for (int i = 0; i < 5; i++)
+                    {
+                        solver.Step(1e-3);
+                        forced += solver.Statistics.ForcedSteps;
+                    }
+
+                    if (forced > 0) wrong.Add($"{(cmos ? "TLC" : "NE")} {open & 255}: {forced} steps taken unsolved");
+                }
+                catch (AnalogSimulationException e)
+                {
+                    wrong.Add($"{(cmos ? "TLC" : "NE")} {open & 255}: {e.Message}");
+                }
+            }
+
+            Assert.True(wrong.Count == 0, wrong.Count + " wrong:\n" + string.Join("\n", wrong.Take(20)));
+        }
     }
 }

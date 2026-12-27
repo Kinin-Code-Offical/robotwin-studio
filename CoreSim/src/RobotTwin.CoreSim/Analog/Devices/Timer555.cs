@@ -14,7 +14,10 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private bool _high, _pending;
         private double _pendingAt = double.PositiveInfinity, _crosses = double.PositiveInfinity;
         private readonly double[] _stood = { double.NaN, double.NaN, double.NaN };   // how far each of its three inputs stood past its level
-        private double _laidLow, _laidHigh;                                          // where the output's lines were last laid
+
+        // where the lines of its transistors were last laid: the output's two, the two bases' (in widths of their step from its middle), the supply they all go by, and its diodes'
+        private readonly double[] _laid = new double[8];
+        private const int Low = 0, High = 1, AtThreshold = 2, AtTrigger = 3, Fed = 4, UnderOutput = 5, UnderDischarge = 6, OverSupply = 7;
         private double _lost;
 
         public Timer555(string id, int supply, int ground, int trigger, int output, int reset, int control, int threshold, int discharge, bool cmos = false) : base(id)
@@ -74,9 +77,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         // ------------------------------------------------------------------ its transistors, each a current through two terminals
 
-        /// <summary>Between its values at 2, 5 and 15 V of supply; below 2 V it fades to nothing at 0.7 V.</summary>
+        /// <summary>Between its values at 2, 5 and 15 V of supply; below 2 V it fades to nothing at <see cref="On"/>, round the corner as a transistor's current does.</summary>
         private static double At(double vcc, double at2, double at5, double at15) =>
-            vcc >= 5 ? at5 + (at15 - at5) * (Math.Min(vcc, 18) - 5) / 10 : vcc >= 2 ? at2 + (at5 - at2) * (vcc - 2) / 3 : at2 * Math.Max(0, vcc - 0.7) / 1.3;
+            vcc >= 5 ? at5 + (at15 - at5) * (Math.Min(vcc, 18) - 5) / 10 : vcc >= 2 ? at2 + (at5 - at2) * (vcc - 2) / 3 : at2 * Smooth.Softplus(vcc - On, 0.03, out _) / (2 - On);
+
+        /// <summary>The supply its transistors begin to carry at (V).</summary>
+        private const double On = 0.7;
 
         /// <summary>A MOS transistor turned on by the whole supply less its threshold of about a volt.</summary>
         private static double Mos(double v, double g, double vcc, out double slope)
@@ -160,32 +166,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         /// <summary>
-        /// Into its THRES pin and out of its TRIG pin: the base currents of the NE555's comparators, 30 nA and 0.5 µA, each while its own transistor carries.
-        /// The TLC555's gates leak 10 pA.
+        /// Into its THRES pin and out of its TRIG pin: the base currents of the NE555's comparators, 30 nA and 0.5 µA, each while its own transistor carries, and
+        /// only as far as the chip is fed. The TLC555's gates leak 10 pA.
         /// </summary>
-        private void Base(StampContext ctx, int node, double level, double current, bool into)
+        private void Base(StampContext ctx, int node, double level, double current, bool into, double vcc, ref double laid)
         {
             ctx.AddConductance(node, Ground, 1e-12);
             if (Cmos) return;
-            const double width = 0.1;
-            double t = Smooth.Tanh((ctx.V(node) - level) / width, out double dt), i = 0.5 * current * (into ? 1 + t : 1 - t), g = 0.5 * current * dt / width;
-            if (into)
-            {
-                ctx.AddTransconductance(node, Ground, node, AnalogCircuit.Ground, g);
-                ctx.AddCurrent(node, Ground, i - g * ctx.V(node));
-            }
-            else
-            {
-                ctx.AddTransconductance(Supply, node, node, AnalogCircuit.Ground, -g);
-                ctx.AddCurrent(Supply, node, i + g * ctx.V(node));
-            }
+            const double width = 0.1, aside = 1e-4;
+            double at = (ctx.V(node) - level) / width;
+            // flat on both sides: from one of them an open pin was sent a hundred kilovolts to the other and back again, and never came upon the step between
+            if (laid < -2 && at > 2 || laid > 2 && at < -2) (at, ctx.LimitingApplied) = (0, true);
+            laid = at;
+            double t = Smooth.Tanh(at, out double dt), share = 0.5 * current * (into ? 1 + t : 1 - t), awake = At(vcc, 1, 1, 1);
+            double i = share * awake, g = 0.5 * current * dt / width * awake, by = share * (At(vcc + aside, 1, 1, 1) - At(vcc - aside, 1, 1, 1)) / (2 * aside);
+            var (from, to) = into ? (node, Ground) : (Supply, node);
+            if (!into) g = -g;
+            ctx.AddTransconductance(from, to, node, AnalogCircuit.Ground, g);
+            ctx.AddTransconductance(from, to, Supply, Ground, by);
+            ctx.AddCurrent(from, to, i - g * (level + at * width) - by * vcc);
         }
 
         // ------------------------------------------------------------------ the solver's side
 
         internal override void KeepGuess(bool atRest)
         {
-            if (atRest) _laidLow = _laidHigh = 0;
+            if (atRest) Array.Clear(_laid, 0, _laid.Length);
         }
 
         /// <summary>
@@ -202,11 +208,19 @@ namespace RobotTwin.CoreSim.Analog.Devices
             return laid = at;
         }
 
-        /// <summary>A current from one node to another as a line through where it was looked at.</summary>
-        private static void Line(StampContext ctx, int from, int to, double v, double i, double slope)
+        private delegate double Curve(double v, double vcc, out double slope);
+
+        /// <summary>
+        /// One of its transistors from a node to another, as a plane through where it was looked at: its current goes by the supply that turns it on as
+        /// well as by its own voltage. (Told of the second only, the solver found no way on a weak supply it was itself pulling down.)
+        /// </summary>
+        private void Carry(StampContext ctx, int from, int to, double v, double vcc, Curve curve)
         {
+            const double aside = 1e-4;
+            double i = curve(v, vcc, out double slope), by = (curve(v, vcc + aside, out _) - curve(v, vcc - aside, out _)) / (2 * aside);
             ctx.AddConductance(from, to, slope);
-            ctx.AddCurrent(from, to, i - slope * v);
+            ctx.AddTransconductance(from, to, Supply, Ground, by);
+            ctx.AddCurrent(from, to, i - slope * v - by * vcc);
         }
 
         public override void Stamp(StampContext ctx)
@@ -220,10 +234,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vcc = ctx.V(Supply, Ground), r = DividerResistance;
             ctx.AddConductance(Supply, Control, 1 / r);
             ctx.AddConductance(Control, Ground, 0.5 / r);
-            Line(ctx, Supply, Ground, vcc, Draws(vcc, out double more), more);
+            double fedBy = Lay(ref _laid[Fed], vcc, On, true, ctx), own = Draws(fedBy, out double more);
+            ctx.AddConductance(Supply, Ground, more);
+            ctx.AddCurrent(Supply, Ground, own - more * fedBy);
             double level = ctx.V(Control);
-            Base(ctx, Threshold, level, 30e-9, true);
-            Base(ctx, Trigger, 0.5 * (level + ctx.V(Ground)), 0.5e-6, false);
+            Base(ctx, Threshold, level, 30e-9, true, fedBy, ref _laid[AtThreshold]);
+            Base(ctx, Trigger, 0.5 * (level + ctx.V(Ground)), 0.5e-6, false, fedBy, ref _laid[AtTrigger]);
             if (Cmos)
             {
                 ctx.AddConductance(ResetPin, Ground, 1e-12);
@@ -236,22 +252,43 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 ctx.AddConductance(ResetPin, Ground, 0.1e-3 / fed);
             }
 
+            Diode(ctx, Ground, Output, ref _laid[UnderOutput]);
+            Diode(ctx, Ground, Discharge, ref _laid[UnderDischarge]);
+            if (Cmos) Diode(ctx, Output, Supply, ref _laid[OverSupply]);
             if (_high)
             {
                 double v = ctx.V(Supply, Output);
-                if (!Cmos) v = Lay(ref _laidHigh, v, SourceKnee, true, ctx);
-                Line(ctx, Supply, Output, v, Source(v, vcc, out double slope), slope);
+                if (!Cmos) v = Lay(ref _laid[High], v, SourceKnee, true, ctx);
+                Carry(ctx, Supply, Output, v, fedBy, Source);
                 ctx.AddConductance(Output, Ground, 1e-7);
                 ctx.AddConductance(Discharge, Ground, Cmos ? 6e-11 : 1.3e-9);   // 0.3 and 20 nA of leakage
             }
             else
             {
                 double v = ctx.V(Output, Ground);
-                if (!Cmos) v = Lay(ref _laidLow, v, SinkKnee, false, ctx);
-                Line(ctx, Output, Ground, v, Sink(v, vcc, out double slope), slope);
-                double d = ctx.V(Discharge, Ground);
-                Line(ctx, Discharge, Ground, d, Drain(d, vcc, out slope), slope);
+                if (!Cmos) v = Lay(ref _laid[Low], v, SinkKnee, false, ctx);
+                Carry(ctx, Output, Ground, v, fedBy, Sink);
+                Carry(ctx, Discharge, Ground, ctx.V(Discharge, Ground), fedBy, Drain);
             }
+        }
+
+        /// <summary>
+        /// The diodes its transistors are made with: from the chip's body into an output or a DISCH pin pulled under the ground, and from the CMOS output into its supply
+        /// when that is lower. About 0.7 V and a few ohms, as a small junction's.
+        /// </summary>
+        internal static double Body(double v, out double slope)
+        {
+            const double ohms = 5;
+            double i = Smooth.Softplus(v - 0.7, 0.03, out slope) / ohms;
+            slope /= ohms;
+            return i;
+        }
+
+        private static void Diode(StampContext ctx, int from, int to, ref double laid)
+        {
+            double v = Lay(ref laid, ctx.V(from, to), 0.7, true, ctx), i = Body(v, out double slope);
+            ctx.AddConductance(from, to, slope);
+            ctx.AddCurrent(from, to, i - slope * v);
         }
 
         /// <summary>RESET overrides TRIG, and TRIG overrides THRES; between their levels the latch stays as it was.</summary>
@@ -269,11 +306,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double vcc = ctx.V(Supply, Ground), control = ctx.V(Control, Ground), v = _high ? ctx.V(Supply, Output) : ctx.V(Output, Ground), d = ctx.V(Discharge, Ground);
             OutputCurrent = _high ? Source(v, vcc, out _) : -Sink(v, vcc, out _);
             DischargeCurrent = _high ? 0 : Drain(d, vcc, out _);
+            double under = Body(ctx.V(Ground, Output), out _), beside = Body(-d, out _), back = Cmos ? Body(ctx.V(Output, Supply), out _) : 0;
             double reset = ctx.V(ResetPin, Ground), fed = Math.Max(1, vcc);
-            _lost = v * (_high ? OutputCurrent : -OutputCurrent) + d * DischargeCurrent + vcc * Draws(vcc, out _)
+            _lost = v * (_high ? OutputCurrent : -OutputCurrent) + d * DischargeCurrent + under * ctx.V(Ground, Output) - beside * d + back * ctx.V(Output, Supply) + vcc * Draws(vcc, out _)
                 + (vcc - control) * (vcc - control) / DividerResistance + control * control / (2 * DividerResistance)
                 + (Cmos ? 0 : (vcc - reset) * (vcc - reset) * 0.4e-3 / fed + reset * reset * 0.1e-3 / fed);
 
+            OutputCurrent += under - back;
+            DischargeCurrent -= beside;
             double threshold = ctx.V(Threshold, Ground) - control, trigger = 0.5 * control - ctx.V(Trigger, Ground), held = ResetLevel - reset;
             bool next = Next(threshold, trigger, held);
             if (ctx.IsDc)
@@ -334,7 +374,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Reset()
         {
             _high = false;
-            _laidLow = _laidHigh = _lost = OutputCurrent = DischargeCurrent = 0;
+            Array.Clear(_laid, 0, _laid.Length);
+            _lost = OutputCurrent = DischargeCurrent = 0;
             Forget();
             Thermal.Reset(25);
         }
