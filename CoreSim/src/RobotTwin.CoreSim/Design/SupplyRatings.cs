@@ -58,7 +58,7 @@ namespace RobotTwin.CoreSim.Design
             ["servo-ds3218"] = One("V+", 4.8, 6.8, "DS3218: 4.8–6.8 V"),
             ["tcrt5000"] = One("VCC", 3.3, 6.0, "TCRT5000 module: 3.3–5 V (its LED resistor and LM393 take 6 V)"),
             ["pir-hcsr501"] = One("VCC", 4.5, 20.0, "HC-SR501: 4.5–20 V (its regulator makes 3.3 V)"),
-            ["gy-bmp280"] = One("VCC", 3.0, 6.0, "GY-BMP280: 3–5 V into its LDO (6 V at most), which feeds the BMP280's 1.71–3.6 V"),
+            ["gy-bmp280"] = One("VCC", 1.71, 3.6, "GY-BMP280: straight to the BMP280, 1.71–3.6 V (4.25 V at most); it has no regulator"),
             ["hc-05"] = One("VCC", 3.6, 6.0, "HC-05 on a ZS-040 board: 3.6–6 V into its LDO"),
             ["hc-06"] = One("VCC", 3.6, 6.0, "HC-06 on a ZS-040 board: 3.6–6 V into its LDO"),
             ["oled-128x64"] = One("VCC", 3.0, 6.0, "0.96 inch SSD1306 module: 3.3–5 V into its LDO (6 V at most)"),

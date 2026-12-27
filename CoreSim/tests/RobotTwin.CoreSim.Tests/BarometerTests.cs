@@ -309,7 +309,7 @@ namespace RobotTwin.CoreSim.Tests
             BoardRefDes = board, FileName = sketch + ".ino.hex", Hex = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", sketch + ".ino.hex"))
         };
 
-        private static readonly (string Pin, string At)[] Bus = { ("SDA", "A4"), ("SCL", "A5"), ("VCC", "5V"), ("GND", "GND1") };
+        private static readonly (string Pin, string At)[] Bus = { ("SDA", "A4"), ("SCL", "A5"), ("VCC", "3V3"), ("GND", "GND1") };   // the module has no regulator
 
         /// <summary>An Uno with modules on its bus: on the bench ("circuit"), on a vehicle or in a world. The names are those of <c>sensor.list</c>.</summary>
         private static (SimRunner Runner, string[] Names) Host(string host, string sketch, params string[] parts)

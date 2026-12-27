@@ -929,6 +929,9 @@ namespace RobotTwin.CoreSim.Design
                 case LinearRegulator reg:
                     return reason + Peak("VIN", Peak("T", string.Empty)) +
                            $" Lineer regülatör (Vin − Vout)·I = {SiValue.Format(Math.Max(0, (reg.Vin - reg.Vout) * reg.Current), "W")} gücü ısıya çevirir.";
+                case InputPad _:   // [giris-siniri]
+                case DigitalPin { Guard: { OverTime: > 0 } or { UnderTime: > 0 } }:
+                    return reason + "Bir çipin bacaklarından beslemesine ve toprağına koruma diyotları vardır; akımı yalnız sinyalin kaynağı sınırlar.";
                 case DigitalPin pin:
                     return reason + Peak("I", string.Empty) +
                            " Mikrodenetleyici pini en çok 20 mA (mutlak sınır 40 mA) verebilir; LED'i seri dirençle, motor/röle gibi yükleri transistör veya MOSFET ile sürün.";
@@ -1005,6 +1008,9 @@ namespace RobotTwin.CoreSim.Design
                     return "Transistörü tam doyuma/iletime sürün, akımı sınırlayın veya soğutucu ekleyin; endüktif yüklerde serbest dolaşım diyodu kullanın.";
                 case LinearRegulator _:
                     return "Giriş gerilimini regülatörün sınırının altında tutun; yüksek giriş/çıkış farkında soğutucu veya anahtarlamalı regülatör kullanın.";
+                case InputPad _:   // [giris-siniri]
+                case DigitalPin { Guard: { OverTime: > 0 } or { UnderTime: > 0 } }:
+                    return "Araya gerilim bölücü ya da seviye dönüştürücü koyun. Sonra parçayı onarın (değiştirin).";
                 case DigitalPin _:
                     return DriveIt;
                 case DcMotor _:
@@ -1775,7 +1781,7 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>
-        /// [pin-koruma] The boards' pins that were given more than their data sheet allows, or less than their ground, for 20 ms in all or more (a
+        /// [pin-koruma] The pins of boards and modules that were given more than their data sheet allows, or less than their ground, for 20 ms in all or more (a
         /// rail that is still rising is not counted against them): a 5 V sensor on an ESP32, a signal into a board that is switched off. One
         /// finding a board, with the worst of its pins.
         /// </summary>
@@ -1785,42 +1791,43 @@ namespace RobotTwin.CoreSim.Design
             foreach (var kv in m.Compiled.DevicesByPart)
             {
                 if (ungrounded.Contains(kv.Key)) continue;
-                List<DigitalPin>? over = null, under = null;
-                foreach (var pin in kv.Value.OfType<DigitalPin>())
+                List<(string Name, PinGuard Guard)>? over = null, under = null;
+                foreach (var d in kv.Value)
                 {
-                    if (pin.OverTime >= 0.02) (over ??= new List<DigitalPin>()).Add(pin);
-                    if (pin.UnderTime >= 0.02) (under ??= new List<DigitalPin>()).Add(pin);
+                    var (name, held) = d is DigitalPin { Guard: { } of } ? (d.Id.Substring(d.Id.LastIndexOf('.') + 1), of) : d is InputPad pad ? (pad.Name, pad.Guard) : default;
+                    if (held == null) continue;
+                    if (held.OverTime >= 0.02) (over ??= new List<(string, PinGuard)>()).Add((name, held));
+                    if (held.UnderTime >= 0.02) (under ??= new List<(string, PinGuard)>()).Add((name, held));
                 }
 
                 string who = Called(kv.Key);
-                static string Name(DigitalPin p) => p.Id.Substring(p.Id.LastIndexOf('.') + 1);
-                static string Names(List<DigitalPin> pins) => string.Join(", ", pins.Select(Name).Distinct());
+                static string Names(List<(string Name, PinGuard Guard)> pins) => string.Join(", ", pins.Select(p => p.Name).Distinct());
                 static string Amps(double a) => SiValue.Format(Math.Abs(a), "A");
                 if (over != null)
                 {
-                    var p = over.OrderByDescending(d => d.OverVoltage - d.OverSupply).First();
-                    var guard = p.Protection!;
+                    var (pin, p) = over.OrderByDescending(d => d.Guard.OverVoltage - d.Guard.OverSupply).First();
+                    var guard = p.Of;
                     string v = I($"{p.OverVoltage:0.0} V"), supply = I($"{p.OverSupply:0.0} V"), most = I($"{guard.Highest(p.OverSupply):0.0} V");
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "PIN_OVERVOLTAGE", $"{who} ({Names(over)}): pine fazla gerilim",
-                        guard.ToSupply ? $"{Name(p)} pini {v} oldu, beslemesi {supply}: koruma diyodundan beslemeye {Amps(p.OverCurrent)} aktı; en çok {Amps(guard.Rating)} olmalı."
-                            : $"{Name(p)} pini {v} oldu, beslemesi {supply}; bu pin en çok {most} kaldırır.",
+                        guard.ToSupply ? $"{pin} pini {v} oldu, beslemesi {supply}: koruma diyodundan beslemeye {Amps(p.OverCurrent)} aktı; en çok {Amps(guard.Rating)} olmalı."
+                            : $"{pin} pini {v} oldu, beslemesi {supply}; bu pin en çok {most} kaldırır.",
                         "Araya gerilim bölücü ya da seviye dönüştürücü koyun.", who)
                     {
                         TitleEnglish = $"{who} ({Names(over)}): pin voltage too high",
-                        DetailEnglish = guard.ToSupply ? $"Pin {Name(p)} was at {v} with its supply at {supply}: {Amps(p.OverCurrent)} flowed through its protection diode into the supply; at most {Amps(guard.Rating)} should."
-                            : $"Pin {Name(p)} was at {v} with its supply at {supply}; this pin takes at most {most}."
+                        DetailEnglish = guard.ToSupply ? $"Pin {pin} was at {v} with its supply at {supply}: {Amps(p.OverCurrent)} flowed through its protection diode into the supply; at most {Amps(guard.Rating)} should."
+                            : $"Pin {pin} was at {v} with its supply at {supply}; this pin takes at most {most}."
                     });
                 }
 
                 if (under == null) continue;
-                var low = under.OrderBy(d => d.UnderVoltage).First();
+                var (lowest, low) = under.OrderBy(d => d.Guard.UnderVoltage).First();
                 string at = I($"{low.UnderVoltage:0.0} V");
                 list.Add(new Diagnosis(DiagnosisSeverity.Error, "PIN_BELOW_GROUND", $"{who} ({Names(under)}): pin toprağın altında",
-                    $"{Name(low)} pini {at} oldu: koruma diyodundan {Amps(low.UnderCurrent)} aktı; en çok {Amps(low.Protection!.Rating)} olmalı.",
+                    $"{lowest} pini {at} oldu: koruma diyodundan {Amps(low.UnderCurrent)} aktı; en çok {Amps(low.Of.Rating)} olmalı.",
                     "Pine toprağın altına inmeyen bir sinyal verin ya da araya akımı sınırlayan bir direnç koyun.", who)
                 {
                     TitleEnglish = $"{who} ({Names(under)}): pin below ground",
-                    DetailEnglish = $"Pin {Name(low)} was at {at}: {Amps(low.UnderCurrent)} flowed through its protection diode; at most {Amps(low.Protection!.Rating)} should."
+                    DetailEnglish = $"Pin {lowest} was at {at}: {Amps(low.UnderCurrent)} flowed through its protection diode; at most {Amps(low.Of.Rating)} should."
                 });
             }
         }

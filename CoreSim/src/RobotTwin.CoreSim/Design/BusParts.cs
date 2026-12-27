@@ -39,7 +39,7 @@ namespace RobotTwin.CoreSim.Design
             adc.Pin("VDD", "16", 6, -7).Pin("VREF", "15", 6, -5).Pin("AGND", "14", 6, -3).Pin("CLK", "13", 6, -1)
                .Pin("DOUT", "12", 6, 1).Pin("DIN", "11", 6, 3).Pin("CS", "10", 6, 5).Pin("DGND", "9", 6, 7).Size(5, 8);
 
-            // GY-BMP280 module: on-board 3.3 V regulator and 10 k pull-ups on SCL/SDA/CSB/SDO.
+            // [modul-rayi] GY-BMP280, the module of six pins: no regulator and no level shifter, 10 k pull-ups to its supply on SCL/SDA/CSB/SDO.
             var baro = Part(lib, "bmp280", "BMP280 Basınç + Sıcaklık (I²C / SPI)", "U", "HDR-1x6-GY-BMP280",
                 "Bosch BMP280 barometrik basınç ve sıcaklık sensörü. CSB yüksekte I²C (SDO: 0x76 / 0x77), CSB bir pine bağlıysa 4 telli SPI. Ölçülen basınç modülün dünyadaki yüksekliğinden (ISA atmosferi), sıcaklık ortamdan gelir.",
                 c =>

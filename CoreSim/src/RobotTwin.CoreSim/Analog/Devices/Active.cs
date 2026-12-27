@@ -1513,26 +1513,22 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double AbsoluteMaxCurrent { get; set; } = 0.04;
 
         /// <summary>[pin-koruma] What it does with a voltage outside its supply. Null: not told, it takes any.</summary>
-        public PinProtection? Protection { get; set; }
+        public PinProtection? Protection
+        {
+            get => Guard?.Of;
+            set => Guard = value == null ? null : new PinGuard(value);
+        }
 
-        private int _protects;   // +1: conducting above its supply, −1: under its ground
+        /// <summary>[pin-koruma] Its protection at work.</summary>
+        public PinGuard? Guard { get; private set; }
 
         /// <summary>[pin-koruma] What flows into the chip through the pin's protection now (A): above its supply, or under 0 out of its ground.</summary>
-        public double ProtectionCurrent { get; private set; }
+        public double ProtectionCurrent => Guard?.Current ?? 0.0;
 
-        /// <summary>[pin-koruma] How long it has been given more than it may take (s), and the voltage, its supply and the current through its protection over that time.</summary>
-        public double OverTime { get; private set; }
+        /// <summary>[pin-koruma] How long it has been given more than it may take, and less than its ground (s).</summary>
+        public double OverTime => Guard?.OverTime ?? 0.0;
 
-        public double OverVoltage => OverTime > 0 ? _overVolts / OverTime : 0;
-        public double OverSupply => OverTime > 0 ? _overSupply / OverTime : 0;
-        public double OverCurrent => OverTime > 0 ? _overAmps / OverTime : 0;
-        private double _overVolts, _overSupply, _overAmps;   // each times its seconds
-
-        /// <summary>[pin-koruma] The same under its ground.</summary>
-        public double UnderTime { get; private set; }
-
-        public double UnderVoltage { get; private set; }
-        public double UnderCurrent { get; private set; }
+        public double UnderTime => Guard?.UnderTime ?? 0.0;
 
         public PinMode Mode
         {
@@ -1799,14 +1795,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             if (Failure == FailureMode.Open) return;
-            if (_protects != 0 && Protection is { } guard)
-            {
-                // [pin-koruma] a diode's forward voltage behind its resistance; a pad without one to the supply gives way to the ground
-                int to = _protects > 0 && guard.ToSupply ? Supply : Ground;
-                double at = _protects < 0 ? -PinProtection.Forward : guard.ToSupply ? PinProtection.Forward : guard.GivesWayAt;
-                ctx.AddConductance(Pin, to, 1.0 / PinProtection.Resistance);
-                ctx.AddCurrent(to, Pin, at / PinProtection.Resistance);
-            }
+            Guard?.Stamp(ctx, Pin, Supply, Ground);
 
             if (DrivingAverage)
             {
@@ -1858,10 +1847,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         private void Cool()
         {
-            _heat = _overVolts = _overSupply = _overAmps = 0.0;
-            ProtectionCurrent = OverTime = UnderTime = UnderVoltage = UnderCurrent = 0.0;
+            _heat = 0.0;
+            Guard?.Reset();
             _overRated = false;
-            _protects = 0;
         }
 
         public override void Accept(AcceptContext ctx)
@@ -1883,8 +1871,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             };
             double r = Failure == FailureMode.Short ? 50.0 : EffectiveMode == PinMode.InputPullup && !DrivingAverage ? PullupResistance : DriveResistance;
             double driven = Current * Current * r, guarded = 0.0;
-            if (Protection != null && Failure == FailureMode.None) guarded = Protect(ctx, v, vcc);
-            else ProtectionCurrent = 0.0;
+            if (Guard is { } guard)
+            {
+                if (Failure == FailureMode.None)
+                {
+                    guarded = guard.Accept(ctx, v, vcc, out bool turned);
+                    Current -= guard.Current;
+                    if (turned) PendingDiscontinuity = true;
+                }
+                else guard.Rest();
+            }
+
             _lost = driven + guarded + v * v * InputLeakage / 5.0;
 
             if (Drives == true) _reachedSupply = true;
@@ -1922,7 +1919,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             // milliseconds; a microsecond spike (interference, a fault injector's glitch) leaves it whole.
             double power = driven + guarded, rated = AbsoluteMaxCurrent * AbsoluteMaxCurrent * DriveResistance;
             _heat += (power - _heat) * (1 - Math.Exp(-Math.Max(0, ctx.Dt) / ThermalTime));
-            if (_heat > rated * 6.25 && guarded > driven)   // [pin-koruma]
+            if (guarded > driven && _heat > PinGuard.Bears)   // [pin-koruma]
             {
                 double through = Math.Abs(ProtectionCurrent) * 1000.0;
                 Fail(FailureMode.Open, EventCodes.PinDriverBurnt, $"pin, koruma diyodundan geçen {through:F0} mA ile yandı (pinde {v:F1} V)",
@@ -1944,39 +1941,6 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 _overRated = false;
             }
-        }
-
-        /// <summary>
-        /// [pin-koruma] What its protection carried in this step and turned to heat (W, the answer), whether it conducts in the next one, and how
-        /// long the pin has been outside what its data sheet allows. Where a diode takes the voltage it is the current that counts: a high
-        /// voltage behind a megohm (a zero-crossing detector) does it no harm.
-        /// </summary>
-        private double Protect(AcceptContext ctx, double v, double vcc)
-        {
-            var p = Protection!;
-            double top = p.ToSupply ? vcc + PinProtection.Forward : p.GivesWayAt, bottom = -PinProtection.Forward;
-            double i = _protects > 0 ? (v - top) / PinProtection.Resistance : _protects < 0 ? (v - bottom) / PinProtection.Resistance : 0.0;
-            ProtectionCurrent = i;
-            Current -= i;
-            int before = _protects;
-            if (_protects > 0 && i < 0.0 || _protects < 0 && i > 0.0) _protects = 0;
-            if (_protects == 0) _protects = v > top + 0.02 ? 1 : v < bottom - 0.02 ? -1 : 0;
-            if (_protects != before) PendingDiscontinuity = true;
-            if (!ctx.IsDc)
-            {
-                if (p.ToSupply ? i > p.Rating : v > p.Highest(vcc) + 0.05)
-                {
-                    OverTime += ctx.Dt;
-                    (_overVolts, _overSupply, _overAmps) = (_overVolts + v * ctx.Dt, _overSupply + vcc * ctx.Dt, _overAmps + i * ctx.Dt);
-                }
-                else if (-i > p.Rating)
-                {
-                    UnderTime += ctx.Dt;
-                    if (v < UnderVoltage) (UnderVoltage, UnderCurrent) = (v, i);
-                }
-            }
-
-            return Math.Max(0.0, i * (i > 0.0 && p.ToSupply ? v - vcc : v));
         }
 
         private void Edge(double t)

@@ -21,13 +21,13 @@
 2. **Her pin toprağın 0,6 V altında iletir.** Beslemeye diyodu olan pin beslemesinin 0,6 V üstünde de iletir; akım beslemeye gider ve kapalı kartı besler.
 3. **Diyodu olmayan pin** akım geçirmez, 6 V'ta (FT ayakta 7,3 V'ta) toprağa doğru iletmeye başlar.
 4. **İletim bir anahtar gibi açılır**: çözücü yalnız o anda bir kez yeniden başlar, sınırların içindeki pin bir şeye mal olmaz.
-5. **Pini ısı yakar**, sürücüsünü yakan kural: anma akımının 2,5 katının ısısı 10 ms sürerse. 12 V doğrudan verilen pin yanar, 10 kΩ üzerinden verilen yanmaz.
+5. **Pini ısı yakar:** koruması 10 ms boyunca 0,25 W harcarsa, yani beslemeye yaklaşık 100 mA geçirirse. 12 V doğrudan verilen pin yanar, 10 kΩ üzerinden verilen yanmaz.
 6. **Arıza tespiti** toplam 20 ms'yi aşan aşmayı söyler: diyotlu pinde akıma, diyotsuz pinde gerilime bakar. Yükselen besleme sayılmaz; 1 MΩ üzerinden şebekeyi izleyen devre uyarı almaz.
 
 ## Sınırlar
 
 - Diyodun direnci (20 Ω) ve ESP32 ile RP2040'ın, BC417'nin 6 V'u veri sayfalarında yoktur; bu boydaki korumaların alışılmış değerleridir.
-- Kartların dışındaki parçalardan yalnız HC-05 ve HC-06'nın pinleri denetlenir; öteki modüllerin ve 74HC kapıların girişleri korumasızdır.
+- Modüllerin ve kapıların bacakları ayrı bir belgededir: [modul-girisleri.md](modul-girisleri.md).
 - FT ayak analog girişken 5 V'a dayanıklı değildir; bu ayrım yapılmaz.
 - Çipin kendini kilitlemesi (latch-up) yoktur.
 

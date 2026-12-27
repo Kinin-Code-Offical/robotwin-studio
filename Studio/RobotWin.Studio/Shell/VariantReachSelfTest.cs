@@ -30,10 +30,11 @@ namespace RobotWin.Studio.Shell
         {
             var car = VehicleTemplates.ObstacleAvoider(library);
             var air = car.AddPart(library, "bmp280", new GridPoint(-20, 30));
-            foreach (var (pin, net) in new[] { ("VCC", "5V"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL") }) VehicleTemplates.Tie(car, library, air, pin, net);
+            foreach (var (pin, net) in new[] { ("VCC", "3V3"), ("GND", "GND"), ("SDA", "SDA"), ("SCL", "SCL") }) VehicleTemplates.Tie(car, library, air, pin, net);
             foreach (var part in car.Parts.ToArray())
                 if (part.PartId == "arduino-uno")
                 {
+                    VehicleTemplates.Tie(car, library, part, "3V3", "3V3");
                     VehicleTemplates.Tie(car, library, part, "A4", "SDA");
                     VehicleTemplates.Tie(car, library, part, "A5", "SCL");
                 }

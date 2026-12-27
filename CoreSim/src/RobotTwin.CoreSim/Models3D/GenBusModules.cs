@@ -60,7 +60,7 @@ namespace RobotTwin.CoreSim.Models3D
             b.MetalBody(0xC9CCD2u, 0.85).Tapered(sensor, yc, top + 0.02, sx, sy, sh, 0.06);
             b[Mat.Plastic(0x08080Au, 0.05)].CylinderZ(sensor + sx * 0.25, yc - sy * 0.25, top + sh, top + sh + 0.03, 0.25, 12);
             b.Heat(P(sensor, yc, top + sh));
-            Sot23Like(b, sensor - 0.8, yc + sy / 2 + 2.2, top);
+            if (title != "BMP280") Sot23Like(b, sensor - 0.8, yc + sy / 2 + 2.2, top);   // [modul-rayi] its regulator: the six-pin GY-BMP280 has none
             SmdScatter(b, top, (sensor - 1.2, yc - sy / 2 - 1.1, 0, false), (sensor + 1.2, yc - sy / 2 - 1.1, 0, true), (x1 - 1.1, yc + sy / 2 + 2.2, 90, false));
         }
 

@@ -40,6 +40,8 @@ Arama kutusunun üstündeki kategori listesi iki seviyelidir. Ana kategorilerin 
 
 **Rölenin bobini** çalıştıkça ısınır ve sıcak röle daha yüksek gerilimde çeker. **Bobin gerilimi**nin %130'undan fazlası verilince arıza tespiti söyler: 5 V'luk bir rölenin bobini 12 V'ta 133 °C'ye çıkar, 24 V'ta iki dakikada yanar.
 
+**Modüllerin girişleri** beslemelerinden yüksek gerilime dayanmaz. 3,3 V ile beslenen bir modülün ya da kapının bacağına 5 V, bir motor sürücüsünün girişine 12 V verirseniz arıza tespiti hangi bacağın kaç volt gördüğünü söyler; akımı sınırlayan bir şey yoksa bacak yanar ve modül susar. Araya gerilim bölücü ya da seviye dönüştürücü koyun. GY-BMP280'in regülatörü yoktur: 3,3 V ile besleyin.
+
 **Lineer regülatörler** (LM7805, AMS1117 …) yükle çıkışlarını biraz düşürür (yük regülasyonu; LM7805'te 5 mA'den 1,5 A'e yaklaşık 12 mV). Denetim döngüsü sonsuz hızlı değildir: hızlı bir yük basamağında çıkış bir an çöker ve küçük bir çıkış kondansatörüyle birkaç kez salınarak toparlanır (LM7805'te 0,1 µF üzerinde 0,5 A'lik basamak ≈ 0,24 V). Parçanın **Çıkış direnci**, **Çıkış endüktansı** ve **Açık çevrim direnci** değerleri bunu belirler; LM7805'in değerleri veri sayfasının çıkış empedansı eğrisinden alınmıştır.
 
 **Modelin sınırları:** her modelin bir sınırı vardır. Kütüphanedeki parça sayfasında ve devredeki parçanın denetçisinde **Modelin sınırları** başlığı, o modelin neyi dışarıda bıraktığını ya da sadeleştirdiğini yazar. Örneğin regülatör modülünde anahtarlama dalgalanması yoktur, düğmenin kontağı kirlenmez, MOSFET seviye 1 modeldir. Bir sonucu okurken buna bakın.

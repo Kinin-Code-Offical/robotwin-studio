@@ -25,8 +25,9 @@ namespace RobotTwin.CoreSim.Tests
         /// A part whose own ground stands somewhere else than the circuit's, among resistors and three supplies, one pin on the ground: bare (0), or on a
         /// wire of so many ohms. The nets' mean voltages over the last ten of twenty milliseconds, null for a circuit no real one could settle.
         /// </summary>
-        private static double[]? Mean(string preset, PartDefinition part, int grounded, int seed, double ohms)
+        private static double[]? Mean(string preset, PartDefinition part, int grounded, int seed, double ohms, out bool moves)
         {
+            moves = false;
             var random = new Random(seed * 1000 + preset.Length);
             string R() => (100 * Math.Pow(100, random.NextDouble())).ToString("R", CultureInfo.InvariantCulture);
             string V(double from) => (from + random.NextDouble() * 5).ToString("R", CultureInfo.InvariantCulture);
@@ -47,11 +48,17 @@ namespace RobotTwin.CoreSim.Tests
             try
             {
                 sim.Initialize();
-                var mean = new double[nets.Length];
+                double[] mean = new double[nets.Length], least = nets.Select(_ => double.MaxValue).ToArray(), most = nets.Select(_ => double.MinValue).ToArray();
                 for (int i = 0; i < 20; i++)
                 {
                     sim.Step(1e-3);
-                    if (i >= 10) for (int n = 0; n < nets.Length; n++) if (compiled.Circuit.TryGetNode(nets[n], out int node)) mean[n] += sim.NodeVoltage(node) / 10;   // (a part may join two of them)
+                    if (i >= 10) for (int n = 0; n < nets.Length; n++) if (compiled.Circuit.TryGetNode(nets[n], out int node))   // (a part may join two of them)
+                    {
+                        double v = sim.NodeVoltage(node);
+                        mean[n] += v / 10;
+                        (least[n], most[n]) = (Math.Min(least[n], v), Math.Max(most[n], v));
+                        if (most[n] - least[n] > 0.02) moves = true;
+                    }
                 }
 
                 return mean;
@@ -64,7 +71,8 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// Every pin of every part, on the ground bare and through a tenth of a milliohm: the same circuit. Where the part goes on and off by itself
-        /// (its supply falling below its lockout as it draws), a wire of two tenths tells as much apart, and the case says nothing.
+        /// (its supply falling below its lockout as it draws, a driver that tries again after its overcurrent), its voltages still move after ten
+        /// milliseconds or a wire of two tenths tells as much apart, and the case says nothing.
         /// </summary>
         [Fact]
         public void EveryPinOnTheGroundIsAsOnAWireToIt()
@@ -78,12 +86,12 @@ namespace RobotTwin.CoreSim.Tests
                 for (int pin = 0; pin < part.Pins.Count; pin++)
                     for (int seed = 0; seed < 2; seed++)
                     {
-                        if (!(Mean(preset.Id, part, pin, seed, 0) is { } bare) || !(Mean(preset.Id, part, pin, seed, 1e-4) is { } wired)) continue;
+                        if (!(Mean(preset.Id, part, pin, seed, 0, out bool moves) is { } bare) || !(Mean(preset.Id, part, pin, seed, 1e-4, out bool also) is { } wired)) continue;
                         runs++;
                         double Apart(double[] a, double[] b) => a.Zip(b, (x, y) => Math.Abs(x - y)).Max();
                         double apart = Apart(bare, wired);
                         if (apart < 0.02) continue;
-                        if (new[] { 2e-4, 3e-4, 5e-4, 7e-4 }.Any(r => Mean(preset.Id, part, pin, seed, r) is { } other && Apart(wired, other) > 0.2 * apart)) cycling++;
+                        if (moves || also || new[] { 2e-4, 3e-4, 5e-4, 7e-4 }.Any(r => Mean(preset.Id, part, pin, seed, r, out _) is { } other && Apart(wired, other) > 0.2 * apart)) cycling++;
                         else wrong.Add(FormattableString.Invariant($"{preset.Id} {part.Pins[pin].Name} #{seed}: {string.Join(" ", bare.Select(v => v.ToString("F3", CultureInfo.InvariantCulture)))} V bare, {string.Join(" ", wired.Select(v => v.ToString("F3", CultureInfo.InvariantCulture)))} V on a wire"));
                     }
             }

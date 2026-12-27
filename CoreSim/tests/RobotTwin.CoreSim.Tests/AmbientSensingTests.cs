@@ -121,7 +121,7 @@ namespace RobotTwin.CoreSim.Tests
             uno.Firmware = new RobotTwin.CoreSim.Formats.FirmwareSource { FileName = "Barometer.ino.hex", Hex = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "Barometer.ino.hex")) };
             var bmp = w.AddComponent(Lib, "bmp280", new WorldPose());
             bmp.Parameters["temperature"] = "45";
-            foreach (var (pin, at) in new[] { ("SDA", "A4"), ("SCL", "A5"), ("VCC", "5V"), ("GND", "GND1") })
+            foreach (var (pin, at) in new[] { ("SDA", "A4"), ("SCL", "A5"), ("VCC", "3V3"), ("GND", "GND1") })
                 w.Connect(new CableEnd { ObjectId = uno.Id, Pin = at }, new CableEnd { ObjectId = bmp.Id, Pin = pin });
             using var r = new RobotTwin.CoreSim.Automation.WorldRunner(w);
             r.Step(0.05);

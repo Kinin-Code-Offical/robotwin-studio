@@ -291,6 +291,7 @@ namespace RobotTwin.CoreSim.Sandbox
                             pin => reached.Contains(fullRef + "." + pin) || cabled.Contains(KeyOf(fullRef, pin))) { AmbientC = world.Environment.AmbientC };
                         def.Build(built);
                         SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(fullRef, pin));   // [ters-besleme]
+                        InputJunctions.Lay(built, def, part.PresetId);   // [giris-siniri]
                     }
                     catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                     {

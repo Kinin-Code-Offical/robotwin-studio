@@ -69,17 +69,19 @@ namespace RobotTwin.CoreSim.Firmware
         internal static void Lay(Design.PartBuildContext c, string pin, int supply, int ground, bool idlesHigh, double ohms, bool regulated)
         {
             if (!c.Wired(pin)) return;
-            int rail = supply;
-            if (regulated)
-            {
-                rail = c.Internal("V33");
-                c.Add(new LinearRegulator(c.Sub("LDO"), supply, ground, rail, 3.3)
-                {
-                    Dropout = 0.28, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0, PassesBack = true
-                });
-            }
+            c.Add(new DigitalPin(c.Sub(pin), c.Pin(pin), regulated ? Regulated(c, supply, ground) : supply, ground) { Mode = idlesHigh ? PinMode.OutputHigh : PinMode.OutputLow, DriveResistance = ohms });
+        }
 
-            c.Add(new DigitalPin(c.Sub(pin), c.Pin(pin), rail, ground) { Mode = idlesHigh ? PinMode.OutputHigh : PinMode.OutputLow, DriveResistance = ohms });
+        /// <summary>[modul-rayi] The 3.3 V a module's own regulator makes of its supply, laid once: what its chip runs on and its bus is pulled up to.</summary>
+        internal static int Regulated(Design.PartBuildContext c, int supply, int ground)
+        {
+            int rail = c.Internal("V33");
+            if (c.Devices.Any(d => d.Id == c.Sub("LDO"))) return rail;
+            c.Add(new LinearRegulator(c.Sub("LDO"), supply, ground, rail, 3.3)
+            {
+                Dropout = 0.28, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0, PassesBack = true
+            });
+            return rail;
         }
 
         internal void Add(DigitalPin pin, ISignalsBoard chip, Func<bool> powered)

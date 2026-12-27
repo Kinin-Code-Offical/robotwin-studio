@@ -53,7 +53,7 @@ namespace RobotTwin.CoreSim.Design
         {
             foreach (var d in DevicesOf(refDes))
             {
-                if (d is Analog.Devices.SubstrateDiode { IsFailed: true }) return true;
+                if (d is Analog.Devices.SubstrateDiode { IsFailed: true } or Analog.Devices.InputPad { IsFailed: true }) return true;
             }
 
             return false;
@@ -153,6 +153,7 @@ namespace RobotTwin.CoreSim.Design
                     var built = new PartBuildContext(refDes, circuit, PinNode, parameters, devices, pin => reached.Contains(refDes + "." + pin)) { AmbientC = options?.AmbientC ?? 25 };
                     def.Build(built);
                     SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(refDes, pin));   // [ters-besleme]
+                    InputJunctions.Lay(built, def, part.PresetId);   // [giris-siniri]
                 }
                 catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                 {

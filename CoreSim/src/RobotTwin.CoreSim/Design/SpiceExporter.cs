@@ -128,7 +128,7 @@ namespace RobotTwin.CoreSim.Design
                 Potentiometer or Capacitor or Switch or FaultSwitch or Fuse or Diode or Bjt or Mosfet => true,
                 SpiceVcvs or SpiceVccs or SpiceCccs or SpiceCcvs => true,
                 Relay or LinearRegulator or OpAmp => true,
-                SubstrateDiode => true,
+                SubstrateDiode or InputPad => true,
                 LithiumProtection or BreakerRelease or ResidualRelease => true,   // they only work a switch: it is written as it stands
                 _ => false
             };
@@ -228,6 +228,15 @@ namespace RobotTwin.CoreSim.Design
                     case SubstrateDiode { Guarded: false } sub:   // [ters-besleme] a straight line above its drop
                         Line(Element('B', sub), Node(sub.Ground), Node(sub.Supply), "I=max(0,(V(" + Node(sub.Ground) + "," + Node(sub.Supply) + ")-" + F(BodyDiode.Drop) + ")/" + F(SubstrateDiode.Resistance) + ")");
                         break;
+
+                    case InputPad pad:   // [giris-siniri] the two diodes of its pin, straight lines above their drop as well
+                    {
+                        string Diode(string from, string to) => "I=max(0,(V(" + from + "," + to + ")-" + F(PinProtection.Forward) + ")/" + F(PinProtection.Resistance) + ")";
+                        string at = Node(pad.Pin), low = Node(pad.Ground), high = Node(pad.Supply), name = Element('B', pad);
+                        Line(name, low, at, Diode(low, at));
+                        if (pad.Guard.Of.ToSupply) Line(name + "_H", at, high, Diode(at, high));
+                        break;
+                    }
 
                     case SpiceVccs g:
                         Line(Element('G', device), Node(g.Plus), Node(g.Minus), Node(g.ControlPlus), Node(g.ControlMinus), F(g.Transconductance));

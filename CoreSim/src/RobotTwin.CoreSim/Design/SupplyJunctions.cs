@@ -80,6 +80,7 @@ namespace RobotTwin.CoreSim.Design
             ["lm35.VCC"] = 35,
             ["tmp36.VCC"] = 7,
             ["lcd-i2c.VCC"] = 7,            // its PCF8574
+            ["bmp280.VCC"] = 4.25,          // [modul-rayi] the module of six pins has no regulator
             ["ws2812-strip.VDD"] = 5.3,     // WS2812B
             ["tb6612fng.VCC"] = 6,
             ["l298n.5V"] = 7,               // the L298's VSS
@@ -134,7 +135,7 @@ namespace RobotTwin.CoreSim.Design
             }
         }
 
-        private static bool IsSilicon(AnalogDevice d) =>
+        internal static bool IsSilicon(AnalogDevice d) =>
             d is LinearRegulator or SwitchingRegulator or OpAmp or LogicGate or Timer555 or Servo or StepperDriver or AveragedPwmDriver;
     }
 }

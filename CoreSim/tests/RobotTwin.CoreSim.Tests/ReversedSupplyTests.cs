@@ -166,7 +166,7 @@ namespace RobotTwin.CoreSim.Tests
         public void EveryPartWithASupplyIsTold(string preset)
         {
             var (plus, minus) = Of(Lib.FindPreset(preset)!.PartId)!.Value;
-            var right = On(preset, plus, minus, 5, reversed: false);
+            var right = On(preset, plus, minus, preset == "gy-bmp280" ? 3.3 : 5, reversed: false);   // [modul-rayi] it has no regulator
             for (int i = 0; i < 100; i++) right.Sim.Step(1e-3);
             Assert.DoesNotContain(Told(right.Sheet, right.Compiled, right.Sim), d => d.Code == "SUPPLY_REVERSED");
             Assert.All(right.Compiled.DevicesOf(right.Ref).OfType<SubstrateDiode>(), d => Assert.True(d.Current == 0 && d.HeatNow == 0));

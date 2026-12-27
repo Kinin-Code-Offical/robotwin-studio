@@ -1248,15 +1248,17 @@ namespace RobotTwin.CoreSim.Design
         /// </summary>
         private static void RegisterDisplays(PartLibrary lib)
         {
-            Action<PartBuildContext> I2cModule(double defaultCurrent) => c =>
+            Action<PartBuildContext> I2cModule(double defaultCurrent, bool regulated = false) => c =>
             {
                 int vcc = c.Pin("VCC"), gnd = c.Pin("GND");
-                c.Add(new Resistor(c.RefDes, vcc, gnd, 5.0 / Math.Max(1e-4, c.Num("isupply", defaultCurrent))));
+                // [modul-rayi] behind a regulator the chip is on its rail: that is what holds the rail down when the bus is pulled up to more
+                int rail = regulated ? Firmware.SignalLines.Regulated(c, vcc, gnd) : vcc;
+                c.Add(new Resistor(c.RefDes, rail, gnd, (regulated ? 3.3 : 5.0) / Math.Max(1e-4, c.Num("isupply", defaultCurrent))));
                 double pull = c.Num("pullup", 10e3);
                 if (pull > 0)
                 {
-                    c.Add(new Resistor(c.Sub("RSDA"), c.Pin("SDA"), vcc, pull));
-                    c.Add(new Resistor(c.Sub("RSCL"), c.Pin("SCL"), vcc, pull));
+                    c.Add(new Resistor(c.Sub("RSDA"), c.Pin("SDA"), rail, pull));
+                    c.Add(new Resistor(c.Sub("RSCL"), c.Pin("SCL"), rail, pull));
                 }
             };
 
@@ -1287,7 +1289,7 @@ namespace RobotTwin.CoreSim.Design
             var mpu = Def(lib, "mpu6050", "MPU-6050 İvme + Jiroskop", Displays, "U", SymbolKind.Module, "HDR-1x8-GY-521", "model",
                 c =>
                 {
-                    I2cModule(0.004)(c);
+                    I2cModule(0.004, regulated: true)(c);
                     // [kesme-ucu] INT on the module's 3.3 V: 0.1 V at 0.3 mA (PS-MPU-6000A, 6.4); AD0 held low by the module's 4.7 kΩ
                     Firmware.SignalLines.Lay(c, "INT", c.Pin("VCC"), c.Pin("GND"), idlesHigh: false, 0.1 / 0.3e-3, regulated: true);
                     if (c.Wired("AD0")) c.Add(new Resistor(c.Sub("RAD0"), c.Pin("AD0"), c.Pin("GND"), 4.7e3));
