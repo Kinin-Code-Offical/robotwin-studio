@@ -90,6 +90,57 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [bos-yer] Parts added one after another at one spot stand beside one another whatever their sizes, a group keeps its
+        /// arrangement and takes its joints' anchors along, and what is joined to something there stays on it.
+        /// </summary>
+        [Fact]
+        public void PartsAddedAtOneSpotStandBesideWhatIsThere()
+        {
+            var random = new Random(8);
+            for (int round = 0; round < 40; round++)
+            {
+                var world = new WorldDocument();
+                var there = new System.Collections.Generic.List<(Vec3 Min, Vec3 Max)>();
+                for (int n = 0; n < 6; n++)
+                {
+                    int before = world.Objects.Count;
+                    var a = world.AddBody(random.Next(2) == 0 ? "box" : "cylinder", 0.01 + 0.2 * random.NextDouble(), 0.01 + 0.2 * random.NextDouble(), 0.02 + 0.1 * random.NextDouble(), new WorldPose { Yaw = 90 * random.Next(4) });
+                    WorldJoint? hinge = null;
+                    if (random.Next(2) == 0)
+                    {
+                        var b = world.AddBody("box", 0.02, 0.02, 0.02, new WorldPose { Z = a.SizeZ });
+                        hinge = new WorldJoint { Id = world.NextId("J"), Kind = WorldJointKind.Hinge, ObjectA = b.Id, ObjectB = a.Id, Anchor = new Vec3(0.01, 0, a.SizeZ) };
+                        world.Joints.Add(hinge);
+                    }
+
+                    var added = world.Objects.Skip(before).ToList();
+                    bool moved = WorldRobots.StandClear(world, PartLibrary.Default, added);
+                    Assert.Equal(n > 0, moved);
+                    Assert.All(added, o => Assert.Equal((a.Pose.X, a.Pose.Y), (o.Pose.X, o.Pose.Y)));
+                    if (hinge != null) Assert.Equal((a.Pose.X + 0.01, a.Pose.Y), (hinge.AnchorX, hinge.AnchorY));
+                    // each object's own box at its own height: a low part may stand under another's overhang
+                    var mine = added.Select(o => ProjectAssembly.Extent(world, PartLibrary.Default, new[] { o })!.Value).ToList();
+                    foreach (var (min, max) in there)
+                    {
+                        foreach (var own in mine.Where(b => b.Min.Z < max.Z - 1e-6 && b.Max.Z > min.Z + 1e-6))
+                        {
+                            double apart = Math.Max(Math.Max(min.X - own.Max.X, own.Min.X - max.X), Math.Max(min.Y - own.Max.Y, own.Min.Y - max.Y));
+                            Assert.True(apart > 0.0199, $"round {round}, part {n}: {apart * 1000:F1} mm apart");
+                        }
+                    }
+
+                    there.AddRange(mine);
+                }
+
+                var plate = world.Objects[0];
+                var lid = world.AddBody("box", 0.02, 0.02, 0.02, plate.Pose.Clone());
+                world.Joints.Add(new WorldJoint { Id = world.NextId("J"), Kind = WorldJointKind.Fixed, ObjectA = lid.Id, ObjectB = plate.Id });
+                Assert.False(WorldRobots.StandClear(world, PartLibrary.Default, new[] { lid }));
+                Assert.Equal((plate.Pose.X, plate.Pose.Y), (lid.Pose.X, lid.Pose.Y));
+            }
+        }
+
         [Fact]
         public void ARobotFollowsItsProject()
         {

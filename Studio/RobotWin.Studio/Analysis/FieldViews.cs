@@ -176,7 +176,7 @@ namespace RobotWin.Studio.Analysis
 
         public double High => _high;
 
-        protected override Size MeasureOverride(Size availableSize) => new Size(150, _note.Length > 0 ? 222 : 206);
+        protected override Size MeasureOverride(Size availableSize) => new Size(150, _note.Length > 0 ? 228 : 212);
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Analysis
 
             var title = T(_title, 11);
             dc.DrawText(title, new Point(0, 0));
-            double top = title.Height + 6, height = 160, x = 2;
+            double top = title.Height + 12, height = 160, x = 2;   // the highest value's label stands half above the bar: clear of the title
             const int steps = 80;
             for (int i = 0; i < steps; i++)
                 dc.DrawRectangle(new SolidColorBrush(_palette(1 - (i + 0.5) / steps)), null, new Rect(x, top + i * height / steps, 14, height / steps + 0.6));

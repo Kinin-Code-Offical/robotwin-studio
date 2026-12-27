@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Design;
 using Xunit;
@@ -69,6 +70,24 @@ namespace RobotTwin.CoreSim.Tests
             var bom = BomBuilder.Build(sch, PartLibrary.Default);
             var line = Assert.Single(bom);
             Assert.Equal("R1", line.ReferenceText);
+        }
+
+        /// <summary>[deger-birim] A value alone says nothing: whatever a part's value is measured in is printed with it.</summary>
+        [Fact]
+        public void EveryMeasuredValueIsPrintedWithItsUnit()
+        {
+            var bare = new List<string>();
+            int measured = 0;
+            foreach (var part in PartLibrary.Default.Parts)
+            {
+                if (part.Parameters.FirstOrDefault(p => p.Key == part.ValueKey) is not { Unit: { Length: > 0 } unit } value || !SiValue.TryParse(value.DefaultValue, out _)) continue;
+                measured++;
+                string text = BomBuilder.ValueText(part, new Dictionary<string, string> { [value.Key] = value.DefaultValue });
+                if (!text.EndsWith(unit, StringComparison.Ordinal)) bare.Add($"{part.Id}: \"{text}\" ({unit})");
+            }
+
+            Assert.True(measured > 10, measured + " measured values");
+            Assert.Empty(bare);
         }
 
         [Fact]

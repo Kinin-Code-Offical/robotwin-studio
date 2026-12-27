@@ -62,6 +62,7 @@ namespace RobotWin.Studio.Pages
 
         /// <summary>[guide] The run button, the cables tab, and whether the cables table is on screen.</summary>
         internal FrameworkElement RunButtonElement => RunButton;
+        internal FrameworkElement MateButtonElement => BarMate;
 
         internal FrameworkElement CablesChipElement => _dock?.ButtonOf("cables") ?? DockCables;
 

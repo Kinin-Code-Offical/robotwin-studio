@@ -71,7 +71,7 @@ namespace RobotTwin.CoreSim.Design
         {
             if (string.IsNullOrEmpty(def.ValueKey) || !parameters.TryGetValue(def.ValueKey, out var raw) || string.IsNullOrWhiteSpace(raw)) return string.Empty;
             var unit = def.Parameters.FirstOrDefault(p => p.Key == def.ValueKey)?.Unit ?? string.Empty;
-            if ((unit == "Ω" || unit == "F" || unit == "H" || unit == "V" || unit == "A") && SiValue.TryParse(raw, out double v))
+            if (SiValue.Printed(unit) && SiValue.TryParse(raw, out double v))
             {
                 return SiValue.Format(v, unit).Replace(" ", string.Empty);
             }

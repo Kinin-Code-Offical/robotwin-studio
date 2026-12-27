@@ -609,7 +609,7 @@ namespace RobotWin.Studio.Pages
                     };
                     editor = sw;
                 }
-                else if (p.Choices != null && Theme.Segmented.Suits(p.Choices.Select(Shell.Lang.ChoiceText).ToList()))
+                else if (p.Choices != null && Theme.Segmented.Suits(p.Choices.Select(Shell.Lang.ChoiceText).ToList(), (Inspector.ActualWidth > 0 ? Inspector.ActualWidth : 264) - 118))
                 {
                     // [ui-segment] two or three short choices side by side, not behind a drop-down
                     var seg = new Theme.Segmented(p.Choices.Select(c => (c, Shell.Lang.ChoiceText(c))), current);

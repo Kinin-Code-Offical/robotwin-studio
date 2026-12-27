@@ -188,7 +188,11 @@ float3 Light(float3 n, float3 v, float3 l, float3 radiance, float3 albedo, float
 
 float ShadowIn(float3 wp, float3 n, int k)
 {
-    float4 lp = mul(float4(wp, 1), LightViewProj[k]);
+    // [golge-sac] a face the light grazes is asked a texel and a half off itself: over the taps' width its own depth
+    // changes by more than any bias, and it threw stripes of shadow on itself
+    float nl = saturate(dot(n, -SunDir));
+    float texel = 2 * ShadowTexel / max(1e-9, length(float3(LightViewProj[k]._11, LightViewProj[k]._21, LightViewProj[k]._31)));
+    float4 lp = mul(float4(wp + n * (1.6 * texel * sqrt(1 - nl * nl)), 1), LightViewProj[k]);
     float3 p = lp.xyz / lp.w;
     float2 uv = float2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     if (uv.x < 0 || uv.x > 1 || uv.y < 0 || uv.y > 1 || p.z > 1) return 1;

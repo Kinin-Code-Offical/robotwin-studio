@@ -31,7 +31,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>[proje] What a guide points at for an editor: the open circuit's view in the explorer (or the title bar's tool).</summary>
-        private FrameworkElement? StageTarget(string page) => _explorer?.PageRow(page) ?? Rail.StageElement(page);
+        private FrameworkElement? StageTarget(string page) => _explorer?.PageRow(page) is { IsVisible: true } row ? row : Rail.StageElement(page);
 
         /// <summary>[proje] The project's folder, or null.</summary>
         public string? ProjectFolder => _explorer?.ProjectFolder;
@@ -245,6 +245,28 @@ namespace RobotWin.Studio
             return doc.FilePath ?? doc.OwnerWorld?.FilePath ?? doc.OwnerProject?.FilePath;
         }
 
+        /// <summary>
+        /// [gezgin-kayitsiz] The open documents that have no file: not a world's board or a project's Montaj (they are in
+        /// their own document), nor the empty circuit a start keeps, unless it is what is being drawn on.
+        /// </summary>
+        private System.Collections.Generic.List<OpenDocument> UnsavedDocuments() =>
+            W.Documents.Where(d => d.FilePath == null && !d.IsEmbedded && !d.IsMontaj
+                                   && (!d.IsPristine || d == W.ActiveDocument && _current is "schematic" or "pcb" or "code")).ToList();
+
+        /// <summary>[gezgin-kayitsiz] An open document with no file taken in hand, on one of its circuit's pages when one is asked for.</summary>
+        internal void OpenUnsaved(OpenDocument doc, string? page = null)
+        {
+            W.Activate(doc);
+            Navigate(page ?? doc.Kind switch { DocumentKind.World => "world", DocumentKind.Part => "model", _ => "schematic" });
+        }
+
+        /// <summary>[gezgin-kayitsiz] An open document's first save: where, and under what name, is asked.</summary>
+        internal void SaveUnsaved(OpenDocument doc)
+        {
+            OpenUnsaved(doc);
+            OnSave(this, new RoutedEventArgs());
+        }
+
         /// <summary>Keeps the explorer on the open document and shown as the setting, the window's width and focus mode say.</summary>
         private void FollowExplorer()
         {
@@ -253,6 +275,7 @@ namespace RobotWin.Studio
             if (!_explorerSnapshot)
             {
                 _explorer.Follow(ExplorerActivePath());
+                _explorer.FollowUnsaved(UnsavedDocuments(), W.ActiveDocument.OwnerWorld ?? W.ActiveDocument.OwnerProject ?? W.ActiveDocument);
                 _explorer.PageShown();   // [proje] the open circuit's view marked
             }
             // the left panel: shown as the setting says (with nothing saved yet it offers a new project or opening one)

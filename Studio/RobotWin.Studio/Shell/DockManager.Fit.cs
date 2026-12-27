@@ -53,14 +53,38 @@ namespace RobotWin.Studio.Shell
             var natural = list.Select(i => list.Count < 2 || i.Sized ? double.PositiveInfinity : Natural(i)).ToList();
             // all of them together shorter than the side: the last one takes the room that is left
             if (natural.Count > 0 && natural.Sum() + list.Count - 1 < stack.ActualHeight) natural[^1] = double.PositiveInfinity;
+            // [imlec-alti] what the pointer is on stays under it: the panels above it take their new heights when it leaves (a part
+            // added from the list grew the scene above, and the next click fell on the row that had come in its place)
+            int over = list.FindIndex(i => i.Frame is { IsMouseOver: true });
+            bool waits = false;
             for (int k = 0; k < list.Count; k++)
             {
                 var row = list[k].Row!;
+                if (k < over && !double.IsInfinity(row.MaxHeight) && row.MaxHeight != natural[k])
+                {
+                    waits = true;
+                    continue;
+                }
+
                 double min = Math.Min(LeastHeight, natural[k]);
                 if (row.MinHeight != min) row.MinHeight = min;
                 if (row.MaxHeight != natural[k]) row.MaxHeight = natural[k];
             }
+
+            if (!waits || _waitsFor != null) return;
+            _waitsFor = list[over].Frame!;
+            _waitsFor.MouseLeave += Left;
+
+            void Left(object sender, System.Windows.Input.MouseEventArgs e)
+            {
+                ((FrameworkElement)sender).MouseLeave -= Left;
+                _waitsFor = null;
+                FitLater();
+            }
         }
+
+        /// <summary>The panel under the pointer that the ones above it wait for.</summary>
+        private FrameworkElement? _waitsFor;
 
         private static double Natural(DockItem it) => it.Steady ? it.Tallest = Math.Max(it.Tallest, NaturalHeight(it)) : NaturalHeight(it);
 

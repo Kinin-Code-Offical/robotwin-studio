@@ -406,7 +406,16 @@ namespace RobotWin.Studio.Shell
             choice.Equals("true", StringComparison.OrdinalIgnoreCase) ? T("Evet")
             : choice.Equals("false", StringComparison.OrdinalIgnoreCase) ? T("Hayır")
             : ChoiceWords.TryGetValue(choice, out var word) ? T(word)
-            : T(choice);
+            : Capital(T(choice), choice);
+
+        /// <summary>[secenek-adi] A choice written in small letters ("çift etkili") starts with a capital as the others do; a unit or a part's number stays as it is.</summary>
+        private static string Capital(string shown, string choice) =>
+            Words.IsMatch(choice) && shown.Length > 0 ? char.ToUpper(shown[0], Current == "tr" ? Turkish : Culture) + shown.Substring(1) : shown;
+
+        private static readonly Regex Words = new Regex(@"^\p{Ll}[\p{Ll} -]{2,}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        /// <summary>[secenek-adi] A choice's word in Turkish, before the pack ("red" → "Kırmızı"); the value itself when it has none.</summary>
+        public static string ChoiceWord(string choice) => ChoiceWords.TryGetValue(choice, out var word) ? word : choice;
 
         /// <summary>[ui-segment] Parts' choice values that are words of the code ("cable", "auto"): shown in Turkish (and through the pack).</summary>
         private static readonly System.Collections.Generic.Dictionary<string, string> ChoiceWords =
@@ -421,6 +430,25 @@ namespace RobotWin.Studio.Shell
                 ["dc"] = "DC", ["ac"] = "AC", ["acdc"] = "AC + DC", ["ratio"] = "Beslemeye oranlı", ["absolute"] = "Mutlak",
                 ["temperature"] = "Sıcaklık", ["magnetic"] = "Manyetik alan", ["moisture"] = "Nem", ["motion"] = "Hareket",
                 ["obstacle"] = "Engel", ["position"] = "Konum", ["reflectance"] = "Yansıma", ["sound"] = "Ses",
+                // [secenek-adi] a light's or a display's colour
+                ["red"] = "Kırmızı", ["orange"] = "Turuncu", ["yellow"] = "Sarı", ["green"] = "Yeşil", ["blue"] = "Mavi", ["white"] = "Beyaz",
+                ["warm"] = "Sıcak beyaz", ["yellow-blue"] = "Sarı-mavi", ["ir"] = "Kızılötesi", ["uv"] = "Morötesi",
+                // a fuse's body and its speed, a trimmer's track and curve, a wire's metal
+                ["glass"] = "Cam 5 × 20 mm", ["glass32"] = "Cam 6,3 × 32 mm", ["ceramic"] = "Seramik", ["blade-mini"] = "Mini bıçak", ["blade"] = "Bıçak tipi", ["blade-maxi"] = "Maksi bıçak",
+                ["ptc"] = "PTC", ["cartridge-6x20"] = "Kartuş 6 × 20 mm", ["pad-50"] = "Yastık 50 W", ["fast"] = "Hızlı", ["slow"] = "Gecikmeli",
+                ["linear"] = "Doğrusal", ["log"] = "Logaritmik", ["carbon"] = "Karbon", ["cermet"] = "Sermet",
+                ["nichrome"] = "Nikrom", ["tungsten"] = "Tungsten", ["copper"] = "Bakır", ["steel"] = "Çelik", ["aluminium"] = "Alüminyum",
+                // a signal generator's wave and scale, a gate's input, a multimeter's function
+                ["square"] = "Kare", ["sine"] = "Sinüs", ["triangle"] = "Üçgen", ["ramp"] = "Testere", ["pulse"] = "Darbe dizisi", ["hiz"] = "Yüksek empedans",
+                ["cmos"] = "CMOS", ["schmitt"] = "Schmitt",
+                ["dcv"] = "DC gerilim", ["acv"] = "AC gerilim", ["dca"] = "DC akım", ["aca"] = "AC akım", ["ohm"] = "Direnç (Ω)", ["cont"] = "Süreklilik", ["diode"] = "Diyot", ["cap"] = "Kapasite", ["freq"] = "Frekans",
+                // a gamepad's source, a cell part's profile, checks and bus, a server's security, a fault's kind
+                ["otomatik"] = "Otomatik", ["sanal"] = "Sanal", ["dualsense"] = "DualSense", ["xinput"] = "XInput", ["bipolar"] = "Bipolar",
+                ["trapez"] = "Trapez", ["elle"] = "Elle", ["uyar"] = "Uyar", ["durdur"] = "Durdur", ["kapalı"] = "Kapalı", ["pompa"] = "Pompa", ["ejektör"] = "Ejektör",
+                ["yok"] = "Yok", ["kutu"] = "Kutu", ["tcp"] = "TCP", ["rtu"] = "RTU", ["imza"] = "İmza", ["imza ve şifre"] = "İmza ve şifre", ["hepsi"] = "Hepsi", ["güvenilenler"] = "Güvenilenler",
+                ["glitch-low"] = "Kısa süre düşük", ["glitch-high"] = "Kısa süre yüksek", ["stuck-low"] = "Düşükte takılı", ["stuck-high"] = "Yüksekte takılı",
+                ["intermittent"] = "Ara sıra kopuyor", ["open"] = "Kopuk",
+                ["GRAYSCALE"] = "Gri tonlu", ["datasheet"] = "Özgün", ["klon"] = "Klon",
             };
 
         /// <summary>

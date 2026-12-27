@@ -347,10 +347,25 @@ namespace RobotWin.Studio.Pages
             string current = parameters.TryGetValue(key, out var v) ? v : string.Empty;
             var pdef = def.Parameters.FirstOrDefault(p => p.Key == key);
             var anchor = Canvas.ValueTextRect(part) ?? Canvas.ScreenBounds(part);
+            if (pdef?.Choices is { Length: > 0 } choices)
+            {
+                // [secenek-adi] a value from a list is picked: it was typed, as the code word ("red"), and anything else was taken too
+                var menu = new ContextMenu { PlacementTarget = Canvas, Placement = System.Windows.Controls.Primitives.PlacementMode.Relative, HorizontalOffset = anchor.X, VerticalOffset = anchor.Bottom + 2 };
+                foreach (string c in choices)
+                {
+                    string choice = c;
+                    var item = new MenuItem { Header = Lang.ChoiceText(choice), IsChecked = string.Equals(choice, current, StringComparison.OrdinalIgnoreCase) };
+                    item.Click += (_, _) => SetParameter(part, key, choice);
+                    menu.Items.Add(item);
+                }
+
+                menu.IsOpen = true;
+                return;
+            }
+
             var origin = Canvas.TranslatePoint(new Point(0, 0), _overlay);
             anchor.Offset(origin.X, origin.Y);
-            string hint = $"{part.RefDes} · {pdef?.Label ?? key}" + (string.IsNullOrEmpty(pdef?.Unit) ? string.Empty : $" ({pdef!.Unit})") +
-                          (pdef?.Choices != null ? " · " + string.Join("/", pdef.Choices) : string.Empty) + " · Enter / Esc";
+            string hint = $"{part.RefDes} · {pdef?.Label ?? key}" + (string.IsNullOrEmpty(pdef?.Unit) ? string.Empty : $" ({pdef!.Unit})") + " · Enter / Esc";
             ShowInlineEditor(anchor, current, hint, value =>
             {
                 if (value.Length == 0) return;
@@ -498,10 +513,9 @@ namespace RobotWin.Studio.Pages
                 if (pd.Choices != null)
                 {
                     var combo = new ComboBox();
-                    foreach (var c in pd.Choices) combo.Items.Add(c);
-                    combo.SelectedItem = same == null ? null : pd.Choices.FirstOrDefault(c => string.Equals(c, same, StringComparison.OrdinalIgnoreCase));
+                    foreach (var c in pd.Choices) combo.Items.Add(new ComboBoxItem { Content = Lang.ChoiceText(c), Tag = c, IsSelected = same != null && string.Equals(c, same, StringComparison.OrdinalIgnoreCase) });
                     body.Children.Add(FieldRow(label, combo));
-                    editors.Add((pd, () => combo.SelectedItem as string is { } s && s != same ? s : null));
+                    editors.Add((pd, () => (combo.SelectedItem as ComboBoxItem)?.Tag is string s && s != same ? s : null));
                 }
                 else
                 {

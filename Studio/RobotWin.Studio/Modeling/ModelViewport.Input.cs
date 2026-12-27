@@ -265,6 +265,7 @@ namespace RobotWin.Studio.Modeling
                 return;
             }
 
+            if (SurfacePick != null) FollowSurface(p);
             if (_press is { } start && e.LeftButton == MouseButtonState.Pressed)
             {
                 if (_boxStart == null && (p - start).Length > 4) _boxStart = start;
@@ -304,12 +305,12 @@ namespace RobotWin.Studio.Modeling
                 case Nav.Orbit:
                     Cam.Yaw -= d.X * 0.0085;
                     Cam.Pitch = Math.Max(-Math.PI / 2 + 1e-4, Math.Min(Math.PI / 2 - 1e-4, Cam.Pitch + d.Y * 0.0085));
-                    if (Cam.Ortho && ViewName != "Kullanıcı Ortografik")
+                    if (Cam.Ortho && ViewName != "Ortografik")
                     {
                         Cam.Ortho = false;
                     }
 
-                    ViewName = Cam.Ortho ? "Kullanıcı Ortografik" : "Kullanıcı Perspektif";
+                    ViewName = Cam.Ortho ? "Ortografik" : "Perspektif";
                     break;
                 case Nav.Pan:
                     double px = Cam.PixelSize(Cam.Target);
@@ -522,6 +523,9 @@ namespace RobotWin.Studio.Modeling
         {
             if (SurfacePick == null) return;
             SurfacePick = null;
+            SurfaceRings = null;
+            SurfaceSpot = null;
+            _overlay.InvalidateVisual();
             _ed.Status("Delik yerleştirme bitti");
         }
 

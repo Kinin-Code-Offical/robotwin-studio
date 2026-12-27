@@ -120,6 +120,31 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("M10", no);
         }
 
+        /// <summary>[delik-onizleme] The circles shown under the pointer are those the hole then leaves on the face.</summary>
+        [Theory]
+        [InlineData("M3", HoleType.Clearance)]
+        [InlineData("M4", HoleType.Tapped)]
+        [InlineData("M4", HoleType.Counterbore)]
+        [InlineData("M5", HoleType.Countersink)]
+        [InlineData("M3", HoleType.Insert)]
+        public void ThePreviewsCirclesAreTheHolesMouth(string size, HoleType type)
+        {
+            foreach (var fit in new[] { HoleFit.Close, HoleFit.Normal, HoleFit.Loose })
+            {
+                var doc = new ModelDocument();
+                var plate = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
+                foreach (string side in new[] { "x", "y" }) plate.Primitive!.Set(side, 40);
+                plate.Transform.Position = new Vec3(0, 0, 10);
+                var spec = new DrillSpec { Size = size, Type = type, Fit = fit };
+                ModelFeatures.AddHole(doc, plate, new Vec3(0, 0, 20), Vec3.UnitZ, spec);
+                var radii = doc.WorldMesh(plate).Vertices.Where(p => Math.Abs(p.Z - 20) < 1e-6).Select(p => Math.Sqrt(p.X * p.X + p.Y * p.Y)).Where(r => r < 15).ToList();
+                var mouths = HoleWizard.Mouths(spec);
+                Assert.Equal(mouths.Max() / 2, radii.Max(), 3);
+                Assert.Equal(HoleWizard.BoreDiameter(spec), mouths[0]);
+                Assert.True(mouths.Length == 1 || mouths[1] > mouths[0]);
+            }
+        }
+
         [Fact]
         public void AThreadedHoleTakesItsScrew()
         {

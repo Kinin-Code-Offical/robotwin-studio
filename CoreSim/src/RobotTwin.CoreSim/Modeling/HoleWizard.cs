@@ -124,6 +124,14 @@ namespace RobotTwin.CoreSim.Modeling
             };
         }
 
+        /// <summary>[delik-onizleme] The circles the hole leaves on the surface (mm): its bore, and its counterbore or countersink round it.</summary>
+        public static double[] Mouths(DrillSpec spec) => spec.Type switch
+        {
+            HoleType.Counterbore => new[] { BoreDiameter(spec), Find(spec.Size).Counterbore },
+            HoleType.Countersink => new[] { BoreDiameter(spec), Find(spec.Size).Countersink },
+            _ => new[] { BoreDiameter(spec) }
+        };
+
         /// <summary>The depth a hole of this kind takes when none is given (mm); 0 = through.</summary>
         public static double DefaultDepth(DrillSpec spec) => spec.Type == HoleType.Insert ? Find(spec.Size).InsertDepth + 0.5 : 0;
 

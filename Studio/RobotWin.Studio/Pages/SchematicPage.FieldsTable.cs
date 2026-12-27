@@ -106,11 +106,10 @@ namespace RobotWin.Studio.Pages
                             // [fields] a value from a list: chosen, not typed
                             var combo = new ComboBox { Margin = new Thickness(0, 2, 8, 2), ToolTip = Lang.T("Satırdaki bütün parçalar") };
                             string current = W.Schematic.ResolveParameters(W.Library, parts[0]).TryGetValue(def.ValueKey!, out var cur) ? cur : string.Empty;
-                            foreach (var c in choices) combo.Items.Add(c);
-                            combo.SelectedItem = choices.FirstOrDefault(c => string.Equals(c, current, StringComparison.OrdinalIgnoreCase));
+                            foreach (var c in choices) combo.Items.Add(new ComboBoxItem { Content = Lang.ChoiceText(c), Tag = c, IsSelected = string.Equals(c, current, StringComparison.OrdinalIgnoreCase) });
                             combo.SelectionChanged += (_, _) =>
                             {
-                                if (combo.SelectedItem is string pick && !string.Equals(pick, current, StringComparison.OrdinalIgnoreCase)) Apply(pick);
+                                if ((combo.SelectedItem as ComboBoxItem)?.Tag is string pick && !string.Equals(pick, current, StringComparison.OrdinalIgnoreCase)) Apply(pick);
                             };
                             Cell(2, combo);
                         }

@@ -184,7 +184,7 @@ namespace RobotWin.Studio.Pages
             foreach (var (title, path) in list)
             {
                 string file = path;
-                Palette.Children.Add(Row(Lang.Name(title), Lang.T("Montaj"), () => _main.AddFileTo(W.ActiveDocument, file, null), file));
+                Palette.Children.Add(Row(Lang.Name(title), null, () => _main.AddFileTo(W.ActiveDocument, file, null), file));
             }
 
             Palette.Children.Add(Action("Dosyadan montaj ekle…", AddAssemblyFromFile));

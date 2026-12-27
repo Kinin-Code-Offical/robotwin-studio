@@ -99,7 +99,7 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 double top = corners.Min(c => c.Y);
-                string value = def.ValueKey.Length > 0 && part.Parameters.TryGetValue(def.ValueKey, out var v) ? v : def.NetName ?? def.Name;
+                string value = BomBuilder.ValueText(def, part.Parameters) is { Length: > 0 } v ? v : def.NetName ?? def.Name;
                 body.Append("<text class=\"ref\" x=\"").Append(F(centre.X)).Append("\" y=\"").Append(F(top - 0.4)).Append("\">").Append(Esc(part.RefDes)).Append("</text>\n");
                 body.Append("<text class=\"value\" x=\"").Append(F(centre.X)).Append("\" y=\"").Append(F(centre.Y + 0.25)).Append("\">").Append(Esc(value)).Append("</text>\n");
                 body.Append("</g>\n");

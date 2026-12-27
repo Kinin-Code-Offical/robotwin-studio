@@ -44,6 +44,11 @@ namespace RobotWin.Studio.Shell
         private string? _folder;
         private string? _active;
         private List<ProjectMapEntry> _entries = new List<ProjectMapEntry>();
+
+        /// <summary>[gezgin-kayitsiz] The open documents with no file yet, the one in hand and what the list was last built from.</summary>
+        private IReadOnlyList<OpenDocument> _unsaved = Array.Empty<OpenDocument>();
+        private OpenDocument? _inHand;
+        private string _unsavedKey = string.Empty;
         private bool _busy;
         private bool _again;
 
@@ -304,6 +309,21 @@ namespace RobotWin.Studio.Shell
             if (marked) Show();
         }
 
+        /// <summary>
+        /// [gezgin-kayitsiz] Follows the open documents that have no file yet: a template or an example opened, a new
+        /// circuit. They stood only on their tabs, and their board and code were a menu away. Cheap when nothing changed.
+        /// </summary>
+        public void FollowUnsaved(IReadOnlyList<OpenDocument> documents, OpenDocument? inHand)
+        {
+            string key = string.Join("|", documents.Select(d => d.BackupId + d.BaseTitle)) + "#" + inHand?.BackupId
+                         + (inHand is { Kind: DocumentKind.World } ? "#" + string.Join("|", _main.ActiveWorldBoards().Select(b => b.Id + b.Name)) : string.Empty);
+            if (key == _unsavedKey || MenuOpen()) return;
+            _unsavedKey = key;
+            _unsaved = documents;
+            _inHand = inHand;
+            Show();
+        }
+
         /// <summary>[snapshot] Shows a folder now, scanned on this thread, with a document marked.</summary>
         public void ShowForSnapshot(string folder, string? active)
         {
@@ -431,7 +451,9 @@ namespace RobotWin.Studio.Shell
             {
                 _title.Text = Lang.T("Proje");
                 _note.Text = string.Empty;   // [no-explanations] the start rows say it
+                Unsaved();
                 // no project yet: what to start with, in the panel's place
+                if (_list.Children.Count > 0) _list.Children.Add(new Border { Height = 12 });
                 _list.Children.Add(Start("I.Plus", "Yeni proje", () => _main.NewProject()));
                 _list.Children.Add(Start("I.Folder", "Proje aç…", () => _main.OpenProjectFolder()));
                 _list.Children.Add(Start("I.Import", "Belge aç…", () => _main.OpenWithDialog()));
@@ -451,6 +473,7 @@ namespace RobotWin.Studio.Shell
             int stale = _entries.Sum(e => e.Uses.Count(u => u.State == RobotLinkState.SourceChanged));
             _note.Text = _entries.Count == 0 ? Lang.T("Proje boş")
                 : Count(_entries.Count, "1 belge", "{0} belge") + (stale > 0 ? " · " + Count(stale, "1 montaj ya da kart güncel değil", "{0} montaj ya da kart güncel değil") : string.Empty);
+            if (_search.Text.Trim().Length == 0) Unsaved();
             if (_entries.Count == 0)
             {
                 // an empty project: its first document, one click away
@@ -502,18 +525,48 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>[gezgin-kayitsiz] The open documents with no file yet, the one in hand with its views or its boards under it.</summary>
+        private void Unsaved()
+        {
+            if (_unsaved.Count == 0) return;
+            var caption = new TextBlock { Text = Lang.T("Kaydedilmemiş"), Margin = new Thickness(8, 2, 8, 4) };
+            caption.SetResourceReference(StyleProperty, "Text.Overline");
+            _list.Children.Add(caption);
+            foreach (var d in _unsaved)
+            {
+                var doc = d;
+                bool open = doc == _inHand;
+                var row = Start(doc.Kind switch { DocumentKind.World => "I.World", DocumentKind.Part => "I.Part", _ => "I.Schematic" }, doc.BaseTitle, () => _main.OpenUnsaved(doc));
+                if (row.Children[1] is TextBlock name)
+                {
+                    name.TextTrimming = TextTrimming.CharacterEllipsis;
+                    if (open) name.FontWeight = FontWeights.SemiBold;
+                }
+
+                row.ContextMenu = ViewMenu(("Aç", () => _main.OpenUnsaved(doc)), ("Kaydet…", () => _main.SaveUnsaved(doc)), (string.Empty, () => { }), ("Kapat", () => _main.CloseTab(doc)));
+                _list.Children.Add(row);
+                if (!open || _folded) continue;
+                if (doc.Kind == DocumentKind.Design) Views(p => _main.OpenUnsaved(doc, p), null);
+                else if (doc.Kind == DocumentKind.World) WorldBoards();
+            }
+
+            if (_folder != null) _list.Children.Add(new Border { Height = 10 });
+        }
+
         /// <summary>
         /// [proje] The open circuit's views under it: its schematic, its board, its code. [montaj-proje] A Montaj is not a
         /// circuit's: it is the project's own document that puts circuits and parts together.
         /// </summary>
-        private void Views(ProjectMapEntry e)
+        private void Views(ProjectMapEntry e) => Views(p => _main.OpenCircuitView(e.Path, p), e.Path);
+
+        private void Views(Action<string> show, string? path)
         {
             foreach (var (page, name, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
             {
                 var p = page;
-                var row = Start(icon, name, () => _main.OpenCircuitView(e.Path, p), 26);
-                row.ContextMenu = ViewMenu(("Aç", () => _main.OpenCircuitView(e.Path, p)), (string.Empty, () => { }),
-                    ("Klasörde göster", () => MainWindow.RevealInExplorer(e.Path, false)));
+                var row = Start(icon, name, () => show(p), 26);
+                row.ContextMenu = path == null ? ViewMenu(("Aç", () => show(p)))
+                    : ViewMenu(("Aç", () => show(p)), (string.Empty, () => { }), ("Klasörde göster", () => MainWindow.RevealInExplorer(path, false)));
                 _pageRows[p] = row;
                 _viewRows.Add((row, p, null));
                 _list.Children.Add(row);
@@ -540,6 +593,7 @@ namespace RobotWin.Studio.Shell
                     var p = page;
                     var row = Start(icon, label, () => _main.OpenWorldBoard(boardId, p), 44);
                     row.ContextMenu = ViewMenu(("Aç", () => _main.OpenWorldBoard(boardId, p)));
+                    _pageRows.TryAdd(p, row);   // a guide points at the first board's
                     _viewRows.Add((row, p, boardId));
                     _list.Children.Add(row);
                 }
@@ -584,25 +638,13 @@ namespace RobotWin.Studio.Shell
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(10, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-            switch (severity)
-            {
-                case RailSeverity.Ok:
-                    dot.SetResourceReference(Shape.FillProperty, "B.Success");
-                    break;
-                case RailSeverity.Warning:
-                    dot.SetResourceReference(Shape.FillProperty, "B.Warning");
-                    break;
-                case RailSeverity.Error:
-                    dot.SetResourceReference(Shape.FillProperty, "B.Danger");
-                    break;
-                default:
-                    dot.SetResourceReference(Shape.StrokeProperty, "B.TextMuted");
-                    dot.StrokeThickness = 1.2;
-                    break;
-            }
-
-            row.Children.Add(dot);
+            // [gezgin-simge] what kind of document it is; its colour speaks only when something is wrong with it (a ring or a
+            // green dot stood there, the same for all kinds)
+            var glyph = MenuIcon(ProjectActions.Makeable.FirstOrDefault(m => m.Kind == e.Kind).Icon ?? (e.Kind == "analysis" ? "I.Analysis" : "I.Sheet"));
+            glyph.Margin = new Thickness(8, 0, 6, 0);
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            if (severity is RailSeverity.Warning or RailSeverity.Error) glyph.SetResourceReference(Icon.ForegroundProperty, severity == RailSeverity.Error ? "B.Danger" : "B.Warning");
+            row.Children.Add(glyph);
             var title = new TextBlock { Text = e.Title, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, FontWeight = open ? FontWeights.SemiBold : FontWeights.Normal };
             Lang.SetKeep(title, true);   // a document is called what its file is called
             title.SetResourceReference(TextBlock.ForegroundProperty, "B.Text");

@@ -20,6 +20,7 @@ namespace RobotWin.Studio.Modeling
         private static readonly Typeface UiBold = new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         private static readonly Brush TextBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xED, 0xED, 0xEF)));
         private static readonly Brush MutedBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA4)));
+        private static readonly Brush AccentBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x6E, 0x9B, 0xFF)));
         private static readonly Brush PanelBrush = Freeze(new SolidColorBrush(Color.FromArgb(0xD8, 0x1C, 0x1C, 0x1F)));
         private static readonly Pen PanelPen = Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x37)), 1));
 
@@ -59,8 +60,7 @@ namespace RobotWin.Studio.Modeling
             string mode = ed.Mode == EditorMode.Edit
                 ? L("Düzenleme modu") + " · " + L(ed.Element == ElementMode.Vertex ? "Nokta" : ed.Element == ElementMode.Edge ? "Kenar" : "Yüz") + (_vp.Proportional ? " · " + L("orantılı") : string.Empty)
                 : L("Nesne modu");
-            string obj = ed.Active?.Name ?? "—";
-            var modeLine = Text($"({mode})  {obj}", 11.5, MutedBrush);
+            var modeLine = Text(ed.Active is { } active ? $"({mode})  {active.Name}" : $"({mode})", 11.5, MutedBrush);
             var unitLine = Text($"Izgara {FormatLen(_vp.GridStep)} · birim mm", 11, MutedBrush);
             double labelWidth = Math.Max(viewName.Width, Math.Max(modeLine.Width, unitLine.Width));
             dc.DrawRoundedRectangle(PanelBrush, null, new Rect(x0 - 8, 8, labelWidth + 16, 47 + unitLine.Height + 4 - 8), 5, 5);
@@ -86,6 +86,34 @@ namespace RobotWin.Studio.Modeling
             }
             DrawNavigator(dc, w);
             if (_vp.GizmoVisible) DrawGizmo(dc);
+            if (_vp.SurfaceSpot is { } spotted && _vp.SurfaceRings is { } rings)
+            {
+                // [delik-onizleme] the hole where a click would drill it, at its true size on that face
+                var frame = RobotTwin.CoreSim.Modeling.HoleWizard.Frame(spotted.Point, spotted.Normal);
+                foreach (double d in rings)
+                {
+                    const int n = 48;
+                    var ring = new StreamGeometry();
+                    using (var g = ring.Open())
+                    {
+                        bool begun = false;
+                        for (int i = 0; i <= n; i++)
+                        {
+                            double a = 2 * Math.PI * i / n;
+                            var q = Cam.Project(frame.Apply(new Vec3(d / 2 * Math.Cos(a), d / 2 * Math.Sin(a), 0)));
+                            if (!q.Visible) continue;
+                            if (!begun) g.BeginFigure(q.Screen, false, false);
+                            else g.LineTo(q.Screen, true, true);
+                            begun = true;
+                        }
+                    }
+
+                    ring.Freeze();
+                    dc.DrawGeometry(null, new Pen(PanelBrush, 4), ring);
+                    dc.DrawGeometry(null, new Pen(AccentBrush, 2), ring);
+                }
+            }
+
 
             // ---- box selection
             if (_vp.BoxRect is { } box)

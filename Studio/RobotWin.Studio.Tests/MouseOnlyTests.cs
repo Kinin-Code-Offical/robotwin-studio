@@ -18,6 +18,7 @@ public class MouseOnlyTests
     /// <summary>File, how many handlers it has on plain elements, and why the keyboard does not need them.</summary>
     private static readonly Dictionary<string, (int Count, string Why)> Left = new()
     {
+        ["MainWindow.Guide.cs"] = (2, "the guide card's head dragged"),
         ["Analysis/RenderWindow.Loading.cs"] = (1, "a failed render's cover: Esc or Enter closes it too"),
         ["Modeling/ModelControls.cs"] = (3, "a number's label dragged to change it (the box beside it is typed in); a window's body dragged"),
         ["Modeling/SketchEditorWindow.cs"] = (3, "the drawing surface; the window's head dragged"),

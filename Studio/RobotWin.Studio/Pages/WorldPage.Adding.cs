@@ -36,10 +36,8 @@ namespace RobotWin.Studio.Pages
                 return new WorldPose { X = gx, Y = gy, Z = Scene.GroundZAt(gx, gy) };
             }
 
-            // Keep new objects from landing exactly on top of each other.
             double x = p.X, y = p.Y;
-            var world = World!;
-            for (int i = 0; i < 20 && world.Objects.Any(o => Math.Abs(o.Pose.X - x) < 0.03 && Math.Abs(o.Pose.Y - y) < 0.03 && o.Pose.Z < 0.01); i++) x += 0.06;
+            _ownPlace = true;   // [bos-yer] Edit puts it beside what stands there
             return new WorldPose { X = x, Y = y, Z = Scene.GroundZAt(x, y) }; // [terrain] on the terrain
         }
 

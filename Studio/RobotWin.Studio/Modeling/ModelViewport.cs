@@ -202,7 +202,7 @@ namespace RobotWin.Studio.Modeling
 
         // ================================================================ camera
 
-        public string ViewName { get; private set; } = "Kullanıcı Perspektif";
+        public string ViewName { get; private set; } = "Perspektif";
 
         public void UpdateCamera()
         {
@@ -1061,6 +1061,20 @@ namespace RobotWin.Studio.Modeling
         /// <summary>[holes] While set, a click on a surface hands its object, world point and outward normal here (the hole wizard).</summary>
         public Action<string, Vec3, Vec3>? SurfacePick { get; set; }
 
+        /// <summary>[delik-onizleme] The circles (diameters, mm) a click would cut, drawn on the surface under the pointer while placing.</summary>
+        public double[]? SurfaceRings { get; set; }
+
+        /// <summary>[delik-onizleme] Where a click would drill: the surface point under the pointer and its outward normal.</summary>
+        internal (Vec3 Point, Vec3 Normal)? SurfaceSpot { get; private set; }
+
+        private void FollowSurface(Point p)
+        {
+            (Vec3, Vec3)? at = SurfacePick != null && SurfaceRings != null && PickFace(p) is { } hit ? (hit.Point, hit.Normal) : null;
+            if (Equals(at, SurfaceSpot)) return;
+            SurfaceSpot = at;
+            _overlay.InvalidateVisual();
+        }
+
         /// <summary>[holes] The object surface under the cursor: its object, the world point and the face's outward normal.</summary>
         public (string ObjectId, Vec3 Point, Vec3 Normal)? PickFace(Point screen)
         {
@@ -1289,7 +1303,7 @@ namespace RobotWin.Studio.Modeling
 
         internal string? ModalHeader => _modal?.Header ?? InHandHeader;
         // [gizmo] as in Montaj and Dünya (and Unity): the handle stays while it is dragged
-        internal bool GizmoVisible => !InHand && (_modal == null || _modal.FromGizmo) && (_ed.Tool == ModelTool.Move || _ed.Tool == ModelTool.Rotate || _ed.Tool == ModelTool.Scale) && Pivot() != null;
+        internal bool GizmoVisible => !InHand && SurfacePick == null && (_modal == null || _modal.FromGizmo) && (_ed.Tool == ModelTool.Move || _ed.Tool == ModelTool.Rotate || _ed.Tool == ModelTool.Scale) && Pivot() != null;
 
         /// <summary>[gizmo] While a ring is dragged: its axis, the turn so far (°), where the drag began and the fixed pivot.</summary>
         internal (int Axis, double Degrees, Point Start, Vec3 Pivot)? RingDrag =>

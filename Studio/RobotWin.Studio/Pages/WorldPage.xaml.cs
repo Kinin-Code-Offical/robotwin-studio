@@ -189,7 +189,7 @@ namespace RobotWin.Studio.Pages
             _session.Failure += (obj, msg) => Dispatcher.BeginInvoke(new Action(() =>
             {
                 if (_session.IsBurnt(obj)) Scene.Burst(obj);   // [canli-kirilma] what broke or jammed does not smoke
-                W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {msg}";
+                W.Status = $"Arıza: {_session.FaultOf(obj)?.Name ?? W.ActiveWorld?.Find(obj)?.Name ?? obj} — {(msg.StartsWith("Arıza: ", StringComparison.Ordinal) ? msg.Substring(7) : msg)}";   // said once
                 _dock?.HasNews("log");   // [sekme-grubu]
             }));
             _session.FaultsChanged += () =>
@@ -479,8 +479,30 @@ namespace RobotWin.Studio.Pages
 
         private void Edit(string status, Action change)
         {
-            if (World == null) return;
-            W.EditWorld(status, change);   // [siniflar] the one edit helper; WorldChanged → Refresh()
+            if (World is not { } world) return;
+            W.EditWorld(status, () =>   // [siniflar] the one edit helper; WorldChanged → Refresh()
+            {
+                int before = world.Objects.Count;
+                _ownPlace = false;
+                change();
+                if (_ownPlace && world.Objects.Count > before) StandClear(world, world.Objects.Skip(before).ToList());
+            });
+        }
+
+        /// <summary>[bos-yer] The place of what this edit adds was not chosen by anyone (no click, no drop): it may be moved beside what stands there.</summary>
+        private bool _ownPlace;
+
+        /// <summary>
+        /// [bos-yer] New parts beside what is there: they went a fixed 6 cm on, into the first box when it was longer, and the two
+        /// were thrown apart as soon as the world ran. On hilly ground they stand at the new place's height.
+        /// </summary>
+        private void StandClear(WorldDocument world, List<WorldObject> added)
+        {
+            var scene = new SceneGeometry(Scene);
+            var (x, y) = (added[0].Pose.X, added[0].Pose.Y);
+            if (!WorldRobots.StandClear(world, Lib, added, new AssemblyGeometry { Bounds = o => scene.GeometryOf(o) is { } g && g.Max.X > g.Min.X ? (g.Min, g.Max) : null })) return;
+            double up = Scene.GroundZAt(added[0].Pose.X, added[0].Pose.Y) - Scene.GroundZAt(x, y);
+            if (up != 0) foreach (var o in added) o.Pose.Z += up;
         }
 
         public void StopSimulation()

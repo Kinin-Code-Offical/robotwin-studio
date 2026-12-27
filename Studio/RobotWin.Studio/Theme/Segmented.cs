@@ -74,7 +74,16 @@ namespace RobotWin.Studio.Theme
             Changed?.Invoke(value);
         }
 
-        /// <summary>Whether a list of choices reads better as segments: two or three short ones.</summary>
-        public static bool Suits(IReadOnlyList<string> labels) => labels.Count is 2 or 3 && labels.All(l => l.Length <= 12);
+        /// <summary>
+        /// Whether a list of choices reads better as segments: two or three whose words fit whole in <paramref name="room"/>.
+        /// [secim-kirpik] "Reflektör" and "Karşılıklı" were cut in the middle of a word; such ones stay a list.
+        /// </summary>
+        public static bool Suits(IReadOnlyList<string> labels, double room)
+        {
+            if (labels.Count is not (2 or 3) || labels.Any(l => l.Length > 12)) return false;
+            var row = new Segmented(labels.Select(l => (l, l)), labels[0]);
+            row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return row.DesiredSize.Width <= room;
+        }
     }
 }

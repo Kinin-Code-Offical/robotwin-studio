@@ -875,14 +875,10 @@ namespace RobotWin.Studio.Editor
             var unit = def.Parameters.FirstOrDefault(p => p.Key == def.ValueKey)?.Unit ?? string.Empty;
             if (def.ValueKey == "color")
             {
-                return raw switch
-                {
-                    "red" => "Kırmızı", "green" => "Yeşil", "blue" => "Mavi", "yellow" => "Sarı", "white" => "Beyaz",
-                    "orange" => "Turuncu", "ir" => "IR", "uv" => "UV", _ => raw
-                };
+                return raw is "ir" or "uv" ? raw.ToUpperInvariant() : Lang.ChoiceWord(raw);
             }
 
-            if ((unit == "Ω" || unit == "F" || unit == "H" || unit == "V" || unit == "A") && SiValue.TryParse(raw, out double v))
+            if (SiValue.Printed(unit) && SiValue.TryParse(raw, out double v))
             {
                 return SiValue.Shown(v, unit).Replace(" ", string.Empty);
             }

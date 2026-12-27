@@ -48,6 +48,8 @@ namespace RobotWin.Studio.Pages
             StatusBar.Margin = new Thickness(width < 760 ? 70 : 120, 0, 10, 6);
             CursorText.Visibility = width < 680 ? Visibility.Collapsed : Visibility.Visible;
 
+            bool slim = width < 1000;   // [parca-tablosu] on a small window the parts' table waits in …
+            if (slim != _slim) (_slim, _toolbarLevel) = (slim, -1);
             double available = width - 20;   // toolbar grid margins
             for (int level = 0; level <= 4; level++)
             {
@@ -73,6 +75,8 @@ namespace RobotWin.Studio.Pages
             (AddPartButton, 1), (SyncButton, 1), (SetupButton, 1), (PartTableButton, 1), (FootprintButton, 1),
             (ModuleButton, 1), (KiCadButton, 1), (DrcButton, 2), (ExportButton, 2), (KiCadInButton, 1)
         };
+
+        private bool _slim;
 
         private void ApplyToolbarLevel(int level)
         {
@@ -101,7 +105,7 @@ namespace RobotWin.Studio.Pages
             OverflowList.Children.Add(PageOverlays.Divider(Orientation.Vertical, stretch: true));
             foreach (var (item, label, click, isRare) in overflow.Select(x => (x.Item, x.Label, x.Click, false)).Concat(rare.Select(x => (x.Item, x.Label, x.Click, true))))
             {
-                bool inMenu = level >= 3 || isRare;
+                bool inMenu = level >= 3 || isRare || _slim && item == PartTableButton;
                 item.Visibility = inMenu ? Visibility.Collapsed : Visibility.Visible;
                 if (!inMenu) continue;
                 var b = new Button { Content = label, Style = S("Btn.Ghost"), HorizontalContentAlignment = HorizontalAlignment.Left, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 2) };

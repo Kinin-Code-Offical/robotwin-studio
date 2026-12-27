@@ -263,22 +263,58 @@ namespace RobotTwin.CoreSim.Sandbox
                 (y0, y1) = (Math.Min(y0, at.Y + c.Y), Math.Max(y1, at.Y + c.Y));
             }
 
-            double z0 = at.Z + own.Min.Z, z1 = at.Z + own.Max.Z;
+            var (dx, dy) = Aside(world, library, world.Objects, (x0, x1, y0, y1, at.Z + own.Min.Z, at.Z + own.Max.Z), at.Z, geometry, gap);
+            free.X += dx;
+            free.Y += dy;
+            return free;
+        }
+
+        /// <summary>
+        /// [bos-yer] Moves what was just added (<paramref name="added"/>, together, with the joints between them and the points
+        /// their behaviours name) clear of everything that stood there: the shortest way straight along x or y. Left alone when
+        /// it is joined to something there. Returns whether it moved.
+        /// </summary>
+        public static bool StandClear(WorldDocument world, PartLibrary library, IReadOnlyCollection<WorldObject> added, AssemblyGeometry? geometry = null, double gap = 0.02)
+        {
+            if (added.Count == 0) return false;
+            var ids = new HashSet<string>(added.Select(o => o.Id), StringComparer.Ordinal);
+            if (world.Joints.Any(j => j.ObjectB != null && ids.Contains(j.ObjectA) != ids.Contains(j.ObjectB))) return false;
+            if (ProjectAssembly.Extent(world, library, added, geometry) is not { } own) return false;
+            var others = world.Objects.Where(o => !ids.Contains(o.Id));
+            var (dx, dy) = Aside(world, library, others, (own.Min.X, own.Max.X, own.Min.Y, own.Max.Y, own.Min.Z, own.Max.Z), own.Min.Z, geometry, gap);
+            if (dx == 0 && dy == 0) return false;
+            foreach (var o in added)
+            {
+                o.Pose.X += dx;
+                o.Pose.Y += dy;
+            }
+
+            var by = new Vec3(dx, dy, 0);
+            foreach (var j in world.Joints)
+                if (ids.Contains(j.ObjectA) && j.Anchor is { } a) j.Anchor = a + by;
+            foreach (var b in world.Sdk.Behaviors)
+                if (b.ObjectId != null && ids.Contains(b.ObjectId)) WorldBelongings.Move(b, p => p + by, d => d);
+            return true;
+        }
+
+        /// <summary>The shortest shift along x or y that takes a box out of what stands at its height; the floor's flat props are stood on.</summary>
+        private static (double Dx, double Dy) Aside(WorldDocument world, PartLibrary library, IEnumerable<WorldObject> others,
+            (double X0, double X1, double Y0, double Y1, double Z0, double Z1) box, double floor, AssemblyGeometry? geometry, double gap)
+        {
+            var (x0, x1, y0, y1, z0, z1) = box;
             var alongX = new List<(double Lo, double Hi)>();
             var alongY = new List<(double Lo, double Hi)>();
-            foreach (var o in world.Objects)
+            foreach (var o in others)
             {
                 if (ProjectAssembly.Extent(world, library, new[] { o }, geometry) is not { } b) continue;
                 if (b.Max.Z <= z0 + 1e-6 || b.Min.Z >= z1 - 1e-6) continue;
-                if (WorldBuilding.IsProp(o) && b.Max.Z < at.Z + 0.02) continue;
+                if (WorldBuilding.IsProp(o) && b.Max.Z < floor + 0.02) continue;
                 if (b.Min.Y < y1 + gap && b.Max.Y > y0 - gap) alongX.Add((b.Min.X - gap, b.Max.X + gap));
                 if (b.Min.X < x1 + gap && b.Max.X > x0 - gap) alongY.Add((b.Min.Y - gap, b.Max.Y + gap));
             }
 
             double dx = Nearest(alongX, x0, x1), dy = Nearest(alongY, y0, y1);
-            if (Math.Abs(dx) <= Math.Abs(dy)) free.X += dx;
-            else free.Y += dy;
-            return free;
+            return Math.Abs(dx) <= Math.Abs(dy) ? (dx, 0) : (0, dy);
         }
 
         /// <summary>The smallest shift that takes the span out of all the taken ones (either way along the line).</summary>

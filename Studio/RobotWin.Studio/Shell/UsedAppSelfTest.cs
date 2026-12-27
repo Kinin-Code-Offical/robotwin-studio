@@ -53,6 +53,25 @@ namespace RobotWin.Studio.Shell
             return told.Contains("log") ? string.Empty : "the arrow opened the picked tab without telling it";
         }
 
+        /// <summary>[menu-simge] The picture a menu's row is given is drawn in it; a ticked row shows its tick in its place.</summary>
+        public static string MenuIcons()
+        {
+            var icon = new Theme.Icon { Data = (System.Windows.Media.Geometry)Application.Current.FindResource("I.Cube"), Size = 14 };
+            var row = new MenuItem { Header = "Kutu", Icon = icon, Style = (Style)Application.Current.FindResource(typeof(MenuItem)) };
+            void Lay()
+            {
+                row.Measure(new Size(300, 60));
+                row.Arrange(new Rect(0, 0, 300, 30));
+                row.UpdateLayout();
+            }
+
+            Lay();
+            if (!(icon.ActualWidth > 0 && icon.IsDescendantOf(row))) return "a menu row's picture is not drawn";
+            row.IsChecked = true;
+            Lay();
+            return System.Windows.Media.VisualTreeHelper.GetParent(icon) is UIElement { Visibility: Visibility.Collapsed } ? string.Empty : "a ticked row shows its picture under the tick";
+        }
+
         /// <summary>[takip-kalir] A following camera keeps its part when the part is let go of; at first it takes the mechanism, not a loose thing.</summary>
         public static string Follow()
         {

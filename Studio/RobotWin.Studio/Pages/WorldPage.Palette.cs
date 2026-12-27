@@ -59,7 +59,7 @@ namespace RobotWin.Studio.Pages
             if (Theme.FieldFocus.Waits(Palette, BuildLibrary)) return;   // [ui-tik-kaybi]
             Palette.Children.Clear();
             Palette.ContextMenu = null;
-            SearchRow.Visibility = TabParts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            SearchRow.Visibility = TabParts.IsChecked == true || TabMech.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             SearchBox.Tag = Shell.Lang.T("Parça ara");
             if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
@@ -121,7 +121,7 @@ namespace RobotWin.Studio.Pages
         private FrameworkElement Row(string title, string? subtitle, Action click, string? pictureKey, Func<WorldDocument, WorldObject?>? make, string? tip = null)
         {
             bool pictured = make != null && pictureKey != null;
-            var border = new Shell.ActivatableBorder { OwnClick = true, Activate = click, Padding = pictured ? new Thickness(6, 3, 6, 3) : new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
+            var border = new Shell.ActivatableBorder { OwnClick = true, Activate = click, Tag = Shell.Lang.Searchable(title, subtitle), Padding = pictured ? new Thickness(6, 3, 6, 3) : new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(6), Cursor = Cursors.Hand, Background = Brushes.Transparent, ToolTip = tip };
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis });
             if (!pictured && !string.IsNullOrEmpty(subtitle)) sp.Children.Add(new TextBlock { Text = subtitle, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -285,6 +285,39 @@ namespace RobotWin.Studio.Pages
             Palette.Children.Add(Action("3D model ya da robot içe aktar (STL, OBJ, PLY, DAE, STEP, IGES, URDF)…", ImportModel,
                 "Her şekil kullanılabilir; kütle, ağırlık merkezi ve atalet malzemeden hesaplanır. Bir robot tanımı (URDF ya da xacro) parçaları, eklemleri, sınırları ve motorlarıyla gelir."));
             CellPalette();   // [arm] robot cell parts (Pages/WorldPage.Cell.cs)
+            if (SearchBox.Text.Trim() is { Length: > 0 } q) KeepFound(Shell.Lang.Fold(q));
+        }
+
+        /// <summary>[mekanik-arama] What is left of the palette when it is searched: the rows and buttons with the text, or all of a section by its heading.</summary>
+        private void KeepFound(string q)
+        {
+            var overline = FindResource("Text.Overline");
+            var all = Palette.Children.Cast<UIElement>().ToList();
+            Palette.Children.Clear();
+            TextBlock? heading = null;
+            bool whole = false;
+            foreach (var row in all)
+            {
+                if (row is TextBlock t && t.Style == overline)
+                {
+                    heading = t;
+                    whole = Shell.Lang.Searchable(t.Text).Contains(q, StringComparison.Ordinal);
+                    continue;
+                }
+
+                string? text = row switch { Shell.ActivatableBorder { Tag: string s } => s, Button { Content: string s } => Shell.Lang.Searchable(s), _ => null };
+                if (text == null || !(whole || text.Contains(q, StringComparison.Ordinal))) continue;
+                if (heading != null)
+                {
+                    if (Palette.Children.Count == 0) heading.Margin = new Thickness(0, 0, 0, heading.Margin.Bottom);
+                    Palette.Children.Add(heading);
+                    heading = null;
+                }
+
+                Palette.Children.Add(row);
+            }
+
+            if (Palette.Children.Count == 0) Palette.Children.Add(Tip("Eşleşen parça yok."));
         }
 
         private void BuildEnvironmentPalette()

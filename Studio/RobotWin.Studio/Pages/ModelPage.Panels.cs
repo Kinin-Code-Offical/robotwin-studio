@@ -406,7 +406,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>
-        /// [props-tabs] The four categories as a row of icon tabs under the part's name: Nesne (place, size, shape), Geçmiş
+        /// [props-tabs] The four categories as a row of icon tabs under the part's name: Nesne (place, size, shape), İşlemler
         /// (features, cut and join), Malzeme (material, infill, colour, shading), Analiz (mass, the print check). A tab whose
         /// part has a feature that failed carries a warning mark.
         /// </summary>
@@ -416,7 +416,7 @@ namespace RobotWin.Studio.Pages
             var tabs = new (string Key, string Label, string Icon, string Tip)[]
             {
                 ("object", "Nesne", "I.Transform", "Konum, döndürme, ölçek, boyutlar ve şeklin ölçüleri"),
-                ("history", "Geçmiş", "I.Checklist", "Özellik geçmişi: kesmeler, birleşimler, delikler; kes, kırp, birleştir"),
+                ("history", "İşlemler", "I.Checklist", "Kes, kırp, birleştir, delik"),   // [ayni-ad] "Geçmiş" is the panel's name
                 ("material", "Malzeme", "I.Fill", "Malzeme, doluluk, renk ve gölgelendirme"),
                 ("analysis", "Analiz", "I.Analysis", "Kütle, hacim, ağırlık merkezi ve 3B baskı denetimi"),
             };
@@ -450,6 +450,9 @@ namespace RobotWin.Studio.Pages
 
             Props.Children.Add(row);
         }
+
+        /// <summary>A length to a tenth; a hair under nought is 0 (it read "−0").</summary>
+        private static string Tenth(double v) => $"{Math.Round(v, 1) + 0.0:0.#}";
 
         /// <summary>Boolean and slicing in plain sight (they were only in the right-click menu).</summary>
         private void ShapeOpsSection(List<ModelObject> objs)
@@ -1159,7 +1162,7 @@ namespace RobotWin.Studio.Pages
             Line("Hacim", $"{s.VolumeMm3 / 1000:0.###} cm³");
             Line("Yüzey alanı", $"{s.AreaMm2 / 100:0.##} cm²");
             Line("Kütle", $"{s.MassG:0.##} g" + (mat.Printed ? $"  ({mat.Name}, %{o.Infill * 100:0} doluluk)" : $"  ({mat.Name})"), Res("B.Text"));
-            Line("Ağırlık merkezi", $"{s.CenterOfMass.X:0.#}, {s.CenterOfMass.Y:0.#}, {s.CenterOfMass.Z:0.#} mm");
+            Line("Ağırlık merkezi", $"{Tenth(s.CenterOfMass.X)}, {Tenth(s.CenterOfMass.Y)}, {Tenth(s.CenterOfMass.Z)} mm");
             Line("Asal atalet", $"{s.PrincipalMomentsGmm2.X:0.#} · {s.PrincipalMomentsGmm2.Y:0.#} · {s.PrincipalMomentsGmm2.Z:0.#} g·mm²");   // [mass-props]
             Line("Ağ", $"{s.Faces} yüz · {s.Triangles} üçgen");
             Line("Durum", s.Closed ? "kapalı (su geçirmez)" : "açık ağ (delik/çakışma var)", s.Closed ? Res("B.Success") : Res("B.Warning"));
@@ -1175,7 +1178,7 @@ namespace RobotWin.Studio.Pages
                 Line("Boyutlar", $"{t.Size.X:0.##} × {t.Size.Y:0.##} × {t.Size.Z:0.##} mm");
                 Line("Kütle", $"{t.MassG:0.##} g", Res("B.Text"));
                 Line("Hacim", $"{t.VolumeMm3 / 1000:0.###} cm³");
-                Line("Ağırlık merkezi", $"{t.CenterOfMass.X:0.#}, {t.CenterOfMass.Y:0.#}, {t.CenterOfMass.Z:0.#} mm");
+                Line("Ağırlık merkezi", $"{Tenth(t.CenterOfMass.X)}, {Tenth(t.CenterOfMass.Y)}, {Tenth(t.CenterOfMass.Z)} mm");
             }
         }
 

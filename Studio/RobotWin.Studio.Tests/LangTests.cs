@@ -87,6 +87,28 @@ public class LangTests
     }
 
     [Fact]
+    public void EveryPartsChoicesReadAsWords()
+    {
+        // [secenek-adi] an LED's colour stood as "red" in the Turkish inspector
+        Lang.Load("tr");
+        var choices = RobotTwin.CoreSim.Design.PartLibrary.Default.Parts.SelectMany(p => p.Parameters).Where(p => p.Choices != null).SelectMany(p => p.Choices!)
+            .Distinct().Where(c => Regex.IsMatch(c, @"^\p{Ll}[\p{Ll}0-9 -]{2,}$")).ToList();
+        Assert.True(choices.Count > 30, choices.Count.ToString());
+        var raw = choices.Where(c => Lang.ChoiceText(c) == c).ToList();
+        Assert.True(raw.Count == 0, "seçenek kod sözcüğüyle görünüyor: " + string.Join(", ", raw));
+        try
+        {
+            Lang.Load("en");
+            var turkish = choices.Where(c => Lang.ChoiceText(c).IndexOfAny("çğıöşüÇĞİÖŞÜ".ToCharArray()) >= 0).ToList();
+            Assert.True(turkish.Count == 0, "İngilizcede Türkçe seçenek: " + string.Join(", ", turkish));
+        }
+        finally
+        {
+            Lang.Load("tr");
+        }
+    }
+
+    [Fact]
     public void AWordlessPatternIsIgnoredAndNothingLoops()
     {
         // "{…}" alone and "{…}: {…}" would match every text (the first one forever, its part being the text itself).

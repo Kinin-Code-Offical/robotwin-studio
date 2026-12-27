@@ -53,7 +53,7 @@ namespace RobotWin.Studio.Pages
             _armReach = null;
             _armBuiltRunning = _session.State != SimState.Stopped;
             Inspector.Children.Add(Caption("Kinematik (kolun ucu)"));
-            Inspector.Children.Add(Note("Zincir: " + string.Join(" → ", arm.Path.Select(id => world.Find(id)?.Name ?? id)) + ". Uç noktası parçanın en uzak yüzünün ortası."));
+            Inspector.Children.Add(Note(Shell.Lang.T("Zincir: ") + string.Join(" → ", arm.Path.Select(id => world.Find(id)?.Name ?? id))));
             _armLive = new TextBlock { FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("B.TextSecondary"), Margin = new Thickness(0, 0, 0, 6) };
             Inspector.Children.Add(_armLive);
 

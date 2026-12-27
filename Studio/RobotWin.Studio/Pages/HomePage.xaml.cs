@@ -120,12 +120,12 @@ namespace RobotWin.Studio.Pages
             return row;
         }
 
-        private Button FileButton(string path, string caption)
+        private Button FileButton(string path, string title, string caption)
         {
             var stack = new StackPanel { Orientation = Orientation.Horizontal };
             stack.Children.Add(new Image { Source = FileIcons.Render(Path.GetExtension(path).ToLowerInvariant(), 32), Width = 22, Height = 22, Margin = new Thickness(0, 0, 8, 0) });
             var text = new StackPanel();
-            text.Children.Add(new TextBlock { Text = Path.GetFileNameWithoutExtension(path), Foreground = (Brush)FindResource("B.Text"), FontSize = 13 });
+            text.Children.Add(new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250, Foreground = (Brush)FindResource("B.Text"), FontSize = 13 });
             text.Children.Add(new TextBlock { Text = caption, Style = (Style)FindResource("Text.Caption"), TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 250 });
             stack.Children.Add(text);
             var row = new Button
@@ -370,7 +370,7 @@ namespace RobotWin.Studio.Pages
             try
             {
                 var files = Unattended.Active ? new System.Collections.Generic.List<FileInfo>() : Backups.Newest(5);
-                foreach (var f in files) BackupList.Children.Add(FileButton(f.FullName, f.LastWriteTime.ToString("dd.MM.yyyy HH:mm")));
+                foreach (var f in files) BackupList.Children.Add(FileButton(f.FullName, Backups.TitleOf(f.FullName), f.LastWriteTime.ToString("dd.MM.yyyy HH:mm")));
                 BackupTitle.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
                 // [backup] the last run ended in a crash: the copies made during it come first
                 var since = files.Where(f => f.LastWriteTime >= Backups.CrashedRunStart).ToList();

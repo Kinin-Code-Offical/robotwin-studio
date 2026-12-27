@@ -33,7 +33,6 @@ namespace RobotWin.Studio.Pages
 
             var spec = new DrillSpec { Type = LastHole.Type, Size = LastHole.Size, Fit = LastHole.Fit, Depth = LastHole.Depth };
             var panel = new StackPanel { Width = 380 };
-            panel.Children.Add(new TextBlock { Text = Lang.T("Delik sihirbazı"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
 
             ComboBox Combo<T>((T Value, string Name)[] items, T selected)
             {
@@ -119,6 +118,7 @@ namespace RobotWin.Studio.Pages
             {
                 if (_ed.Doc.Find(id) is { } target) _ed.Drill(target, point, normal, placed);
             };
+            _vp.SurfaceRings = HoleWizard.Mouths(placed);
             _ed.Status(HoleWizard.Describe(placed));
         }
 

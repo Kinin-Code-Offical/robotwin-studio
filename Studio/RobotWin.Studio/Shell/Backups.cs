@@ -26,6 +26,16 @@ namespace RobotWin.Studio.Shell
 
         private static readonly Regex Stamped = new Regex(@"^(?<name>.*?)-(?<kind>önceki-|previous-)?(?<stamp>\d{8}-\d{4,6})$", RegexOptions.Compiled);
 
+        /// <summary>[yedek-ad] Whose copy a file of the folder is, as its document is called ("Servo kol~0a8cbe8f-20261227-0853" → "Servo kol").</summary>
+        public static string TitleOf(string path)
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            var m = Stamped.Match(name);
+            if (m.Success) name = m.Groups["name"].Value;
+            int id = name.LastIndexOf('~');
+            return id > 0 ? name.Substring(0, id) : name;
+        }
+
         public static string SafeName(string title) => BackupKeys.SafeName(title);
 
         /// <summary>[backup-id] Whose copies a backup holds (<see cref="BackupKeys.KeyOf"/>).</summary>

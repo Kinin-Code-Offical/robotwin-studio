@@ -48,7 +48,7 @@ namespace RobotTwin.CoreSim.Tests
             var r = Ok(s, "doc.render", "{\"kind\":\"schematic\",\"net\":\"LED\",\"part\":\"R1\"}");
             string svg = Text(r);
             foreach (var refDes in new[] { "BT1", "R1", "D1" }) Assert.Contains("data-ref=\"" + refDes + "\"", svg);
-            Assert.Contains(">1k<", svg);
+            Assert.Contains(">1kΩ<", svg);
             Assert.Contains("class=\"pintip hot\" data-net=\"LED\"", svg);   // the LED net highlighted on R1.B and D1.A
             Assert.DoesNotContain("class=\"pintip hot\" data-net=\"GND\"", svg);
             Assert.Contains("class=\"part marked\" data-ref=\"R1\"", svg);

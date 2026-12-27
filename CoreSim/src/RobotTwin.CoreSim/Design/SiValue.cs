@@ -97,6 +97,9 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>A value with its SI prefix, its number with a point: for files, the API and scripts.</summary>
         public static string Format(double value, string unit = "", int digits = 3) => Format(value, unit, digits, CultureInfo.InvariantCulture);
 
+        /// <summary>[deger-birim] Whether a part's value in this unit is printed beside its name with its unit ("490Hz", "40W", "220Ω").</summary>
+        public static bool Printed(string unit) => unit is "Ω" or "F" or "H" or "V" or "A" or "W" or "Hz";
+
         /// <summary>[ondalik] The same as the screen shows it: the number with the language's own decimal separator.</summary>
         public static string Shown(double value, string unit = "", int digits = 3) => Format(value, unit, digits, CultureInfo.CurrentCulture);
 

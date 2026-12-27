@@ -982,11 +982,13 @@
                         <Border x:Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,6,8,6">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="18"/>
+                                    <ColumnDefinition Width="22"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="14"/>
                                 </Grid.ColumnDefinitions>
+                                <!-- [menu-simge] the menus gave their items pictures and this template drew none of them -->
+                                <ContentPresenter x:Name="Picture" ContentSource="Icon" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="Check" Text="✓" Foreground="{DynamicResource B.AccentText}" Visibility="Collapsed" VerticalAlignment="Center"/>
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
                                 <TextBlock Grid.Column="2" Foreground="{DynamicResource B.TextMuted}"
@@ -1017,6 +1019,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Picture" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
                         <Trigger Property="Role" Value="SubmenuHeader">
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible"/>

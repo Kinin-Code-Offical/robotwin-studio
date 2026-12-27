@@ -101,7 +101,7 @@ namespace RobotWin.Studio.Shell
                 row.Form = new ComboBox { Width = 330, Margin = new Thickness(24, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
                 foreach (var (form, text) in Forms)
                 {
-                    bool ok = form != AssemblyForm.WithPcb || pcb;
+                    bool ok = form != AssemblyForm.WithPcb || Asm.HasBoard(sch);
                     row.Form.Items.Add(new ComboBoxItem { Content = ok ? text : text + " (PCB'de yerleşik parça yok)", Tag = form, IsEnabled = ok });
                 }
 

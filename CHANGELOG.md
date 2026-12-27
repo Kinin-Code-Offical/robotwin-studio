@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **The Mechanical tab of the Add panel can be searched:** a name finds its rows, a section's name all of the section [mekanik-arama]
+- **Hole preview:** the pointer on a face shows the hole's mouth where a click will drill it, the counterbore or countersink round it too. Tests: ThePreviewsCirclesAreTheHolesMouth [delik-onizleme]
 - `assembly.open` takes `firmware`: a project's Montaj runs its boards' own code through the API as it does in the app. Tests: ReadyExampleTests.TheObstacleAvoiderPutTogetherKeepsDriving [kurulu-kod]
 - **Technical drawings list a part's holes, and a view goes out as DXF.** A part's sheet names its round holes and gives each one's diameter, depth and place from the view's corner; the Part page exports the sheet as PDF, and the top, front or left view as a full-size DXF for a laser cutter, with holes as true circles. Also in the API (`doc.render` drawing: `holes`, `format` dxf). Tests: PartDrawingTests [teknik-resim]
 - Part page: a parameter shows what its formula comes to and how many formulas it is in; the number opens the tree of what depends on it, through the parameters worked out from it to the parts' measures, and a measure picks its part. The parameter's description is written there too. API: `used_by` in `model.get`'s `parameters`. Tests: ModelParameterTests [parametre-agaci]
@@ -17,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The Part page's "History" tab, which holds the cutting tools, is called Operations: History is the panel below it [ayni-ad]
+- **A property with a fixed set of values is picked from a menu**, and its choices read as words in both languages (colours, fuse bodies, waveforms, meter functions). Tests: EveryPartsChoicesReadAsWords [secenek-adi]
+- **A part added to a world or an assembly stands on free ground** beside what is there, whatever its size, instead of inside it. Tests: PartsAddedAtOneSpotStandBesideWhatIsThere [bos-yer]
+- **The project explorer lists open documents that have no file yet**, with their views, and every document starts with its kind's icon (amber or red when it is out of date or cannot be read) [gezgin-kayitsiz] [gezgin-simge]
 - A PLC's variables are listed as its program writes them, not in capitals, and a program is said to have as many variables in Properties as in its workspace. Tests: RunnerEngineTests [plc-ad]
 - **A lesson that opens a circuit or a world keeps its text while the work in it is done**, then goes on with "Done, next": it used to vanish as the example opened. Level 5 is walked on the production line now, whose PLC counts its station's steps, and says what will be seen at each step. Tests: EverySecondCartonGoesToTheBinAndTheRestOntoThePallet, TheScaraMissesABlockItDoesNotWaitFor [adim-kalir] [hat-adim]
 - **The first project guide, the learning path and the tutorials say what the app has now:** the places, names and steps were walked one by one. The card can be moved, steps that can be seen done go on by themselves, a finished step stays long enough to look, and the card follows into the render window [rehber-guncel] [rehber-onde]
@@ -24,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Choices drawn side by side are no longer cut in the middle of a word: ones that do not fit are a list [secim-kirpik]
+- Values are printed with their units on a signal generator, a lamp, a heater and the like, on the Circuit page, in its plot and in the bill of materials (490 is 490 Hz). Tests: BomSourcingTests.EveryMeasuredValueIsPrintedWithItsUnit [deger-birim]
+- Shadow stripes on faces the light only grazes [golge-sac]; the top value of the render's colour scale ran into its title
+- **The Add list no longer slides under the pointer:** the scene tree above it grew as a part came in, and the next click added another part than the one pointed at [imlec-alti]
+- **Menus show their icons:** the menu template never drew the pictures the menus were given [menu-simge]
 - Opening the Montaj of a project whose PCB page was only looked at puts its boards together as they are: an untouched board, made by the page itself, was taken for the project's PCB, and a ready car lost its Uno to a bare board beside it. Tests: ProjectAssemblyTests.ABoardNobodyWorkedOnIsNotTakenForThePcb [bos-kart]
 - The mass, the centre of mass and the speed drawn on a selected motor, servo or flexible part are the whole part's: a motor of 30 g read 21, its shaft being left out. Tests: ShaftMassTests [vurgu-kutle]
 - The ready obstacle avoider no longer gets stuck in a corner of its arena: it drives both motors through a TB6612FNG now, so its sketch backs off and turns when an obstacle is right in front of it or a reading stays the same though it drives. Its two channels before could only drive forward. Tests: ReadyExampleTests.TheObstacleAvoiderPutTogetherKeepsDriving [geri-cekil]

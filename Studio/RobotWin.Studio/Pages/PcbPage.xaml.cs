@@ -211,8 +211,15 @@ namespace RobotWin.Studio.Pages
 
         // ================================================================ editing plumbing
 
+        /// <summary>[bos-kart] The board is somebody's work from the first edit on (undone, it is as it was made again).</summary>
+        private void Touched()
+        {
+            if (W.Schematic.Board is { Untouched: true } board) board.Untouched = false;
+        }
+
         private void AfterEdit(string message)
         {
+            Touched();
             W.CommitChange(message);
             ClearDrc();
             ScheduleFill();
@@ -225,6 +232,7 @@ namespace RobotWin.Studio.Pages
             W.Edit(message, () =>   // [siniflar] the one edit helper
             {
                 change();
+                Touched();
                 Canvas.Refresh();
             });
             ClearDrc();
