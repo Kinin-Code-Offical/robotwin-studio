@@ -91,8 +91,8 @@ namespace RobotWin.Studio.Pages
             if (_hardwareOut != null && _hardwareBuiltFrom == FirmwareSource.HashOf(bundle) && Directory.Exists(_hardwareOut)) return true;
             var work = Begin();
             BuildLog.Text = ArduinoCompiler.UsesBluepad32(bundle)
-                ? $"Gerçek ESP32 için derleniyor (Bluepad32 {ArduinoCompiler.Esp32Bluepad32Version} çekirdeği, xtensa-esp32-elf-gcc 8.4) …\n"
-                : $"Gerçek ESP32 için derleniyor (Arduino-ESP32 {ArduinoCompiler.Esp32CoreVersion}, xtensa-esp32-elf-gcc) …\n";
+                ? LogText($"Gerçek ESP32 için derleniyor (Bluepad32 {ArduinoCompiler.Esp32Bluepad32Version} çekirdeği, xtensa-esp32-elf-gcc 8.4) …") + "\n"
+                : LogText($"Gerçek ESP32 için derleniyor (Arduino-ESP32 {ArduinoCompiler.Esp32CoreVersion}, xtensa-esp32-elf-gcc) …") + "\n";
             BuildStatus.Text = "Gerçek kart için derleniyor…";
             string key = SafeName(_folder.Title) + "-" + (_target?.Key ?? "klasor").Replace(':', '_');
             var result = await ArduinoCompiler.CompileEsp32HardwareAsync(bundle, key, Log, work.Token);
@@ -161,10 +161,13 @@ namespace RobotWin.Studio.Pages
             W.Status = status;
         }
 
+        /// <summary>[gunluk-dili] The build log is a text box, which nothing translates: a sentence of our own in it is translated here, a compiler's output stays as it is.</summary>
+        private static string LogText(string log) => log.Contains('\n') ? log : Shell.Lang.T(log);
+
         /// <summary>A line of arduino-cli's output into the build log (from any thread).</summary>
         private void Log(string line) => Dispatcher.BeginInvoke(() =>
         {
-            BuildLog.AppendText(line + "\n");
+            BuildLog.AppendText(LogText(line) + "\n");
             BuildLog.ScrollToEnd();
         });
     }

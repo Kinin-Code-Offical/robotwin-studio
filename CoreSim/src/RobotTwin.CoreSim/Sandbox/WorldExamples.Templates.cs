@@ -380,10 +380,11 @@ namespace RobotTwin.CoreSim.Sandbox
             plate.Color = "#3E7CC8";
             var ml = w.AddComponent(lib, "motor-tt", new WorldPose { X = x0 - 0.04, Y = y0 + 0.03, Z = motorZ });
             ml.Name = "Sol motor";
-            var mr = w.AddComponent(lib, "motor-tt", new WorldPose { X = x0 - 0.04, Y = y0 - 0.03, Z = motorZ, Yaw = 180 });
+            // [es-eksen] on its other face, so its shaft lies in line with the left one's (turned about, it was 45 mm ahead of it, and the car could not turn on the spot)
+            var mr = w.AddComponent(lib, "motor-tt", new WorldPose { X = x0 - 0.04, Y = y0 - 0.03, Z = motorZ + 2 * shaftZ, Roll = 180 });
             mr.Name = "Sağ motor";
             var wl = w.AddBody("wheel", 0.065, 0.026, 0.026, new WorldPose { X = ml.Pose.X + shaftX, Y = ml.Pose.Y + shaftTip + 0.015, Z = 0 });
-            var wr = w.AddBody("wheel", 0.065, 0.026, 0.026, new WorldPose { X = mr.Pose.X - shaftX, Y = mr.Pose.Y - shaftTip - 0.015, Z = 0 });
+            var wr = w.AddBody("wheel", 0.065, 0.026, 0.026, new WorldPose { X = mr.Pose.X + shaftX, Y = mr.Pose.Y - shaftTip - 0.015, Z = 0 });
             const double ball = 0.016;
             var caster = w.AddBody("sphere", ball, ball, ball, new WorldPose { X = x0 + 0.055, Y = y0, Z = 0 }, "ÇELİK");
             caster.Name = "Sarhoş teker";

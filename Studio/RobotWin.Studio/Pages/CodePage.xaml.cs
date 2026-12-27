@@ -931,7 +931,7 @@ namespace RobotWin.Studio.Pages
             BuildStatus.Text = "Derleniyor…";
             BuildStatus.Foreground = (Brush)FindResource("B.AccentText");
             _dock?.Reveal("build");
-            BuildLog.Text = ArduinoCompiler.IsEsp32(fqbn) ? "ESP32 çizimi MSVC ile derleniyor (ilk derleme HAL'ı da kurar) …\n" : "arduino-cli compile --fqbn " + fqbn + " …\n";
+            BuildLog.Text = ArduinoCompiler.IsEsp32(fqbn) ? Shell.Lang.T("ESP32 çizimi MSVC ile derleniyor (ilk derleme HAL'ı da kurar) …\n") : "arduino-cli compile --fqbn " + fqbn + " …\n";
             BuildResult result;
             try
             {
@@ -944,7 +944,7 @@ namespace RobotWin.Studio.Pages
             }
 
             if (token.IsCancellationRequested) return false;
-            BuildLog.Text = result.Log;
+            BuildLog.Text = LogText(result.Log);
             _diagnostics = result.Diagnostics.Select(d => d.File == "sketch.ino" ? new CodeDiagnostic(d.Line, d.Column, d.IsError, d.Message, folder.MainFile) : d).ToList();
             ShowDiagnostics();
             _builtTitle = folder.Title;

@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The compiler's log on the Code page speaks the chosen language where the sentence is ours. [gunluk-dili]
+- **The ready line follower's two wheels stand in line.** One stood 45 mm ahead of the other, so it was dragged sideways in every turn, and the car turned at 1.6 rad/s when asked for 2. Tests: LineFollowerTests [es-eksen]
 - Parts put into each other are pushed apart, not thrown, and a jammed part is not thrown by what hangs on it. [kama-kilidi] [sikisik-mentese]
 - **Nothing far away changes how a machine goes.** A ball falling half a kilometre off changed how half of the random machines went, by up to 0.06 m/s. Tests: OthersFarAwayTests [zincir-bellek] [kenarda-duran]
 - What joints, gears and stops push adds up to what the parts and the ground get: a gear that took a stop's place kept the stop's share, and one on a joint of the world's own pushed the ground without its being told. [disli-pay] [tur-payi] [disli-zemin]
