@@ -39,6 +39,17 @@ namespace RobotWin.Studio.Shell
         public static BitmapSource? Get(string key) =>
             Examples.ExampleProjects.All.FirstOrDefault(x => "example:" + x.Id == key) is { } ex ? OfExample(ex) : Carried(key);
 
+        /// <summary>[kart-resmi] A template's cover as the picture a file carries (preview.png): a project made from it shows on the start page before it is first saved.</summary>
+        public static byte[]? Preview(string key)
+        {
+            if (Get(key) is not { } cover) return null;
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(cover));
+            using var ms = new MemoryStream();
+            png.Save(ms);
+            return ms.ToArray();
+        }
+
         private static readonly Dictionary<string, BitmapSource?> Sheets = new Dictionary<string, BitmapSource?>(StringComparer.Ordinal);
 
         static TemplateCovers() => Themes.Changed += Sheets.Clear;   // drawn again in the new theme's colours

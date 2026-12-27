@@ -338,6 +338,9 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>For the journeys: whether a file's card on the start page has a picture.</summary>
+        internal static bool HasPreview(string path) => ReadPreview(path).Picture != null;
+
         private static System.Collections.Generic.IReadOnlyDictionary<string, string>? ReadSummary(System.IO.Compression.ZipArchive zip)
         {
             var entry = zip.GetEntry("manifest.json");

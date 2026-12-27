@@ -192,6 +192,8 @@ namespace RobotWin.Studio
                 {
                     string page;
                     (folder, main, page) = NewProjectWindow.Create(root, t.Key.Replace(':', '-'), t);
+                    // [kart-resmi] its card on the start page has the template's picture from the first moment
+                    if (main != null && TemplateCovers.Get(t.Key) != null && !Pages.HomePage.HasPreview(main)) throw new InvalidOperationException("dosya önizleme resmi taşımıyor");
                     OpenProject(folder, main, page);
                     if (ProjectFolder == null || !string.Equals(Path.GetFullPath(ProjectFolder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("gezgin projeyi göstermiyor");

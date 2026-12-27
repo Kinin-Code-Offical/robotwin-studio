@@ -190,7 +190,7 @@ namespace RobotWin.Studio.Shell
                     Make = (folder, name) =>
                     {
                         string path = ProjectActions.Unique(folder, name, RobotWinFormats.ProjectExtension);
-                        var package = new ProjectPackage { Schematic = x.Build() };
+                        var package = new ProjectPackage { Schematic = x.Build(), Preview = TemplateCovers.Preview("example:" + x.Id) };
                         package.Schematic.Title = Path.GetFileNameWithoutExtension(path);
                         package.Save(path);
                         return path;
@@ -218,7 +218,7 @@ namespace RobotWin.Studio.Shell
                         };
                     },
                     // [montaj-ortami] its devices as assemblies and the world they stand in (Shell/TemplateProject.cs)
-                    Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name),
+                    Make = (folder, name) => TemplateProject.Write(t.Build(), folder, name, picture: TemplateCovers.Preview("world:" + t.Id)),
                 });
             }
 

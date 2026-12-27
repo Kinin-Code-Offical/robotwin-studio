@@ -15,14 +15,18 @@ namespace RobotWin.Studio.Shell
     /// </summary>
     public static class TemplateProject
     {
-        /// <summary>Writes the template's documents into <paramref name="folder"/>; the world's path (the document that opens).</summary>
-        public static string Write(WorldDocument template, string folder, string name, bool split = true)
+        /// <summary>
+        /// Writes the template's documents into <paramref name="folder"/>, its world with <paramref name="picture"/> for the start page; the world's path (the
+        /// document that opens).
+        /// </summary>
+        public static string Write(WorldDocument template, string folder, string name, bool split = true, byte[]? picture = null)
         {
             var devices = split ? TemplateSplit.Devices(template, name) : new List<TemplateSplit.Device>();
             if (devices.Count == 0)
             {
                 string alone = ProjectActions.Unique(folder, name, WorldDocument.Extension);
                 template.Title = Path.GetFileNameWithoutExtension(alone);
+                template.Preview = picture;
                 template.Save(alone);
                 return alone;
             }
@@ -42,6 +46,7 @@ namespace RobotWin.Studio.Shell
             var world = TemplateSplit.WorldOf(template, devices, assemblies, paths);
             string worldPath = ProjectActions.Unique(folder, Lang.T("Dünya"), WorldDocument.Extension);
             world.Title = Path.GetFileNameWithoutExtension(worldPath);
+            world.Preview = picture;
             world.Save(worldPath);
             return worldPath;
         }

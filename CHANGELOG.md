@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A heap of jointed parts is worked out two to four times as fast: thirty chains falling into a box take 38 ms a step instead of 96, and 11 instead of 42 once they lie there. Tests: TurnHoldTests [yigin-ince-adim]
 - **A stepper motor costs half as much to simulate.** Each step of a turning motor was solved twice, because its currents move far while its equations hardly bend. The motor now judges that itself: the ready Z axis takes 41,000 solves a second in place of 79,500, with the same result. Tests: CircuitStepReuseTests [adim-turu]
 - A flexible part's wear costs next to nothing while it is far from breaking: every fibre's cycles were counted out in each step to ask whether one had reached its end. The flexible bodies' world runs a tenth faster. Test: FlexFatigueTests [omur-hizi]
 - A cloth that lies still is not worked out again until something stirs it, as a wire and a part are. A tablecloth over a box, which cost a second of computing for every second it lay there, costs 15 ms; `cloth.list` and `cloth.state` tell `asleep`. Tests: ClothRestTests [kumas-uyku]
@@ -71,7 +72,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Parts put into each other are pushed apart, not thrown, and a jammed part is not thrown by what hangs on it. [kama-kilidi] [sikisik-mentese]
+- **Nothing far away changes how a machine goes.** A ball falling half a kilometre off changed how half of the random machines went, by up to 0.06 m/s. Tests: OthersFarAwayTests [zincir-bellek] [kenarda-duran]
+- What joints, gears and stops push adds up to what the parts and the ground get: a gear that took a stop's place kept the stop's share, and one on a joint of the world's own pushed the ground without its being told. [disli-pay] [tur-payi] [disli-zemin]
+- **What whirls on joints keeps its energy.** Rods and arms at thousands of radians a second turned so far in a step that their joints did not close, and what was left became speed. Such a step is lived again at half the length; of 2000 machines put together at random none gains or loses 1 %. Tests: StepLivedAgainTests [kirbac-geri] [firil-dizi]
+- A cylinder standing on its end is not held against rolling: a pile with one in it crept 1.2 mm a minute. [dik-silindir]
+- **A wheel on a loose plate rolls by its own axle.** Its grip was taken from whichever of the two had been added first: the same wheel went 41 mm aside or 6, a roller turning on the plate stopped at once or never. Tests: CylinderAddedFirstTests [silindir-sirasi]
+- **A heavy load on a pile of light things rests on it.** Five 1 kg boxes under 200 kg shook at 0.1 m/s, ten threw the load 78 mm into the air, and a heap of posts under a plate slid apart. [agir-kule]
 - **The ready line follower holds its line.** It took the first bend too fast, slid off the mat and drove away. It now goes round the matte tape, and looks for the line it loses on the faded and the glossy tape in a widening spiral. [cizgi-ornek]
+- A project made from a template shows its picture on the start page at once, not only after it was saved. [kart-resmi]
 - **A stepper motor out of step slips as it does, with the circuit worked out beside the bodies too.** What the circuit had run ahead was put right as if the rotor hung on one spring, while it passed whole teeth: in the ready Z axis started at its rotor's own swing, the motor model slipped 200 to 20 000 steps a second instead of 100 to 220, and told up to 196 lost steps that were not lost. The stretch is now swung again from where the shaft really was. Tests: StepperWorldTests [adim-yan]
 - **The ready production line keeps its wires out of the cartons' way.** Six of them lay over the belt, 1–33 mm above it; every carton dragged them, and after 13.5 s the sorting eye's ground plug was out of its socket. The eye, the cabinet and the emergency stop stand on the pusher's side now, and no wire crosses the belt. Tests: ProductionLineTests [hat-kablo]
 - **An Arduino at its ordinary 5 V is no longer painted red on the circuit sheet.** The load layer took a chip's supply for a load near its limit, as 5 V is 83 % of the highest an ATmega328P may have. It shows only above the limit now, as in fault finding. Tests: ChipSupplyTests [cip-besleme]
