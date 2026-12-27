@@ -196,7 +196,11 @@ namespace RobotWin.Studio.Modeling
                     m.LastScreenAngle = Math.Atan2(p.Y - pivot.Y, p.X - pivot.X);
                     if (m.Axis >= 0) m.Angle = m.Value * (AxisVec(m.Axis).Dot(Cam.Forward) >= 0 ? 1 : -1);
                     break;
+                case ModalKind.Scale when m.FromMiddle == true && m.Axis < 0:
+                    m.Start = p - new Vector(Shell.ScaleDrag.ToMiddle(m.Value), 0);
+                    break;
                 case ModalKind.Scale:
+                    m.FromMiddle = false;
                     (m.Start, m.At) = (pivot + new Vector(100, 0), pivot + new Vector(100 * m.Value, 0));
                     break;
                 case ModalKind.Knife:

@@ -47,6 +47,9 @@ namespace RobotWin.Studio.Modeling
             public bool Plane;
             public string Typed = string.Empty;
             public bool FromGizmo;
+
+            /// <summary>[ortadan-olcek] A scale begun in the middle: the drag's direction counts, not how far out it is.</summary>
+            public bool? FromMiddle;
             public Point Start;
             public Vec3 Pivot;
             public Vec3? PlaneStart;
@@ -919,10 +922,19 @@ namespace RobotWin.Studio.Modeling
                 case ModalKind.Scale:
                 {
                     var ps = Cam.ProjectPoint(m.Pivot);
-                    // [tut-surukle] a press near the middle is no lever: a pixel there doubled it
-                    double d0 = (m.Start - ps).Length, f = typed ?? 1 + ((p - ps).Length - d0) / Math.Max(60, d0);
+                    double d0 = (m.Start - ps).Length;
+                    m.FromMiddle ??= d0 < Shell.ScaleDrag.LeastLever;
+                    double f;
+                    if (typed is { } given) f = given;
+                    else if (m.FromGizmo && m.Axis >= 0 && !m.Plane && d0 > 1)
+                    {
+                        // an axis's own handle goes with the pointer along that axis, whatever it does beside it
+                        double along = Vector.Multiply(p - m.Start, m.Start - ps) / d0;
+                        f = m.FromMiddle == true ? Shell.ScaleDrag.FromMiddle(along, 0) : Shell.ScaleDrag.ByLever(d0, d0 + along);
+                    }
+                    else f = m.FromMiddle == true ? Shell.ScaleDrag.FromMiddle(p.X - m.Start.X, p.Y - m.Start.Y) : Shell.ScaleDrag.ByLever(d0, (p - ps).Length);
                     m.Value = f;
-                    if (snap && typed == null) f = Math.Round(f * 10) / 10;
+                    if (snap && typed == null) f = Shell.ScaleDrag.ToTenth(f);
                     var s = m.Axis < 0 ? new Vec3(f, f, f) :
                         m.Plane ? new Vec3(m.Axis == 0 ? 1 : f, m.Axis == 1 ? 1 : f, m.Axis == 2 ? 1 : f) :
                         new Vec3(m.Axis == 0 ? f : 1, m.Axis == 1 ? f : 1, m.Axis == 2 ? f : 1);

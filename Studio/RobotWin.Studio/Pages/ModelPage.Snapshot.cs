@@ -1354,6 +1354,24 @@ namespace RobotWin.Studio.Pages
                     Check("view turned during " + kind, was.Length >= 8 && jumped < 1e-6, "moved " + jumped.ToString("0.0e0", CultureInfo.InvariantCulture) + " mm");
                 }
 
+                // [ortadan-olcek] the handle in the middle shrinks as far as it grows; an axis's own goes with the pointer
+                foreach (var (name, axis, from, to, share) in new[]
+                         {
+                             ("middle left", -1, new Vector(4, 2), new Vector(-96, 2), 0.5), ("middle down", -1, new Vector(0, 0), new Vector(0, 300), 0.125),
+                             ("middle right", -1, new Vector(4, 2), new Vector(104, 2), 2.0), ("axis out", 0, new Vector(80, 0), new Vector(120, 55), 1.5),
+                             ("axis in", 0, new Vector(80, 0), new Vector(20, -30), 0.25)
+                         })
+                {
+                    _ed.SelectAll();
+                    var pivotAt = _vp.Cam.ProjectPoint(_vp.Pivot()!.Value);
+                    double before = _ed.EditMesh!.Bounds.Size.X;
+                    _vp.StartModal(ModalKind.Scale, pivotAt + from, true, axis);
+                    _vp.SimulateModal(pivotAt + to);
+                    double grown = _ed.EditMesh!.Bounds.Size.X / before;
+                    _vp.CancelModal();
+                    Check("scale by the handle, " + name, Math.Abs(grown - share) < 1e-6, grown.ToString("0.###", CultureInfo.InvariantCulture));
+                }
+
                 _ed.SetElementMode(ElementMode.Vertex);
                 _ed.DeselectAll();
                 Check("undo loop cut", _ed.EditMesh!.Faces.Count == faces1);

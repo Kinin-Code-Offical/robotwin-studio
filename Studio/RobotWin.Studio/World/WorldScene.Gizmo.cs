@@ -685,8 +685,10 @@ namespace RobotWin.Studio.World
                     Vec3 size;
                     if (_gizmoDrag == GizmoPart.ScaleAll)
                     {
-                        double k = Math.Max(0.05, 1 + (p.X - _gizmoStart.X - (p.Y - _gizmoStart.Y)) * 0.01);
-                        size = new Vec3(SnapSize(_gizmoSize.X * k, free), SnapSize(_gizmoSize.Y * k, free), SnapSize(_gizmoSize.Z * k, free));
+                        // [ortadan-olcek] the longest side goes by the size step, the others keep their share of it
+                        double longest = Math.Max(_gizmoSize.X, Math.Max(_gizmoSize.Y, _gizmoSize.Z));
+                        double k = SnapSize(longest * Shell.ScaleDrag.FromMiddle(p.X - _gizmoStart.X, p.Y - _gizmoStart.Y), free) / Math.Max(1e-9, longest);
+                        size = new Vec3(Math.Max(0.001, _gizmoSize.X * k), Math.Max(0.001, _gizmoSize.Y * k), Math.Max(0.001, _gizmoSize.Z * k));
                     }
                     else
                     {
