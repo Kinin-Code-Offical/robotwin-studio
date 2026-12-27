@@ -368,14 +368,47 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[isi-etken] Its material's characteristic temperature (K): its light falls as e^(−(Tj − 25)/T0); infinite for none.</summary>
         public double LightTemperature { get; set; }
 
-        /// <summary>Light output relative to the rated current at 25 °C (0 = dark, 1 = nominal), its junction's temperature included.</summary>
-        public double Brightness =>
+        /// <summary>Light output at this moment, relative to the rated current at 25 °C (0 = dark, 1 = nominal), its junction's temperature included.</summary>
+        public double LightNow =>
             IsFailed || Current <= 0.0 ? 0.0 : Math.Min(Current / RatedCurrent, 3.0) * TemperatureEffects.LedLight(Thermal?.TemperatureC ?? 25, LightTemperature);
+
+        /// <summary>
+        /// [darbe-isik] Light output as an eye or a camera sees it: over the last hundredth of a second. Dimmed by a pulse of 1 kHz its light at the end of
+        /// a step was all or none of it, by the pulse's phase.
+        /// </summary>
+        public double Brightness => IsFailed ? 0.0 : _seen;
+
+        /// <summary>[darbe-isik] All the light it has given (s at its rated output): what a sensor takes in between two looks.</summary>
+        public double LightDose { get; private set; }
+
+        private const double SeenOver = 0.01;
+        private double _seen, _shone;
+
+        public override void Reset()
+        {
+            base.Reset();
+            LightDose = _seen = _shone = 0;
+        }
+
+        public override void Accept(AcceptContext ctx)
+        {
+            base.Accept(ctx);
+            double now = LightNow, mean = 0.5 * (_shone + now);
+            _shone = now;
+            if (ctx.IsDc)
+            {
+                _seen = now;
+                return;
+            }
+
+            LightDose += mean * ctx.Dt;
+            if (_seen != mean) _seen += (mean - _seen) * (1 - Math.Exp(-ctx.Dt / SeenOver));
+        }
 
         public override void Report(ISignalSink sink)
         {
             base.Report(sink);
-            sink.Write(Id, "L", Brightness);
+            sink.Write(Id, "L", LightNow);
         }
     }
 

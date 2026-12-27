@@ -168,6 +168,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                     foreach (var l in _ldrs) LookAround(l);
                 }
 
+                foreach (var e in _emitters) e.Shine(dt);
                 foreach (var l in _ldrs) SampleLdr(l, dt);
             }
 
@@ -283,8 +284,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             /// <summary>[isik] Lux on the face per lux of the sun: its beam, its shadow, the bounce off what it lights.</summary>
             public double Sun;
 
-            /// <summary>The CdS cell's photoconductive state (lux^γ), lagging the light; −1 before the first look.</summary>
-            public double State = -1;
+            /// <summary>The light the CdS cell's carriers stand for (lx), lagging the light on it, and the way that light goes; −1 before the first look.</summary>
+            public double State = -1, Trend;
 
             public bool Looked;
         }
@@ -298,6 +299,23 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             /// <summary>[bas-isik] The part it is on a board (its reference), empty for a part on its own; where its light comes out in the board's frame, and the way it points there.</summary>
             public string Part = string.Empty;
             public Vec3 Out, Up = Vec3.UnitZ;
+
+            /// <summary>[darbe-isik] Its flux over the last step (lm): at the step's end alone a LED on a pulse of 1 kHz was always lit or always dark.</summary>
+            public double Flux;
+            private double _dose = double.NaN;
+
+            public void Shine(double dt)
+            {
+                if (Emitter.Device is not Analog.Devices.Led led)
+                {
+                    Flux = Emitter.Flux;
+                    return;
+                }
+
+                double dose = led.LightDose;
+                Flux = Emitter.Lumens * Math.Min(2.5, dt > 0 && dose >= _dose ? (dose - _dose) / dt : led.Brightness);
+                _dose = dose;
+            }
         }
 
         /// <summary>[hf-cizge] Each light lighting an LDR's face: the light's object, the sensor's and the light's share there (lx).</summary>
@@ -308,7 +326,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 if (!l.Looked) continue;
                 for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
                 {
-                    double lux = l.PerLumen[i] * _emitters[i].Emitter.Flux;
+                    double lux = l.PerLumen[i] * _emitters[i].Flux;
                     if (lux > 0) yield return new Interaction(_emitters[i].Object.Id, l.Object.Id, InteractionKind.Light, PhysicsOperator.Sensing, lux);
                 }
             }
@@ -323,24 +341,29 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             double lux = RoomLux * l.Room + Environment.SunLux * l.Sun;   // [isik] the sun
             for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
                 if (l.PerLumen[i] > 0)
-                    lux += l.PerLumen[i] * _emitters[i].Emitter.Flux;
+                    lux += l.PerLumen[i] * _emitters[i].Flux;
             return lux;
         }
 
         private void SampleLdr(LdrUnit l, double dt)
         {
             if (!l.Looked) return;
-            double gamma = Math.Max(0.1, l.Cell.Gamma);
-            double target = Math.Pow(Math.Max(0.01, Illuminance(l)), gamma);
-            if (l.State < 0) l.State = target;
+            double light = Math.Max(0.01, Illuminance(l));
+            if (l.State < 0) l.State = l.Trend = light;
             else
             {
-                // A CdS cell's response (GL55 series): 20 ms to rise into light, 30 ms to decay out of it.
-                double tau = target > l.State ? 0.02 : 0.03;
-                l.State += (target - l.State) * (1 - Math.Exp(-dt / tau));
+                // A CdS cell's response (GL55 series): its conductance, lux^γ, is 63 % up in 20 ms when it is lit and 63 % down in 30 ms in the dark.
+                // [darbe-isik] The light frees its carriers in proportion, so light that flickers faster counts by its mean; whether it grows or
+                // falls is told over 5 ms, or a pulse's halves would each have their own pace.
+                double gamma = Math.Max(0.1, l.Cell.Gamma), fallen = Math.Exp(-1);
+                l.Trend += (light - l.Trend) * (1 - Math.Exp(-dt / 0.005));
+                double lit = -0.02 / Math.Log(1 - Math.Pow(1 - fallen, 1 / gamma)), dark = 0.03 * gamma;
+                double way = Math.Max(-1, Math.Min(1, 4 * (l.Trend - l.State) / (l.Trend + l.State)));   // −1 falling, 1 growing, about even in between
+                double tau = 0.5 * (lit + dark) + 0.5 * way * (lit - dark);
+                l.State += (light - l.State) * (1 - Math.Exp(-dt / tau));
             }
 
-            double lux = Math.Pow(l.State, 1 / gamma);
+            double lux = l.State;
             if (Math.Abs(lux - l.Cell.Lux) > 1e-3 * Math.Max(0.01, lux)) l.Cell.Lux = lux;
         }
 
