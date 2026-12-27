@@ -20,6 +20,7 @@
 6. **`sim.step`'in işlemlerinden biridir**: düğmeye basmak ile adım aynı çağrıda olur. `joint.target` da artık önce denenir.
 7. **Dünyada kaydedilir**: oturumun yeniden oynatılışı aynı anda aynı düğmeye basar.
 8. Hangi parçanın nasıl işletildiği tek yerdedir (`Design/HandWorked.cs`); uygulama da oradan okuyabilir.
+9. **USB kablosunun fişi de elle işletilir** (`kind: plug`, 27.12.2026): dünyada bilgisayar nesnesinin satırıdır, kablonun gittiği kartın ya da USB-C'li paketin girişindeki kontağı çevirir. Kart kendi satırıyla değil, kablonun bilgisayarıyla işletilir. Çıkık kabloda kartın seri portu da kesilir: yazdığı okunmaz, ona yazılan `usb_unplugged` ile geri çevrilir. Fişin durumu koşunundur; dünyanın dosyasını değiştirmez, dünya sıfırlanınca başlangıçtaki yerine döner.
 
 ## Sınırlar
 

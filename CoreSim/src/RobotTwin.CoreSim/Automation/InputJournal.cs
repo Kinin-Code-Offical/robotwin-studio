@@ -187,8 +187,16 @@ namespace RobotTwin.CoreSim.Automation
                     radio.StartPairing(pp);
                     return true;
                 case InputEvent.Serial:
-                    runner.WriteSerial(e.Text ?? string.Empty, string.IsNullOrEmpty(e.Target) ? null : e.Target);
-                    return true;
+                    try
+                    {
+                        runner.WriteSerial(e.Text ?? string.Empty, string.IsNullOrEmpty(e.Target) ? null : e.Target);
+                        return true;
+                    }
+                    catch (ApiException)
+                    {
+                        return false;   // [usb-tak] no board of this run hears it
+                    }
+
                 case InputEvent.Usb:
                 {
                     var host = runner.World.Find(e.Target);

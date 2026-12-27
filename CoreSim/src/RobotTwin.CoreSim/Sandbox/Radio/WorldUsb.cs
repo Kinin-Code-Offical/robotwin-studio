@@ -73,23 +73,17 @@ namespace RobotTwin.CoreSim.Sandbox.Radio
         /// <summary>Opens/closes a board's USB VBUS switch while simulating. False when the board has no cable-driven USB input.</summary>
         public static bool SetPlugged(WorldCircuit circuit, string objectId, bool plugged)
         {
-            bool any = false;
-            foreach (var prog in circuit.Programmables.Where(p => string.Equals(p.ObjectId, objectId, StringComparison.OrdinalIgnoreCase)))
-            {
-                var sw = circuit.Compiled.Device<Switch>(prog.RefDes + ".USBSW");
-                if (sw == null) continue;
-                sw.Closed = plugged;
-                any = true;
-            }
+            var contacts = Contacts(circuit, objectId);
+            foreach (var contact in contacts) contact.Closed = plugged;
+            return contacts.Count > 0;
+        }
 
-            // [usbc] a USB-C battery's charging input
-            if (circuit.ComponentRef(objectId) is { } part && circuit.Compiled.Device<Switch>(part + ".USBSW") is { } charger)
-            {
-                charger.Closed = plugged;
-                any = true;
-            }
-
-            return any;
+        /// <summary>The contacts a USB cable aimed at an object closes: its programmable parts', and a USB-C battery's ([usbc]).</summary>
+        internal static IReadOnlyList<Switch> Contacts(WorldCircuit circuit, string objectId)
+        {
+            var refs = circuit.Programmables.Where(p => string.Equals(p.ObjectId, objectId, StringComparison.OrdinalIgnoreCase)).Select(p => p.RefDes).ToList();
+            if (circuit.ComponentRef(objectId) is { } part && !refs.Contains(part, StringComparer.OrdinalIgnoreCase)) refs.Add(part);
+            return refs.Select(r => circuit.Compiled.Device<Switch>(r + HandWorked.UsbContact)).OfType<Switch>().ToList();
         }
 
         /// <summary>Whether a board's serial port reaches the PC: plugged cable, or no cable at all (legacy worlds).</summary>

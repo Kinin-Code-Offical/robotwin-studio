@@ -1725,8 +1725,11 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Compiled == null) yield break;
             foreach (var (id, def, parameters) in AllParts())
-                if (HandWorked.Of(def, parameters, Compiled.DevicesOf(id)) is { } hand && GivenBy(def, hand) == null) yield return (id, def, hand);
+                if (HandAt(id, def, parameters) is { } hand && GivenBy(def, hand) == null) yield return (id, def, hand);
         }
+
+        /// <summary>What a hand works of a part of the run; null: nothing.</summary>
+        private protected virtual HandWorked? HandAt(string id, PartDefinition def, IReadOnlyDictionary<string, string> parameters) => HandWorked.Of(def, parameters, Compiled!.DevicesOf(id));
 
         /// <summary>What of the run gives a value a hand would give on a bench; null: nothing does.</summary>
         protected virtual string? GivenBy(PartDefinition def, HandWorked hand) => null;
@@ -1739,9 +1742,9 @@ namespace RobotTwin.CoreSim.Automation
             foreach (var (r, def, parameters) in AllParts())
             {
                 if (!string.Equals(r, id, StringComparison.OrdinalIgnoreCase)) continue;
-                var hand = HandWorked.Of(def, parameters, Compiled.DevicesOf(r));
+                var hand = HandAt(r, def, parameters);
                 if (hand != null && GivenBy(def, hand) is not { } by) return (r, def, hand);
-                why = hand == null ? "nothing of a " + def.Id + " is" : (hand.TwoState ? "it is worked by " : "its " + hand.Kind + " is given by ") + GivenBy(def, hand);
+                why = hand == null ? def.Id == WirelessParts.UsbHostId ? "its cable goes to no board or pack it feeds" : "nothing of a " + def.Id + " is" : (hand.TwoState ? "it is worked by " : "its " + hand.Kind + " is given by ") + GivenBy(def, hand);
                 return null;
             }
 
@@ -2196,11 +2199,15 @@ namespace RobotTwin.CoreSim.Automation
                 return;
             }
 
+            if (!SerialReaches(board)) return;   // [usb-tak]
             if (!_serial.TryGetValue(board.RefDes, out var sb)) _serial[board.RefDes] = sb = new StringBuilder();
             sb.Append(text);
             if (sb.Length > MaxSerial) sb.Remove(0, sb.Length - MaxSerial);
             SerialWritten?.Invoke(board, text);
         }
+
+        /// <summary>[usb-tak] Whether a board's serial port reaches the computer: not while the USB cable that feeds it is pulled out.</summary>
+        private bool SerialReaches(BoardInfo board) => Compiled?.Device<Analog.Devices.Switch>(board.RefDes + HandWorked.UsbContact) is not { Closed: false };
 
         /// <summary>Serial output since the last read (one board, or every board as "refdes" → text).</summary>
         public Dictionary<string, string> ReadSerial(string? board, bool clear)
@@ -2224,31 +2231,13 @@ namespace RobotTwin.CoreSim.Automation
 
         public void WriteSerial(string text, string? board)
         {
-            if (DryRun)
-            {
-                var target = board != null ? ResolveBoard(board) : null;
-                if (!Boards.Any(b => (target == null || b == target) && (b.Avr != null || b.Esp32 != null)))
-                    throw new ApiException(ApiException.NotFound, "No board is running firmware", "no_firmware");
-                return;
-            }
-
-            int sent = 0;
-            foreach (var b in Boards)
-            {
-                if (board != null && b != ResolveBoard(board)) continue;
-                if (b.Avr != null)
-                {
-                    b.Avr.Mcu.WriteSerial(text);
-                    sent++;
-                }
-                else if (b.Esp32 != null)
-                {
-                    b.Esp32.SendSerial(text);
-                    sent++;
-                }
-            }
-
-            if (sent == 0) throw new ApiException(ApiException.NotFound, "No board is running firmware", "no_firmware");
+            var target = board != null ? ResolveBoard(board) : null;
+            var running = Boards.Where(b => (target == null || b == target) && (b.Avr != null || b.Esp32 != null)).ToList();
+            if (running.Count == 0) throw new ApiException(ApiException.NotFound, "No board is running firmware", "no_firmware");
+            var reached = running.Where(SerialReaches).ToList();
+            if (reached.Count == 0) throw new ApiException(ApiException.NotFound, "The USB cable of " + string.Join(", ", running.Select(b => b.Name)) + " is not plugged in", "usb_unplugged");
+            if (DryRun) return;
+            foreach (var b in reached) b.Send(text);
         }
 
         /// <summary>A board by object id, object name, refdes (full or inner) — or the only board.</summary>

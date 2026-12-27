@@ -1340,7 +1340,7 @@
   }
  },
  "control.list": {
-  "help": "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor",
+  "help": "→ [{id, name?, part, kind: button|switch|plug|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), a switch (value: closed), a computer's USB cable (value: plugged in; pulled out, its board has neither its 5 V nor its serial port), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor",
   "params": {
    "additionalProperties": false,
    "properties": {},
@@ -1348,7 +1348,7 @@
   }
  },
  "control.set": {
-  "help": "{id, value: bool | number (in its unit)} → its row of control.list — works it: a button pressed (true) or let go, a switch closed or opened, a knob turned, a sensor given its light, temperature or distance. It stays so until the next (an action of sim.step too: {method: \"control.set\", params: {id, value}})",
+  "help": "{id, value: bool | number (in its unit)} → its row of control.list — works it: a button pressed (true) or let go, a switch closed or opened, a USB cable plugged in or pulled out, a knob turned, a sensor given its light, temperature or distance. It stays so until the next (an action of sim.step too: {method: \"control.set\", params: {id, value}})",
   "params": {
    "additionalProperties": false,
    "properties": {

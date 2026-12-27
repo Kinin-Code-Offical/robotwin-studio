@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Design
     /// </summary>
     public sealed class HandWorked
     {
-        public const string Button = "button", Switch = "switch", Knob = "knob", Temperature = "temperature", Light = "light", Distance = "distance", Level = "level", Load = "load";
+        public const string Button = "button", Switch = "switch", Plug = "plug", Knob = "knob", Temperature = "temperature", Light = "light", Distance = "distance", Level = "level", Load = "load";
 
         private readonly Func<double> _read;
         private readonly Action<double> _write;
@@ -43,8 +43,8 @@ namespace RobotTwin.CoreSim.Design
         /// <summary>A sensor module's model ("LM35"); empty: not told.</summary>
         public string Model { get; private set; } = string.Empty;
 
-        /// <summary>It is one of two states: pressed or not, closed or open.</summary>
-        public bool TwoState => Kind is Button or Switch;
+        /// <summary>It is one of two states: pressed or not, closed or open, plugged in or pulled out.</summary>
+        public bool TwoState => Kind is Button or Switch or Plug;
 
         /// <summary>Its value now (a state: 1 or 0).</summary>
         public double Value
@@ -68,6 +68,7 @@ namespace RobotTwin.CoreSim.Design
         {
             if (devices.Count == 0) return null;
             if (ContactsOf(def.Id, devices) is { } contacts) return contacts;
+            if (UsbPlug(devices) is { } plug) return plug;
             string Text(string key) => parameters.TryGetValue(key, out var v) ? v : string.Empty;
             if (def.Id == "sensor-module" && devices.OfType<ControlledSource>().FirstOrDefault() is { } source) return Module(source, Text("quantity"), Text("model"));
             foreach (var d in devices)
@@ -99,6 +100,12 @@ namespace RobotTwin.CoreSim.Design
             CellParts.LimitId => Contacts(Button, devices, d => d.Id.EndsWith("NO", StringComparison.Ordinal)),
             _ => null
         };
+
+        /// <summary>[usb-tak] A USB cable's plug, by the boards' and packs' devices it feeds; null: a cable feeds none of them.</summary>
+        public static HandWorked? UsbPlug(IReadOnlyList<AnalogDevice> devices) => Contacts(Plug, devices.Where(d => d.Id.EndsWith(UsbContact, StringComparison.Ordinal)).ToList(), _ => true);
+
+        /// <summary>What a board's or a pack's contact at its USB cable is called, after its designator (WirelessParts.UsbSupply).</summary>
+        internal const string UsbContact = ".USBSW";
 
         /// <param name="closes">Whether a contact closes as the part is worked.</param>
         private static HandWorked? Contacts(string kind, IReadOnlyList<AnalogDevice> devices, Func<Analog.Devices.Switch, bool> closes)

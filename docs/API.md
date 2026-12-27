@@ -126,7 +126,7 @@ params, `-32603` internal, `-32001` nothing loaded, `-32002` not found, `-32003`
 
 Every error carries `data`: `reason`, a stable English word for programs (`parse_error`, `invalid_request`,
 `unknown_method`, `invalid_param`, `invalid_data`, `invalid_world`, `not_loaded`, `unsupported`, `unauthorized`,
-`outside_workspace`, `no_firmware`, `circuit_error`, `internal`, `invalid_state` (a step left a body not a finite number: the bodies are back at the last good step, the message names the body, the deepest contact and the most open joint, and every later step answers the same until the world is loaded again), or `unknown_<kind>` for a thing that is not there:
+`outside_workspace`, `no_firmware`, `usb_unplugged` (the board's USB cable is pulled out: its serial port is out of reach), `circuit_error`, `internal`, `invalid_state` (a step left a body not a finite number: the bodies are back at the last good step, the message names the body, the deepest contact and the most open joint, and every later step answers the same until the world is loaded again), or `unknown_<kind>` for a thing that is not there:
 `unknown_object`, `unknown_sensor`, `unknown_board`, `unknown_pin`, `unknown_part`, `unknown_footprint`, `unknown_actuator`,
 `unknown_machine`, `unknown_body`, `unknown_file`, `unknown_observation`); `param`, the parameter at fault, when
 there is one (`steps`, `actions[1].pin` …); and `time`, the simulated time, when the request had already changed the
@@ -341,8 +341,8 @@ In Python: `sim.machines()` and `sim.machine("Cylinder")`; in a step, `observe=[
 
 | Method | Params | Result |
 |---|---|---|
-| `control.list` | – | `[{id, name?, part, kind, value, unit?, min?, max?, quantity?, model?}]` — what of the run is worked by hand, on a circuit's, a vehicle's and a world's boards alike. `kind`: `button` (`value`: pressed), `switch` (`value`: closed), `knob` (0 … 1); in a circuit and a vehicle, where nothing of the run gives it, also `temperature` (°C, of an NTC, LM35, TMP36), `light` (lx, of a photoresistor), `distance` (m, of an HC-SR04), `level` (an analog module's output) and `load` (N·m, on a motor's shaft). What the run gives itself is not listed: in a world what a sensor sees comes from what stands around it |
-| `control.set` | `id`, `value` (true or false for a button and a switch, a number in its unit for the others) | its row of `control.list`: works the part and keeps it so until the next. An emergency stop is pressed with `true` and opens both of its contacts |
+| `control.list` | – | `[{id, name?, part, kind, value, unit?, min?, max?, quantity?, model?}]` — what of the run is worked by hand, on a circuit's, a vehicle's and a world's boards alike. `kind`: `button` (`value`: pressed), `switch` (`value`: closed), `plug` (a computer's USB cable in a world, by the computer's id, and a USB-C pack's whose `usb` is `cable`; `value`: plugged in; pulled out, the board or pack gets no 5 V from it and the board's serial port reaches no one), `knob` (0 … 1); in a circuit and a vehicle, where nothing of the run gives it, also `temperature` (°C, of an NTC, LM35, TMP36), `light` (lx, of a photoresistor), `distance` (m, of an HC-SR04), `level` (an analog module's output) and `load` (N·m, on a motor's shaft). What the run gives itself is not listed: in a world what a sensor sees comes from what stands around it |
+| `control.set` | `id`, `value` (true or false for a button, a switch and a plug, a number in its unit for the others) | its row of `control.list`: works the part and keeps it so until the next. An emergency stop is pressed with `true` and opens both of its contacts |
 | `switch.set` | `id` (id or name), `closed` | `{id, closed}`: works a button, a switch or an emergency stop by its contact, as a click on it does, and keeps it so (an emergency stop pressed is `closed: false`: its NC contacts open). A relay's contacts, and a limit switch's in a world, are moved by the run and are refused |
 | `switch.get` | `id` | `{id, closed}`: a relay's and a limit switch's contact too |
 | `gamepad.list` | – | the world's wireless controllers: `[{id, name, model, powered, pairing, paired_with, status}]` (`paired_with`: the board it is connected to) |
@@ -970,8 +970,8 @@ The tools:
 ## Fidelity notes (what is not identical to the app)
 
 * Wi-Fi, BLE and Bluetooth links between ESP32 boards and game controllers run headless too (`WorldRunner.Radio`:
-  set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). Sounds and the USB-cable gating of the
-  serial monitor are not part of headless runs.
+  set a controller's `Input` to drive it), and so do infrared remotes (`ir.send`). A computer's USB
+  cable is pulled out and plugged in with `control.set`. Sounds are computed (`sound.sources`) but not played.
 * `RobotWin.Headless` needs no baked geometry for its bodies: a library part, or one of your own library, has the convex hull
   of the model it is drawn with, whatever its parameters are (`ModelBody`, over the generators in `Models3D`; a coin cell and a
   coil are true cylinders), and its shaft, horn, knob and sonar face where the model has them. A design's board is its outline

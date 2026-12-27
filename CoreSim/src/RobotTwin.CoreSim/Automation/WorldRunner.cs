@@ -550,8 +550,19 @@ namespace RobotTwin.CoreSim.Automation
 
         /// <summary>[elle-isletme] A world has its own light, warmth, distances and loads; a roller or a tongue is pressed by what is there.</summary>
         protected override string? GivenBy(PartDefinition def, HandWorked hand) =>
+            hand.Kind is HandWorked.Plug ? def.Id == WirelessParts.UsbHostId || WorldUsb.HostFor(World, ObjectOfDevice(hand.Device.Id)) is not { } pc ? null : pc.Name + " (" + pc.Id + "), whose USB cable feeds it" :
             hand.Kind is HandWorked.Knob || hand.Kind is HandWorked.Level && hand.Quantity.Length == 0
             || hand.TwoState && def.Id != CellParts.LimitId && def.Id != CellParts.DoorSwitchId ? null : "what is around it in the world";
+
+        /// <summary>[usb-tak] A computer's USB cable is plugged in and pulled out by its own object, at the board or the pack it goes to.</summary>
+        private protected override HandWorked? HandAt(string id, PartDefinition def, IReadOnlyDictionary<string, string> parameters)
+        {
+            if (def.Id != WirelessParts.UsbHostId) return base.HandAt(id, def, parameters);
+            string pc = ObjectOfDevice(id);
+            foreach (var (host, target, part, _) in WorldUsb.Hosts(World))
+                if (host.Id == pc) return ReferenceEquals(WorldUsb.HostFor(World, target, part), host) ? HandWorked.UsbPlug(WorldUsb.Contacts(Circuit!, target)) : null;
+            return null;
+        }
 
         private protected override Sandbox.CircuitBooks? Books => Physics?.CircuitBooks;
 
@@ -565,7 +576,7 @@ namespace RobotTwin.CoreSim.Automation
         public override void Work(string id, HandWorked hand, double value)
         {
             base.Work(id, hand, value);
-            if (!DryRun && hand.Closed is { } closed) Physics?.SetSwitch(ObjectOfDevice(id), closed);   // (its close.at / open.at no longer moves it)
+            if (!DryRun && hand.Kind != HandWorked.Plug && hand.Closed is { } closed) Physics?.SetSwitch(ObjectOfDevice(id), closed);   // (its close.at / open.at no longer moves it)
         }
 
         protected override HashSet<int> Reach(int node) => Circuit!.Joined(node);

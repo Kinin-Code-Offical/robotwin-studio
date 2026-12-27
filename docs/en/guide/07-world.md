@@ -1158,7 +1158,7 @@ The **PS5 gamepad-controlled aircraft** template is a 1 m trainer standing at th
 
 ### USB
 
-Point the **Computer (USB)** object at a board and press **Plug in USB**. While plugged, the board is powered with 5 V and its serial port is connected to the **Serial monitor** tab. **Unplug USB** disconnects it.
+Point the **Computer (USB)** object at a board and press **Plug in USB**. While plugged, the board is powered with 5 V and its serial port is connected to the **Serial monitor** tab. **Unplug USB** disconnects it. Through the API `control.set` does the same with the computer's id: `false` pulls the cable out, `true` plugs it in.
 
 **USB-C rechargeable lithium batteries** (**Parts → Power**): an 18650 cell with a USB-C input, a 2S 18650 pack (7.4 V) and USB-C AA cells with a steady 1.5 V. Real electronics run inside: a protection board (cuts at 2.4 V over-discharge, over-charge and over-current; a flat pack wakes only when a charger is connected) and a constant-current / constant-voltage charger (1 A up to 4.2 V, then the current tapers; it stops when the cell is full). The 2S pack's charger steps the 5 V up and draws 1.7 A from USB. Point the **Computer + USB cable** object at the battery and plug it in: the battery charges; unplugged, charging stops.
 

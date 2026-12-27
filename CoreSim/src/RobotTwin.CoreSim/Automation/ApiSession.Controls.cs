@@ -19,12 +19,12 @@ namespace RobotTwin.CoreSim.Automation
             AddDiagnoseMethod();
             AddCircuitEnergyMethod();   // [devre-enerjisi]
             AddCircuitSuppliesMethod();   // [besleme-api]
-            Add("control.list", "→ [{id, name?, part, kind: button|switch|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), "
-                + "a switch (value: closed), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor", p =>
+            Add("control.list", "→ [{id, name?, part, kind: button|switch|plug|knob|temperature|light|distance|level|load, value, unit?, min?, max?, quantity?, model?}] — what of the run is worked by hand: a button (value: pressed), "
+                + "a switch (value: closed), a computer's USB cable (value: plugged in; pulled out, its board has neither its 5 V nor its serial port), a knob (0 … 1); in a circuit or a vehicle, where nothing of the run gives it, also what a thermistor, a photoresistor, a distance sensor or an analog module sees and the load on a motor", p =>
             {
                 return new JsonArray(R.Hands().Select(h => (JsonNode)ControlJson(h)).ToArray());
             });
-            Add("control.set", "{id, value: bool | number (in its unit)} → its row of control.list — works it: a button pressed (true) or let go, a switch closed or opened, a knob turned, a sensor given its light, temperature or distance. It stays so until "
+            Add("control.set", "{id, value: bool | number (in its unit)} → its row of control.list — works it: a button pressed (true) or let go, a switch closed or opened, a USB cable plugged in or pulled out, a knob turned, a sensor given its light, temperature or distance. It stays so until "
                 + "the next (an action of sim.step too: {method: \"control.set\", params: {id, value}})", p =>
             {
                 var h = ControlOf(J.ReqStr(p, "id"));
@@ -92,7 +92,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static double ControlValue(HandWorked hand, JsonNode? sent)
         {
-            string state = hand.Kind == HandWorked.Button ? "true (pressed) or false (let go)" : "true (closed) or false (open)";
+            string state = hand.Kind == HandWorked.Button ? "true (pressed) or false (let go)" : hand.Kind == HandWorked.Plug ? "true (plugged in) or false (pulled out)" : "true (closed) or false (open)";
             if (hand.TwoState) return sent is JsonValue v && v.TryGetValue(out bool on) ? on ? 1 : 0 : throw ApiException.BadParam("value", state);
             string within = string.Format(CultureInfo.InvariantCulture, "a number, {0} … {1}{2}", hand.Min, hand.Max, hand.Unit.Length > 0 ? " " + hand.Unit : string.Empty);
             if (sent == null || sent.GetValueKind() != JsonValueKind.Number) throw ApiException.BadParam("value", within);
