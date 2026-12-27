@@ -646,7 +646,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                Evaluate(vbe, vbc, 0.0, out double ibe, out _, out double ibc, out _, out double ict, out _, out _);
+                // [diyot-akimi] as the diode's: on the lines the circuit was solved with, not afresh from voltages held to a thousandth
+                double offE = vbe - _vbeIter, offC = vbc - _vbcIter;
+                double ibe = _lines.Ibe + _lines.Gbe * offE, ibc = _lines.Ibc + _lines.Gbc * offC, ict = _lines.Ict + _lines.Gmf * offE + _lines.Gmr * offC;
                 CollectorCurrent = p * (ict - ibc);
                 BaseCurrent = p * (ibe + ibc);
             }
@@ -1039,8 +1041,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                Evaluate(_vgsAcc, _vdsAcc, out double id, out _, out _);
-                DrainCurrent = p * id;
+                DrainCurrent = p * (_line.Id + _line.Gm * (_vgsAcc - _vgsIter) + _line.Gds * (_vdsAcc - _vdsIter));   // [diyot-akimi] on the line the circuit was solved with
             }
 
             _channel = Math.Abs(Vds * DrainCurrent) + (Failure == FailureMode.Short ? 0.01 * Vgs * Vgs : 0);   // [devre-isi] and through its pierced gate

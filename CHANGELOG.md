@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A switched circuit's energy is all told.** After an edge the solver takes a few steps by another rule, and the energy books did not follow it: a supply behind a large capacitor gave up to 12 % less than it did, and the energy of a capacitor a transistor empties went nowhere, up to three quarters of what a small load took. It is the heat of whatever carried the current now, in the books and in the part's temperature: a MOSFET that empties 100 nF from 24 V 5000 times a second is warmed by its 0.14 W. Tests: CircuitEnergyTests [sonen-enerji]
 - **Two coupled windings hold the energy of the field they share.** It was in no book: up to a seventh of what a period gives was missing while it stood. Coils that part while they carry their currents take it out of both books, the circuit's and the world's. Tests: CircuitEnergyTests, CoilCouplingTests [ortak-enerji]
 - **A coil switched by a transistor no longer draws too much.** While a transistor's junctions settled after an edge the solver took one long step and moved the coil's rising current at the value it ended with: the supply gave up to 5 % more than it should in 200 µs steps. Tests: CircuitEnergyTests [rampa]
+- **A transistor tells the current its circuit was solved with.** Its current was worked out afresh from voltages held to a thousandth: on the high side of 60 V a PNP's was a tenth off for a moment. Tests: DiodeCurrentTests [transistor-akimi]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 
