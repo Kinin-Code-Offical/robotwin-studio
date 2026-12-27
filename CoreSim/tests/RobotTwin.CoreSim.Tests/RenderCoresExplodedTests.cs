@@ -59,6 +59,38 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [resim-yarisi] What the world has not numbered (a vehicle's arena, its walls) is numbered in the order a picture first meets it: on every core,
+        /// time after time, the same as on one, and no two things alike.
+        /// </summary>
+        [Theory]
+        [InlineData("obstacle-avoider", false, "'eye':[0.6,-1.2,1.1],'target':[0,0,0]")]
+        [InlineData("obstacle-avoider", false, "'object':'vehicle'")]
+        [InlineData("servo-arm", true, "'view':'iso'")]
+        public void WhatTheWorldHasNotNumberedIsNumberedAlikeEveryTime(string example, bool world, string look)
+        {
+            using var s = new ApiSession();
+            Ok(s, "world.load", "{\"example\":\"" + example + "\",\"world\":" + (world ? "true" : "false") + ",\"firmware\":false}");
+            foreach (string style in new[] { "real", "flat" })
+            {
+                string req = ("{" + look + ",'width':200,'height':150,'output':'instance','style':'" + style + "'}").Replace('\'', '"');
+                RayCamera.SingleCore = true;
+                var one = Ok(s, "render.frame", req);
+                RayCamera.SingleCore = false;
+                var ids = one["instances"]!.AsArray().Select(x => (int)x!["id"]!).ToList();
+                _out.WriteLine($"{example} {style}: " + string.Join(" ", one["instances"]!.AsArray().Select(x => (int)x!["id"]! + "=" + (string)x["object"]!)));
+                Assert.Equal(ids.Count, ids.Distinct().Count());
+                var raw = Convert.FromBase64String((string)one["data"]!);
+                Assert.Empty(Enumerable.Range(0, raw.Length / 2).Select(i => raw[2 * i] | raw[2 * i + 1] << 8).Where(i => i != 0).Except(ids));
+                for (int i = 0; i < 20; i++)
+                {
+                    var all = Ok(s, "render.frame", req);
+                    Assert.Equal((string?)one["data"], (string?)all["data"]);
+                    Assert.Equal(one["instances"]!.ToJsonString(), all["instances"]!.ToJsonString());
+                }
+            }
+        }
+
         [Fact]
         public void AnExplodedPictureMovesThePartsApartInACopy()
         {

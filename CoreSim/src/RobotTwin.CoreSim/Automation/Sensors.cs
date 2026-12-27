@@ -1257,6 +1257,48 @@ namespace RobotTwin.CoreSim.Automation
                 return batch;
             }
 
+            // [resim-yarisi] What the world has not numbered (an arena's wall, a vehicle's part) is numbered as it is first seen, row by row
+            // from the top. The rows are drawn side by side: each counts its own down from the largest number and they are given theirs after
+            // (they went into one table at once: it could break, or give two things one number).
+            var rowNew = new List<(string Key, string Name)>?[output == CameraOutput.Instance ? h : 0];
+            int InstanceId(int v, string key, string name)
+            {
+                if (instances.TryGetValue(key, out var known)) return known.Id;
+                var own = rowNew[v] ??= new List<(string, string)>();
+                int at = own.FindIndex(x => string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+                if (at < 0)
+                {
+                    at = own.Count;
+                    own.Add((key, name));
+                }
+
+                return ushort.MaxValue - at;
+            }
+
+            void NumberNew()
+            {
+                for (int v = 0; v < rowNew.Length; v++)
+                {
+                    if (!(rowNew[v] is { } own)) continue;
+                    var ids = new int[own.Count];
+                    for (int i = 0; i < ids.Length; i++)
+                    {
+                        if (!instances.TryGetValue(own[i].Key, out var inst)) instances[own[i].Key] = inst = (instances.Count + 1, own[i].Name);
+                        ids[i] = inst.Id;
+                    }
+
+                    int Given(int id) => ushort.MaxValue - id is var i && i < ids.Length ? ids[i] : id;
+                    var seenRow = rowSeen[v];
+                    for (int i = 0; i < seenRow.Count; i++) seenRow[i] = Given(seenRow[i]);
+                    for (int k = v * w * 2; k < (v + 1) * w * 2; k += 2)
+                    {
+                        int id = Given(data[k] | data[k + 1] << 8);
+                        data[k] = (byte)(id & 0xFF);
+                        data[k + 1] = (byte)(id >> 8);
+                    }
+                }
+            }
+
             void Row(int v)
             {
                 var seenRow = rowSeen[v] = new List<int>();
@@ -1356,8 +1398,7 @@ namespace RobotTwin.CoreSim.Automation
                                 }
                                 else
                                 {
-                                    if (!instances.TryGetValue(seenSurface.Key, out var inst)) instances[seenSurface.Key] = inst = (instances.Count + 1, seenSurface.Name);
-                                    id = inst.Id;
+                                    id = InstanceId(v, seenSurface.Key, seenSurface.Name);
                                 }
 
                                 seenRow.Add(id);
@@ -1464,8 +1505,7 @@ namespace RobotTwin.CoreSim.Automation
                                 }
                                 else
                                 {
-                                    if (!instances.TryGetValue(key, out var inst)) instances[key] = inst = (instances.Count + 1, name);
-                                    id = inst.Id;
+                                    id = InstanceId(v, key, name);
                                 }
                             }
 
@@ -1534,11 +1574,11 @@ namespace RobotTwin.CoreSim.Automation
                 drawnOn = look.DrawnOn;
                 for (int v = 0; v < h; v++) rowSeen[v] = new List<int>();
             }
-            // an instance id is given as an object is first seen when the runner has no world to number them from: one core then
-            else if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1 && !(output == CameraOutput.Instance && !(runner is WorldRunner)))
+            else if (!SingleCore && w * h >= 4096 && Environment.ProcessorCount > 1)
                 Rows(h, Row);
             else
                 for (int v = 0; v < h; v++) Row(v);
+            NumberNew();
             for (int v = 0; v < h; v++)
             {
                 foreach (int id in rowSeen[v]) seen.Add(id);

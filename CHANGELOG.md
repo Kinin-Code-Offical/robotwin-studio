@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A picture that numbers what it shows (`render.frame` with `output` `instance`, and a camera's own) could fail now and then, or give two things one number, where the scene has things the world doesn't number: an arena's walls, a vehicle's parts. They are numbered in the order the picture meets them, the same every time. Tests: RenderCoresExplodedTests [resim-yarisi]
 - The Part page went dark as if all of it lay in shadow when the edges were shown and no part had a sharp one, as with a ball. Tests: the app's self-test `model-lines` [bos-cizgi]
 - Editing a flat face with holes in it, the edges of the triangles it is cut into are drawn fainter than the shape's own edges and the cuts put in by hand. All were black, and a plate with a few holes was hard to read [duz-kenar]
 - In the ready circuits a supply or ground sign stands where it covers nothing: the display's 5 V, the servo's 5 V, the motion sensor's ground and the ESP32's 3.3 V lay under the labels beside them, or on the board. Tests: SignPlacesTests [isaret-yeri]
