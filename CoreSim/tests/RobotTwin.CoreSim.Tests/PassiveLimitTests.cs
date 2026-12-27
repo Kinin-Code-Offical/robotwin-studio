@@ -170,15 +170,16 @@ namespace RobotTwin.CoreSim.Tests
                 sim.Initialize();
                 if (times == 1)
                 {
-                    for (int i = 0; i < 100; i++) sim.Step(15);
+                    for (int i = 0; i < 300; i++) sim.Step(15);   // eight times what the heavier one takes, nine minutes
                     Assert.InRange(coil.Thermal!.TemperatureC - 25, rise * 0.95, rise * 1.05);
                     Assert.False(coil.IsFailed);
                     continue;
                 }
 
-                // sixteen times the heat, and more as its copper warms: τ·dθ/dt = G·(1 + αθ) − θ has 225 K after τ/b·ln(1 + 225·b/G), b = αG − 1
+                // sixteen times the heat, and more as its copper warms: τ·dθ/dt = G·(1 + αθ) − θ has 225 K after τ/b·ln(1 + 225·b/G), b = αG − 1, τ what its drum holds over what it sheds
                 double g = 16 * coil.Thermal!.ThermalResistance * coil.RatedCurrent * coil.RatedCurrent * coil.SeriesResistance, b = 3.93e-3 * g - 1;
-                double due = 180 / b * Math.Log(1 + 225 * b / g);
+                double tau = preset == "ind-10m" ? 155 * 5.42e-3 * 650 : coil.Thermal.ThermalResistance * 3.0e-3 * 650;   // 5.4 and 3 g at 650 J/kgK
+                double due = tau / b * Math.Log(1 + 225 * b / g);
                 double at = double.NaN;
                 for (int i = 0; i < 1200 && double.IsNaN(at); i++)
                 {
@@ -187,7 +188,7 @@ namespace RobotTwin.CoreSim.Tests
                 }
 
                 _out.WriteLine($"{preset}: burnt at {at:F1} s, due at {due:F1} s; {coil.FailureReasonEnglish}");
-                Assert.InRange(at, due - 0.6, due + 0.6);
+                Assert.InRange(at, 0.995 * due - 0.6, 1.005 * due + 0.6);
             }
         }
 

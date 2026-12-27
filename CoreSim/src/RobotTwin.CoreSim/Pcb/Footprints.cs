@@ -288,7 +288,7 @@ namespace RobotTwin.CoreSim.Pcb
         public static IEnumerable<string> KnownIds => new[]
         {
             "AXIAL-300", "AXIAL-400", "AXIAL-500", "AXIAL-600", "AXIAL-800", "RADIAL-2.5", "RADIAL-5.0",
-            "CP-5-2.0", "CP-6.3-2.5", "CP-8-3.5", "CP-10-5.0", "CP-13-5.0", "DO35", "DO41", "DO201",
+            "CP-5-2.0", "CP-6.3-2.5", "CP-8-3.5", "CP-10-5.0", "CP-13-5.0", "IND-8.7-5.0", "IND-11.7-7.0", "DO35", "DO41", "DO201",
             "LED-3MM", "LED-5MM", "LED0805", "R0805", "C0805", "TO92", "TO126", "TO220", "SOT23", "SOT223",
             "DIP-8", "DIP-14", "DIP-16", "HDR-1x2", "HDR-1x3", "HDR-1x4", "HDR-1x6", "HDR-1x8", "TERM-2", "TERM-3",
             "TACT-6", "SW-2", "POT-RV09", "TRIM-3296", "RELAY-SRD", "BUZZER-12", "WIRE-2", "ARDUINO-UNO", "ARDUINO-NANO",
@@ -501,7 +501,7 @@ namespace RobotTwin.CoreSim.Pcb
         private static bool SaysMore(string id, string[] parts) =>
             parts.Length > (parts[0] switch
             {
-                "CP" => 3,
+                "CP" or "IND" => 3,
                 "AXIAL" or "RADIAL" or "LED" or "DIP" or "HDR" or "TERM" or "TACT" or "SW" or "POT" or "TRIM" or "RELAY" or "BUZZER" or "WIRE" => 2,
                 "DO35" or "DO41" or "DO201" or "LED0805" or "R0805" or "C0805" or "TO92" or "TO126" or "TO220" or "SOT23" or "SOT223" => 1,
                 _ => int.MaxValue   // whole names
@@ -547,6 +547,21 @@ namespace RobotTwin.CoreSim.Pcb
                     fp.CourtyardMaxX = cx + r + 0.5;
                     fp.CourtyardMinY = -r - 0.5;
                     fp.CourtyardMaxY = r + 0.5;
+                    return fp;
+                }
+
+                case "IND":
+                {
+                    // [makara-govde] a wound drum standing on its two leads: IND-<Ø>-<pitch>, 12 mm high (Bourns RLB: 0.65 mm leads, 0.8 on the wider ones)
+                    double d = Num(parts[1]), pitch = Num(parts[2]);
+                    double drill = d > 10 ? 1.1 : 0.9, pad = d > 10 ? 2.2 : 1.8;
+                    var fp = new Footprint { Description = $"Makara bobin Ø{d} mm", Height = 13 }
+                        .Tht("1", 0, 0, pad, drill, PadShape.Rect).Tht("2", pitch, 0, pad, drill);
+                    fp.SilkCircles.Add((pitch / 2, 0, d / 2 + 0.2));
+                    fp.CourtyardMinX = pitch / 2 - d / 2 - 0.5;
+                    fp.CourtyardMaxX = pitch / 2 + d / 2 + 0.5;
+                    fp.CourtyardMinY = -d / 2 - 0.5;
+                    fp.CourtyardMaxY = d / 2 + 0.5;
                     return fp;
                 }
 

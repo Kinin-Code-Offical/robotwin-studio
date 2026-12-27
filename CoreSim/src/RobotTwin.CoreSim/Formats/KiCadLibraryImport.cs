@@ -638,6 +638,8 @@ namespace RobotTwin.CoreSim.Formats
             if (n.StartsWith("LED_D", StringComparison.Ordinal) && dia.Success) return Num(dia.Groups[1].Value) * 1.7;
             if (n.StartsWith("CP_RADIAL", StringComparison.Ordinal) && dia.Success) return Num(dia.Groups[1].Value) * 1.6;
 
+            if (n.StartsWith("L_RADIAL", StringComparison.Ordinal)) return 13;
+
             (string Key, double Height)[] table =
             {
                 ("SOT-223", 1.8), ("SOT-23", 1.1), ("SOT-323", 1.0), ("SC-70", 1.0), ("SOT-89", 1.6), ("TO-252", 2.4),

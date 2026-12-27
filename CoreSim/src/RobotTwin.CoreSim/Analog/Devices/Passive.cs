@@ -412,7 +412,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             if (!(RatedCurrent > 0) || !(SeriesResistance > 0) || Thermal != null) return;
             double rth = ThermalResistance > 0 ? ThermalResistance : 40 / (RatedCurrent * RatedCurrent * SeriesResistance * (1 + 40 * TempCoefficient));
-            Thermal = new ThermalState(rth, 180 / rth);   // a drum of ferrite and copper: about three minutes
+            Thermal = new ThermalState(rth, 180 / rth);   // about three minutes; a part's holds what its body does (PartHeat)
         }
 
         public override void Repair()

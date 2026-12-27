@@ -227,6 +227,14 @@ namespace RobotTwin.CoreSim.Automation
 
             if (fp.StartsWith("DIP-", StringComparison.Ordinal) && int.TryParse(fp.Substring(4), out int pins) && pins >= 4 && pins <= 64)
                 return Standing((pins / 2) * 0.00254 + 0.0003, 0.0064, 0.0033, 0.075 * pins);   // 0.3" body (DIP-8 10.5 mm), about 75 mg a pin
+            if (fp.StartsWith("IND-", StringComparison.Ordinal) && double.TryParse(fp.Substring(4).Split('-')[0], System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double drum) && drum >= 3 && drum <= 40)
+            {
+                // [makara-govde] a ferrite drum wound full of copper under a shrunk sleeve, 12 mm high (Bourns RLB). An estimate from its shape: half its
+                // cylinder ferrite (4.8 g/cm³), a sixth copper: 4.2 g/cm³, 3 g of one 8.7 mm across; 650 J/kgK of the two
+                return Standing(drum / 1000, drum / 1000, 0.012, 4.2e-3 * Math.PI / 4 * drum * drum * 12, 650);
+            }
+
             if (fp.StartsWith("CP-", StringComparison.Ordinal))
             {
                 // an aluminium electrolytic standing on its leads: CP-<can Ø>-<pitch>; its usual height by diameter

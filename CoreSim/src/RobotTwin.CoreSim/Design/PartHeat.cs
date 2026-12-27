@@ -95,7 +95,7 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>What has no figures of its own to keep: a semiconductor, a regulator, a plain resistor or a winding.</summary>
         private static bool Warms(AnalogDevice d) =>
-            d is Diode || d is Bjt || d is Mosfet || d is LinearRegulator || d is Coil { HeatCapacity: double.NaN } ||
+            d is Diode || d is Bjt || d is Mosfet || d is LinearRegulator || d is Inductor || d is Coil { HeatCapacity: double.NaN } ||
             d.GetType() == typeof(Resistor) && double.IsNaN(((Resistor)d).HeatCapacity);
 
         private static double RatedOf(AnalogDevice d) => d switch

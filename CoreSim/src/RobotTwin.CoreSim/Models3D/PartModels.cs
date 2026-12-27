@@ -176,6 +176,7 @@ namespace RobotTwin.CoreSim.Models3D
                 case "AXIAL": Gen.Axial(b, r); return;
                 case "DIODE": Gen.AxialDiode(b, r); return;
                 case "CP": Gen.Electrolytic(b, r); return;
+                case "DRUM": Gen.Drum(b, r); return;   // [makara-govde]
                 case "RADIAL": Gen.Radial(b, r); return;
                 case "LED": Gen.Led(b, r); return;
                 case "CHIP": Gen.Chip(b, r); return;
@@ -213,6 +214,7 @@ namespace RobotTwin.CoreSim.Models3D
             if (f.StartsWith("AXIAL", StringComparison.Ordinal) || Has("R_AXIAL") || Has("L_AXIAL") || (Has("FUSE") && Has("AXIAL"))) return "AXIAL";
             if (f.StartsWith("DO", StringComparison.Ordinal) && (f.StartsWith("DO35", StringComparison.Ordinal) || f.StartsWith("DO41", StringComparison.Ordinal) || f.StartsWith("DO201", StringComparison.Ordinal)) || Has("DO-35") || Has("DO-41") || Has("DO-201") || Has("DO-15")) return "DIODE";
             if (f.StartsWith("CP-", StringComparison.Ordinal) || Has("CP_RADIAL") || Has("CP_ELEC") && Has("RADIAL")) return "CP";
+            if (f.StartsWith("IND-", StringComparison.Ordinal) || f.StartsWith("L_RADIAL", StringComparison.Ordinal)) return "DRUM";
             if (f.StartsWith("LED0805", StringComparison.Ordinal) || Has("LED_0805") || Has("LED_0603") || Has("LED_1206")) return "CHIP";
             if (f.StartsWith("LED-", StringComparison.Ordinal) || Has("LED_D5") || Has("LED_D3")) return "LED";
             if (f.StartsWith("RADIAL", StringComparison.Ordinal) || Has("C_DISC") || Has("C_RECT")) return "RADIAL";

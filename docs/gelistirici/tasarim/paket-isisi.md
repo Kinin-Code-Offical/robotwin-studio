@@ -34,6 +34,7 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 - DO-201 (1N5408, 1N5822): iki sayfanın ilk 2,5 saniyesinin geometrik ortası. Ondan sonra sayfaların kartındaki bakır sayılır.
 - LED lamba (Broadcom I-002): yongadan bacağına 260 K/W (5 mm), 290 K/W (3 mm). Geçici eğri verilmez.
 - Direnç: IEC 60115-1 madde 4.13, anma gerilimin 2,5 katını 5 s taşımasını ister.
+- Bobin: RLB0914 (10 µH–1 mH) Ø8,7 × 12 mm, bacak aralığı 5 mm; RLB1314 (10 mH) Ø11,7 × 12 mm, 7 mm ([Bourns RLB](https://www.bourns.com/docs/product-datasheets/rlb.pdf)).
 - Zener: BZX55 300 K/W ve 175 °C; 1N4728A 110 K/W ve 175 °C.
 
 ## Karar
@@ -47,11 +48,13 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 7. **MOSFET'in çığ enerjisi yongayı kendi defterinden ısıtır** ([MOSFET çığı](mosfet-cigi.md)); iç paylara ikinci kez girmez.
 8. **Hava çekirdekli sargı ile silikon ped, tezgâhta kendi yüzeyinden soğur**: 15 W/m²K, yani durgun hava ile ışınımın oda üstü 50 K'deki toplamı.
 9. **Zenerlerin ısıl direnci ve en yüksek sıcaklığı sayfalarından alınır.**
+10. **Bobin dik duran bir ferrit makaradır**, yatık bir direnç gövdesi değil: kartta kendi bacak aralığı, dünyada kendi boyu ve ağırlığı vardır. Isısını da o ağırlık tutar.
 
 ## Sınırlar
 
 - Motorun ısısı ayrıdır ([motorun ısısı](motor-isisi.md)). Pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
 - Regülatör ile kart üstü çipler, TO-220 dışında, tek sığayla ısınır.
+- Makaranın ağırlığı (Ø8,7 mm'de 3 g) biçiminden hesaplanmıştır; veri sayfası ağırlık vermez.
 - LED'in bacağı boyunca ısınması bir çubuk modelidir; ölçülmüş eğrisi yoktur.
 - Isıl dirençler sıcaklıkla değişmez.
 - Eğrilerden okuma payı yaklaşık %5'tir. Modelin sapması DO-41, TO-92 ve TO-220 FET'te en çok %5, DO-35'te %7, TIP31'de %13'tür; SOT-23'te 1 ms ve altında %21, 10 ms'den sonra %4'tür.

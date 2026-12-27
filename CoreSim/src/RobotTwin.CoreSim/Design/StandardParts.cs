@@ -287,7 +287,7 @@ namespace RobotTwin.CoreSim.Design
                 P("tolerance", "Tolerans", "-20/+80", "%"))
                 .TwoPin("+", "-");
 
-            Def(lib, "inductor", "Bobin", Passive, "L", SymbolKind.Inductor, "AXIAL-500", "inductance",
+            Def(lib, "inductor", "Bobin", Passive, "L", SymbolKind.Inductor, "IND-8.7-5.0", "inductance",
                 c => c.Add(new Inductor(c.RefDes, c.Pin("A"), c.Pin("B"), c.Num("inductance", 100e-6))
                 {
                     SeriesResistance = Math.Max(1e-3, c.Num("dcr", 0.1)),
@@ -372,7 +372,7 @@ namespace RobotTwin.CoreSim.Design
                     "Alüminyum elektrolitik", $"capacitance={value};voltage={volts};esr={esr};footprint={fp}");
             }
 
-            // [datasheet] Bourns RLB0914 (40 K at its rated current, 10 % less inductance at its saturation current); 10 mH: RLB1314 (20 K, no saturation current told)
+            // [datasheet] Bourns RLB0914, Ø8.7 × 12 mm on a 5 mm pitch (40 K at its rated current, 10 % less inductance at its saturation current); 10 mH: RLB1314, Ø11.7 × 12 on 7 mm (20 K, no saturation current told)
             foreach (var (value, label, dcr, amps, isat, rth, about) in new[]
             {
                 ("10u", "10 µH", "0.048", "2.7", "6.7", "99", "Radyal güç bobini, 2,7 A, 48 mΩ"),
@@ -381,7 +381,7 @@ namespace RobotTwin.CoreSim.Design
                 ("10m", "10 mH", "12", "0.1", "0", "155", "Radyal bobin, 0,1 A, 12 Ω")
             })
             {
-                Preset(lib, "ind-" + value, "Bobin " + label, "inductor", Passive, about, $"inductance={value};dcr={dcr};current={amps};isat={isat};rth={rth}");
+                Preset(lib, "ind-" + value, "Bobin " + label, "inductor", Passive, about, $"inductance={value};dcr={dcr};current={amps};isat={isat};rth={rth}" + (value == "10m" ? ";footprint=IND-11.7-7.0" : ""));
             }
         }
 

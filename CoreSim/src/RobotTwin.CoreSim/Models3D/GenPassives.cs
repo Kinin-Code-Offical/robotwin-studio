@@ -354,6 +354,31 @@ namespace RobotTwin.CoreSim.Models3D
             }
         }
 
+        /// <summary>[makara-govde] An inductor: a ferrite drum with its winding under a shrunk sleeve, standing on its two leads.</summary>
+        internal static void Drum(PartBuilder b, ModelRequest r)
+        {
+            const double h = 12;
+            double d = 8.7;
+            var parts = r.FpId.Split('-');
+            if (parts.Length >= 2 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var dd)) d = dd;
+            else if (r.Fp != null) d = Math.Max(4, Math.Min(r.Fp.CourtyardMaxX - r.Fp.CourtyardMinX, r.Fp.CourtyardMaxY - r.Fp.CourtyardMinY) - 1.0);
+            var (pa, pb) = TwoPads(r);
+            double rad = d / 2, waist = 0.86 * rad, cut = 0.2 * rad;
+            foreach (var pad in new[] { pa, pb }) LeadDown(b, pad.X, pad.Y, 0.8, d > 10 ? 0.4 : 0.325);
+            using (b.At(Mx.T((pa.X + pb.X) / 2, (pa.Y + pb.Y) / 2, 0.3)))
+            {
+                var ferrite = b[Mat.Plastic(0x3A3A3E, 0.12)];
+                ferrite.Lathe(new[] { new Point(0, 0.05), new Point(rad - cut, 0.05) }, 32);
+                b.Body(0x1C1D20u, 0.32).Lathe(new[]
+                {
+                    new Point(rad - cut, 0), new Point(rad, cut), new Point(rad, 2.6), new Point(waist, 3.5), new Point(waist, h - 3.5),
+                    new Point(rad, h - 2.6), new Point(rad, h - cut), new Point(rad - cut, h)
+                }, 32);
+                b.Heat(P(0, 0, h));
+                ferrite.Lathe(new[] { new Point(rad - cut, h - 0.05), new Point(0, h - 0.05) }, 32);
+            }
+        }
+
         private static string CapText(double f)
         {
             if (f >= 1e-6) return (f * 1e6).ToString("0.#", CultureInfo.InvariantCulture) + "µF";

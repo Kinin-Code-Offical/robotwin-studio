@@ -28,6 +28,9 @@ namespace RobotTwin.CoreSim.Tests
             var can = Size("CP-10-5.0");   // a 1000 µF 16 V can: Ø10 × 16 mm, about 1.7 g
             Assert.Equal((0.01, 0.01, 0.016), (can.X, can.Y, can.Z));
             Assert.InRange(can.Grams, 1.4, 2.2);
+            var drum = Size("IND-8.7-5.0");   // [makara-govde] a Bourns RLB0914: Ø8.7 × 12 mm
+            Assert.Equal((0.0087, 0.0087, 0.012), (drum.X, drum.Y, drum.Z));
+            Assert.InRange(drum.Grams, 2.5, 3.5);
             Assert.NotNull(ApproximateGeometry.PackageBody("radial-2.5", "capacitor"));   // case aside
             Assert.Null(ApproximateGeometry.PackageBody("RADIAL-2.5", "electrolytic"));   // a radial of another kind: its can is not known by this
             Assert.Null(ApproximateGeometry.PackageBody("UNLISTED-PKG"));
