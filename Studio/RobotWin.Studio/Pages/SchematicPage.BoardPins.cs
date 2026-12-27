@@ -119,8 +119,20 @@ namespace RobotWin.Studio.Pages
             string fw = board.Parameters.TryGetValue("firmware", out var f) ? f : string.Empty;
             string name = fw.Length == 0 ? "Firmware yok — pinler elle sürülür" : "Firmware: " + System.IO.Path.GetFileName(fw.Replace("builtin:", string.Empty));
             var cosim = W.Simulation.FirmwareOf(board.RefDes);
-            if (cosim != null) name += $"   ·   {cosim.Mcu.Cycles / 1e6:0.0} M döngü" + (cosim.InBrownOut ? "   ·   BROWN-OUT (Vcc < 2.7 V)" : string.Empty);
+            if (cosim != null) name += $"   ·   {cosim.Mcu.Cycles / 1e6:0.0} M döngü";
             title.Children.Add(new TextBlock { Text = name, Style = (Style)FindResource("Text.Caption"), Margin = new Thickness(0, 2, 0, 0) });
+            if (cosim is { InBrownOut: true })
+            {
+                // [cip-durumu] a burnt chip stands still too, and so does one whose supply is not wired at all
+                bool burnt = W.Simulation.Compiled!.DevicesOf(board.RefDes).Any(d => d is ChipLoad { IsFailed: true });
+                double vcc = cosim.Mcu.Vcc;
+                title.Children.Add(new TextBlock
+                {
+                    Text = Shell.Lang.T(burnt ? "Çip yanmış" : "Çip çalışmıyor: beslemesi düşük") + (burnt || !(vcc < RobotTwin.CoreSim.Firmware.FirmwareCoSimulation.BrownOutVoltage) ? string.Empty : " (" + vcc.ToString("0.0", CultureInfo.CurrentCulture) + " V)"),
+                    Style = (Style)FindResource("Text.Caption"), Foreground = (Brush)FindResource("B.Danger"), Margin = new Thickness(0, 2, 0, 0)
+                });
+            }
+
             bar.Children.Add(title);
             return bar;
         }

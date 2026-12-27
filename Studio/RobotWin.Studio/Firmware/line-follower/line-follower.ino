@@ -1,19 +1,22 @@
 // RobotWin Studio örneği: 5 kanallı dijital çizgi sensörüyle çizgi izleyen robot.
 // Sensör OUT1 (sol) ... OUT5 (sağ) -> A0 ... A4.  LOW = beyaz zemin, HIGH = siyah bant.
 // DRV8833: sol motor AIN1 = D5, AIN2 = D9; sağ motor BIN1 = D6, BIN2 = D10 (hepsi PWM).
-// PD kontrol: bant ortadaysa düz gider; çizgi kaybolursa son gördüğü yöne döner.
+// PD kontrol: bant ortadaysa düz gider; bant kaybolursa kısa süre düz sürer, sonra son gördüğü
+// yana dönerek genişleyen bir sarmalla arar.
 // Mat bantta iyi izler; solmuş bantta sensörler beyaz görür, parlak bant pencere ışığını
 // sensöre yansıtınca o da beyaz okunur ve robot çizgiyi kaybeder.
 
 const int SENSOR[5] = {A0, A1, A2, A3, A4};
 const int AIN1 = 5, AIN2 = 9, BIN1 = 6, BIN2 = 10;
 
-const int BASE = 95;        // düz hız (0-255)
-const float KP = 38.0;      // oransal kazanç
-const float KD = 120.0;     // türev kazancı
-const int SEARCH = 90;      // çizgi kaybolunca dönüş hızı
+const int BASE = 68;        // düz hız (0-255)
+const float KP = 40.0;      // oransal kazanç
+const float KD = 60.0;      // türev kazancı
+const int SEARCH = 75;      // çizgiyi ararken dıştaki tekerin hızı
+const long COAST = 800;     // çizgi kaybolunca bu kadar ms düz gider
 
 float lastError = 0;
+float slowError = 0;        // hatanın 40 ms'lik ortalaması: türev bunun farkı
 unsigned long lastPrint = 0;
 unsigned long lostSince = 0;
 
@@ -56,19 +59,28 @@ void loop() {
   }
 
   int left, right;
-  if (count > 0) {
+  if (count > 0 && count < 5) {
     float error = sum / count;  // + = cizgi sagda
-    float d = error - lastError;
+    if (lostSince != 0) slowError = error;   // cizgi yeniden bulundu
+    slowError += (error - slowError) * 0.05;
     lastError = error;
-    float turn = KP * error + KD * d;
+    float turn = KP * error + KD * (error - slowError);
     left = BASE + (int)turn;
     right = BASE - (int)turn;
     lostSince = 0;
   } else {
-    // Cizgi yok: son gorulen tarafa yerinde don.
+    // Cizgi yok: kisa sure duz git, sonra son gorulen yana, genisleyen bir sarmalla ara.
+    // Hepsi siyahsa ortunun disina cikilmistir: hemen ve dar don.
     if (lostSince == 0) lostSince = millis();
-    if (lastError >= 0) { left = SEARCH; right = -SEARCH; }
-    else { left = -SEARCH; right = SEARCH; }
+    long search = (long)(millis() - lostSince) - COAST;
+    if (search < 0 && count == 0) {
+      left = right = BASE;
+    } else {
+      int widest = count == 0 ? SEARCH * 2 / 3 : SEARCH / 4;
+      int inner = min(widest, (int)(max(0L, search) / 40) - SEARCH);
+      left = lastError >= 0 ? SEARCH : inner;
+      right = lastError >= 0 ? inner : SEARCH;
+    }
   }
 
   drive(left, right);

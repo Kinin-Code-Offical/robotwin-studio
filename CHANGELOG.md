@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The ready line follower holds its line.** It took the first bend too fast, slid off the mat and drove away. It now goes round the matte tape, and looks for the line it loses on the faded and the glossy tape in a widening spiral. [cizgi-ornek]
 - **A stepper motor out of step slips as it does, with the circuit worked out beside the bodies too.** What the circuit had run ahead was put right as if the rotor hung on one spring, while it passed whole teeth: in the ready Z axis started at its rotor's own swing, the motor model slipped 200 to 20 000 steps a second instead of 100 to 220, and told up to 196 lost steps that were not lost. The stretch is now swung again from where the shaft really was. Tests: StepperWorldTests [adim-yan]
 - **The ready production line keeps its wires out of the cartons' way.** Six of them lay over the belt, 1–33 mm above it; every carton dragged them, and after 13.5 s the sorting eye's ground plug was out of its socket. The eye, the cabinet and the emergency stop stand on the pusher's side now, and no wire crosses the belt. Tests: ProductionLineTests [hat-kablo]
 - **An Arduino at its ordinary 5 V is no longer painted red on the circuit sheet.** The load layer took a chip's supply for a load near its limit, as 5 V is 83 % of the highest an ATmega328P may have. It shows only above the limit now, as in fault finding. Tests: ChipSupplyTests [cip-besleme]
@@ -177,6 +178,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The camera that follows a part keeps to it when it is let go of, and returns with it when the run stops. [takip-kalir] [takip-geri]
 - The scene tree's search is cleared when another document is shown, and a world's Assemblies tab lists the project's assemblies when the world opens with its project. [ara-kalir] [montaj-listesi]
 - The exploded view, clearance and hole alignment windows open beside the part, not over it. [yan-pencere]
+- A board's pin panel says that its chip is burnt out, or the voltage it stands still at; both read `BROWN-OUT (Vcc < 2.7 V)`. The PLC in the library is no longer named after one of its three languages. [cip-durumu]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

@@ -402,7 +402,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "rotary-actuator-90", "Döner Aktüatör · Ø32, 90°", RotaryId, "Kremayer-pinyon, 6 barda 3,9 N·m, uç sensörleri");
             Preset(lib, "rotary-actuator-180", "Döner Aktüatör · Ø32, 180°", RotaryId, "Kremayer-pinyon, 6 barda 3,9 N·m, uç sensörleri", "angle=180");
             // ---------------------------------------------------------------- [plc] a PLC running Structured Text
-            var plc = Part(lib, PlcId, "PLC (Yapısal Metin, IEC 61131-3)", "PLC",
+            var plc = Part(lib, PlcId, "PLC (IEC 61131-3)", "PLC",
                 "8 sayısal giriş (I0–I7 → %IX0.0–%IX0.7), 8 sayısal çıkış (Q0–Q7 ← %QX0.0–%QX0.7). Programı Yapısal Metin'dir (ST): BOOL, INT, REAL, TIME; " +
                 "TON, TOF, TP, R_TRIG, F_TRIG, CTU, CTD, CTUD, SR, RS; IF, CASE (istasyon adımları), FOR, WHILE, REPEAT. Her çevrim süresinde girişleri okur, " +
                 "programı bir kez çalıştırır, çıkışları yazar. Derlenmeyen program ya da çalışırken hata (sıfıra bölme, bitmeyen döngü) PLC'yi STOP'a alır, çıkışlar düşer.",
@@ -421,7 +421,7 @@ namespace RobotTwin.CoreSim.Design
                 new ParameterDefinition("bind", "Dinlenen adres", "127.0.0.1", "", new[] { "127.0.0.1", "0.0.0.0" }));
             plc.Build = c => BuildIo(c, PlcInputs, PlcOutputs);
             AddPins(plc, PlcInputs, PlcOutputs);
-            Preset(lib, "plc-st-8di8do", "PLC · 8 DI / 8 DO (Yapısal Metin)", PlcId, "Örnek programla gelir: lamba, flaşör, itici istasyonu");
+            Preset(lib, "plc-st-8di8do", "PLC · 8 DI / 8 DO", PlcId, "Örnek programla gelir: lamba, flaşör, itici istasyonu");
 
             Preset(lib, "cylinder-20x100", "Pnömatik Silindir · Ø20 × 100 mm", CylinderId, "Tek bobinli 5/2 valf, 6 bar, uç sensörleri");
             Preset(lib, "cylinder-single-20x50", "Tek Etkili Silindir · Ø20 × 50 mm, yaylı", CylinderId, "3/2 valf, yay dönüşlü, 6 bar, uç sensörleri",
