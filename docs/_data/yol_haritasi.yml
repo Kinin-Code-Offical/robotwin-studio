@@ -8112,13 +8112,13 @@ asamalar:
     not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: OCCT ile katı modelleme (ekstrüzyon, döndürme, pah, yuvarlatma, kabuk, delik özellikleri B-rep üzerinde), topolojik adlandırma (özellik ağacı değişince seçilen yüzler kaybolmasın), STEP ve IGES alıp verme B-rep olarak. Bitti: bir mahfaza 20 özellikle modellenip STEP olarak başka bir CAD''de açılıyor.'
   - id: d10-12
     baslik: Teknik resim oluşturma ve tolerans yönetimi
-    ayrinti: 2B teknik resim, ölçülü çizim, GD&T ve tolerans yığını yok; delik sihirbazında yalnız yakın/normal/gevşek boşluk sınıfı var.
+    ayrinti: 'Bir parçanın üç görünüşlü ölçülü resmi delik tablosuyla PDF, bir görünüşü 1:1 DXF olarak alınır; montajın patlatılmış resmi ve parça listesi var. Kesit ve ayrıntı görünüşü, geometrik tolerans çerçeveleri ve tolerans yığını yok.'
     alan: CAD
     oncelik: P3
     kim: Ana oturum
-    durum: yapilacak
+    durum: kismen
     dis: '10.12'
-    kanit: CoreSim/src/RobotTwin.CoreSim/Modeling/HoleWizard.cs:29 (yalnız delik boşluk sınıfı)
+    kanit: 'CoreSim/src/RobotTwin.CoreSim/Automation/WorldDrawing.cs, WorldDrawing.Holes.cs, PartHoles.cs, Formats/DxfDrawing.cs; PartDrawingTests; docs/gelistirici/tasarim/teknik-resim.md'
     not: '2 Aralık''ta Sonra''dan 0.21 sürümüne alındı. Ayrıntı: 2B teknik resim (görünüşler, kesitler, detay), ölçülendirme, GD&T çerçeveleri, delik ve diş tabloları, PDF ve DXF çıktısı; tolerans yığını hesabı (en kötü durum ve RSS). Bitti: bir parçanın üç görünüşlü ölçülü resmi PDF olarak, bir montajın tolerans yığını raporu.'
   - id: d7-11
     baslik: PCB sinyal bütünlüğü ve parazitik etkiler

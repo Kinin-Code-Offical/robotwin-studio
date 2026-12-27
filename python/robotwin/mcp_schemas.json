@@ -1457,7 +1457,7 @@
   }
  },
  "doc.render": {
-  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}",
+  "help": "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png|dxf, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso (drawing as dxf: top|front|left), width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, holes?, tilted_holes?, items?}",
   "params": {
    "additionalProperties": false,
    "properties": {
@@ -1486,7 +1486,8 @@
      "enum": [
       "svg",
       "pdf",
-      "png"
+      "png",
+      "dxf"
      ],
      "type": "string"
     },

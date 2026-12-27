@@ -262,7 +262,7 @@ namespace RobotWin.Studio
                 ("X-ray (saydam)", "Alt+Z", "transparent see-through", () => _model.Shade(Modeling.ShadingMode.XRay)),
                 ("Kenarlar", null, "edges tel kafes", () => _model.ToggleEdges()),
                 ("İçe aktar…", null, "import stl obj step ply", () => _model.Import()),
-                ("Dışa aktar…", null, "export stl obj step ply 3mf", () => _model.Export()),
+                ("Dışa aktar…", null, "export stl obj step ply 3mf dxf pdf teknik resim technical drawing", () => _model.Export()),
             })
             {
                 var run = act;

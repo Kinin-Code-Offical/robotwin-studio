@@ -25,7 +25,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private void AddDocMethods()
         {
-            Add("doc.render", "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso, width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, items?}", DocRender);
+            Add("doc.render", "{kind: schematic|pcb|pcb3d|model|scope|material_curve|ladder|fbd|drawing|assembly, format?: svg|pdf|png|dxf, channels?[] (scope: the last analysis's), material? (material_curve), path?, page?: name | integer, net?, part?, board? (pcb, pcb3d: one of the draft's boards), layers?[], side?: top|bottom, object? (model, drawing; ladder|fbd: the PLC), network? (fbd), hidden? (drawing, assembly), objects?[] (assembly), title? (assembly), exploded? 0…1 (assembly), view?: front|back|left|right|top|iso (drawing as dxf: top|front|left), width?, height?, eye?[x,y,z], target?[x,y,z], distance?: number, fov_deg?: number, projection?: perspective|orthographic, ortho_height_m?: number, hide?[objects] (pcb3d, model: as render.frame)} → {kind, format, bytes, digest, path? | data, pages?, layers?, rungs?, networks?, scale?, sizes_mm?, holes?, tilted_holes?, items?}", DocRender);
         }
 
         private static readonly uint[] ScopeColours = { 0xBC4C00, 0x0969DA, 0x1A7F37, 0x8250DF, 0xBF3989, 0x57606A };
@@ -231,18 +231,40 @@ namespace RobotTwin.CoreSim.Automation
                 case "assembly":
                 {
                     // [belge-goruntu-kalan] a part in three views and an isometric one, or the parts as an exploded view with their list
-                    if (format != "svg" && format != "pdf") Unsupported("svg or pdf");
+                    if (format != "svg" && format != "pdf" && (format != "dxf" || kind != "drawing")) Unsupported(kind == "drawing" ? "svg, pdf or dxf" : "svg or pdf");
                     if (!(R is WorldRunner wr)) throw new ApiException(ApiException.Unsupported, "a drawing is made of a world: world.load one", "unsupported", "kind");
                     VectorPlot plot;
                     if (kind == "drawing")
                     {
                         var o = wr.ResolveObject(J.ReqStr(p, "object"));
-                        if (WorldDrawing.SurfaceOf(o, wr.Geometry) == null) throw new ApiException(ApiException.Unsupported, "'" + o.Name + "' has no surface to draw", "no_solid", "object") { Received = o.Name };
+                        var surface = WorldDrawing.SurfaceOf(o, wr.Geometry) ?? throw new ApiException(ApiException.Unsupported, "'" + o.Name + "' has no surface to draw", "no_solid", "object") { Received = o.Name };
+                        if (format == "dxf")
+                        {
+                            // [teknik-resim] one view's visible lines at full size, for a cutter or another drawing program
+                            string side = J.Str(p, "view") ?? "top";
+                            if (!WorldDrawing.Views.Any(v => v.Name == side)) throw ApiException.UnknownName("view", side, WorldDrawing.Views.Select(v => v.Name), "view", "invalid_param");
+                            var dxf = WorldDrawing.Dxf(surface, side);
+                            bytes = dxf.Bytes();
+                            extra["object"] = o.Name;
+                            extra["view"] = side;
+                            extra["scale"] = "1:1";
+                            extra["lines"] = dxf.Lines;
+                            extra["circles"] = dxf.Circles;
+                            extra["arcs"] = dxf.Arcs;
+                            break;
+                        }
+
                         var d = WorldDrawing.Part(o, wr.Geometry, J.Bool(p, "hidden", true));
                         plot = d.Plot;
                         extra["object"] = o.Name;
                         extra["scale"] = WorldDrawing.ScaleText(d.Scale);
                         extra["sizes_mm"] = new JsonObject { ["x"] = J.N(d.WidthMm), ["y"] = J.N(d.DepthMm), ["z"] = J.N(d.HeightMm) };
+                        extra["holes"] = new JsonArray(d.Holes.Select(h => (JsonNode)new JsonObject
+                        {
+                            ["name"] = h.Name, ["view"] = h.View, ["diameter_mm"] = J.N(h.DiameterMm), ["depth_mm"] = J.N(h.DepthMm), ["through"] = h.Through, ["far_side"] = h.FarSide,
+                            ["x_mm"] = J.N(h.XMm), ["y_mm"] = J.N(h.YMm)
+                        }).ToArray());
+                        extra["tilted_holes"] = d.TiltedHoles;
                         extra["lines"] = d.Lines;
                     }
                     else

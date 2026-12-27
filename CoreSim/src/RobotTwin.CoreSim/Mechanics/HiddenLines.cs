@@ -53,9 +53,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// The lines of <paramref name="mesh"/> seen along <paramref name="view"/> (an eye far away, <paramref name="up"/> up
-        /// on the screen); <paramref name="hidden"/> false leaves the hidden parts out.
+        /// on the screen); <paramref name="hidden"/> false leaves the hidden parts out. With <paramref name="every"/> also the lines
+        /// that lie on others, whole.
         /// </summary>
-        public static List<Segment> Project(MeshModel mesh, Vec3 view, Vec3 up, double creaseDegrees = 30, bool hidden = true)
+        public static List<Segment> Project(MeshModel mesh, Vec3 view, Vec3 up, double creaseDegrees = 30, bool hidden = true, bool every = false)
         {
             var result = new List<Segment>();
             if (mesh.TriangleCount == 0) return result;
@@ -132,23 +133,36 @@ namespace RobotTwin.CoreSim.Mechanics
                 double len = Math.Sqrt((qu - pu) * (qu - pu) + (qv - pv) * (qv - pv));
                 if (len < size * 1e-6) continue;   // along the eye: a point
                 int samples = Math.Max(1, Math.Min(256, (int)Math.Ceiling(len / step)));
-                int start = 0;
+                bool Seen(double part) => !(bvh.Raycast(P + (Q - P) * part + toEye * eps, toEye, 4 * size, out var hit) && hit.Distance > eps);
+                double start = 0;
                 bool runVisible = true;
                 for (int i = 0; i < samples; i++)
                 {
-                    var x = P + (Q - P) * ((i + 0.5) / samples);
-                    bool visible = !(bvh.Raycast(x + toEye * eps, toEye, 4 * size, out var hit) && hit.Distance > eps);
+                    double here = (i + 0.5) / samples;
+                    bool visible = Seen(here);
                     if (i == 0) runVisible = visible;
                     else if (visible != runVisible)
                     {
-                        Add(lines, pu, pv, qu, qv, start, i, samples, runVisible, kind);
-                        start = i;
+                        // [teknik-resim] where it goes behind: between the two samples, found by halving
+                        double before = here - 1.0 / samples, after = here;
+                        for (int k = 0; k < 14; k++)
+                        {
+                            double middle = (before + after) / 2;
+                            if (Seen(middle) == runVisible) before = middle;
+                            else after = middle;
+                        }
+
+                        double cut = (before + after) / 2;
+                        Add(lines, pu, pv, qu, qv, start, cut, runVisible, kind);
+                        start = cut;
                         runVisible = visible;
                     }
                 }
 
-                Add(lines, pu, pv, qu, qv, start, samples, samples, runVisible, kind);
+                Add(lines, pu, pv, qu, qv, start, 1, runVisible, kind);
             }
+
+            if (every) return lines.Where(l => l.Visible || hidden).ToList();
 
             // a line on one already drawn is not drawn again: the visible ones first, the longest first (an edge behind
             // another seen edge-on lies on it), then the hidden ones, only where no line is
@@ -180,11 +194,8 @@ namespace RobotTwin.CoreSim.Mechanics
             return result;
         }
 
-        private static void Add(List<Segment> lines, double pu, double pv, double qu, double qv, int from, int to, int samples, bool visible, LineKind kind)
-        {
-            double a = (double)from / samples, b = (double)to / samples;
-            lines.Add(new Segment(pu + (qu - pu) * a, pv + (qv - pv) * a, pu + (qu - pu) * b, pv + (qv - pv) * b, visible, kind));
-        }
+        private static void Add(List<Segment> lines, double pu, double pv, double qu, double qv, double from, double to, bool visible, LineKind kind) =>
+            lines.Add(new Segment(pu + (qu - pu) * from, pv + (qv - pv) * from, pu + (qu - pu) * to, pv + (qv - pv) * to, visible, kind));
 
         /// <summary>The lines drawn so far, in cells, to find whether a point of a line lies along one of them.</summary>
         private sealed class Coverage

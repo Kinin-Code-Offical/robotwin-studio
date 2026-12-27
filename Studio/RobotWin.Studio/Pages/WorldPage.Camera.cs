@@ -48,7 +48,7 @@ namespace RobotWin.Studio.Pages
             menu.Items.Add(picture);
             // [belge-goruntu-kalan] the selected part's technical drawing and the whole as an exploded view with its parts list
             var selected = Scene.Selected is { } sel ? World?.Find(sel) : null;
-            menu.Items.Add(Item("Teknik resim (PDF)…", () => SaveDrawing(selected!), selected != null && selected.Kind != WorldObjectKind.Empty));
+            menu.Items.Add(Item("Teknik resim…", () => SaveDrawing(selected!), selected != null && selected.Kind != WorldObjectKind.Empty));
             menu.Items.Add(Item("Montaj resmi (PDF)…", SaveAssemblyDrawing, World?.Objects.Any(o => o.Kind != WorldObjectKind.Empty) == true));
             menu.Items.Add(_videoRecording == null
                 ? Item("Videoya kaydet (MP4)…", StartRecording)
@@ -89,17 +89,18 @@ namespace RobotWin.Studio.Pages
         {
             if (World is not { } world) return;
             string name = string.Concat(o.Name.Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
-            var dlg = new SaveFileDialog { Filter = Lang.Filter("PDF belgesi (*.pdf)|*.pdf"), FileName = name + ".pdf", DefaultExt = ".pdf" };
+            var dlg = new SaveFileDialog { Filter = Lang.Filter(PartDrawings.Pdf + "|" + PartDrawings.Dxf), FileName = name + ".pdf", DefaultExt = ".pdf" };
             if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
             var geometry = new CapturedGeometry(world, Scene.GeometryOf, Scene.CableLength, Scene.CablePinsOf);
-            if (RobotTwin.CoreSim.Automation.WorldDrawing.SurfaceOf(o, geometry) == null)
+            if (RobotTwin.CoreSim.Automation.WorldDrawing.SurfaceOf(o, geometry) is not { } surface)
             {
                 W.Status = Lang.T("Çizilecek yüzeyi yok: ") + o.Name;
                 return;
             }
 
             W.Status = Lang.T("Teknik resim çiziliyor…");
-            await WriteDrawing(dlg.FileName, () => RobotTwin.CoreSim.Automation.WorldDrawing.Part(o, geometry).Plot.Pdf(), "Teknik resim kaydedildi: {0}");
+            await WriteDrawing(dlg.FileName, () => PartDrawings.Bytes(dlg.FileName, dlg.FilterIndex - 2, o.Name, surface,
+                o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-", o.MassKg ?? geometry.GeometryOf(o).MassKg), "Teknik resim kaydedildi: {0}");
         }
 
         /// <summary>[belge-goruntu-kalan] The world's parts as an exploded isometric view with balloons and a parts list (doc.render's assembly).</summary>

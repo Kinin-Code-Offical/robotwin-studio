@@ -15,9 +15,10 @@ namespace RobotTwin.CoreSim.Automation
     /// assembly as an exploded isometric view, each part's item number in a balloon, and its parts list (item, name,
     /// quantity, material, mass). The lines come from <see cref="HiddenLines"/>.
     /// </summary>
-    public static class WorldDrawing
+    public static partial class WorldDrawing
     {
         public const double SheetW = 841.89, SheetH = 595.28;   // A4 landscape, points
+        private const double WideW = 1190.55, WideH = 841.89;   // A3 landscape: more holes than A4 has rows for
         private const double PtPerM = 72 / 0.0254, Border = 14, Gap = 34;
         private const uint Dim = 0x0969DA, Grey = 0x57606A;
 
@@ -166,14 +167,18 @@ namespace RobotTwin.CoreSim.Automation
         }
 
         /// <summary>A view's lines on the sheet: the view's middle at (<paramref name="cx"/>, <paramref name="cy"/>), <paramref name="s"/> points a metre.</summary>
-        private static int DrawView(VectorPlot plot, MeshModel mesh, Vec3 view, Vec3 up, double cx, double cy, double s, bool hidden, string name)
+        private static int DrawView(VectorPlot plot, MeshModel mesh, Vec3 view, Vec3 up, double cx, double cy, double s, bool hidden, string name, List<(double X1, double Y1, double X2, double Y2)>? drawn = null)
         {
             var (u0, v0, u1, v1) = Extent(mesh, view, up);
             double um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
             var lines = HiddenLines.Project(mesh, view, up, 30, hidden);
             foreach (var l in lines)
-                plot.Line(cx + (l.U1 - um) * s, cy - (l.V1 - vm) * s, cx + (l.U2 - um) * s, cy - (l.V2 - vm) * s,
-                    (l.Visible ? "visible " : "hidden ") + name, !l.Visible, l.Visible ? 0x1F2328 : Grey);
+            {
+                var (x1, y1, x2, y2) = (cx + (l.U1 - um) * s, cy - (l.V1 - vm) * s, cx + (l.U2 - um) * s, cy - (l.V2 - vm) * s);
+                plot.Line(x1, y1, x2, y2, (l.Visible ? "visible " : "hidden ") + name, !l.Visible, l.Visible ? 0x1F2328 : Grey);
+                drawn?.Add((x1, y1, x2, y2));
+            }
+
             return lines.Count;
         }
 
@@ -215,8 +220,8 @@ namespace RobotTwin.CoreSim.Automation
 
         private static void Frame(VectorPlot plot, string title, IReadOnlyList<(string Label, string Value)> rows)
         {
-            plot.Rect(Border, Border, SheetW - 2 * Border, SheetH - 2 * Border, "frame");
-            double w = 230, rowH = 15, h = 22 + rows.Count * rowH, x = SheetW - Border - w, y = SheetH - Border - h;
+            plot.Rect(Border, Border, plot.Width - 2 * Border, plot.Height - 2 * Border, "frame");
+            double w = 230, rowH = 15, h = 22 + rows.Count * rowH, x = plot.Width - Border - w, y = plot.Height - Border - h;
             plot.Rect(x, y, w, h, "title-block");
             plot.Text(x + 6, y + 16, title, 11, "start", "title");
             plot.Line(x, y + 22, x + w, y + 22, "title-block");
@@ -237,35 +242,58 @@ namespace RobotTwin.CoreSim.Automation
             public double DepthMm { get; set; }
             public double HeightMm { get; set; }
             public int Lines { get; set; }
+
+            /// <summary>[teknik-resim] The holes a view looks straight into, as the sheet's table lists them.</summary>
+            public IReadOnlyList<DrawnHole> Holes { get; set; } = Array.Empty<DrawnHole>();
+
+            /// <summary>Holes no view looks straight into.</summary>
+            public int TiltedHoles { get; set; }
         }
 
         /// <summary>One part on a sheet: front, top, left and isometric views at a standard scale, its sizes, its title block.</summary>
-        public static PartDrawing Part(WorldObject o, IWorldGeometry geometry, bool hidden = true)
+        public static PartDrawing Part(WorldObject o, IWorldGeometry geometry, bool hidden = true) =>
+            Part(o.Name, SurfaceOf(o, geometry) ?? throw new ArgumentException("'" + o.Name + "' has no surface to draw"),
+                o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? o.Material : "-",
+                o.MassKg ?? geometry.GeometryOf(o).MassKg, hidden);
+
+        /// <summary>[teknik-resim] The sheet of a part given by its surface (metres); its material by the library's name, "-" for none.</summary>
+        public static PartDrawing Part(string name, MeshModel mesh, string material, double massKg, bool hidden = true)
         {
-            var mesh = SurfaceOf(o, geometry) ?? throw new ArgumentException("'" + o.Name + "' has no surface to draw");
             var b = mesh.Bounds;
+            var holes = HolesOf(mesh, out int tilted);
+            // the holes' table stands on the right, over the title block
+            int rows = holes.Count == 0 ? 0 : holes.Count + 1 + (tilted > 0 ? 1 : 0);
+            bool wide = rows > TableRows(SheetH);
+            double sheetW = wide ? WideW : SheetW, sheetH = wide ? WideH : SheetH;
+            int tables = Math.Min(3, (rows + TableRows(sheetH) - 1) / TableRows(sheetH));
+            double tableW = tables * (TableW + 6);
             double W = b.Max.X - b.Min.X, D = b.Max.Y - b.Min.Y, H = b.Max.Z - b.Min.Z;
             double x0 = Border + 2 * Gap, y0 = Border + 2 * Gap;   // room for the dimensions on the left and above
-            double areaW = SheetW - x0 - Border - 10 - 2 * Gap, areaH = SheetH - y0 - Border - 10 - 2 * Gap;
+            double areaW = sheetW - x0 - Border - 10 - 2 * Gap - tableW, areaH = sheetH - y0 - Border - 10 - 2 * Gap;
             double fit = Math.Min(areaW / Math.Max(W + D, 1e-9), areaH / Math.Max(H + D, 1e-9)) / PtPerM;
             double scale = StandardScale(fit), s = scale * PtPerM;
-            var plot = new VectorPlot(SheetW, SheetH);
-            var d = new PartDrawing { Plot = plot, Scale = scale, WidthMm = W * 1000, DepthMm = D * 1000, HeightMm = H * 1000 };
+            var plot = new VectorPlot(sheetW, sheetH);
+            var d = new PartDrawing { Plot = plot, Scale = scale, WidthMm = W * 1000, DepthMm = D * 1000, HeightMm = H * 1000, Holes = holes, TiltedHoles = tilted };
 
             // first angle: front; its top view below; its left view to its right
             double fx = x0 + W * s / 2, fy = y0 + H * s / 2;
             double lx = x0 + W * s + Gap * 2 + D * s / 2, ty = y0 + H * s + Gap * 2 + D * s / 2;
-            d.Lines += DrawView(plot, mesh, Front, Vec3.UnitZ, fx, fy, s, hidden, "front");
-            d.Lines += DrawView(plot, mesh, Left, Vec3.UnitZ, lx, fy, s, hidden, "left");
-            d.Lines += DrawView(plot, mesh, Top, Vec3.UnitY, fx, ty, s, hidden, "top");
+            var drawn = new List<(double X1, double Y1, double X2, double Y2)>();
+            d.Lines += DrawView(plot, mesh, Front, Vec3.UnitZ, fx, fy, s, hidden, "front", drawn);
+            d.Lines += DrawView(plot, mesh, Left, Vec3.UnitZ, lx, fy, s, hidden, "left", drawn);
+            d.Lines += DrawView(plot, mesh, Top, Vec3.UnitY, fx, ty, s, hidden, "top", drawn);
             Dimension(plot, x0, y0, x0 + W * s, y0, true, -1, 16, W * 1000);
             Dimension(plot, x0, y0, x0, y0 + H * s, false, -1, 16, H * 1000);
             Dimension(plot, lx - D * s / 2, y0, lx + D * s / 2, y0, true, -1, 16, D * 1000);
+            MarkHoles(plot, holes.Where(h => h.View == "front"), fx - W * s / 2, fy + H * s / 2, s, drawn);
+            MarkHoles(plot, holes.Where(h => h.View == "left"), lx - D * s / 2, fy + H * s / 2, s, drawn);
+            MarkHoles(plot, holes.Where(h => h.View == "top"), fx - W * s / 2, ty + D * s / 2, s, drawn);
+            if (holes.Count > 0) HoleTable(plot, holes, tilted, tables);
 
             // the isometric view in what is left on the right, above the title block: not to scale
             var (iu0, iv0, iu1, iv1) = Extent(mesh, Iso, Vec3.UnitZ);
             // below the left view and beside the top view, or else to the right of the left view: the larger room
-            double bottom = SheetH - Border - 110, right = SheetW - Border - 10;
+            double bottom = sheetH - Border - 110, right = sheetW - Border - 10 - tableW;
             var below = (L: x0 + W * s + Gap, T: y0 + H * s + Gap, R: right, B: bottom);
             var beside = (L: lx + D * s / 2 + Gap, T: y0, R: right, B: bottom);
             double Room((double L, double T, double R, double B) r) => Math.Min(r.R - r.L, r.B - r.T);
@@ -277,11 +305,10 @@ namespace RobotTwin.CoreSim.Automation
                 d.Lines += DrawView(plot, mesh, Iso, Vec3.UnitZ, isoLeft + isoW / 2, isoTop + isoH / 2, si, false, "iso");
             }
 
-            double mass = o.MassKg ?? geometry.GeometryOf(o).MassKg;
-            Frame(plot, o.Name, new[]
+            Frame(plot, name, new[]
             {
-                ("Material", o.Kind == WorldObjectKind.Body || o.Kind == WorldObjectKind.Model ? CatalogueEnglish.Of(o.Material) : "-"),   // [cizim-malzeme] the sheet is in English
-                ("Mass", N(Math.Round(mass * 1000, 2)) + " g"),
+                ("Material", material == "-" ? material : CatalogueEnglish.Of(material)),   // [cizim-malzeme] the sheet is in English
+                ("Mass", N(Math.Round(massKg * 1000, 2)) + " g"),
                 ("Scale", ScaleText(scale)),
                 ("Units", "mm"),
                 ("Projection", "ISO 5456-2 first angle")

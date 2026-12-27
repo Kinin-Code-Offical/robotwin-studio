@@ -120,6 +120,14 @@ namespace RobotTwin.CoreSim.Tests
             Assert.StartsWith("%PDF-1.4", pdf);
             Assert.Contains("/MediaBox [0 0 841.89 595.28]", pdf);
 
+            // [teknik-resim] the post from above at full size: one circle, 20 mm across, a corner of its box at 0,0
+            var cut = Ok(s, "doc.render", "{\"kind\":\"drawing\",\"object\":\"Direk 1\",\"format\":\"dxf\"}");
+            Assert.Equal((1, 0, 0), ((int)cut["circles"]!, (int)cut["arcs"]!, (int)cut["lines"]!));
+            Assert.Contains("CIRCLE\r\n  8\r\nVISIBLE\r\n 10\r\n10\r\n 20\r\n10\r\n 30\r\n0\r\n 40\r\n10\r\n", Encoding.ASCII.GetString(Convert.FromBase64String((string)cut["data"]!)));
+            Assert.Equal((0, 0, 4), ((int)(cut = Ok(s, "doc.render", "{\"kind\":\"drawing\",\"object\":\"Direk 1\",\"format\":\"dxf\",\"view\":\"front\"}"))["circles"]!, (int)cut["arcs"]!, (int)cut["lines"]!));
+            Assert.Empty((JsonArray)d["holes"]!);
+            Assert.NotNull(Request(s, "doc.render", "{\"kind\":\"drawing\",\"object\":\"Direk 1\",\"format\":\"dxf\",\"view\":\"iso\"}")["error"]);
+
             var a = Ok(s, "doc.render", "{\"kind\":\"assembly\",\"title\":\"Direkli taban\"}");
             var items = (JsonArray)a["items"]!;
             Assert.Equal(2, items.Count);   // the two posts are one item

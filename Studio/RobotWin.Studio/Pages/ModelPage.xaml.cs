@@ -891,7 +891,7 @@ namespace RobotWin.Studio.Pages
             string name = set.Count == 1 ? set[0].Name : _ed.Doc.Title;
             var dlg = new SaveFileDialog
             {
-                Filter = RobotWin.Studio.Shell.Lang.Filter("STL, milimetre (*.stl)|*.stl|OBJ, metre (*.obj)|*.obj|PLY, metre (*.ply)|*.ply|STEP katı, milimetre (*.step)|*.step"),
+                Filter = RobotWin.Studio.Shell.Lang.Filter("STL, milimetre (*.stl)|*.stl|OBJ, metre (*.obj)|*.obj|PLY, metre (*.ply)|*.ply|STEP katı, milimetre (*.step)|*.step|" + PartDrawings.Pdf + "|" + PartDrawings.Dxf),
                 FileName = SafeName(name) + ".stl"
             };
             if (dlg.ShowDialog(Owner) != true) return;
@@ -906,6 +906,16 @@ namespace RobotWin.Studio.Pages
                     foreach (var o in set.Where(o => !o.IsReference)) step.Add(_ed.Doc.WorldMesh(o), o.Name, o.Color);
                     step.Save(dlg.FileName);
                     _ed.Status($"Dışa aktarıldı: {Path.GetFileName(dlg.FileName)} · {step.Solids} katı, {step.Faces:N0} yüz ({step.Curved:N0} eğri)" + (step.Open.Count > 0 ? $" · uyarı: kapalı olmayan ağ ({string.Join(", ", step.Open)})" : string.Empty));
+                    return;
+                }
+
+                if (PartDrawings.Is(dlg.FileName))
+                {
+                    // [teknik-resim] the sheet, or one view at full size
+                    var solids = set.Where(o => !o.IsReference).ToList();
+                    string material = solids.Select(o => o.Material).Distinct().Count() == 1 ? solids[0].Material : "-";
+                    File.WriteAllBytes(dlg.FileName, PartDrawings.Bytes(dlg.FileName, dlg.FilterIndex - 6, name, mesh, material, ModelMeasure.Total(_ed.Doc, solids).MassG / 1000));
+                    _ed.Status(string.Format(CultureInfo.CurrentCulture, Lang.T("Teknik resim kaydedildi: {0}"), Path.GetFileName(dlg.FileName)));
                     return;
                 }
 
