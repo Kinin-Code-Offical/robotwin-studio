@@ -516,6 +516,8 @@ namespace RobotTwin.CoreSim.Design
                 case Mosfet m:
                     if (m.MaxDrainSourceVoltage > 0)
                         yield return new DeviceLoad("VDS", "Vds", "V", m.MaxDrainSourceVoltage, LoadJudged.ByPeak, d => (int)((Mosfet)d).Polarity * ((Mosfet)d).Vds > 0 ? ((Mosfet)d).Vds : 0.0);
+                    if (m.AvalancheEnergy > 0)
+                        yield return new DeviceLoad("EAS", "Çığ enerjisi", "mJ", 1000 * m.AvalancheEnergy, LoadJudged.ByPeak, d => 1000 * ((Mosfet)d).AvalancheLoad);
                     if (m.MaxGateSourceVoltage > 0) yield return new DeviceLoad("VGS", "Vgs", "V", m.MaxGateSourceVoltage, LoadJudged.ByPeak, d => ((Mosfet)d).Vgs);
                     if (m.MaxDrainCurrent > 0) yield return new DeviceLoad("ID", "Drain akımı", "A", m.MaxDrainCurrent, LoadJudged.ByMean, d => ((Mosfet)d).DrainCurrent);
                     break;

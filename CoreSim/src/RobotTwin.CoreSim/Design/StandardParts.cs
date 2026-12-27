@@ -555,6 +555,7 @@ namespace RobotTwin.CoreSim.Design
                     MaxDrainSourceVoltage = c.Num("vds", 60),
                     MaxGateSourceVoltage = c.Num("vgsmax", 20),
                     MaxDrainCurrent = c.Num("idmax", 0),   // [akac-akimi]
+                    AvalancheEnergy = Math.Max(0, c.Num("eas", 0)),   // [mosfet-cig]
                     ThermalResistance = c.Num("rth", 62),
                     GateSourceCapacitance = c.Num("cgs", 0),
                     GateDrainCapacitance = c.Num("cgd", 0)
@@ -566,6 +567,7 @@ namespace RobotTwin.CoreSim.Design
             {
                 P("model", "Model", "IRLZ44N"), P("vth", "Eşik gerilimi", "1.5", "V"), P("rdson", "Rds(on)", "0.022", "Ω"),
                 P("vgsrdson", "Rds(on) Vgs", "5", "V"), P("idrdson", "Rds(on) Id", "0", "A"), P("vds", "Maks. Vds", "55", "V"), P("vgsmax", "Maks. Vgs", "16", "V"), P("idmax", "Maks. Id", "0", "A"),
+                P("eas", "Çığ enerjisi", "0", "J"),
                 P("rth", "Rth", "62", "K/W"), P("cgs", "Cgs", "1.5n", "F"), P("cgd", "Cgd", "0.2n", "F"), P("pinout", "Bacak sırası", "GDS"),
                 P("vthspread", "Vth dağılımı", "25", "%")
             };
@@ -576,11 +578,11 @@ namespace RobotTwin.CoreSim.Design
                 .Pin("G", "1", -3, 0).Pin("S", "3", 1, -3).Pin("D", "2", 1, 3).Size(2, 2);
 
             // [datasheet] R_ds(on) at the datasheet's own test current (idrdson): DatasheetChecks compares them
-            Preset(lib, "irlz44n", "IRLZ44N", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 55 V 47 A (Arduino ile sürülebilir)", "model=IRLZ44N;idrdson=25;idmax=47");
+            Preset(lib, "irlz44n", "IRLZ44N", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 55 V 47 A (Arduino ile sürülebilir)", "model=IRLZ44N;idrdson=25;idmax=47;eas=0.21");
             Preset(lib, "irfz44n", "IRFZ44N", "nmos", Semiconductor, "N-MOSFET, 55 V 49 A (10 V kapı gerekir)",
-                "model=IRFZ44N;idmax=49;vth=3;rdson=0.0175;vgsrdson=10;idrdson=25;vgsmax=20;cgs=1.3n;cgd=0.2n");
+                "model=IRFZ44N;idmax=49;eas=0.15;vth=3;rdson=0.0175;vgsrdson=10;idrdson=25;vgsmax=20;cgs=1.3n;cgd=0.2n");
             Preset(lib, "irf540n", "IRF540N", "nmos", Semiconductor, "N-MOSFET, 100 V 33 A",
-                "model=IRF540N;idmax=33;vth=3;rdson=0.044;vgsrdson=10;idrdson=16;vds=100;vgsmax=20;cgs=1.8n;cgd=0.15n");
+                "model=IRF540N;idmax=33;eas=0.185;vth=3;rdson=0.044;vgsrdson=10;idrdson=16;vds=100;vgsmax=20;cgs=1.8n;cgd=0.15n");
             Preset(lib, "2n7000", "2N7000", "nmos", Semiconductor, "Küçük sinyal N-MOSFET, 60 V 200 mA (TO-92)",
                 "model=2N7000;idmax=0.2;vth=2.1;rdson=1.8;vgsrdson=10;idrdson=0.5;vds=60;vgsmax=20;rth=312;cgs=20p;cgd=5p;pinout=SGD;footprint=TO92");
             Preset(lib, "bs170", "BS170", "nmos", Semiconductor, "Küçük sinyal N-MOSFET, 60 V 500 mA (TO-92)",
@@ -588,7 +590,7 @@ namespace RobotTwin.CoreSim.Design
             Preset(lib, "ao3400", "AO3400 (SOT-23)", "nmos", Semiconductor, "Lojik seviye N-MOSFET, 30 V 5.7 A",
                 "model=AO3400;idmax=5.7;vth=1.05;rdson=0.024;vgsrdson=4.5;idrdson=5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
             Preset(lib, "irf9540n", "IRF9540N", "pmos", Semiconductor, "P-MOSFET, -100 V -23 A",
-                "model=IRF9540N;idmax=23;vth=3;rdson=0.117;vgsrdson=10;idrdson=11;vds=100;vgsmax=20;cgs=1.2n;cgd=0.15n");
+                "model=IRF9540N;idmax=23;eas=0.43;vth=3;rdson=0.117;vgsrdson=10;idrdson=11;vds=100;vgsmax=20;cgs=1.2n;cgd=0.15n");
             Preset(lib, "ao3401", "AO3401 (SOT-23)", "pmos", Semiconductor, "Lojik seviye P-MOSFET, -30 V -4 A",
                 "model=AO3401;idmax=4;vth=0.9;rdson=0.06;vgsrdson=4.5;vds=30;vgsmax=12;rth=125;cgs=0.6n;cgd=0.08n;pinout=GSD;footprint=SOT23");
         }

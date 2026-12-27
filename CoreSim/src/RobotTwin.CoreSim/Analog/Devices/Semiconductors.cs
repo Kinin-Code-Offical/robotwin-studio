@@ -253,13 +253,15 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
             else
             {
-                Evaluate(vj, 0.0, out double id, out _);
-                Current = id;
+                // [diyot-akimi] The current the circuit was solved with, on the line it was last stamped as. Worked out afresh from the voltage it
+                // was twice that at 116 V: the voltages are held to a thousandth, and a twentieth of a volt is a factor of seven to a breakdown.
+                Current = _iLine + _gLine * (vj - _vIter);
             }
 
             Power = Voltage * Current;
             if (ctx.IsDc) return;
 
+            if (BreakdownVoltage > 0 && Die is Mosfet m) m.Avalanche(vj < -0.5 * BreakdownVoltage ? Power : 0.0, ctx);   // [mosfet-cig]
             Thermal?.Advance(Math.Abs(Power), ctx.Dt, ctx.AmbientTempC);
             if (!ctx.EnableDamage || IsFailed) return;
 
@@ -738,6 +740,44 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double MaxDrainCurrent { get; set; }
         public double MaxDrainSourceVoltage { get; set; }
         public double MaxGateSourceVoltage { get; set; } = 20.0;
+
+        /// <summary>
+        /// [mosfet-cig] Single-pulse avalanche energy E_AS (J): what takes its die from 25 °C to 175 °C in one pulse. Its drain is then held at
+        /// its breakdown voltage and its die takes the energy. 0: not rated, its maker allows no avalanche.
+        /// </summary>
+        public double AvalancheEnergy { get; set; }
+
+        /// <summary>[mosfet-cig] Its breakdown over its rated voltage, cold; with <see cref="BreakdownPerKelvin"/> it comes to 1.3 at 175 °C (Vishay AN-1005).</summary>
+        private const double BreakdownOverRating = 1.15;
+
+        /// <summary>[mosfet-cig] 0.058 V/K of 55 V (IRFZ44N), 0.11 V/K of 100 V (IRF9540N).</summary>
+        private const double BreakdownPerKelvin = 1.1e-3;
+
+        /// <summary>[mosfet-cig] What E_AS warms the die by (K), and how many times that destroys it (typical: 530 mJ of 150 in an IRFZ44N, 700 of 185 in an IRF540N).</summary>
+        private const double RatedRise = 150.0, Destroys = 3.5;
+
+        /// <summary>[mosfet-cig] The die's time constant to its tab (s): 1.1–1.8 K/W on E_AS/150 K.</summary>
+        private const double DieSeconds = 2e-3;
+
+        private double _flash;            // the die over the tab (K), from avalanches alone
+        private double _avalanchePower;
+
+        /// <summary>[mosfet-cig] The avalanche energy its die holds just now (J), held against <see cref="AvalancheEnergy"/>.</summary>
+        public double AvalancheLoad => _flash * AvalancheEnergy / RatedRise;
+
+        /// <summary>[mosfet-cig] Told by its body diode at each step's end: the power it broke down with.</summary>
+        internal void Avalanche(double power, AcceptContext ctx)
+        {
+            double mean = 0.5 * (_avalanchePower + power), kept = Math.Exp(-ctx.Dt / DieSeconds);
+            _avalanchePower = power;
+            if (mean <= 0 && _flash <= 0) return;
+            _flash = _flash * kept + mean * RatedRise / AvalancheEnergy * DieSeconds * (1 - kept);
+            if (_flash < 1e-6) _flash = 0;
+            if (!ctx.EnableDamage || IsFailed || (Thermal?.TemperatureC ?? ctx.AmbientTempC) + _flash < 25 + Destroys * RatedRise) return;
+            Fail(FailureMode.Short, EventCodes.MosfetAvalanche, $"{AvalancheLoad * 1000:F0} mJ çığ enerjisiyle yandı (anma {AvalancheEnergy * 1000:F0} mJ)",
+                Invariant($"burnt by {AvalancheLoad * 1000:F0} mJ of avalanche energy (rated {AvalancheEnergy * 1000:F0} mJ)"), ctx);
+        }
+
         public double ThermalResistance { get; set; }
         public double ThermalCapacitance { get; set; } = 2e-2;
         public double MaxJunctionTempC { get; set; } = 150.0;
@@ -775,6 +815,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 SaturationCurrent = 1e-11,
                 Ideality = 1.2,
                 SeriesResistance = 0.02,
+                BreakdownVoltage = AvalancheEnergy > 0 ? BreakdownOverRating * MaxDrainSourceVoltage : 0,
+                BreakdownCurrent = 250e-6,
                 Die = this
             };
         }
@@ -832,7 +874,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _vgsIter = _vdsIter = _vgsAcc = _vdsAcc = 0.0;
             Thermal?.Reset(25.0);
             DrainCurrent = Vgs = Vds = _channel = 0.0;
-            LastSwitchingEnergy = SwitchingEnergy = _transitionEnergy = 0.0;
+            LastSwitchingEnergy = SwitchingEnergy = _transitionEnergy = _flash = _avalanchePower = 0.0;
             Transitions = 0;
             _inTransition = false;
         }
@@ -841,6 +883,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Repair()
         {
             base.Repair();
+            _flash = _avalanchePower = 0;
             Thermal?.Reset(25.0);
         }
 
@@ -848,6 +891,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void BeginStep(StepInfo step)
         {
+            if (AvalancheEnergy > 0 && _body != null)
+            {
+                double breaks = BreakdownOverRating * MaxDrainSourceVoltage * (1 + BreakdownPerKelvin * ((Thermal?.TemperatureC ?? step.AmbientTempC) + _flash - 25));
+                if (Math.Abs(breaks - _body.BreakdownVoltage) > 0.01) _body.BreakdownVoltage = breaks;   // (the diode's laws are worked out anew only then)
+            }
+
             _vgsIter = _vgsAcc;
             _vdsIter = _vdsAcc;
         }
@@ -1011,7 +1060,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 Fail(FailureMode.Short, EventCodes.MosfetGateBreakdown, $"gate oksidi delindi (Vgs = {Vgs:F0} V)",
                     Invariant($"gate oxide broke down (Vgs = {Vgs:F0} V)"), ctx);
             }
-            else if (MaxDrainSourceVoltage > 0.0 && p * Vds > MaxDrainSourceVoltage * 1.2)
+            else if (MaxDrainSourceVoltage > 0.0 && !(AvalancheEnergy > 0) && p * Vds > MaxDrainSourceVoltage * 1.2)
             {
                 Fail(FailureMode.Short, EventCodes.MosfetAvalanche, $"drain-source çığ kırılması {Vds:F0} V'ta",
                     Invariant($"drain-source avalanche breakdown at {Vds:F0} V"), ctx);
@@ -1050,7 +1099,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         private void CheckRatings(double p, AcceptContext ctx)
         {
             if (IsFailed) return;
-            double v = MaxDrainSourceVoltage > 0 ? p * Vds / MaxDrainSourceVoltage : 0;
+            double v = MaxDrainSourceVoltage > 0 && !(AvalancheEnergy > 0) ? p * Vds / MaxDrainSourceVoltage : 0;   // [mosfet-cig] (its breakdown is modelled)
             double i = MaxDrainCurrent > 0 ? Math.Abs(DrainCurrent) / MaxDrainCurrent : 0;
             _carried = i > 1 && !ctx.IsDc ? _carried + ctx.Dt : 0;
             if (!_pastRating && _carried < 10e-3) i = Math.Min(i, 1);
