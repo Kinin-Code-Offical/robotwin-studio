@@ -1002,7 +1002,47 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
             return Directory.GetDirectories(tools).Any(v => File.Exists(Path.Combine(v, bin, "cl.exe")));
         }
 
-        private static IEnumerable<string> VsWhereInstallations()
+        private static readonly object VsWhereGate = new object();
+        private static (string Stamp, IReadOnlyList<string> Found)? _vsWhere;
+
+        /// <summary>[derleyici-arama] How many times vswhere was run: once for each state of what is installed.</summary>
+        internal static int Searches { get; private set; }
+
+        /// <summary>
+        /// [derleyici-arama] Where Visual Studio is, looked up again only when an installation was added, changed or removed (the installer
+        /// writes its state.json each time): vswhere takes a tenth of a second, seconds on a busy computer, and was run at every question.
+        /// </summary>
+        private static IReadOnlyList<string> VsWhereInstallations()
+        {
+            lock (VsWhereGate)
+            {
+                string stamp = InstalledStamp();
+                if (_vsWhere is { } known && known.Stamp == stamp) return known.Found;
+                Searches++;
+                var found = RunVsWhere();
+                if (found == null) return Array.Empty<string>();   // no answer: asked again next time
+                _vsWhere = (stamp, found);
+                return found;
+            }
+        }
+
+        private static string InstalledStamp()
+        {
+            try
+            {
+                string instances = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "VisualStudio", "Packages", "_Instances");
+                if (!Directory.Exists(instances)) return string.Empty;
+                return string.Join("|", Directory.GetDirectories(instances).OrderBy(d => d, StringComparer.Ordinal)
+                    .Select(d => Path.GetFileName(d) + ":" + File.GetLastWriteTimeUtc(Path.Combine(d, "state.json")).Ticks.ToString(CultureInfo.InvariantCulture)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>What vswhere says; null where it does not answer within ten seconds.</summary>
+        private static IReadOnlyList<string>? RunVsWhere()
         {
             string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
             string vswhere = Path.Combine(string.IsNullOrEmpty(pf86) ? @"C:\Program Files (x86)" : pf86, "Microsoft Visual Studio", "Installer", "vswhere.exe");
@@ -1021,9 +1061,23 @@ namespace RobotTwin.CoreSim.Firmware.Esp32
                 using (var p = Process.Start(psi))
                 {
                     if (p == null) return Array.Empty<string>();
-                    string text = p.StandardOutput.ReadToEnd();
-                    p.WaitForExit(10000);
-                    return text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(Directory.Exists).ToList();
+                    var reading = p.StandardOutput.ReadToEndAsync();
+                    _ = p.StandardError.ReadToEndAsync();
+                    if (!reading.Wait(10000))
+                    {
+                        try
+                        {
+                            p.Kill();
+                        }
+                        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                        {
+                            // it has just ended
+                        }
+
+                        return null;
+                    }
+
+                    return reading.Result.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).Where(Directory.Exists).ToList();
                 }
             }
             catch (System.ComponentModel.Win32Exception)
