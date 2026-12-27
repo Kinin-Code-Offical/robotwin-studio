@@ -263,6 +263,9 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>[devre-isi] The energy it holds now (J): a capacitor's field, a coil's, a turning rotor's.</summary>
         internal virtual double Stored => 0.0;
 
+        /// <summary>[sonen-enerji] The device its heat is told by: a relay, for its coil and its contacts; null: itself.</summary>
+        internal AnalogDevice? ToldBy { get; set; }
+
         /// <summary>[gurultu-analizi] Its noise sources at the operating point, as noise currents between nodes (see <see cref="NoiseContext"/>).</summary>
         public virtual void Noise(NoiseContext ctx) { }
 
@@ -524,6 +527,15 @@ namespace RobotTwin.CoreSim.Analog
         /// </summary>
         public bool AfterBreak { get; internal set; }
 
+        /// <summary>[sonen-enerji] The step was solved by the trapezoidal rule, not by the backward Euler rule.</summary>
+        internal bool Trapezoidal;
+
+        /// <summary>
+        /// [sonen-enerji] What the backward Euler rule took out of what holds energy in this step, beyond what its last voltages
+        /// and currents say (J): ½·C·ΔV² of a capacitance, ½·L·ΔI² of an inductance. See AnalogSimulator.ShareDamped.
+        /// </summary>
+        internal double Damped;
+
         public double AmbientTempC { get; internal set; } = 25.0;
         public bool EnableDamage { get; internal set; } = true;
         public List<AnalogEvent> Events { get; } = new List<AnalogEvent>();
@@ -582,6 +594,12 @@ namespace RobotTwin.CoreSim.Analog
 
         private double _temperatureC = 25.0;
         private Func<double>? _follows;
+
+        /// <summary>[sonen-enerji] Heat that came all at once (J).</summary>
+        internal void Take(double joules)
+        {
+            if (!Driven && _follows == null && ThermalCapacitance > 0) _temperatureC += joules / ThermalCapacitance;
+        }
 
         /// <summary>Its temperature (°C): its own, or the one it follows (<see cref="Follow"/>).</summary>
         public double TemperatureC

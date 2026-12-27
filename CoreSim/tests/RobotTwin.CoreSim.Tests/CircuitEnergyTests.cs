@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analog;
 using RobotTwin.CoreSim.Analog.Devices;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -190,6 +191,103 @@ namespace RobotTwin.CoreSim.Tests
             var later = Ok(s, "circuit.energy");
             Assert.Equal(0.1, N(later["seconds"]), 6);
             Assert.InRange(Math.Abs(N(later["unaccounted_j"])) / N(later["given_j"]), 0, 0.01);
+        }
+
+        private static (double Given, double Unaccounted, Func<string, double> Heat, AnalogSimulator Sim, CompiledCircuit Circuit) Switched(double step, double seconds, params (string, string, string)[] parts)
+        {
+            var c = CircuitCompiler.Compile(SpiceExportTests.Circuit("switched", parts), SpiceExportTests.Library);
+            var sim = new AnalogSimulator(c.Circuit, new AnalogOptions { MaxStep = step });
+            sim.Initialize(InitialState.OperatingPoint);
+            var books = new CircuitBooks();
+            books.Follow(sim);
+            for (int i = 0; i < 100; i++) sim.Step(seconds / 100);
+            var own = books.All().Where(x => !x.Device.Id.Contains('#')).ToList();   // what a part made for itself inside tells its heat through it
+            double given = own.Sum(x => x.Given), rest = given - own.Sum(x => x.Heat + (double.IsNaN(x.Work) ? 0 : x.Work)) - books.All().Sum(x => x.Held);
+            return (given, rest, id => own.Single(x => x.Device.Id == id).Heat, sim, c);
+        }
+
+        /// <summary>
+        /// [sonen-enerji] A supply behind a large capacitor, a capacitor beside a switch: the first gave a fifth less than it did
+        /// (the solver's step after an edge moves its charge at the current it ends with), and of what the second took from its
+        /// supply three quarters went nowhere (the switch empties the capacitor within that step).
+        /// </summary>
+        [Theory]
+        [InlineData("ecap-470u", "1n5819", 12.0, "solenoid-valve-12v", 1854.0)]
+        [InlineData("ecap-470u", "cap-100n", 5.0, "solenoid-valve-24v", 531.0)]
+        [InlineData("ecap-470u", "", 12.0, "solenoid-valve-12v", 700.0)]
+        [InlineData("cap-1u", "cap-10n", 24.0, "relay-srd-12", 800.0)]
+        public void ASwitchedLoadsEnergyIsAllTold(string beside, string guard, double volts, string load, double hertz)
+        {
+            var parts = new List<(string, string, string)>
+            {
+                ("dc-source", FormattableString.Invariant($"voltage={volts};rs=0.3"), "V GND"), ("gnd", "", "GND"), (beside, "", "V GND"),
+                ("siggen-square", FormattableString.Invariant($"frequency={hertz};amplitude=10;duty=0.33"), "S GND"), ("resistor", "resistance=60;power=5", "S G"),
+                (load, "", load.StartsWith("relay", StringComparison.Ordinal) ? "V Y - - -" : "V Y"), ("irlz44n", "", "G Y GND")
+            };
+            if (guard.Length > 0) parts.Add((guard, "", guard == "1n5819" ? "Y V" : "Y GND"));
+            var told = Switched(2e-4, 0.1, parts.ToArray());
+            var fine = Switched(1e-6, 0.1, parts.ToArray());
+            _out.WriteLine(FormattableString.Invariant($"{beside} {guard}: given {1e3 * told.Given:0.0000} mJ, unaccounted {told.Unaccounted / told.Given:P3}; in steps of 1 us {1e3 * fine.Given:0.0000} mJ, {fine.Unaccounted / fine.Given:P3}"));
+            Assert.InRange(Math.Abs(fine.Unaccounted) / fine.Given, 0, 0.003);
+            Assert.InRange(Math.Abs(told.Unaccounted) / told.Given, 0, 0.01);
+            Assert.InRange(told.Given / fine.Given, 0.97, 1.03);
+        }
+
+        /// <summary>[sonen-enerji] A switch that empties a capacitor turns its ½·C·V² into heat each time, in a few nanoseconds, and its die warms by it.</summary>
+        [Theory]
+        [InlineData(1e-7, 5000.0)]
+        [InlineData(1e-8, 20000.0)]
+        [InlineData(1e-6, 1000.0)]
+        public void ASwitchIsWarmedByTheCapacitorItEmpties(double farads, double hertz)
+        {
+            const double volts = 24, seconds = 0.05;
+            double ohms = 0.05 / (hertz * farads);   // full again ten times over before the next edge
+            var run = Switched(2e-5, seconds, ("dc-source", "voltage=24;rs=0", "V GND"), ("gnd", "", "GND"), ("resistor", FormattableString.Invariant($"resistance={ohms:R};power=1000"), "V Y"),
+                ("cap-100n", FormattableString.Invariant($"capacitance={farads:R};voltage=50"), "Y GND"), ("siggen-square", FormattableString.Invariant($"frequency={hertz};amplitude=10;duty=0.5"), "G GND"), ("irlz44n", "", "G Y GND"));
+            double each = 0.5 * farads * volts * volts, on = volts / ohms, expected = seconds * (hertz * each + 0.5 * on * on * 0.022);
+            var mosfet = run.Circuit.Circuit.Devices.OfType<Mosfet>().Single();
+            double heat = run.Heat("Q1"), rise = mosfet.Thermal!.TemperatureC - 25, warmed = heat / mosfet.Thermal.ThermalCapacitance * Math.Exp(-0.5 * seconds / (mosfet.Thermal.ThermalResistance * mosfet.Thermal.ThermalCapacitance));
+            _out.WriteLine(FormattableString.Invariant($"{farads:G3} F at {hertz} Hz through {ohms:G4} ohm: {1e3 * heat:0.0000} mJ, by hand {1e3 * expected:0.0000}; its die {rise:0.000} K warmer, by its heat {warmed:0.000}; unaccounted {run.Unaccounted / run.Given:P3}"));
+            Assert.InRange(heat / expected, 0.95, 1.1);
+            Assert.InRange(rise / warmed, 0.9, 1.1);
+            Assert.InRange(Math.Abs(run.Unaccounted) / run.Given, 0, 0.005);
+        }
+
+        /// <summary>[ortak-enerji] The field two windings share holds energy too: up to a seventh of what a period gives was missing while it stood.</summary>
+        [Theory]
+        [InlineData(0.5, false, false)]
+        [InlineData(0.95, false, true)]
+        [InlineData(-0.95, true, false)]
+        [InlineData(0.95, true, true)]
+        public void TwoWindingsShareWhatTheirFieldHolds(double coupling, bool square, bool coils)
+        {
+            const double l1 = 1e-3, l2 = 4e-3;
+            var c = new AnalogCircuit();
+            int a = c.Node("a"), b = c.Node("b"), s = c.Node("s");
+            c.Add(new VoltageSource("V1", a, 0, square ? (Waveform)new PulseWaveform(-5, 5, 1e-3, 0.5e-3, 0, 1e-8, 1e-8) : new SineWaveform(0, 5, 1000)));
+            c.Add(new Resistor("R1", a, b, 5));
+            c.Add(new Resistor("R2", s, 0, 20));
+            IWinding first = coils ? c.Add(new Coil("L1", b, 0, 0.5, l1)) : c.Add(new Inductor("L1", b, 0, l1) { SeriesResistance = 0.5 });
+            IWinding second = coils ? c.Add(new Coil("L2", s, 0, 1, l2)) : c.Add(new Inductor("L2", s, 0, l2) { SeriesResistance = 1 });
+            Winding.Couple(first, second, coupling * Math.Sqrt(l1 * l2));
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 2e-6 });
+            sim.Initialize();
+            var books = new CircuitBooks();
+            books.Follow(sim);
+            double worst = 0, most = 0, given = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                sim.Step(2.3e-5);
+                var all = books.All().ToList();
+                given = all.Sum(x => x.Given);
+                worst = Math.Max(worst, Math.Abs(given - all.Sum(x => x.Heat + x.Held)));
+                most = Math.Max(most, Math.Abs(all.Sum(x => x.Held)));
+            }
+
+            double period = given / 11.5;
+            _out.WriteLine(FormattableString.Invariant($"coupling {coupling}, square {square}: {1e6 * period:0.0} uJ a period, held at most {1e6 * most:0.0} uJ, unaccounted at most {1e6 * worst:0.00} uJ"));
+            Assert.InRange(worst / period, 0, 0.003);
+            Assert.InRange(most / period, 0.02, 1);
         }
 
         /// <summary>A motor's gears and bearings are its heat wherever it turns: a driving car's motors give a few hundredths of what they take on as work on a vehicle, and in a world, whose bodies solve that friction themselves.</summary>

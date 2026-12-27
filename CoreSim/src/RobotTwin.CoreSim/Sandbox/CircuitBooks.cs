@@ -84,10 +84,14 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>
             /// [darbe-isi] A step's energy is the mean of its two ends' powers over it: by its end alone a resistor filling a capacitor
             /// from a square wave made a tenth less heat than the wave gave. After a break its start is not the last step's end.
+            /// [sonen-enerji] A backward Euler step moves its charge at the current it ends with: a supply behind a large
+            /// capacitor gave a fifth more than the mean of the two ends said. What such a step damps away is told by
+            /// AnalogSimulator.HeatAdded.
             /// </summary>
-            public void Took(double dt, bool afterBreak)
+            public void Took(double dt, bool afterBreak, bool trapezoidal)
             {
                 double half = 0.5 * dt;
+                afterBreak |= !trapezoidal;
                 if (_loses && !_takes)   // most of a circuit's parts
                 {
                     double heat = Heat();
@@ -169,13 +173,14 @@ namespace RobotTwin.CoreSim.Sandbox
         public void Follow(AnalogSimulator sim)
         {
             if (ReferenceEquals(_sim, sim)) return;
-            if (_sim != null) _sim.StepTaken -= Took;
+            if (_sim != null) (_sim.StepTaken, _sim.HeatAdded) = (_sim.StepTaken - Took, _sim.HeatAdded - Heated);
             _sim = sim;
             Since = sim.Time;
             _started = sim.Circuit.Devices.Select(d => (d.Stored, d.GivenOn)).ToArray();
             _entries.Clear();
             _all.Clear();
             _parts.Clear();
+            sim.HeatAdded += Heated;
             sim.StepTaken += Took;   // [ariza-api] the run's loads are followed beside it
         }
 
@@ -188,7 +193,14 @@ namespace RobotTwin.CoreSim.Sandbox
             return e;
         }
 
-        private void Took(AnalogDevice[] devices, double dt, bool afterBreak)
+        /// <summary>[sonen-enerji] Heat no power at a step's end tells: its device's, and its teller's.</summary>
+        private void Heated(AnalogDevice device, double joules)
+        {
+            EntryOf(device).Loss += joules;
+            if (device.ToldBy != null) EntryOf(device.ToldBy).Loss += joules;
+        }
+
+        private void Took(AnalogDevice[] devices, double dt, bool afterBreak, bool trapezoidal)
         {
             if (!_parts.TryGetValue(devices, out var list))
             {
@@ -196,7 +208,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 _parts[devices] = list = devices.Where(d => d.ReportsHeat || !double.IsNaN(d.TakenNow)).Select(d => EntryOf(d)).ToArray();
             }
 
-            foreach (var e in list) e.Took(dt, afterBreak);
+            foreach (var e in list) e.Took(dt, afterBreak, trapezoidal);
         }
 
         /// <summary>[devre-enerjisi] Every device of the circuit it follows: what it gave, turned into heat, gave on as work, and holds more than as the count began (J).</summary>

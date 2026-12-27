@@ -349,7 +349,14 @@ namespace RobotTwin.CoreSim.Sandbox
                         m = Math.Max(-most, Math.Min(most, m));
                     }
 
+                    // [ortak-enerji] no step of the circuit gave or took what their shared field holds more or less where they are now
+                    var (da, db) = ((Analog.AnalogDevice)ca.Device, (Analog.AnalogDevice)cb.Device);
+                    double heldA = da.Stored, heldB = db.Stored;
                     Winding.Couple(ca.Device, cb.Device, m);
+                    if (da.Stored == heldA && db.Stored == heldB) continue;
+                    Energy.Restate(EnergyAccount.Electrical, da.Stored - heldA + db.Stored - heldB);
+                    _circuitBooks.Restate(da, da.Stored - heldA);
+                    _circuitBooks.Restate(db, db.Stored - heldB);
                 }
 
             for (int a = 0; a < _coils.Count; a++)

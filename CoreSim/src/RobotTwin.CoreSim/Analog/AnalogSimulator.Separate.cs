@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Analog
 
             int more = _circuit.NodeCount - before;
             if (more == 0) return made;
+            SettleDamped();
 
             // the new nodes after the old ones, the branches after them all
             double[] Grown(double[] was)

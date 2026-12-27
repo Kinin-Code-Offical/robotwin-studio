@@ -577,9 +577,12 @@ namespace RobotTwin.CoreSim.Analog
                 accept.AfterBreak = p.StepsSinceDiscontinuity == 0 && !damped || p.StepAtBreak;   // [edges]
                 accept.AmbientTempC = Options.AmbientTempC;
                 accept.EnableDamage = Options.EnableDamage;
+                accept.Trapezoidal = trapezoidal;
+                accept.Damped = 0;
                 AcceptAll(p, accept);
+                if (accept.Damped > 0 || p.Damped > 0) ShareDamped(p, accept.Damped);
                 if (p.Watching) EndWatched(p);   // [durum-hata] AnalogSimulator.States.cs
-                StepTaken?.Invoke(p.Devices, h, accept.AfterBreak);
+                StepTaken?.Invoke(p.Devices, h, accept.AfterBreak, trapezoidal);
                 if (accept.Events.Count > 0)
                 {
                     p.Events.AddRange(accept.Events);
@@ -725,10 +728,69 @@ namespace RobotTwin.CoreSim.Analog
         }
 
         /// <summary>
-        /// [devre-defteri] After each step a part of the circuit took: its devices and the step's length (s). Parts solved side
-        /// by side call it side by side.
+        /// [devre-defteri] After each step a part of the circuit took: its devices, the step's length (s), whether it began at a
+        /// break, and whether the trapezoidal rule solved it (false: backward Euler). Parts solved side by side call it side by side.
         /// </summary>
-        internal Action<AnalogDevice[], double, bool>? StepTaken;
+        internal Action<AnalogDevice[], double, bool, bool>? StepTaken;
+
+        /// <summary>[sonen-enerji] Heat (J) a device made in a step beyond its power at the step's end times its length; before that step's <see cref="StepTaken"/>.</summary>
+        internal Action<AnalogDevice, double>? HeatAdded;
+
+        /// <summary>
+        /// [sonen-enerji] What the backward Euler rule damped away in a step is heat in what the current went through. A MOSFET
+        /// empties 100 nF through its 20 mΩ in a few nanoseconds, all of it inside the step of 10 ns that follows its edge: at
+        /// that step's end the current is all but over, and the ½·C·V² was nobody's heat (three quarters of what a small valve
+        /// on such a MOSFET took from its supply). What carried it is what makes less heat one step later, when it is over: a
+        /// load that goes on drawing beside it had no part in it. Where nothing makes less, all that made any share it.
+        /// </summary>
+        private void ShareDamped(Part p, double damped)
+        {
+            p.Heating ??= p.Devices.Where(MakesHeatHere).Select(d => (d, ThermalState.Of(d))).ToArray();
+            int n = p.Heating.Length;
+            if (p.HeatThen.Length != n) (p.HeatThen, p.HeatNow) = (new double[n], new double[n]);
+            for (int i = 0; i < n; i++) p.HeatNow[i] = HeatHere(p.Heating[i].Device);
+            if (p.Damped > 0) PayDamped(p, true);
+            p.Damped = damped;
+            (p.HeatThen, p.HeatNow) = (p.HeatNow, p.HeatThen);
+        }
+
+        private void PayDamped(Part p, bool followed)
+        {
+            double joules = p.Damped, all = 0;
+            p.Damped = 0;
+            if (followed)
+                for (int i = 0; i < p.HeatThen.Length; i++) all += Math.Max(0, p.HeatThen[i] - p.HeatNow[i]);
+            followed &= all > 0;
+            if (!followed)
+                foreach (double heat in p.HeatThen) all += heat;
+            if (!(all > 0) || double.IsInfinity(all)) return;
+            for (int i = 0; i < p.HeatThen.Length; i++)
+            {
+                double heat = joules / all * (followed ? p.HeatThen[i] - p.HeatNow[i] : p.HeatThen[i]);
+                if (!(heat > 0)) continue;
+                p.Heating![i].Thermal?.Take(heat);
+                HeatAdded?.Invoke(p.Heating[i].Device, heat);
+            }
+        }
+
+        /// <summary>[sonen-enerji] The parts are about to be laid afresh: what the last step damped is shared without waiting for the next one.</summary>
+        private void SettleDamped()
+        {
+            if (_whole.Damped > 0) PayDamped(_whole, false);
+            if (_parts == null) return;
+            foreach (var p in _parts)
+                if (p.Damped > 0) PayDamped(p, false);
+        }
+
+        /// <summary>A resistance of the circuit's own: not a source, nor what turns part of what it takes into work, nor what is told with another's heat.</summary>
+        private static bool MakesHeatHere(AnalogDevice d) =>
+            d.ReportsHeat && double.IsNaN(d.TakenNow) && !(d is Devices.VoltageSource || d is Devices.CurrentSource || d is Devices.BenchSupply || d is Devices.Relay || d is Devices.Diode { Die: { } });
+
+        private static double HeatHere(AnalogDevice d)
+        {
+            double heat = d is Devices.Battery b ? (b.OpenCircuitVoltage - b.Voltage) * b.Current : d.HeatNow;
+            return heat > 0 ? heat : 0;
+        }
 
         /// <summary>Every device of the part takes the accepted step; while the parts are being found, each one's reads are told apart.</summary>
         private void AcceptAll(Part p, AcceptContext accept)

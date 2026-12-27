@@ -297,6 +297,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             double i = ctx.IsDc ? 0.0 : _geq * v + _ieq;
+            if (!ctx.IsDc && !ctx.Trapezoidal) ctx.Damped += 0.5 * _cEff * (v - _vPrev) * (v - _vPrev);
             _vPrev = v;
             _iPrev = i;
             Voltage = v;
@@ -420,7 +421,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal?.Reset(25);
         }
 
-        internal override double Stored => Energy;
+        internal override double Stored => Energy + Winding.Shared(_couplings, _iPrev);
 
         /// <summary>
         /// [dr-bobin-induksiyon] The voltage the world induces in it from outside (V), driving current from A to B: a magnet
@@ -523,6 +524,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double terminal = ctx.V(A, B);
             double vInductance = terminal - Copper * i + Emf;   // the inductive part, its own and the mutual
             _through.Accept(_iPrev, i);
+            if (!ctx.IsDc && !ctx.Trapezoidal) ctx.Damped += 0.5 * (i - _iPrev) * vInductance * ctx.Dt;
             _iPrev = i;
             _vPrev = ctx.IsDc ? 0.0 : vInductance;
             Current = i;

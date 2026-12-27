@@ -1359,6 +1359,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _coil = circuit.Add(new Inductor(Id + "#lcoil", mid, CoilB, CoilInductance) { SeriesResistance = 0.0 });
             _no = circuit.Add(new Switch(Id + "#no", Common, NormallyOpen, false) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = BounceTime });
             _nc = circuit.Add(new Switch(Id + "#nc", Common, NormallyClosed, true) { OnResistance = ContactResistance, Travel = ContactGap, BounceTime = 2.6 * BounceTime });
+            _coilR.ToldBy = _no.ToldBy = _nc.ToldBy = this;
         }
 
         /// <summary>[role-bobini] Its coil's copper: it warms, its resistance rises, and at the end its enamel lets go.</summary>

@@ -329,7 +329,7 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>Parts solved side by side come side by side: each touches its own windows.</summary>
-        private void Took(AnalogDevice[] devices, double dt, bool afterBreak)
+        private void Took(AnalogDevice[] devices, double dt, bool afterBreak, bool trapezoidal)
         {
             if (!_parts.TryGetValue(devices, out var part)) part = _parts.GetOrAdd(devices, Follow);
             part.Took(dt);

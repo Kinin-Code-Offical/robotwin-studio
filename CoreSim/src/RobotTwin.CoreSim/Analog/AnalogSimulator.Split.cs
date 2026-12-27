@@ -33,6 +33,9 @@ namespace RobotTwin.CoreSim.Analog
             internal int[] Unknowns = Array.Empty<int>();   // the simulator's unknowns: its nodes, ascending, then its branches
             internal int NodeCount;
             internal AnalogDevice[] Devices = Array.Empty<AnalogDevice>();
+            internal (AnalogDevice Device, ThermalState? Thermal)[]? Heating;   // [sonen-enerji] those of them that turn what they take into heat
+            internal double[] HeatThen = Array.Empty<double>(), HeatNow = Array.Empty<double>();   // what each made at the last step's end, and at this one's (W)
+            internal double Damped;   // what the last step damped away and nobody was given yet (J)
             internal MnaSystem Mna = null!;
             internal double[] Scratch = Array.Empty<double>();
             internal bool HasNonlinear;
@@ -422,6 +425,7 @@ namespace RobotTwin.CoreSim.Analog
                     if (devicePart[i] == Idle) devicePart[i] = id;
             }
 
+            SettleDamped();
             var parts = BuildParts(owner, devicePart, count);
             foreach (var p in parts) p.CopyPace(_whole);   // the history is per unknown: every part goes on at the whole circuit's pace
             _parts = parts;
@@ -619,6 +623,7 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Joins every part a device reached into with the device's own; all parts are at <see cref="Time"/>.</summary>
         private void Rejoin()
         {
+            SettleDamped();
             var old = _parts!;
             var join = new int[old.Length];
             for (int i = 0; i < join.Length; i++) join[i] = i;

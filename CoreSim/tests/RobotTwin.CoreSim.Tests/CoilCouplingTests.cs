@@ -139,6 +139,46 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(v2 / expected, 0.97, 1.03);
         }
 
+        /// <summary>
+        /// [ortak-enerji] Two windings with their currents, one falling away from the other: what their shared field holds goes as
+        /// they part, and no step of the circuit gave or took it. The circuit's books and the world's stay closed.
+        /// </summary>
+        [Fact]
+        public void WindingsThatPartTakeTheirSharedFieldOutOfTheBooks()
+        {
+            var w = new WorldDocument();
+            WorldObject Fed(double z, double x, bool held)
+            {
+                var c = w.AddComponent(Lib, "coil", new WorldPose { Z = z });
+                foreach (var (name, value) in new[] { ("turns", Turns.ToString(CultureInfo.InvariantCulture)), ("diameter", "20"), ("length", "10") }) c.Parameters[name] = value;
+                c.IsStatic = held;
+                var v = w.AddComponent(Lib, "dc-source", new WorldPose { X = x });
+                v.Parameters["voltage"] = "5";
+                v.IsStatic = true;
+                w.Connect(new CableEnd { ObjectId = v.Id, Pin = "+" }, new CableEnd { ObjectId = c.Id, Pin = "1" }, 26);
+                w.Connect(new CableEnd { ObjectId = c.Id, Pin = "2" }, new CableEnd { ObjectId = v.Id, Pin = "-" }, 26);
+                return c;
+            }
+
+            Fed(0.512, -0.2, true);
+            var falls = Fed(0.5, 0.2, false);
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false });
+            r.Step(0.002);
+            var coils = r.Compiled!.DevicesByPart.Values.SelectMany(x => x).OfType<Coil>().ToList();
+            double Shared() => coils[0].Current * coils[1].Current * coils[0].Couplings.Select(x => x.M).FirstOrDefault();
+            r.RestartEnergy();
+            r.Physics!.Energy.Reset();
+            r.Physics.EnergyBalance();
+            double before = Shared();
+            for (int i = 0; i < 12; i++) r.Step(0.005);
+            var line = r.Physics.EnergyBalance().Single(x => x.Account == EnergyAccount.Electrical);
+            double told = r.CircuitEnergy().Sum(x => x.Given - x.Heat - x.Held - (double.IsNaN(x.Work) ? 0 : x.Work));
+            double after = Shared();
+            _out.WriteLine($"fell to {(r.TryGetBody(falls.Id, out var b) ? b.Position.Z : double.NaN):F4} m; shared {before * 1e6:F3} uJ, then {after * 1e6:F3}; the world's books short {line.Unaccounted * 1e6:F4} uJ, the circuit's {told * 1e6:F4}");
+            Assert.True(Math.Abs(before) > 5 * Math.Abs(after) && Math.Abs(before) > 1e-6, "they part while they carry their currents");
+            Assert.InRange(Math.Abs(line.Unaccounted), 0, 0.05 * Math.Abs(before));
+        }
+
         [Fact]
         public void TheHeadlessRunnerCouplesThemToo()
         {

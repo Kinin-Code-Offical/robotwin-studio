@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>The magnetic energy in its own inductance (J).</summary>
         public double Energy => 0.5 * Inductance * _iPrev * _iPrev;
 
-        internal override double Stored => Energy;
+        internal override double Stored => Energy + Winding.Shared(_couplings, _iPrev);
 
         public override int BranchCount => 1;
         public override bool IntegratesInBranches => true;   // [durum-hata] its current
@@ -99,9 +99,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             double i = ctx.Unknown(BranchBase);
             double terminal = ctx.V(A, B);
+            double inductive = terminal - EffectiveResistance * i + Emf;   // its own and the mutual part
             _through.Accept(_iPrev, i);
+            if (!ctx.IsDc && !ctx.Trapezoidal) ctx.Damped += 0.5 * (i - _iPrev) * inductive * ctx.Dt;
             _iPrev = i;
-            _vPrev = ctx.IsDc ? 0.0 : terminal - EffectiveResistance * i + Emf;   // the inductive part (own and mutual)
+            _vPrev = ctx.IsDc ? 0.0 : inductive;
             AcceptCopper(terminal, i, ctx);
         }
 

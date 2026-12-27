@@ -57,6 +57,7 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>The parts made again for the devices there are now (what they keep per device is theirs alone), each going on from where it stands.</summary>
         private void DevicesChanged()
         {
+            SettleDamped();
             var whole = new Part
             {
                 Unknowns = _whole.Unknowns,

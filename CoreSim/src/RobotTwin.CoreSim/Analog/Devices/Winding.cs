@@ -72,6 +72,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         }
 
         /// <summary>
+        /// [ortak-enerji] A winding's half of the energy in the field it shares with the others, ½·i·Σ M·i_other (J): two windings hold
+        /// ½·L1·i1² + ½·L2·i2² + M·i1·i2. Below zero where their fields oppose each other, never more than their own two hold.
+        /// </summary>
+        internal static double Shared(List<(IWinding Other, double M)> couplings, double current)
+        {
+            double linked = 0;
+            foreach (var (other, m) in couplings) linked += m * other.PreviousCurrent;
+            return 0.5 * current * linked;
+        }
+
+        /// <summary>
         /// A winding's list of couplings set to <paramref name="m"/> for <paramref name="other"/>; true when one appeared or went
         /// (the circuit's parts are joined anew).
         /// </summary>
