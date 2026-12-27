@@ -152,6 +152,48 @@ namespace RobotTwin.CoreSim.Tests
             else Assert.True(most > 50, most.ToString());
         }
 
+        /// <summary>[bobin-sozu] A 12 V coil on far more is told by its voltage while it lasts, and as a coil when it has burnt: it was a resistor that should have been a stronger one.</summary>
+        [Theory]
+        [InlineData("solenoid-valve-12v", 12.0, false)]
+        [InlineData("solenoid-valve-12v", 36.0, true)]
+        [InlineData("electromagnet", 24.0, true)]
+        public void TooMuchVoltageIsToldAsACoils(string part, double volts, bool over)
+        {
+            var sheet = SpiceExportTests.Circuit("t", ("dc-source", FormattableString.Invariant($"voltage={volts};rs=0"), "V GND"), ("gnd", "", "GND"));
+            var u = sheet.AddPart(Lib, Lib.FindPreset(part) != null ? part : Lib.Presets.First(p => p.PartId == part).Id, new GridPoint(400, 200));
+            ToleranceAndSourceTests.Tie(sheet, u, "+", "V");
+            ToleranceAndSourceTests.Tie(sheet, u, "-", "GND");
+            var compiled = CircuitCompiler.Compile(sheet, Lib);
+            var sim = new AnalogSimulator(compiled.Circuit, new AnalogOptions { MaxStep = 1e-3, QuietMaxStep = 0.1 });
+            sim.Initialize();
+            var stress = new StressTracker();
+            void Run(double seconds)
+            {
+                for (double t = 0; t < seconds; t += 0.1)
+                {
+                    sim.Step(0.1);
+                    stress.Sample(compiled.Circuit, sim.Time);
+                }
+            }
+
+            Run(2);
+            var early = CircuitDiagnostics.Analyze(sheet, Lib, compiled, sim, stress).Where(d => d.Parts.Contains(u.RefDes)).ToList();
+            foreach (var d in early) _out.WriteLine($"{d.Code}: {d.InEnglish().Detail}");
+            if (!over)
+            {
+                Assert.Empty(early);
+                return;
+            }
+
+            Assert.Contains("Coil voltage", Assert.Single(early, d => d.Code == "OVER_RATING").InEnglish().Detail);
+            Run(120);
+            var gone = Assert.Single(CircuitDiagnostics.Analyze(sheet, Lib, compiled, sim, stress), d => d.Code == "FAILED").InEnglish();
+            _out.WriteLine($"{gone.Title} | {gone.Detail} | {gone.Suggestion}");
+            Assert.Equal(EventCodes.InductorBurnt, compiled.DevicesOf(u.RefDes).OfType<Coil>().Single().FailureCode);
+            Assert.Contains("wound for 12 V", gone.Detail);
+            Assert.Contains("coil is wound for this voltage", gone.Suggestion);
+        }
+
         /// <summary>The coils of a machine's valve hang between their pin and the ground: switched from above, they need a diode too.</summary>
         [Fact]
         public void AMachinesValveIsToldOfItsDiode()

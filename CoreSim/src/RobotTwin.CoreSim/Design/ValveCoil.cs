@@ -22,7 +22,7 @@ namespace RobotTwin.CoreSim.Design
 
         /// <summary>A winding for so many volts and watts, of its own inductance where one is given.</summary>
         public static Coil Of(string id, int a, int b, double volts, double watts, double henry = 0) =>
-            new Coil(id, a, b, volts * volts / watts, henry > 0 ? henry : Inductance(volts, watts)) { PowerRating = 1.5 * watts, TempCoefficient = 3930e-6, MaxTempC = 180 };
+            new Coil(id, a, b, volts * volts / watts, henry > 0 ? henry : Inductance(volts, watts)) { PowerRating = 1.5 * watts, RatedVoltage = volts, TempCoefficient = 3930e-6, MaxTempC = 180 };
 
         /// <summary>Whether it holds its plunger in now, having held it or not until now.</summary>
         public static bool Holds(Coil? coil, double ratedAmps, bool held) => coil is { IsFailed: false } && Math.Abs(coil.Current) >= (held ? DropOut : PullIn) * ratedAmps;

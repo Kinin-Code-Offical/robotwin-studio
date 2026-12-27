@@ -26,6 +26,14 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Its inductance now (H).</summary>
         public double Inductance { get; set; }
 
+        /// <summary>[bobin-sozu] The voltage it is wound for (V), held within a tenth; 0 when it is wound for a current.</summary>
+        public double RatedVoltage { get; set; }
+
+        /// <summary>[bobin-sozu] Its enamel gave way: told as the winding it is.</summary>
+        protected override void Burn(AcceptContext ctx) =>
+            Fail(FailureMode.Open, EventCodes.InductorBurnt, $"bobini {Thermal!.TemperatureC:F0} °C'de yandı ({Math.Abs(Voltage):F1} V{(RatedVoltage > 0 ? $", anma {RatedVoltage:G3} V" : string.Empty)})",
+                FormattableString.Invariant($"its coil burnt out at {Thermal.TemperatureC:F0} °C ({Math.Abs(Voltage):F1} V") + (RatedVoltage > 0 ? FormattableString.Invariant($", rated {RatedVoltage:G3} V)") : ")"), ctx);
+
         /// <summary>The voltage induced in it from outside now (V), driving current from A to B through it.</summary>
         public double Emf { get; set; }
 

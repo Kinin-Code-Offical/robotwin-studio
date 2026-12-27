@@ -3991,6 +3991,8 @@
   "Fizik sahnesi kurulamadı: ": "Couldn't set up the physics scene: ",
   "Fizik yok": "No physics",
   "Fişler arası": "Between plugs",
+  "Bobini bu gerilim için sarılmış bir parça seçin ya da bobinin gerilimini düşürün.": "Choose a part whose coil is wound for this voltage, or lower the coil's voltage.",
+  "Bobini bu gerilim için sarılmış bir parça seçin ya da bobinin gerilimini düşürün. Sonra parçayı onarın (değiştirin).": "Choose a part whose coil is wound for this voltage, or lower the coil's voltage. Then repair (replace) the part.",
   "Bobini bu gerilim için sarılmış bir röle seçin ya da bobinin gerilimini düşürün.": "Choose a relay whose coil is wound for this voltage, or lower the coil's voltage.",
   "Bobini bu gerilim için sarılmış bir röle seçin ya da bobinin gerilimini düşürün. Sonra parçayı onarın (değiştirin).": "Choose a relay whose coil is wound for this voltage, or lower the coil's voltage. Then repair (replace) the part.",
   "Telden geçen akım onu, havaya verebildiğinden çok ısıttı.": "The current through the wire heated it more than it could give off to the air.",

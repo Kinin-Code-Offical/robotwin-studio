@@ -489,6 +489,9 @@ namespace RobotTwin.CoreSim.Design
                     break;
                 case Buzzer _:
                     break;
+                case Coil { RatedVoltage: > 0 } wound:   // [bobin-sozu]
+                    yield return new DeviceLoad("VCOIL", "Bobin gerilimi", "V", 1.1 * wound.RatedVoltage, LoadJudged.ByRms, d => ((Coil)d).Voltage, lasting: true, closeByNature: true);
+                    break;
                 case Resistor r when r.PowerRating > 0 && !(r is Thermistor) && !(r is Photoresistor) && !(r is GroundCopper):
                     yield return new DeviceLoad("P", "Güç", "W", r.PowerRating, LoadJudged.ByMean, d => ((Resistor)d).Power, lasting: true);
                     break;
@@ -892,6 +895,10 @@ namespace RobotTwin.CoreSim.Design
                     return reason + $"Bobini {SiValue.Format(r.CoilVoltage, "V")} için sarılmıştır. Üstündeki gerilim onu, havaya verebildiğinden çok ısıttı ve telinin emayesi geçti.";
                 case Switch sw:
                     return reason + ContactsWhy(sw);
+                case Coil { RatedVoltage: > 0 } wound:   // [bobin-sozu]
+                    return reason + $"Bobini {SiValue.Format(wound.RatedVoltage, "V")} için sarılmıştır. Üstündeki gerilim onu, havaya verebildiğinden çok ısıttı ve telinin emayesi geçti.";
+                case Coil _:
+                    return reason + "Sargının direncinde I²·R kadar güç ısıya döner; anma akımı aşılınca telin lakı yanar.";
                 case Resistor r:
                 {
                     double p = Math.Abs(r.Power);
@@ -976,6 +983,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Daha kalın bir tel kullanın ya da akımı azaltın; hattın başına telin taşıyabildiği akımda bir sigorta koyun.";
                 case Relay { Burnt: null }:   // [role-bobini]
                     return CoilIt + " Sonra parçayı onarın (değiştirin).";
+                case Coil _:   // [bobin-sozu]
+                    return WoundIt + " Sonra parçayı onarın (değiştirin).";
                 case Relay _:
                 case Switch _:
                     return "Bu gerilim ve akımı kesebilen bir kontak seçin ya da yükü MOSFET ile anahtarlayın. Bobinli yükün uçlarına ters bir diyot bağlayın. Sonra parçayı onarın (değiştirin).";
@@ -2054,6 +2063,7 @@ namespace RobotTwin.CoreSim.Design
 
         private const string CarryIt = "Akımı azaltın ya da anma akımı daha yüksek bir bobin seçin.";
 
+        private const string WoundIt = "Bobini bu gerilim için sarılmış bir parça seçin ya da bobinin gerilimini düşürün.";
         private const string CoilIt = "Bobini bu gerilim için sarılmış bir röle seçin ya da bobinin gerilimini düşürün.";
 
         private const string LowerIt = "Besleme gerilimini düşürün ya da araya bir regülatör koyun.";
@@ -2122,6 +2132,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
                 case DigitalPin _:
                     return "Yükü transistör/MOSFET ile sürün ya da seri direnci büyütün (pin başına ≤ 20 mA).";
+                case Coil _:   // [bobin-sozu]
+                    return WoundIt;
                 case Relay _ when s.Key == "VCOIL":   // [role-bobini]
                     return CoilIt;
                 case Switch _:   // [kontak-siniri]

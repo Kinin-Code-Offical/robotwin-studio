@@ -352,7 +352,7 @@ namespace RobotTwin.CoreSim
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",
             [TimerBurnt] = "A 555 timer overheated and burnt out: its output or its discharge pin carried too much.",
             [ResistorBurnt] = "A resistor, or a potentiometer's track, burnt open on more power than its rating.",
-            [InductorBurnt] = "An inductor's winding burnt open on more current than its rating.",
+            [InductorBurnt] = "A winding (an inductor's, a valve's, an electromagnet's) burnt open on more current than it bears.",
             [RelayCoilBurnt] = "A relay's coil burnt open on more voltage than it is wound for.",
             [CapacitorOvervoltage] = "A capacitor's dielectric broke down on an overvoltage.",
             [CapacitorReversed] = "An electrolytic capacitor burst on a reverse voltage.",

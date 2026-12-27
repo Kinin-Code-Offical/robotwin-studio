@@ -1144,7 +1144,7 @@ namespace RobotTwin.CoreSim.Design
                     double v = Math.Max(0.1, c.Num("voltage", 12)), i = Math.Max(1e-3, c.Num("current", 0.17)), turns = Math.Max(1, c.Num("turns", 800));
                     var iron = Mechanics.Magnetics.CoilCircuit.Holding(Math.Max(0.005, c.Num("diameter", 20) / 1000), i * turns, Math.Max(0.1, c.Num("hold", 25)));
                     c.Add(new Coil(c.RefDes, c.Pin("+"), c.Pin("-"), v / i, Wound(iron, turns, i * turns, 0.05, "ELECTROMAGNET-" + (c.Text("diameter") is { Length: > 0 } wide ? wide : "20"), "electromagnet"))   // [sargi-enduktans] with nothing on it
-                    { PowerRating = 1.5 * v * i, TempCoefficient = 3930e-6, MaxTempC = 130 });
+                    { PowerRating = 1.5 * v * i, RatedVoltage = v, TempCoefficient = 3930e-6, MaxTempC = 130 });
                 },
                 P("voltage", "Anma gerilimi", "12", "V"), P("current", "Bobin akımı", "0.17", "A"), P("turns", "Sarım", "800", ""),
                 P("diameter", "Çap", "20", "mm"), P("hold", "Tutma kuvveti", "25", "N"))
