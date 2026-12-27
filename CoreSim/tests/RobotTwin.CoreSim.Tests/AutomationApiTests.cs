@@ -164,10 +164,11 @@ namespace RobotTwin.CoreSim.Tests
             var start = PoseOf(v, VehicleRunner.VehicleId);
             v.WritePin(null, "D5", "pwm", 0.7);
             v.WritePin(null, "D6", "pwm", 0.7);
+            foreach (string forwards in new[] { "D7", "D11" }) v.WritePin(null, forwards, "high", 1);
             for (int i = 0; i < 100; i++) v.Step(0.01);
             double moved = (PoseOf(v, VehicleRunner.VehicleId) - start).Length;
             _out.WriteLine($"moved {moved:F3} m");
-            Assert.True(moved > 0.05, "PWM on D5/D6 must drive the wheels through the TB6612 channels");
+            Assert.True(moved > 0.05, "PWM on D5/D6 must drive the wheels through the TB6612FNG");
         }
 
         [Fact]

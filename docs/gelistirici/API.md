@@ -722,7 +722,7 @@ ve montajın hesapları (`assembly.fit`, `assembly.tolerance`, `assembly.bolt`, 
 | `assembly.sync` | `{form?: auto\|with_pcb\|loose_parts, dry_run?}` | `{changed, added, updated, removed, renamed[{from, to}], left[{ref, on_pcb}], cables_added, cables_removed, board_updated, vehicle, notes[], projects[{id, title, own, form, with_pcb, path?, found}], objects, joints, cables}`: taslağın montajı projelerine göre güncellenir, yoksa kurulur: devrenin parçaları, tek kart olarak PCB ve netler boyunca kablolar; proje bir araçsa hepsi şasesinin üstünde (`vehicle`, bunu yapan çağrıda). Kurulu bir araca sonradan gelen parça şasesine takılır: kurulumun koyacağı yere, doluysa en yakın boş yere (`notes` sığmayanı söyler). Montajda elle taşınan, birleştirilen ve kablolanan şeyler kalır; `left` giden parçaları söyler. `edit.undo` geri alır, `assembly.open` gösterir. Dosyası bulunamayan (`found`) proje olduğu gibi kalır |
 | `assembly.add` | `{path, form?, dry_run?}` | aynısı: başka bir .rwproj montaja, olanların yanına gelir |
 | `assembly.remove` | `{project, dry_run?}` | aynısı: bir proje (`id` ya da `title`) kartları, parçaları ve kablolarıyla montajdan çıkar |
-| `assembly.open` | – | taslağın montajı (Montaj'ı ya da boş bir montaj) oturumun dünyası olarak (`world.describe` gibi): `world.edit` ile kurulur |
+| `assembly.open` | `{firmware=false}` | taslağın montajı (Montaj'ı ya da boş bir montaj) oturumun dünyası olarak (`world.describe` gibi): `world.edit` ile kurulur; `firmware` dünya ilerledikçe kartlarının kodunu çalıştırır |
 | `assembly.save` | – | `{objects, joints}`: dünyanın şimdiki hâli taslağa Montaj'ı olarak geri konur; `circuit.save` onu .rwproj'a yazar |
 
 Eskizinden dosyasına bir braket; ölçüleri modelin parametreleri:

@@ -42,8 +42,27 @@ namespace RobotTwin.CoreSim.Automation
             return new SheetReading(sheet.Nx, sheet.Ny, xyz);
         }
 
-        public BodyReading? BodyOf(string objectId) =>
-            _world.Scene.FindBody(objectId) is { } b ? new BodyReading(b.Position, b.Velocity, b.Mass, !b.IsStatic && b.Mass > 0 && !double.IsInfinity(b.Mass)) : null;
+        /// <summary>
+        /// The object as a whole: its mass, where its centre of mass is and how fast that goes. [vurgu-kutle] It was its first
+        /// solid alone: a motor read 21 g beside its 30, its shaft being a body of its own, and a flexible part one of its pieces. The cables' ends it carries are not its own.
+        /// </summary>
+        public BodyReading? BodyOf(string objectId)
+        {
+            if (_world.Scene.FindBody(objectId) is not { } b) return null;
+            bool moves = !b.IsStatic && b.Mass > 0 && !double.IsInfinity(b.Mass);
+            if (!moves) return new BodyReading(b.Position, b.Velocity, b.Mass, false);
+            double mass = 0;
+            Vec3 centre = Vec3.Zero, momentum = Vec3.Zero;
+            foreach (var part in _world.MassesOf(objectId))
+            {
+                if (part.IsStatic || !(part.OwnMass > 0) || double.IsInfinity(part.OwnMass)) continue;
+                mass += part.OwnMass;
+                centre += part.Position * part.OwnMass;
+                momentum += part.Velocity * part.OwnMass;
+            }
+
+            return mass > 0 ? new BodyReading(centre / mass, momentum / mass, mass, true) : new BodyReading(b.Position, b.Velocity, b.OwnMass, true);
+        }
 
         public double ShaftTorque(string objectId) => _world.ShaftTorque(objectId);
 

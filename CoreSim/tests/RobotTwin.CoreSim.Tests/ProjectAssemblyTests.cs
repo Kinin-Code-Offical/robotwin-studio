@@ -151,7 +151,9 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.Null(onBoard.FindPart(r));
                 Assert.DoesNotContain(onBoard.Board!.Components, c => c.RefDes == r);
                 var body = Assert.Single(w.Objects, o => o.Kind == WorldObjectKind.Component && o.Name.StartsWith(r + " ", StringComparison.Ordinal));
-                Assert.Contains(w.Cables, c => (c.A.ObjectId == body.Id && c.B.ObjectId == board.Id) || (c.B.ObjectId == body.Id && c.A.ObjectId == board.Id));
+                // to the board, or, a motor, to its driver, a module of its own that is cabled to the board
+                var to = sch.FindPart(r) is { } p && Lib.Find(p.PartId)!.Symbol == SymbolKind.Motor ? Assert.Single(w.Objects, o => o.Name.StartsWith("U3 ", StringComparison.Ordinal)).Id : board.Id;
+                Assert.Contains(w.Cables, c => (c.A.ObjectId == body.Id && c.B.ObjectId == to) || (c.B.ObjectId == body.Id && c.A.ObjectId == to));
             }
 
             var wc = WorldCompiler.Compile(w, Lib, c => c.Length);
@@ -431,6 +433,32 @@ namespace RobotTwin.CoreSim.Tests
             foreach (var c in w.Cables) _out.WriteLine($"{c.A.ObjectId}:{c.A.Pin} -> {c.B.ObjectId}:{c.B.Pin}");
             Assert.DoesNotContain(w.Cables, c => c.A.ObjectId == c.B.ObjectId);
             Assert.Equal(6, w.Cables.Count);   // the template's six: signal, power and ground to each servo
+        }
+        /// <summary>
+        /// [bos-kart] The board the PCB page made only to show one is no PCB of the project's: a car whose circuit had been
+        /// looked at there came with a bare board beside it on the floor, its cables trailing. Worked on, or asked for, it is taken.
+        /// </summary>
+        [Fact]
+        public void ABoardNobodyWorkedOnIsNotTakenForThePcb()
+        {
+            var sch = VehicleTemplates.ObstacleAvoider(Lib);
+            sch.Board = RobotTwin.CoreSim.Pcb.BoardDocument.Synchronize(sch, Lib);
+            RobotTwin.CoreSim.Pcb.AutoPlacer.Place(sch.Board);
+            sch.Board.Untouched = true;
+            sch = Schematic.FromJson(sch.ToJson());
+            Assert.True(sch.Board!.Untouched);
+
+            bool Boards(AssemblyForm form) => ProjectAssembly.Build(new ProjectPackage { Schematic = sch }, Lib, null, form).Objects.Any(o => o.Kind == WorldObjectKind.Board);
+            Assert.False(Boards(AssemblyForm.Auto));
+            Assert.True(Boards(AssemblyForm.WithPcb));
+            var alone = ProjectAssembly.Build(new ProjectPackage { Schematic = sch }, Lib);
+            var uno = alone.Objects.Single(o => o.PartId == "arduino-uno");
+            Assert.Contains(alone.Joints, j => j.Kind == WorldJointKind.Fixed && j.ObjectA == uno.Id);
+
+            sch.Board.Untouched = false;
+            Assert.True(Boards(AssemblyForm.Auto));
+            Assert.False(Boards(AssemblyForm.LooseParts));
+            Assert.DoesNotContain("ntouched", sch.ToJson());
         }
     }
 }

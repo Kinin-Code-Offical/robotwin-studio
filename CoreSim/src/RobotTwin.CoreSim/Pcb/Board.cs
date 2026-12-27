@@ -700,6 +700,13 @@ namespace RobotTwin.CoreSim.Pcb
         /// </summary>
         public string? Name { get; set; }
 
+        /// <summary>
+        /// [bos-kart] The PCB page made this board to have one to show, and nothing on it was worked on yet: a Montaj then takes
+        /// the parts by themselves. A car whose circuit was only looked at on that page stood beside a bare board on the floor.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Untouched { get; set; }
+
         /// <summary>Board size (the outline's bounding box from the origin).</summary>
         public double Width { get; set; } = 80;
         public double Height { get; set; } = 60;

@@ -95,8 +95,10 @@ namespace RobotTwin.CoreSim.Mechanics
 
         /// <summary>
         /// Arduino Uno robot that avoids obstacles with an HC-SR04: real compiled
-        /// firmware (builtin:obstacle-avoider.hex) drives two TB6612 channels from
-        /// D5/D6; 2S LiPo into VIN. Runs in the obstacle arena.
+        /// firmware (builtin:obstacle-avoider.hex) drives both motors through a TB6612FNG
+        /// (speeds on D5/D6, directions on D7/D8 and D11/D12); 2S LiPo into VIN. Runs in the obstacle arena.
+        /// [geri-cekil] It had two channels that only drive forward: put together on its real chassis, it ran into a corner
+        /// of the arena and could not get out of it.
         /// </summary>
         public static Schematic ObstacleAvoider(PartLibrary lib, string firmware = "builtin:obstacle-avoider.hex")
         {
@@ -112,8 +114,7 @@ namespace RobotTwin.CoreSim.Mechanics
             Tie(sch, lib, uno, "5V", "5V");
             Tie(sch, lib, uno, "D9", "TRIG");
             Tie(sch, lib, uno, "D10", "ECHO");
-            Tie(sch, lib, uno, "D5", "PWML");
-            Tie(sch, lib, uno, "D6", "PWMR");
+            foreach (var (pin, net) in new[] { ("D5", "PWML"), ("D7", "L1"), ("D8", "L2"), ("D6", "PWMR"), ("D11", "R1"), ("D12", "R2") }) Tie(sch, lib, uno, pin, net);
 
             var us = sch.AddPart(lib, "hc-sr04", new GridPoint(28, -14));
             Tie(sch, lib, us, "VCC", "5V");
@@ -121,18 +122,18 @@ namespace RobotTwin.CoreSim.Mechanics
             Tie(sch, lib, us, "TRIG", "TRIG");
             Tie(sch, lib, us, "ECHO", "ECHO");
 
-            var dl = sch.AddPart(lib, "tb6612-ch", new GridPoint(28, 2));
-            var dr = sch.AddPart(lib, "tb6612-ch", new GridPoint(28, 16));
-            var ml = sch.AddPart(lib, "motor-tt", new GridPoint(44, 2));
-            var mr = sch.AddPart(lib, "motor-tt", new GridPoint(44, 16));
-            foreach (var (d, m, pwm, outNet) in new[] { (dl, ml, "PWML", "ML"), (dr, mr, "PWMR", "MR") })
+            var bridge = sch.AddPart(lib, "tb6612fng", new GridPoint(28, 9));
+            foreach (var (pin, net) in new[]
             {
-                Tie(sch, lib, d, "VM", "VBAT");
-                Tie(sch, lib, d, "GND", "GND");
-                Tie(sch, lib, d, "PWM", pwm);
-                Tie(sch, lib, d, "OUT", outNet);
-                Tie(sch, lib, m, "A", outNet);
-                Tie(sch, lib, m, "B", "GND");
+                ("VM", "VBAT"), ("VCC", "5V"), ("STBY", "5V"), ("GND", "GND"), ("GND2", "GND"), ("GND3", "GND"), ("PWMA", "PWML"), ("AIN1", "L1"), ("AIN2", "L2"),
+                ("PWMB", "PWMR"), ("BIN1", "R1"), ("BIN2", "R2"), ("AO1", "ML1"), ("AO2", "ML2"), ("BO1", "MR1"), ("BO2", "MR2")
+            }) Tie(sch, lib, bridge, pin, net);
+            var ml = sch.AddPart(lib, "motor-tt", new GridPoint(48, 4));
+            var mr = sch.AddPart(lib, "motor-tt", new GridPoint(48, 14));
+            foreach (var (m, net) in new[] { (ml, "ML"), (mr, "MR") })
+            {
+                Tie(sch, lib, m, "A", net + "1");
+                Tie(sch, lib, m, "B", net + "2");
             }
 
             sch.Assembly = AssemblyDocument.AutoConfigure(sch, lib, new AssemblyDocument { Kind = VehicleKind.Rover, Arena = "obstacles" });

@@ -27,6 +27,7 @@ namespace RobotTwin.CoreSim.Automation
                 var had = MultiBoard.Existing(sch, name);
                 bool fresh = had == null;
                 var board = BoardDocument.Synchronize(sch, _host.Library, had ?? (name == null ? null : new BoardDocument { Name = name }));
+                board.Untouched = false;
                 BoardEditing.Size(board, p);
                 if (J.Int(p, "layers") is { } layers) BoardEditing.SetLayers(board, layers);
 
@@ -216,6 +217,7 @@ namespace RobotTwin.CoreSim.Automation
 
             if (J.Bool(p, "dry_run", false)) return new JsonObject { ["dry_run"] = true, ["results"] = results };   // [api-atomik] checked, not applied
             if (board.Zones.Count > 0) ZoneFiller.RefillOutdated(board);   // [kart-api] the pours round what is there now, as the page fills them
+            if (pkg.Schematic.Board is { } main) main.Untouched = false;   // [bos-kart]
             Remember(new EditState { Kind = "circuit", Package = Draft.ToBytes() });
             _draft = pkg;
             var json = (JsonObject)PcbJson(pkg.Schematic, name, board);

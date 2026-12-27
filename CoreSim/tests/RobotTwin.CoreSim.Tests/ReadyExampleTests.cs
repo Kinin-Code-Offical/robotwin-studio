@@ -71,6 +71,47 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>
+        /// [geri-cekil] Put together on its chassis it has real corners: in the arena's corner, which its sensor sees askew and too
+        /// late, it stood from its fourth second on, pushing. It backs off now: at once where it sees the wall, and where it is too close
+        /// to hear an echo after 41 readings that say the same, 2.6 s at 64 ms each.
+        /// </summary>
+        [Fact]
+        public void TheObstacleAvoiderPutTogetherKeepsDriving()
+        {
+            var host = new ApiHostOptions();
+            host.FirmwareSearchPath.Add(FirmwareDir());
+            using var s = new ApiSession(host);
+            System.Text.Json.Nodes.JsonNode Ok(string method, string p = "{}") => s.Call(method, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(p)!)!;
+            Ok("world.load", "{\"example\":\"obstacle-avoider\"}");
+            Ok("circuit.open");
+            Ok("assembly.sync");
+            var car = Ok("assembly.open", "{\"firmware\":true}")["objects"]!.AsArray().First(o => (string)o!["name"]! is "Şase" or "Chassis")!;
+            string id = (string)car["id"]!;
+            (double X, double Y) At() => Ok("object.get_pose", "{\"id\":\"" + id + "\"}")["position"] is { } p ? ((double)p[0]!, (double)p[1]!) : default;
+            var at = At();
+            double whole = 0;
+            int stood = 0;
+            for (int second = 1; second <= 20; second++)
+            {
+                double way = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    Ok("sim.step", "{\"dt\":0.2}");
+                    var now = At();
+                    way += Math.Sqrt((now.X - at.X) * (now.X - at.X) + (now.Y - at.Y) * (now.Y - at.Y));
+                    at = now;
+                }
+
+                whole += way;
+                _out.WriteLine($"{second} s: {way:F2} m, at {at.X:F2}, {at.Y:F2}");
+                stood = way > 0.03 ? 0 : stood + 1;
+                Assert.True(stood < 3, $"the robot still stands in its second {second}");
+            }
+
+            Assert.True(whole > 4, $"{whole:F2} m in 20 s");
+        }
+
         /// <summary>The seed is said to be that of everything random; an HC-SR04 read the same distances whatever it was.</summary>
         [Fact]
         public void TheSeedReachesTheUltrasonicSensor()

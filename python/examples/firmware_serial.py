@@ -26,8 +26,10 @@ def main() -> None:
                   f"pos=({o['odom']['position'][0]:+.2f}, {o['odom']['position'][1]:+.2f})  rtf={r['rtf']:.2f}")
         print("serial:", sim.serial_read())
         print("motor driver U3:", sim.part("U3")["devices"][0]["signals"])
-        # Firmware off: Python becomes the controller and drives the TB6612 PWM inputs itself.
+        # Firmware off: Python becomes the controller and drives the TB6612FNG itself: both sides forwards, a duty for each.
         sim.enable_firmware(False)
+        sim.pin_write("D7", "high")
+        sim.pin_write("D11", "high")
         sim.pin_write("D5", "pwm", duty=0.5)
         sim.pin_write("D6", "pwm", duty=0.8)
         r = sim.step(dt=0.05, steps=40, observe=["odom"])

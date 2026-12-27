@@ -637,10 +637,16 @@
   }
  },
  "assembly.open": {
-  "help": "→ describe — opens the draft's assembly (an empty one when it has none: assembly.sync puts it together from the circuit first) as the session's world; world.edit builds it",
+  "help": "{firmware=false} → describe — opens the draft's assembly (an empty one when it has none: assembly.sync puts it together from the circuit first) as the session's world; world.edit builds it; firmware runs its boards' code as sim.step goes",
   "params": {
    "additionalProperties": false,
-   "properties": {},
+   "properties": {
+    "firmware": {
+     "default": false,
+     "description": "firmware=false",
+     "type": "boolean"
+    }
+   },
    "type": "object"
   }
  },

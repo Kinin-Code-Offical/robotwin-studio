@@ -74,10 +74,11 @@ namespace RobotTwin.CoreSim.Tests
             Ok(s, "world.load", "{\"example\":\"obstacle-avoider\",\"arena\":\"empty\",\"firmware\":false}");
             foreach (string pin in new[] { "D5", "D6" })
                 Ok(s, "pin.write", FormattableString.Invariant($"{{\"pin\":\"{pin}\",\"mode\":\"pwm\",\"duty\":{duty}}}"));
+            foreach (string pin in new[] { "D7", "D11" }) Ok(s, "pin.write", $"{{\"pin\":\"{pin}\",\"mode\":\"high\"}}");   // both forwards
             Ok(s, "sim.step", "{\"dt\":1.5}");
             var running = Ok(s, "actuator.list").AsArray().Where(a => a!["duty"] != null).ToList();
-            Assert.Equal(new[] { "driver", "driver", "wheel-motor", "wheel-motor" }, running.Select(a => (string)a!["type"]!).OrderBy(x => x));
-            Assert.All(running, a => Assert.Equal(duty, (double)a!["duty"]!, 6));
+            Assert.Equal(new[] { "driver", "driver", "driver", "driver", "wheel-motor", "wheel-motor" }, running.Select(a => (string)a!["type"]!).OrderBy(x => x));
+            foreach (var a in running) Assert.Equal(((string)a!["name"]!).EndsWith("O2", StringComparison.Ordinal) ? 0 : duty, (double)a["duty"]!, 6);   // each half of the bridge: the far side held low
 
             double Rpm() => (double)Ok(s, "actuator.list").AsArray().First(a => a!["speed_rpm"] != null)!["speed_rpm"]!;
             double before = Rpm(), least = before, most = before;
@@ -91,6 +92,10 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"duty {duty}: {before:F1} rpm, held there {least:F1} … {most:F1}");
             Assert.InRange(least, 0.98 * before, before);
             Assert.InRange(most, before, 1.02 * before);
+
+            Ok(s, "drive.differential", "{\"v\":-0.2}");   // [geri-cekil] the bridge drives it back too
+            Ok(s, "sim.step", "{\"dt\":1.5}");
+            Assert.InRange(Rpm(), -1.05 * 0.2 / 0.033 * 60 / (2 * Math.PI), -0.95 * 0.2 / 0.033 * 60 / (2 * Math.PI));
         }
 
         [Fact]

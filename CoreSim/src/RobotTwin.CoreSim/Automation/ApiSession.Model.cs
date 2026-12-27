@@ -65,12 +65,12 @@ namespace RobotTwin.CoreSim.Automation
         /// </summary>
         private void AddAssemblyMethods()
         {
-            Add("assembly.open", "→ describe — opens the draft's assembly (an empty one when it has none: assembly.sync puts it together from the circuit first) as the session's world; world.edit builds it", p =>
+            Add("assembly.open", "{firmware=false} → describe — opens the draft's assembly (an empty one when it has none: assembly.sync puts it together from the circuit first) as the session's world; world.edit builds it; firmware runs its boards' code as sim.step goes", p =>
             {
                 var draft = Draft;
                 var world = draft.Montaj != null ? Sandbox.WorldDocument.FromBytes(draft.Montaj)
                     : new Sandbox.WorldDocument { Title = (string.IsNullOrWhiteSpace(draft.Schematic.Title) ? NewNames.Of("Proje") : draft.Schematic.Title) + " · " + NewNames.Of("Montaj"), IsAssembly = true, ProjectId = draft.Schematic.EnsureProjectId() };
-                Load(new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = false });
+                Load(new JsonObject { ["world_json"] = world.ToJson(), ["firmware"] = J.Bool(p, "firmware", false) });   // [kurulu-kod]
                 Fresh();
                 _journal.Clear();   // a snapshot from here on is this world, as of world.load
                 return R.Describe();

@@ -65,7 +65,7 @@ namespace RobotWin.Studio.Examples
             new ExampleProject("timer-555", "555: Yanıp Sönen LED", "NE555, iki direnç ve 10 µF kondansatörle LED'i saniyede bir yakıp söndürür. TRIG ve THRES hattını osiloskopta izleyin; dirençleri değiştirip hızını ayarlayın.", "Başlangıç", "I.Chip"),
             new ExampleProject("line-follower", "Araç: Çizgi İzleyen", "İki TCRT5000, 74HC04 ve TB6612 ile analog çizgi izleyen araba. 3D pistte sürüşü, motor akımını ve ısınmayı izleyin.", "İleri", "I.Cube",
                 () => VehicleTemplates.LineFollower(PartLibrary.Default), "assembly"),
-            new ExampleProject("obstacle-avoider", "Araç: Engelden Kaçan (Arduino)", "Uno gerçek derlenmiş yazılımla HC-SR04'ü okur, iki TB6612 kanalıyla motorları sürer. Kodu Kod sayfasında değiştirip yeniden yükleyin.", "İleri", "I.Cube",
+            new ExampleProject("obstacle-avoider", "Araç: Engelden Kaçan (Arduino)", "Uno gerçek derlenmiş yazılımla HC-SR04'ü okur, TB6612FNG köprüsüyle iki motoru ileri geri sürer. Kodu Kod sayfasında değiştirip yeniden yükleyin.", "İleri", "I.Cube",
                 () => VehicleTemplates.ObstacleAvoider(PartLibrary.Default), "assembly"),
             new ExampleProject("quadcopter", "Drone: Mikro Quadcopter", "1S LiPo, fırçalı uçuş kontrolcüsü (PID) ve dört 8520 motor. Boşluk ile kurun, W/S/A/D ve oklarla uçurun.", "İleri", "I.Cube",
                 () => VehicleTemplates.MicroQuadcopter(PartLibrary.Default), "assembly")

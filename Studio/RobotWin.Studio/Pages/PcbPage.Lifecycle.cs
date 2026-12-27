@@ -45,6 +45,7 @@ namespace RobotWin.Studio.Pages
                 var board = BoardDocument.Synchronize(W.Schematic, W.Library);
                 SizeBoardToContent(board);
                 AutoPlacer.Place(board);
+                board.Untouched = true;
                 W.Schematic.Board = board;
             }
 

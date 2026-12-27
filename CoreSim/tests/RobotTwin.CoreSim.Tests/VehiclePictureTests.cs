@@ -226,6 +226,7 @@ namespace RobotTwin.CoreSim.Tests
             using var v = Running(l => VehicleTemplates.ObstacleAvoider(l));
             v.WritePin(null, "D5", "pwm", 0.7);
             v.WritePin(null, "D6", "pwm", 0.7);
+            foreach (string forwards in new[] { "D7", "D11" }) v.WritePin(null, forwards, "high", 1);
             for (int i = 0; i < 40; i++) v.Step(0.01);
             var wheel = v.Mechanics!.Wheels[0].Wheel;
             var turning = v.VisualSurfaces(true).Where(s => (s.Turned(Vec3.UnitX) - v.Mechanics.Body.Orientation.Rotate(Vec3.UnitX)).Length > 1e-6).ToList();

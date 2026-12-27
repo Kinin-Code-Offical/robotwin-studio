@@ -52,6 +52,8 @@ namespace RobotTwin.CoreSim.Tests
                     double own = g.MassKg > 0 ? g.MassKg : motor.MassKg ?? double.NaN;
                     double both = physics.Scene.Bodies.Where(b => !b.IsStatic).Sum(b => b.Mass) - (carried == null ? 0 : physics.BodiesOf(carried.Id).Sum(b => b.Mass));
                     double told = physics.MassesOf(motor.Id).Sum(b => b.Mass);
+                    double read = new PhysicsView(physics).BodyOf(motor.Id)!.Mass;   // [vurgu-kutle] what the app says it weighs
+                    if (Math.Abs(read - own) > 1e-9 * own) wrong.Add($"{id} ({load}): {read * 1000:F2} g read");
                     if (Math.Abs(told - both) > 1e-9 * own) wrong.Add($"{id} ({load}): {told * 1000:F2} g told");
                     if (!(Math.Abs(both - own) <= 1e-9 * own)) wrong.Add($"{id} ({load}): {own * 1000:F2} g, {both * 1000:F2} g in the world");
                 }

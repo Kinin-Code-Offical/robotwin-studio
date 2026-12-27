@@ -130,8 +130,11 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public static string TitleOf(Schematic sch) => string.IsNullOrWhiteSpace(sch.Title) ? "Proje" : sch.Title;
 
-        /// <summary>The project has a PCB with parts placed on it.</summary>
-        public static bool HasPcb(Schematic sch) => sch.Board != null && sch.Board.Components.Count > 0;
+        /// <summary>The project has a PCB with parts placed on it, one somebody worked on ([bos-kart]).</summary>
+        public static bool HasPcb(Schematic sch) => HasBoard(sch) && (!sch.Board!.Untouched || MultiBoard.IsMulti(sch));
+
+        /// <summary>There is a board with parts on it, if only as the PCB page made it: what "with its PCB" can take.</summary>
+        public static bool HasBoard(Schematic sch) => sch.Board != null && sch.Board.Components.Count > 0;
 
         /// <summary>Physical parts of a circuit (what can become a real part).</summary>
         public static List<SchematicPart> PhysicalParts(Schematic sch, PartLibrary library) =>
@@ -880,7 +883,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private static bool UsePcb(AssemblyForm form, Schematic sch, AssemblyReport report)
         {
             if (form == AssemblyForm.LooseParts) return false;
-            bool has = HasPcb(sch);
+            bool has = form == AssemblyForm.WithPcb ? HasBoard(sch) : HasPcb(sch);
             if (form == AssemblyForm.WithPcb && !has) report.Notes.Add($"'{TitleOf(sch)}' projesinin PCB'sinde yerleşik parça yok: parçalar ayrı geldi");
             return has;
         }
