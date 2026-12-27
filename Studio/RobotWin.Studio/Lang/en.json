@@ -13544,6 +13544,8 @@
   "Çıkıntı": "Boss"
  },
  "patterns": {
+  "İçe kaydır: {…}{…} mm (en çok)": "Inset: {0}{1} mm (the most)",
+  "İçe kaydır (tek tek): {…}{…} mm (en çok)": "Inset (each face): {0}{1} mm (the most)",
   "Dışa aktarıldı: {0}": "Exported: {0}",
   "RUN · {…} tarama · {…} µs": "RUN · {0} scans · {1} µs",
   "ESP32 katmanı {…} s'de derlendi": "ESP32 layer compiled in {0} s",

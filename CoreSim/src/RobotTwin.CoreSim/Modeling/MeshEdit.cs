@@ -13,6 +13,9 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>Direction of an extrusion (unit), zero otherwise.</summary>
         public Vec3 Direction { get; set; }
+
+        /// <summary>[ice-al-acik] How far an inset went (mm): less than asked where the face has no more room.</summary>
+        public double Applied { get; set; }
     }
 
     /// <summary>Edit-mode operations on <see cref="PolyMesh"/> (Blender-style).</summary>
@@ -126,7 +129,7 @@ namespace RobotTwin.CoreSim.Modeling
 
         /// <summary>
         /// Insets a face region by <paramref name="thickness"/> (mm) within the faces' plane,
-        /// adding a ring of faces; <paramref name="individual"/> insets every face on its own.
+        /// adding a ring of faces (<see cref="FaceInset"/>); <paramref name="individual"/> insets every face on its own.
         /// </summary>
         public static EditResult InsetFaces(PolyMesh m, IEnumerable<int> faces, double thickness, bool individual = false)
         {
@@ -135,11 +138,12 @@ namespace RobotTwin.CoreSim.Modeling
             if (list.Count == 0) return result;
             if (individual)
             {
-                foreach (int f in list)
+                foreach (int f in list)   // (one face alone keeps its place in the list, and its loop is filled by itself)
                 {
                     var r = InsetRegion(m, new HashSet<int> { f }, thickness);
                     result.Faces.AddRange(r.Faces);
                     result.Vertices.AddRange(r.Vertices);
+                    result.Applied = Math.Max(result.Applied, r.Applied);
                 }
 
                 return result;
@@ -151,71 +155,9 @@ namespace RobotTwin.CoreSim.Modeling
         private static EditResult InsetRegion(PolyMesh m, HashSet<int> sel, double t)
         {
             var result = new EditResult();
-            var directed = new HashSet<long>();
-            foreach (int f in sel)
-            {
-                var loop = m.Faces[f];
-                for (int k = 0; k < loop.Length; k++) directed.Add(Dir(loop[k], loop[(k + 1) % loop.Length]));
-            }
-
-            // boundary: next/prev along the region outline
-            var next = new Dictionary<int, int>();
-            var prev = new Dictionary<int, int>();
-            var boundary = new List<(int A, int B)>();
-            foreach (int f in sel)
-            {
-                var loop = m.Faces[f];
-                for (int k = 0; k < loop.Length; k++)
-                {
-                    int a = loop[k], b = loop[(k + 1) % loop.Length];
-                    if (directed.Contains(Dir(b, a))) continue;
-                    boundary.Add((a, b));
-                    next[a] = b;
-                    prev[b] = a;
-                }
-            }
-
-            if (boundary.Count == 0) return result;
-            var vertNormal = new Dictionary<int, Vec3>();
-            foreach (int f in sel)
-            {
-                var n = m.FaceNormalRaw(f);
-                foreach (int v in m.Faces[f]) vertNormal[v] = (vertNormal.TryGetValue(v, out var acc) ? acc : Vec3.Zero) + n;
-            }
-
-            var newIndex = new Dictionary<int, int>();
-            foreach (var (a, _) in boundary)
-            {
-                if (newIndex.ContainsKey(a) || !prev.ContainsKey(a) || !next.ContainsKey(a)) continue;
-                var p = m.Vertices[prev[a]];
-                var v = m.Vertices[a];
-                var q = m.Vertices[next[a]];
-                var n = vertNormal[a].Normalized();
-                var in1 = n.Cross((v - p).Normalized()).Normalized();
-                var in2 = n.Cross((q - v).Normalized()).Normalized();
-                double denom = 1 + in1.Dot(in2);
-                var offset = denom > 0.05 ? (in1 + in2) * (t / denom) : (in1 + in2).Normalized() * t;
-                newIndex[a] = m.AddVertex(v + offset);
-            }
-
-            foreach (var (a, b) in boundary)
-            {
-                if (!newIndex.TryGetValue(a, out int a2) || !newIndex.TryGetValue(b, out int b2)) continue;
-                m.Faces.Add(new[] { a, b, b2, a2 });
-            }
-
-            foreach (int f in sel)
-            {
-                var loop = m.Faces[f];
-                for (int k = 0; k < loop.Length; k++)
-                {
-                    if (newIndex.TryGetValue(loop[k], out int nv)) loop[k] = nv;
-                }
-            }
-
-            result.Faces.AddRange(sel);
-            result.Vertices.AddRange(VerticesOfFaces(m, sel));
-            result.Direction = AverageNormal(m, sel);
+            result.Applied = FaceInset.Apply(m, sel, t, result);
+            result.Vertices.AddRange(VerticesOfFaces(m, result.Faces));
+            result.Direction = AverageNormal(m, new HashSet<int>(result.Faces));
             return result;
         }
 

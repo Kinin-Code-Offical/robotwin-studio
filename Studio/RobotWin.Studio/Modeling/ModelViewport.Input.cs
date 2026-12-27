@@ -1040,7 +1040,9 @@ namespace RobotWin.Studio.Modeling
                     var r = MeshEdit.InsetFaces(mesh, m.Faces, Math.Max(0, thick) * m.LocalPerWorld, m.Individual);
                     _ed.SetEditMesh(mesh);
                     _ed.SelectResult(r);
-                    m.Header = $"İçe kaydır{(m.Individual ? " (tek tek)" : string.Empty)}: {typedText}{thick:0.###} mm";
+                    double went = m.LocalPerWorld > 0 ? r.Applied / m.LocalPerWorld : thick;   // (less where the face has no more room)
+                    bool most = went < thick * (1 - 1e-9);
+                    m.Header = $"İçe kaydır{(m.Individual ? " (tek tek)" : string.Empty)}: {typedText}{(most ? went : thick):0.###} mm{(most ? " (en çok)" : string.Empty)}";
                     RefreshEditMesh();
                     return;
                 }

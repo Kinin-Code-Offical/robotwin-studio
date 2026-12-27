@@ -1213,6 +1213,11 @@ namespace RobotWin.Studio.Pages
                 var em = _ed.EditMesh!;
                 int top = Enumerable.Range(0, em.Faces.Count).Where(f => em.FaceNormal(f).Z > 0.9).OrderByDescending(f => em.FaceArea(f)).First();
                 double v0 = em.Volume();
+                var onTop = _vp.Cam.ProjectPoint(_ed.Doc.WorldMatrix(b2).Apply(em.FaceCenter(top)));
+                _vp.EditClick(onTop, false);
+                Check("a click takes the whole flat face", _ed.SelFaces.Count > 1 && Math.Abs(_ed.SelFaces.Sum(em.FaceArea) - (20 * 20 - Math.PI * 16)) < 1, _ed.SelFaces.Count + " pieces, " + _ed.SelFaces.Sum(em.FaceArea).ToString("0.#") + " mm²");
+                _vp.EditClick(onTop, false);
+                Check("another takes its piece", _ed.SelFaces.Count == 1, _ed.SelFaces.Count.ToString());
                 _ed.SelectElements(Array.Empty<int>(), new[] { top }, false);
                 var ps = _vp.Cam.ProjectPoint(_ed.Doc.WorldMatrix(b2).Apply(em.FaceCenter(top)));
                 _vp.StartModal(ModalKind.Inset, ps);

@@ -694,22 +694,14 @@ namespace RobotWin.Studio.Modeling
             Changed?.Invoke(ModelChange.Selection);
         }
 
-        /// <summary>Toggles one element (Shift+click).</summary>
-        public void ToggleElement(IReadOnlyCollection<int> verts, int face)
+        /// <summary>Toggles one corner or edge (Shift+click).</summary>
+        public void ToggleElement(IReadOnlyCollection<int> verts)
         {
-            if (Element == ElementMode.Face)
+            bool all = verts.All(SelVerts.Contains);
+            foreach (int v in verts)
             {
-                if (face < 0) return;
-                if (!SelFaces.Remove(face)) SelFaces.Add(face);
-            }
-            else
-            {
-                bool all = verts.All(SelVerts.Contains);
-                foreach (int v in verts)
-                {
-                    if (all) SelVerts.Remove(v);
-                    else SelVerts.Add(v);
-                }
+                if (all) SelVerts.Remove(v);
+                else SelVerts.Add(v);
             }
 
             Changed?.Invoke(ModelChange.Selection);

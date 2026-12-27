@@ -794,6 +794,30 @@ namespace RobotWin.Studio.Modeling
             return flat;
         }
 
+        /// <summary>The pieces of the flat face a polygon is one of, where that is cut into triangles; else the polygon alone.</summary>
+        private static List<int> FlatFace(Entry e, int face)
+        {
+            var beside = new Dictionary<int, List<int>>();
+            for (int i = 0; i < e.Edges!.Length; i++)
+            {
+                if (!WithinFlat(e, i)) continue;
+                var (_, _, one, two) = e.Edges[i];
+                foreach (var (f, g) in new[] { (one, two), (two, one) })
+                {
+                    if (!beside.TryGetValue(f, out var near)) beside[f] = near = new List<int>();
+                    near.Add(g);
+                }
+            }
+
+            var pieces = new List<int> { face };
+            var seen = new HashSet<int> { face };
+            for (int i = 0; i < pieces.Count; i++)
+                if (beside.TryGetValue(pieces[i], out var near))
+                    foreach (int g in near)
+                        if (seen.Add(g)) pieces.Add(g);
+            return pieces;
+        }
+
         /// <summary>How many of a mesh's edges lie inside a flat face cut into triangles.</summary>
         internal static int CountFlatInside(PolyMesh mesh)
         {
@@ -1141,7 +1165,7 @@ namespace RobotWin.Studio.Modeling
 
         private Entry? EditEntry => _ed.Active != null && _entries.TryGetValue(_ed.Active.Id, out var e) && e.IsEdit ? e : null;
 
-        private void EditClick(Point p, bool extend)
+        internal void EditClick(Point p, bool extend)
         {
             var e = EditEntry;
             if (e == null) return;
@@ -1155,8 +1179,11 @@ namespace RobotWin.Studio.Modeling
                     return;
                 }
 
-                if (extend) _ed.ToggleElement(Array.Empty<int>(), face);
-                else _ed.SelectElements(Array.Empty<int>(), new[] { face }, false);
+                // [ice-al-acik] a flat face with a hole is one face, whatever pieces it is kept in; clicked again, the piece under the pointer
+                var whole = FlatFace(e, face);
+                bool all = whole.All(_ed.SelFaces.Contains);
+                if (extend) _ed.SelectElements(Array.Empty<int>(), whole, !all, all);
+                else _ed.SelectElements(Array.Empty<int>(), all && whole.Count > 1 && _ed.SelFaces.Count == whole.Count ? new List<int> { face } : whole, false);
                 return;
             }
 
@@ -1182,7 +1209,7 @@ namespace RobotWin.Studio.Modeling
                     return;
                 }
 
-                if (extend) _ed.ToggleElement(new[] { best }, -1);
+                if (extend) _ed.ToggleElement(new[] { best });
                 else _ed.SelectElements(new[] { best }, Array.Empty<int>(), false);
                 return;
             }
@@ -1210,7 +1237,7 @@ namespace RobotWin.Studio.Modeling
                 return;
             }
 
-            if (extend) _ed.ToggleElement(new[] { bestE.A, bestE.B }, -1);
+            if (extend) _ed.ToggleElement(new[] { bestE.A, bestE.B });
             else _ed.SelectElements(new[] { bestE.A, bestE.B }, Array.Empty<int>(), false);
         }
 
