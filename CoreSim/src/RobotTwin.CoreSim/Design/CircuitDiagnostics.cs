@@ -1607,6 +1607,26 @@ namespace RobotTwin.CoreSim.Design
                 }
             }
 
+            foreach (var (part, def, _) in m.Parts.Values)   // [surucu-kilidi]
+            {
+                if (def.Id is not (MotionParts.A4988Id or MotionParts.Drv8825Id or MotionParts.Tmc2209Id)) continue;
+                string[] outputs = def.Id == MotionParts.A4988Id ? new[] { "1A", "1B", "2A", "2B" } : new[] { "A1", "A2", "B1", "B2" };
+                string supply = def.Id == MotionParts.Tmc2209Id ? "VM" : "VMOT";
+                bool told = false;
+                foreach (string pin in outputs)
+                {
+                    if (m.Net(part.RefDes, pin) is not { } net) continue;
+                    bool On(string other) => string.Equals(m.Net(part.RefDes, other), net, StringComparison.OrdinalIgnoreCase);
+                    if (!On("GND") && !On("GND2") && !On(supply)) continue;
+                    list.Add(Shorted(part.RefDes, def.Id, pin, On(supply) ? OutputShort.ToSupply : OutputShort.ToGround, pin));
+                    told = true;
+                }
+
+                if (told || !(m.Sim?.Time > 0) || m.Compiled?.DevicesOf(part.RefDes).OfType<StepperDriver>().FirstOrDefault(d => !d.IsFailed) is not { Short: not OutputShort.None } chip) continue;
+                if (chip.Short != OutputShort.AcrossPhase || !string.Equals(m.Net(part.RefDes, outputs[chip.ShortedOutput]), m.Net(part.RefDes, outputs[chip.ShortedOutput ^ 1]), StringComparison.OrdinalIgnoreCase))   // (else PINS_JOINED tells it)
+                    list.Add(Shorted(part.RefDes, def.Id, outputs[chip.ShortedOutput], chip.Short, outputs[chip.ShortedOutput ^ 1]));
+            }
+
             if (m.Sim == null || m.Compiled == null) return;
             foreach (var (part, _, _) in m.Parts.Values)   // [sinir-adim]
             {
@@ -1664,6 +1684,23 @@ namespace RobotTwin.CoreSim.Design
                         I($"Çıkış akımı {tripped.OverCurrentTrip:0.##} A'e ulaşınca sürücü köprüyü kapatıyor ve {tripped.OverCurrentRetry * 1e3:0.##} ms sonra yeniden deniyor. Motor kilitli ya da çıkış kısa devre."),
                         "Motorun önünü açın, çıkıştaki kısa devreyi giderin ya da daha yüksek akımlı bir sürücü kullanın.", part.RefDes));
             }
+        }
+
+        /// <summary>[surucu-kilidi] A stepper driver's shorted output, and what its chip does about it.</summary>
+        private static Diagnosis Shorted(string refdes, string chip, string pin, OutputShort to, string other)
+        {
+            bool allegro = chip == MotionParts.A4988Id, locks = chip == MotionParts.Drv8825Id || allegro && to == OutputShort.ToGround;
+            string trip = allegro ? "2.1" : "3", by = allegro ? "SLP" : "RST", supply = allegro ? "VDD" : "VMOT";
+            return new Diagnosis(DiagnosisSeverity.Error, "DRIVER_SHORT",
+                refdes + ": " + (to == OutputShort.AcrossPhase ? $"{pin} ile {other} çıkışları" : $"{pin} çıkışı {(to == OutputShort.ToGround ? "toprağa" : "beslemeye")}") + " kısa devre",
+                locks ? $"Çip bu kısa devrede {trip.Replace('.', ',')} A'de köprülerini kapatır; {by} ucu alçalıp yükselene ya da {supply} kesilene kadar açmaz."
+                    : "Sürücünün akımı motordan değil, kısa devreden geçer.",
+                "Çıkışı kısa devre eden bağlantıyı kaldırın, sonra sürücüyü sıfırlayın.", refdes)
+            {
+                TitleEnglish = refdes + ": " + (to == OutputShort.AcrossPhase ? $"outputs {pin} and {other} are shorted" : $"output {pin} is shorted to {(to == OutputShort.ToGround ? "ground" : "its supply")}"),
+                DetailEnglish = locks ? $"At this short the chip turns its bridges off at {trip} A and keeps them off until {by} goes low and high again or {supply} is removed."
+                    : "The driver's current runs through the short, not through the motor."
+            };
         }
 
         private static void CheckRegulators(Model m, List<Diagnosis> list, double ambientC)

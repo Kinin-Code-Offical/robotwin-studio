@@ -831,6 +831,8 @@ Two more drivers sit beside the A4988, with the same pinout:
 
 Set the current limit with the driver's **Current limit** value; it stands for the Vref setting on the board.
 
+If a motor lead touches ground, an A4988 and a DRV8825 turn off and stay off; a DRV8825 does so for a lead on the supply and a shorted winding too. Remove the short, then take SLP (A4988) or RST (DRV8825) low and high again.
+
 **A Z axis with an Arduino:** the `z-axis-stepper` firmware in the **Stepper Z axis with Arduino** template (built in, no libraries) drives an A4988 from an Uno: D2 → DIR, D3 → STEP, D8 → EN. It lifts the carriage 40 mm on a T8 lead screw and lowers it again, raising and lowering the speed at a steady acceleration (the ramp AccelStepper makes). A motor started at full speed without a ramp stalls; ramped, it follows.
 
 The physics is not an animation. Gears and screws are joined by constraints in the solver, as engineering multibody programs do it. The motor's torque comes from the load, the efficiency, the backlash and the bearing friction. Solving each tooth touching the next with collisions would be slow and unstable, so gears meet in the meshing constraint rather than through their bodies. If you want to use your own 3D models, join them with hinges or slides using the **Join** tool, then pair them with **Add component → Gear, belt, lead screw, cam**. The physics works the same way.

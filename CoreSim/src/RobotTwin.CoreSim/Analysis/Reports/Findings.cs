@@ -35,7 +35,7 @@ namespace RobotTwin.CoreSim.Analysis.Reports
         /// <summary>The event codes each kind is read from (the parts report them against their own limits).</summary>
         private static readonly Dictionary<string, string> ByEvent = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            [EventCodes.PinOvercurrent] = "overcurrent", [EventCodes.PinDriverBurnt] = "overcurrent", [EventCodes.DriverOvercurrent] = "overcurrent", [EventCodes.DriverCurrentShutdown] = "overcurrent",
+            [EventCodes.PinOvercurrent] = "overcurrent", [EventCodes.PinDriverBurnt] = "overcurrent", [EventCodes.DriverOvercurrent] = "overcurrent", [EventCodes.DriverShortShutdown] = "overcurrent", [EventCodes.DriverCurrentShutdown] = "overcurrent",
             [EventCodes.DiodeOvercurrent] = "overcurrent", [EventCodes.TransistorOvercurrent] = "overcurrent", [EventCodes.BmsOverCurrent] = "overcurrent",
             [EventCodes.FuseBlown] = "overcurrent", [EventCodes.MeterFuseBlown] = "overcurrent",
             [EventCodes.DriverOverheated] = "overheat", [EventCodes.DriverThermalShutdown] = "overheat", [EventCodes.DiodeOverheated] = "overheat", [EventCodes.TransistorOverheated] = "overheat",

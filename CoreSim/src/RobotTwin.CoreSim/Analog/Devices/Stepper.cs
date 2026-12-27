@@ -488,13 +488,24 @@ namespace RobotTwin.CoreSim.Analog.Devices
         Tmc2209
     }
 
+    /// <summary>[surucu-kilidi] What an output of a stepper driver is shorted to.</summary>
+    public enum OutputShort
+    {
+        None,
+        ToGround,
+        ToSupply,
+
+        /// <summary>To the other output of its phase, where a winding should be.</summary>
+        AcrossPhase
+    }
+
     /// <summary>
     /// [stepper] A stepper driver on its carrier (A4988, DRV8825, TMC2209): the translator counts rising edges on STEP (in
     /// the direction DIR gives) at the resolution its microstep pins set, and drives each phase's current to the sine and
     /// cosine of that position times the current limit, through an H-bridge fed from VMOT. The current regulation is the
     /// chopper's average: it holds the current while the supply can, and runs out of voltage when the winding's back-EMF and
     /// inductance ask more, so the torque falls with speed as it does on the bench. EN high, SLEEP or RESET low, VMOT under
-    /// the chip's minimum or a hot chip turn the bridges off.
+    /// the chip's minimum or a hot chip turn the bridges off, [surucu-kilidi] and a shorted output until the chip is reset.
     /// </summary>
     public sealed class StepperDriver : AnalogDevice
     {
@@ -552,7 +563,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// </summary>
         public int Fault { get; set; } = -1;
 
-        private double FaultSink => _hot && !IsFailed ? 1 / 1500.0 : 1e-9;
+        private double FaultSink => (_hot || Latched) && !IsFailed ? 1 / 1500.0 : 1e-9;
 
         /// <summary>The current limit (A, the peak of each phase's sine), as the carrier's Vref sets it.</summary>
         public double CurrentLimit { get; set; } = 1.0;
@@ -621,6 +632,34 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>[sinir-adim] Too hot, it holds its outputs off until it has cooled.</summary>
         public bool InThermalShutdown => _hot;
+
+        /// <summary>
+        /// [surucu-kilidi] What one of its switches carries (A) when the chip takes the output for shorted: A4988 2.1 A (Allegro), DRV8825 3 A
+        /// (TI SLVSA73F). A TMC2209's own figure was not found: a short of 3 A is told of, and it goes on.
+        /// </summary>
+        public double OverCurrentTrip => Chip == StepperChip.A4988 ? 2.1 : 3.0;
+
+        private const double OverCurrentDeglitch = 3e-6;   // s (DRV8825)
+
+        /// <summary>[surucu-kilidi] What an output is shorted to: as it is now, or as it was when the chip locked itself off.</summary>
+        public OutputShort Short { get; private set; }
+
+        /// <summary>[surucu-kilidi] The shorted output: 0 and 1 of the first phase, 2 and 3 of the second.</summary>
+        public int ShortedOutput { get; private set; }
+
+        /// <summary>
+        /// [surucu-kilidi] Its bridges are off for a short until it is reset: an A4988 through SLEEP or VDD, for a short to ground (one to the supply
+        /// or across the winding its current regulator chops); a DRV8825 through RESET or VMOT, for any.
+        /// </summary>
+        public bool Latched { get; private set; }
+
+        private bool Latches(OutputShort to) => to != OutputShort.None && (Chip == StepperChip.Drv8825 || Chip == StepperChip.A4988 && to == OutputShort.ToGround);
+
+        private double _shortSince = double.PositiveInfinity;
+        private readonly double[] _jumpedAt = { double.PositiveInfinity, double.PositiveInfinity };   // when a phase's current jumped, as a winding's cannot
+        private AnalogCircuit? _circuit;
+
+        public override void Setup(AnalogCircuit circuit) => _circuit = circuit;
 
         /// <summary>[sinir-adim] Its motor supply is below what its chip starts from; or its logic has none.</summary>
         public bool SupplyMissing => _vmot <= MinimumVmot;
@@ -709,17 +748,105 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _readyAt = double.PositiveInfinity;
             _stepHigh = _hot = false;
             _edgeTime = double.NaN;
+            Unlatch();
             Thermal.Reset(25.0);
         }
 
         public override void Repair()
         {
             base.Repair();
+            Unlatch();
             Thermal.Reset(25.0);
         }
 
+        private void Unlatch()
+        {
+            Latched = false;
+            Short = OutputShort.None;
+            _shortSince = _jumpedAt[0] = _jumpedAt[1] = double.PositiveInfinity;
+        }
+
+        /// <summary>
+        /// [surucu-kilidi] What an output is shorted to in the state just solved. The bridge is an average here, so the current of its switch is worked
+        /// out: what leaves a pair for elsewhere is what holds it off the middle of its supply, it runs through whatever is at the output, and
+        /// a switch turned on takes the whole supply over that and half the bridge.
+        /// </summary>
+        private OutputShort Shorted(AcceptContext ctx, out int output)
+        {
+            output = 0;
+            for (int p = 0; p < 2; p++)
+            {
+                int a = p == 0 ? _out1[0] : _out2[0], b = p == 0 ? _out1[1] : _out2[1];
+                double va = ctx.V(a, Gnd), vb = ctx.V(b, Gnd), away = CommonMode(p) * (_vmot - va - vb);   // A, out of the pair
+                if (Math.Abs(away) > 0.01)
+                {
+                    bool down = away > 0;
+                    double most = _vmot / OverCurrentTrip - 0.5 * OnResistance;   // Ω, what lets that much through
+                    bool Low(double v)
+                    {
+                        double ohms = (down ? v : _vmot - v) / Math.Abs(away);
+                        return ohms > -0.2 && ohms < most;
+                    }
+
+                    bool first = Low(va), second = Low(vb);
+                    if (first || second)
+                    {
+                        // Which of the two it is the voltages alone do not always say: 100 Ω at the other one can put this one at nought too.
+                        var rail = new Dictionary<int, bool> { [down ? Gnd : Vmot] = true };
+                        bool Tied(int node, double ohms) => _circuit != null && DigitalPin.Nearest(_circuit, node, rail, ohms, 12, out _);
+                        bool at = Tied(a, 12), other = Tied(b, 12);
+                        if (first && second || first && at || second && other)
+                        {
+                            output = 2 * p + (at != other ? (at ? 0 : 1) : Math.Abs(down ? va : _vmot - va) <= Math.Abs(down ? vb : _vmot - vb) ? 0 : 1);
+                            return down ? OutputShort.ToGround : OutputShort.ToSupply;
+                        }
+                    }
+                }
+
+                if (ctx.Time >= _jumpedAt[p])
+                {
+                    output = 2 * p;
+                    return OutputShort.AcrossPhase;
+                }
+            }
+
+            return OutputShort.None;
+        }
+
+        /// <summary>[surucu-kilidi] After a step: a short that lasts is told, and turns the chip off where its sheet says so.</summary>
+        private void LookForShort(AcceptContext ctx)
+        {
+            int output = 0;
+            var found = Enabled && !IsFailed ? Shorted(ctx, out output) : OutputShort.None;
+            if (found == OutputShort.None)
+            {
+                (Short, _shortSince) = (OutputShort.None, double.PositiveInfinity);
+                return;
+            }
+
+            if (double.IsPositiveInfinity(_shortSince)) _shortSince = ctx.Time - ctx.Dt;
+            if (ctx.Time < _shortSince + OverCurrentDeglitch) return;
+            (Short, ShortedOutput, Latched) = (found, output, Latches(found));
+            if (!Latched) return;
+            string by = Chip == StepperChip.A4988 ? "SLP" : "RST";
+            ctx.Events.Add(new AnalogEvent(ctx.Time, Id, AnalogEventKind.Warning, EventCodes.DriverShortShutdown,
+                $"çıkışı kısa devre: {OverCurrentTrip:G3} A'de köprülerini kapattı, {by} ucuyla sıfırlanana kadar kapalı kalır",
+                Invariant($"an output is shorted: the bridges turned off at {OverCurrentTrip:G3} A and stay off until {by} resets the chip")));
+        }
+
+        // [surucu-kilidi] of its eight switches, each output's to its supply and to its ground: with the bridges off nothing else is left of them
+        private readonly BodyDiode[] _toSupply = { new BodyDiode(), new BodyDiode(), new BodyDiode(), new BodyDiode() }, _fromGround = { new BodyDiode(), new BodyDiode(), new BodyDiode(), new BodyDiode() };
+
+        private bool Floats(int phase) => Failure != FailureMode.Open && !Enabled && (_decay[phase] == 0 || _spent[phase]);
+
         public override void BeginStep(StepInfo step)
         {
+            for (int k = 0; k < 4; k++)
+            {
+                _toSupply[k].BeginStep();
+                _fromGround[k].BeginStep();
+            }
+
             var (t1, t2) = Enabled ? Currents(PositionAt(step.Time)) : (0, 0);
             // [surucu-kisa] a TMC2209 moves its targets all through a step and the currents go with them: drawn about where they began, its supply
             // gave 1 to 5 % too much
@@ -769,7 +896,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 int k = BranchBase + p, a = p == 0 ? _out1[0] : _out2[0], b = p == 0 ? _out1[1] : _out2[1];
                 // The phase current leaves the bridge at xA, goes through the winding and comes back at xB.
                 ctx.AddBranchCurrent(b, a, k);
-                StampCommonMode(ctx, a, b);
+                StampCommonMode(ctx, a, b, CommonMode(p));
                 if (Failure == FailureMode.Open)
                 {
                     ctx.AddMatrix(k, k, 1.0);   // a burnt bridge: no current
@@ -792,6 +919,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     ctx.AddRowNode(k, a, 1.0);
                     ctx.AddRowNode(k, b, -1.0);
                     ctx.AddMatrix(k, k, OffResistance);
+                    for (int side = 0; side < 2; side++)
+                    {
+                        _toSupply[2 * p + side].Stamp(ctx, side == 0 ? a : b, Vmot);
+                        _fromGround[2 * p + side].Stamp(ctx, Gnd, side == 0 ? a : b);
+                    }
+
                     continue;
                 }
 
@@ -868,9 +1001,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// through the winding), [devre-isi] half of it back to GND and half to VMOT, as legs that spend half their time on
         /// each take it (all of it went to GND, and a load across one output was fed by nothing).
         /// </summary>
-        private void StampCommonMode(StampContext ctx, int a, int b)
+        private void StampCommonMode(StampContext ctx, int a, int b, double g)
         {
-            double g = CommonMode;
             void G(int row, int col, double v)
             {
                 if (row > 0 && col > 0) ctx.AddMatrix(row - 1, col - 1, v);
@@ -893,7 +1025,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
         }
 
-        private double CommonMode => Failure == FailureMode.Open ? 1e-6 : 0.1;   // S, each output of a pair to the middle of the supply; nothing to speak of once burnt
+        // S, each output of a pair to the middle of the supply; nothing to speak of once burnt, [surucu-kilidi] or switched off with its windings
+        // empty: a driver that was off gave a grounded output 1.2 A and warmed itself with 7 W
+        private double CommonMode(int phase) => Failure == FailureMode.Open || !Enabled && (_decay[phase] == 0 || _spent[phase]) ? 1e-6 : 0.1;
 
         /// <summary>[sifira-inis] The next instant a winding's current, let go by the bridge, reaches zero.</summary>
         public override double NextBreakpoint(double time)
@@ -928,9 +1062,21 @@ namespace RobotTwin.CoreSim.Analog.Devices
                 lost += Failure == FailureMode.Open ? 0 : !Enabled && (_decay[p] == 0 || _spent[p]) ? OffResistance * _i[p] * _i[p]
                     : OnResistance * _i[p] * _i[p] + (Enabled ? 0 : 1.4 * Math.Abs(_i[p]));
                 double middle = 0.5 * (ctx.V(p == 0 ? _out1[0] : _out2[0], Gnd) + ctx.V(p == 0 ? _out1[1] : _out2[1], Gnd) - _vmot);
-                lost += 2 * CommonMode * middle * middle;
+                lost += 2 * CommonMode(p) * middle * middle;
                 int a = p == 0 ? _out1[0] : _out2[0], b = p == 0 ? _out1[1] : _out2[1];
                 _u[p] = ctx.V(a, b);
+                for (int side = 0; side < 2 && Floats(p); side++)
+                {
+                    int at = side == 0 ? a : b;
+                    double up = ctx.V(at, Vmot), down = ctx.V(Gnd, at);
+                    lost += _toSupply[2 * p + side].Current(up) * up + _fromGround[2 * p + side].Current(down) * down;
+                }
+
+                // [surucu-kilidi] in a few microseconds no winding's current goes that far: what lies between the outputs is a resistance, a short
+                // for as long as the voltage over it says so (a capacitor's rises at once), and as nothing else is at them
+                if (Enabled && !ctx.IsDc && ctx.Dt <= OverCurrentDeglitch && Math.Abs(_i[p] - was) > 0.1) _jumpedAt[p] = ctx.Time;
+                if (!Enabled || ctx.IsDc || Math.Abs(2 * CommonMode(p) * middle) > 0.01 ||
+                    Math.Abs(_i[p]) > 0.02 && Math.Abs(_u[p]) > (_vmot / OverCurrentTrip - OnResistance) * Math.Abs(_i[p])) _jumpedAt[p] = double.PositiveInfinity;
                 // The decaying current has reached zero: the diodes stop conducting.
                 if (!Enabled && _decay[p] != 0 && (Math.Abs(_i[p]) < 1e-3 || Math.Sign(_i[p]) == _decay[p]))
                 {
@@ -983,7 +1129,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
             else if (double.IsPositiveInfinity(_readyAt)) _readyAt = ctx.IsDc ? ctx.Time : ctx.Time + Settles;
             if (Chip == StepperChip.A4988 ? vdd <= 3.0 : _vmot <= MinimumVmot) Position = 0;
             bool awake = (Sleep < 0 || High(Sleep, true)) && (ResetPin < 0 || High(ResetPin, true));
-            bool on = powered && ctx.Time >= _readyAt - 1e-12 && !High(Enable, false) && awake && !_hot && !IsFailed;
+            if (Latched && (Chip == StepperChip.A4988 ? vdd <= 3.0 || Sleep >= 0 && !High(Sleep, true) : _vmot <= MinimumVmot || ResetPin >= 0 && !High(ResetPin, true))) Unlatch();
+            if (!Latched && !ctx.IsDc) LookForShort(ctx);
+            bool on = powered && ctx.Time >= _readyAt - 1e-12 && !High(Enable, false) && awake && !_hot && !IsFailed && !Latched;
             if (powered && ResetPin >= 0 && !High(ResetPin, true)) Position = 0;   // RESET low: the translator goes home
             bool m1 = High(Ms1, false), m2 = High(Ms2, false), m3 = High(Ms3, false);
             Microsteps = Chip switch
@@ -1068,6 +1216,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             sink.Write(Id, "POS", Position);
             sink.Write(Id, "STEPS", Steps);
             sink.Write(Id, "EN", Enabled ? 1 : 0);
+            sink.Write(Id, "LATCHED", Latched ? 1 : 0);   // [surucu-kilidi]
             sink.Write(Id, "T", Thermal.TemperatureC);
             sink.Write(Id, "PLOSS", _loss);   // [cf-enerji-defteri]
         }

@@ -828,6 +828,8 @@ A4988'in yanında iki sürücü daha var; ayakları aynıdır:
 
 Akım sınırını sürücünün **Akım sınırı** değeriyle ayarlayın; bu, karttaki Vref ayarının karşılığıdır.
 
+Bir motor ucu toprağa değerse A4988 ve DRV8825 kapanıp kilitlenir; DRV8825 beslemeye değen uçta ve kısa devre sargıda da kilitlenir. Kısa devreyi giderin, sonra A4988'de SLP'yi, DRV8825'te RST'yi alçaltıp yükseltin.
+
 **Arduino ile Z ekseni:** **Arduino ile step motorlu Z ekseni** şablonundaki `z-axis-stepper` yazılımı (yerleşik, kütüphanesiz) bir Uno'dan A4988'i sürer: D2 → DIR, D3 → STEP, D8 → EN. Taşıyıcıyı T8 vidalı milde 40 mm kaldırır ve indirir. Hızı sabit ivmeyle artırıp azaltır (AccelStepper'ın yaptığı rampa). Rampasız tam hızla başlayan motor durur, rampayla başlayan izler.
 
 Fizik bir animasyon değildir. Dişliler ve vida kısıt çözücüyle bağlanır (sanayideki çok gövdeli dinamik programları da böyle yapar). Motorun torkunu yük, verim, boşluk ve rulman sürtünmesi belirler. Dişlerin birbirine tek tek değmesini çarpışmayla çözmek hem yavaş hem kararsız olurdu; dişliler bu yüzden kendi gövdelerinde değil, kavrama kısıtında buluşur. Kendi 3B modelinizi kullanmak isterseniz **Bağla** aracıyla menteşe ya da kızak kurun, sonra **Bileşen ekle → Dişli, kayış, vidalı mil, kam** ile eşleyin. Fizik aynı yoldan çalışır.

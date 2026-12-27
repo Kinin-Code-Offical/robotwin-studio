@@ -304,18 +304,18 @@ namespace RobotTwin.CoreSim.Tests
         [Fact]
         public void AStepperDriversOutputLoadedToGroundIsFedByItsSupply()
         {
-            // One output of a sleeping bridge through 100 Ω to ground: what the load takes, the supply gives.
+            // One output of a bridge that holds its motor through 100 Ω to ground: what the load takes, the supply gives.
             var c = new AnalogCircuit();
             int vm = c.Node("VM"), a1 = c.Node("A1"), a2 = c.Node("A2"), b1 = c.Node("B1"), b2 = c.Node("B2"), vdd = c.Node("VDD");
             var feeds = c.Add(new VoltageSource("V", vm, 0, new DcWaveform(12)));
             var logic = c.Add(new VoltageSource("L", vdd, 0, new DcWaveform(5)));
-            var driver = c.Add(new StepperDriver("U", StepperChip.A4988, vm, 0, a1, a2, b1, b2, vdd, 0, 0, vdd, 0, 0, 0, vdd, vdd));
-            c.Add(new StepperMotor("M", a1, a2, b1, b2));
+            var driver = c.Add(new StepperDriver("U", StepperChip.A4988, vm, 0, a1, a2, b1, b2, vdd, 0, 0, 0, 0, 0, 0, vdd, vdd));
+            var motor = c.Add(new StepperMotor("M", a1, a2, b1, b2));
             var load = c.Add(new Resistor("RL", a1, 0, 100));
             Settled(c, 0.2);
             double given = Math.Abs(feeds.Voltage * feeds.Current) + Math.Abs(logic.Voltage * logic.Current);
             Assert.True(load.Power > 0.01, $"the load takes {load.Power} W");
-            Assert.InRange(given - load.Power - CircuitBooks.HeatNow(driver), -2e-3, 2e-3);   // (the motor's windings take the rest)
+            Assert.InRange(given - load.Power - CircuitBooks.HeatNow(driver) - CircuitBooks.HeatNow(motor), -2e-3, 2e-3);
         }
     }
 }

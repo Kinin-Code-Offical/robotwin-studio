@@ -101,6 +101,7 @@ namespace RobotTwin.CoreSim
         public const string ChipOvervoltage = "chip_overvoltage";
         public const string DriverCurrentShutdown = "driver_current_shutdown";
         public const string DriverThermalShutdown = "driver_thermal_shutdown";
+        public const string DriverShortShutdown = "driver_short_shutdown";   // [surucu-kilidi]
         public const string LampFilamentBroken = "lamp_filament_broken";
         public const string TimerBurnt = "timer_burnt";   // [zamanlayici-555]
         public const string ResistorBurnt = "resistor_burnt";
@@ -348,6 +349,7 @@ namespace RobotTwin.CoreSim
             [DriverOvervoltage] = "A motor driver's supply passed its rating and its bridge gave in.",
             [ChipOvervoltage] = "A chip got more than its highest supply and burnt out: a board's program stops with it, a module no longer works.",
             [DriverCurrentShutdown] = "A motor driver turned its bridge off on too much current; it tries again by itself.",
+            [DriverShortShutdown] = "A stepper driver found an output shorted and turned its bridges off; they stay off until the chip is reset.",
             [DriverThermalShutdown] = "A motor driver turned its outputs off on its own temperature; it goes on once it has cooled.",
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",
             [TimerBurnt] = "A 555 timer overheated and burnt out: its output or its discharge pin carried too much.",

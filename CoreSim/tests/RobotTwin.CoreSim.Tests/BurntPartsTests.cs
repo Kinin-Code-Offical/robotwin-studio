@@ -105,9 +105,9 @@ namespace RobotTwin.CoreSim.Tests
         {
             var c = new AnalogCircuit();
             int v = c.Node("v"), vdd = c.Node("vdd");
-            var supply = c.Add(new VoltageSource("V1", v, 0, 24) { SeriesResistance = 0.05 });
+            var supply = c.Add(new VoltageSource("V1", v, 0, 24) { SeriesResistance = 1 });
             c.Add(new VoltageSource("V2", vdd, 0, 5));
-            // both outputs of each phase tied to the supply: the current goes round the bridges its shutdown opens
+            // both outputs of each phase tied to the supply, its own supply pin to ground: the current goes through the bridges' body diodes, on or off
             var chip = c.Add(new StepperDriver("U1", StepperChip.A4988, 0, 0, v, v, v, v, vdd, 0, 0, vdd, 0, 0, 0, 0, 0));
             var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 1e-3 });
             sim.Initialize();

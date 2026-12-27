@@ -499,8 +499,8 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(StepperChip.A4988, 0.02, 0.05, 0.0)]
         [InlineData(StepperChip.A4988, 2.0, 2.0, 0.0)]
         [InlineData(StepperChip.A4988, 0.02, 0.1, 20e-6)]
-        [InlineData(StepperChip.Drv8825, 0.02, 2.0, 0.0)]
-        [InlineData(StepperChip.Drv8825, 2.0, 0.05, 0.0)]
+        [InlineData(StepperChip.Drv8825, 0.02, 5.0, 0.0)]
+        [InlineData(StepperChip.Drv8825, 2.0, 4.0, 0.0)]   // (over 3 A through a switch it locks itself off: StepperShortTests)
         [InlineData(StepperChip.Tmc2209, 0.02, 0.05, 0.0)]
         [InlineData(StepperChip.Tmc2209, 2.0, 2.0, 0.0)]
         public void ADriverHoldsItsCurrentWhereNoWindingDoes(StepperChip chip, double supplyOhm, double ohm, double henry)
@@ -523,7 +523,7 @@ namespace RobotTwin.CoreSim.Tests
         [InlineData(StepperChip.Tmc2209)]
         public void AWeakSupplyLocksItsDriverOutForAMillisecondAtATime(StepperChip chip)
         {
-            var (mean, _, opened, steps, d) = OnLoads(chip, 60, 2, 0);
+            var (mean, _, opened, steps, d) = OnLoads(chip, 60, chip == StepperChip.Drv8825 ? 5 : 2, 0);
             _out.WriteLine(FormattableString.Invariant($"{chip}: {mean:0.000} A, opened {opened} times, {d.Lockouts} lockouts, {steps} steps"));
             Assert.InRange(opened, 5, 40);   // at most one a millisecond
             Assert.InRange(d.Lockouts, opened - 1, opened);
