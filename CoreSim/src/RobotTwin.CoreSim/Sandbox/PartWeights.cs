@@ -55,6 +55,11 @@ namespace RobotTwin.CoreSim.Sandbox
             return Grams.TryGetValue(part, out g) ? g / 1000 : (double?)null;
         }
 
+        /// <summary>[modul-isi] Parts that are a small circuit board on its header; an RGB LED and what a panel holds only have their wires drawn so.</summary>
+        public static bool OnItsBoard(Design.PartDefinition def) =>
+            (def.Footprint.StartsWith("HDR-", StringComparison.OrdinalIgnoreCase) || def.Footprint.StartsWith("MODULE-", StringComparison.OrdinalIgnoreCase)) &&
+            !(def.Id is "led-rgb" or "fuse-box" or "rcd");
+
         /// <summary>The table's keys (part|preset), for its test.</summary>
         public static IEnumerable<string> Keys => Grams.Keys;
     }

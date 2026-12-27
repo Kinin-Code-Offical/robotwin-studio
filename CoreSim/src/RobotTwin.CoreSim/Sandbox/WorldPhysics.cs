@@ -120,6 +120,12 @@ namespace RobotTwin.CoreSim.Sandbox
             /// <summary>[shared] Its body a stand-in box: nothing is known of the part's shape (its heat then the part's datasheet's).</summary>
             public bool StandIn;
 
+            /// <summary>
+            /// [modul-isi] A stand-in of which no one knows what its heat leaves by. A module on its own board is weighed, and as large as its model: its board
+            /// holds its heat and sheds it from both its faces. Through the best of its resistors alone, a line sensor of 0.14 W read 75 °C.
+            /// </summary>
+            public bool HeatUnknown => StandIn && double.IsNaN(SpecificHeat);
+
             /// <summary>[govde-zarf] The package its heat leaves through, where its body stands on leads (m).</summary>
             public Vec3? HeatSize;
 

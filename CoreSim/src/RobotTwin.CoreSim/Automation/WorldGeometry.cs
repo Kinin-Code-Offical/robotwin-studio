@@ -365,7 +365,12 @@ namespace RobotTwin.CoreSim.Automation
 
             var standIn = Weighing(0.01);
             standIn.Assumed = true;   // [badges] no package of its own: its size is its model's where the app has one, its heat its datasheet's
-            if (Sandbox.PartWeights.Of(o) is double weight) (standIn.MassKg, standIn.Weighed) = (weight, true);
+            if (Sandbox.PartWeights.Of(o) is double weight)
+            {
+                (standIn.MassKg, standIn.Weighed) = (weight, true);
+                if (def != null && Sandbox.PartWeights.OnItsBoard(def)) standIn.SpecificHeat = 900;   // [modul-isi] a small board with its chips: glass and epoxy, copper, silicon
+            }
+
             return standIn;
         }
 
@@ -421,6 +426,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             if (Models3D.ModelBody.Of(o, _library) is not { } model)
             {
+                if (g.Assumed) g.SpecificHeat = double.NaN;   // [modul-isi] (a board of no known size)
                 if ((g.Max - g.Min).Length <= 0) (g.Min, g.Max) = (new Vec3(-0.015, -0.01, 0), new Vec3(0.015, 0.01, 0.012));   // no size known: a plain block
                 return g;
             }

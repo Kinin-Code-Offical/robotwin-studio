@@ -137,7 +137,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private static void CoverCell(ThermalNode n, int cell, double area)
         {
-            if (n.Item.StandIn) return;
+            if (n.Item.HeatUnknown) return;
             n.Covered += area;
             if (n.Field == null || cell < 0) return;
             if (n.CoveredCells?.Length != n.Field.Count) n.CoveredCells = new double[n.Field.Count];
@@ -334,7 +334,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             string floor = Scene.GroundMaterialAt(contacts[0].Point.X, contacts[0].Point.Y);
             if (!_floorSolids.TryGetValue(floor, out var solid)) _floorSolids[floor] = solid = FloorSolid(floor);
-            if (n.Item.StandIn) return;   // (nothing known of its shape: its datasheet says what it sheds)
+            if (n.Item.HeatUnknown) return;   // (nothing known of its shape: its datasheet says what it sheds)
             if (!Conductance(n, null, solid, 0.1, contacts, n.GroundFor, out double g, out double area, out bool face, out var at, out var u, out var v)) return;
             if (face) n.Covered += area;
             n.GGround = g;
@@ -376,8 +376,8 @@ namespace RobotTwin.CoreSim.Sandbox
             path.For += h;
             if (face)
             {
-                if (!a.Item.StandIn) a.Covered += area;
-                if (!b.Item.StandIn) b.Covered += area;
+                if (!a.Item.HeatUnknown) a.Covered += area;
+                if (!b.Item.HeatUnknown) b.Covered += area;
             }
 
             // where in each part: the cells under it, a face's share of it each

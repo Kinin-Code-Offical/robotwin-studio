@@ -80,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A LED strip in a world is as warm as its LEDs' data sheets say.** The strip's own rise was added to nearly the whole of each LED's: a 150 mm white strip on 12 V read 103 °C and now reads 63 °C. Tests: PackageHeatTests [serit-isi]
 - **A quadrature encoder at rest on an edge no longer chatters.** Its Hall latches switch with the hysteresis real ones have, so a shaft trembling at a line gives no counts. Tests: EncoderLineTests [kodlayici-titreme]
 - **A motor in a circuit warms as the same motor in a world.** It now has its body's weight and faces, its winding's share and, on a yellow gear motor, its plastic gearbox. A TT motor jammed on 6 V burns after 81 s on the bench and after 82 s in a world. Tests: MotorHeatTests [motor-isi]
+- **A module warms as its board lets it.** In a world a sensor module shed all its heat through one of its resistors: a line sensor of 0.14 W read 75 °C. It now holds what its board weighs and cools by its faces, and stands 8 K over its room. Tests: ModuleHeatTests [modul-isi]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 

@@ -259,7 +259,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // [shared] a stand-in body (nothing known of the part's shape: a 30 × 20 × 12 mm, 10 g box) holds the heat its
                 // datasheet gives the part, not the box's: a quarter-watt resistor's body held fifty times its own and stayed
                 // near the room's while its element read 87 °C (the test session). A mass given for the part is its own.
-                if (it.StandIn && !(o.MassKg is double given && given > 0))
+                if (it.HeatUnknown && !(o.MassKg is double given && given > 0))
                 {
                     double cth = 0;
                     foreach (var d in node.Devices)
@@ -1128,7 +1128,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 n.Rated = rated;
                 n.GStill = stillAir * n.Area;
                 n.GRated = Math.Max(0, rated - n.GStill);
-                if (n.Item.StandIn && rated > 0 && n.GStill > rated)
+                if (n.Item.HeatUnknown && rated > 0 && n.GStill > rated)
                 {
                     // [shared] a stand-in body's surface sheds what the part's datasheet says, not the box's (a draught still
                     // adds to it in proportion): the element then reads its body's temperature

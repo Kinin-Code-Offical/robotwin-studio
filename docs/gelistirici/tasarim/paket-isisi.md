@@ -49,6 +49,7 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 8. **Hava çekirdekli sargı ile silikon ped, tezgâhta kendi yüzeyinden soğur**: 15 W/m²K, yani durgun hava ile ışınımın oda üstü 50 K'deki toplamı.
 9. **Zenerlerin ısıl direnci ve en yüksek sıcaklığı sayfalarından alınır.**
 10. **Bobin dik duran bir ferrit makaradır**, yatık bir direnç gövdesi değil: kartta kendi bacak aralığı, dünyada kendi boyu ve ağırlığı vardır. Isısını da o ağırlık tutar.
+11. **Kendi kartı olan modül, kartının tuttuğu ve yüzeylerinin attığı ısıyla ısınır** (ağırlığı × 900 J/kgK, modelinin boyu). Dünya onu bugüne kadar şekli bilinmeyen bir kutu sayıyor, bütün ısısını en iyi direncinin yolundan atıyordu: 0,14 W çeken çizgi sensörü 75 °C okuyordu. Şimdi odasının 8 K üstünde durur.
 
 ## Sınırlar
 
@@ -60,5 +61,7 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 - Eğrilerden okuma payı yaklaşık %5'tir. Modelin sapması DO-41, TO-92 ve TO-220 FET'te en çok %5, DO-35'te %7, TIP31'de %13'tür; SOT-23'te 1 ms ve altında %21, 10 ms'den sonra %4'tür.
 
 ## Doğrulama
+
+`ModuleHeatTests`: dört modülün yüzeyinden attığı ısı 10,5–11,8 W/m²K, tuttuğu ısı ağırlığının verdiği kadardır.
 
 `PackageHeatTests`: DO-41, DO-35, TO-92 ve iki TO-220'nin eğrileri; bir uzun adımın çok sayıda kısa adıma eşitliği; sonunda sayfanın toplam direnci; direncin 5 saniyelik aşırı yükü; on parçanın devrede ve dünyada aynı sıcaklığı.
