@@ -830,6 +830,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>[motor-thermal] The winding's part of <see cref="ThermalState.ThermalCapacitance"/> (the rest: the housing).</summary>
         public double WindingCapacitanceShare { get; set; } = 0.1;
 
+        /// <summary>[motor-isi] The plastic box its gears are in: what it holds (J/K), what goes to it from the can and from it to the air (W/K). Nothing of a motor whose gears are in its can.</summary>
+        internal (double Capacity, double FromCan, double ToAir) Gearbox { get; set; }
+
+        /// <summary>[motor-isi] The share of its friction that is in its gears.</summary>
+        internal double GearFriction { get; set; }
+
+        /// <summary>[motor-isi] What the air an outrunner's bell stirs takes of the housing at 1000 rad/s (W/K), more or less as its speed to the 0.6: a small body's in a stream.</summary>
+        internal double BellCooling { get; set; }
+
+        private double _gearboxC = 25.0;
+
         /// <summary>
         /// [motor-thermal] The magnets' temperature coefficient (1/K): a hot motor's flux, so its back-EMF and torque
         /// constant, drops (ferrite −0.2 %/K, the small DC motors' default; NdFeB −0.12 %/K). It spins faster unloaded and
@@ -1084,7 +1095,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// [motor-thermal] One step of the two-node network, implicit (stable at any step): the winding takes the copper
         /// loss, the housing the friction losses; winding → housing → air.
         /// </summary>
-        private void AdvanceThermal(double copper, double friction, double dt, double ambientC)
+        private void AdvanceThermal(double copper, double friction, double gears, double dt, double ambientC)
         {
             if (Thermal.Driven)
             {
@@ -1095,7 +1106,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             if (!_caseReady || !Thermal.Initialized)
             {
                 if (!Thermal.Initialized) Thermal.Reset(ambientC);
-                CaseTemperatureC = Thermal.TemperatureC;
+                CaseTemperatureC = _gearboxC = Thermal.TemperatureC;
                 _caseReady = true;
             }
 
@@ -1104,11 +1115,32 @@ namespace RobotTwin.CoreSim.Analog.Devices
             double rwc = Math.Max(1e-6, WindingResistanceShare * r), rca = Math.Max(1e-6, r - rwc);
             double cw = Math.Max(1e-9, WindingCapacitanceShare * c), cc = Math.Max(1e-9, c - cw);
             double tw = Thermal.TemperatureC, tc = CaseTemperatureC;
+            double shed = 1 / rca;
+            if (BellCooling > 0) shed += BellCooling * Math.Pow(Math.Abs(AngularVelocity) / 1000, 0.6);   // [motor-isi]
+            var (held, clip, open) = Gearbox;
+            double box = 0, warmed = 0, heat = friction + gears;
+            if (held > 0)
+            {
+                // [motor-isi] the gearbox, solved with the other two: its own row put into the can's
+                double inGears = GearFriction * friction + gears;
+                shed -= 1 / (1 / clip + 1 / open);
+                heat -= inGears;
+                box = held / dt + clip + open;
+                warmed = held / dt * _gearboxC + inGears + open * ambientC;
+            }
+
             double a11 = cw / dt + 1 / rwc, a12 = -1 / rwc, b1 = cw / dt * tw + copper;
-            double a21 = -1 / rwc, a22 = cc / dt + 1 / rwc + 1 / rca, b2 = cc / dt * tc + friction + ambientC / rca;
+            double a21 = -1 / rwc, a22 = cc / dt + 1 / rwc + shed, b2 = cc / dt * tc + heat + ambientC * shed;
+            if (held > 0)
+            {
+                a22 += clip - clip * clip / box;
+                b2 += clip * warmed / box;
+            }
+
             double det = a11 * a22 - a12 * a21;
             Thermal.Set((b1 * a22 - a12 * b2) / det);
             CaseTemperatureC = (a11 * b2 - a21 * b1) / det;
+            if (held > 0) _gearboxC = (warmed + clip * CaseTemperatureC) / box;
         }
 
         public override void BeginStep(StepInfo step)
@@ -1247,7 +1279,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             GearLoss = _loadUsed * w / GearRatio * (_shareUsed - 1);
             if (_bench is double.NaN) FrictionLoss = GearLoss = 0;   // what turns it from outside
             _teeth = Slide(_teeth, w * ctx.Dt);
-            AdvanceThermal(CopperLoss, FrictionLoss + GearLoss + IronLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
+            AdvanceThermal(CopperLoss, FrictionLoss + IronLoss, GearLoss, ctx.Dt, ctx.AmbientTempC);   // [motor-thermal]
             if (ctx.EnableDamage && !IsFailed && Thermal.TemperatureC > MaxWindingTempC)
             {
                 Fail(FailureMode.Open, EventCodes.MotorWindingBurnt, $"sargı {Thermal.TemperatureC:F0} °C'de yandı ({Math.Abs(i):F2} A, motor zorlanıyor/kilitli olabilir)",

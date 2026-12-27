@@ -154,7 +154,7 @@ namespace RobotTwin.CoreSim.Design
                     def.Build(built);
                     SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(refDes, pin));   // [ters-besleme]
                     InputJunctions.Lay(built, def, part.PresetId);   // [giris-siniri]
-                    PartHeat.Lay(built, def);   // [paket-isi]
+                    PartHeat.Lay(built, def, library);   // [paket-isi]
                 }
                 catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                 {

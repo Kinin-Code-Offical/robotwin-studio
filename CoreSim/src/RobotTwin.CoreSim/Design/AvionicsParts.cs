@@ -143,7 +143,7 @@ namespace RobotTwin.CoreSim.Design
             // 2212 1000 Kv outrunner + 30 A ESC, DC-equivalent: 11.1 V → 11 100 rpm unloaded, R ≈ 0.11 Ω (≈ 100 A stall), I0 ≈ 0.5 A.
             lib.AddPreset(new PartPreset("motor-2212-1000kv", "2212 1000 Kv fırçasız + ESC (DC eşdeğeri)", "dc-motor", StandardParts.Electromechanical,
                 "RC eğitim uçağı motoru, 3S 11.1 V, 10×4.7\" pervane ile ≈ 9 N statik itki. Ortalama ESC + BLDC davranışı DC motor eşdeğeriyle.",
-                Map("model=2212 1000Kv;voltage=11.1;rpm=11100;i0=0.5;istall=100;gear=1;inductance=20u;inertia=2.4e-5;rth=8;cth=25")));
+                Map("model=2212 1000Kv;voltage=11.1;rpm=11100;i0=0.5;istall=100;gear=1;inductance=20u;inertia=2.4e-5;rth=8")));
         }
 
         private static void Preset(PartLibrary lib, string id, string description)

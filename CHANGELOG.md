@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A zener is as warm as its data sheet says.** A BZX55 had 120 K/W for the 300 of its sheet and a 1N47xx 60 for its 110, so both ran too cool. At their rated power they are now at the sheets' highest temperature, 175 °C. Tests: PackageHeatTests [zener-isi]
 - **A LED strip in a world is as warm as its LEDs' data sheets say.** The strip's own rise was added to nearly the whole of each LED's: a 150 mm white strip on 12 V read 103 °C and now reads 63 °C. Tests: PackageHeatTests [serit-isi]
 - **A quadrature encoder at rest on an edge no longer chatters.** Its Hall latches switch with the hysteresis real ones have, so a shaft trembling at a line gives no counts. Tests: EncoderLineTests [kodlayici-titreme]
+- **A motor in a circuit warms as the same motor in a world.** It now has its body's weight and faces, its winding's share and, on a yellow gear motor, its plastic gearbox. A TT motor jammed on 6 V burns after 81 s on the bench and after 82 s in a world. Tests: MotorHeatTests [motor-isi]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 

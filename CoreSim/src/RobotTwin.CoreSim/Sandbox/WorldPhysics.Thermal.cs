@@ -401,10 +401,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private void SplitMotor(WorldObject o, ThermalNode mount, DcMotor motor, double mass)
         {
             string model = ((o.Parameters.TryGetValue("model", out var m) ? m : string.Empty) + " " + (o.PresetId ?? o.PartId ?? string.Empty)).ToUpperInvariant();
-            bool outrunner = model.Contains("KV") || model.Contains("BRUSHLESS") || model.Contains("BLDC") || model.Contains("2204") || model.Contains("2212");
-            bool coreless = model.Contains("8520") || model.Contains("0720") || model.Contains("CORELESS");
-            bool metalGear = Gearbox.IsMetal(model);
-            bool tt = !outrunner && !coreless && !metalGear;
+            var made = Design.MotorHeat.Of(model, mass, motor.GearRatio);   // [motor-isi] as the circuit's motor is
             var copper = StructuralMaterial.For("BAKIR");
             var steel = StructuralMaterial.For("ÇELİK");
             var mt = new MotorThermal { Motor = motor, Mount = mount };
@@ -412,49 +409,58 @@ namespace RobotTwin.CoreSim.Sandbox
                 new ThermalNode { Item = mount.Item, Material = mat, Capacity = Math.Max(0.02, kg * cp), Area = areaM2, T = mount.T, Label = label, Inner = true };
             void Link(ThermalNode a, ThermalNode b, double g) => _thermalLinks.Add(new ThermalLink { A = a, B = b, G = g });
 
-            if (outrunner)
+            if (made.Outrunner)
             {
                 // Stator (copper + laminations) pressed onto the aluminium base the screws go into; the bell around it.
                 mount.Material = StructuralMaterial.For("ALÜMİNYUM");
                 mount.Label = "gövde (alüminyum)";
-                double stator = 0.45 * mass;
+                double stator = made.WindingKg;
                 mount.Capacity = Math.Max(0.05, (mass - stator) * mount.Material.SpecificHeat);
                 mt.Winding = Inner("stator sargısı", copper, stator, 420, 1e-5);
                 mt.Can = mount;
-                Link(mt.Winding, mount, 0.6 * mass / 0.028);
-                mt.BellRadius = 0.0135;
+                Link(mt.Winding, mount, made.Through);
+                mt.BellRadius = Design.MotorHeat.BellRadius;
             }
-            else if (tt)
+            else if (made.PlasticGears)
             {
-                // Yellow TT (or a bare 130 can): a steel can clipped into an ABS gearbox; the screws hold the gearbox.
+                // Yellow TT: a steel can clipped into an ABS gearbox; the screws hold the gearbox.
                 mount.Material = StructuralMaterial.For("ABS");
                 mount.Label = "dişli kutusu (ABS)";
-                mount.Capacity = Math.Max(0.05, 0.53 * mass * mount.Material.SpecificHeat);
+                mount.Capacity = Math.Max(0.05, Design.MotorHeat.GearboxShare * mass * mount.Material.SpecificHeat);
                 mount.Area *= 0.7;
-                mt.Can = Inner("motor gövdesi (çelik)", steel, 0.33 * mass, 470, 1.9e-3);
-                mt.Winding = Inner("sargı", copper, 0.14 * mass, 420, 1e-5);
-                Link(mt.Winding, mt.Can, 0.12);   // ≈ 8 K/W winding to can, a 130-size motor
-                Link(mt.Can, mount, 0.02);        // through the plastic clip and bosses: k(ABS) = 0.17 W/mK
-                mt.GearShare = 0.5;
+                mt.Can = Inner("motor gövdesi (çelik)", steel, Design.MotorHeat.CanShare * mass, Design.MotorHeat.CanHeat, Design.MotorHeat.CanArea);
+                mt.Winding = Inner("sargı", copper, made.WindingKg, Design.MotorHeat.WindingHeat, 1e-5);
+                Link(mt.Winding, mt.Can, made.Through);
+                Link(mt.Can, mount, Design.MotorHeat.Clip);
+                mt.GearShare = made.GearShare;
             }
             else
             {
-                // Coreless or metal gear motor: the can / steel gearbox is what is clamped.
+                // A bare can, coreless or not, or a metal gear motor: the can / steel gearbox is what is clamped.
                 mount.Material = steel;
-                mount.Label = coreless ? "motor gövdesi (çelik)" : "gövde + metal dişli kutusu";
-                double w = (coreless ? 0.15 : 0.12) * mass;
+                mount.Label = made.GearShare > 0 ? "gövde + metal dişli kutusu" : "motor gövdesi (çelik)";
+                double w = made.WindingKg;
                 mount.Capacity = Math.Max(0.02, (mass - w) * steel.SpecificHeat);
                 mt.Winding = Inner("sargı", copper, w, 420, 1e-5);
                 mt.Can = mount;
-                Link(mt.Winding, mount, coreless ? 0.04 : 0.10 * Math.Max(0.3, mass / 0.03));   // ≈ 25 K/W in a coreless can, ≈ 10 K/W in a 25GA
-                mt.GearShare = metalGear ? 0.5 : 0;
+                Link(mt.Winding, mount, made.Through);
+                mt.GearShare = made.GearShare;
             }
 
             // [shared] a motor with a datasheet thermal resistance of its own (an 8520's 40 K/W) runs in still air as its
             // circuit model does: the winding's share of it to the can (an 8520's 10 K/W; the construction's 25 K/W estimate
             // held its winding 60 K over the can and burnt it in half a minute on a thrust stand at 1.5 A), the rest from the
             // can to the room as the floor a draught or its prop's slipstream adds to
-            if (RatedThermalResistance(o) is var rth && rth > 0)
+            if (Given(o, "cth") is var held && held > 0)
+            {
+                // [motor-isi] what its data sheet says it holds, parted as it is made
+                double all = mt.Winding.Capacity + mount.Capacity + (mt.Can == mount ? 0 : mt.Can.Capacity);
+                mt.Winding.Capacity *= held / all;
+                mount.Capacity *= held / all;
+                if (mt.Can != mount) mt.Can.Capacity *= held / all;
+            }
+
+            if (Given(o, "rth") is var rth && rth > 0)
             {
                 double share = Math.Max(0.01, Math.Min(0.99, motor.WindingResistanceShare));
                 foreach (var l in _thermalLinks)
@@ -614,9 +620,9 @@ namespace RobotTwin.CoreSim.Sandbox
             Expand(n);   // [isi-genlesme]
         }
 
-        /// <summary>[shared] The thermal resistance (K/W) a part's own parameters state, 0 when it takes its model's default.</summary>
-        private double RatedThermalResistance(WorldObject o) =>
-            _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue("rth", out var v)
+        /// <summary>[shared] What a part's own parameters state under this name (its rth, K/W; its cth, J/K), 0 when it takes its model's default.</summary>
+        private double Given(WorldObject o, string name) =>
+            _circuit?.ComponentRef(o.Id) is { } r && _circuit.PartParameters.TryGetValue(r, out var ps) && ps.TryGetValue(name, out var v)
                 ? Math.Max(0, Design.SiValue.Parse(v, 0))
                 : 0;
 
@@ -906,7 +912,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     mt.Can.Power += friction * (1 - mt.GearShare);
                     mt.Mount.Power += friction * mt.GearShare + gear;   // [phys] a loaded gear train heats its gearbox
                     Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (copper + friction + gear) * h, "motor");
-                    if (mt.BellRadius > 0) mt.Mount.SelfAir = 0.3 * Math.Abs(mt.Motor.AngularVelocity) * mt.BellRadius;
+                    if (mt.BellRadius > 0) mt.Mount.SelfAir = Design.MotorHeat.BellAir * Math.Abs(mt.Motor.AngularVelocity) * mt.BellRadius;
                 }
 
                 for (int i = 0; i < _batteryThermal.Count; i++)

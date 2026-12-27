@@ -50,7 +50,7 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 
 ## Sınırlar
 
-- Motor, pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
+- Motorun ısısı ayrıdır ([motorun ısısı](motor-isisi.md)). Pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
 - Regülatör ile kart üstü çipler, TO-220 dışında, tek sığayla ısınır.
 - LED'in bacağı boyunca ısınması bir çubuk modelidir; ölçülmüş eğrisi yoktur.
 - Isıl dirençler sıcaklıkla değişmez.

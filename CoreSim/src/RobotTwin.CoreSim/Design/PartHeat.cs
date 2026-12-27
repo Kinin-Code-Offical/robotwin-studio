@@ -55,8 +55,9 @@ namespace RobotTwin.CoreSim.Design
         }
 
         /// <summary>Gives the part's devices that warm the package they are in; after its build, in every compiler.</summary>
-        public static void Lay(PartBuildContext c, PartDefinition def)
+        public static void Lay(PartBuildContext c, PartDefinition def, PartLibrary library)
         {
+            foreach (var motor in c.Devices.OfType<DcMotor>()) MotorHeat.Lay(motor, c, def, library);   // [motor-isi]
             var warm = c.Devices.Where(d => !d.OwnPackage && Warms(d)).ToList();
             if (warm.Count == 0) return;
             string key = BodyKey(def, c.Parameters).Trim().ToUpperInvariant();
