@@ -88,11 +88,11 @@ namespace RobotTwin.CoreSim.Mechanics
 
     public sealed partial class TetherWrap
     {
-        private (int Turns, double Angle, bool Laid, bool Off, bool Back, double A, double B) _begun;
+        private (int Turns, double Angle, bool Laid, bool Off, bool Back, bool Past, double A, double B) _begun;
 
-        internal void KeepLay() => _begun = (Turns, Angle, Laid, Off, Back, TensionA, TensionB);
+        internal void KeepLay() => _begun = (Turns, Angle, Laid, Off, Back, Past, TensionA, TensionB);
 
-        internal void TakeBackLay() => (Turns, Angle, Laid, Off, Back, TensionA, TensionB) = _begun;
+        internal void TakeBackLay() => (Turns, Angle, Laid, Off, Back, Past, TensionA, TensionB) = _begun;
     }
 
     /// <summary>

@@ -45,6 +45,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>[ip-sarim] Whether it has been laid, its angle going on from there; whether the rope has come off it, and whether it lies on it the other way round.</summary>
         internal bool Laid, Off, Back;
 
+        /// <summary>[ip-kesik] And whether it goes straight past, over the part's side, for as long as it is not clear of it.</summary>
+        internal bool Past;
+
         /// <summary>The pull on the side towards end A and on the side towards end B, averaged over the last step (N).</summary>
         public double TensionA { get; internal set; }
 
@@ -125,7 +128,9 @@ namespace RobotTwin.CoreSim.Mechanics
         /// [dr-ip-makara] The way of tether <paramref name="t"/> where its ends and parts are now: its straight runs, the arcs
         /// between them, its length, and its points for drawing it and for the API (the ends, and each arc in eight or more); false
         /// when it cannot be laid (an end inside a wrap, or two wraps overlapping). [ip-sarim] An arc goes on from what it was,
-        /// turn after turn; a part it comes off is passed by until the straight run beside it bears on it again.
+        /// turn after turn; a part it comes off is passed by until the straight run beside it bears on it again. [ip-kesik] So is a part one of its ends has come within the circle of,
+        /// seen along its axis, however far to its side, or that another has run into. Such a rope could not be laid and held nothing: its ends flew on, and as they came out it was
+        /// back, a metre too long, with 5 kJ in it.
         /// </summary>
         private static bool LayRope(SceneTether t)
         {
@@ -135,7 +140,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 t.On.Clear();
                 for (int i = 0; i < n; i++)
                     if (!t.Wraps[i].Off) t.On.Add(i);
-                if (!LayRuns(t, out int off)) return false;
+                if (!LayRuns(t, out int off))
+                {
+                    if (off < 0 || round > 4 * n) return false;
+                    (t.Wraps[off].Off, t.Wraps[off].Past, t.Wraps[off].Angle) = (true, true, 0);
+                    continue;
+                }
+
                 if (round > 2 * n) break;   // (on and off by turns: a hair's breadth)
                 if (off >= 0)
                 {
@@ -146,11 +157,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 int on = -1;
                 for (int s = 0; s <= t.On.Count && on < 0; s++)
                     for (int i = s == 0 ? 0 : t.On[s - 1] + 1; i < (s == t.On.Count ? n : t.On[s]) && on < 0; i++)
-                        if (t.Runs[s].BearsOn(new RopeCircle(t.Wraps[i])) is var way1 && way1 != 0)
-                        {
-                            on = i;
-                            t.Wraps[i].Back ^= way1 < 0;
-                        }
+                    {
+                        var w = t.Wraps[i];
+                        var round1 = new RopeCircle(w);
+                        int bears = t.Runs[s].BearsOn(round1);
+                        w.Past = !t.Runs[s].Clears(round1) && (w.Past || bears == 0);   // (across it, and not from its rim)
+                        if (w.Past || bears == 0) continue;
+                        on = i;
+                        w.Back ^= bears < 0;
+                    }
 
                 if (on < 0) break;
                 t.Wraps[on].Off = false;
@@ -194,7 +209,7 @@ namespace RobotTwin.CoreSim.Mechanics
             return at + way * (on.R / out1 - 1);
         }
 
-        /// <summary>[ip-sarim] The runs round the wraps the rope lies on, and its length; <paramref name="off"/>: the wrap it has come off the most, −1 none.</summary>
+        /// <summary>[ip-sarim] The runs round the wraps the rope lies on, and its length; <paramref name="off"/>: the wrap it has come off the most, or where it cannot be laid the one that is in the way, −1 none.</summary>
         private static bool LayRuns(SceneTether t, out int off)
         {
             int n = t.On.Count;
@@ -208,7 +223,15 @@ namespace RobotTwin.CoreSim.Mechanics
                 var to = s < n ? new RopeCircle(t.Wraps[t.On[s]]) : RopeCircle.At(b);
                 if (tiedA && s == 0 && n > 0 && t.On[0] == 0) t.Runs[s] = RopeRun.None(a, to);
                 else if (tiedB && s == n && n > 0 && t.On[n - 1] == t.Wraps.Count - 1) t.Runs[s] = RopeRun.None(b, from);
-                else if (!RopeRun.Lay(from, to, out t.Runs[s])) return false;
+                else if (!RopeRun.Lay(from, to, out t.Runs[s]))
+                {
+                    // the wrap that is in the way (one it has never been laid on is a rope that is wrong from the start)
+                    if (from.Holds(to.C)) off = t.On[s - 1];
+                    else if (to.Holds(from.C) || to.Overlaps(from)) off = t.On[s];
+                    if (off >= 0 && !t.Wraps[off].Laid) off = -1;
+                    return false;
+                }
+
                 path += (t.Runs[s].To - t.Runs[s].From).Length;
                 if (s > 0)
                 {

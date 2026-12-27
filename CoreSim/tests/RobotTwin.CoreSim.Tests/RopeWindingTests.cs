@@ -45,6 +45,55 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(bar.AngularVelocity.Length, 0, 1e-6);
         }
 
+        /// <summary>
+        /// [ip-kesik] Two balls on a rope that goes over one wheel or two, thrown anyhow: they come round the wheels, past them, over their sides, and the rope comes off and on. It holds
+        /// all the way, and nothing comes from nothing. Whenever an end stood within a wheel's circle, half a metre to the side of it even, the rope held nothing, and it was back,
+        /// too long, as the end came out: of 2000 such pairs 174 had a tenth more energy than they began with, one 2400 times as much. By its stiffness and the substep a rope with no wheels
+        /// has 6 % too much at some time as well.
+        /// </summary>
+        [Fact]
+        public void NothingIsGainedByARopeWhoseEndsPassItsWheels()
+        {
+            const int scenes = 160;
+            var over = new double[scenes];
+            var lost = new int[scenes];
+            System.Threading.Tasks.Parallel.For(0, scenes, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 4 }, n =>
+            {
+                var random = new Random(n);
+                double Between(double a, double b) => a + (b - a) * random.NextDouble();
+                var s = new PhysicsScene { Gravity = Vec3.Zero, AirDensity = 0, GroundEnabled = false };
+                int wheels = 1 + random.Next(2);
+                double radius = Between(0.02, 0.06), beyond = 0.25 * (wheels - 1);
+                SceneBody Ball(string id, double x) => s.AddBody(SceneBody.Sphere(id, 0.005, Between(0.05, 0.2), new Vec3(x, Between(-0.1, 0.1), Between(-0.2, 0.2)), "steel"));
+                SceneBody a = Ball("a", -Between(0.1, 0.3)), b = Ball("b", beyond + Between(0.1, 0.3));
+                s.NoCollide.Add((a, b));
+                Vec3 Thrown() => new Vec3(Between(-4, 4), Between(-2.4, 2.4), Between(-4, 4));
+                (a.Velocity, b.Velocity) = (Thrown(), Thrown());
+                var rope = new SceneTether(a, Vec3.Zero, b, Vec3.Zero) { Stiffness = Between(2000, 20000), Damping = Between(0, 2) };
+                for (int i = 0; i < wheels; i++)
+                    rope.Wraps.Add(new TetherWrap(null, new Vec3(0.25 * i, 0, 0), new Vec3(i * Between(-0.3, 0.3), 1, i * Between(-0.3, 0.3)).Normalized(), radius, random.Next(2) == 0 ? 1 : -1, Between(0, 0.5)));
+                double laid = s.MeasureWrapped(rope);
+                if (!(laid > 0)) return;   // (an end within a wheel to begin with)
+                rope.Length = laid + Between(0, 0.05);
+                s.Tethers.Add(rope);
+                double began = 0;
+                for (int i = 0; i <= 300; i++)
+                {
+                    if (i > 0) s.Step(1e-3);
+                    double path = s.MeasureWrapped(rope), stretch = Math.Max(0, path - rope.Length), e = 0.5 * rope.Stiffness * stretch * stretch;
+                    foreach (var ball in s.Bodies) e += 0.5 * ball.Mass * ball.Velocity.LengthSquared + 0.5 * ball.AngularVelocity.Dot(ball.InverseInertiaWorld().Inverse() * ball.AngularVelocity);
+                    if (i == 0) began = e;
+                    over[n] = Math.Max(over[n], e / began - 1);
+                    if (!(path > 0)) lost[n]++;
+                }
+            });
+
+            int most = Array.IndexOf(over, System.Linq.Enumerable.Max(over)), gone = System.Linq.Enumerable.Sum(lost);
+            _out.WriteLine($"{over[most]:P2} more energy than there was at the most (pair {most}); the rope was nowhere in {gone} steps");
+            Assert.InRange(over[most], 0, 0.1);
+            Assert.Equal(0, gone);
+        }
+
         /// <summary>A motor turns a drum five times round: the load on its rope, tied to the drum's rim or to a peg beside it, comes up by five turns of it.</summary>
         [Theory]
         [InlineData(1.0)]

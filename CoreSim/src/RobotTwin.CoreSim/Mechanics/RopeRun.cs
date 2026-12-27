@@ -18,6 +18,20 @@ namespace RobotTwin.CoreSim.Mechanics
 
         public static RopeCircle At(Vec3 point) => new RopeCircle(point, Vec3.Zero, 0, 0);
 
+        /// <summary>[ip-kesik] Whether a point is within it, seen along its axis.</summary>
+        public bool Holds(Vec3 point)
+        {
+            var p = point - C;
+            return Side != 0 && (p - N * p.Dot(N)).Length <= R + 1e-9;
+        }
+
+        /// <summary>[ip-kesik] And whether another circle runs into it.</summary>
+        public bool Overlaps(in RopeCircle o)
+        {
+            var p = o.C - C;
+            return Side != 0 && o.Side != 0 && (p - N * p.Dot(N)).Length <= R + o.R + 1e-9;
+        }
+
         /// <summary>
         /// The way out from the centre (unit) to where a straight run to <paramref name="far"/> leaves the circle, or one from there meets it: seen along the
         /// axis, the run touches the circle there.
@@ -103,9 +117,13 @@ namespace RobotTwin.CoreSim.Mechanics
             return new RopeRun { From = end, To = end, OutFrom = way, OutTo = way };
         }
 
+        /// <summary>[ip-kesik] How far beside a wheel's plane, in its radii, a rope still falls into its groove: about as far as the rope is thick.</summary>
+        private const double Groove = 0.125;
+
         /// <summary>
         /// [ip-sarim] Which way round the run bears on <paramref name="by"/> as it passes, seen along its axis nearer its centre than its rim: +1 the circle's own,
-        /// −1 the other, 0 not at all.
+        /// −1 the other, 0 not at all. [ip-kesik] What passes beside it does not: 220 mm to the side of a pulley, a rope was laid in its groove, a quarter of a metre longer from
+        /// one substep to the next.
         /// </summary>
         public readonly int BearsOn(in RopeCircle by)
         {
@@ -114,7 +132,18 @@ namespace RobotTwin.CoreSim.Mechanics
             double length = way.Length, along = out1.Dot(way);
             if (!(length > 1e-9 && along > 0 && along < length * length)) return 0;
             double aside = by.Side * by.N.Cross(way).Dot(out1);
-            return Math.Abs(aside) >= by.R * length ? 0 : aside >= 0 ? 1 : -1;
+            if (Math.Abs(aside) >= by.R * length || Math.Abs((From + (To - From) * (along / (length * length)) - by.C).Dot(by.N)) > Groove * by.R) return 0;
+            return aside >= 0 ? 1 : -1;
+        }
+
+        /// <summary>[ip-kesik] Whether the run passes <paramref name="by"/> without crossing it, seen along its axis.</summary>
+        public readonly bool Clears(in RopeCircle by)
+        {
+            Vec3 way = To - From, out1 = by.C - From;
+            way -= by.N * way.Dot(by.N);
+            out1 -= by.N * out1.Dot(by.N);
+            double square = way.LengthSquared, along = square > 0 ? Math.Max(0, Math.Min(1, out1.Dot(way) / square)) : 0;
+            return (out1 - way * along).Length >= by.R;
         }
 
         /// <summary>Where a run between two circles whose axes are askew touches both: one after the other for a start, then both at once.</summary>
