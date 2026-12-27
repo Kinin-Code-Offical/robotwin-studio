@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Sandbox
         private sealed class FieldWire
         {
             public CableLink Link = null!;
-            public double Current;
+            public double Current, Effective;   // [darbe-cekme] its mean, and its root mean square with that sign
             public Vec3 Lo, Hi;      // the box round its points, once one has asked for it in this step
             public bool Boxed;
             public double Length;
@@ -90,17 +90,21 @@ namespace RobotTwin.CoreSim.Sandbox
             return b;
         }
 
-        private double CableCurrent(CableLink c)
+        private double CableCurrent(CableLink c) => CurrentIn(c).Mean;
+
+        private (double Mean, double Effective) CurrentIn(CableLink c) =>
+            _circuit == null || c.Rope.Broken || !_circuit.CableDevices.TryGetValue(c.Cable.Id, out var wire) ? (0, 0) : CurrentOf(wire);
+
+        /// <summary>[darbe-cekme] The current of a wire or a winding over the circuit's steps since the last step of the bodies.</summary>
+        private (double Mean, double Effective) CurrentOf(Analog.Devices.Resistor d)
         {
-            if (_circuit == null || !_circuit.CableDevices.TryGetValue(c.Cable.Id, out var wire)) return 0;
-            if (c.Rope.Broken) return 0;
-            double i = wire.Current;
-            return double.IsFinite(i) ? i : 0;
+            var i = _booksKept ? _circuitBooks.Carried(d, d.Current) : (Mean: d.Current, Effective: d.Current);
+            return double.IsFinite(i.Mean) && double.IsFinite(i.Effective) ? i : (0, 0);
         }
 
         /// <summary>A magnet's or a coil's sheet current now (ampere-turns a metre, its field along +Z inside).</summary>
-        private static double Sheet(MagnetSource m) =>
-            m.Permanent ? m.Br / MagneticField.Mu0 : m.Coil != null && m.FieldHalf > 0 ? m.Turns * m.Coil.Current / (2 * m.FieldHalf) : 0;
+        private double Sheet(MagnetSource m) =>
+            m.Permanent ? m.Br / MagneticField.Mu0 : m.Coil != null && m.FieldHalf > 0 ? m.Turns * CurrentOf(m.Coil).Mean / (2 * m.FieldHalf) : 0;
 
         private (Vec3 Centre, Vec3 Axis)? Frame(MagnetSource m)
         {
@@ -203,7 +207,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var k = w.Kernel;
             double most = 0;
-            for (int s = 0; s < k.Reach.Length; s++) most += Math.Abs(w.Current) * 2e-7 * Math.Abs(k.Sources[s].Current) * k.Reach[s];
+            for (int s = 0; s < k.Reach.Length; s++) most += Math.Abs(w.Effective) * 2e-7 * Math.Abs(k.Sources[s].Effective) * k.Reach[s];
             return most;
         }
 
@@ -218,16 +222,16 @@ namespace RobotTwin.CoreSim.Sandbox
             _fieldWires.Clear();
             foreach (var c in _cables)
             {
-                double i = CableCurrent(c);
+                var (i, effective) = CurrentIn(c);
                 var rope = c.Rope;
-                if (i == 0)
+                if (i == 0 && effective == 0)
                 {
                     rope.ExternalLoad = null;
                     continue;
                 }
 
                 if (!_wireOf.TryGetValue(c, out var w)) _wireOf[c] = w = new FieldWire { Link = c };
-                w.Current = i;
+                (w.Current, w.Effective) = (i, effective);
                 w.Order = _fieldWires.Count;
                 w.Boxed = false;
                 w.Length = rope.Length;
@@ -263,11 +267,11 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (ReferenceEquals(o, w)) continue;
                     // [seri-kisim] with their cores touching all along: under it (a signal wire's milliamperes) where they lie does not matter
                     double least = FieldFloor * Math.Min(w.Weight, o.Weight);
-                    if (Math.Abs(w.Current) * w.Length * (2e-7 * Math.Abs(o.Current) / (w.Core + o.Core)) < least) continue;
+                    if (Math.Abs(w.Effective) * w.Length * (2e-7 * Math.Abs(o.Effective) / (w.Core + o.Core)) < least) continue;
                     Box(w);
                     Box(o);
                     double d = Math.Max(w.Core + o.Core, Gap(w.Lo, w.Hi, o.Lo, o.Hi));
-                    double bound = Math.Abs(w.Current) * w.Length * Math.Min(1e-7 * Math.Abs(o.Current) * o.Length / (d * d), 2e-7 * Math.Abs(o.Current) / d);
+                    double bound = Math.Abs(w.Effective) * w.Length * Math.Min(1e-7 * Math.Abs(o.Effective) * o.Length / (d * d), 2e-7 * Math.Abs(o.Effective) / d);
                     if (bound >= least) _nearBound.Add((bound, o));
                 }
 
@@ -332,9 +336,9 @@ namespace RobotTwin.CoreSim.Sandbox
                     for (int piece = 0; piece < pieces; piece++)
                     {
                         var f = Vec3.Zero;
-                        for (int s = 0; s < k.Sources.Count; s++) f += k.PerAmp[s][piece] * k.Sources[s].Current;
-                        for (int s = 0; s < k.Magnets.Count; s++) f += k.PerSheet[s][piece] * _magnetNow[k.Magnets[s]].Sheet;
-                        f *= w.Current;
+                        for (int s = 0; s < k.Sources.Count; s++) f += k.PerAmp[s][piece] * k.Sources[s].Effective;
+                        f *= w.Effective;
+                        for (int s = 0; s < k.Magnets.Count; s++) f += k.PerSheet[s][piece] * (_magnetNow[k.Magnets[s]].Sheet * w.Current);
                         load[piece] += f * 0.5;
                         load[piece + 1] += f * 0.5;
                         k.Push[piece] = f;
@@ -448,7 +452,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 for (int x = at; x < end; x++)
                 {
                     var o = k.Sources[k.Touch[x].Source];
-                    most += PassPush(w.Current, len, Math.Abs(o.Current), w.Core + o.Core);
+                    most += PassPush(w.Effective, len, Math.Abs(o.Effective), w.Core + o.Core);
                 }
 
                 change[g] = Math.Min(most, 2 * k.TouchForce[g].Length * Math.Sqrt(moved) / k.TouchScale[g]);
@@ -524,8 +528,8 @@ namespace RobotTwin.CoreSim.Sandbox
                         var c = a + step * (p + 0.5);
                         var sum = Vec3.Zero;
                         for (int g = 0; g < 4; g++)
-                            sum += MagneticField.Segment(src[j], src[j + 1], o.Current, c + step * (0.5 * MagneticField.GaussX[g]), o.Core) * (0.5 * MagneticField.GaussW[g]);
-                        f += step.Cross(sum) * w.Current;
+                            sum += MagneticField.Segment(src[j], src[j + 1], o.Effective, c + step * (0.5 * MagneticField.GaussX[g]), o.Core) * (0.5 * MagneticField.GaussW[g]);
+                        f += step.Cross(sum) * w.Effective;
                     }
                 }
 
@@ -624,7 +628,7 @@ namespace RobotTwin.CoreSim.Sandbox
             for (int s = 0; s < k.Sources.Count; s++)
             {
                 most = Math.Max(most, _movedOf[s]);
-                amps += Math.Abs(k.Sources[s].Current);
+                amps += Math.Abs(k.Sources[s].Effective);
                 core = Math.Min(core, k.Sources[s].Core);
             }
 
@@ -639,7 +643,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (within || room <= 0)
                 {
                     if (k.Magnets.Count > 0) return true;
-                    change += PassPush(w.Current, (pts[piece + 1] - pts[piece]).Length, amps, Math.Max(w.Core + core, k.Clear[piece] - reach));
+                    change += PassPush(w.Effective, (pts[piece + 1] - pts[piece]).Length, amps, Math.Max(w.Core + core, k.Clear[piece] - reach));
                 }
                 else change += k.Push[piece].Length * moved / room;
                 if (change > floor) return true;

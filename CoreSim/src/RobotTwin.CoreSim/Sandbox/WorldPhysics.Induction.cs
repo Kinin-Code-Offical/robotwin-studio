@@ -305,7 +305,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (c.Circuit != null && c.Source != null)
                 {
                     var circuit = c.Circuit;
-                    double ni = c.Turns * c.Device.Current, gap = Math.Min(c.Source.LastGap, 0.05);
+                    double ni = c.Turns * CurrentOf(c.Source.Coil!).Effective, gap = Math.Min(c.Source.LastGap, 0.05);
                     double Lambda(double amps, double g) => c.Turns * circuit.FluxDensity(amps, g) * circuit.PoleArea * Math.Sign(amps);
                     double step = Math.Max(1e-3, 1e-3 * Math.Abs(ni));
                     double iron = c.Turns * (Lambda(ni + step, gap) - Lambda(ni - step, gap)) / (2 * step);   // N·dλ/d(NI): its incremental L

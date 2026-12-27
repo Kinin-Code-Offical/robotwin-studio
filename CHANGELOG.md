@@ -82,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A motor in a circuit warms as the same motor in a world.** It now has its body's weight and faces, its winding's share and, on a yellow gear motor, its plastic gearbox. A TT motor jammed on 6 V burns after 81 s on the bench and after 82 s in a world. Tests: MotorHeatTests [motor-isi]
 - **A module warms as its board lets it.** In a world a sensor module shed all its heat through one of its resistors: a line sensor of 0.14 W read 75 °C. It now holds what its board weighs and cools by its faces, and stands 8 K over its room. Tests: ModuleHeatTests [modul-isi]
 - **A fan's work on the air is not its heat, outside a world too.** In a circuit alone all it drew was heat and its work was nought. An 80 mm fan on 12 V now gives 1.37 of its 1.80 W to the air, as in a world. Tests: FanAirTests [fan-havasi]
+- **An electromagnet on a pulsed supply pulls as it should.** Its pull was read from the current at the end of each step of the bodies. On 1 kHz PWM every step ended on the same place of the pulse, so it pulled with nothing or with 2.4 times its force, by the pulse's phase. The pull now follows the mean square of the current, and the field of a coil or a wire its mean. Tests: PulsedMagnetTests [darbe-cekme]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 

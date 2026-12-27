@@ -21,7 +21,9 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Given, Loss, Copper, Friction, Gear;   // J since the last close
             public double AllGiven, AllHeat, AllTaken;   // [devre-enerjisi] J since the run began, up to the last close; what it took in, since then to now
             public double LastGiven, LastLoss, LastCopper, LastFriction, LastGear;   // J between the last two closes
-            public double Charge, LastCharge;   // [peltier-darbe] A·s a Peltier module carried, likewise
+            public double Charge, LastCharge;   // [peltier-darbe] A·s a Peltier module, a winding or a wire carried, likewise
+            public double Squared, LastSquared, Time, LastTime, LastFrom, LastTo;   // [darbe-cekme] A²·s, s, and the currents at the last two closes (A)
+            private readonly bool _carries;
             public double Taken, LastTaken;   // [is-isi] J it took in at its pins, likewise
             private double _wasCurrent;
             private double _power;
@@ -32,6 +34,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 Device = device;
                 _takes = !double.IsNaN(device.TakenNow);
+                _carries = device is Peltier || device is Coil || device is HeatedWire;
                 _loses = device.ReportsHeat && !(device is Battery || device is DcMotor || device is VoltageSource || device is CurrentSource || device is BenchSupply);
             }
 
@@ -92,6 +95,15 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 double half = 0.5 * dt;
                 afterBreak |= !trapezoidal;
+                if (_carries)
+                {
+                    double i = Device is Peltier tec ? tec.Current : ((Resistor)Device).Current, from = afterBreak || !_begun ? i : _wasCurrent;
+                    Charge += (from + i) * half;
+                    Squared += (from * from + i * i) * half;
+                    Time += dt;
+                    _wasCurrent = i;
+                }
+
                 if (_loses && !_takes)   // most of a circuit's parts
                 {
                     double heat = Heat();
@@ -105,12 +117,6 @@ namespace RobotTwin.CoreSim.Sandbox
                     Given += cell.ChemicalStep;
                     Loss += cell.LostStep;
                     return;
-                }
-
-                if (Device is Peltier { Current: var i })
-                {
-                    Charge += (i + (afterBreak || !_begun ? i : _wasCurrent)) * half;
-                    _wasCurrent = i;
                 }
 
                 var now = Now();
@@ -135,6 +141,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 (LastGiven, LastLoss, LastCopper, LastFriction, LastGear) = (Given, Loss, Copper, Friction, Gear);
                 Given = Loss = Copper = Friction = Gear = 0;
                 (LastCharge, Charge) = (Charge, 0);
+                (LastSquared, Squared, LastTime, Time, LastFrom, LastTo) = (Squared, 0, Time, 0, LastTo, _wasCurrent);
                 (LastTaken, Taken) = (Taken, 0);
             }
         }
@@ -253,6 +260,20 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>[peltier-darbe] The charge (A·s) that went through a Peltier module between the last two closes.</summary>
         public double ChargeThrough(Peltier d) => _entries.TryGetValue(d, out var e) ? e.LastCharge : 0;
+
+        /// <summary>
+        /// [darbe-cekme] What a winding or a wire carried between the last two closes (A): its mean, by which its field goes, and its root mean square with
+        /// the mean's sign, by which iron or its own loop is pulled. Where it went evenly from one close to the other that is the current it has now. On a
+        /// 1 kHz supply the end of every 1 ms step fell on one place of the pulse: an electromagnet pulled with nothing, or with 2.4 times what it should.
+        /// </summary>
+        public (double Mean, double Effective) Carried(AnalogDevice d, double now)
+        {
+            if (!_entries.TryGetValue(d, out var e) || !(e.LastTime > 0)) return (now, now);
+            double a = e.LastFrom, b = e.LastTo, most = Math.Max(Math.Abs(a), Math.Abs(b));
+            double mean = e.LastCharge / e.LastTime, square = e.LastSquared / e.LastTime;
+            if (Math.Abs(mean - 0.5 * (a + b)) <= 0.02 * most && Math.Abs(square - (a * a + a * b + b * b) / 3) <= 0.02 * most * most) return (now, now);
+            return (mean, mean < 0 ? -Math.Sqrt(square) : Math.Sqrt(square));
+        }
 
         /// <summary>[devre-isi] The heat a device makes now (W), while nothing is counted yet.</summary>
         public static double HeatNow(AnalogDevice d) => d.ReportsHeat ? new Entry(d).Heat() : 0;

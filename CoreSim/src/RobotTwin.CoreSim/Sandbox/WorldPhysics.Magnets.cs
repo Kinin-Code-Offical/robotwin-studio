@@ -211,7 +211,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (m.Permanent == coils) continue;
                 m.LastPull = 0;
                 m.LastGap = double.PositiveInfinity;
-                double ampereTurns = coils ? Math.Abs(m.Coil!.Current) * m.Turns : 0;
+                double ampereTurns = coils ? Math.Abs(CurrentOf(m.Coil!).Effective) * m.Turns : 0;   // [darbe-cekme] iron is pulled by the square of the current
                 if (coils && (ampereTurns < 1e-6 || m.Circuit == null)) continue;   // an air coil has no iron to pull steel with
                 var src = m.Item.Body;
                 int faces = m.Permanent ? 2 : 1;

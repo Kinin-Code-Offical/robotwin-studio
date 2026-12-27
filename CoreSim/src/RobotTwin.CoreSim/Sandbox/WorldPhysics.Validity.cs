@@ -202,7 +202,7 @@ namespace RobotTwin.CoreSim.Sandbox
             // a cable folded on itself: the field of its own pieces is not taken; past its floor, said
             foreach (var w in _fieldWires)
             {
-                double self = SelfPush(w.Link.Rope.Points, w.Current, w.Core);
+                double self = SelfPush(w.Link.Rope.Points, w.Effective, w.Core);
                 double floor = FieldFloor * w.Weight;
                 if (!(floor > 0)) continue;
                 var c = w.Link.Cable;
