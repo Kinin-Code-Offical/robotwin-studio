@@ -113,7 +113,7 @@ namespace RobotTwin.CoreSim.Tests
             string pdfText = Encoding.ASCII.GetString(pdf);
             Assert.StartsWith("%PDF-1.4", pdfText);
             Assert.Contains("(Start) Tj", pdfText);
-            Assert.Contains("(Baslat / durdur, kendini tutma) Tj", pdfText);   // WinAnsi: the Latin bases
+            Assert.Contains("(Ba\\210lat / durdur, kendini tutma) Tj", pdfText);   // [pdf-harf] ş by its place in the encoding
             Assert.EndsWith("%%EOF\n", pdfText);
 
             AddPlc(s, "Lamba", "FBD", "fbd", fbd.Save());
@@ -128,7 +128,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains(Classed(fs, "pin-name"), x => x.Value == "PT = T#1s");   // an unlinked input shows its value
             Assert.Contains(Classed(fs, "instance"), x => x.Value == "T1");
             var fp = Encoding.ASCII.GetString(Convert.FromBase64String((string)Ok(s, "doc.render", "{\"kind\":\"fbd\",\"object\":\"Lamba\",\"format\":\"pdf\"}")["data"]!));
-            Assert.Contains("(-> Lamp) Tj", fp);
+            Assert.Contains("(\\256) Tj /F1", fp);   // the arrow, from Symbol
+            Assert.Contains("( Lamp) Tj", fp);
             Assert.Equal("invalid_param", (string)Request(s, "doc.render", "{\"kind\":\"fbd\",\"object\":\"Lamba\",\"network\":3}")["error"]!["data"]!["reason"]!);
             Assert.Equal("unsupported", (string)Request(s, "doc.render", "{\"kind\":\"ladder\",\"object\":\"Pano\",\"format\":\"png\"}")["error"]!["data"]!["reason"]!);
             Assert.NotNull(Request(s, "doc.render", "{\"kind\":\"ladder\",\"object\":\"Yok\"}")["error"]);

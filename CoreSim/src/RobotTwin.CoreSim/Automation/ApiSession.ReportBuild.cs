@@ -48,6 +48,7 @@ namespace RobotTwin.CoreSim.Automation
             if (wanted.Count == 0) wanted = ReportSections.ToList();
             var inv = CultureInfo.InvariantCulture;
             string G(double v) => double.IsFinite(v) ? v.ToString("G4", inv) : "—";
+            static string Listed(IEnumerable<string> names) => string.Join(", ", names) is { Length: > 0 } all ? all : "none";
             var parts = new List<ReportPart>();
             var world = (R as WorldRunner)?.World;
 
@@ -63,8 +64,10 @@ namespace RobotTwin.CoreSim.Automation
                 var part = new ReportPart { Key = "project", Title = "Project and parts" };
                 part.Paragraphs.Add("World: " + (r.WorldTitle.Length > 0 ? r.WorldTitle : world?.Title ?? "—") + ".");
                 part.Table.Add(new[] { "Part", "Kind", "Material", "Mass (kg)", "Fixed" });
+                var physics = (R as WorldRunner)?.Physics;
+                double? MassOf(Sandbox.WorldObject o) => o.MassKg ?? (physics?.MassesOf(o.Id).Sum(b => b.Mass) is { } sum && sum > 0 && double.IsFinite(sum) ? sum : (double?)null);   // as the run has it, where the part was not given one
                 foreach (var o in world?.Objects ?? new List<Sandbox.WorldObject>())
-                    part.Table.Add(new[] { o.Name.Length > 0 ? o.Name : o.Id, o.Kind.ToString().ToLowerInvariant(), o.Material ?? "", o.MassKg is double m ? G(m) : "", o.IsStatic ? "yes" : "" });
+                    part.Table.Add(new[] { o.Name.Length > 0 ? o.Name : o.Id, o.Kind.ToString().ToLowerInvariant(), o.Material ?? "", MassOf(o) is double m ? G(m) : "", o.IsStatic ? "yes" : "" });
                 parts.Add(part);
             }
 
@@ -76,8 +79,8 @@ namespace RobotTwin.CoreSim.Automation
                 part.Table.Add(new[] { "Gravity", G(e.Gravity) + " m/s²" });
                 part.Table.Add(new[] { "Ambient temperature", G(e.AmbientC) + " °C" });
                 part.Table.Add(new[] { "Floor friction", G(e.Friction) });
-                part.Table.Add(new[] { "Fixed parts", string.Join(", ", world.Objects.Where(o => o.IsStatic).Select(o => o.Name)) });
-                part.Table.Add(new[] { "Joints", string.Join(", ", world.Joints.GroupBy(j => j.Kind.ToString().ToLowerInvariant()).Select(g => g.Count() + " " + g.Key)) });
+                part.Table.Add(new[] { "Fixed parts", Listed(world.Objects.Where(o => o.IsStatic).Select(o => o.Name)) });
+                part.Table.Add(new[] { "Joints", Listed(world.Joints.GroupBy(j => j.Kind.ToString().ToLowerInvariant()).Select(g => g.Count() + " " + g.Key)) });
                 part.Table.Add(new[] { "Cables", world.Cables.Count.ToString(inv) });
                 parts.Add(part);
             }

@@ -58,6 +58,10 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Contains("<svg", html);   // a plot
             Assert.Contains("Boundary conditions", html);
 
+            double kutu = (double)Ok(s, "geometry.mass", "{\"object\":\"Kutu\"}")["mass_kg"]!;
+            Assert.Contains("<td>" + kutu.ToString("G4", System.Globalization.CultureInfo.InvariantCulture) + "</td>", html);   // a part no one gave a mass has the run's
+            Assert.Contains("<td>none</td>", html);   // no fixed parts, no joints
+
             var md = Ok(s, "report.build", "{\"path\":" + Q(Path.Combine(_dir, "r.md")) + "}");
             Assert.True(((JsonArray)md["files"]!).Count >= 2, "the pictures beside it");
             Assert.Contains("](r_files/picture1.png)", File.ReadAllText(Path.Combine(_dir, "r.md")));

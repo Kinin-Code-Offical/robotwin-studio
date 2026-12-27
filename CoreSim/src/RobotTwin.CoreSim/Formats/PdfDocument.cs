@@ -8,9 +8,9 @@ using System.Text;
 namespace RobotTwin.CoreSim.Formats
 {
     /// <summary>
-    /// [otomatik-rapor] A small PDF writer for reports: A4 pages, the standard Helvetica (regular and bold, WinAnsi text: Turkish
-    /// letters outside it are written as their nearest Latin letter), headings, paragraphs wrapped to the page, monospaced rows
-    /// for tables, and pictures (RGB, Flate-compressed) scaled to the width. Pages follow as the content fills them.
+    /// [otomatik-rapor] A small PDF writer for reports: A4 pages, the standard Helvetica (regular and bold, every letter and sign as
+    /// <see cref="PdfText"/> has it), headings, paragraphs wrapped to the page, tables with their columns set by measure, and
+    /// pictures (RGB, Flate-compressed) scaled to the width. Pages follow as the content fills them.
     /// </summary>
     public sealed class PdfDocument
     {
@@ -18,6 +18,7 @@ namespace RobotTwin.CoreSim.Formats
         private readonly List<StringBuilder> _pages = new List<StringBuilder>();
         private readonly List<List<int>> _pageImages = new List<List<int>>();
         private readonly List<(int W, int H, byte[] Rgb)> _images = new List<(int, int, byte[])>();
+        private readonly List<(string Text, int Level)> _headings = new List<(string, int)>();   // not yet on a page: they go with what follows them
         private double _y;
 
         public PdfDocument() => NewPage();
@@ -31,18 +32,31 @@ namespace RobotTwin.CoreSim.Formats
             _y = Height - Margin;
         }
 
+        /// <summary>Room for a line, a row or a picture, and for the headings over it: a heading is never left alone at a page's end.</summary>
         private void Need(double height)
         {
+            foreach (var (_, level) in _headings) height += SizeOf(level) * (Above(level) + 0.4);
             if (_y - height < Margin) NewPage();
+            WriteHeadings();
         }
 
-        public void Heading(string text, int level = 1)
+        private static double SizeOf(int level) => level == 1 ? 18 : level == 2 ? 14 : 12;
+
+        private static double Above(int level) => level == 1 ? 1.2 : 1.6;
+
+        public void Heading(string text, int level = 1) => _headings.Add((text, level));
+
+        private void WriteHeadings()
         {
-            double size = level == 1 ? 18 : level == 2 ? 14 : 12;
-            Need(size * 2);
-            _y -= size * (level == 1 ? 1.2 : 1.6);
-            Text(Margin, _y, "F2", size, text);
-            _y -= size * 0.4;
+            foreach (var (text, level) in _headings)
+            {
+                double size = SizeOf(level);
+                _y -= size * Above(level);
+                Text(Margin, _y, "F2", size, text);
+                _y -= size * 0.4;
+            }
+
+            _headings.Clear();
         }
 
         public void Paragraph(string text, double size = 10)
@@ -58,28 +72,50 @@ namespace RobotTwin.CoreSim.Formats
             _y -= size * 0.5;
         }
 
-        /// <summary>Rows in a monospaced font, the columns padded to their widest cell.</summary>
+        /// <summary>
+        /// Rows in columns as wide as their widest cell, the head bold over a line; a table wider than the page is set smaller,
+        /// and past that its widest columns are cut to fit.
+        /// </summary>
         public void Table(IReadOnlyList<string[]> rows, double size = 8)
         {
             if (rows.Count == 0) return;
             int cols = 0;
             foreach (var r in rows) cols = Math.Max(cols, r.Length);
-            var widths = new int[cols];
-            foreach (var r in rows)
-                for (int c = 0; c < r.Length; c++) widths[c] = Math.Min(40, Math.Max(widths[c], (r[c] ?? string.Empty).Length));
+            var widths = new double[cols];   // in units of the size
             for (int i = 0; i < rows.Count; i++)
+                for (int c = 0; c < rows[i].Length; c++) widths[c] = Math.Max(widths[c], PdfText.Width(rows[i][c] ?? string.Empty, i == 0));
+            const double gap = 1.6;
+            double room = Width - 2 * Margin, all = gap * (cols - 1);
+            foreach (double w in widths) all += w;
+            if (all * size > room) size = Math.Max(Math.Min(size, 6.5), room / all);
+            if (all * size > room)
             {
-                var sb = new StringBuilder();
-                for (int c = 0; c < cols; c++)
+                double left = room / size - gap * (cols - 1), lo = 0, hi = left;
+                for (int k = 0; k < 40; k++)
                 {
-                    string cell = c < rows[i].Length ? rows[i][c] ?? string.Empty : string.Empty;
-                    if (cell.Length > widths[c]) cell = cell.Substring(0, widths[c] - 1) + "…";
-                    sb.Append(cell.PadRight(widths[c] + 2));
+                    double cap = (lo + hi) / 2, sum = 0;
+                    foreach (double w in widths) sum += Math.Min(w, cap);
+                    if (sum > left) hi = cap;
+                    else lo = cap;
                 }
 
-                Need(size * 1.35);
-                _y -= size * 1.35;
-                Text(Margin, _y, i == 0 ? "F4" : "F3", size, sb.ToString().TrimEnd());
+                for (int c = 0; c < cols; c++) widths[c] = Math.Min(widths[c], lo);
+            }
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Need(size * 1.5);
+                _y -= size * 1.5;
+                double x = Margin;
+                for (int c = 0; c < rows[i].Length; c++)
+                {
+                    if (rows[i][c] is { Length: > 0 } cell) Text(x, _y, i == 0 ? "F2" : "F1", size, PdfText.Fit(cell, widths[c] + 1e-6, i == 0));
+                    x += (widths[c] + gap) * size;
+                }
+
+                if (i > 0) continue;
+                Page.Append("0.5 w ").Append(N(Margin)).Append(' ').Append(N(_y - size * 0.4)).Append(" m ").Append(N(x - gap * size)).Append(' ').Append(N(_y - size * 0.4)).Append(" l S\n");
+                _y -= size * 0.3;
             }
 
             _y -= size;
@@ -102,51 +138,44 @@ namespace RobotTwin.CoreSim.Formats
         private static string F(bool q) => q ? "q" : "Q";
 
         private void Text(double x, double y, string font, double size, string text) =>
-            Page.Append("BT /").Append(font).Append(' ').Append(N(size)).Append(" Tf ").Append(N(x)).Append(' ').Append(N(y)).Append(" Td (").Append(Escape(text)).Append(") Tj ET\n");
+            Page.Append("BT ").Append(N(x)).Append(' ').Append(N(y)).Append(" Td ").Append(PdfText.Show(text, font, "FS", size)).Append(" ET\n");
 
         private static string N(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-        /// <summary>Helvetica's average advance (~0.5 em) keeps a line inside the width.</summary>
+        /// <summary>Lines no wider than the page, broken at spaces; a word wider than a line alone is broken where it fills one.</summary>
         private static IEnumerable<string> Wrap(string text, double size, double width)
         {
-            int max = Math.Max(10, (int)(width / (size * 0.5)));
+            double most = width / size;
             foreach (var para in text.Replace("\r\n", "\n").Split('\n'))
             {
-                var line = new StringBuilder();
-                foreach (var word in para.Split(' '))
+                string line = string.Empty;
+                foreach (var next in para.Split(' '))
                 {
-                    if (line.Length > 0 && line.Length + 1 + word.Length > max)
+                    string word = next;
+                    if (line.Length > 0 && PdfText.Width(line + " " + word) > most)
                     {
-                        yield return line.ToString();
-                        line.Clear();
+                        yield return line;
+                        line = string.Empty;
                     }
 
-                    if (line.Length > 0) line.Append(' ');
-                    line.Append(word);
+                    while (PdfText.Width(word) > most)
+                    {
+                        int n = 1;
+                        while (n < word.Length && PdfText.Width(word.Substring(0, n + 1)) <= most) n++;
+                        yield return word.Substring(0, n);
+                        word = word.Substring(n);
+                    }
+
+                    line = line.Length > 0 ? line + " " + word : word;
                 }
 
-                yield return line.ToString();
+                yield return line;
             }
-        }
-
-        /// <summary>WinAnsi text: the PDF's specials escaped, letters outside the code page written as their Latin base.</summary>
-        private static string Escape(string s)
-        {
-            var sb = new StringBuilder();
-            foreach (char ch in s)
-            {
-                char c = ch switch { 'ı' => 'i', 'İ' => 'I', 'ş' => 's', 'Ş' => 'S', 'ğ' => 'g', 'Ğ' => 'G', '–' => '-', '—' => '-', '…' => '.', '·' => '-', '→' => '>', '≥' => '>', '≤' => '<', '±' => '±', '°' => '°', '²' => '²', '³' => '³', _ => ch };
-                if (c == '(' || c == ')' || c == '\\') sb.Append('\\').Append(c);
-                else if (c < 32) sb.Append(' ');
-                else if (c < 128 || (c >= 160 && c <= 255)) sb.Append(c);
-                else sb.Append('?');
-            }
-
-            return sb.ToString();
         }
 
         public byte[] ToBytes()
         {
+            Need(0);   // a heading with nothing after it
             var objects = new List<byte[]>();
             int Add(byte[] body)
             {
@@ -157,10 +186,10 @@ namespace RobotTwin.CoreSim.Formats
             byte[] A(string s) => Encoding.GetEncoding(28591).GetBytes(s);
             int catalog = Add(Array.Empty<byte>());
             int pages = Add(Array.Empty<byte>());
-            int f1 = Add(A("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"));
-            int f2 = Add(A("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"));
-            int f3 = Add(A("<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>"));
-            int f4 = Add(A("<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>"));
+            int letters = Add(A(PdfText.Encoding));
+            int f1 = Add(A(PdfText.Font("Helvetica", letters)));
+            int f2 = Add(A(PdfText.Font("Helvetica-Bold", letters)));
+            int fs = Add(A(PdfText.Symbols));
             var imageObjects = new int[_images.Count];
             for (int i = 0; i < _images.Count; i++)
             {
@@ -188,7 +217,7 @@ namespace RobotTwin.CoreSim.Formats
                 int c = Add(cbody);
                 var xo = new StringBuilder();
                 foreach (int i in _pageImages[p]) xo.Append(" /Im").Append(i).Append(' ').Append(imageObjects[i]).Append(" 0 R");
-                int page = Add(A("<< /Type /Page /Parent " + pages + " 0 R /MediaBox [0 0 " + N(Width) + " " + N(Height) + "] /Contents " + c + " 0 R /Resources << /Font << /F1 " + f1 + " 0 R /F2 " + f2 + " 0 R /F3 " + f3 + " 0 R /F4 " + f4 + " 0 R >>" + (xo.Length > 0 ? " /XObject <<" + xo + " >>" : "") + " >> >>"));
+                int page = Add(A("<< /Type /Page /Parent " + pages + " 0 R /MediaBox [0 0 " + N(Width) + " " + N(Height) + "] /Contents " + c + " 0 R /Resources << /Font << /F1 " + f1 + " 0 R /F2 " + f2 + " 0 R /FS " + fs + " 0 R >>" + (xo.Length > 0 ? " /XObject <<" + xo + " >>" : "") + " >> >>"));
                 kids.Add(page);
             }
 

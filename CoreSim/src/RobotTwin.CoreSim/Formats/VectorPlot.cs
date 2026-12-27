@@ -10,7 +10,7 @@ namespace RobotTwin.CoreSim.Formats
 {
     /// <summary>
     /// [belge-goruntu-kalan] A drawing made of lines, rectangles, circles and text (y downward, units of a point), written as
-    /// SVG or as a one-page vector PDF (Helvetica, WinAnsi: Turkish letters as their Latin bases); each primitive may carry a
+    /// SVG or as a one-page vector PDF (Helvetica, its letters and signs as <see cref="PdfText"/> has them); each primitive may carry a
     /// class, kept in the SVG for readers and tests. The ladder, FBD and technical drawings of doc.render are made of it.
     /// </summary>
     public sealed class VectorPlot
@@ -115,10 +115,8 @@ namespace RobotTwin.CoreSim.Formats
                     }
                     default:
                     {
-                        string t = Latin(text);
-                        double width = 0.5 * v[2] * t.Length, x = v[3] == 1 ? v[0] - width / 2 : v[3] == 2 ? v[0] - width : v[0];
-                        s.Append(Rgb(colour)).Append(" rg BT /F1 ").Append(P(v[2])).Append(" Tf ").Append(P(x)).Append(' ').Append(P(H(v[1]))).Append(" Td (")
-                         .Append(t.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)")).Append(") Tj ET\n");
+                        double width = v[2] * PdfText.Width(text), x = v[3] == 1 ? v[0] - width / 2 : v[3] == 2 ? v[0] - width : v[0];
+                        s.Append(Rgb(colour)).Append(" rg BT ").Append(P(x)).Append(' ').Append(P(H(v[1]))).Append(" Td ").Append(PdfText.Show(text, "F1", "FS", v[2])).Append(" ET\n");
                         break;
                     }
                 }
@@ -129,9 +127,9 @@ namespace RobotTwin.CoreSim.Formats
             {
                 "<< /Type /Catalog /Pages 2 0 R >>",
                 "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {P(Width)} {P(Height)}] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+                $"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {P(Width)} {P(Height)}] /Resources << /Font << /F1 5 0 R /FS 7 0 R >> >> /Contents 4 0 R >>",
                 null!,
-                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+                PdfText.Font("Helvetica", 6), PdfText.Encoding, PdfText.Symbols
             };
             var ms = new MemoryStream();
             void W(string text)
@@ -159,23 +157,6 @@ namespace RobotTwin.CoreSim.Formats
             foreach (long o in offsets) W(o.ToString("D10", CultureInfo.InvariantCulture) + " 00000 n \n");
             W($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
             return ms.ToArray();
-        }
-
-        /// <summary>Text as WinAnsi takes it: the Turkish letters it lacks as their Latin bases, anything else outside ASCII as '?'.</summary>
-        private static string Latin(string text)
-        {
-            var sb = new StringBuilder(text.Length);
-            foreach (char ch in text)
-            {
-                sb.Append(ch switch
-                {
-                    'ı' => "i", 'İ' => "I", 'ş' => "s", 'Ş' => "S", 'ğ' => "g", 'Ğ' => "G", 'ç' => "c", 'Ç' => "C", 'ö' => "o", 'Ö' => "O", 'ü' => "u", 'Ü' => "U",
-                    '≥' => ">=", '≤' => "<=", '≠' => "<>", '→' => "->", '·' => ".", '—' => "-", '–' => "-", '−' => "-", '×' => "x", '÷' => "/", '°' => "deg",
-                    _ => ch < 128 ? ch.ToString() : "?"
-                });
-            }
-
-            return sb.ToString();
         }
     }
 }

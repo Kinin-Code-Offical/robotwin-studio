@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PDFs write every letter:** reports, technical drawings and ladder and FBD sheets wrote ı, ş, ğ and İ as i, s, g and I, and −, σ or an arrow as "?"; they now draw, search and copy as they are. A report's tables stand in measured columns and stay on the page, a heading is no longer left alone at a page's end, and the parts' table gives the mass the run used where none was set. Tests: PdfTextTests, ReportBuildTests, PlcPlotTests [pdf-harf]
 - The frame round a selected robot arm goes with the arm as it moves [kol-cerceve]
 - Choices drawn side by side are no longer cut in the middle of a word: ones that do not fit are a list [secim-kirpik]
 - Values are printed with their units on a signal generator, a lamp, a heater and the like, on the Circuit page, in its plot and in the bill of materials (490 is 490 Hz). Tests: BomSourcingTests.EveryMeasuredValueIsPrintedWithItsUnit [deger-birim]
