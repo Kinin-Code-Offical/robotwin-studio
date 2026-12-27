@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The comments of seven ready sketches and of the quadcopter's are in the language of the app, as the others' were [kod-dili]
 - The Part page's "History" tab, which holds the cutting tools, is called Operations: History is the panel below it [ayni-ad]
 - **A property with a fixed set of values is picked from a menu**, and its choices read as words in both languages (colours, fuse bodies, waveforms, meter functions). Tests: EveryPartsChoicesReadAsWords [secenek-adi]
 - **A part added to a world or an assembly stands on free ground** beside what is there, whatever its size, instead of inside it. Tests: PartsAddedAtOneSpotStandBesideWhatIsThere [bos-yer]
@@ -30,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The frame round a selected robot arm goes with the arm as it moves [kol-cerceve]
 - Choices drawn side by side are no longer cut in the middle of a word: ones that do not fit are a list [secim-kirpik]
 - Values are printed with their units on a signal generator, a lamp, a heater and the like, on the Circuit page, in its plot and in the bill of materials (490 is 490 Hz). Tests: BomSourcingTests.EveryMeasuredValueIsPrintedWithItsUnit [deger-birim]
 - Shadow stripes on faces the light only grazes [golge-sac]; the top value of the render's colour scale ran into its title

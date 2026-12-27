@@ -1,7 +1,7 @@
-// Two-joint servo arm without libraries: 50 Hz pulse trains on D9 (shoulder)
-// and D10 (elbow). The shoulder sweeps 0..180 degrees in 2-degree steps; the
-// elbow follows the same way over half the range (45..135), so the arm curls
-// and stretches like a real two-joint arm. Status goes to the serial port.
+// Kütüphanesiz iki eklemli servo kol: D9'da (omuz) ve D10'da (dirsek)
+// 50 Hz'lik darbe dizileri. Omuz 2 derecelik adımlarla 0..180 derece döner;
+// dirsek aynı yönde aralığın yarısını (45..135) izler: kol gerçek iki eklemli
+// bir kol gibi kıvrılıp uzanır. Durum seri porta yazılır.
 const int SERVO_A = 9;
 const int SERVO_B = 10;
 

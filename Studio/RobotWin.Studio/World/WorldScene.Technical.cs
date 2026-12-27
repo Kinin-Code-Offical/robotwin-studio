@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Shell;
 using M = RobotWin.Studio.Assembly3D.Mesh;
@@ -257,7 +258,7 @@ namespace RobotWin.Studio.World
                 return;
             }
 
-            var bounds = new MatrixTransform3D(ExplodedMatrix(it.Object.Id, it.Current)).TransformBounds(it.Model.Bounds);
+            var bounds = new MatrixTransform3D(ExplodedMatrix(it.Object.Id, it.Current)).TransformBounds(ShownBounds(it));
             double size = Math.Max(bounds.SizeX, Math.Max(bounds.SizeY, bounds.SizeZ));
 
             // its joints: the anchor, and the axis a hinge turns about or a slider runs along
@@ -301,7 +302,7 @@ namespace RobotWin.Studio.World
             // [technical] a servo's or motor's output shaft: its axis through the horn / shaft, and while the world runs the
             // way its torque turns (an arrowed arc round it) with the torque in the label
             double? torque = null;
-            if (it.Model.Port is { } port)
+            if (it.Model.Port is { } port && it.Object.PartId != CellParts.ArmId)   // [kol-cerceve] (an arm's flange is no shaft, and goes with the arm)
             {
                 var pivot = it.Current.Transform(port.Pivot);
                 var shaft = it.Current.Transform(port.Axis);
@@ -468,6 +469,7 @@ namespace RobotWin.Studio.World
             var axis = new Vector3D(j.AxisX, j.AxisY, j.AxisZ);
             if (!_items.TryGetValue(j.ObjectA, out var a)) return (anchor, axis);
             if (j.AnchorX == 0 && j.AnchorY == 0 && j.AnchorZ == 0) anchor = new Point3D(a.Placed.OffsetX, a.Placed.OffsetY, a.Placed.OffsetZ);
+            if (a.Object.PartId == CellParts.ArmId && j.ObjectB != null && _items.TryGetValue(j.ObjectB, out var held)) a = held;   // [kol-cerceve] an arm's foot stands still: what is on its flange goes
             var placed = a.Placed;
             if (!placed.HasInverse) return (anchor, axis);
             placed.Invert();

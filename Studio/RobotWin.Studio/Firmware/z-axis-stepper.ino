@@ -1,7 +1,7 @@
-// Z axis on a T8x8 lead screw: an A4988 (full step: MS1-MS3 left open) with DIR on D2, STEP on D3 and EN on D8.
-// It lifts the carriage 40 mm and lowers it again with a trapezoidal speed ramp, as AccelStepper does: a stepper
-// started at full speed stalls; ramped up at a steady acceleration it follows. No libraries.
-// 200 full steps a turn, 8 mm a turn: 25 steps a millimetre.
+// T8x8 vidalı mille Z ekseni: A4988 (tam adım: MS1-MS3 boşta), DIR D2'de, STEP D3'te, EN D8'de.
+// Arabayı 40 mm kaldırıp indirir; hızı AccelStepper gibi yamuk bir rampayla değiştirir: tam hızda kalkan
+// step motor adım kaçırır, sabit ivmeyle hızlanan ise izler. Kütüphane yok.
+// Turda 200 tam adım, turda 8 mm: milimetrede 25 adım.
 
 const int DIR_PIN = 2;
 const int STEP_PIN = 3;
@@ -20,17 +20,17 @@ const long STEPS_PER_MM = 25;
 #define MSG_AT "Konum (mm): "
 #endif
 
-long position = 0;   // steps from where it started
+long position = 0;   // başladığı yerden adım
 
-// Moves a number of steps (positive: up) from a slow start to vmax and back down to a stop, at a steady acceleration
-// (steps/s and steps/s^2): the speed after each step is v + a/v, and it slows once the steps left are v^2 / 2a.
+// Verilen adım kadar gider (artı: yukarı): yavaş kalkıştan vmax'a çıkar, sonra durana kadar yavaşlar, ivme sabittir
+// (adım/s ve adım/s^2): her adımdan sonra hız v + a/v olur, kalan adım v^2 / 2a olunca yavaşlamaya başlar.
 void moveSteps(long steps, float vmax, float accel) {
-  // A right-hand screw turned with DIR LOW lifts its nut.
+  // DIR LOW iken dönen sağ vida somununu kaldırır.
   digitalWrite(DIR_PIN, steps > 0 ? LOW : HIGH);
   delayMicroseconds(5);
   long n = steps > 0 ? steps : -steps;
-  const float vmin = 300.0;   // above the rotor's own swing: held by its magnets it rings at 100 to 200 full steps a second,
-                              // and a start in there can throw it off its step
+  const float vmin = 300.0;   // rotorun kendi salınımının üstü: mıknatısların tuttuğu rotor saniyede 100-200 tam adımda çınlar,
+                              // orada kalkış onu adımından atabilir
   float v = vmin;
   for (long i = 0; i < n; i++) {
     long left = n - i;
@@ -46,7 +46,7 @@ void moveSteps(long steps, float vmax, float accel) {
     digitalWrite(STEP_PIN, HIGH);
     delayMicroseconds(2);
     digitalWrite(STEP_PIN, LOW);
-    delayMicroseconds(period > 60 ? period - 60 : 1);   // the arithmetic above takes about that long
+    delayMicroseconds(period > 60 ? period - 60 : 1);   // yukarıdaki hesap yaklaşık bu kadar sürer
     position += steps > 0 ? 1 : -1;
   }
 }
@@ -55,7 +55,7 @@ void setup() {
   pinMode(DIR_PIN, OUTPUT);
   pinMode(STEP_PIN, OUTPUT);
   pinMode(EN_PIN, OUTPUT);
-  digitalWrite(EN_PIN, LOW);   // the A4988 runs while EN is LOW
+  digitalWrite(EN_PIN, LOW);   // A4988 EN LOW iken çalışır
   Serial.begin(9600);
   Serial.println(MSG_READY);
   delay(200);

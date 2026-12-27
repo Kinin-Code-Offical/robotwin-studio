@@ -1,5 +1,5 @@
-// ESP32 NeoPixel: a rainbow runs along the 8-LED WS2812B strip on IO5; the pot on IO34 sets its brightness.
-// Adafruit_NeoPixel works in both run modes (fast simulation and hardware-compatible, on the RMT).
+// ESP32 NeoPixel: IO5'teki 8 LED'li WS2812B şeritte gökkuşağı akar; parlaklığını IO34'teki potansiyometre ayarlar.
+// Adafruit_NeoPixel iki çalışma kipinde de çalışır (hızlı simülasyon ve donanıma uyumlu, RMT üzerinden).
 #include <Adafruit_NeoPixel.h>
 
 const int STRIP_PIN = 5;
@@ -12,7 +12,7 @@ void setup() {
   Serial.begin(115200);
   analogReadResolution(12);
   strip.begin();
-  strip.show();   // every LED off
+  strip.show();   // bütün LED'ler sönük
   Serial.println("ESP32 NeoPixel hazir");
 }
 
@@ -22,7 +22,7 @@ void loop() {
   int raw = analogRead(POT);                        // 0..4095
   uint8_t bright = map(raw, 0, 4095, 4, 255);
   strip.setBrightness(bright);
-  strip.rainbow(hue, 1, 255, 255, true);           // one turn of the colour wheel along the strip
+  strip.rainbow(hue, 1, 255, 255, true);           // şerit boyunca renk çemberinin bir turu
   strip.show();
   hue += 512;
 

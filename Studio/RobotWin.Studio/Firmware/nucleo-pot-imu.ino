@@ -1,5 +1,5 @@
-// STM32 Nucleo-F401RE: the pot on A0 sets the brightness of the board's LD2 (D13 = PA5, a PWM on TIM2's channel 1);
-// the MPU-6050 on D14/D15 (I2C1) gives the board's tilt, written to the ST-LINK's virtual COM port (USART2).
+// STM32 Nucleo-F401RE: A0'daki potansiyometre kartın LD2'sinin parlaklığını ayarlar (D13 = PA5, TIM2'nin 1. kanalından PWM);
+// D14/D15'teki MPU-6050 (I2C1) kartın eğimini verir; eğim ST-LINK'in sanal COM portuna (USART2) yazılır.
 #include <Wire.h>
 
 const uint8_t MPU = 0x68;
@@ -8,7 +8,7 @@ void setup() {
   Serial.begin(115200);
   Wire.begin();
   Wire.beginTransmission(MPU);
-  Wire.write(0x6B);   // PWR_MGMT_1: wake it up
+  Wire.write(0x6B);   // PWR_MGMT_1: uykudan uyandırır
   Wire.write(0);
   Wire.endTransmission();
   pinMode(LED_BUILTIN, OUTPUT);
@@ -20,8 +20,8 @@ int16_t read16() {
 }
 
 void loop() {
-  int pot = analogRead(A0);            // 10 bits
-  analogWrite(LED_BUILTIN, pot / 4);   // 8 bits at 1 kHz
+  int pot = analogRead(A0);            // 10 bit
+  analogWrite(LED_BUILTIN, pot / 4);   // 1 kHz'de 8 bit
 
   Wire.beginTransmission(MPU);
   Wire.write(0x3B);                    // ACCEL_XOUT_H

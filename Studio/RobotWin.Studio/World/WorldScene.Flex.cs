@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using RobotTwin.CoreSim.Automation;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using RobotWin.Studio.Models3D;
@@ -89,7 +90,7 @@ namespace RobotWin.Studio.World
         private static Rect3D ShownBounds(Item it)
         {
             if (it.FlexParts == null || it.FlexModels == null || it.FlexHolder?.Transform is not MatrixTransform3D holder || !holder.Matrix.IsAffine || holder.Matrix.M11 != 0)
-                return it.Model.Bounds;   // stopped: the one model
+                return MachineBox(it) ?? it.Model.Bounds;   // stopped: the one model
             var box = Rect3D.Empty;
             for (int i = 0; i < it.FlexParts.Count && i < it.FlexModels.Count; i++)
             {
@@ -102,6 +103,10 @@ namespace RobotWin.Studio.World
                 box.Union(band.Geometry.Bounds);
             return box.IsEmpty ? it.Model.Bounds : box;
         }
+
+        /// <summary>[kol-cerceve] A robot arm, a gripper or another machine of a cell reaches out of the box it stands in: the box of its pieces where they are now.</summary>
+        private static Rect3D? MachineBox(Item it) =>
+            it.Model.Instance != null && CellParts.IsCellPart(it.Object.PartId) && it.Model.Body.Bounds is { IsEmpty: false } now ? now : null;
 
         /// <summary>[flex] A selected body that bends or splits: its frame drawn again where its pieces went (ten times a second at most).</summary>
         private void FollowSelectedPieces()

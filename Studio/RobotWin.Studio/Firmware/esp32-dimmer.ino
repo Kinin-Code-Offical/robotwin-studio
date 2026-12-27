@@ -1,5 +1,5 @@
-// ESP32 dimmer: the pot on IO34 sets the brightness of the LED on IO25 (LEDC PWM, 5 kHz, 10 bit).
-// The blue on-board LED (GPIO2) blinks as a heartbeat; readings go to the serial monitor.
+// ESP32 ışık ayarı: IO34'teki potansiyometre IO25'teki LED'in parlaklığını ayarlar (LEDC PWM, 5 kHz, 10 bit).
+// Kartın mavi LED'i (GPIO2) kalp atışı gibi yanıp söner; ölçümler seri monitöre yazılır.
 const int POT = 34;
 const int LED = 25;
 const int HEARTBEAT = 2;
@@ -15,7 +15,7 @@ void setup() {
 void loop() {
   static unsigned long lastPrint = 0;
   int raw = analogRead(POT);                 // 0..4095
-  int duty = map(raw, 0, 4095, 0, 1023);     // 10-bit duty
+  int duty = map(raw, 0, 4095, 0, 1023);     // 10 bitlik görev oranı
   ledcWrite(LED, duty);
   digitalWrite(HEARTBEAT, (millis() / 250) % 2);
 

@@ -367,7 +367,7 @@ void loop() {
 
   // Tamamlayıcı süzgeç: jiroskop kısa vadede, ivmeölçer uzun vadede.
   float accRoll = atan2f(a[1], a[2]) - rollTrim, accPitch = atan2f(-a[0], a[2]) - pitchTrim;
-  // ~5 s: in flight the accelerometer mostly feels the thrust, not gravity, so it may only correct slow drift.
+  // ~5 s: uçarken ivmeölçer yerçekimini değil en çok itkiyi duyar; yalnız yavaş kaymayı düzeltmesine izin verilir.
   roll = 0.9995f * (roll + g[0] * dt) + 0.0005f * accRoll;
   pitch = 0.9995f * (pitch + g[1] * dt) + 0.0005f * accPitch;
 

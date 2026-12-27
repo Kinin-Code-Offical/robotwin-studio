@@ -39,7 +39,7 @@ namespace RobotWin.Studio.World
             {
                 if (id == null || IsSelected(id) || !_items.TryGetValue(id, out var it) || it.Model.Bounds.IsEmpty) continue;
                 var box = new Model3DGroup();
-                foreach (var (a, c) in BoxEdges(it.Model.Bounds)) box.Children.Add(new GeometryModel3D(Edge(a, c, 0.001), amber));
+                foreach (var (a, c) in BoxEdges(ShownBounds(it))) box.Children.Add(new GeometryModel3D(Edge(a, c, 0.001), amber));
                 box.Transform = new MatrixTransform3D(ExplodedMatrix(it.Object.Id, it.Current));
                 g.Children.Add(box);
             }
@@ -47,15 +47,8 @@ namespace RobotWin.Studio.World
             // the joint goes with the part it is on: where that has gone from where the joint was made
             var marks = new Model3DGroup();
             g.Children.Add(marks);
-            if (_items.TryGetValue(j.ObjectA, out var on) && on.Placed is { HasInverse: true } placed)
-            {
-                placed.Invert();
-                if (placed * on.Current is var gone && !gone.IsIdentity) marks.Transform = new MatrixTransform3D(gone);
-            }
-
-            var p = new Point3D(j.AnchorX, j.AnchorY, j.AnchorZ);
+            var (p, axis) = JointNow(j);
             marks.Children.Add(new GeometryModel3D(M.Sphere(0.003, p.X, p.Y, p.Z, 12), amber));
-            var axis = new Vector3D(j.AxisX, j.AxisY, j.AxisZ);
             if (j.Axial && axis.Length > 1e-9)
             {
                 axis.Normalize();
