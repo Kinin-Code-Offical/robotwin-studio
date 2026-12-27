@@ -302,6 +302,9 @@ namespace RobotTwin.CoreSim.Sandbox
                         compiled.WarningsTold.Add(($"{u.Object.Name} {part.RefDes}: modellenemedi ({ex.Message}).", $"{u.Object.Name} {part.RefDes}: couldn't be modelled ({Told.Of(ex).English})."));
                     }
 
+                    if (u.Object.Kind == WorldObjectKind.Board && Sensing.WorldSensing.LooksFromApart(def.Id))   // [kart-algilayici]
+                        compiled.WarningsTold.Add(($"{u.Object.Name} {part.RefDes}: kartta yalnız soketi var, nerede durduğunu çizim söylemez; bir şey ölçmez. Dünyaya ayrı parça olarak koyup karta kabloyla bağlayın.",
+                            $"{u.Object.Name} {part.RefDes}: only its header is on the board and the drawing doesn't say where it stands, so it measures nothing. Put it in the world as a part of its own and wire it to the board."));
                     foreach (var d in devices) d.Group = fullRef;   // [split] one component, one part of the circuit
                     compiled.DevicesByPart[fullRef] = devices;
                     if (u.Object.Kind == WorldObjectKind.Board && PartHeat.OnWires(def, parameters, devices))

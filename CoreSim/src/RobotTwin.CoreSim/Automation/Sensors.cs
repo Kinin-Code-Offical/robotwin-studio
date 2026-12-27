@@ -359,6 +359,11 @@ namespace RobotTwin.CoreSim.Automation
                 }
 
                 foreach (var s in ModuleSensor.Of(w)) yield return s;   // [arac-lidar]
+                foreach (var o in w.World.Objects.Where(o => o.Kind == WorldObjectKind.Board))   // [kart-algilayici] a board's own: "O1/U3.range", "O1/M1.encoder"
+                    foreach (var s in EncoderSensor.Of(w, o.Id, WorldCircuit.Prefix(o.Id))) yield return s;
+                if (w.Sensing != null)
+                    foreach (var (part, board) in w.Sensing.OnBoards)
+                        foreach (var us in w.Compiled!.DevicesOf(part.Id).OfType<UltrasonicSensor>()) yield return new UltrasonicPartSensor(w, part, us, board.Id);
                 foreach (var s in RobotSensors.Of(w)) yield return s;   // [robot-algilayici]
             }
             else if (_runner is VehicleRunner v && v.Mechanics != null)
@@ -1669,8 +1674,10 @@ namespace RobotTwin.CoreSim.Automation
         private readonly WorldObject _object;
         private readonly UltrasonicSensor _device;
 
-        public UltrasonicPartSensor(WorldRunner runner, WorldObject o, UltrasonicSensor device)
+        /// <param name="on">The board it is on; null: it is an object of its own.</param>
+        public UltrasonicPartSensor(WorldRunner runner, WorldObject o, UltrasonicSensor device, string? on = null)
         {
+            Object = on ?? o.Id;
             _runner = runner;
             _object = o;
             _device = device;
@@ -1678,7 +1685,7 @@ namespace RobotTwin.CoreSim.Automation
 
         public string Name => _object.Id + ".range";
         public string Type => "ultrasonic";
-        public string? Object => _object.Id;
+        public string? Object { get; }
 
         public JsonObject Describe() => new JsonObject
         {
@@ -1743,11 +1750,13 @@ namespace RobotTwin.CoreSim.Automation
         private static double Counts(QuadratureEncoder? own, DcMotor? motor) => own != null && motor != null ? own.PulsesPerRevolution * 4 * motor.GearRatio : 1440;
 
         /// <summary>[arac-okuma] The motors and servos of a vehicle or of a bare circuit, by designator: `M1.encoder`.</summary>
-        internal static IEnumerable<ISimSensor> Of(SimRunner runner, string? on)
+        /// <param name="within">Only those of a world's board: what its parts' designators begin with ("O1/").</param>
+        internal static IEnumerable<ISimSensor> Of(SimRunner runner, string? on, string within = "")
         {
             if (runner.Compiled is not { } circuit) yield break;
             foreach (string part in runner.Designators)
             {
+                if (!part.StartsWith(within, StringComparison.Ordinal)) continue;
                 var devices = circuit.DevicesOf(part);
                 if (devices.OfType<DcMotor>().FirstOrDefault() is { } m)
                     yield return new EncoderSensor(part, on, () => (m.OutputAngle, m.OutputRpm * 2 * Math.PI / 60), devices.OfType<QuadratureEncoder>().FirstOrDefault(), m);

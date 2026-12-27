@@ -189,15 +189,25 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             Published?.Invoke(reading);
         }
 
-        public SensorReading? this[string objectId]
+        /// <summary>An object's latest reading; [kart-algilayici] a board's is that of its first part that has one.</summary>
+        public SensorReading? this[string objectId] => Own(objectId) ?? Get<SensorReading>(objectId);
+
+        internal SensorReading? Own(string id)
         {
-            get
-            {
-                lock (_lock) return _latest.TryGetValue(objectId, out var r) ? r : null;
-            }
+            lock (_lock) return _latest.TryGetValue(id, out var r) ? r : null;
         }
 
-        public T? Get<T>(string objectId) where T : SensorReading => this[objectId] as T;
+        /// <summary>An object's latest reading of a kind, or that of a part of the board.</summary>
+        public T? Get<T>(string objectId) where T : SensorReading
+        {
+            lock (_lock)
+            {
+                if (_latest.TryGetValue(objectId, out var own)) return own as T;
+                foreach (var kv in _latest)
+                    if (kv.Value is T part && kv.Key.Length > objectId.Length && kv.Key[objectId.Length] == '/' && kv.Key.StartsWith(objectId, StringComparison.OrdinalIgnoreCase)) return part;
+                return null;
+            }
+        }
 
         /// <summary>Snapshot of every latest reading.</summary>
         public IReadOnlyList<SensorReading> All

@@ -144,13 +144,6 @@ namespace RobotTwin.CoreSim.Sandbox
             public DcMotor? Motor;
             public StepperMotor? Stepper;   // [stepper]
             public string? ServoRef;
-            public UltrasonicSensor? Sonar;
-            public Vec3 SonarOrigin;
-            public Vec3 SonarAxis;
-            public double SonarRange = double.NaN;
-            public Vec3 SonarHit, SonarWay;
-            public LooseSurfaces? SonarLoose;
-            public int SonarTurn;
         }
 
         private readonly Dictionary<string, Item> _items = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
@@ -412,12 +405,8 @@ namespace RobotTwin.CoreSim.Sandbox
             if (g.Shape is "cylinder-z" or "cylinder-x" or "cylinder-y" && Param(o, "tube.wall", 0) > 0) _bores[o.Id] = MakeTube(body, Param(o, "tube.wall", 0), Param(o, "tube.bottom", 0));   // [tube]
             else if (IsCoil(o)) _bores[o.Id] = MakeTube(body, CoilWall(o));   // [em-induksiyon] a winding's bore
 
-            if (g.SensorOrigin is { } so && _circuit?.ComponentRef(o.Id) is { } sref)
-            {
-                it.Sonar = _circuit.Compiled.DevicesOf(sref).OfType<UltrasonicSensor>().FirstOrDefault();
-                it.SonarOrigin = so;
-                it.SonarAxis = g.SensorAxis.Normalized();
-            }
+            if (g.SensorOrigin is { } so && _circuit?.ComponentRef(o.Id) is { } sref && _circuit.Compiled.DevicesOf(sref).OfType<UltrasonicSensor>().FirstOrDefault() is { } sonar)
+                _rangers.Add(new Ranger { Id = o.Id, On = it, Device = sonar, Origin = so, Axis = g.SensorAxis.Normalized() });
 
             // [rigidbody] Unity's centre of mass and inertia set by hand ("rb.com": the part's frame, m; "rb.inertia": kg·m² about
             // the part's axes through that centre, with "rb.inertia.products"): a battery low in a chassis, a counterweight, a

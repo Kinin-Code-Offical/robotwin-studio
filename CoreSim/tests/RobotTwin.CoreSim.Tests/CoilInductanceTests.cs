@@ -173,7 +173,8 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.InRange(chip.AccelZ, -1.5, 1.5);
             }
 
-            Assert.Single(r.Sensing!.Sensors.OfKind<ImuReading>());
+            var felt = r.Sensing!.Sensors.OfKind<ImuReading>().ToList();   // each module's own reading, under its own name
+            Assert.Equal(new[] { "O1/" + imus[0].RefDes, "O1/" + imus[1].RefDes }, felt.Select(i => i.ObjectId).OrderBy(id => id, StringComparer.Ordinal));
         }
     }
 }

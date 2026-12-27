@@ -682,7 +682,7 @@ namespace RobotTwin.CoreSim.Automation
             if (Sensing == null || Simulator == null) return;
             long since = System.Diagnostics.Stopwatch.GetTimestamp();
             Sensing.Advance(time, slice, Simulator);   // [esc] IMU readings follow the motion
-            Feel(time, r => World.Find(CarrierOf(r)) is { } o ? Sensing.FullMotion(o) : Sandbox.Sensing.CarriedSensors.Motion.None);   // [havacilik-i2c]
+            Feel(time, r => World.Find(CarrierOf(r)) is { } o ? Sensing.FullMotion(o, r) : Sandbox.Sensing.CarriedSensors.Motion.None);   // [havacilik-i2c]
             PublishFelt();
             SensorSeconds += (System.Diagnostics.Stopwatch.GetTimestamp() - since) / (double)System.Diagnostics.Stopwatch.Frequency;
         }
@@ -756,6 +756,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             int slash = fullRef.IndexOf('/');
             string id = slash > 0 ? fullRef.Substring(0, slash) : fullRef;
+            if (slash > 0 && Sensing?.Seated(fullRef) is { } part) return Sensing.PoseOf(part).Position.Z;   // [kart-algilayici]
             if (TryGetBody(id, out var b)) return b.Position.Z;
             return World.Find(id)?.Pose.Z ?? 0;
         }
@@ -775,8 +776,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             foreach (string r in _felt.Asked)
             {
-                if (World.Find(CarrierOf(r)) is not { Kind: WorldObjectKind.Component } o) continue;   // (a board's own chips are not parts of the world)
-                var last = Sensing!.Sensors[o.Id];
+                if ((World.Find(CarrierOf(r)) is { Kind: WorldObjectKind.Component } own ? own : Sensing!.Seated(r)) is not { } o) continue;
+                var last = Sensing!.Sensors.Own(o.Id);
                 if (_felt.Latest(r, o.Id, o.Name) is not { } now || last != null && last.Powered == now.Powered && last.Time.Equals(now.Time)) continue;
                 Sensing.Sensors.Publish(now);
             }
@@ -787,6 +788,7 @@ namespace RobotTwin.CoreSim.Automation
         {
             string id = CarrierOf(fullRef);
             if (Physics == null) return PressureOf(fullRef);
+            if (Sensing?.Seated(fullRef) is { } part) return Physics.PressureAround(id, Sensing.PoseOf(part).Position);   // [kart-algilayici]
             return Physics.PressureAround(id, TryGetBody(id, out var b) ? b.Position : World.Find(id)?.Pose.Position ?? Vec3.Zero);
         }
 

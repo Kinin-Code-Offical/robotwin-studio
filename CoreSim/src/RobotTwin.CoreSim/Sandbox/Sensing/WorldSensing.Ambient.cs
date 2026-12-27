@@ -327,7 +327,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 for (int i = 0; i < l.PerLumen.Length && i < _emitters.Count; i++)
                 {
                     double lux = l.PerLumen[i] * _emitters[i].Flux;
-                    if (lux > 0) yield return new Interaction(_emitters[i].Object.Id, l.Object.Id, InteractionKind.Light, PhysicsOperator.Sensing, lux);
+                    if (lux > 0 && _emitters[i].Object != Carrier(l.Object)) yield return new Interaction(_emitters[i].Object.Id, Carrier(l.Object).Id, InteractionKind.Light, PhysicsOperator.Sensing, lux);
                 }
             }
         }
@@ -409,7 +409,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var (_, lq) = PoseOf(l.Object);
             var n = lq.Rotate(Vec3.UnitZ);
             var face = FacePoint(l.Object, n, 1e-3);
-            string self = l.Object.Id;
+            string self = Carrier(l.Object).Id;
             Func<SceneBody, bool> notSelf = b => !string.Equals(ObjectIdOf(b), self, StringComparison.OrdinalIgnoreCase);
             if (l.PerLumen.Length != _emitters.Count) l.PerLumen = new double[_emitters.Count];
             for (int i = 0; i < _emitters.Count; i++) l.PerLumen[i] = Beam(_emitters[i], face, n, self);
@@ -581,13 +581,20 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>An object's world bounding box (its physics body's; a centimetre box round its pose without one).</summary>
         private Aabb BoundsOf(WorldObject o)
         {
+            if (SeatOf(o) is { } seat)
+            {
+                var (centre, x, y, z) = BoxOf(o, seat);
+                var reach = new Vec3(Math.Abs(x.X) + Math.Abs(y.X) + Math.Abs(z.X), Math.Abs(x.Y) + Math.Abs(y.Y) + Math.Abs(z.Y), Math.Abs(x.Z) + Math.Abs(y.Z) + Math.Abs(z.Z));
+                return new Aabb(centre - reach, centre + reach);
+            }
+
             var body = BodyOf(o);
             if (body?.Shape != null) return body.Shape.WorldBounds(body.Position, body.Orientation);
             var (pos, _) = PoseOf(o);
             return new Aabb(pos - new Vec3(0.005, 0.005, 0.005), pos + new Vec3(0.005, 0.005, 0.005));
         }
 
-        private Vec3 CentreOf(WorldObject o, Vec3 fallback) => BodyOf(o) is { } b ? b.Position : fallback;
+        private Vec3 CentreOf(WorldObject o, Vec3 fallback) => SeatOf(o) is { } seat ? BoxOf(o, seat).Centre : BodyOf(o) is { } b ? b.Position : fallback;
 
         /// <summary>The point where a ray from an object's centre along <paramref name="dir"/> leaves its bounds, plus a gap.</summary>
         private Vec3 FacePoint(WorldObject o, Vec3 dir, double gap)
@@ -601,6 +608,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// <summary>How far an object's own body reaches from its centre along <paramref name="dir"/> (m), turned as it is.</summary>
         private double Reach(WorldObject o, Vec3 dir)
         {
+            if (SeatOf(o) is { } seat)
+            {
+                var (_, x, y, z) = BoxOf(o, seat);
+                return Math.Abs(x.Dot(dir)) + Math.Abs(y.Dot(dir)) + Math.Abs(z.Dot(dir));
+            }
+
             if (BodyOf(o) is not { EffectiveShape: { Vertices: { Count: > 0 } points } } body) return 0.005;
             double far = double.NegativeInfinity;
             foreach (var v in points) far = Math.Max(far, (body.ToWorld(v) - body.Position).Dot(dir));
@@ -654,7 +667,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var axis = q.Rotate(Vec3.UnitZ);
             var (vs, ws) = MotionOf(u.Object);
             double air = _world.Environment.AmbientC, cosHalf = Math.Cos(PirHalfAngleDeg * Math.PI / 180), signal = 0;
-            string self = u.Object.Id;
+            string self = Carrier(u.Object).Id;
             foreach (var o in _world.Objects)
             {
                 if (string.Equals(o.Id, self, StringComparison.OrdinalIgnoreCase) || SameAssembly(self, o.Id)) continue;

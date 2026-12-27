@@ -81,6 +81,16 @@ namespace RobotTwin.CoreSim.Automation
                 yield return new ModuleSensor(id + "." + type, type, o.PartId!, id, () => w.Sensing?.Sensors[id], type == "lidar" ? w.Sensing?.Lidar(id)?.Scanner.Spec : null, o.Name,
                     () => w.Sensing?.PoseOf(o) is { } foot ? At(foot, type == "lidar" ? w.Sensing.Lidar(id)?.Centre : null) : ((Vec3, Quat)?)null, type == "gps" ? () => (w.Sensing?.Gps(id)?.EffectiveCep ?? 0) / 1.1774 : null);
             }
+
+            // [kart-algilayici] and those on the design boards: "O1/U3.imu"
+            if (w.Sensing == null) yield break;
+            foreach (var (part, board) in w.Sensing.OnBoards)
+            {
+                string? type = part.PartId switch { SensingParts.GpsId => "gps", SensingParts.CompassId => "compass", "mpu6050" => "imu", _ => FeltModules.TypeOf(part.PartId) };
+                if (type == null) continue;
+                yield return new ModuleSensor(part.Id + "." + type, type, part.PartId!, board.Id, () => w.Sensing.Sensors.Own(part.Id), null, part.Name,
+                    () => w.Sensing.PoseOf(part), type == "gps" ? () => (w.Sensing.Gps(part.Id)?.EffectiveCep ?? 0) / 1.1774 : null);
+            }
         }
 
         /// <summary>The LiDARs, cameras, GPS receivers, compasses and IMUs a vehicle (<paramref name="on"/>) or a bare circuit carries, by designator.</summary>

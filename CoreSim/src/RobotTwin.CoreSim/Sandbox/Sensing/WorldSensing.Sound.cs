@@ -184,7 +184,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 double pa = PascalAtMetre(watts);
                 tones = new List<SoundTone>(shares.Length);
                 foreach (var (h, share) in shares) tones.Add(new SoundTone(fundamental * h, pa * Math.Sqrt(share)));
-                list.Add(new SoundSource(key, o, kind, at, tones));
+                list.Add(new SoundSource(key, Carrier(o), kind, at, tones));
             }
 
             foreach (var s in _sounders)
@@ -253,7 +253,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             {
                 double loud = buzzer.IsFailed ? 0 : buzzer.Loudness;
                 if (loud <= 0) continue;
-                list.Add(new SoundSource(o.Id + "/" + buzzer.Id, o, "buzzer", CentreOf(o, PoseOf(o).Position),
+                list.Add(new SoundSource(o.Id + "/" + buzzer.Id, Carrier(o), "buzzer", CentreOf(o, PoseOf(o).Position),
                     new[] { new SoundTone(BuzzerHz, BuzzerPascalAtMetre * loud) }));
             }
 

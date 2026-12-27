@@ -87,13 +87,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                         s._lidars.Add((o, new LidarUnit(o.Id, r, p, seed++ * 104729, circuit.Compiled)));
                         break;
                     case SensingParts.GpsId:
-                    {
-                        var unit = new GpsUnit(o, r, p, s.Environment, seed++);
-                        // [uart-pins] its NMEA goes out on its TX pin, bit by bit at its baud rate
-                        if (circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx) unit.Port = new GpsPort(tx, p);
-                        s._gps.Add(unit);
+                        s.BindGps(o, r, p, seed++);
                         break;
-                    }
                     case SensingParts.CameraId:
                         s._cameras.Add(new CameraUnit(o, r, p));
                         break;
@@ -109,6 +104,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
                 s.BindAmbient(o, r, p, devices);   // [ambient]
             }
 
+            s.BindBoards(circuit, seed);   // [kart-algilayici] WorldSensing.Boards.cs
             s.BindBoardLights(circuit);   // [bas-isik] WorldSensing.Ambient.cs
             s.BindBoardThermometers(circuit);   // [oda-isisi] WorldSensing.Ambient.cs
             s.BindSceneLights();   // [isik] WorldSensing.Ambient.cs
@@ -166,7 +162,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         /// <summary>An MPU-6050 on an object (free-standing module or on a board) gets that object's motion.</summary>
         /// <param name="on">Its designator on a board's bus, where it works from its supply; null: no board reads it.</param>
-        /// <param name="shown">Whether the object's reading is its: a board with two of them shows the first.</param>
+        /// <param name="shown">Whether the reading takes the object's name: a board's second one adds its designator.</param>
         public void BindMpu6050(string objectId, Mpu6050 device, string? on = null, bool shown = true)
         {
             var o = _world.Find(objectId);
@@ -174,8 +170,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var model = new ImuModel(ImuSpec.Mpu6050, 6050 + _imus.Count);
             device.AccelNoise = model.AccelSigma;
             device.GyroNoise = model.GyroSigma;
-            _imus.Add(new ImuUnit { Object = o, Device = device, Model = model, OnBus = on, Shown = shown });
+            var (stands, id, name) = Told(o, on, shown);
+            _imus.Add(new ImuUnit { Object = o, Stands = stands, Id = id, Name = name, Device = device, Model = model, OnBus = on });
         }
+
+        /// <summary>[kart-algilayici] Where a module measures and what its reading is called: a part of a board has its own ("O4/U2"), an IMU and a compass on one board took each other's place.</summary>
+        private (WorldObject Stands, string Id, string Name) Told(WorldObject o, string? on, bool shown) =>
+            on == null || o.Kind != WorldObjectKind.Board ? (o, o.Id, o.Name) : (Seated(on) ?? o, on, shown ? o.Name : o.Name + " " + on.Substring(on.IndexOf('/') + 1));
 
         /// <summary>
         /// The world's IMUs and compasses get the motion and the field of the object they are on: those a board reads over I²C
@@ -185,7 +186,13 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         public void BindModules(IEnumerable<KeyValuePair<string, II2cDevice>> onBus)
         {
             var bound = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in onBus)
+            // (a board's modules no program asks have no chip on a bus: a panel asks them all the same)
+            var asked = onBus.ToList();
+            var heard = new HashSet<string>(asked.Select(kv => kv.Key), StringComparer.OrdinalIgnoreCase);
+            foreach (var (part, _) in OnBoards)
+                if (!heard.Contains(part.Id) && part.PartId is "mpu6050" or Design.SensingParts.CompassId)
+                    asked.Add(new KeyValuePair<string, II2cDevice>(part.Id, part.PartId == "mpu6050" ? new Mpu6050() : new Hmc5883l { HardIron = part.Parameters.TryGetValue(Design.SensingParts.HardIronKey, out var iron) ? iron : null }));
+            foreach (var kv in asked)
             {
                 string objectId = kv.Key.Split('/')[0];
                 // [ikinci-imu] a board's second one, at the other address, lay still in a world where the first one moved
@@ -206,7 +213,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             var o = _world.Find(objectId);
             if (o == null) return;
             device.HardIron = hardIron;
-            _compasses.Add(new CompassUnit { Object = o, Device = device, OnBus = on, Shown = shown, HardIron = device.HardIronField, Rng = new Random(Automation.J.StableHash(o.Id)) });
+            var (stands, id, name) = Told(o, on, shown);
+            _compasses.Add(new CompassUnit { Object = o, Stands = stands, Id = id, Name = name, Device = device, OnBus = on, HardIron = device.HardIronField, Rng = new Random(Automation.J.StableHash(shown ? o.Id : id)) });
         }
 
         // ================================================================ stepping
@@ -257,11 +265,17 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         // ================================================================ poses
 
         /// <summary>[temp] An object's temperature (°C): its own thermal node when the physics has one, else the air.</summary>
-        private double TemperatureOf(WorldObject o) => _physics?.TemperatureOf(o.Id) ?? _world.Environment.AmbientC;
+        private double TemperatureOf(WorldObject o) => _physics?.TemperatureOf(Carrier(o).Id) ?? _world.Environment.AmbientC;
 
         /// <summary>Current pose of an object (physics when it runs, otherwise as placed).</summary>
         public (Vec3 Position, Quat Orientation) PoseOf(WorldObject o)
         {
+            if (SeatOf(o) is { } seat)
+            {
+                var (at, turned) = _physics?.PoseOfPart(seat.Board.Id, seat.Part) ?? PoseOf(seat.Board);   // [parca-kopma]
+                return (at + turned.Rotate(seat.At), (turned * seat.Turn).Normalized());
+            }
+
             if (_physics?.PoseOf(o.Id) is { } p) return p;
             return (o.Pose.Position, o.Pose.Orientation);
         }
@@ -269,6 +283,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private SceneBody? BodyOf(WorldObject o)
         {
             if (_physics == null) return null;
+            o = Carrier(o);
             if (_bodies.TryGetValue(o.Id, out var b)) return b;
             b = _physics.Scene.Bodies.FirstOrDefault(x => ReferenceEquals(x.Tag, o));
             _bodies[o.Id] = b;
@@ -278,15 +293,17 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private (Vec3 Velocity, Vec3 AngularVelocity) MotionOf(WorldObject o)
         {
             var b = BodyOf(o);
-            return b == null || b.IsStatic ? (Vec3.Zero, Vec3.Zero) : (b.Velocity, b.AngularVelocity);
+            if (b == null || b.IsStatic) return (Vec3.Zero, Vec3.Zero);
+            return SeatOf(o) is { } seat ? (b.Velocity + b.AngularVelocity.Cross(BoxOf(o, seat).Centre - b.Position), b.AngularVelocity) : (b.Velocity, b.AngularVelocity);
         }
 
         /// <summary>World velocity and angular velocity of an object (zero when static or without physics).</summary>
         public (Vec3 Velocity, Vec3 AngularVelocity) Motion(WorldObject o) => MotionOf(o);
 
         /// <summary>[havacilik-i2c] Where an object is, how it is turned and how it moves.</summary>
-        internal CarriedSensors.Motion FullMotion(WorldObject o)
+        internal CarriedSensors.Motion FullMotion(WorldObject o, string? part = null)
         {
+            if (part != null) o = Seated(part) ?? o;   // [kart-algilayici]
             var (at, turned) = PoseOf(o);
             var (velocity, turning) = MotionOf(o);
             return new CarriedSensors.Motion(at, turned, velocity, turning);
@@ -521,11 +538,19 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         /// </summary>
         public const int GpsTxBuffer = 4096;
 
+        private void BindGps(WorldObject o, string r, Dictionary<string, string> p, int seed)
+        {
+            var unit = new GpsUnit(o, r, p, Environment, seed);
+            // [uart-pins] its NMEA goes out on its TX pin, bit by bit at its baud rate
+            if (_circuit.Compiled.Device<DigitalPin>(r + ".TXD") is { } tx) unit.Port = new GpsPort(tx, p);
+            _gps.Add(unit);
+        }
+
         private void SampleGps(GpsUnit g, double time)
         {
             bool powered = Supply(g.RefDes, "VCC", "GND") >= GpsReceiver.MinSupply;
             var (pos, _) = PoseOf(g.Object);
-            var vel = _physics?.MotionOf(g.Object.Id)?.Velocity ?? Vec3.Zero;   // of the point its place is told for, the turning included
+            var vel = SeatOf(g.Object) != null ? MotionOf(g.Object).Velocity : _physics?.MotionOf(g.Object.Id)?.Velocity ?? Vec3.Zero;   // of the point its place is told for, the turning included
             var fault = FaultOf(g.Object, time);
             g.Receiver.Blocked = fault?.Id == "gps_no_fix";
             if (fault?.Id == "gps_multipath") pos = new Vec3(pos.X + fault.Value.Value, pos.Y, pos.Z);
@@ -543,6 +568,10 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
         private sealed class ImuUnit
         {
             public WorldObject Object = null!;
+
+            /// <summary>[kart-algilayici] What stands where it is: the object, or its own place on that board.</summary>
+            public WorldObject Stands = null!;
+            public string Id = string.Empty, Name = string.Empty;
             public Mpu6050 Device = null!;
             public ImuModel Model = null!;
             public string? OnBus;
@@ -557,8 +586,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             if (u.Clock < 1e-3) return;
             double step = u.Clock;
             u.Clock = 0;
-            var (_, q) = PoseOf(u.Object);
-            var (v, w) = MotionOf(u.Object);
+            var (_, q) = PoseOf(u.Stands);
+            var (v, w) = MotionOf(u.Stands);
             u.Model.Update(step, q, v, w, _physics?.Scene.Gravity ?? new Vec3(0, 0, -_world.Environment.RunGravity), addNoise: false, mountC: TemperatureOf(u.Object));
             var a = u.Model.Accel;
             var g = u.Model.Gyro;
@@ -578,12 +607,12 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             u.Device.GyroY = g.Y;
             u.Device.GyroZ = g.Z;
             u.Device.TemperatureC = u.Model.TemperatureC;   // [temp] TEMP_OUT reads the chip as it warms
-            if (u.Shown && time - u.LastPublish >= 0.01)
+            if (time - u.LastPublish >= 0.01)
             {
                 u.LastPublish = time;
                 Sensors.Publish(new ImuReading
                 {
-                    ObjectId = u.Object.Id, Name = u.Object.Name, Time = time, Powered = Fed(u.OnBus), Accel = a, Gyro = g, TrueAccel = u.Model.TrueAccel, TrueGyro = u.Model.TrueGyro, Orientation = q,
+                    ObjectId = u.Id, Name = u.Name, Time = time, Powered = Fed(u.OnBus), Accel = a, Gyro = g, TrueAccel = u.Model.TrueAccel, TrueGyro = u.Model.TrueGyro, Orientation = q,
                     TemperatureC = u.Model.TemperatureC
                 });
             }
@@ -593,7 +622,8 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
 
         private sealed class CompassUnit
         {
-            public WorldObject Object = null!;
+            public WorldObject Object = null!, Stands = null!;
+            public string Id = string.Empty, Name = string.Empty;
             public Hmc5883l Device = null!;
             public Vec3 HardIron;
             public string? OnBus;
@@ -607,7 +637,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             bool shows = time >= c.Next;
             if (!shows && !c.Device.Measures(time + 2e-3)) return;   // [kesme-ucu] or it measures before the next look
             if (shows) c.Next = time + 1.0 / c.Device.OutputRate;
-            var (at, q) = PoseOf(c.Object);
+            var (at, q) = PoseOf(c.Stands);
             var (fx, fy, fz) = _world.Environment.Sensing?.MagneticField() ?? new SensingEnvironment().MagneticField();
             // [em-alan] and the world's own sources where it sits: cables' currents, coils, magnets (T → G)
             var near = _physics != null && _physics.HasFieldSources ? _physics.MagneticSourcesAt(at) * 1e4 : Vec3.Zero;
@@ -625,7 +655,7 @@ namespace RobotTwin.CoreSim.Sandbox.Sensing
             // [sensorspec] the HMC5883L's noise floor: 2 mG per axis
             body = new Vec3(body.X + 0.002 * Gauss(c.Rng), body.Y + 0.002 * Gauss(c.Rng), body.Z + 0.002 * Gauss(c.Rng));
             double heading = (Math.Atan2(body.Y, body.X) * 180 / Math.PI + 360) % 360;   // facing east it has the north on its left, its +Y
-            if (c.Shown) Sensors.Publish(new CompassReading { ObjectId = c.Object.Id, Name = c.Object.Name, Time = time, Powered = Fed(c.OnBus), Field = body, HeadingDeg = heading });
+            Sensors.Publish(new CompassReading { ObjectId = c.Id, Name = c.Name, Time = time, Powered = Fed(c.OnBus), Field = body, HeadingDeg = heading });
         }
 
         // ================================================================ encoders
