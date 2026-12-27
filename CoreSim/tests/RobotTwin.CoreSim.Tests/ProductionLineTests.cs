@@ -50,6 +50,44 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(bin + pallet + belt >= 11);
         }
 
+        /// <summary>[hat-kablo] Six wires lay over the belt, 1–33 mm above it: every carton dragged them, and at 13.5 s one had pulled a plug out of its socket.</summary>
+        [Theory]
+        [InlineData("production-line")]
+        [InlineData("factory-cell")]
+        public void NoWireLiesInTheCartonsWay(string name)
+        {
+            using var r = new WorldRunner(WorldCatalog.Build(name, Design.PartLibrary.Default)!, new RunnerOptions { Firmware = false, CableRopes = true });
+            var ph = r.Physics!;
+            var before = new HashSet<string>(ph.Scene.Bodies.Select(b => b.Id));
+            string? InTheWay()
+            {
+                foreach (var c in r.World.Cables)
+                    foreach (var q in ph.CablePoints(c.Id) ?? Array.Empty<Mechanics.Vec3>())
+                    {
+                        if (q.X > 0.5 && q.X < 3.2 && Math.Abs(q.Y) < 0.15 && q.Z > FactoryCell.ConveyorHeight - 0.02 && q.Z < FactoryCell.ConveyorHeight + 0.15) return $"{c.Id} over the belt at {q}";
+                        foreach (var b in ph.Scene.Bodies)
+                        {
+                            if (before.Contains(b.Id) || !b.Id.Contains(":box")) continue;
+                            var l = b.Orientation.Conjugate.Rotate(q - b.Position);
+                            if (Math.Max(Math.Abs(l.X), Math.Max(Math.Abs(l.Y), Math.Abs(l.Z))) < 0.055 && b.Position.X > 0.5 && b.Position.Z > 0.55) return $"{c.Id} on a carton at {b.Position}";
+                        }
+                    }
+
+                return null;
+            }
+
+            Assert.NotEmpty(r.World.Cables);
+            Assert.All(r.World.Cables, c => Assert.NotNull(ph.CablePoints(c.Id)));
+            Assert.Empty(ph.BlockedCables);
+            for (int i = 0; i <= 15; i++)
+            {
+                Assert.Null(InTheWay());
+                r.Step(1);
+            }
+
+            Assert.All(r.World.Cables, c => Assert.False(ph.CableBroken(c.Id), c.Id));
+        }
+
         [Fact]
         public void TheEmergencyStopHaltsTheBeltAndTheArmUntilAReset()
         {

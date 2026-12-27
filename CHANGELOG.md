@@ -68,6 +68,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The ready production line keeps its wires out of the cartons' way.** Six of them lay over the belt, 1–33 mm above it; every carton dragged them, and after 13.5 s the sorting eye's ground plug was out of its socket. The eye, the cabinet and the emergency stop stand on the pusher's side now, and no wire crosses the belt. Tests: ProductionLineTests [hat-kablo]
 - **An Arduino at its ordinary 5 V is no longer painted red on the circuit sheet.** The load layer took a chip's supply for a load near its limit, as 5 V is 83 % of the highest an ATmega328P may have. It shows only above the limit now, as in fault finding. Tests: ChipSupplyTests [cip-besleme]
 - **A rib beside a boss stays on its own side.** A rib whose line ended at a boss, a pillar or an inner wall ran on through it and filled the far side too, up to the part's bounds; a second rib there then had nothing left to do. It now fills only where its line runs. A line that crosses the boss fills both sides down to the plate, and no longer up along the boss when its middle lies inside it. Tests: RibTests [kaburga-ucu]
 - A sheet is pushed where it is touched, not in the middle of the triangle that is touched. A stiff sheet laid on a narrow ledge stood with its middle up to 8 mm past the ledge's edge; it now tips within a millimetre of it, however its cells lie. A cloth with a point just over a table's corner no longer rocks there for ever. Tests: ClothRestTests [kumas-nokta]

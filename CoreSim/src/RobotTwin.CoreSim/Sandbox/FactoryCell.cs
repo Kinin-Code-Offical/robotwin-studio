@@ -226,7 +226,9 @@ namespace RobotTwin.CoreSim.Sandbox
             cyl.Parameters["rod"] = "12";
             cyl.Parameters["stroke"] = "300";
             cyl.Parameters["plate"] = "140x60";
-            var eye = w.AddComponent(lib, "photo-diffuse-300", new WorldPose { X = pusherX + EyeAhead, Y = -0.30, Z = boxMid - 0.025, Yaw = 90 });
+            // [hat-kablo] the eye, the cabinet and the emergency stop on the pusher's side: no wire has to cross the belt, where every
+            // carton caught it and in the end pulled a plug out
+            var eye = w.AddComponent(lib, "photo-diffuse-300", new WorldPose { X = pusherX + EyeAhead, Y = 0.30, Z = boxMid - 0.025, Yaw = -90 });
             eye.Name = "Ayıklama fotoseli";
             eye.IsStatic = true;
             eye.Parameters["range"] = "0.4";
@@ -246,26 +248,25 @@ namespace RobotTwin.CoreSim.Sandbox
             Board("Ret kasası arka", binLength, wall, binTop - binFloor, binX, binY0 - binDepth + wall / 2, binFloor);
             Board("Ret kasası sol", wall, binDepth, binTop - binFloor, binX - binLength / 2 + wall / 2, binY0 - binDepth / 2, binFloor);
             Board("Ret kasası sağ", wall, binDepth, binTop - binFloor, binX + binLength / 2 - wall / 2, binY0 - binDepth / 2, binFloor);
-            var plc = w.AddComponent(lib, "plc-st-8di8do", new WorldPose { X = pusherX + 0.5, Y = 0.55, Z = 0.8 });
+            var plc = w.AddComponent(lib, "plc-st-8di8do", new WorldPose { X = pusherX + 0.5, Y = 0.55, Z = CabinetHeight });
             plc.Name = "PLC";
             plc.IsStatic = true;
             plc.Parameters["program"] = LineProgram;
 
             // ---- the safety chain: 24 V, the emergency stop, the maintenance door, the safety relay and its reset button
-            var cabinetZ = 0.8;
-            var psu = w.AddComponent(lib, "dc-source", new WorldPose { X = pusherX - 0.4, Y = 0.55, Z = cabinetZ });
+            var psu = w.AddComponent(lib, "dc-source", new WorldPose { X = pusherX - 0.4, Y = 0.55, Z = CabinetHeight });
             psu.Name = "24 V";
             psu.IsStatic = true;
             psu.Parameters["voltage"] = "24";
-            var relay = w.AddComponent(lib, "safety-relay-24", new WorldPose { X = pusherX - 0.15, Y = 0.55, Z = cabinetZ });
+            var relay = w.AddComponent(lib, "safety-relay-24", new WorldPose { X = pusherX - 0.15, Y = 0.55, Z = CabinetHeight });
             relay.Name = "Emniyet rölesi";
             relay.IsStatic = true;
-            var reset = w.AddComponent(lib, "tact-6mm", new WorldPose { X = pusherX + 0.05, Y = 0.55, Z = cabinetZ });
+            var reset = w.AddComponent(lib, "tact-6mm", new WorldPose { X = pusherX + 0.05, Y = 0.55, Z = 0.8 });
             reset.Name = "Reset";
             reset.IsStatic = true;
             reset.Parameters["close.at"] = "0.5";   // the operator's reset at the start
             reset.Parameters["open.at"] = "0.7";
-            var stop = w.AddComponent(lib, "estop-40", new WorldPose { X = 1.2, Y = -0.95, Z = 0.9 });
+            var stop = w.AddComponent(lib, "estop-40", new WorldPose { X = 1.4, Y = 0.95, Z = 0.9, Yaw = 180 });
             stop.Name = "Acil durdurma";
             stop.IsStatic = true;
             var door = w.AddComponent(lib, "door-switch-tongue", new WorldPose { X = -1.05, Y = -0.2, Z = 0.9 });
@@ -275,7 +276,7 @@ namespace RobotTwin.CoreSim.Sandbox
             tongue.Name = "Kapı dili";
             tongue.IsStatic = true;
             Stand("Kapı anahtarı ayağı", -1.05, -0.2);
-            Stand("Acil durdurma ayağı", 1.2, -0.95);
+            Stand("Acil durdurma ayağı", 1.4, 0.95);
 
             void Stand(string name, double x, double y)
             {
@@ -314,6 +315,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// to come from there to the gate: (0.35 + half a carton − the 45 mm it moves while the plate comes out) / 0.3 m/s ≈ 1.25 s.
         /// </summary>
         public const double EyeAhead = 0.35;
+
+        /// <summary>[hat-kablo] The line's cabinet hangs lower than the belt (m): the wires to the other side run under it.</summary>
+        private const double CabinetHeight = 0.25;
 
         /// <summary>The PLC program of <see cref="Line"/> (Structured Text).</summary>
         public const string LineProgram =
