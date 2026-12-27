@@ -96,6 +96,12 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Two flats that meet by less than this are one smooth surface.</summary>
         private const double Smooth = 12 * Math.PI / 180;
 
+        /// <summary>
+        /// [delik-kaba] The same for a wall whose corners were moved (a print's mesh made lighter): first short of a chamfer's 45°, which ends the
+        /// wall, then over it, for a wall of few facets.
+        /// </summary>
+        private static readonly double[] RoughTurns = { 40 * Math.PI / 180, 50 * Math.PI / 180 };
+
         private static readonly double CosTurn = Math.Cos(Turn), CosSmooth = Math.Cos(Smooth);
 
         private static readonly ConditionalWeakTable<MeshModel, SurfaceMap> Made = new ConditionalWeakTable<MeshModel, SurfaceMap>();
@@ -110,6 +116,8 @@ namespace RobotTwin.CoreSim.Sandbox
         private readonly int[] _flat;         // the flat a triangle lies on, −1 for a splinter on its own
         private readonly List<int[]> _flats = new List<int[]>();
         private readonly Dictionary<int, Wall?> _walls = new Dictionary<int, Wall?>();
+        private readonly Wall?[]?[] _rough = new Wall?[RoughTurns.Length][];        // of each triangle, once its region was looked at
+        private readonly bool[]?[] _roughSeen = new bool[RoughTurns.Length][];
         private readonly List<(int A, int B, int[] Flats)> _sharp = new List<(int, int, int[])>();
         private readonly Dictionary<int, List<int>> _sharpAt = new Dictionary<int, List<int>>();
         private readonly Dictionary<int, List<int>> _sharpOf = new Dictionary<int, List<int>>();   // a flat's edges
@@ -414,11 +422,79 @@ namespace RobotTwin.CoreSim.Sandbox
                     }
                 }
 
+            // facets of a rough wall may pass for a piece of a true one: the wall that has more of them is meant
+            bool rough = false;
+            for (int pass = 0; pass < RoughTurns.Length; pass++)
+                if (Rough(on[0], pass) is { } whole && (best == null || whole.Triangles.Count > best.Triangles.Count)) (best, rough) = (whole, true);
             _walls[flat] = best;
             if (best != null)
                 foreach (int f in best.Flats)
-                    if (!_walls.TryGetValue(f, out var had) || had == null) _walls[f] = best;
+                    if (rough || !_walls.TryGetValue(f, out var had) || had == null) _walls[f] = best;
             return best;
+        }
+
+        /// <summary>
+        /// [delik-kaba] The round wall of a mesh made lighter: its facets are triangles that lie askew and its corners are a few hundredths off
+        /// the circle, so no two facets start it. The triangles that turn into one another smoothly are taken together: they are a wall when their
+        /// normals lie across one axis and their corners go all the way round it at one distance.
+        /// </summary>
+        private Wall? Rough(int seed, int pass)
+        {
+            var known = _rough[pass] ??= new Wall?[_area.Length];
+            var seen = _roughSeen[pass] ??= new bool[_area.Length];
+            if (seen[seed]) return known[seed];
+            seen[seed] = true;
+            double least = Math.Cos(RoughTurns[pass]);
+            var all = new List<int> { seed };
+            for (int i = 0; i < all.Count; i++)
+                foreach (int t in Beside(all[i]))
+                {
+                    if (seen[t] || !(_area[t] > 0) || _normal[t].Dot(_normal[all[i]]) < least) continue;
+                    seen[t] = true;
+                    all.Add(t);
+                }
+
+            if (all.Count < 12 || Fit() is not { } wall) return null;
+            foreach (int t in all) known[t] = wall;
+            return wall;
+
+            Wall? Fit()
+            {
+                var spread = new Mat3(0, 0, 0, 0, 0, 0, 0, 0, 0);
+                double sum = all.Sum(t => _area[t]);
+                foreach (int t in all) spread += Mat3.Outer(_normal[t], _normal[t]) * (_area[t] / sum);
+                var (values, axes) = spread.SymmetricEigen();
+                int low = values.X <= values.Y && values.X <= values.Z ? 0 : values.Y <= values.Z ? 1 : 2;
+                double askew = low == 0 ? values.X : low == 1 ? values.Y : values.Z;
+                if (askew > 0.03) return null;   // a free surface
+                var axis = Along(new Vec3(axes[0, low], axes[1, low], axes[2, low]).Normalized());
+                if (Math.Abs(all.Sum(t => _normal[t].Dot(axis) * _area[t]) / sum) > 0.03) return null;   // all off to one side: a cone
+                foreach (var own in new[] { Vec3.UnitX, Vec3.UnitY, Vec3.UnitZ })
+                    if (axis.Dot(own) > 0.9994) axis = own;   // such corners tell the axis to a degree or two: the part's own is meant
+                var (u, v) = Square(axis);
+                var corners = Corners(all);
+                if (Circle(corners.Select(p => (p.Dot(u), p.Dot(v)))) is not { } c) return null;
+                var off = corners.Select(p => Math.Sqrt((p.Dot(u) - c.X) * (p.Dot(u) - c.X) + (p.Dot(v) - c.Y) * (p.Dot(v) - c.Y)) / c.R - 1).ToList();
+                if (off.Max(Math.Abs) > 0.08 || Math.Sqrt(off.Average(x => x * x)) > 0.03) return null;
+                double from = corners.Min(p => p.Dot(axis)), to = corners.Max(p => p.Dot(axis));
+                if (askew > Math.Max(0.01, Math.Pow(0.08 * c.R / (to - from), 2))) return null;   // 6° off, taken together; more on a short wide wall, whose corners tilt it more
+                var angles = corners.Select(p => Math.Atan2(p.Dot(v) - c.Y, p.Dot(u) - c.X)).OrderBy(a => a).ToList();
+                double gap = angles[0] + 2 * Math.PI - angles[angles.Count - 1];
+                int apart = gap > 0.1 ? 1 : 0;
+                for (int i = 1; i < angles.Count; i++)
+                {
+                    gap = Math.Max(gap, angles[i] - angles[i - 1]);
+                    if (angles[i] - angles[i - 1] > 0.1) apart++;
+                }
+
+                // (a finely cut wall has no corners a tenth apart; an octagon has eight, and is no round wall)
+                if (gap > RoughTurns[0] || (apart > 0 && apart < 10 && gap > 0.3)) return null;
+                return new Wall
+                {
+                    Origin = u * c.X + v * c.Y + axis * ((from + to) / 2), Axis = axis, Radius = c.R, Length = to - from, Round = 2 * Math.PI, Triangles = all,
+                    Flats = new HashSet<int>(all.Select(t => _flat[t]))
+                };
+            }
         }
 
         // the wall round an axis that the flat and the facet beside it start: every facet on their circle, then the circle through all their corners
