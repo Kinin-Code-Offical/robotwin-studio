@@ -70,6 +70,9 @@ namespace RobotTwin.CoreSim.Sandbox
             /// </summary>
             public double GRated;
 
+            /// <summary>[serit-isi] What the datasheets of its parts say it sheds in still air (W/K).</summary>
+            public double Rated;
+
             /// <summary>
             /// [shared] A motor's rated still-air path from the can it is held by (W/K): its datasheet thermal resistance less
             /// the winding's share (<see cref="DcMotor.WindingResistanceShare"/>); negative for none.
@@ -260,7 +263,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     double cth = 0;
                     foreach (var d in node.Devices)
-                        if (!(d is DcMotor || d is Battery) && DeviceThermal(d) is { } ts && ts.ThermalCapacitance > 0) cth += ts.ThermalCapacitance;
+                        if (!(d is DcMotor || d is Battery) && DeviceThermal(d) is { } ts && ts.BodyCapacity > 0) cth += ts.BodyCapacity;
                     if (cth > 0) node.Capacity = cth;
                 }
 
@@ -1111,11 +1114,12 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (d is DcMotor && n.MotorRated >= 0) rated = Math.Max(rated, n.MotorRated);
                         else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0)
                         {
-                            if (d.OwnPackage) apart += 1 / ts.ThermalResistance;   // [isi-ayri-paket] nine LEDs of a strip cool side by side: through one's 300 K/W its 1.5 W read 490 °C
-                            else rated = Math.Max(rated, 1 / ts.ThermalResistance);
+                            if (d.OwnPackage) apart += 1 / ts.OuterResistance;   // [isi-ayri-paket] nine LEDs of a strip cool side by side: through one's 300 K/W its 1.5 W read 490 °C
+                            else rated = Math.Max(rated, 1 / ts.OuterResistance);   // [paket-isi] what lies between its junction and its body is not the body's
                         }
 
                 rated += apart;
+                n.Rated = rated;
                 n.GStill = stillAir * n.Area;
                 n.GRated = Math.Max(0, rated - n.GStill);
                 if (n.Item.StandIn && rated > 0 && n.GStill > rated)
@@ -1317,7 +1321,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (d is Capacitor cap) cap.FollowBody(() => node.T);   // [isi-etken] a capacitor at its part's temperature
                     if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;
                     ts.FollowAmbient(() => node.T);
-                    ts.ResistanceToAmbient = g > 0 ? Math.Max(0, ts.ThermalResistance - 1 / g) : ts.ThermalResistance;
+                    // [paket-isi] what makes its heat all over (a winding, a heater, a resistor's body) is as warm as its node; on a design's board its body stands on the board
+                    ts.BodyIsNode = n.Item.Object.Kind == WorldObjectKind.Component;
+                    ts.ResistanceToAmbient = !(g > 0) ? ts.OuterResistance : ts.BodyIsNode && ts.Package is { Inner.Count: 0 } ? 0
+                        : Math.Max(0, ts.OuterResistance - (d.OwnPackage ? n.Rated * ts.OuterResistance : 1) / g);   // [serit-isi] of a strip's surface each LED has its own share only
                 }
             }
         }

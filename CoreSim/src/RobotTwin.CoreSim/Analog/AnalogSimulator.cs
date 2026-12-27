@@ -244,6 +244,7 @@ namespace RobotTwin.CoreSim.Analog
                 while (family.Count < _circuit.Devices.Count) family.Add(-1);
                 int before = _circuit.Devices.Count;
                 _circuit.Devices[i].Setup(_circuit);
+                _circuit.Devices[i].Pack();
                 for (int k = before; k < _circuit.Devices.Count; k++) family.Add(i);
             }
 

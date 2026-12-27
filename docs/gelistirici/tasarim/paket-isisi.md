@@ -1,0 +1,61 @@
+# Parçanın paketinin ısısı
+
+27.12.2026
+
+## Bugün
+
+- Devre sayfasında bir parçanın tek ısı sığası vardır ve çoğu tahmindir: bir diyotta 1 mJ/K, bir dirençte 4 s ÷ ısıl direnç. Parça dünyada kendi gövdesinin sığasıyla ısınır. Aynı parça iki yerde başka hızla ısınır:
+
+| Parça (30 s) | Devrede | Dünyada |
+|---|---|---|
+| Isıtıcı kartuş 24 V 40 W | 2 s içinde yanar | 435 °C |
+| Elektromıknatıs, selenoid valf 12 V | 72,7 °C | 27–28 °C |
+| ¼ W 100 Ω, 5 V | 109 °C | 54 °C |
+| 1 W 1 Ω, 5 V | 1,5 s içinde yanar | 20 s sonra yanar |
+
+- Dünyada da jonksiyon ile gövde arasında yalnız bir direnç vardır: gövde ısınırken jonksiyon ona gecikmesiz uyar, kısa bir darbe jonksiyonu ısıtmaz.
+- Dünyada bir sargı, gövdesinin yüzeyi veri değerinden fazla ısı atınca gövdesinden 22 K sıcak görünür. Oysa sargı gövdenin kendisidir. LED şeridin LED'leri aynı kuralla iki kez ısınır: devrede 63 °C, dünyada 103 °C.
+- Zener diyotların ısıl direnci 120 K/W (0,5 W) ve 60 K/W (1 W). Sayfalar 300 ve 110 der.
+
+## Veri sayfaları
+
+Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
+
+| Süre | DO-41 (1N4001) | DO-35 (BZX55, 4 mm bacak) | TO-92 (2N7000) | SOT-23 (2N7002) | TO-220 (IRFZ44N, tabına) | TO-220 (TIP31, tabına) |
+|---|---|---|---|---|---|---|
+| 0,1 ms | | 8,5 | 3,9 | 0,58 | 0,13 | 0,097 |
+| 1 ms | | 30 | 11,3 | 3,75 | 0,5 | 0,31 |
+| 10 ms | 1,0 | 63 | 26,6 | 25 | 1,3 | 0,97 |
+| 0,1 s | 4,7 | 83 | 47 | 92 | 1,5 | 2,1 |
+| 1 s | 20 | 130 | 87,5 | 217 | | 2,85 |
+| 10 s | 42,5 | 225 | 175 | 313 | | |
+| 100 s | 54 | | 312 | 405 | | |
+
+- DO-201 (1N5408, 1N5822): iki sayfanın ilk 2,5 saniyesinin geometrik ortası. Ondan sonra sayfaların kartındaki bakır sayılır.
+- LED lamba (Broadcom I-002): yongadan bacağına 260 K/W (5 mm), 290 K/W (3 mm). Geçici eğri verilmez.
+- Direnç: IEC 60115-1 madde 4.13, anma gerilimin 2,5 katını 5 s taşımasını ister.
+- Zener: BZX55 300 K/W ve 175 °C; 1N4728A 110 K/W ve 175 °C.
+
+## Karar
+
+1. **Gövdenin tuttuğu ısı ağırlığından gelir**: paketin kütlesi × özgül ısısı, dünyadaki gövdenin aynı sayılarıyla. Bu tek sayı eğrilerin yavaş kısmını kendiliğinden verir.
+2. **Jonksiyon ile gövde arası, birinci mertebeden birkaç ısınmanın toplamıdır** (Foster). Dirençleri ve süreleri yukarıdaki eğrilerden bulunur. Her biri adım boyunca tam çözülür, bu yüzden adımın boyu sonucu değiştirmez.
+3. **Toplam ısıl direnç parçanın kendi değeridir.** İçerideki pay en çok bunun %90'ıdır. SOT-23'te bütün paylar toplama orantılıdır.
+4. **Direnç, sargı ve ısıtıcı kendi gövdesidir.** Isı onların her yerinde doğar: tek sığaları gövdeninkidir, dünyada gövdeleriyle aynı sıcaklıktadırlar.
+5. **Dünyada gövde, parçanın düğümüdür.** Parça yalnız iç payını taşır; kart üstündeki parça ise gövdesini de taşır, çünkü düğüm karttır.
+6. **Bir şeritteki her LED, şeridin yüzeyinden yalnız kendi payını alır.**
+7. **MOSFET'in çığ enerjisi yongayı kendi defterinden ısıtır** ([MOSFET çığı](mosfet-cigi.md)); iç paylara ikinci kez girmez.
+8. **Hava çekirdekli sargı ile silikon ped, tezgâhta kendi yüzeyinden soğur**: 15 W/m²K, yani durgun hava ile ışınımın oda üstü 50 K'deki toplamı.
+9. **Zenerlerin ısıl direnci ve en yüksek sıcaklığı sayfalarından alınır.**
+
+## Sınırlar
+
+- Motor, pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
+- Regülatör ile kart üstü çipler, TO-220 dışında, tek sığayla ısınır.
+- LED'in bacağı boyunca ısınması bir çubuk modelidir; ölçülmüş eğrisi yoktur.
+- Isıl dirençler sıcaklıkla değişmez.
+- Eğrilerden okuma payı yaklaşık %5'tir. Modelin sapması DO-41, TO-92 ve TO-220 FET'te en çok %5, DO-35'te %7, TIP31'de %13'tür; SOT-23'te 1 ms ve altında %21, 10 ms'den sonra %4'tür.
+
+## Doğrulama
+
+`PackageHeatTests`: DO-41, DO-35, TO-92 ve iki TO-220'nin eğrileri; bir uzun adımın çok sayıda kısa adıma eşitliği; sonunda sayfanın toplam direnci; direncin 5 saniyelik aşırı yükü; on parçanın devrede ve dünyada aynı sıcaklığı.

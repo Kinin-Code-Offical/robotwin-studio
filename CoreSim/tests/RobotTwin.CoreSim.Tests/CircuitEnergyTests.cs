@@ -271,11 +271,28 @@ namespace RobotTwin.CoreSim.Tests
                 ("cap-100n", FormattableString.Invariant($"capacitance={farads:R};voltage=50"), "Y GND"), ("siggen-square", FormattableString.Invariant($"frequency={hertz};amplitude=10;duty=0.5"), "G GND"), ("irlz44n", "", "G Y GND"));
             double each = 0.5 * farads * volts * volts, on = volts / ohms, expected = seconds * (hertz * each + 0.5 * on * on * 0.022);
             var mosfet = run.Circuit.Circuit.Devices.OfType<Mosfet>().Single();
-            double heat = run.Heat("Q1"), rise = mosfet.Thermal!.TemperatureC - 25, warmed = heat / mosfet.Thermal.ThermalCapacitance * Math.Exp(-0.5 * seconds / (mosfet.Thermal.ThermalResistance * mosfet.Thermal.ThermalCapacitance));
+            double heat = run.Heat("Q1"), rise = mosfet.Thermal!.TemperatureC - 25, warmed = heat * Pulsed(mosfet.Thermal, hertz, seconds);
             _out.WriteLine(FormattableString.Invariant($"{farads:G3} F at {hertz} Hz through {ohms:G4} ohm: {1e3 * heat:0.0000} mJ, by hand {1e3 * expected:0.0000}; its die {rise:0.000} K warmer, by its heat {warmed:0.000}; unaccounted {run.Unaccounted / run.Given:P3}"));
             Assert.InRange(heat / expected, 0.95, 1.1);
             Assert.InRange(rise / warmed, 0.9, 1.1);
             Assert.InRange(Math.Abs(run.Unaccounted) / run.Given, 0, 0.005);
+        }
+
+        /// <summary>
+        /// [paket-isi] What pulses of a watt-second in all, <paramref name="hertz"/> of them a second, leave of heat in a package: the last a period ago, each stretch
+        /// inside letting go of it in its own time, its body of nothing yet.
+        /// </summary>
+        private static double Pulsed(ThermalState heat, double hertz, double seconds)
+        {
+            var package = heat.Package!;
+            double left = 1 / package.BodyCapacity, inside = heat.InnerResistance / package.InnerResistance;
+            foreach (var (resistance, tau) in package.Inner)
+            {
+                double x = Math.Exp(-1 / (hertz * tau));
+                left += inside * resistance / tau * x * (1 - Math.Exp(-seconds / tau)) / (1 - x) / (hertz * seconds);
+            }
+
+            return left;
         }
 
         /// <summary>[ortak-enerji] The field two windings share holds energy too: up to a seventh of what a period gives was missing while it stood.</summary>

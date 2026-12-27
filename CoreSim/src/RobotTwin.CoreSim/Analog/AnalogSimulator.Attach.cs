@@ -20,6 +20,7 @@ namespace RobotTwin.CoreSim.Analog
             int nodes = _circuit.NodeCount, devices = _circuit.Devices.Count;
             _circuit.Add(device);
             device.Setup(_circuit);
+            device.Pack();
             if (device.BranchCount > 0 || _circuit.NodeCount != nodes || _circuit.Devices.Count != devices + 1)
             {
                 _circuit.Remove(device);

@@ -115,7 +115,8 @@ namespace RobotTwin.CoreSim.Sandbox
             double bobbin = Math.PI * outer * 1e-3 * length * 1240;
             return new WorldBodyGeometry
             {
-                Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length), Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin)
+                Min = new Vec3(-outer / 2, -outer / 2, 0), Max = new Vec3(outer / 2, outer / 2, length), Shape = "cylinder-z", MassKg = Math.Max(1e-3, copper + bobbin),
+                SpecificHeat = (385 * copper + 1800 * bobbin) / (copper + bobbin)   // [paket-isi] copper on PLA; the placed part's ABS held four times that
             };
         }
 

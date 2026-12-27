@@ -94,7 +94,7 @@ namespace RobotTwin.CoreSim.Tests
             for (int i = 0; i < 200; i++) sim.Step(0.01);
             _out.WriteLine($"{preset}: {q.Thermal!.TemperatureC:0.0} °C, {q.Failure}");
             Assert.Equal(!lives, q.IsFailed);
-            if (lives) Assert.InRange(q.Thermal.TemperatureC, 27, 35);   // 9 mJ and more ten times a second on 62 K/W
+            if (lives) Assert.InRange(q.Thermal.TemperatureC, 25.1, 25.4);   // 9 mJ and more ten times a second, two seconds long, into a tab of 1.3 J/K
             var found = CircuitDiagnostics.Analyze(sheet, Lib, compiled, sim, stress);
             Assert.Contains(found, d => d.Code == "NO_FLYBACK");
             Assert.Equal(!lives, found.Any(d => d.Code == "FAILED"));

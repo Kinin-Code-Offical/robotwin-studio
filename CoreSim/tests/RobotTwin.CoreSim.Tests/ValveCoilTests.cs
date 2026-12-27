@@ -186,7 +186,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             Assert.Contains("Coil voltage", Assert.Single(early, d => d.Code == "OVER_RATING").InEnglish().Detail);
-            Run(120);
+            Run(900);   // [paket-isi] nine times its power in its own weight: minutes
             var gone = Assert.Single(CircuitDiagnostics.Analyze(sheet, Lib, compiled, sim, stress), d => d.Code == "FAILED").InEnglish();
             _out.WriteLine($"{gone.Title} | {gone.Detail} | {gone.Suggestion}");
             Assert.Equal(EventCodes.InductorBurnt, compiled.DevicesOf(u.RefDes).OfType<Coil>().Single().FailureCode);

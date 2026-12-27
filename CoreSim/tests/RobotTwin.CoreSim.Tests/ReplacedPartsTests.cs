@@ -124,7 +124,7 @@ namespace RobotTwin.CoreSim.Tests
             double burnt = 0;
             using (var run = new WorldRunner(world.Clone(), new RunnerOptions { Firmware = false }))
             {
-                while (burnt < 30 && !run.IsDamaged(part)) run.Step(0.05);
+                while (run.Time < 30 && !run.IsDamaged(part)) run.Step(0.05);
                 burnt = run.Time;
                 Assert.Equal(new[] { part }, run.DamagedParts);
             }

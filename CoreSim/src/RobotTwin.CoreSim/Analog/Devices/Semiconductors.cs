@@ -1047,7 +1047,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _channel = Math.Abs(Vds * DrainCurrent) + (Failure == FailureMode.Short ? 0.01 * Vgs * Vgs : 0);   // [devre-isi] and through its pierced gate
             if (ctx.IsDc) return;
             CountTransition(ctx.Dt);
-            Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC);
+            Thermal?.Advance(Power, ctx.Dt, ctx.AmbientTempC, AvalancheEnergy > 0 ? Math.Max(0, Power - _avalanchePower) : Power);   // [paket-isi]
             CheckRatings(p, ctx);   // [gecerlilik-uyari]
             if (!ctx.EnableDamage || IsFailed) return;
 

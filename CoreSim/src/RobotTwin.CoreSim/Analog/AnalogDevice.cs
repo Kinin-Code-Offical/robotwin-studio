@@ -39,6 +39,15 @@ namespace RobotTwin.CoreSim.Analog
         /// </summary>
         public bool OwnPackage { get; set; }
 
+        /// <summary>[paket-isi] The package it is in, laid by the compilers; null for one that keeps its own figures.</summary>
+        internal PackageHeat? Package { get; set; }
+
+        /// <summary>[paket-isi] Gives the device's temperature model, made in its set-up, the package it is in.</summary>
+        internal void Pack()
+        {
+            if (Package != null && ThermalState.Of(this) is { } heat) heat.Package = Package;
+        }
+
         /// <summary>
         /// [split] The component the device was built for (a schematic part's designator), set by the compilers. The devices
         /// of one component are solved in one part of the circuit: they may reach each other's state directly (an encoder
@@ -568,8 +577,8 @@ namespace RobotTwin.CoreSim.Analog
     }
 
     /// <summary>
-    /// Single-pole thermal model: junction/body temperature driven by dissipated
-    /// power through a thermal resistance to ambient.
+    /// A part's temperature, driven by the power it turns into heat through a thermal resistance to its ambient: one body, or
+    /// [paket-isi] a package's body with what makes the heat inside it.
     /// </summary>
     public sealed class ThermalState
     {
@@ -595,10 +604,65 @@ namespace RobotTwin.CoreSim.Analog
         private double _temperatureC = 25.0;
         private Func<double>? _follows;
 
+        private PackageHeat? _package;
+        private double[] _over = Array.Empty<double>();   // how much hotter each stretch inside the package is than the next (K)
+        private double _bodyC = 25.0;
+
+        /// <summary>[paket-isi] The package it is in; null for one body of <see cref="ThermalCapacitance"/>.</summary>
+        internal PackageHeat? Package
+        {
+            get => _package;
+            set
+            {
+                _package = value;
+                _over = value == null ? Array.Empty<double>() : new double[value.Inner.Count];
+                _bodyC = _temperatureC;
+            }
+        }
+
+        /// <summary>[paket-isi] Its package's inside as this part has it: all of it, or less for a part whose whole resistance is less.</summary>
+        private double Inside => _package is { InnerResistance: > 0 } p ? Math.Min(1, PackageHeat.MostInside * ThermalResistance / p.InnerResistance) : 0;
+
+        /// <summary>[paket-isi] Kelvin per watt from what makes the heat to its package's body; 0 for one body.</summary>
+        public double InnerResistance => Inside * (_package?.InnerResistance ?? 0);
+
+        /// <summary>[paket-isi] Kelvin per watt from its body to its ambient.</summary>
+        public double OuterResistance => ThermalResistance - InnerResistance;
+
+        /// <summary>[paket-isi] What its body holds (J/K).</summary>
+        public double BodyCapacity => _package?.BodyCapacity ?? ThermalCapacitance;
+
+        /// <summary>[paket-isi] In a world, a part standing by itself: the node its heat goes to is its body, which is not here a second time.</summary>
+        internal bool BodyIsNode { get; set; }
+
         /// <summary>[sonen-enerji] Heat that came all at once (J).</summary>
         internal void Take(double joules)
         {
-            if (!Driven && _follows == null && ThermalCapacitance > 0) _temperatureC += joules / ThermalCapacitance;
+            if (Driven || _follows != null) return;
+            if (_package == null)
+            {
+                if (ThermalCapacitance > 0) _temperatureC += joules / ThermalCapacitance;
+                return;
+            }
+
+            double inside = Inside;
+            for (int i = 0; i < _over.Length; i++) _over[i] += joules * inside * _package.Inner[i].Resistance / _package.Inner[i].Seconds;
+            if (!BodyIsNode) _bodyC += joules / _package.BodyCapacity;
+            Sum();
+        }
+
+        private void Sum()
+        {
+            double t = _bodyC;
+            foreach (double over in _over) t += over;
+            _temperatureC = t;
+        }
+
+        /// <summary>What is left of a difference after <paramref name="dt"/>.</summary>
+        private static double Kept(double dt, double seconds)
+        {
+            double x = dt / seconds;
+            return x < 1e-4 ? 1 - x * (1 - 0.5 * x) : Math.Exp(-x);
         }
 
         /// <summary>Its temperature (°C): its own, or the one it follows (<see cref="Follow"/>).</summary>
@@ -622,7 +686,8 @@ namespace RobotTwin.CoreSim.Analog
 
         public void Reset(double ambientC)
         {
-            TemperatureC = ambientC;
+            TemperatureC = _bodyC = ambientC;
+            Array.Clear(_over, 0, _over.Length);
             Initialized = true;
         }
 
@@ -635,7 +700,8 @@ namespace RobotTwin.CoreSim.Analog
         /// <summary>Sets the temperature computed by the outside model (see <see cref="Driven"/>).</summary>
         public void Set(double temperatureC)
         {
-            TemperatureC = temperatureC;
+            TemperatureC = _bodyC = temperatureC;
+            Array.Clear(_over, 0, _over.Length);
             Initialized = true;
         }
 
@@ -659,17 +725,38 @@ namespace RobotTwin.CoreSim.Analog
         public void FollowAmbient(Func<double>? ambient) => _ambientFollows = ambient;
 
         /// <summary>
-        /// [shared] The part of <see cref="ThermalResistance"/> left between the part and that node (the rest the node models:
+        /// [shared] The part of <see cref="OuterResistance"/> left between the part and that node (the rest the node models:
         /// its surface to the air, its leads and board); NaN for all of it.
         /// </summary>
         public double ResistanceToAmbient { get; set; } = double.NaN;
 
-        public void Advance(double powerW, double dt, double ambientC)
+        public void Advance(double powerW, double dt, double ambientC) => Advance(powerW, dt, ambientC, powerW);
+
+        /// <summary>
+        /// [paket-isi] A step with <paramref name="powerW"/> of heat; <paramref name="insideW"/>: what of it warms the way from the
+        /// junction to the body (a MOSFET's avalanche warms its die by a book of its own).
+        /// </summary>
+        internal void Advance(double powerW, double dt, double ambientC, double insideW)
         {
             if (Driven) return;
             if (!double.IsNaN(AmbientOverride)) ambientC = AmbientOverride;
             if (!Initialized) Reset(ambientC);
             if (dt <= 0.0 || ThermalResistance <= 0.0) return;
+            if (_package != null)
+            {
+                double inside = Inside, body = BodyIsNode ? ThermalCapacitance : _package.BodyCapacity;
+                double outer = double.IsNaN(ResistanceToAmbient) ? OuterResistance : Math.Max(0.0, ResistanceToAmbient), over = ambientC + powerW * outer;
+                _bodyC = body <= 0 || outer <= 1e-9 ? over : over + (_bodyC - over) * Kept(dt, outer * body);
+                for (int i = 0; i < _over.Length; i++)
+                {
+                    double to = insideW * inside * _package.Inner[i].Resistance;
+                    _over[i] = to + (_over[i] - to) * Kept(dt, _package.Inner[i].Seconds);
+                }
+
+                Sum();
+                return;
+            }
+
             double r = double.IsNaN(ResistanceToAmbient) ? ThermalResistance : Math.Max(0.0, ResistanceToAmbient);
             if (ThermalCapacitance <= 0.0 || r <= 1e-9)
             {

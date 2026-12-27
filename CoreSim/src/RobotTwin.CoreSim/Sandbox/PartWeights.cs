@@ -23,7 +23,7 @@ namespace RobotTwin.CoreSim.Sandbox
             ["ntc|"] = 0.3, ["ldr|"] = 0.3,
             // displays and lights
             ["lcd-i2c|"] = 37, ["lcd-i2c|lcd2004-i2c"] = 77, ["oled-ssd1306|"] = 4, ["oled-ssd1306|oled-128x32"] = 3,
-            ["led-rgb|"] = 0.4, ["led|led-0805-red"] = 0.005, ["led-strip|"] = 3, ["ws2812-strip|"] = 5, ["lamp|"] = 1.5,
+            ["led-rgb|"] = 0.4, ["led-strip|"] = 3, ["ws2812-strip|"] = 5, ["lamp|"] = 1.5,
             ["led-power|"] = 1.6, ["led-power|led-3w-white"] = 11, ["led-power|led-3w-red"] = 11, ["led-power|led-3w-blue"] = 11,   // the star; on its heat sink
             // power and drivers
             ["buck-module|"] = 11, ["buck-module|mp1584-module"] = 2, ["buck-module|xl4015-module"] = 21,
@@ -43,8 +43,6 @@ namespace RobotTwin.CoreSim.Sandbox
             ["terminal-2|"] = 1.5, ["terminal-3|"] = 2.2,
             ["header-2|"] = 0.4, ["header-3|"] = 0.6, ["header-4|"] = 0.8, ["header-5|"] = 1.0, ["header-6|"] = 1.2, ["header-8|"] = 1.6,
             ["fuse|polyfuse-500mA"] = 0.3,
-            ["diode|1n5408"] = 1.1, ["schottky|1n5822"] = 1.1,                      // DO-201AD
-            ["npn|bd139"] = 0.7,                                                    // TO-126
             ["nmos|ao3400"] = 0.008, ["pmos|ao3401"] = 0.008, ["schottky|bat54"] = 0.008,   // SOT-23
             ["regulator|ams1117-3v3"] = 0.12, ["regulator|ams1117-5v0"] = 0.12,     // SOT-223
         };

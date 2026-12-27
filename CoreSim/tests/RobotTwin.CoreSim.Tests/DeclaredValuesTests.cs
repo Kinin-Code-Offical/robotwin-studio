@@ -42,7 +42,6 @@ namespace RobotTwin.CoreSim.Tests
             ["fan"] = "airflow body",
             ["gps"] = "rate start baud",
             ["hc-05"] = "name baud format role pin cmode bind",
-            ["heater"] = "body",
             ["hmc5883l"] = "address hardiron",
             ["hydraulic-cylinder"] = "bore rod stroke flow unit supply",
             ["hydraulic-unit"] = "displacement rpm relief tank",

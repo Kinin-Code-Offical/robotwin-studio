@@ -503,7 +503,7 @@ namespace RobotTwin.CoreSim.Tests
             Tie(sch, r, "A", "9V");
             Tie(sch, r, "B", "GND");
 
-            var (list, _, compiled, stress) = Simulate(sch, 1.0, damage: true);
+            var (list, _, compiled, stress) = Simulate(sch, 20.0, damage: true);   // [paket-isi] 8 W into a quarter-watt body: some ten seconds
             var device = compiled.Device<Resistor>(r.RefDes)!;
             Assert.True(device.IsFailed);
             var d = list.Single(x => x.Code == "FAILED");

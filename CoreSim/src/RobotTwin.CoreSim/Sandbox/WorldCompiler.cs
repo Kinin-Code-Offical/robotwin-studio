@@ -292,6 +292,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         def.Build(built);
                         SupplyJunctions.Lay(built, def, part.PresetId, pin => compiled.PinNode(fullRef, pin));   // [ters-besleme]
                         InputJunctions.Lay(built, def, part.PresetId);   // [giris-siniri]
+                        PartHeat.Lay(built, def);   // [paket-isi]
                     }
                     catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is InvalidOperationException)
                     {

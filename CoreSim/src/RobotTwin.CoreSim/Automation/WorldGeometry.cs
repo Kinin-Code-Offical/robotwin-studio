@@ -190,10 +190,13 @@ namespace RobotTwin.CoreSim.Automation
                 case "AXIAL-800": return Axial(0.0150, 0.0050, 1.10);
                 case "DO35": return Axial(0.0040, 0.0019, 0.13);
                 case "DO41": return Axial(0.0052, 0.0027, 0.35);
+                case "DO201": return Axial(0.0084, 0.0051, 1.10);   // [paket-isi] (1N5408, 1N5822: 1.08–1.1 g)
                 case "R0603": return Standing(0.0016, 0.0008, 0.00045, 0.002, Ceramic);
                 case "R0805": return Standing(0.0020, 0.00125, 0.0005, 0.005, Ceramic);
                 case "R1206": return Standing(0.0032, 0.0016, 0.00055, 0.010, Ceramic);
+                case "LED0805": return Standing(0.0020, 0.00125, 0.0008, 0.005, Ceramic);
                 case "TO92": return Standing(0.0046, 0.0036, 0.0046, 0.20);
+                case "TO126": return Standing(0.0078, 0.0027, 0.0110, 0.70, MouldTab);
                 case "TO220": return Standing(0.0101, 0.0045, 0.0155, 2.00, MouldTab);   // body and tab standing, leads below the board line
                 case "LED-5MM": return Standing(0.0058, 0.0058, 0.0086, 0.35);
                 case "LED-3MM": return Standing(0.0038, 0.0038, 0.0053, 0.15);
@@ -349,16 +352,7 @@ namespace RobotTwin.CoreSim.Automation
             // [cf-parca-boyutu] a part with a known package gets that package's body and mass, not the 30 × 20 × 12 mm stand-in
             if (resolved != null && def != null)
             {
-                string footprint = resolved.TryGetValue("footprint", out var fpParam) && !string.IsNullOrWhiteSpace(fpParam) ? fpParam : def.Footprint;
-                // [cf-aktuator] wired parts: a heater by its body, a Peltier module by its size (their footprint is the wires')
-                string body = def.Id == "heater" ? "HEATER-" + (resolved.TryGetValue("body", out var bp) ? bp : "cartridge-6x20")
-                    : def.Id == "peltier" ? "TEC-40X40"
-                    : def.Id == "fan" ? "FAN-" + (resolved.TryGetValue("body", out var fb) ? fb : "4010")
-                    : def.Id == "solenoid-valve" ? "VALVE-SOLENOID"
-                    : def.Id == "solenoid" ? "SOLENOID-B12"
-                    : def.Id == "electromagnet" ? "ELECTROMAGNET-" + (resolved.TryGetValue("diameter", out var ed) ? ed : "20")
-                    : def.Id == "pump" ? "PUMP" : footprint;
-                if (PackageBody(body, def.Id) is { } package) return package;
+                if (PackageBody(Design.PartHeat.BodyKey(def, resolved), def.Id) is { } package) return package;
             }
 
             var standIn = Weighing(0.01);

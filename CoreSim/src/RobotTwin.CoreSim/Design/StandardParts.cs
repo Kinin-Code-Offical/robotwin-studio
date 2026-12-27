@@ -423,7 +423,9 @@ namespace RobotTwin.CoreSim.Design
                     BreakdownVoltage = c.Num("voltage", 5.1),
                     BreakdownCurrent = c.Num("izt", 5e-3),
                     MaxCurrent = c.Num("power", 0.5) / Math.Max(1.0, c.Num("voltage", 5.1)),
-                    ThermalResistance = 120.0 / Math.Max(0.1, c.Num("power", 0.5)) * 0.5
+                    // [zener-isi] a BZX55's 300 K/W, a 1N4728A's 110: at its rated power it is at its hottest, 175 °C (it had 120 and 60)
+                    ThermalResistance = (c.Num("power", 0.5) > 0.75 ? 110.0 : 150.0) / Math.Max(0.1, c.Num("power", 0.5)),
+                    MaxJunctionTempC = 175
                 }),
                 P("voltage", "Zener gerilimi", "5.1", "V"), P("izt", "Test akımı", "5m", "A"), P("rz", "Dinamik direnç", "2", "Ω"),
                 P("power", "Güç", "0.5", "W"), P("tolerance", "Tolerans", "5", "%"))
@@ -1082,7 +1084,8 @@ namespace RobotTwin.CoreSim.Design
                     // surface; a cartridge out of its block overheats and burns open, as a real one does
                     c.Add(new Resistor(c.RefDes, c.Pin("A"), c.Pin("B"), v * v / w)
                     {
-                        PowerRating = 85.0 / Math.Max(1, c.Num("rth", 30)), TempCoefficient = c.Num("tempco", 100) * 1e-6, MaxTempC = c.Num("max_temp", 450)
+                        PowerRating = 85.0 * Math.Max(1 / Math.Max(1, c.Num("rth", 30)), PartHeat.Surface("heater", c.Parameters)),   // [paket-isi] a pad's own faces shed more than its wires
+                        TempCoefficient = c.Num("tempco", 100) * 1e-6, MaxTempC = c.Num("max_temp", 450)
                     });
                 },
                 P("voltage", "Anma gerilimi", "12", "V"), P("power", "Anma gücü", "40", "W"), P("max_temp", "Eleman sınırı", "450", "°C"),
@@ -1159,7 +1162,7 @@ namespace RobotTwin.CoreSim.Design
                     double r = c.Num("resistance", 0);
                     if (!(r > 0)) r = 1.72e-8 * turns * Math.PI * d / Mechanics.CableRope.CrossSection(c.Num("awg", 30));
                     double henry = Mechanics.Induction.SolenoidSelf(turns, d / 2, Math.Max(1e-3, c.Num("length", 20) / 1000));   // [sargi-enduktans]
-                    c.Add(new Coil(c.RefDes, c.Pin("1"), c.Pin("2"), Math.Max(1e-3, r), henry) { PowerRating = 2, TempCoefficient = 3930e-6, MaxTempC = 155 });
+                    c.Add(new Coil(c.RefDes, c.Pin("1"), c.Pin("2"), Math.Max(1e-3, r), henry) { PowerRating = 85.0 * PartHeat.Surface("coil", c.Parameters), TempCoefficient = 3930e-6, MaxTempC = 155 });   // [paket-isi]
                 },
                 P("turns", "Sarım", "500", ""), P("diameter", "Ortalama çap", "20", "mm"), P("length", "Boy", "20", "mm"),
                 P("awg", "Tel kalınlığı", "30", "AWG"), P("resistance", "Direnç değeri", "0", "Ω"))
