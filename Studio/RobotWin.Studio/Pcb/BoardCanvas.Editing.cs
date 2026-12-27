@@ -26,7 +26,10 @@ namespace RobotWin.Studio.Pcb
         public event EventHandler? RefillRequested;
         public event EventHandler? UnfillRequested;
         public event EventHandler? HelpRequested;
-        public event EventHandler<string>? ShowInSchematicRequested;
+        /// <summary>[gorunum-dugmeleri] A part's Go to menu: where else it is, and one of those asked for.</summary>
+        public Func<BoardComponent, IReadOnlyList<string>>? GoPlaces { get; set; }
+
+        public event Action<BoardComponent, string>? GoRequested;
         public event EventHandler<BoardComponent>? ChangeFootprintRequested;
         public event EventHandler<BoardComponent>? EditFootprintRequested;
 
@@ -1726,7 +1729,7 @@ namespace RobotWin.Studio.Pcb
                         Add(Item("Özellikler…", "E", () => EditRequested?.Invoke(this, c)));
                         Add(Item("Footprint değiştir…", null, () => ChangeFootprintRequested?.Invoke(this, c)));
                         Add(Item("Footprint'i düzenle…", null, () => EditFootprintRequested?.Invoke(this, c)));
-                        Add(Item("Devrede göster", null, () => ShowInSchematicRequested?.Invoke(this, c.RefDes)));
+                        Add(Shell.ViewNames.GoTo((GoPlaces?.Invoke(c) ?? new[] { "schematic" }).Select(page => (page, (Action)(() => GoRequested?.Invoke(c, page))))));   // [gorunum-dugmeleri]
                         Add(null);
                         Add(Item("Kopyala", "Ctrl+C", CopySelection));
                         Add(Item("Çoğalt", "Ctrl+D", Duplicate));

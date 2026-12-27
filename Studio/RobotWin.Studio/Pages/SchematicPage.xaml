@@ -24,6 +24,7 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <sh:ViewSwitch x:Name="Views" Page="schematic"/>
                     <ToggleButton x:Name="LibraryToggle" Style="{StaticResource Toggle.Tool}" ToolTip="Parça kütüphanesini göster / gizle" Click="OnToggleLibrary" IsChecked="True" Margin="0,0,6,0">
                         <t:Icon Data="{StaticResource I.Library}" Size="16"/>
                     </ToggleButton>

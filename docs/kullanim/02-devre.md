@@ -1,6 +1,6 @@
 # 2. Devre
 
-**Devre** sayfası (Alt+1) şema çizdiğiniz ve devreyi canlı simüle ettiğiniz yerdir. Simülasyon gerçek bir analog devre çözücüsüyle çalışır: gerilimler, akımlar, ısınma ve parça hasarı hesaplanır.
+**Devre** sayfası (araç çubuğunun başındaki **Şema** düğmesi, Alt+1) şema çizdiğiniz ve devreyi canlı simüle ettiğiniz yerdir. Simülasyon gerçek bir analog devre çözücüsüyle çalışır: gerilimler, akımlar, ısınma ve parça hasarı hesaplanır.
 
 ![Devre sayfası: çizgi izleyen robot şeması ve osiloskop](../images/schematic.png)
 
@@ -86,7 +86,7 @@ Bağlantı kuralları:
 - Araç şeridindeki etiket düğmesi bir gruptur: basılı tutunca ya da sağ tıklayınca **Hat etiketi** (L), **Global etiket** (Ctrl+L) ve **Hiyerarşik etiket** (H) listelenir, seçilen düğmenin yüzü olur.
 - Farklı sayfalarda aynı yerde duran parçalar birbirine değmez.
 
-Sayfa açıkken sol üstte bir yol çubuğu belirir: **◀ Geri**, **▲ Üst sayfa**, **▶ İleri** ve kökten bu sayfaya kadar her basamak tıklanabilir, **▾** alt sayfaları listeler. Kısayollar: Alt+↑ ya da Alt+Backspace üst sayfaya çıkar, Alt+← geri, Alt+→ ileri gider. Bul, ERC ve PCB'de göster başka sayfadaki bir parçaya o sayfayı açarak gider. ERC, sayfa sembolünde pini olmayan hiyerarşik etiketi ve içinde etiketi olmayan sayfa pinini uyarır. Bütün sayfalar tek tasarımdır: PCB, simülasyon, malzeme listesi ve netlist hepsini birlikte görür. KiCad'e aktarımda her alt sayfa kendi `.kicad_sch` dosyası olur ve kök sayfada KiCad'in sayfa sembolüyle durur.
+Sayfa açıkken sol üstte bir yol çubuğu belirir: **◀ Geri**, **▲ Üst sayfa**, **▶ İleri** ve kökten bu sayfaya kadar her basamak tıklanabilir, **▾** alt sayfaları listeler. Kısayollar: Alt+↑ ya da Alt+Backspace üst sayfaya çıkar, Alt+← geri, Alt+→ ileri gider. Bul, ERC ve **Git ▸ PCB** başka sayfadaki bir parçaya o sayfayı açarak gider. ERC, sayfa sembolünde pini olmayan hiyerarşik etiketi ve içinde etiketi olmayan sayfa pinini uyarır. Bütün sayfalar tek tasarımdır: PCB, simülasyon, malzeme listesi ve netlist hepsini birlikte görür. KiCad'e aktarımda her alt sayfa kendi `.kicad_sch` dosyası olur ve kök sayfada KiCad'in sayfa sembolüyle durur.
 
 **Bus**: birçok hattı tek kalın mavi çizgiyle taşır. **Hiyerarşi** menüsünden ya da **B** ile kablo gibi çizilir. Üstüne `D[0..7]` (vektör: D0…D7) ya da `{SDA SCL}` (grup) adlı bir etiket konur. **Bus girişi** (**Z**) bus'a tıklanan yerden 45° aşağı-sağa (Shift ile sola) kısa bir ayak çizer; ayağa bağlanan tele üyenin adıyla (`D3`) bir etiket konur. Bus'ın kendisi dokunduğu hiçbir teli birleştirmez; üyeler etiketlerinin adıyla birleşir. Bir sayfa pini ve içerideki hiyerarşik etiket bus adı taşırsa (`D[0..7]`), her üye alt sayfadaki aynı adlı üyeye bağlanır. ERC bus'ın boşta kalan ucunu ve bus etiketini uyarı saymaz.
 

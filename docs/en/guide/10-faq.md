@@ -70,7 +70,7 @@ To see what slows it, open **View → Performance overlay** (Ctrl+Alt+P). While 
 The 3D views (the world, the game view, the modeller, the board's 3D view, part previews) are drawn by RobotWin's own renderer on the graphics card: realistic materials, the sun's soft shadow, lamps and LEDs lit pixel by pixel. If the graphics card or its driver gives trouble, go back to the old drawing with **Settings → Appearance and theme → 3D renderer → WPF**. When the graphics card cannot be used at all, the app goes back to WPF by itself and says so in the status bar.
 
 **My board in the world does nothing.**
-If the **Events** tab says "No firmware loaded (the board is idle)", the board has no code: select the board and write code with **Write the board's code**. Also make sure the board is powered (a battery cable or **Plug in USB**).
+If the **Events** tab says "No firmware loaded (the board is idle)", the board has no code: select the board and write its code with the **Code** button in the toolbar. Also make sure the board is powered (a battery cable or **Plug in USB**).
 
 **The signal between two boards does not work.**
 Boards in the world are electrically separate until a cable connects them. Connect their GNDs too, next to the signal cable.

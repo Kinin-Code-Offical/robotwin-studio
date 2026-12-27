@@ -151,8 +151,7 @@ Your own circuit + PCB + code. In the **Boards** tab:
 
 The same design can be placed several times; the copies share one circuit. With a board selected, the inspector has:
 
-- **Edit board (circuit · PCB · code)**: the board opens in its own tab.
-- **Write the board's code**: opens its code on the Code page ([4. Code](04-code.md)).
+- **Schematic · PCB · Code:** open the board's circuit, printed circuit board and code ([4. Code](04-code.md)); the buttons at the start of the toolbar and the right-click menu's **Go to** lead to the same places.
 - **Export as a separate project file…**
 
 ### Robots: an assembly linked to its project

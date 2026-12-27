@@ -17,6 +17,15 @@ namespace RobotWin.Studio.Editor
         }
 
         /// <summary>Builds the menu for the item under the cursor (also used by --snapshot to draw it inline).</summary>
+        /// <summary>[gorunum-dugmeleri] Where else a part is: on the board, in the code (a programmable one), in the assembly.</summary>
+        private MenuItem GoTo(SchematicPart part)
+        {
+            var places = new System.Collections.Generic.List<(string, Action)> { ("pcb", () => RequestCommand(SchematicCommand.ShowInPcb, part)) };
+            if (IsBoardPart(part)) places.Add(("code", () => RequestCommand(SchematicCommand.ShowCode, part)));
+            if (!Simulating) places.Add(("assembly", () => RequestCommand(SchematicCommand.ShowInAssembly, part)));
+            return Shell.ViewNames.GoTo(places);
+        }
+
         public ContextMenu BuildContextMenu(object? hit)
         {
             var menu = new ContextMenu();
@@ -87,8 +96,7 @@ namespace RobotWin.Studio.Editor
                 {
                     Item($"{part.RefDes} akımını osiloskoba ekle", "Ctrl+Tık", () => Sim.AddCurrentProbe(part.RefDes, null, PartCenter(part)));
                     if (Sim.IsPartFailed(part.RefDes)) Item($"{part.RefDes} parçasını onar (yenisiyle değiştir)", "", () => Sim.RepairPart(part.RefDes));
-                    Item("PCB'de göster", "", () => RequestCommand(SchematicCommand.ShowInPcb, part));
-                    if (IsBoardPart(part)) Item("Kodunu aç", "", () => RequestCommand(SchematicCommand.ShowCode, part));   // [proje-gezinme]
+                    menu.Items.Add(GoTo(part));   // [gorunum-dugmeleri]
                 }
 
                 Item("Hasarlı parçaları onar", "", Sim.RepairAll);
@@ -134,9 +142,7 @@ namespace RobotWin.Studio.Editor
                         }
 
                         if (pin != null) Item($"{part.RefDes}.{pin.Value.Pin.Name}: NC işareti", "Q", () => ToggleNoConnectAt(at));
-                        Item("PCB'de göster", "", () => RequestCommand(SchematicCommand.ShowInPcb, part), !power);
-                        if (IsBoardPart(part)) Item("Kodunu aç", "", () => RequestCommand(SchematicCommand.ShowCode, part));   // [proje-gezinme]
-                        Item("Montajda göster", "", () => RequestCommand(SchematicCommand.ShowInAssembly, part), !power);   // [baglamsal-gecis]
+                        if (!power) menu.Items.Add(GoTo(part));   // [gorunum-dugmeleri]
                         break;
                     }
 

@@ -22,7 +22,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel x:Name="ToolbarLeft" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- [bars] every editor's bar starts alike: undo and redo, then the page's own commands -->
+                    <!-- [bars] every editor's bar starts alike: the circuit's views, undo and redo, then the page's own commands -->
+                    <sh:ViewSwitch x:Name="Views" Page="pcb"/>
                     <Button x:Name="UndoButton" Style="{StaticResource Btn.Icon}" ToolTip="Geri al  (Ctrl+Z)" Click="OnUndo"><t:Icon Data="{StaticResource I.Undo}" Size="16"/></Button>
                     <Button x:Name="RedoButton" Style="{StaticResource Btn.Icon}" ToolTip="Yinele  (Ctrl+Y)" Click="OnRedo"><t:Icon Data="{StaticResource I.Redo}" Size="16"/></Button>
                     <Border Width="1" Height="18" Background="{DynamicResource B.Border}" Margin="8,0"/>

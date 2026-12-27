@@ -503,8 +503,7 @@ namespace RobotWin.Studio.Pages
         {
             var d = world.FindDesign(o.DesignId);
             if (d == null) return;
-            Inspector.Children.Add(Action("Kartı düzenle (devre · PCB · kod)", () => EditBoard(o), primary: true));
-            Inspector.Children.Add(Action("Kartın kodunu yaz", () => _main.OpenWorldBoard(o.Id, "code")));
+            Inspector.Children.Add(BoardViewRow(o));   // [gorunum-dugmeleri]
             var fw = d.Package.Firmware;
             if (fw.Count > 0) Inspector.Children.Add(Note("Yazılım: " + string.Join(", ", fw.Select(f => f.BoardRefDes + " · " + f.FileName + (f.IsBuildCurrent ? " (derli)" : " (derlenmemiş)")))));
             int copies = world.Objects.Count(x => x.DesignId == d.Id);
@@ -669,8 +668,7 @@ namespace RobotWin.Studio.Pages
             if (def.Symbol == SymbolKind.Board)
             {
                 // [proje-gezinme] its code as it stands; its circuit (it becomes a board design for that)
-                Inspector.Children.Add(Action("Kodu aç", () => _main.OpenWorldBoard(o.Id, "code"), primary: true));
-                Inspector.Children.Add(Action("Devreyi aç", () => _main.OpenWorldBoard(o.Id, "schematic")));
+                Inspector.Children.Add(BoardViewRow(o));   // [gorunum-dugmeleri]
             }
         }
 

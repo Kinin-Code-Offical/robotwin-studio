@@ -30,7 +30,7 @@
             <!-- ================= Toolbar ================= -->
             <Border Grid.Row="0" Background="{DynamicResource B.Base}" BorderBrush="{DynamicResource B.Border}" BorderThickness="0,0,0,1">
                 <!-- [gizmo] three columns: the tools, the run controls in the room left in the middle, the view buttons; nothing overlaps -->
-                <Grid Margin="12,0">
+                <Grid Margin="10,0">
                     <Grid.ColumnDefinitions>
                         <!-- [toolbar] equal sides: the run controls stay in the middle while the time beside them changes width -->
                         <ColumnDefinition Width="*"/>
@@ -38,7 +38,8 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- [assembly] Which this is: a project's Montaj or a test world -->
+                        <s:ViewSwitch x:Name="Views" Page="world"/>
+                        <!-- [assembly] Which this is: a project's Montaj or a test world (with a board in it the views say it) -->
                         <Border x:Name="ModeBadge" CornerRadius="5" Padding="6,4,6,4" Margin="0,0,10,0" VerticalAlignment="Center" BorderThickness="1">
                             <StackPanel Orientation="Horizontal">
                                 <t:Icon x:Name="ModeIcon" Data="{StaticResource I.World}" Size="13" VerticalAlignment="Center"/>

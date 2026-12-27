@@ -561,8 +561,9 @@ namespace RobotWin.Studio.Shell
 
         private void Views(Action<string> show, string? path)
         {
-            foreach (var (page, name, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
+            foreach (string page in new[] { "schematic", "pcb", "code" })
             {
+                var (name, icon, _) = ViewNames.Of(page);
                 var p = page;
                 var row = Start(icon, name, () => show(p), 26);
                 row.ContextMenu = path == null ? ViewMenu(("Aç", () => show(p)))
@@ -588,8 +589,9 @@ namespace RobotWin.Studio.Shell
                 board.ContextMenu = ViewMenu(("Şema", () => _main.OpenWorldBoard(boardId, "schematic")), ("PCB", () => _main.OpenWorldBoard(boardId, "pcb")),
                     ("Kod", () => _main.OpenWorldBoard(boardId, "code")));
                 _list.Children.Add(board);
-                foreach (var (page, label, icon) in new[] { ("schematic", "Şema", "I.Schematic"), ("pcb", "PCB", "I.Pcb"), ("code", "Kod", "I.Chip") })
+                foreach (string page in new[] { "schematic", "pcb", "code" })
                 {
+                    var (label, icon, _) = ViewNames.Of(page);
                     var p = page;
                     var row = Start(icon, label, () => _main.OpenWorldBoard(boardId, p), 44);
                     row.ContextMenu = ViewMenu(("Aç", () => _main.OpenWorldBoard(boardId, p)));

@@ -70,7 +70,7 @@ Neyin yavaşlattığını görmek için **Görünüm → Performans göstergesi*
 3B görünümleri (dünya, oyun görünümü, modelleyici, kartın 3B görünümü, parça önizlemeleri) RobotWin'in kendi çizicisi ekran kartında çizer: gerçekçi malzemeler, güneşin yumuşak gölgesi, lambalar ve LED'ler piksel piksel aydınlatılır. Ekran kartı ya da sürücüsü sorun çıkarırsa **Ayarlar → Görünüm ve tema → 3B çizici → WPF** ile eski çizime dönün. Ekran kartı hiç kullanılamıyorsa uygulama kendiliğinden WPF'ye döner ve durum çubuğunda söyler.
 
 **Dünyadaki kartım hiçbir şey yapmıyor.**
-**Olaylar** sekmesinde "Yüklü yazılım yok (kart boşta)" yazıyorsa kartın kodu yoktur: kartı seçip **Kartın kodunu yaz** ile kod yazın. Ayrıca kartın beslendiğinden emin olun (pil kablosu veya **USB'yi tak**).
+**Olaylar** sekmesinde "Yüklü yazılım yok (kart boşta)" yazıyorsa kartın kodu yoktur: kartı seçip araç çubuğundaki **Kod** düğmesiyle kod yazın. Ayrıca kartın beslendiğinden emin olun (pil kablosu veya **USB'yi tak**).
 
 **İki kart arasındaki sinyal çalışmıyor.**
 Dünyadaki kartlar, kabloyla bağlanana kadar elektriksel olarak ayrıdır. Sinyal kablosunun yanında GND'leri de birbirine bağlayın.

@@ -1,6 +1,6 @@
 # 4. Code
 
-The **Code** page (Alt+3) is where you write the boards' firmware. It works like a code editor:
+The **Code** page (the **Code** button at the start of the toolbar, Alt+3) is where you write the boards' firmware. It works like a code editor:
 
 - folders and files on the left;
 - an editor with completion and signature help in the middle;
@@ -507,7 +507,7 @@ In the **STM32 Nucleo: Pot, LED and IMU** example on the start page, the potenti
 
 ## Code of boards in the world
 
-Every board of the open world stands in the explorer's **BOARDS** section with its own folder. Write its code there and load it with **Upload to board and run**. Selecting the board in the world and pressing **Write the board's code** in the inspector opens the same folder. To load a code folder onto a board in the world, right-click the folder and pick the board under **Upload to board**. Details: [7. World](07-world.md).
+Every board of the open world stands in the explorer's **BOARDS** section with its own folder. Write its code there and load it with **Upload to board and run**. Selecting the board in the world and pressing **Code** in the inspector opens the same folder. To load a code folder onto a board in the world, right-click the folder and pick the board under **Upload to board**. Details: [7. World](07-world.md).
 
 ---
 

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Schematic, PCB and Code are buttons at the start of the toolbar** on each of the three pages, and on a world with a board in it and an assembly, which stand first and lead back. They were reached from the project explorer or by Alt+1, Alt+2 and Alt+3 alone [gorunum-dugmeleri]
 - **Sections and details on a technical drawing.** The part's sheet opens in a window of its own (Part page: **…**, **Technical drawing…**; World page: the view's camera menu) before it is saved. A click on a view cuts the part there, along a hole's axis or its middle when near; a circle drawn on a view or a section is drawn again larger. Both are moved by the mouse or by number, and undone; the sheet grows from A4 to A0 as they need, and the part keeps its scale. They stay with the part, and go out as PDF or SVG. In the API: `doc.render`'s `sections` and `details`, `drawing` in `world.edit` and `model.edit`, and `model.export` to .pdf, .svg and .dxf. Tests: SheetSectionTests, SheetSectionApiTests, --snapshot --page model --fault drawing [kesit-gorunus]
 - **Tolerance chain** on the assembly: two parallel faces picked with the ruler give the gap between them with every dimension it is made of, found through the mates (the parts' lengths, the mates' distances, a shaft's play). Each has the general tolerance (ISO 2768-1 f, m, c, v) or its own (`H7`, `±0.1`, `+0.1/-0.05`); the window shows the worst case and ±3σ to scale against the limits, the share that falls outside and what each dimension adds, and draws the one pointed at on the parts. Chains are kept with the assembly and listed in its tree; they go out as PDF or CSV. In the API `assembly.tolerance` takes two faces or a kept chain, and `world.edit` keeps one (`tolerance`). Tests: ToleranceLoopTests, --snapshot --page world --fault tolerance [tolerans-zinciri]
 - **The Mechanical tab of the Add panel can be searched:** a name finds its rows, a section's name all of the section [mekanik-arama]
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A part's right-click menu has one **Go to** list, the same on the schematic, the PCB, an assembly and a world: Schematic, PCB, Code, Assembly. It takes the place of Show in PCB, Show in circuit, Show in the assembly, Open its code, Open circuit and Open PCB; a board's panel in a world has the same three buttons [gorunum-dugmeleri]
 - The comments of seven ready sketches and of the quadcopter's are in the language of the app, as the others' were [kod-dili]
 - The Part page's "History" tab, which holds the cutting tools, is called Operations: History is the panel below it [ayni-ad]
 - **A property with a fixed set of values is picked from a menu**, and its choices read as words in both languages (colours, fuse bodies, waveforms, meter functions). Tests: EveryPartsChoicesReadAsWords [secenek-adi]
@@ -40,6 +42,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Scaling by the handle in the middle shrinks as readily as it grows:** right or up grows, left or down shrinks, a hundred pixels double or halve. The part editor went by the distance from the middle, where there was no way in, and stopped at 0.82. An axis's handle goes with the pointer along its axis; in a world the longest side keeps to the size step and the others keep their share. Tests: ScaleDragTests [ortadan-olcek]
+- **The oscilloscope no longer slows the window down:** the sheet's grid and the scope's screen are drawn once instead of with every frame, the trace is one plain line, and a running circuit is drawn as often as an eye can follow. An RC circuit with its scope open went from 41 to 109 pictures a second and the drawing thread's work for each from 24 to 3.5 ms. The dots of the current no longer run faster on a faster screen [skop-hiz]
 - **A circuit whose solution takes the solver many rounds no longer stops the run:** a step cut short only because the time asked for ended there set the pace of the next, and the steps shrank from call to call until the circuit was given up. Tests: ACallsLastStepIsNotTheNextOnesPace [kesik-adim]
 - The names of the interrupts in the Code page's timeline can be read in the light themes [zaman-cizgisi-renk]
 - **PDFs write every letter:** reports, technical drawings and ladder and FBD sheets wrote ı, ş, ğ and İ as i, s, g and I, and −, σ or an arrow as "?"; they now draw, search and copy as they are. A report's tables stand in measured columns and stay on the page, a heading is no longer left alone at a page's end, and the parts' table gives the mass the run used where none was set. Tests: PdfTextTests, ReportBuildTests, PlcPlotTests [pdf-harf]

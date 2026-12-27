@@ -70,6 +70,8 @@ namespace RobotWin.Studio
             }
 
             if (page is "schematic" or "pcb" or "code" or "assembly" && W.ActiveDocument.Kind == DocumentKind.Part) W.Activate(W.DesignDocument);
+            // [gorunum-dugmeleri] from an assembly: the circuit it is made of, not whatever circuit was open last
+            if (page is "schematic" or "pcb" or "code" && W.ActiveDocument is { IsMontaj: true, OwnerProject: { } made } && made != W.DesignDocument) W.Activate(made);
             // [proje-gezinme] a circuit page asked for while a world is in hand: that world's board (the selected one, else
             // its first), not whatever circuit was active last; a world's Montaj is not asked for
             if (page is "schematic" or "pcb" or "code" or "assembly" && W.ActiveDocument is { Kind: DocumentKind.World, IsMontaj: false })
@@ -81,7 +83,7 @@ namespace RobotWin.Studio
                 }
 
                 var boards = ActiveWorldBoards();
-                string? board = _world.SelectedBoard(boards.Select(b => b.Id)) ?? (boards.Count > 0 ? boards[0].Id : null);
+                string? board = OpenWorldBoardId() ?? _world.SelectedBoard(boards.Select(b => b.Id)) ?? (boards.Count > 0 ? boards[0].Id : null);
                 if (board != null)
                 {
                     OpenWorldBoard(board, page);
@@ -138,6 +140,7 @@ namespace RobotWin.Studio
         {
             Rail.Active = RailKey(page);
             Rail.Refresh();
+            RefreshViews();   // [gorunum-dugmeleri]
         }
 
         /// <summary>[assembly] The project's Montaj is a world, but the rail shows it as the Montaj stage.</summary>
@@ -172,8 +175,10 @@ namespace RobotWin.Studio
                 string key = RailKey(_current);   // another world tab may have become active
                 if (Rail.Active != key && !_detached.ContainsKey(_current)) Rail.Active = key;
                 Rail.Refresh();
+                RefreshViews();   // [gorunum-dugmeleri] a board put into a world, or taken out
                 FollowExplorer();   // [l11]
             });
+            AttachViews();
             _railTimer.Start();
         }
 
@@ -272,7 +277,7 @@ namespace RobotWin.Studio
         }
 
         /// <summary>
-        /// [proje-gezinme] The code of a board part of the circuit in hand (the schematic's "Kodunu aç"): its own code in a
+        /// [proje-gezinme] The code of a board part of the circuit in hand (the schematic's "Git" menu): its own code in a
         /// circuit file, the world's code when the circuit is a world's board.
         /// </summary>
         public void ShowPartCode(string refDes)

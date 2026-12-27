@@ -4,7 +4,7 @@ namespace RobotWin.Studio.Shell
 {
     /// <summary>
     /// Cross-probing between pages: the schematic announces the net or part the user is looking
-    /// at (net highlight with the ` key, "PCB'de göster"), other pages (PCB, instruments) may
+    /// at (net highlight with the ` key, a part's "Git" menu), other pages (PCB, instruments) may
     /// listen and show the same thing.
     /// </summary>
     public static class CrossProbe

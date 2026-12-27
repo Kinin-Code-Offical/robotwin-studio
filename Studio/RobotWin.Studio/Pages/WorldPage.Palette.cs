@@ -178,7 +178,7 @@ namespace RobotWin.Studio.Pages
                     var sch = d.Package.Schematic;
                     var design = d;
                     Palette.Children.Add(Row(d.Name, $"{sch.Parts.Count} parça · {count} adet yerleşik", () => PlaceDesign(design),
-                        "Sağdaki panelden 'Kartı düzenle' ile devresini, PCB'sini ve kodunu açabilirsiniz."));
+                        "Devresi, PCB'si ve kodu sağdaki panelde."));
                 }
             }
 

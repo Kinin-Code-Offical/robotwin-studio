@@ -63,7 +63,7 @@ Montaj parçaları adlarıyla değil kimlikleriyle izler: devrede bir parçanın
 
 Durum çubuğu neyin değiştiğini yazar.
 
-Montajdaki kartın kodu projenin kodudur. **Kod** sayfası bu kartları ayrı kart diye göstermez; kodu projede yazarsınız. Montajda bir kartı seçip **Kartı düzenle** deyince kopyası değil, projenin kendisi açılır.
+Montajdaki kartın kodu projenin kodudur. **Kod** sayfası bu kartları ayrı kart diye göstermez; kodu projede yazarsınız. Montajda bir kartı seçip **Şema**, **PCB** ya da **Kod** deyince kopyası değil, projenin kendisi açılır.
 
 ## Montajdaki projeler
 

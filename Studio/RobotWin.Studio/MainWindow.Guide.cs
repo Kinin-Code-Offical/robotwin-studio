@@ -189,7 +189,7 @@ namespace RobotWin.Studio
             new GuideStep
             {
                 Title = "Kodu açın",
-                Text = "Gezginde Arduino'nun altındaki Kod'a tıklayın: kolun kodu açılır. İki servoya 50 Hz'lik darbeler gönderen kısa bir çizimdir.",
+                Text = "Üstteki Kod düğmesine tıklayın: kolun kodu açılır. İki servoya 50 Hz'lik darbeler gönderen kısa bir çizimdir.",
                 DoText = "Kod'a geç",
                 Do = () =>
                 {

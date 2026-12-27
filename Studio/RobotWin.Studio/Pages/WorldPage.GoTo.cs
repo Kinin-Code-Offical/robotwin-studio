@@ -17,40 +17,61 @@ namespace RobotWin.Studio.Pages
     /// </summary>
     public partial class WorldPage
     {
+        /// <summary>[gorunum-dugmeleri] What a board in the world is looked at as: a plain module has no PCB of its own.</summary>
+        private static string[] BoardViews(WorldObject o) => o.Kind == WorldObjectKind.Board ? new[] { "schematic", "pcb", "code" } : new[] { "schematic", "code" };
+
+        /// <summary>[gorunum-dugmeleri] A board's views in the panel, named and drawn as in the bar.</summary>
+        private FrameworkElement BoardViewRow(WorldObject o)
+        {
+            var row = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 0, -6, 6) };
+            foreach (string page in BoardViews(o))
+            {
+                var (name, icon, _) = ViewNames.Of(page);
+                var content = new StackPanel { Orientation = Orientation.Horizontal };
+                var glyph = new Theme.Icon { Size = 15, VerticalAlignment = VerticalAlignment.Center };
+                glyph.SetResourceReference(Theme.Icon.DataProperty, icon);
+                content.Children.Add(glyph);
+                content.Children.Add(new TextBlock { Text = Lang.T(name), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+                var b = new Button { Content = content, Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(4, 0, 4, 0) };
+                System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(name));
+                b.Click += (_, _) => _main.OpenWorldBoard(o.Id, page);
+                row.Children.Add(b);
+            }
+
+            return row;
+        }
+
         /// <summary>The menu's "Git" item; null when the part leads nowhere else.</summary>
         private MenuItem? GoMenu(WorldObject o)
         {
             var world = World;
             if (world == null) return null;
             var go = new MenuItem { Header = Lang.T("Git") };
-            void Add(string header, string icon, Action run)
+            void Add(string header, string icon, Action run) => ViewNames.AddTo(go, header, icon, run);
+            void To(string page, Action run)
             {
-                var item = new MenuItem { Header = Lang.T(header) };
-                if (TryFindResource(icon) is Geometry g) item.Icon = new Theme.Icon { Data = g, Size = 14 };
-                item.Click += (_, _) => run();
-                go.Items.Add(item);
+                var (name, icon, _) = ViewNames.Of(page);
+                Add(name, icon, run);
             }
 
             bool board = o.Kind == WorldObjectKind.Board || (o.PartId != null && Lib.Find(o.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board);
             if (board)
             {
-                Add("Devresi", "I.Schematic", () => _main.OpenWorldBoard(o.Id, "schematic"));
-                if (o.Kind == WorldObjectKind.Board) Add("PCB'si", "I.Pcb", () => _main.OpenWorldBoard(o.Id, "pcb"));
-                Add("Kodu", "I.Build", () => _main.OpenWorldBoard(o.Id, "code"));
+                foreach (string page in BoardViews(o)) To(page, () => _main.OpenWorldBoard(o.Id, page));
             }
             else if (RefDesOf(o) is { } refDes)
             {
-                Add("Devresi", "I.Schematic", () => OpenCircuitOf(o, refDes, "schematic"));
-                Add("PCB'si", "I.Pcb", () => OpenCircuitOf(o, refDes, "pcb"));
-                Add("Kodu", "I.Build", () => OpenCircuitOf(o, refDes, "code"));
+                To("schematic", () => OpenCircuitOf(o, refDes, "schematic"));
+                To("pcb", () => OpenCircuitOf(o, refDes, "pcb"));
+                if (o.PartId == null || Lib.Find(o.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board) To("code", () => OpenCircuitOf(o, refDes, "code"));
             }
 
             if (!world.IsAssembly && o.Robot != null && WorldRobots.Find(world, o.Robot) is { } robot && File.Exists(robot.SourcePath))
-                Add("Montajı", "I.Assembly", () => OpenAssemblyAt(robot.SourcePath, o.RobotPart));
-            if (!string.IsNullOrEmpty(o.ModelPath) && File.Exists(o.ModelPath)) Add("3B modeli", "I.Part", () => _main.OpenFile(o.ModelPath!));
+                To("assembly", () => OpenAssemblyAt(robot.SourcePath, o.RobotPart));
+            if (!string.IsNullOrEmpty(o.ModelPath) && File.Exists(o.ModelPath)) Add("3B model", "I.Part", () => _main.OpenFile(o.ModelPath!));
             if (!world.IsAssembly)
             {
-                Add("Sıcaklığı", "I.Thermometer", () => OpenRender()?.SetColourMode(3));   // the run coloured by temperature
+                Add("Sıcaklık", "I.Thermometer", () => OpenRender()?.SetColourMode(3));   // the run coloured by temperature
                 Add("Analiz sonuçları", "I.Analysis", () => OpenRender());
             }
 

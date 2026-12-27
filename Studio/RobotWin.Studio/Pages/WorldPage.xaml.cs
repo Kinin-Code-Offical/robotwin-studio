@@ -182,6 +182,7 @@ namespace RobotWin.Studio.Pages
             Scene.MeasureCleared += ClearMeasure;
             Simulation.EventLogView.Bind(LogList, _session.Log, id => Scene.Select(id));   // [u8] coloured, filtered, grouped; a failure's row selects its object
             _session.Updated += (_, _) => OnSimUpdated();
+            Views.Shown += on => ModeBadge.Visibility = on ? Visibility.Collapsed : Visibility.Visible;   // [gorunum-dugmeleri] the first of the views says it
             Shell.Themes.Changed += () => ShowMode(World);   // [theme] the badge's ink follows the theme
             _session.StateChanged += (_, _) => Dispatcher.BeginInvoke(new Action(UpdateRunButton));
             // [nvs] the boards' flash went into the world when it stopped: the document has changed, as the device has

@@ -151,8 +151,7 @@ Kendi tasarladığınız devre + PCB + kod üçlüsü. **Kartlar** sekmesinde:
 
 Aynı tasarımı birden çok kez koyabilirsiniz; kopyalar aynı devreyi paylaşır. Kart seçiliyken denetçide:
 
-- **Kartı düzenle (devre · PCB · kod):** kart kendi sekmesinde açılır.
-- **Kartın kodunu yaz:** kartın kodunu Kod sayfasında açar ([4. Kod](04-kod.md)).
+- **Şema · PCB · Kod:** kartın devresini, baskılı devresini ve kodunu açar ([4. Kod](04-kod.md)); araç çubuğunun başındaki düğmeler ve sağ tıktaki **Git** menüsü de aynı yere gider.
 - **Ayrı proje dosyası olarak dışa aktar…**
 
 ### Robotlar: projesine bağlı montaj

@@ -1,6 +1,6 @@
 # 2. Circuit
 
-The **Circuit** page (Alt+1) is where you draw schematics and simulate them live. The simulation runs on a real analog circuit solver: voltages, currents, heating and part damage are computed.
+The **Circuit** page (the **Schematic** button at the start of the toolbar, Alt+1) is where you draw schematics and simulate them live. The simulation runs on a real analog circuit solver: voltages, currents, heating and part damage are computed.
 
 ![Circuit page: line-follower schematic and oscilloscope](../../images/en/schematic.png)
 
@@ -86,7 +86,7 @@ The connection rules:
 - The label button in the tool strip is a group: press and hold or right-click to list **Net label** (L), **Global label** (Ctrl+L) and **Hierarchical label** (H); the one picked becomes the button's face.
 - Parts standing at the same place on different sheets do not touch.
 
-With a sheet open, a path bar appears at the top left: **◀ Back**, **▲ Up** and **▶ Forward**, then every step from the root to the sheet (each one clickable); **▾** lists the sheets below. Shortcuts: Alt+↑ or Alt+Backspace goes up, Alt+← back, Alt+→ forward. Find, ERC and Show in PCB reach a part on another sheet by opening that sheet. ERC warns about a hierarchical label with no pin on its sheet symbol and a sheet pin with no label inside. All the sheets are one design: the PCB, the simulation, the bill of materials and the netlist see them together. Exported to KiCad, every sub-sheet becomes its own `.kicad_sch` file, standing on the root sheet as a KiCad sheet symbol.
+With a sheet open, a path bar appears at the top left: **◀ Back**, **▲ Up** and **▶ Forward**, then every step from the root to the sheet (each one clickable); **▾** lists the sheets below. Shortcuts: Alt+↑ or Alt+Backspace goes up, Alt+← back, Alt+→ forward. Find, ERC and **Go to ▸ PCB** reach a part on another sheet by opening that sheet. ERC warns about a hierarchical label with no pin on its sheet symbol and a sheet pin with no label inside. All the sheets are one design: the PCB, the simulation, the bill of materials and the netlist see them together. Exported to KiCad, every sub-sheet becomes its own `.kicad_sch` file, standing on the root sheet as a KiCad sheet symbol.
 
 **Bus**: a single thick blue line that carries many nets. Draw it like a wire from the **Hierarchy** menu or with **B**, and put a label on it named `D[0..7]` (a vector: D0…D7) or `{SDA SCL}` (a group). A **bus entry** (**Z**) draws a short 45° stub down and to the right of where you click on the bus (to the left with Shift); the wire on the stub gets a label with the member's name (`D3`). The bus itself joins no wire it touches; the members join by their labels' names. When a sheet pin and the hierarchical label inside carry a bus name (`D[0..7]`), each member joins the member of the same name in the sub-sheet. ERC does not warn about a bus's free end or its label.
 

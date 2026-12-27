@@ -60,15 +60,6 @@ namespace RobotWin.Studio.Pages
                 menu.Items.Add(new Separator());
             }
 
-            if (o != null && (o.Kind == WorldObjectKind.Board || (o.PartId != null && Lib.Find(o.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board)))
-            {
-                // a board (an Arduino, an ESP32, one designed for the world): its code and its circuit first, as its own things
-                menu.Items.Add(MenuEntry("Kodu aç", null, () => _main.OpenWorldBoard(o.Id, "code")));
-                menu.Items.Add(MenuEntry("Devreyi aç", null, () => _main.OpenWorldBoard(o.Id, "schematic")));
-                if (o.Kind == WorldObjectKind.Board) menu.Items.Add(MenuEntry("PCB'yi aç", null, () => _main.OpenWorldBoard(o.Id, "pcb")));
-                menu.Items.Add(new Separator());
-            }
-
             menu.Items.Add(MenuEntry("Yapıştır", "Ctrl+V", () => PasteClipboard(false), _clipboard != null));
             if (o != null)
             {

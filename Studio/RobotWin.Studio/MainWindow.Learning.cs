@@ -200,7 +200,7 @@ namespace RobotWin.Studio
             2 => new List<GuideStep>
             {
                 GuideOpen("arduino-blink", "Arduino: Gerçek Firmware örneğini açın", "Uno, derlenmiş gerçek Blink + Serial yazılımını çalıştırır: D13'teki LED yanıp söner."),
-                GuidePage("code", "Kod sayfasına geçin", "Gezginde devrenin altındaki Kod'a tıklayın: kartın Arduino kodu açılır."),
+                GuidePage("code", "Kod sayfasına geçin", "Üstteki Kod düğmesine tıklayın: kartın Arduino kodu açılır."),
                 GuideManual("Gecikmeyi değiştirin", "delay değerini değiştirin, F7 ile derleyin ve F5 ile çalıştırın: LED'in yanıp sönme hızı değişir."),
                 GuideManual("Pinin nereye bağlı olduğunu görün", "İmleci koddaki bir pin numarasının üstüne getirin: alttaki satır o pinin kartta neye bağlı olduğunu yazar (\"D13 → R1\" gibi), parça devrede de seçilir."),
                 GuideManual("Kesme noktası koyun", "Bir satırın numarasına tıklayıp kesme noktası koyun, çalıştırın: kart o satırda durur. Değişkenler sekmesinde değerlere, … menüsündeki Yazmaçlar'da çipin yazmaçlarına bakın; kodun üstündeki düğmelerle adım adım ilerleyin."),
@@ -210,7 +210,7 @@ namespace RobotWin.Studio
             3 => new List<GuideStep>
             {
                 GuideOpen("motor-driver", "MOSFET ile Motor Sürme örneğini açın", "490 Hz PWM, lojik seviye MOSFET, serbest dolaşım diyodu ve bir dişli motor."),
-                GuidePage("pcb", "PCB sayfasına geçin", "Gezginde devrenin altındaki PCB'ye tıklayın: devrenin kartı burada."),
+                GuidePage("pcb", "PCB sayfasına geçin", "Üstteki PCB düğmesine tıklayın: devrenin kartı burada."),
                 GuideManual("Yerleştirin, yolları çizin, DRC", "Araç çubuğundaki Otomatik yerleştir'e basın; aynı düğmeye sağ tıklayıp Otomatik rota'yı seçin, sonra DRC'ye basın. Çıkan bir sorunu durum çubuğundaki Sorunlar'da anahtar simgesiyle düzeltin ya da DRC sekmesinde sağ tıklayıp istisna olarak işaretleyin."),
                 GuideManual("Ortak seçim", "Devrede bir parça seçin ve PCB'ye dönün: aynı parça seçilidir; simülasyon çalışırken panelinde canlı değerleri yazar."),
                 GuideManual("Üretim dosyaları", "Dışa aktar düğmesinin okundaki Üretime hazır mı? özetine bakın, sonra Üretim dosyaları ile Gerber ve delik dosyalarını kaydedin."),

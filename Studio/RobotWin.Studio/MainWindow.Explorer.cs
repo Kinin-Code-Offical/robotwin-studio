@@ -31,7 +31,8 @@ namespace RobotWin.Studio
         }
 
         /// <summary>[proje] What a guide points at for an editor: the open circuit's view in the explorer (or the title bar's tool).</summary>
-        private FrameworkElement? StageTarget(string page) => _explorer?.PageRow(page) is { IsVisible: true } row ? row : Rail.StageElement(page);
+        private FrameworkElement? StageTarget(string page) => _switches.Select(s => s.Of(page)).FirstOrDefault(b => b != null)
+                                                          ?? (_explorer?.PageRow(page) is { IsVisible: true } row ? row : Rail.StageElement(page));
 
         /// <summary>[proje] The project's folder, or null.</summary>
         public string? ProjectFolder => _explorer?.ProjectFolder;

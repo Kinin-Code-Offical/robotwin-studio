@@ -137,7 +137,14 @@ namespace RobotWin.Studio.Pages
                 Edit("Dolgular boşaltıldı", () => b.Zones.ForEach(z => z.ClearFill()));
             };
             Canvas.HelpRequested += (_, _) => ToggleHelp();
-            Canvas.ShowInSchematicRequested += (_, refDes) => (Owner as MainWindow)?.ShowPartInSchematic(refDes);
+            Canvas.GoPlaces = c => W.Schematic.FindPart(c.RefDes) is { } part && W.Library.Find(part.PartId)?.Symbol == RobotTwin.CoreSim.Design.SymbolKind.Board ? new[] { "schematic", "code", "assembly" } : new[] { "schematic", "assembly" };
+            Canvas.GoRequested += (c, page) =>
+            {
+                if (Owner is not MainWindow main) return;
+                if (page == "schematic") main.ShowPartInSchematic(c.RefDes);
+                else if (page == "code") main.ShowPartCode(c.RefDes);
+                else main.ShowPartInAssembly(c.PartUid, c.RefDes);
+            };
             Canvas.ChangeFootprintRequested += (_, comp) => PickFootprint(comp);
             Canvas.EditFootprintRequested += (_, comp) => OpenFootprintEditor(comp);
             Canvas.DeleteComponentsRequested += (_, parts) => DeleteParts(parts);

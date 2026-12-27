@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using RobotWin.Studio.Shell;
 
 namespace RobotWin.Studio
@@ -38,6 +39,10 @@ namespace RobotWin.Studio
                 Check("dünyanın kartı gezginde", boards.Count >= 1, string.Join(", ", boards.Select(b => b.Name)));
                 string board = boards.Count > 0 ? boards[0].Id : string.Empty;
 
+                // [gorunum-dugmeleri] the bar's buttons, wherever there is a circuit to look at
+                string Views(string page) => string.Join(" ", ViewsInHand(page));
+                Check("kartlı dünyada düğmeler", Views("world") == "world schematic pcb code" && _world.Views.Visibility == Visibility.Visible, Views("world"));
+
                 Navigate("code");
                 var obj = worldDoc.World!.Find(board);
                 Check("kod sayfası açık", _current == "code", _current);
@@ -52,6 +57,11 @@ namespace RobotWin.Studio
                 Navigate("pcb");
                 Check("PCB sayfası açık", _current == "pcb", _current);
                 Check("PCB dünyanın kartının", W.ActiveDocument.OwnerWorld == worldDoc, W.ActiveDocument.TabTitle);
+                Check("kartın düğmeleri dünyasıyla", Views("pcb") == "world schematic pcb code" && _pcb.Views.Visibility == Visibility.Visible, Views("pcb"));
+                ShowView("world");
+                Check("Dünya düğmesi kendi dünyasına", _current == "world" && W.ActiveDocument == worldDoc, _current);
+                ShowView("pcb");
+                Check("ve geri kartına", _current == "pcb" && W.ActiveDocument.OwnerWorld == worldDoc, _current);
                 Check("gezgin kartı biliyor", OpenWorldBoardId() == board, OpenWorldBoardId() ?? "yok");
                 Check("gezgin dünyayı izliyor", string.Equals(ExplorerActivePath(), worldDoc.FilePath, StringComparison.OrdinalIgnoreCase) || worldDoc.FilePath == null, ExplorerActivePath() ?? "yok");
                 keys = _code.TargetKeys();
@@ -74,6 +84,14 @@ namespace RobotWin.Studio
                 keys = _code.TargetKeys();
                 Check("devrenin kodu yalnız kendi kartları", keys.Count == 1 && keys[0].StartsWith("p:", StringComparison.Ordinal), string.Join(", ", keys));
                 OpenCircuitView(path, "schematic");
+                Check("devrenin düğmeleri", Views("schematic") == "schematic pcb code" && _schematic.Views.Visibility == Visibility.Visible, Views("schematic"));
+                if (W.Schematic.Parts.FirstOrDefault() is { } unoPart)
+                {
+                    var go = _schematic.Canvas.BuildContextMenu(unoPart).Items.OfType<System.Windows.Controls.MenuItem>().Where(m => Equals(m.Header, Lang.T("Git"))).ToList();
+                    string places = go.Count == 1 ? string.Join(" ", go[0].Items.OfType<System.Windows.Controls.MenuItem>().Select(m => m.Header)) : go.Count + " menü";
+                    Check("parçanın Git menüsü", places == string.Join(" ", new[] { "PCB", "Kod", "Montaj" }.Select(t => Lang.T(t))), places);
+                }
+
                 ShowPartCode(keys.Count > 0 ? keys[0].Substring(2) : "U1");
                 Check("şemadaki kartın kodu açılır", _current == "code" && _code.TargetKeys().Count == 1, _current);
 

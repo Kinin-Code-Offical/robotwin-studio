@@ -63,7 +63,7 @@ The assembly follows parts by their identity, not their names: renaming a part i
 
 The status bar says what changed.
 
-A board's code in the Assembly is its project's code. The **Code** page does not list these boards as separate boards: you write the code in the project. Selecting a board in the Assembly and choosing **Edit board (circuit · PCB · code)** opens the project itself, not a copy.
+A board's code in the Assembly is its project's code. The **Code** page does not list these boards as separate boards: you write the code in the project. Selecting a board in the Assembly and choosing **Schematic**, **PCB** or **Code** opens the project itself, not a copy.
 
 ## The Assembly's projects
 

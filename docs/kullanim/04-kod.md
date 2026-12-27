@@ -1,6 +1,6 @@
 # 4. Kod
 
-**Kod** sayfası (Alt+3), kartların yazılımını yazdığınız yerdir. Sayfa bir kod editörü gibi çalışır:
+**Kod** sayfası (araç çubuğunun başındaki **Kod** düğmesi, Alt+3), kartların yazılımını yazdığınız yerdir. Sayfa bir kod editörü gibi çalışır:
 
 - solda klasörler ve dosyalar;
 - ortada tamamlama ve imza yardımı olan editör;
@@ -502,7 +502,7 @@ Başlangıç sayfasındaki **STM32 Nucleo: Potansiyometre, LED ve IMU** örneği
 
 ## Dünyadaki kartların kodu
 
-Açık dünyadaki her kart gezginin **KARTLAR** bölümünde kendi klasörüyle durur. Kodunu orada yazıp **Karta yükle ve çalıştır** ile yükleyebilirsiniz. Dünyada kartı seçip denetçideki **Kartın kodunu yaz** düğmesine basmak da aynı klasörü açar. Bir kod klasörünü dünyadaki bir karta yüklemek için klasöre sağ tıklayıp **Karta yükle** altından kartı seçin. Ayrıntılar: [7. Dünya](07-dunya.md).
+Açık dünyadaki her kart gezginin **KARTLAR** bölümünde kendi klasörüyle durur. Kodunu orada yazıp **Karta yükle ve çalıştır** ile yükleyebilirsiniz. Dünyada kartı seçip denetçideki **Kod** düğmesine basmak da aynı klasörü açar. Bir kod klasörünü dünyadaki bir karta yüklemek için klasöre sağ tıklayıp **Karta yükle** altından kartı seçin. Ayrıntılar: [7. Dünya](07-dunya.md).
 
 ---
 
