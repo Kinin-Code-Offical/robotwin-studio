@@ -175,11 +175,11 @@ namespace RobotWin.Studio
             { Context = "pcb", Keywords = "next marker hata sorun git", Ready = () => _current == "pcb" };
             yield return new PaletteCommand("PCB", "DRC raporunu kaydet", () => _pcb.SaveDrcReport())
             { Context = "pcb", Keywords = "report rapor dışa aktar drc", Ready = () => _current == "pcb" };
-            yield return new PaletteCommand("PCB", "Ayak izi atama", () =>   // [fp-assign] KiCad's Assign Footprints
+            yield return new PaletteCommand("PCB", "Parça tablosu", () =>   // [parca-tablosu]
             {
                 Navigate("pcb");
-                Dispatcher.BeginInvoke(new Action(_pcb.ShowFootprintTable), System.Windows.Threading.DispatcherPriority.Loaded);
-            }) { Context = "pcb", Keywords = "footprint assign cvpcb ayak izi ped tablo parça", Ready = () => W.Schematic.Board != null };
+                Dispatcher.BeginInvoke(new Action(_pcb.ShowPartTable), System.Windows.Threading.DispatcherPriority.Loaded);
+            }) { Context = "pcb", Keywords = "footprint assign cvpcb ayak izi atama ped tablo değer konum toplu düzenle value position bulk edit", Ready = () => W.Schematic.Board != null };
             yield return new PaletteCommand("PCB", "Çizdir (SVG / PDF)", () =>   // [plot] KiCad's Plot
             {
                 Navigate("pcb");

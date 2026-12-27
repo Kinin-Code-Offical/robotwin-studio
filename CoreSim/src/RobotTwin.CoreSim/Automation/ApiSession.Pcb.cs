@@ -225,7 +225,7 @@ namespace RobotTwin.CoreSim.Automation
 
         private static readonly Dictionary<string, string[]> PcbFields = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["place"] = new[] { "op", "ref", "x", "y", "rotation", "side", "locked" },
+            ["place"] = new[] { "op", "ref", "refs", "x", "y", "rotation", "side", "locked", "tracks" },
             ["track"] = new[] { "op", "index", "net", "points", "layer", "width" },
             ["via"] = BoardEditing.ViaFields,
             ["hole"] = new[] { "op", "index", "x", "y", "drill", "diameter", "net" },
@@ -244,25 +244,38 @@ namespace RobotTwin.CoreSim.Automation
             {
                 case "place":
                 {
-                    string r = J.ReqStr(op, "ref");
-                    var c = board.Find(r) ?? throw ApiException.Missing("part", r, board.Components.Select(x => x.RefDes));
-                    c.X = J.ReqNum(op, "x", -1000, 3000);
-                    c.Y = J.ReqNum(op, "y", -1000, 3000);
-                    if (J.Int(op, "rotation") is { } rot)
-                    {
-                        if (rot % 90 != 0) throw ApiException.BadParam("rotation", "a multiple of 90°");
-                        c.Rotation = ((rot % 360) + 360) % 360;
-                    }
-
-                    if (J.Str(op, "side") is { } side)
-                        c.Side = side.Trim().ToLowerInvariant() switch
+                    // [parca-tablosu] one part or many, and only what is given changes
+                    if (J.Has(op, "ref") == J.Has(op, "refs")) throw ApiException.BadParam("ref", "a part's name in 'ref', or several in 'refs'");
+                    var names = J.Has(op, "refs") ? J.StrList(op, "refs") : new List<string> { J.ReqStr(op, "ref") };
+                    if (names.Count == 0) throw ApiException.BadParam("refs", "at least one part");
+                    var parts = names.Select(r => board.Find(r) ?? throw ApiException.Missing("part", r, board.Components.Select(x => x.RefDes))).Distinct().ToList();
+                    double? x = J.Num(op, "x", -1000, 3000), y = J.Num(op, "y", -1000, 3000);
+                    int? turn = J.Int(op, "rotation");
+                    if (turn % 90 is { } odd && odd != 0) throw ApiException.BadParam("rotation", "a multiple of 90°");
+                    CopperLayer? to = J.Str(op, "side") is { } side
+                        ? side.Trim().ToLowerInvariant() switch
                         {
                             "top" => CopperLayer.Top,
                             "bottom" => CopperLayer.Bottom,
                             _ => throw ApiException.BadParam("side", "top or bottom")
-                        };
-                    c.Locked = J.Bool(op, "locked", c.Locked);
-                    return c.RefDes;
+                        }
+                        : (CopperLayer?)null;
+                    if (x == null && y == null && turn == null && to == null && !J.Has(op, "locked")) throw ApiException.BadParam("x", "at least one of x, y, rotation, side and locked");
+                    void Place()
+                    {
+                        foreach (var c in parts)
+                        {
+                            (c.X, c.Y) = (x ?? c.X, y ?? c.Y);
+                            if (turn is { } degrees) c.Rotation = ((degrees % 360) + 360) % 360;
+                            c.Side = to ?? c.Side;
+                            c.Locked = J.Bool(op, "locked", c.Locked);
+                        }
+                    }
+
+                    if (J.Bool(op, "tracks", false)) PartsEdit.Apply(board, parts, Place);
+                    else Place();
+                    if (J.Has(op, "ref")) return parts[0].RefDes;
+                    return new JsonArray(parts.Select(c => (JsonNode)c.RefDes).ToArray());
                 }
 
                 case "track":

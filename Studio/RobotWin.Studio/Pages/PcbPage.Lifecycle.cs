@@ -313,8 +313,9 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
-                case "footprints":   // [fp-assign] the Assign Footprints table
-                    ShowFootprintTable();
+                case "part-table":   // [parca-tablosu] the board's parts in one table, three of them picked
+                    Canvas.SetSelection(Board.Components.OrderBy(c => c.RefDes, Annotator.NaturalComparer).Take(3));
+                    ShowPartTable();
                     break;
 
                 case "plot":   // [plot] the Plot window; --plot-out <folder> also writes what it plots, to look at

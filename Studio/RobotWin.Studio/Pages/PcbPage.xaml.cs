@@ -326,7 +326,7 @@ namespace RobotWin.Studio.Pages
         }
 
         /// <summary>Gives a part another footprint (stored on the schematic part, so it survives re-sync).</summary>
-        private void AssignFootprint(BoardComponent comp, string footprintId)
+        private void AssignFootprint(BoardComponent comp, string footprintId, IReadOnlyList<BoardComponent>? also = null)
         {
             var fp = FootprintLibrary.Get(footprintId);
             var part = W.Schematic.FindPart(comp.RefDes);
@@ -345,12 +345,13 @@ namespace RobotWin.Studio.Pages
             }
 
             var board = Board;
-            Edit($"{comp.RefDes} footprint'i {footprintId} oldu", () =>
+            var parts = (also ?? Array.Empty<BoardComponent>()).Where(c => c != comp && MissingPads(c, footprintId) is { Count: 0 }).Select(c => W.Schematic.FindPart(c.RefDes)).Append(part).OfType<SchematicPart>().ToList();
+            Edit(parts.Count == 1 ? $"{comp.RefDes} footprint'i {footprintId} oldu" : $"{parts.Count} parçanın footprint'i {footprintId} oldu", () =>
             {
-                part.Parameters["footprint"] = footprintId;
+                foreach (var p in parts) p.Parameters["footprint"] = footprintId;
                 BoardDocument.Synchronize(W.Schematic, W.Library, board);
             });
-            Canvas.Select(board.Find(comp.RefDes));
+            if (parts.Count == 1) Canvas.Select(board.Find(comp.RefDes));
         }
 
         // ================================================================ 3D

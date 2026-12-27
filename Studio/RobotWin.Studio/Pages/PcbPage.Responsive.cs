@@ -70,7 +70,7 @@ namespace RobotWin.Studio.Pages
 
         private IEnumerable<(Button Button, int Level)> Labelled() => new[]
         {
-            (AddPartButton, 1), (SyncButton, 1), (SetupButton, 1), (FootprintButton, 1),
+            (AddPartButton, 1), (SyncButton, 1), (SetupButton, 1), (PartTableButton, 1), (FootprintButton, 1),
             (ModuleButton, 1), (KiCadButton, 1), (DrcButton, 2), (ExportButton, 2), (KiCadInButton, 1)
         };
 
@@ -87,7 +87,7 @@ namespace RobotWin.Studio.Pages
             ActiveLayerBox.Width = level >= 2 ? 92 : 118;
             var overflow = new (UIElement Item, string Label, RoutedEventHandler Click)[]
             {
-                (SyncButton, "Şematikten güncelle", OnSync)
+                (SyncButton, "Şematikten güncelle", OnSync), (PartTableButton, "Parça tablosu", OnPartTable)
             };
             // [araclar] the rare ones always in …: the footprint editor, a module, KiCad both ways
             var rare = new (UIElement Item, string Label, RoutedEventHandler Click)[]

@@ -8174,7 +8174,9 @@ asamalar:
     ayrinti: 'Bütün bileşenlerin özellikleri tabloda; toplu düzenleme, şemayla iki yönlü.'
     alan: Devre ve PCB
     oncelik: P2
-    durum: yapilacak
+    durum: bitti
+    tarih: 2026-12-27
+    kanit: 'PCB sayfasının parça tablosu: değer, ayak izi, yer, açı, yüz ve kilit hücrede düzenlenir, seçili satırlara tek adımda geçer; değer şemadaki parçaya yazılır, yol uçları parçayla gider. API: pcb.edit place refs ve tracks (PartsEditTests, ApiBoardEditTests, --selftest part-table). Tasarım: docs/gelistirici/tasarim/kart-parca-tablosu.md'
     kim: Ana oturum
     dis: 'H E.21'
     not: '5 Aralık''ta 0.12.0''ın dış incelemesinden (birleşik hata ve geliştirme listesi, AI ajanı listesi) eklendi.'

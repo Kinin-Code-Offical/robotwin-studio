@@ -1411,7 +1411,7 @@ namespace RobotWin.Studio.Pcb
             {
                 foreach (var c in parts) c.Rotation = (c.Rotation + (counterClockwise ? 270 : 90)) % 360;
                 foreach (var t in texts) t.Rotation = (t.Rotation + (counterClockwise ? 270 : 90)) % 360;
-            }, parts.Count == 1 && texts.Count == 0 ? $"{parts[0].RefDes} döndürüldü" : $"{parts.Count + texts.Count} öğe döndürüldü", false);
+            }, parts.Count == 1 && texts.Count == 0 ? $"{parts[0].RefDes} döndürüldü" : $"{parts.Count + texts.Count} öğe döndürüldü");
         }
 
         /// <summary>[mirror] The picked drawings (not tables or pictures, which keep their reading way round).</summary>
@@ -1469,7 +1469,7 @@ namespace RobotWin.Studio.Pcb
             TransformComponents(parts, () =>
             {
                 foreach (var c in parts) c.Side = c.Side == CopperLayer.Top ? CopperLayer.Bottom : CopperLayer.Top;
-            }, parts.Count == 1 ? $"{parts[0].RefDes} {(parts[0].Side == CopperLayer.Top ? "alt" : "üst")} yüze alındı" : $"{parts.Count} parça ters çevrildi", true);
+            }, parts.Count == 1 ? $"{parts[0].RefDes} {(parts[0].Side == CopperLayer.Top ? "alt" : "üst")} yüze alındı" : $"{parts.Count} parça ters çevrildi");
         }
 
         public void ToggleLock()
@@ -1483,45 +1483,10 @@ namespace RobotWin.Studio.Pcb
         }
 
         /// <summary>Rotate / flip parts in place: track ends on their pads follow (rotation) or are removed (flip).</summary>
-        private void TransformComponents(List<BoardComponent> parts, Action change, string message, bool flip)
+        internal void TransformComponents(IReadOnlyCollection<BoardComponent> parts, Action change, string message)
         {
-            var board = Board!;
             BeforeEdit?.Invoke(this, EventArgs.Empty);
-            var ends = new List<(Track T, bool Start, BoardComponent C, Pad Pad)>();
-            foreach (var pad in board.Pads().Where(p => parts.Contains(p.Component)))
-            {
-                foreach (var t in board.Tracks)
-                {
-                    if (!string.Equals(t.Net, pad.Net, StringComparison.OrdinalIgnoreCase) || !pad.OnLayer(t.Layer)) continue;
-                    if (Math.Abs(t.X1 - pad.X) < 1e-4 && Math.Abs(t.Y1 - pad.Y) < 1e-4) ends.Add((t, true, pad.Component, pad.Pad));
-                    if (Math.Abs(t.X2 - pad.X) < 1e-4 && Math.Abs(t.Y2 - pad.Y) < 1e-4) ends.Add((t, false, pad.Component, pad.Pad));
-                }
-            }
-
-            change();
-            if (flip)
-            {
-                // Segments attached to a flipped part would be on the wrong side: remove them.
-                foreach (var (t, _, _, _) in ends) board.Tracks.Remove(t);
-            }
-            else
-            {
-                foreach (var (t, start, c, pad) in ends)
-                {
-                    var at = c.ToBoard(pad.X, pad.Y);
-                    if (start)
-                    {
-                        t.X1 = at.X;
-                        t.Y1 = at.Y;
-                    }
-                    else
-                    {
-                        t.X2 = at.X;
-                        t.Y2 = at.Y;
-                    }
-                }
-            }
-
+            PartsEdit.Apply(Board!, parts, change);
             Edited(message);
         }
 

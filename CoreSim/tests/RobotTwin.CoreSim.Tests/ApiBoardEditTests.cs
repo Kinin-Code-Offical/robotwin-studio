@@ -465,6 +465,30 @@ namespace RobotTwin.CoreSim.Tests
             Assert.DoesNotContain((JsonArray)Ok(s, "pcb.drc")["violations"]!, v => ((string)v!["rule"]!).Contains("clearance") || (string)v["rule"]! is "Short circuit" or "Body overlap");
         }
 
+        /// <summary>[parca-tablosu] Several parts placed alike, only what is given changes; the tracks on their pads go along where that is asked for.</summary>
+        [Fact]
+        public void SeveralPartsArePlacedAlikeAndKeepTheirTracks()
+        {
+            using var s = new ApiSession();
+            Ok(s, "circuit.new", "{\"title\":\"Row\"}");
+            Ok(s, "circuit.edit", "{\"ops\":[{\"op\":\"add_part\",\"part\":\"bat-9v\"},{\"op\":\"add_part\",\"part\":\"resistor\"},{\"op\":\"add_part\",\"part\":\"resistor\"},"
+                + "{\"op\":\"connect\",\"a\":\"BT1.+\",\"b\":\"R1.A\",\"net\":\"VBAT\"},{\"op\":\"connect\",\"a\":\"R1.B\",\"b\":\"R2.A\"},{\"op\":\"connect\",\"a\":\"R2.B\",\"b\":\"BT1.-\",\"net\":\"GND\"}]}");
+            Ok(s, "pcb.layout");
+            JsonNode Part(string name) => ((JsonArray)Ok(s, "pcb.get")["components"]!).Single(c => (string)c!["ref"]! == name)!;
+            var (x1, x2) = (D(Part("R1")["x"]), D(Part("R2")["x"]));
+            Edit(s, "{\"op\":\"route\"}");
+            Assert.Equal(new[] { "R1", "R2" }, ((JsonArray)Edit(s, "{\"op\":\"place\",\"refs\":[\"R1\",\"R2\"],\"y\":17.5,\"tracks\":true}")[0]!).Select(n => (string)n!));
+            Assert.Equal((x1, 17.5, x2, 17.5), (D(Part("R1")["x"]), D(Part("R1")["y"]), D(Part("R2")["x"]), D(Part("R2")["y"])));
+            Assert.All((JsonArray)Ok(s, "pcb.get")["nets"]!, n => Assert.True((bool)n!["routed"]!, n["name"] + " came off"));
+
+            Edit(s, "{\"op\":\"place\",\"refs\":[\"R1\",\"R2\"],\"locked\":true}");
+            Assert.True((bool)Part("R1")["locked"]! && (bool)Part("R2")["locked"]!);
+            Assert.Equal(17.5, D(Part("R2")["y"]));
+            Assert.Contains("at least one", Refused(s, "{\"op\":\"place\",\"ref\":\"R1\"}"));
+            Assert.Contains("refs", Refused(s, "{\"op\":\"place\",\"ref\":\"R1\",\"refs\":[\"R2\"],\"x\":3}"));
+            Assert.Contains("R9", Refused(s, "{\"op\":\"place\",\"refs\":[\"R1\",\"R9\"],\"x\":3}"));
+        }
+
         /// <summary>The layout: refused, it leaves the board alone; made, it is one step to take back; and what was locked stays so.</summary>
         [Fact]
         public void ALayoutIsRefusedWholeAndTakenBackWhole()

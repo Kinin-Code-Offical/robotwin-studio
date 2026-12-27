@@ -234,7 +234,7 @@ If you took the board to KiCad with **Export to KiCad** and placed or routed it 
 ## Footprints and modules
 
 - **Footprint:** the footprint editor. Draw SMD and THT pads, silkscreen, courtyard and fabrication layers and save to your user library. Pads selected together change size, shape and hole at once; pasted pads take the next numbers. A footprint you put on a board is saved with the project too, so the project gives the same board on another computer. A part whose footprint can't be found stands on the board in a dashed frame; no fabrication files are written until it has another one.
-- **Assign footprints** (command palette, Ctrl+K): every part on the board with its value, kind and footprint in one table; when a pin of the part has no pad in its footprint the row turns red and names the pins left without one. **Change…** picks another footprint.
+- **Parts table** (on the toolbar): every part on the board in one table, with its value, footprint, place, angle, side and lock, each edited in its cell. What you type in one of the selected rows goes to all of them in one step, a value only to the parts measured in the same unit; it changes on the Circuit page too. The rows selected are the parts selected on the board. The ends of the tracks on a part's pads move with it. When a pin has no pad in the footprint, the cell turns red and names the pins left without one.
 - **Make module**: saves this board to the library as one part. It is added to other circuits as a single part, and its inside is still fully simulated.
 
 ## View

@@ -70,6 +70,15 @@ namespace RobotTwin.CoreSim.Design
         private static readonly HashSet<string> Beside = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "footprint", "pinmap", "pinout", "model", "datasheet", "firmware", "program", "ladder", "fbd", "points", PartModels3D.ParameterKey };
 
+        /// <summary>[parca-tablosu] Whether a value written for one part's main setting is one for the other's: the same part, or both measured in the same unit (a resistance is not written to a capacitor).</summary>
+        public static bool ShareValue(PartDefinition a, PartDefinition b)
+        {
+            if (string.IsNullOrEmpty(a.ValueKey) || string.IsNullOrEmpty(b.ValueKey)) return false;
+            if (a.Id == b.Id) return true;
+            var (one, two) = (a.Parameters.FirstOrDefault(p => p.Key == a.ValueKey), b.Parameters.FirstOrDefault(p => p.Key == b.ValueKey));
+            return one != null && two != null && IsQuantity(one) && IsQuantity(two) && one.Unit.Trim() == two.Unit.Trim();
+        }
+
         /// <summary>A setting that holds a quantity: it has a unit, and the value it comes with is one.</summary>
         public static bool IsQuantity(ParameterDefinition p) => p.Choices == null && p.Unit.Trim().Length > 0 && NumberInput.Read(p.DefaultValue, p.Unit).Ok;
 

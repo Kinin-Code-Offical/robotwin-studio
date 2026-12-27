@@ -57,6 +57,9 @@
                     <Button x:Name="SetupButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnBoardSetup" ToolTip="Kart ayarları">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Stackup}" Size="16"/><TextBlock Text="Kart ayarları" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>
+                    <Button x:Name="PartTableButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnPartTable" ToolTip="Parça tablosu">
+                        <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Table}" Size="16"/><TextBlock Text="Parça tablosu" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
+                    </Button>
                     <Button x:Name="FootprintButton" Style="{StaticResource Btn.Icon}" Margin="6,0,0,0" Click="OnFootprintEditor" ToolTip="Footprint düzenleyici">
                         <StackPanel Orientation="Horizontal"><t:Icon Data="{StaticResource I.Chip}" Size="16"/><TextBlock Text="Footprint" Margin="8,0,0,0" Tag="label" Visibility="Collapsed"/></StackPanel>
                     </Button>

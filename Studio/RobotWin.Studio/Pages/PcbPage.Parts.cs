@@ -63,7 +63,8 @@ namespace RobotWin.Studio.Pages
             return created.Select(r => board.Find(r)).Where(c => c != null).Select(c => c!).ToList();
         }
 
-        private void PickFootprint(BoardComponent comp)
+        /// <param name="also">The parts picked with it: those the footprint has a pad for every pin of get it too.</param>
+        private void PickFootprint(BoardComponent comp, IReadOnlyList<BoardComponent>? also = null)
         {
             var part = W.Schematic.FindPart(comp.RefDes);
             var def = part != null ? W.Library.Find(part.PartId) : null;
@@ -75,7 +76,7 @@ namespace RobotWin.Studio.Pages
             }
 
             var id = PcbDialogs.PickFootprint(Owner, comp.FootprintId, required);
-            if (id != null && !string.Equals(id, comp.FootprintId, StringComparison.OrdinalIgnoreCase)) AssignFootprint(comp, id);
+            if (id != null && !string.Equals(id, comp.FootprintId, StringComparison.OrdinalIgnoreCase)) AssignFootprint(comp, id, also);
         }
 
         private void OnHelpClose(object sender, MouseButtonEventArgs e) => HelpOverlay.Visibility = Visibility.Collapsed;
