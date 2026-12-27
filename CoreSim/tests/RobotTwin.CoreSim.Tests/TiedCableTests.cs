@@ -71,6 +71,30 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[kelepce-yeri] Before a run a tied wire settles where its ties hold it; a loose one of the same length sags between its ends.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ATiedWireSettlesAlongItsWay(bool tied)
+        {
+            var scene = new PhysicsScene { AirDensity = 0 };
+            var plate = scene.AddBody(SceneBody.Box("plate", new Vec3(0.4, 0.2, 0.01), 0.5, new Vec3(0, 0, 0.3)));
+            // both plugs under the plate, facing each other
+            var rope = new CableRope("w", new RopeEnd { Body = plate, Local = new Vec3(-0.12, 0, -0.03), Exit = Vec3.UnitX }, new RopeEnd { Body = plate, Local = new Vec3(0.12, 0, -0.03), Exit = -Vec3.UnitX }, CableRope.TiedLength(0.24), 26)
+            {
+                InternalTo = new HashSet<SceneBody> { plate },
+                HeldAlong = tied,
+            };
+            rope.LayAlong(new List<Vec3> { new Vec3(-0.1, 0, 0.27), new Vec3(0.1, 0, 0.27) });
+            rope.Relax(scene, 300);
+            double sag = 0;
+            foreach (var x in rope.Points) sag = Math.Max(sag, 0.27 - x.Z);
+            double slack = CableRope.TiedLength(0.24) / 0.24 - 1, arc = 0.24 * Math.Sqrt(3 * slack / 8);
+            _out.WriteLine($"{(tied ? "tied" : "loose")}: hangs {sag * 1000:F1} mm under its way; an arc of its slack {arc * 1000:F1} mm");
+            if (tied) Assert.True(sag < 0.002, $"{sag * 1000:F1} mm");
+            else Assert.InRange(sag, 0.5 * arc, 1.2 * arc);
+        }
+
         [Fact]
         public void ATiedWireIsLetMoveWhenSomethingElseReachesIt()
         {

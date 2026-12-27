@@ -51,6 +51,17 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(Math.Abs(way.Z) < 0.004, $"not up or down: {way.Z * 1000:F1} mm");
         }
 
+        /// <summary>[yere-cikis] Turned over, a part's pins face down: high up its wire leaves them so, close over the ground sideways.</summary>
+        [Theory]
+        [InlineData(0.15, true)]
+        [InlineData(0.03, false)]
+        public void AWireDoesNotLeaveStraightAtTheGround(double height, bool down)
+        {
+            var way = Leaves("resistor", new WorldPose { Z = height, Roll = 180 });
+            if (down) Assert.True(way.Z < -0.005, $"{way.Z * 1000:F1} mm");
+            else Assert.True(Math.Abs(way.Z) < 0.003, $"{way.Z * 1000:F1} mm");
+        }
+
         [Fact]
         public void APartThatIsNoLampStillLeavesItsPinsUpwards()
         {

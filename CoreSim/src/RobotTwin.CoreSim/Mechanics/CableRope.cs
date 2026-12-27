@@ -697,7 +697,9 @@ namespace RobotTwin.CoreSim.Mechanics
             NoteFar(dt);   // [uzak-govde]
             int subs = Math.Max(1, Substeps);
             double h = dt / subs;
-            var g = scene.Gravity;
+            // [kelepce-yeri] the ties hold a wire to the body it is laid along, so it settles there without its weight: a rover's motor
+            // wires hung down from their way to the ground, and rode with the car like that
+            var g = !couple && HeldAlong && InternalTo != null ? Vec3.Zero : scene.Gravity;
             double keep = Math.Exp(-Damping * h);
             int count = Segments + 1;
             double tensionA = 0, tensionB = 0;

@@ -1267,7 +1267,8 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
-        /// Jumper lengths (5 cm steps, with slack) for the Montaj cables that have none yet. [tel-kose] Long enough for the way they
+        /// Jumper lengths (5 cm steps, with slack) for the Montaj cables that have none yet, and [motor-kablosu] the wires soldered to a motor's own
+        /// tabs, cut to their way and tied along it: in jumpers' lengths they hung to the ground behind a rover's wheels. [tel-kose] Long enough for the way they
         /// really take: measured straight from part to part, one from a motor under the plate to the board on it was 6 cm short.
         /// </summary>
         private static void CableLengths(WorldDocument w, PartLibrary library, AssemblyGeometry? geometry)
@@ -1280,8 +1281,14 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (a == null || b == null) continue;
                 double run = (a.Pose.Position - b.Pose.Position).Length;
                 cable.Length = Math.Round(Math.Max(0.10, 1.3 * run + 0.05) / 0.05) * 0.05;
+                cable.SolderedA = HasTabs(a);
+                cable.SolderedB = HasTabs(b);
+                cable.Tied = cable.SolderedA || cable.SolderedB;
                 laid[cable.Id] = cable;
             }
+
+            // a brushed motor's two tabs; one with an encoder has a plug
+            bool HasTabs(WorldObject o) => o.PartId != null && library.Find(o.PartId) is { Symbol: SymbolKind.Motor, Pins.Count: 2 };
 
             if (laid.Count == 0) return;
             try
@@ -1290,6 +1297,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 var still = WorldPhysics.Build(w, o => geometry?.Body?.Invoke(o) ?? plugs.GeometryOf(o), null, new WorldPhysics.LiquidQuality { Particles = 0 });
                 still.AttachCables(w, c => laid.ContainsKey(c.Id) ? plugs.PinsOf(c) : null, 0);
                 foreach (var (id, way, _) in still.ShortCables) laid[id].Length = Math.Ceiling((1.05 * way + 0.01) / 0.05) * 0.05;
+                foreach (var cable in laid.Values.Where(c => c.Tied))
+                    if (still.RouteOf(cable.Id) is { } route) cable.Length = Math.Ceiling(CableRope.TiedLength(CableRouter.Length(route) + 2 * WorldPhysics.RouteLead) * 1000) / 1000;
             }
             catch (Exception ex) when (ex is FormatException || ex is ArgumentException || ex is KeyNotFoundException || ex is InvalidOperationException)
             {

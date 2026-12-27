@@ -249,13 +249,14 @@ namespace RobotTwin.CoreSim.Sandbox
         public IReadOnlyList<Vec3>? RouteOf(string cableId) => _routes.TryGetValue(cableId, out var r) ? r : null;
 
         /// <summary>How far the plugged end of a wire leaves its pin straight before it can turn (m).</summary>
-        private const double RouteLead = 0.012;
+        internal const double RouteLead = 0.012;
 
         /// <summary>
         /// [route] A wire leaves its pin straight out along the part's up axis, unless another part is right there (a
         /// motor's terminals pressed up against the plate it hangs under): then the first clear direction of the part's
         /// frame, sideways before downwards, as a wire really bends off the terminal. [tel-kose] Clear of its own part too: a motor's
         /// lead whose way up a plate shuts went sideways into the motor. A pin deep in its part has no such way and leaves as before.
+        /// [yere-cikis] Nor straight down at the ground: a wire needs room to turn, and those of a rover's motor mounted upside down lay on the road.
         /// </summary>
         private void FreeExit(RopeEnd end, Item it, HashSet<SceneBody> ignore, double radius)
         {
@@ -270,10 +271,20 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (bool own in new[] { true, false })
                 for (int k = 0; k < candidates.Length; k++)
                 {
-                    if (ExitBlocked(pin, candidates[k], it.Body, ignore, radius) || (own && Meets(it.Body, pin + candidates[k] * RouteLead, radius))) continue;
+                    if (ExitBlocked(pin, candidates[k], it.Body, ignore, radius) || (own && AtTheGround(pin, candidates[k])) || (own && Meets(it.Body, pin + candidates[k] * RouteLead, radius))) continue;
                     if (k > 0) end.Exit = q.InverseRotate(candidates[k]);
                     return;
                 }
+        }
+
+        /// <summary>Room a wire that leaves its pin downwards needs over the ground before it lies level (m): a jumper's own stiffness turns it in about 3 cm.</summary>
+        private const double TurnRoom = 0.04;
+
+        private bool AtTheGround(Vec3 pin, Vec3 dir)
+        {
+            if (!Scene.GroundEnabled || dir.Z > -0.5) return false;
+            var at = pin + dir * TurnRoom;
+            return at.Z < Scene.GroundHeight(at.X, at.Y);
         }
 
         /// <summary>Where no wire may go: inside a propeller's swept disc or within its margin (radius and clearance in m).</summary>

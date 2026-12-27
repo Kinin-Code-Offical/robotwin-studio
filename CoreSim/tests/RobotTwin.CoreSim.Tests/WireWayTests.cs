@@ -117,7 +117,37 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Empty(p.BlockedCables);
             Assert.Equal(new string[0], p.CableCrossings().Select(x => x.English));
             Assert.Equal(0, w.Cables.Sum(c => p.RopeOf(c.Id)!.Passages));
-            Assert.All(w.Cables, c => Assert.Equal(0, Math.Abs(c.Length / 0.05 - Math.Round(c.Length / 0.05)), 9));   // jumpers come in 5 cm steps
+            foreach (var c in w.Cables)
+            {
+                double step = c.Tied ? 0.001 : 0.05;   // jumpers come in 5 cm steps; what is soldered to a motor's tabs is cut
+                Assert.Equal(0, Math.Abs(c.Length / step - Math.Round(c.Length / step)), 9);
+            }
+        }
+
+        /// <summary>[motor-kablosu] A motor's wires are cut to their way and tied along it: in jumpers' lengths they hung behind the ready robots' wheels down to the ground.</summary>
+        [Theory]
+        [InlineData("obstacle-avoider")]
+        [InlineData("line-follower")]
+        public void AMotorsWiresDoNotHangToTheGround(string name)
+        {
+            var sch = name == "line-follower" ? VehicleTemplates.LineFollower(Lib) : VehicleTemplates.ObstacleAvoider(Lib);
+            var w = ProjectAssembly.Build(new ProjectPackage { Schematic = sch }, Lib);
+            using var r = new WorldRunner(w, new RunnerOptions { Firmware = false, CableRopes = true });
+            var p = r.Physics!;
+            for (int i = 0; i < 100; i++) r.Step(0.01);
+            var wires = w.Cables.Where(c => w.Find(c.A.ObjectId)!.PartId == "dc-motor" || w.Find(c.B.ObjectId)!.PartId == "dc-motor").ToList();
+            Assert.Equal(4, wires.Count);
+            double low = double.PositiveInfinity;
+            foreach (var c in wires)
+            {
+                double way = CableRouter.Length(p.RouteOf(c.Id)!) + 0.024, lowest = p.RopeOf(c.Id)!.Points.Min(x => x.Z);
+                low = Math.Min(low, lowest);
+                _out.WriteLine(FormattableString.Invariant($"{name} {c.Id} {c.A.Pin}-{c.B.Pin}: {c.Length * 1000:0} mm for a way of {way * 1000:0} mm, lowest point {lowest * 1000:0} mm"));
+                Assert.InRange(c.Length, way, 1.02 * way + 0.006);
+            }
+
+            Assert.Empty(p.ShortCables);
+            Assert.True(low > 0.015, FormattableString.Invariant($"{low * 1000:0} mm"));
         }
 
         /// <summary>
