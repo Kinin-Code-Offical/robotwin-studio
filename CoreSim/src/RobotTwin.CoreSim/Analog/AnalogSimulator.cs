@@ -803,7 +803,7 @@ namespace RobotTwin.CoreSim.Analog
 
         private static double HeatHere(AnalogDevice d)
         {
-            double heat = d is Devices.Battery b ? (b.OpenCircuitVoltage - b.Voltage) * b.Current : d.HeatNow;
+            double heat = d.HeatNow;
             return heat > 0 ? heat : 0;
         }
 

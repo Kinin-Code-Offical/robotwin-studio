@@ -182,7 +182,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 }
                 else if (d is Battery b)
                 {
-                    Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.OpenCircuitVoltage * b.Current * dt, "hücre");
+                    Energy.Book(EnergyAccount.Chemical, EnergyAccount.Electrical, _booksKept ? _circuitBooks.GivenBy(b) : b.ChemicalStep, "hücre");
+                    // [pil-sarji] what it still held as it burnt or leaked went into the room with its flames and gas
+                    double burnt = b.TakeBurnt();
+                    if (burnt > 0) Energy.Book(EnergyAccount.Chemical, EnergyAccount.Room, burnt, "yanan hücre");
                     // [pil-yaslanma] the capacity its age took holds no more charge: what was stored in it is gone
                     // with it (side reactions), its share of the cell's chemical energy since the last step
                     double health = b.Ageing.Health;

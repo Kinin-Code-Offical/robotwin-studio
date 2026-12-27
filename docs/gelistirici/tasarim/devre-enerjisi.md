@@ -1,6 +1,6 @@
 # Devrenin enerjisi nereye gidiyor
 
-*26 Aralık 2026 · [devre-enerjisi]; 27 Aralık 2026 · [sonen-enerji] [ortak-enerji] [rampa]*
+*26 Aralık 2026 · [devre-enerjisi]; 27 Aralık 2026 · [sonen-enerji] [ortak-enerji] [rampa] [is-isi]*
 
 ## Bugün
 
@@ -24,6 +24,7 @@ Oysa her parçanın verdiği ve yitirdiği, çözücünün her adımında sayıl
 12. Geri Euler adımı, tuttuğu enerjiden ½·C·ΔV² ve ½·L·ΔI² kadarını söndürür. Bu enerji ısıdır ve sahibi vardır: bir MOSFET kapısı açılınca 100 nF'ı birkaç nanosaniyede, 10 ns'lik adımın içinde boşaltır; adımın sonunda akım bitmiştir, güçten hiçbir şey okunmaz. Çözücü söneni toplar ve bir sonraki adımda daha az ısı üretenlere, azaldıkları kadar paylaştırır: akımı taşıyan odur, yanında çekmeyi sürdüren yük değil. Azalan yoksa hepsi ürettiği ısıya göre paylaşır. Isı, parçanın defterine de kendi sıcaklığına da girer.
 13. Söndürme adımı uzun olmaz [rampa]. Bir girişin birkaç pikofaradı sönerken çözücü tek bir geri Euler adımını temponun boyunda atıyordu; aynı adımda yükselen bobin akımı da sonundaki değeriyle taşınıyor, kaynak %5'e kadar fazla veriyordu. Yavaş bir büyüklük o adımda yüzde birden çok değişecekse adım yalnız sönene yetecek kadar sürer.
 14. Alanı ortak iki sargı M·i₁·i₂ de tutar [ortak-enerji]; yarısı birinin, yarısı ötekinindir. Dünyada sargılar birbirinden uzaklaşırken bu enerji devreden bir şey almadan değişir: iki defter de yeni değerden saymaya devam eder.
+15. Dünyada servonun ve fanın ısısı da defterden gelir [is-isi]: devrenin her adımında çektiği, eksi kolunun ya da kanatlarının işi. Eskiden fizik adımının sonundaki akımla sayılıyordu; 1 kHz'lik darbeyle beslenen bir servo, darbenin yerine göre ya hiç ısınmıyor ya da dört katı ısınıyordu. Fanın havaya verdiği güç, o adımda çektiğinin ortalamasını aşamaz.
 
 ## Sınırlar
 

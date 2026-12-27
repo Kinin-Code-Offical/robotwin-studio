@@ -77,7 +77,7 @@ Parts that only touch pass heat too, by what the contact carries and where it is
 
 ## Battery
 
-A battery heats by its internal resistance and polarization loss: $`P = I^2R + \lvert I\,V_p \rvert`$. Lithium cells above 130 °C go into thermal runaway (they turn into an open circuit and an event is written).
+A battery heats by what its chemistry gives and its terminals do not get: its internal resistance's I²·R, its polarization's V_p²/R_p and [the power of the charge it cannot store](01-circuit.md). Lithium cells above 130 °C go into thermal runaway (they turn into an open circuit and an event is written).
 
 ## A body's own heater or thermostat
 

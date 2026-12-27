@@ -159,9 +159,13 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             get
             {
-                const int n = 50;
                 double soc = Math.Max(0, Math.Min(1, StateOfCharge)), sum = 0;
-                for (int i = 0; i < n; i++) sum += 0.5 * (CellVoltage(Chemistry, soc * i / n) + CellVoltage(Chemistry, soc * (i + 1) / n)) * (soc / n);
+                for (int i = 1; i < CurveSoc.Length && CurveSoc[i - 1] < soc; i++)   // [pil-sarji] straight between the curve's points: exactly its area
+                {
+                    double to = Math.Min(soc, CurveSoc[i]);
+                    sum += 0.5 * (CellVoltage(Chemistry, CurveSoc[i - 1]) + CellVoltage(Chemistry, to)) * (to - CurveSoc[i - 1]);
+                }
+
                 return sum * Cells * EffectiveCapacityAh * 3600;   // [pil-yaslanma] what its age has left
             }
         }
@@ -196,6 +200,39 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double OpenCircuitVoltage => _ocv;
 
         public bool IsDepleted => StateOfCharge <= 0.0;
+
+        /// <summary>[pil-sarji] The energy (J) its chemistry gave in the last step, below nought what it stored: at its charge's voltage, what the cold keeps back of that being its own loss.</summary>
+        internal double ChemicalStep { get; private set; }
+
+        /// <summary>
+        /// [pil-sarji] The heat (J) it made in the last step: what its chemistry gave that neither its terminals got nor its
+        /// polarisation holds. A cell takes no more charge than it holds, and a primary cell none: all of what is pushed into
+        /// it then is heat (oxygen made at one electrode and taken up at the other in a nickel-metal hydride cell, gas in the others).
+        /// </summary>
+        internal double LostStep { get; private set; }
+
+        private double _wasCurrent, _wasPower;   // at the last step's end
+        private bool _ran;
+
+        /// <summary>[pil-sarji] What its polarisation holds (J): a capacitance beside a resistance, which lets it go as heat over its time constant.</summary>
+        internal override double Stored => _held;
+
+        private double _held;
+
+        /// <summary>[pil-sarji] The charge pushed into it that it could not hold, and all it has given, since the run began (A·s).</summary>
+        public double RefusedCharge { get; private set; }
+
+        public double GivenCharge { get; private set; }
+
+        private double _burnt;   // J
+
+        /// <summary>[pil-sarji] The chemical energy it still held as it burnt or leaked (J), told once.</summary>
+        internal double TakeBurnt()
+        {
+            double left = _burnt;
+            _burnt = 0.0;
+            return left;
+        }
 
         public static double NominalCellVoltage(BatteryChemistry chemistry)
         {
@@ -269,6 +306,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal.Reset(25.0);
             _polarization = 0.0;
             _coldCut = false;
+            ChemicalStep = LostStep = RefusedCharge = GivenCharge = _burnt = _held = _wasCurrent = _wasPower = 0.0;
+            _ran = false;
             UpdateModel();
         }
 
@@ -430,14 +469,38 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void Accept(AcceptContext ctx)
         {
             base.Accept(ctx);
-            if (ctx.IsDc || CapacityAh <= 0.0) return;
-            var (rp, tp) = Polarization();
-            _polarization += (Current * rp - _polarization) * (1.0 - Math.Exp(-ctx.Dt / tp));   // exact first-order step
+            if (ctx.IsDc) return;
+            // [pil-sarji] over the step as the circuit's books count it: the mean of its ends, or its end where it was solved so
+            double current = Current, power = Voltage * Current;
+            bool mean = ctx.Trapezoidal && !ctx.AfterBreak && _ran;
+            if (mean) (current, power) = (0.5 * (current + _wasCurrent), 0.5 * (power + _wasPower));
+            (_wasCurrent, _wasPower, _ran) = (Current, Voltage * Current, true);
+            double given = power * ctx.Dt;
+            if (CapacityAh <= 0.0)
+            {
+                ChemicalStep = _ocv * current * ctx.Dt;
+                LostStep = ChemicalStep - given;
+                return;
+            }
 
-            // Heat from the internal resistance; small packs heat fast, big packs slowly.
+            var (rp, tp) = Polarization();
+            _polarization += (current * rp - _polarization) * (1.0 - Math.Exp(-ctx.Dt / tp));   // exact first-order step
+
+            // [pil-sarji] the charge it takes or gives, no more than it can hold or has left; [pil-yaslanma] of what its age has left of its rating
+            double deltaAh = current * ctx.Dt / 3600.0, capacity = Math.Max(1e-9, EffectiveCapacityAh);
+            if (deltaAh < 0.0 && (!Rechargeable || Failure == FailureMode.Open)) deltaAh = 0.0;
+            deltaAh = Math.Max((StateOfCharge - 1.0) * capacity, Math.Min(StateOfCharge * capacity, deltaAh));
+            if (current < 0.0) RefusedCharge += deltaAh * 3600.0 - current * ctx.Dt;
+            else GivenCharge += deltaAh * 3600.0;
+            double held = rp > 0.0 ? 0.5 * tp / rp * _polarization * _polarization : 0.0;
+            ChemicalStep = Cells * CellVoltage(Chemistry, StateOfCharge) * deltaAh * 3600.0;
+            LostStep = ChemicalStep - given - (held - _held);
+            _held = held;
+
+            // The heat of its resistance, its polarisation and what it cannot store; small packs heat fast, big packs slowly.
             Thermal.ThermalCapacitance = Math.Max(1.5, 27.0 * CapacityAh * Cells);
             Thermal.ThermalResistance = Math.Max(4.0, 30.0 / Math.Sqrt(Math.Max(0.05, CapacityAh * Cells)));
-            Thermal.Advance(Current * Current * SeriesResistance, ctx.Dt, ctx.AmbientTempC);
+            Thermal.Advance(ctx.Dt > 0.0 ? Math.Max(0.0, LostStep / ctx.Dt) : 0.0, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed)
             {
                 double limit = IsLithium ? RunawayTempC : 95.0;
@@ -448,15 +511,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
                         : $"aşırı ısındı ve sızdırdı ({Thermal.TemperatureC:F0} °C)", IsLithium
                         ? Invariant($"thermal runaway: {Thermal.TemperatureC:F0} °C, the cell caught fire ({Math.Abs(Current):F1} A)")
                         : Invariant($"overheated and leaked ({Thermal.TemperatureC:F0} °C)"), ctx);
+                    _burnt = Math.Max(0.0, EnergyLeft - ChemicalStep);
                     StateOfCharge = 0.0;
                 }
             }
 
-            double deltaAh = Current * ctx.Dt / 3600.0;
-            if (deltaAh < 0.0 && (!Rechargeable || Failure == FailureMode.Open)) deltaAh = 0.0;
             bool wasAlive = StateOfCharge > 0.0, couldDeliver = DeliverableCharge > 0.0;
-            // [pil-yaslanma] the charge it holds is what its age has left of its rating
-            double capacity = Math.Max(1e-9, EffectiveCapacityAh);
             StateOfCharge = AnalogMath.Clamp(StateOfCharge - deltaAh / capacity, 0.0, 1.0);
             // it ages by the time and the charge it lives through: an equivalent full cycle is twice its capacity through it
             double sign = Math.Sign(deltaAh);

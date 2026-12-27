@@ -353,7 +353,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Ranging.Is(StateField.Pose | StateField.Liquid | StateField.Cloth, StateField.None, StateField.Reading);
 
             // the ledger's sites each books under (Sandbox/WorldPhysics.Energy.cs and each step's own)
-            Sources.Books("hücre", "pil yaşlanması", "besleme", "kablo");
+            Sources.Books("hücre", "pil yaşlanması", "yanan hücre", "besleme", "kablo");
             ReadyParts.Books("pervane");
             Fans.Books("fan havası");
             Actuators.Books("motor mili", "servo mili", "step motor mili");

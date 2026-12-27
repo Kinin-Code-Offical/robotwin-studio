@@ -68,9 +68,6 @@ namespace RobotTwin.CoreSim.Sandbox
                 double taken = _takes ? Device.TakenNow : 0;
                 switch (Device)
                 {
-                    case Battery b:
-                        // what its terminals did not get: its resistance's and its polarisation's, as the step was solved with
-                        return (b.OpenCircuitVoltage * b.Current, Math.Max(0, (b.OpenCircuitVoltage - b.Voltage) * b.Current), 0, 0, 0, taken);
                     case DcMotor m:
                         return (m.Bench != null ? taken : 0, 0, m.CopperLoss, m.FrictionLoss + m.IronLoss, m.GearLoss, taken);   // [sargi-kayip] friction and iron are the housing's heat
                     case VoltageSource v:
@@ -100,6 +97,13 @@ namespace RobotTwin.CoreSim.Sandbox
                     double heat = Heat();
                     Loss += (heat + (afterBreak || !_begun ? heat : _was.Loss)) * half;
                     (_was.Loss, _begun) = (heat, true);
+                    return;
+                }
+
+                if (Device is Battery cell)   // [pil-sarji] it counts its own steps, as its charge goes
+                {
+                    Given += cell.ChemicalStep;
+                    Loss += cell.LostStep;
                     return;
                 }
 

@@ -563,7 +563,9 @@ namespace RobotTwin.CoreSim.Design
                     yield return new DeviceLoad("VM", "Motor beslemesi", "V", step.MaxVmot, LoadJudged.ByPeak, d => ((StepperDriver)d).SupplyVoltage);
                     break;
                 case Battery b when b.CapacityAh > 0:
-                    yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => ((Battery)d).Current, lasting: true);
+                    yield return new DeviceLoad("I", "Deşarj akımı", "A", MaxDischargeCurrent(b), LoadJudged.ByMean, d => Math.Max(0, ((Battery)d).Current), lasting: true);
+                    if (b.Rechargeable)   // [pil-sarji]
+                        yield return new DeviceLoad("IC", "Şarj akımı", "A", MaxChargeCurrent(b), LoadJudged.ByMean, d => Math.Max(0, -((Battery)d).Current), whenBorne: true, lasting: true);
                     break;
                 case Multimeter dmm:
                     if (dmm.MilliAmpNode >= 0 && !dmm.UsesAmpJack && MultimeterSpec.IsCurrent(dmm.Mode))
@@ -614,6 +616,25 @@ namespace RobotTwin.CoreSim.Design
 
             return c * b.CapacityAh;
         }
+
+        /// <summary>[pil-sarji] The current a pack may be charged with: once its capacity in an hour, a lead-acid one four tenths of it; none for a primary cell.</summary>
+        public static double MaxChargeCurrent(Battery b) =>
+            !b.Rechargeable ? 0 : (b.Chemistry == BatteryChemistry.LeadAcid ? 0.4 : 1.0) * b.CapacityAh;
+
+        /// <summary>
+        /// [pil-sarji] The current (A) pushed on average into a cell that could not store it; null while it is no more than a cell
+        /// bears: a nickel-metal hydride cell's trickle (its makers advise a fortieth of its capacity), what leaks through a diode,
+        /// the pulses a braking motor gives back to the cell it runs on.
+        /// </summary>
+        private static double? PushedInVain(Battery b, double seconds)
+        {
+            if (!(seconds > 0) || b.CapacityAh <= 0 || b.RefusedCharge <= 0.1 * b.GivenCharge) return null;
+            double mean = b.RefusedCharge / seconds, borne = !b.Rechargeable ? 1e-3 : b.Chemistry == BatteryChemistry.NiMH ? 0.05 : 0.01;
+            return mean > borne * b.CapacityAh ? mean : (double?)null;
+        }
+
+        private const string PartIt = "Dış beslemeyi pilden bir diyotla ya da anahtarla ayırın; ya da şarj edilebilir bir pil ve şarj devresi kullanın.";   // [pil-sarji]
+        private const string StopIt = "Pil dolunca akımı kesen bir şarj devresi kullanın; hücre başına lityum iyonda 4,2 V'u, LiFePO4'te 3,6 V'u aşmayın.";
 
         // ------------------------------------------------------------------ analysis
 
@@ -957,6 +978,10 @@ namespace RobotTwin.CoreSim.Design
                     return reason + "Köprünün transistörleri bu gerilimi kesemez: delinirler ve besleme çipin içinden geçer.";
                 case AveragedPwmDriver drv:
                     return reason + Peak("I", string.Empty) + " Motor sürücü sürekli akım sınırının üstünde zorlandı.";
+                case Battery b when b.RefusedCharge > b.GivenCharge:   // [pil-sarji]
+                    return reason + (b.Rechargeable
+                        ? "Dolu pile akım basılmaya devam etti: saklayamadığı yükün gücü ısıya döndü."
+                        : "Şarj edilemeyen bir pile akım basıldı: saklayamadığı yükün gücü ısıya döndü.");
                 case Battery b:
                     return reason + Peak("I", string.Empty) + $" Pilin iç direnci I²·R ile ısınır; {SiValue.Format(MaxDischargeCurrent(b), "A")} üstündeki sürekli akım pili aşırı ısıtır.";
                 default:
@@ -1037,6 +1062,8 @@ namespace RobotTwin.CoreSim.Design
                     return FeedIt + " Sonra kartı onarın (değiştirin).";
                 case AveragedPwmDriver _:
                     return "Motorun kilitlenme akımına dayanabilen bir sürücü seçin (ör. BTS7960 / VNH5019) ya da akım sınırlama ekleyin.";
+                case Battery b when b.RefusedCharge > b.GivenCharge:   // [pil-sarji]
+                    return (b.Rechargeable ? StopIt : PartIt) + " Sonra parçayı onarın (değiştirin).";
                 case Battery _:
                     return "Kısa devreyi giderin, deşarj akımını pilin C değerine göre sınırlayın; lityum pillerde koruma devresi (BMS) kullanın.";
                 default:
@@ -2046,6 +2073,24 @@ namespace RobotTwin.CoreSim.Design
                             I($"Kalan şarj %{b.StateOfCharge * 100:0}; iç direnç yükseliyor ve gerilim düşüyor."), "Pili değiştirin veya şarj edin.", kv.Key));
                     }
 
+                    if (device is Battery cell && PushedInVain(cell, m.Sim?.Time ?? 0) is { } vain)   // [pil-sarji]
+                    {
+                        string amps = SiValue.Format(vain, "A", 3), warmth = I($"{cell.Thermal.TemperatureC:0} °C");
+                        list.Add(cell.Rechargeable
+                            ? new Diagnosis(cell.IsLithium ? DiagnosisSeverity.Error : DiagnosisSeverity.Warning, "BATTERY_OVERCHARGED", $"{kv.Key}: dolu pil hâlâ şarj ediliyor",
+                                $"Pil dolu ve ortalama {amps} basılmaya devam ediyor; gelen güç ısıya dönüyor ({warmth})." + (cell.IsLithium ? " Lityum pili bu, termal kaçağa götürür." : string.Empty), StopIt, kv.Key)
+                            {
+                                TitleEnglish = $"{kv.Key}: a full battery is still being charged",
+                                DetailEnglish = $"It is full and {amps} is still pushed into it on average; the power becomes heat ({warmth})." + (cell.IsLithium ? " In a lithium cell this leads to thermal runaway." : string.Empty)
+                            }
+                            : new Diagnosis(DiagnosisSeverity.Error, "BATTERY_CHARGED", $"{kv.Key}: şarj edilemeyen pil şarj ediliyor",
+                                $"Pile ortalama {amps} basılıyor. Pil bu yükü saklayamaz: gelen güç ısıya döner ({warmth}), pil gaz çıkarır ve akabilir.", PartIt, kv.Key)
+                            {
+                                TitleEnglish = $"{kv.Key}: a battery that cannot be recharged is being charged",
+                                DetailEnglish = $"{amps} is pushed into it on average. It cannot store that charge: the power becomes heat ({warmth}), and it gives off gas and may leak."
+                            });
+                    }
+
                     if (device is StepperMotor { SlippedSteps: > 0, IsFailed: false } stepper)   // [adim-kaybi]
                     {
                         int off = Math.Abs(stepper.LostSteps);
@@ -2172,6 +2217,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Motor zorlanıyor: yükü azaltın, kilitlenmeyi önleyin.";
                 case AveragedPwmDriver _:
                     return "Daha yüksek akımlı motor sürücü seçin.";
+                case Battery _ when s.Key == "IC":   // [pil-sarji]
+                    return "Şarj akımını azaltın: akımı sınırlayan bir şarj devresi kullanın.";
                 case Battery _:
                     return "Deşarj akımını azaltın ya da daha yüksek C değerli pil kullanın.";
                 case Lamp _:

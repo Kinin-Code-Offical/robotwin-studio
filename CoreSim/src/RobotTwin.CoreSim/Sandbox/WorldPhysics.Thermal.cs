@@ -1349,7 +1349,7 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 var b = _batteryThermal[i].Battery;
                 _batteryLossJ[i] += _booksKept ? _circuitBooks.LostIn(b)
-                    : Math.Abs(b.Current) * (Math.Abs(b.Current) * b.SeriesResistance + Math.Abs(b.PolarizationVoltage)) * dt;
+                    : b.LostStep;
             }
         }
 

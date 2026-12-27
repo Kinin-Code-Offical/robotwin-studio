@@ -77,7 +77,7 @@ Yalnız değen parçalar da ısı iletir, temasın taşıdığı yüke ve değdi
 
 ## Pil
 
-Pilin ısısı iç direnç ve polarizasyon kaybıdır: $`P = I^2R + \lvert I\,V_p \rvert`$. Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).
+Pilin ısısı, kimyasının verdiğinden uçlarına ulaşmayandır: iç direncin I²·R'si, polarizasyonun V_p²/R_p'si ve [saklayamadığı yükün gücü](01-devre.md). Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).
 
 ## Gövdenin kendi ısıtıcısı ya da termostatı
 

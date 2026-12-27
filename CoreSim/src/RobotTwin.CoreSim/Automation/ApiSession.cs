@@ -1824,7 +1824,7 @@ namespace RobotTwin.CoreSim.Automation
             ["makara çekişi"] = "roller traction", ["makineler"] = "machines", ["betik"] = "script", ["fırlatma"] = "launch",
             ["kanatlar"] = "wings", ["gaz"] = "gas", ["paraşüt"] = "parachute", ["sabit kuvvet"] = "constant force", ["zamanlı yük"] = "timed load",
             ["esnek gövdeler"] = "flexible bodies", ["sıvı itişi"] = "liquid push", ["kablo çekişi"] = "cable pull",
-            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop", ["pil yaşlanması"] = "battery aging"
+            ["buharın duyulur ısısı"] = "vapour's sensible heat", ["ortam"] = "environment", ["damla"] = "drop", ["pil yaşlanması"] = "battery aging", ["yanan hücre"] = "burnt cell"
         };
 
         private static string SiteEnglish(string site) => EnergySiteEnglish.TryGetValue(site, out var english) ? english : CatalogueEnglish.Of(site);
