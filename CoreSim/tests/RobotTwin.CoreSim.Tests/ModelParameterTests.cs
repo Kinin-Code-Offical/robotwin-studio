@@ -123,6 +123,29 @@ namespace RobotTwin.CoreSim.Tests
             Assert.False(ModelParameters.IsUsed(doc, "yok"));
         }
 
+        /// <summary>[parametre-agaci] Every place a parameter is named in: another formula, a measure, a sketch's dimension, a feature's measure.</summary>
+        [Fact]
+        public void AParametersUsesAreFound()
+        {
+            var doc = Doc(("w", "40"), ("h", "w / 2"), ("ww", "3"), ("a", "b"), ("b", "a"));
+            var plate = ModelOps.AddPrimitive(doc, PrimitiveKind.Extrude);
+            var shapes = new Sketch2D { Outer = SketchShape.Rect(40, 20) };
+            shapes.Constrained = ConstrainedSketch.From(shapes);
+            plate.Primitive!.Sketch = shapes;
+            var lengths = shapes.Constrained.Dimensions.Where(d => d.Kind == SketchConstraintKind.Length).ToList();
+            lengths[0].Expression = "w";
+            lengths[1].Expression = "h";
+            plate.Primitive.Expressions = new Dictionary<string, string> { ["h"] = "w / 10" };
+            var cut = new ModelFeature { Name = "Cut", Expressions = new Dictionary<string, string> { ["depth"] = "h + ww" } };
+            plate.Features = new List<ModelFeature> { cut };
+
+            string Uses(string name) => string.Join("; ", ModelParameters.UsesOf(doc, name).Select(u => u.Part == null ? u.Key + "=" + u.Formula : $"{u.Part.Name}/{u.Feature?.Name}/{u.Key}={u.Formula}"));
+            Assert.Equal($"h=w / 2; {plate.Name}//h=w / 10; {plate.Name}//{lengths[0].Id}=w", Uses("w"));   // "ww" is another name
+            Assert.Equal($"{plate.Name}//{lengths[1].Id}=h; {plate.Name}/Cut/depth=h + ww", Uses("h"));
+            Assert.Equal("b=a", Uses("a"));   // two in a loop each name the other once
+            Assert.Equal("", Uses("none"));
+        }
+
         [Fact]
         public void ParametersTravelInTheModelFile()
         {

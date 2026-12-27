@@ -193,10 +193,30 @@ namespace RobotTwin.CoreSim.Modeling
         }
 
         /// <summary>Whether anything in the model uses a parameter (so a rename or removal can be warned about).</summary>
-        public static bool IsUsed(ModelDocument doc, string name) =>
-            (doc.Parameters ?? new List<ModelParameter>()).Any(p => p.Name != name && Expression.Names(p.Expression).Contains(name)) ||
-            doc.Objects.Any(o => (o.Primitive != null && Uses(o.Primitive, name)) ||
-                                 (o.Features?.Any(f => f.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true || (f.Primitive != null && Uses(f.Primitive, name))) ?? false));
+        public static bool IsUsed(ModelDocument doc, string name) => UsesOf(doc, name).Any();
+
+        /// <summary>[parametre-agaci] Every formula a parameter is named in: another parameter's, then the parts' measures in the document's order.</summary>
+        public static IEnumerable<ParameterUse> UsesOf(ModelDocument doc, string name)
+        {
+            bool Has(string? formula) => !string.IsNullOrWhiteSpace(formula) && Expression.Names(formula!).Contains(name);
+            foreach (var p in doc.Parameters ?? new List<ModelParameter>())
+                if (p.Name != name && Has(p.Expression)) yield return new ParameterUse(p, null, null, p.Name, p.Expression);
+
+            IEnumerable<ParameterUse> Measures(ModelObject o, ModelFeature? f, PrimitiveSpec? spec)
+            {
+                foreach (var kv in (f?.Expressions ?? new Dictionary<string, string>()).Concat(spec?.Expressions ?? new Dictionary<string, string>()))
+                    if (Has(kv.Value)) yield return new ParameterUse(null, o, f, kv.Key, kv.Value);
+                foreach (var c in spec == null ? Enumerable.Empty<SketchConstraint>() : Sketches(spec).SelectMany(x => x.Constrained?.Constraints ?? new List<SketchConstraint>()))
+                    if (Has(c.Expression)) yield return new ParameterUse(null, o, f, c.Id, c.Expression!);
+            }
+
+            foreach (var o in doc.Objects)
+            {
+                foreach (var use in Measures(o, null, o.Primitive)) yield return use;
+                foreach (var f in o.Features ?? new List<ModelFeature>())
+                    foreach (var use in Measures(o, f, f.Primitive)) yield return use;
+            }
+        }
 
         /// <summary>
         /// [b51-kopan-baglar] Gives a parameter another name, and every formula that uses it the new name with it. Returns why it
@@ -245,9 +265,20 @@ namespace RobotTwin.CoreSim.Modeling
             !Expression.IsName(name) ? ($"'{name}' ad olamaz: harfle başlar; harf, rakam ve _ içerir", $"'{name}' cannot be a name: it starts with a letter and has letters, digits and _")
             : doc.Parameters?.Any(p => p != parameter && p.Name == name) == true ? ($"'{name}' adlı bir parametre zaten var", $"there is already a parameter called '{name}'")
             : (Told?)null;
+    }
 
-        private static bool Uses(PrimitiveSpec spec, string name) =>
-            spec.Expressions?.Values.Any(e => Expression.Names(e).Contains(name)) == true ||
-            Sketches(spec).Any(x => x.Constrained?.Constraints.Any(c => c.Expression != null && Expression.Names(c.Expression).Contains(name)) == true);
+    /// <summary>[parametre-agaci] A formula a parameter is named in: another parameter's, or a measure of a part or of one of its features.</summary>
+    public readonly struct ParameterUse
+    {
+        public ParameterUse(ModelParameter? parameter, ModelObject? part, ModelFeature? feature, string key, string formula) =>
+            (Parameter, Part, Feature, Key, Formula) = (parameter, part, feature, key, formula);
+
+        public ModelParameter? Parameter { get; }
+        public ModelObject? Part { get; }
+        public ModelFeature? Feature { get; }
+
+        /// <summary>The parameter's name, the measure's key, or the sketch dimension's id.</summary>
+        public string Key { get; }
+        public string Formula { get; }
     }
 }

@@ -1223,7 +1223,7 @@ namespace RobotWin.Studio.Pages
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 4) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.9, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                for (int i = 0; i < 3; i++) row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var name = new TextBox { Text = param.Name, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 4, 0) };
                 var formula = new TextBox { Text = param.Expression, FontFamily = (FontFamily)FindResource("F.Mono"), FontSize = 12, Padding = new Thickness(4, 2, 4, 2) };
                 formula.ToolTip = param.Error != null ? param.Error : "= " + param.Value.ToString("0.####", CultureInfo.CurrentCulture);
@@ -1241,6 +1241,7 @@ namespace RobotWin.Studio.Pages
 
                     _ed.Do("Parametre adı", () =>
                     {
+                        if (_openUses.Remove(param.Name)) _openUses.Add(n);
                         ModelParameters.Rename(doc, param, n);   // [b51-kopan-baglar] the formulas follow
                         ReportParameters(ModelParameters.Apply(doc));
                     });
@@ -1279,11 +1280,28 @@ namespace RobotWin.Studio.Pages
                     });
                 };
                 Grid.SetColumn(formula, 1);
-                Grid.SetColumn(rm, 2);
+                Grid.SetColumn(rm, 4);
                 row.Children.Add(name);
                 row.Children.Add(formula);
                 row.Children.Add(rm);
                 Props.Children.Add(row);
+                if (param.Error == null && !double.TryParse(param.Expression.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                {
+                    // [parametre-agaci] what the formula comes to
+                    var comes = new TextBlock { Text = "= " + param.Value.ToString("0.####", CultureInfo.CurrentCulture), Style = (Style)FindResource("Text.Caption"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
+                    Shell.Lang.SetKeep(comes, true);
+                    Grid.SetColumn(comes, 2);
+                    row.Children.Add(comes);
+                }
+
+                var tree = new StackPanel { Margin = new Thickness(8, 0, 0, 0) };
+                if (UsesButton(doc, param, tree) is { } uses)
+                {
+                    Grid.SetColumn(uses, 3);
+                    row.Children.Add(uses);
+                    Props.Children.Add(tree);
+                }
+
                 if (param.Error != null) Caption(param.Error);
             }
 

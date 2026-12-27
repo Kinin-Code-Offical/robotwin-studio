@@ -77,6 +77,8 @@ Hiçbir şey seçili değilken denetçide **Parametreler** bölümü vardır. Bu
 
 Bir parçanın ölçüsüne (kalınlık, çap…) ya da ölçülü eskizin bir ölçüsüne `=genislik` gibi bir formül yazınca o ölçü parametreye bağlanır. Bağlı ölçünün adının önünde **ƒ** görünür; kutuya tıklayınca formülü gösterir. Parametre değişince bağlı ölçüler de, eskizler de yeniden çözülür. Ölçüye düz bir sayı yazmak bağı kaldırır. Parametrenin adı değişince onu kullanan bütün formüllerdeki ad da değişir.
 
+Formülün sonucu satırda yazar. Satırın sonundaki sayı parametrenin kaç formülde geçtiğidir; tıklayınca altında ağacı açılır: ona bağlı parametreler, onlara bağlı olanlar ve en uçta parçaların ölçüleri. Bir ölçüye tıklamak parçasını seçer. Parametrenin açıklaması da orada yazılır.
+
 Formüllerde şunlar kullanılabilir:
 - `+ − * / % ^` ve parantez;
 - ondalık nokta ya da virgül (`2,5`);

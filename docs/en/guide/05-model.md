@@ -77,6 +77,8 @@ With nothing selected, the inspector has a **Parameters** section. Define named 
 
 Type a formula such as `=genislik` into a part's dimension (thickness, diameter…) or a dimensioned sketch's dimension to bind it to the parameter. A bound value shows **ƒ** before its name, and clicking its box shows the formula. When a parameter changes, the bound dimensions and the sketches are solved again. Typing a plain number into the value removes the binding. Renaming a parameter renames it in every formula that uses it.
 
+The row shows what the formula comes to. The number at its end is how many formulas the parameter is in; click it to open the tree beneath: the parameters worked out from it, those worked out from them, and at the ends the parts' measures. Clicking a measure selects its part. The parameter's description is written there too.
+
 Formulas can use:
 - `+ − * / % ^` and brackets;
 - a decimal point or comma (`2,5`);

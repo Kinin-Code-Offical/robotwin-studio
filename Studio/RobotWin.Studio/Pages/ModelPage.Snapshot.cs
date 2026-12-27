@@ -210,6 +210,8 @@ namespace RobotWin.Studio.Pages
                 pp.Primitive.Expressions = new System.Collections.Generic.Dictionary<string, string> { ["h"] = "kalinlik" };
                 ModelParameters.Apply(pd);
                 ShowDemo(pd);
+                _openUses.Clear();
+                if (demo == "params") _openUses.Add("genislik");
                 if (demo == "params-part") _ed.Select(pp.Id);
                 else _ed.Select(null);
                 _vp.FrameAll();

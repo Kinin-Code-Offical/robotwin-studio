@@ -451,6 +451,14 @@ namespace RobotTwin.CoreSim.Automation
         {
             var one = new JsonObject { ["name"] = x.Name, ["expression"] = x.Expression, ["value"] = x.Error == null ? J.N(x.Value) : null };
             if (!string.IsNullOrEmpty(x.Comment)) one["comment"] = x.Comment;
+            var uses = ModelParameters.UsesOf(doc, x.Name).Select(u =>   // [parametre-agaci]
+            {
+                var use = u.Part == null ? new JsonObject { ["parameter"] = u.Key } : new JsonObject { ["id"] = u.Part.Id, ["param"] = u.Key };
+                if (u.Feature != null) use["feature"] = ModelFeatures.IdOf(u.Part!, u.Feature);
+                use["formula"] = u.Formula;
+                return (JsonNode)use;
+            }).ToArray();
+            if (uses.Length > 0) one["used_by"] = new JsonArray(uses);
             if (x.ErrorTold is { } why) one["error"] = why.English;   // a formula of an opened file that has no value: its last one was given as if it had
             return (JsonNode)one;
         }).ToArray());
