@@ -128,11 +128,10 @@ namespace RobotTwin.CoreSim.Tests
         /// [tasan-defter] A chain that whips so fast that the step's first life runs away, to no number at all, is lived again at a finer substep and goes on well: 1093 used to fly apart. The books
         /// of the life that ran away go with it: what the ground gave 1104 was "not a number" ever after. [bayat-eksen] And 1104 has a chain without an axis of its own, which was struck
         /// by what another chain's axes had given: out of a table too small for it.
-        /// [kama-kilidi] It is gone with for 15 steps: it wedges a part between two others then, and put down a millionth of a nanometre off, one in four of it flies apart from the twentieth on.
         /// </summary>
         [Theory]
         [InlineData(1093, 200)]
-        [InlineData(1104, 15)]
+        [InlineData(1104, 40)]
         public void AStepThatRanAwayIsLivedAgainAndLeavesTheBooksWhole(int seed, int steps)
         {
             var s = Machine(seed);
@@ -151,6 +150,38 @@ namespace RobotTwin.CoreSim.Tests
             _out.WriteLine($"{seed}: {s.StepsTakenBack} steps taken back, {held.Length:G3} N·s in no book, {heat:G3} J of heat");
             Assert.InRange(held.Length, 0, 1e-9);
             Assert.True(double.IsFinite(heat) && s.Bodies.All(b => double.IsFinite(b.ContactHeat)), "heat of no number");
+        }
+
+        /// <summary>
+        /// [takim-arasi] And whatever its last bit is, 1104 holds together. It jams a 14 g part between two others that a hinge joins, and that was squeezed with millions of newtons: put down a
+        /// millionth of a nanometre off, 106 of 400 flew apart between the twentieth step and the thirty-fifth. And it asked for finer and finer steps, 7 to 35 of them.
+        /// </summary>
+        [Fact]
+        public void APartWedgedFastIsNotThrownOutWhateverTheLastBit()
+        {
+            double fastest = 0;
+            int back = 0;
+            System.Threading.Tasks.Parallel.For(0, 24, n =>
+            {
+                var s = Machine(1104);
+                s.MultiRate = true;
+                var random = new Random(n);
+                double Off() => 2e-15 * (random.NextDouble() - 0.5);
+                foreach (var b in s.Bodies) b.Position += new Vec3(Off(), Off(), Off());
+                for (int i = 0; i < 40; i++)
+                {
+                    s.Step(1e-3);
+                    double v = s.Bodies.Max(b => double.IsNaN(b.Velocity.Length) ? double.PositiveInfinity : b.Velocity.Length);
+                    lock (_out) fastest = Math.Max(fastest, v);
+                    if (v > 200) break;
+                }
+
+                lock (_out) back = Math.Max(back, s.StepsTakenBack);
+            });
+
+            _out.WriteLine($"{fastest:F2} m/s at most in 40 steps, {back} of them taken back, of 24 put down a hair off");
+            Assert.InRange(fastest, 0.5, 10);
+            Assert.InRange(back, 0, 6);
         }
 
         [Theory]

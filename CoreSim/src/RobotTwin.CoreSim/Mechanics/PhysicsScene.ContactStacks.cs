@@ -225,7 +225,8 @@ namespace RobotTwin.CoreSim.Mechanics
         private int _unitCount;
         private double[] _heaviest = new double[16];
         private bool[] _holdsUp = new bool[16];   // by body: a heavy one, against something else
-        private int[] _firstUnit = new int[16];
+        private int[] _firstUnit = new int[16];   // by body: the first of the units round it (-1: none yet)
+        private const int JammedUnit = -2;        // it is in no stack for its own sake (JammedInJoints)
         private bool[] _treadPoint = new bool[16];
         private int[] _treadRun = new int[16];   // by a tread's first point: its contacts, its friction's the last
 
@@ -346,7 +347,8 @@ namespace RobotTwin.CoreSim.Mechanics
                     int x = e == 0 ? _unitA[u] : _unitB[u];
                     if (!Moves(x) || !_holdsUp[x]) continue;
                     if (_partner[x] != PartnerSeveral && HeldByJoint(x)) continue;   // [tek-komsu]
-                    if (_firstUnit[x] < 0) _firstUnit[x] = u;
+                    if (_firstUnit[x] == JammedUnit) continue;
+                    if (_firstUnit[x] < 0) _firstUnit[x] = JammedInJoints(x) ? JammedUnit : u;   // [takim-arasi]
                     else
                     {
                         Join(_firstUnit[x], u);
@@ -454,6 +456,29 @@ namespace RobotTwin.CoreSim.Mechanics
         /// the other by a motor with 200 N, were a stack for that load, and as the third came down on the floor they went off at 10¹⁷ m/s in four passes.
         /// </summary>
         private bool SolvedWithJoints(int a, int b) => a >= 0 && b >= 0 && Hung(a) && Hung(b) && GroupOf(a) is var g && g == GroupOf(b) && _groupBodies[g] <= MostAnswering;
+
+        /// <summary>
+        /// [takim-arasi] And whether a part is jammed between two parts of one such set, built into one of them. Neither touch is between two of the set, but what one pushes the part with the
+        /// other bears, and their joints hold the two together: as a stack, rigid, the two touches of a 14 g part went from 0.13 to 50 N·s in one pass (three million newtons) where their springs
+        /// ask for a thousandth of one, and what a turn of a few micrometres left of that threw it out. Such touches are solved one by one, the one built in by its spring.
+        /// </summary>
+        private bool JammedInJoints(int x)
+        {
+            if (_partner[x] != PartnerSeveral || Joints.Count == 0) return false;
+            bool builtIn = false, both = false;
+            int first = -1;
+            for (int u = 0; u < _unitCount; u++)
+            {
+                if (_unitA[u] != x && _unitB[u] != x) continue;
+                int other = _unitA[u] == x ? _unitB[u] : _unitA[u];
+                if (!Moves(other) || !Hung(other)) continue;
+                for (int q = _unitStart[u]; q < _unitStart[u] + _unitLength[u]; q++) builtIn |= _contacts[q].Gentle;
+                if (first < 0) first = other;
+                else both |= other != first && GroupOf(other) == GroupOf(first);
+            }
+
+            return builtIn && both;
+        }
 
         private void TakeBody(ContactStack st, int body)
         {
