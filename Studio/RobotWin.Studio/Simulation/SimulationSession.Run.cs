@@ -107,6 +107,7 @@ namespace RobotWin.Studio.Simulation
         public bool Start()
         {
             if (!Confirmed()) return false;   // (asked before the gate)
+            EngineWarmUp.End();   // [skop-hiz] a circuit's run too: it ran on beside it for a quarter of a minute
             using var gate = SimThread.Hold();
             Stop();
             Log.Clear();

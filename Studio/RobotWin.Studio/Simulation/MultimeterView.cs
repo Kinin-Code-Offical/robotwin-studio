@@ -8,6 +8,7 @@ using System.Windows.Media;
 using RobotTwin.CoreSim.Instruments;
 using RobotWin.Studio.Editor;
 using RobotWin.Studio.Shell;
+using RobotWin.Studio.Theme;
 
 namespace RobotWin.Studio.Simulation
 {
@@ -41,7 +42,11 @@ namespace RobotWin.Studio.Simulation
         {
             ClipToBounds = true;
             var sim = Workspace.Current.Simulation;
-            sim.Updated += (_, _) => InvalidateVisual();
+            var pace = new LivePace();
+            sim.Updated += (_, _) =>
+            {
+                if (pace.Due(sim.State == SimState.Running)) InvalidateVisual();   // [skop-hiz]
+            };
             sim.InstrumentsChanged += (_, _) => InvalidateVisual();
             Cursor = Cursors.Arrow;
         }

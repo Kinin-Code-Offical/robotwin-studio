@@ -886,20 +886,20 @@ namespace RobotWin.Studio.Editor
 
         // ================================================================ editor drawing
 
-        private void DrawGridLines(DrawingContext dc, GridPoint g0, GridPoint g1, int step)
+        private void DrawGridLines(DrawingContext dc, Rect size, GridPoint g0, GridPoint g1, int step)
         {
             var minor = MakePen(Color.FromRgb(0x18, 0x18, 0x1C), 1, false);
             var major = MakePen(Color.FromRgb(0x24, 0x24, 0x2A), 1, false);
             for (double x = Math.Floor(g0.X / step) * step; x <= g1.X; x += step)
             {
                 double sx = Math.Round(ToScreen(x, 0).X) + 0.5;
-                dc.DrawLine(Math.Abs(x % 10) < 1e-9 ? major : minor, new Point(sx, 0), new Point(sx, ActualHeight));
+                dc.DrawLine(Math.Abs(x % 10) < 1e-9 ? major : minor, new Point(sx, size.Top), new Point(sx, size.Bottom));
             }
 
             for (double y = Math.Floor(g0.Y / step) * step; y <= g1.Y; y += step)
             {
                 double sy = Math.Round(ToScreen(0, y).Y) + 0.5;
-                dc.DrawLine(Math.Abs(y % 10) < 1e-9 ? major : minor, new Point(0, sy), new Point(ActualWidth, sy));
+                dc.DrawLine(Math.Abs(y % 10) < 1e-9 ? major : minor, new Point(size.Left, sy), new Point(size.Right, sy));
             }
         }
 

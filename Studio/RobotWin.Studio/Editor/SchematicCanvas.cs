@@ -12,6 +12,7 @@ using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Instruments;
 using RobotWin.Studio.Shell;
 using RobotWin.Studio.Simulation;
+using RobotWin.Studio.Theme;
 
 namespace RobotWin.Studio.Editor
 {
@@ -117,7 +118,8 @@ namespace RobotWin.Studio.Editor
         private List<GridPoint>? _wirePoints;
 
         private Netlist? _netlist;
-        private double _flowPhase;
+        private double _flowStep, _flowWall = double.NaN;
+        private readonly Dictionary<string, double> _flow = new Dictionary<string, double>(StringComparer.Ordinal);   // where each part's dots are, 0…1 along it
 
         private readonly SchematicEffects _effects = new SchematicEffects();
         private double _lastEffectWall = double.NaN;
@@ -154,9 +156,13 @@ namespace RobotWin.Studio.Editor
                 W.Simulation.SetMeterLead(false, null, null);
                 Dispatcher.BeginInvoke(new Action(FitToContent), System.Windows.Threading.DispatcherPriority.Loaded);
             };
+            var pace = new LivePace();
             W.Simulation.Updated += (_, _) =>
             {
-                _flowPhase += 0.08;
+                if (!pace.Due(W.Simulation.State == SimState.Running)) return;   // [skop-hiz]
+                double wall = W.Simulation.WallTime;   // by the clock: on a fast screen the dots ran nearly three times as fast
+                _flowStep = double.IsNaN(_flowWall) ? 0 : 4.8 * Math.Max(0, Math.Min(0.1, wall - _flowWall));
+                _flowWall = wall;
                 StepEffects();
                 InvalidateVisual();
             };
@@ -576,14 +582,26 @@ namespace RobotWin.Studio.Editor
         protected override void OnRender(DrawingContext dc)
         {
             // [perf] Currents, voltages and burnt parts come from the circuit the simulation thread advances.
+            using (Shell.Perf.Measure("şema"))
             using (Simulation.SimThread.Hold()) RenderScene(dc, new Rect(0, 0, ActualWidth, ActualHeight));
             Drawn?.Invoke(SelectionOnScreen());   // [secim-cubugu]
         }
 
         private void RenderScene(DrawingContext dc, Rect size)
         {
-            if (!(_exporting && _clearBackground)) dc.DrawRectangle(SymbolRenderer.Brush(CanvasColor), null, size);
-            if (!_exporting) DrawGrid(dc, size);
+            if (_exporting)
+            {
+                if (!_clearBackground) dc.DrawRectangle(SymbolRenderer.Brush(CanvasColor), null, size);
+            }
+            else
+            {
+                // [skop-hiz] the sheet and its grid are the same from frame to frame
+                _sheet.Draw(dc, size.Size, Dpi, (size.Size, Dpi, _scale, _gridStyle, CanvasColor, GridDot), new Point(_offset.X, _offset.Y), (g, area) =>
+                {
+                    g.DrawRectangle(SymbolRenderer.Brush(CanvasColor), null, area);
+                    DrawGrid(g, area);
+                });
+            }
 
             var netlist = Netlist;
             DrawNetHighlightUnderlay(dc, netlist);
@@ -657,15 +675,17 @@ namespace RobotWin.Studio.Editor
             DrawHud(dc, size);
         }
 
+        private readonly StillPicture _sheet = new StillPicture(200);
+
         private void DrawGrid(DrawingContext dc, Rect size)
         {
-            var g0 = ToGrid(new Point(0, 0));
-            var g1 = ToGrid(new Point(size.Width, size.Height));
+            var g0 = ToGrid(size.TopLeft);
+            var g1 = ToGrid(size.BottomRight);
             int step = _scale >= 9 ? 1 : (_scale >= 4.5 ? 2 : 5);
             if (_gridStyle == GridStyle.None) return;
             if (_gridStyle == GridStyle.Lines)
             {
-                DrawGridLines(dc, g0, g1, step);
+                DrawGridLines(dc, size, g0, g1, step);
                 return;
             }
 
@@ -1219,7 +1239,8 @@ namespace RobotWin.Studio.Editor
                 if (device is VoltageSource || device is Battery) (a, b) = (b, a);
                 if (i < 0) (a, b) = (b, a);
                 double speed = Math.Min(3.0, 0.6 + Math.Log10(1 + Math.Abs(i) * 1000));
-                double phase = (_flowPhase * speed) % 1.0;
+                double phase = (_flow.TryGetValue(part.RefDes, out double was) ? was + _flowStep * speed : 0) % 1.0;
+                _flow[part.RefDes] = phase;
                 var brush = SymbolRenderer.Brush(Color.FromArgb(0xD0, Accent.R, Accent.G, Accent.B));
                 for (int k = 0; k < 3; k++)
                 {

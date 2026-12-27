@@ -9,6 +9,7 @@ using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Instruments;
 using RobotWin.Studio.Editor;
 using RobotWin.Studio.Shell;
+using RobotWin.Studio.Theme;
 
 namespace RobotWin.Studio.Simulation
 {
@@ -57,8 +58,10 @@ namespace RobotWin.Studio.Simulation
             ClipToBounds = true;
             Focusable = true;
             var sim = Workspace.Current.Simulation;
+            var pace = new LivePace();
             sim.Updated += (_, _) =>
             {
+                if (!pace.Due(sim.State == SimState.Running)) return;   // [skop-hiz]
                 if (sim.IsActive)
                 {
                     for (int i = 0; i < sim.ScopeAutoScale.Length; i++)
@@ -70,7 +73,7 @@ namespace RobotWin.Studio.Simulation
                         }
                     }
 
-                    sim.Scope.Acquire(sim.Time);
+                    using (Shell.Perf.Measure("örnekleme")) sim.Scope.Acquire(sim.Time);
                 }
 
                 InvalidateVisual();
@@ -166,9 +169,9 @@ namespace RobotWin.Studio.Simulation
 
         protected override void OnRender(DrawingContext dc)
         {
+            using var spent = Shell.Perf.Measure("osiloskop");
             using var gate = SimThread.Hold();   // [perf] the probes are sampled on the simulation thread
             double w = ActualWidth, h = ActualHeight;
-            dc.DrawRectangle(SymbolRenderer.Brush(Back), null, new Rect(0, 0, w, h));
             var frame = Scope.Frame;
 
             const double top = 24, bottom = 50, side = 26;
@@ -179,8 +182,12 @@ namespace RobotWin.Studio.Simulation
             pw = divW * 10;
             _plot = new Rect(Math.Round(side + (w - 2 * side - pw) / 2) + 0.5, Math.Round(top) + 0.5, Math.Round(pw), Math.Round(ph));
             var plot = _plot;
-            dc.DrawRectangle(SymbolRenderer.Brush(Screen), Pen(GridAxis, 1), plot);
-            DrawGraticule(dc, plot);
+            _still.Draw(dc, new Size(w, h), Dpi, (w, h, Dpi), default, (g, all) =>   // [skop-hiz]
+            {
+                g.DrawRectangle(SymbolRenderer.Brush(Back), null, all);
+                g.DrawRectangle(SymbolRenderer.Brush(Screen), Pen(GridAxis, 1), plot);
+                DrawGraticule(g, plot);
+            });
             DrawStatus(dc, frame, w);
 
             if (Scope.Channels.All(c => c.Source == null))
@@ -236,7 +243,9 @@ namespace RobotWin.Studio.Simulation
             DrawMeasurements(dc, plot, frame);
         }
 
-        private void DrawGraticule(DrawingContext dc, Rect plot)
+        private readonly StillPicture _still = new StillPicture();
+
+        private static void DrawGraticule(DrawingContext dc, Rect plot)
         {
             var dot = Pen(GridLine, 1, true);
             for (int i = 1; i < 10; i++)
@@ -507,11 +516,8 @@ namespace RobotWin.Studio.Simulation
             }
 
             g.Freeze();
-            // A soft halo under the trace imitates the phosphor/LCD glow of a real screen.
-            var halo = new Pen(SymbolRenderer.Brush(Color.FromArgb(0x38, color.R, color.G, color.B)), 4.0) { LineJoin = PenLineJoin.Round };
-            halo.Freeze();
-            dc.DrawGeometry(null, halo, g);
-            var pen = new Pen(SymbolRenderer.Brush(color), 1.4) { LineJoin = PenLineJoin.Round };
+            // one flat line, its corners cut: rounding thousands of them cost more than the line
+            var pen = new Pen(SymbolRenderer.Brush(color), 1.4) { LineJoin = PenLineJoin.Bevel };
             pen.Freeze();
             dc.DrawGeometry(null, pen, g);
         }

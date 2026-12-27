@@ -410,6 +410,12 @@ namespace RobotWin.Studio
                 return;
             }
 
+            if (Arg("--bench-circuit") is { } circuitBench)   // [skop-hiz]
+            {
+                Shell.CircuitBench.Run(window, circuitBench, double.TryParse(Arg("--bench-seconds"), NumberStyles.Float, CultureInfo.InvariantCulture, out double cs) ? cs : 6, (Arg("--bench-filter") ?? "rc-filter").Split(','));
+                return;
+            }
+
             if (Arg("--soak") is { } soakPath)
             {
                 RunSoak(window, soakPath, Arg("--soak-seconds"));   // [soak] App.Soak.cs
