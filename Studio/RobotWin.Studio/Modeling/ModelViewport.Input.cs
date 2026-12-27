@@ -143,8 +143,7 @@ namespace RobotWin.Studio.Modeling
                 // [holes] placing: each click on an object's surface drills there; a right click stops
                 if (e.ChangedButton == MouseButton.Right)
                 {
-                    SurfacePick = null;
-                    _ed.Status("Delik yerleştirme bitti");
+                    EndSurfacePick();
                 }
                 else if (PickFace(p) is { } hit)
                 {
@@ -504,7 +503,7 @@ namespace RobotWin.Studio.Modeling
 
             if (!zoom && _modal is { Kind: ModalKind.LoopCut or ModalKind.Bevel } lc)   // [fillet] the wheel sets a bevel's segments too
             {
-                lc.Typed = string.Empty;
+                if (lc.Kind == ModalKind.LoopCut) lc.Typed = string.Empty;   // [pah-olcu] its typed number is the count itself; a bevel's is its width and stays
                 lc.Cuts = Math.Max(1, Math.Min(64, lc.Cuts + Math.Sign(e.Delta)));
                 UpdateModal(lc.At);
                 e.Handled = true;
@@ -518,6 +517,14 @@ namespace RobotWin.Studio.Modeling
 
         // ================================================================ keyboard (modal operators)
 
+        /// <summary>[delik-birak] The holes' placing ends: by a right click, by Escape, or with the part it was for.</summary>
+        internal void EndSurfacePick()
+        {
+            if (SurfacePick == null) return;
+            SurfacePick = null;
+            _ed.Status("Delik yerleştirme bitti");
+        }
+
         /// <summary>Keys while a modal operator or the measure tool is active. Returns true when consumed.</summary>
         public bool HandleModalKey(KeyEventArgs e)
         {
@@ -525,6 +532,12 @@ namespace RobotWin.Studio.Modeling
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (_modal == null)
             {
+                if (key == Key.Escape && SurfacePick != null)
+                {
+                    EndSurfacePick();
+                    return true;
+                }
+
                 if (key == Key.Escape && _measureA != null)
                 {
                     ClearMeasure();
@@ -562,7 +575,7 @@ namespace RobotWin.Studio.Modeling
                 case Key.Add when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
                 case Key.OemMinus when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
                 case Key.Subtract when _modal.Kind is ModalKind.LoopCut or ModalKind.Bevel:
-                    _modal.Typed = string.Empty;
+                    if (_modal.Kind == ModalKind.LoopCut) _modal.Typed = string.Empty;
                     _modal.Cuts = Math.Max(1, Math.Min(64, _modal.Cuts + (key == Key.OemPlus || key == Key.Add ? 1 : -1)));
                     UpdateModal(_modal.At);
                     return true;

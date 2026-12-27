@@ -21,6 +21,7 @@ namespace RobotWin.Studio
         private void SetupExplorer()
         {
             _explorer = new ProjectExplorer(this);
+            _explorer.Scanned += () => _world?.ProjectRead();   // [montaj-listesi]
             _explorer.CloseRequested += () => SetExplorerShown(false);
             ExplorerHost.Child = _explorer;
             Command("view.explorer", "Görünüm", "Proje gezgini", "Ctrl+B", () => SetExplorerShown(ExplorerHost.Visibility != Visibility.Visible));

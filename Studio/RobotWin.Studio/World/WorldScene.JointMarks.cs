@@ -74,6 +74,9 @@ namespace RobotWin.Studio.World
             return (j.Kind, anchor, axis);
         }
 
+        /// <summary>[bag-secim] The freedom an assembly's mates leave each part they hold (Pages/WorldPage.MontajTree.cs).</summary>
+        internal IReadOnlyDictionary<string, int> MateFreedoms { get; set; } = new Dictionary<string, int>();
+
         /// <summary>The marks on screen for this frame (after the camera moved or anything changed).</summary>
         private void PlaceJointMarks()
         {
@@ -129,9 +132,9 @@ namespace RobotWin.Studio.World
                 var o = it.Object;
                 if (o.IsStatic || it.Visual.Content?.Bounds is not { IsEmpty: false } bb) continue;
                 var b = it.Visual.Transform.TransformBounds(bb);
-                int dof = held.TryGetValue(o.Id, out var f) ? f : joined.Contains(o.Id) ? 0 : 6;
+                int dof = MateFreedoms.TryGetValue(o.Id, out var left) ? left : held.TryGetValue(o.Id, out var f) ? f : joined.Contains(o.Id) ? 0 : 6;
                 if (dof > 0 && On(new Point3D(b.X + b.SizeX / 2, b.Y + b.SizeY / 2, b.Z + b.SizeZ)) is { } top)
-                    _jointMarks.Badges.Add((top, dof.ToString(CultureInfo.InvariantCulture) + " SD"));
+                    _jointMarks.Badges.Add((top, dof.ToString(CultureInfo.InvariantCulture) + " " + RobotWin.Studio.Shell.Lang.T("SD")));
                 if (_clashes.TryGetValue(o.Id, out var vol))
                 {
                     double x0 = double.MaxValue, y0 = double.MaxValue, x1 = double.MinValue, y1 = double.MinValue;

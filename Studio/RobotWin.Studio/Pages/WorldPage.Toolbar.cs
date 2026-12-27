@@ -49,11 +49,9 @@ namespace RobotWin.Studio.Pages
             BarJoint.IsChecked = tool == WorldTool.Joint;
             BarCable.IsChecked = tool == WorldTool.Cable;
             if (tool != WorldTool.Measure) ClearMeasure();
-            if (tool != WorldTool.Mate)
-            {
-                _mateFirst = null;   // [mate] a half-made pair is dropped
-                _matePending = null;   // [mate-adv] and a symmetric or width mate waiting for its plane or faces
-            }
+            // [bag-secim] its panel is there while the tool is in hand; what was picked goes with it
+            if (tool != WorldTool.Mate) CloseMatePanel();
+            else if (_matePanel == null) OpenMatePanel();
             if (tool == WorldTool.Joint && Scene.Selected == null) W.Status = "Seçim yok";
         }
 
@@ -189,6 +187,12 @@ namespace RobotWin.Studio.Pages
             }
 
             if (TerrainKeys(e)) // [terrain] Arazi tab keys
+            {
+                e.Handled = true;
+                return;
+            }
+
+            if (MateKeys(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers))   // [bag-secim] Enter, Tab, Backspace, Esc with the mate tool
             {
                 e.Handled = true;
                 return;

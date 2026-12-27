@@ -93,7 +93,7 @@ namespace RobotWin.Studio.Pages
             Theme.ToolFlyout.Attach(ToolCable, new[]
             {
                 new Theme.ToolChoice("Cable", "Kablo çek", "I.Cable", "K"), new Theme.ToolChoice("Joint", "Bağla (eklem)", "I.Joint", "B"),
-                new Theme.ToolChoice("Mate", "Hizala (ilişki)", "I.Assembly", "H"), new Theme.ToolChoice("Rope", "İp çek", "I.Rope")
+                new Theme.ToolChoice("Mate", "Bağ", "I.Assembly", "H"), new Theme.ToolChoice("Rope", "İp çek", "I.Rope")
             });
             Theme.ToolFlyout.Attach(EvaluateButton, new[]
             {

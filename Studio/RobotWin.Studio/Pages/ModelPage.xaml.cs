@@ -164,6 +164,7 @@ namespace RobotWin.Studio.Pages
         {
             if (ReferenceEquals(Tab, doc)) return;
             if (Tab is { } shown) shown.PartState = _ed.Stash();
+            _vp.EndSurfacePick();
             _tab = doc;
             switch (doc.PartState)
             {

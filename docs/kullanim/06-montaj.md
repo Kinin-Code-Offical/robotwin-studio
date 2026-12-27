@@ -89,7 +89,7 @@ Parça sayfasında **Montaja gönder** her parçayı ayrı bir gövde olarak gö
 
 ## Bağlamak ve denemek
 
-1. **Bağla** (B): bir parçayı seçin, takılacağı yere tıklayın. Bu başka bir parça, servo kolu ya da motor mili olabilir. Sağ tık menüsünde menteşe gibi hareketli bağlantılar vardır.
+1. **Bağla** (B): bir parçayı seçin, takılacağı yere tıklayın. Bu başka bir parça, servo kolu ya da motor mili olabilir. Sağ tık menüsünde menteşe gibi hareketli bağlantılar vardır. Tam yerine oturtmak için **Bağ** (H): iki parçada birer yüz, delik, mil, kenar ya da köşe seçin ([ayrıntısı](07-dunya.md#bağlar-parçaları-yüzünden-kenarından-ekseninden-yerleştirmek)).
 2. **Kablo** (K) ile kendi kablolarınızı çekin.
 3. **Montajı çalıştır** (F5): kartların yazılımı, devre ve mekanik birlikte çalışır. Motorlar devrenin hesapladığı hızla döner, sensörler dünyayı ölçer, yük ve çarpmalar devreye geri yansır.
 4. **Denemek için ortam:** sağdaki listeden atölye, boş zemin, oval ya da sekiz çizgi pisti, engelli ya da rampalı alan seçin. Robot montajıyla birlikte ortamın başlangıç noktasına taşınır.

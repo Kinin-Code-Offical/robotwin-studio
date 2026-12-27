@@ -329,6 +329,14 @@ namespace RobotWin.Studio.Pages
 
         private void BuildProperties()
         {
+            // [alan-sekme] a value committed by going to the next field: that one keeps the keyboard. Enter gives it back to the page
+            int field = NumberField.Leaving ? Theme.FieldFocus.In(Props) : -1;
+            BuildPropertySections();
+            Theme.FieldFocus.Give(Props, field);
+        }
+
+        private void BuildPropertySections()
+        {
             Props.Children.Clear();
             if (_ed.Mode == EditorMode.Edit)
             {

@@ -2697,6 +2697,37 @@
    "type": "object"
   }
  },
+ "object.features": {
+  "help": "{id, kind?: face|wall|edge|rim|corner, most?} → {id, faces[{at, direction, area}], walls[{at, direction, radius, length}], edges[{at, direction, length}], rims[{at, direction, radius}], corners[{at}], left_out?} — the flat faces, round walls (holes, bosses, rounded edges), straight edges, round edges and corners of a part's surface in its own frame (m), the largest first: a mate's plane, axis or point; most of each kind (200)",
+  "params": {
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "description": "id",
+     "type": "string"
+    },
+    "kind": {
+     "description": "kind?: face",
+     "enum": [
+      "face",
+      "wall",
+      "edge",
+      "rim",
+      "corner"
+     ],
+     "type": "string"
+    },
+    "most": {
+     "description": "most?",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "id"
+   ],
+   "type": "object"
+  }
+ },
  "panel.get": {
   "help": "→ {width, height, grid, screens[], widgets[{index, kind, label, screen, plc?, variable?, value?, min, max, unit, x, y, width, height, roles?, seconds?, target?}], alarms (how many are defined), problems[{element, variable, plc, problem}]} — the world's operator panel: its elements with their variables' values now, and those whose variable or PLC does not answer; world.edit's panel, screen, widget and alarm change it",
   "params": {

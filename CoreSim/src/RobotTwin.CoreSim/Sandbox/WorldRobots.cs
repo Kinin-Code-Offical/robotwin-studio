@@ -243,6 +243,56 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>
+        /// [bos-yer] Where a Montaj asked for at <paramref name="at"/> goes with nothing of it inside what stands there: the
+        /// nearest free place straight along x or y, a little apart (put into another assembly, the two were thrown apart or
+        /// jammed as soon as the world ran). The ground's flat props are stood on, not gone round.
+        /// </summary>
+        public static WorldPose FreePlace(WorldDocument world, WorldDocument montaj, PartLibrary library, WorldPose at, AssemblyGeometry? geometry = null, double gap = 0.03)
+        {
+            var free = at.Clone();
+            if (montaj.Objects.Count == 0 || ProjectAssembly.Extent(montaj, library, montaj.Objects) is not { } own) return free;
+            double cx = (montaj.Objects.Min(o => o.Pose.X) + montaj.Objects.Max(o => o.Pose.X)) / 2;
+            double cy = (montaj.Objects.Min(o => o.Pose.Y) + montaj.Objects.Max(o => o.Pose.Y)) / 2;
+            var q = Quat.FromAxisAngle(Vec3.UnitZ, at.Yaw * Math.PI / 180);
+            double x0 = double.MaxValue, x1 = double.MinValue, y0 = double.MaxValue, y1 = double.MinValue;
+            foreach (double x in new[] { own.Min.X, own.Max.X })
+            foreach (double y in new[] { own.Min.Y, own.Max.Y })
+            {
+                var c = q.Rotate(new Vec3(x - cx, y - cy, 0));
+                (x0, x1) = (Math.Min(x0, at.X + c.X), Math.Max(x1, at.X + c.X));
+                (y0, y1) = (Math.Min(y0, at.Y + c.Y), Math.Max(y1, at.Y + c.Y));
+            }
+
+            double z0 = at.Z + own.Min.Z, z1 = at.Z + own.Max.Z;
+            var alongX = new List<(double Lo, double Hi)>();
+            var alongY = new List<(double Lo, double Hi)>();
+            foreach (var o in world.Objects)
+            {
+                if (ProjectAssembly.Extent(world, library, new[] { o }, geometry) is not { } b) continue;
+                if (b.Max.Z <= z0 + 1e-6 || b.Min.Z >= z1 - 1e-6) continue;
+                if (WorldBuilding.IsProp(o) && b.Max.Z < at.Z + 0.02) continue;
+                if (b.Min.Y < y1 + gap && b.Max.Y > y0 - gap) alongX.Add((b.Min.X - gap, b.Max.X + gap));
+                if (b.Min.X < x1 + gap && b.Max.X > x0 - gap) alongY.Add((b.Min.Y - gap, b.Max.Y + gap));
+            }
+
+            double dx = Nearest(alongX, x0, x1), dy = Nearest(alongY, y0, y1);
+            if (Math.Abs(dx) <= Math.Abs(dy)) free.X += dx;
+            else free.Y += dy;
+            return free;
+        }
+
+        /// <summary>The smallest shift that takes the span out of all the taken ones (either way along the line).</summary>
+        private static double Nearest(List<(double Lo, double Hi)> taken, double lo, double hi)
+        {
+            double up = 0, down = 0;
+            foreach (var (a, b) in taken.OrderBy(t => t.Lo))
+                if (a < hi + up - 1e-9 && b > lo + up + 1e-9) up = b - lo;
+            foreach (var (a, b) in taken.OrderByDescending(t => t.Hi))
+                if (a < hi + down - 1e-9 && b > lo + down + 1e-9) down = a - hi;
+            return up <= -down ? up : down;
+        }
+
+        /// <summary>
         /// Places a project's Montaj in the world as a robot: everything in it copied with new ids, turned by
         /// <paramref name="at"/>'s yaw about the Montaj's middle and put with that middle at <paramref name="at"/> (its height
         /// added to the Montaj's own), the joints' anchors and axes with it.

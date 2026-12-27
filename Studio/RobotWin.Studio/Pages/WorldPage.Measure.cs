@@ -24,18 +24,17 @@ namespace RobotWin.Studio.Pages
         /// <summary>The last measurement (for the snapshot check).</summary>
         private MeasureResult? _measured;
 
-        private void OnMeasurePick(string id, Point3D point, Vector3D normal)
+        private void OnMeasureSpot(PickedSpot spot)
         {
             var world = World;
-            var o = world?.Find(id);
+            var o = world?.Find(spot.Id);
             if (world == null || o == null) return;
-            var hit = new Vec3(point.X, point.Y, point.Z);
-            var pick = PickOf(world, o, hit, new Vec3(normal.X, normal.Y, normal.Z).Normalized());
+            var pick = PickOf(o, spot);
             if (_measureFirst is not { } first)
             {
                 _measureFirst = pick;
                 _measureFirstName = o.Name;
-                Scene.SetMeasureFirst(point);
+                Scene.SetMeasureFirst(new Point3D(pick.Hit.X, pick.Hit.Y, pick.Hit.Z));
                 W.Status = Lang.T("Ölç") + ": " + Lang.Name(o.Name) + " · " + Lang.T(PickName(pick));
                 return;
             }
@@ -44,12 +43,12 @@ namespace RobotWin.Studio.Pages
             ShowMeasure(AssemblyMeasure.Between(first, pick), _measureFirstName, o.Name);
         }
 
-        /// <summary>A pick as the ruler takes it, in the world: a face, or the part's axis when its round side was picked (as a mate takes it).</summary>
-        private MeasurePick PickOf(WorldDocument world, WorldObject o, Vec3 hit, Vec3 normal)
+        /// <summary>A pick as the ruler takes it, in the world: a face where it was clicked, an edge or a round side its axis, a point itself.</summary>
+        private static MeasurePick PickOf(WorldObject o, PickedSpot spot)
         {
-            var f = Feature(o, hit, normal);
-            var (p, d) = Where(world, f);
-            return new MeasurePick(f.Kind, p, d, hit);
+            var at = o.Pose.ToWorld(spot.Spot.At);
+            bool point = spot.Spot.Feature == MateFeatureKind.Point;
+            return new MeasurePick(spot.Spot.Feature, at, o.Pose.Orientation.Rotate(spot.Spot.Direction), point ? at : new Vec3(spot.Hit.X, spot.Hit.Y, spot.Hit.Z));
         }
 
         private static string PickName(MeasurePick p) => p.Kind switch
@@ -126,13 +125,13 @@ namespace RobotWin.Studio.Pages
             bool Pick(WorldObject o, Vec3 local)
             {
                 var at = o.Pose.ToWorld(local);
-                if (Scene.ScreenOf(new Point3D(at.X, at.Y, at.Z)) is not { } screen || Scene.SurfaceAt(screen) is not { } hit || hit.Id != o.Id)
+                if (Scene.ScreenOf(new Point3D(at.X, at.Y, at.Z)) is not { } screen || Scene.SpotAt(screen) is not { } hit || hit.Id != o.Id)
                 {
                     log.AppendLine("     " + o.Name + ": ekranda bulunamadı");
                     return false;
                 }
 
-                OnMeasurePick(hit.Id, hit.Point, hit.Normal);
+                OnMeasureSpot(hit);
                 return true;
             }
 

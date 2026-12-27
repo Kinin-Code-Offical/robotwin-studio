@@ -4,6 +4,7 @@
     "home": ["--page", "home", "--size", "1600x960", "--wait", "3"],
     "example-info": ["--page", "home", "--fault", "example-info:esp32-dimmer", "--size", "1600x960", "--wait", "2"],
     "splash": ["--page", "splash"],
+    "mate-panel": ["--page", "world", "--fault", "mate-panel", "--size", "1600x960", "--wait", "3"],
     "guide": ["--page", "home", "--fault", "guide-e2e:4", "--size", "1600x960", "--wait", "6"],
     "project-explorer": {"args": ["--page", "world", "--size", "1600x1000", "--fault", "explorer", "--wait", "2"], "crop": [0, 0, 820, 640]},
     "settings-themes": ["--page", "settings", "--fault", "cat:Görünüm ve tema", "--size", "1600x1000"],

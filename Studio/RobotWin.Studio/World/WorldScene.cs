@@ -21,7 +21,7 @@ namespace RobotWin.Studio.World
         Cable,
         Joint,
 
-        /// <summary>[mate] Hizala: two faces or axes, then a relation between them.</summary>
+        /// <summary>[mate] Bağ: two faces, edges, axes or points, then a relation between them.</summary>
         Mate,
 
         /// <summary>[montaj-ortami] Ölç: two faces, axes or spots, then their distance and angle (World/WorldScene.Measure.cs).</summary>
@@ -97,6 +97,7 @@ namespace RobotWin.Studio.World
             Children.Add(_effects);
             InitTechnical();   // [technical] the selection's label (World/WorldScene.Technical.cs)
             InitMeasure();   // [montaj-ortami] the ruler's marks and card (World/WorldScene.Measure.cs)
+            InitSpots();   // [bag-secim] what the mate tool takes hold of (World/WorldScene.MatePick.cs)
             InitLoadMarks();   // [yuk-cizelgesi] World/WorldScene.Loads.cs
             InitJointMarks();   // [ui-montaj-baglanti] the assembly's joints, freedoms and clashes (World/WorldScene.JointMarks.cs)
             InitMiniBar();   // [men-mini] the toolbar under it (World/WorldScene.MiniBar.cs)
@@ -303,6 +304,7 @@ namespace RobotWin.Studio.World
 
         public void Load(WorldDocument? world)
         {
+            if (!ReferenceEquals(World, world)) _poses.Clear();   // [bag-secim] shown for the last world's parts: this one's have the same ids
             World = world;
             _modelCache.Clear();
             Rebuild();
@@ -369,7 +371,7 @@ namespace RobotWin.Studio.World
             for (int i = _view.Children.Count - 1; i >= 0; i--)
             {
                 var c = _view.Children[i];
-                if (c != _environment && c != _cables && c != _ropesVisual && c != _belts && c != _overlay && c != _replay) _view.Children.RemoveAt(i);   // [ip-cizim] the ropes stay
+                if (c != _environment && c != _cables && c != _ropesVisual && c != _belts && c != _overlay && c != _replay && c != _spotFills) _view.Children.RemoveAt(i);   // [ip-cizim] the ropes stay
             }
 
             BuildEnvironment();
@@ -1651,7 +1653,7 @@ namespace RobotWin.Studio.World
                 if (it.Model.PortSpin != null) it.Model.PortSpin.Angle = it.Model.PortSign * it.PortAngle * 180 / Math.PI;
                 foreach (var hinge in it.Model.Flaps) hinge.Angle = it.FlapAngle;
                 foreach (var hinge in it.FlexHinges) hinge.Angle = it.FlapAngle;
-                ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, it.Current);   // [shell] World/WorldScene.Shells.cs
+                ((MatrixTransform3D)it.Visual.Transform).Matrix = ExplodedMatrix(it.Object.Id, ShownAt(it));   // [shell] World/WorldScene.Shells.cs; [bag-secim] or where a mate would put it
             }
 
             UpdateBelts();   // [drive] GT2 belts round their pulleys (World/WorldScene.Belts.cs)
@@ -1771,11 +1773,13 @@ namespace RobotWin.Studio.World
             Session?.TraceShown();
 
             long drawing = System.Diagnostics.Stopwatch.GetTimestamp();
+            EasePoses();   // [bag-secim] parts on their way to where a mate would put them (World/WorldScene.MatePick.cs)
             GpuFrame();   // [render] our GPU renderer draws what the frame built (World/WorldScene.Gpu.cs)
             PlaceTechLabel();   // [technical] the label follows the camera
             PlaceJointMarks();   // [ui-montaj-baglanti] and the joints' marks
             PlaceLoadMarks();   // [yuk-cizelgesi] and what the timeline puts on the parts
             PlaceMeasure();   // [montaj-ortami] and the ruler's
+            PlaceSpots();   // [bag-secim] and the mate tool's
             if (_frameCostsOn) _costGpu += Ms(drawing);   // [takilma-nedeni]
             if (e is RenderingEventArgs shown) PanTraceFrame(shown.RenderingTime);   // [kamera-akis] the bench's evenness
         }
@@ -1865,6 +1869,7 @@ namespace RobotWin.Studio.World
                 using (Shell.Perf.Measure("simülasyon")) s.Frame();
             }
 
+            FollowHome(World != null && s != null && s.State != Simulation.SimState.Stopped);
             if (World != null && s != null && s.State != Simulation.SimState.Stopped)
             {
                 using (Shell.Perf.Measure("kinematik"))
@@ -2242,20 +2247,10 @@ namespace RobotWin.Studio.World
 
                     break;
                 case WorldTool.Mate:
-                    if (SurfaceAt(p) is { } surface)
-                    {
-                        MateFacePicked?.Invoke(surface.Id, surface.Point, surface.Normal);
-                        return;
-                    }
-
+                    if (SpotClick(p)) return;   // [bag-secim] World/WorldScene.MatePick.cs
                     break;
                 case WorldTool.Measure:
-                    if (SurfaceAt(p) is { } measured)
-                    {
-                        MeasurePicked?.Invoke(measured.Id, measured.Point, measured.Normal);
-                        return;
-                    }
-
+                    if (SpotClick(p)) return;
                     if (HasMeasure) MeasureCleared?.Invoke();   // empty room: the measurement goes, the drag orbits
                     break;
                 default:
@@ -2328,6 +2323,12 @@ namespace RobotWin.Studio.World
             if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]
             if (RopeMouseMove(p)) return;   // [ip-cizim]
             if (EditorMouseMove(e, p)) return; // [terrain]
+            if (TakesSpots && _drag == null && _orbit == null)
+            {
+                SpotMove(p);   // [bag-secim] the next frame lights what is there
+                return;
+            }
+
             if (_drag == null && _orbit == null && e.LeftButton != MouseButtonState.Pressed && JointHover(p)) return;   // [ui-montaj-baglanti]
             if (_drag != null && World?.Find(_drag) is { } o && _items.TryGetValue(_drag, out var it))
             {
@@ -2559,7 +2560,7 @@ namespace RobotWin.Studio.World
             {
                 WorldTool.Cable => _pendingPin == null ? "Kablo" : $"Kablo · {_pendingPin.Pin} →",
                 WorldTool.Joint => "Bağla",
-                WorldTool.Mate => "Hizala",
+                WorldTool.Mate => "Bağ",
                 WorldTool.Measure => "Ölç",
                 WorldTool.Rope => RopeHint(),   // [ip-cizim]
                 _ when _selectBrush => $"Seçim fırçası · {SelectBrushRadius:0} px",   // [fir-secim]

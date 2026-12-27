@@ -451,6 +451,7 @@ namespace RobotWin.Studio.World
 
         private void BuildTable()
         {
+            if (Theme.FieldFocus.Waits(_table, BuildTable)) return;   // [tablo-odak] one name changed and the next one clicked: the click's field is built again too
             _vars = StDeclarations.Read(VarsText);
             _table.Children.Clear();
             _table.RowDefinitions.Clear();

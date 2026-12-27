@@ -83,9 +83,6 @@ namespace RobotWin.Studio.World
 
         private readonly Grid _measureRows = new Grid();
 
-        /// <summary>A pick with the ruler (Ölç): the part, the spot and the face's normal there.</summary>
-        public event Action<string, Point3D, Vector3D>? MeasurePicked;
-
         /// <summary>The card's close button, Esc, or a click on empty room: the measurement goes.</summary>
         public event Action? MeasureCleared;
 

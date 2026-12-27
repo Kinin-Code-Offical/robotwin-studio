@@ -106,7 +106,7 @@ namespace RobotWin.Studio.Pages
                     _crossSelecting = false;
                 }
             };
-            Canvas.ToolChanged += (_, _) => SyncTools();
+            Canvas.ToolChanged += (_, _) => { SyncTools(); ShowEmptyHint(); };
             InitSheets();   // [sheets] Pages/SchematicPage.Sheets.cs
             Canvas.PartDoubleClicked += (_, _) => BuildInspector();
             W.DocumentChanged += (_, _) =>
@@ -343,12 +343,15 @@ namespace RobotWin.Studio.Pages
         private void OnRedo(object sender, RoutedEventArgs e) => W.Redo();
         private void OnFit(object sender, RoutedEventArgs e) => Canvas.FitToContent();
 
+        /// <summary>[bos-sayfa] "Empty sheet" over an empty sheet [sheets: the shown one], gone as soon as a tool is in hand: the part being placed stood on the words.</summary>
+        private void ShowEmptyHint() => EmptyHint.Visibility = Canvas.Tool == EditorTool.Select && !W.Schematic.Parts.Any(p => Schematic.SameSheet(p.Sheet, Canvas.CurrentSheet)) && !W.Schematic.SheetsOn(Canvas.CurrentSheet).Any() ? Visibility.Visible : Visibility.Collapsed;
+
         private void UpdateChrome()
         {
             UndoButton.IsEnabled = W.CanUndo;
             RedoButton.IsEnabled = W.CanRedo;
             UndoTips.Set(UndoButton, RedoButton, W);   // [u13] what each would do
-            EmptyHint.Visibility = !W.Schematic.Parts.Any(p => Schematic.SameSheet(p.Sheet, Canvas.CurrentSheet)) && !W.Schematic.SheetsOn(Canvas.CurrentSheet).Any() ? Visibility.Visible : Visibility.Collapsed;   // [sheets] the shown sheet
+            ShowEmptyHint();
             ListWorldBoards();
         }
 

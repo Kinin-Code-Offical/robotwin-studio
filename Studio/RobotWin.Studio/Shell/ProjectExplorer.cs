@@ -50,6 +50,9 @@ namespace RobotWin.Studio.Shell
         /// <summary>Its own close button was pressed.</summary>
         public event Action? CloseRequested;
 
+        /// <summary>The project's folder was read: its documents may be others than before.</summary>
+        public event Action? Scanned;
+
         public ProjectExplorer(MainWindow main)
         {
             _main = main;
@@ -347,6 +350,7 @@ namespace RobotWin.Studio.Shell
                     if (folder != _folder) continue;
                     _entries = entries;
                     Show();
+                    Scanned?.Invoke();
                 }
                 while (_again);
             }
@@ -765,8 +769,8 @@ namespace RobotWin.Studio.Shell
                     if (e.Uses.Any(u => u.State == RobotLinkState.SourceChanged)) return (RailSeverity.Warning, Lang.T("güncel değil"), detail);
                     // [montaj-ortami] a Montaj holds circuits and parts ("assembly"), a world assemblies, boards and parts
                     static bool Circuit(ProjectUse u) => u.Project.EndsWith(".rwproj", StringComparison.OrdinalIgnoreCase);
-                    int robots = e.Uses.Count(u => u.As == "robot"), boards = e.Uses.Count(u => u.As == "board");
-                    int circuits = e.Uses.Count(u => u.As == "assembly" && Circuit(u));
+                    int robots = e.Uses.Count(u => u.As == "robot" && !Circuit(u)), boards = e.Uses.Count(u => u.As == "board");
+                    int circuits = e.Uses.Count(u => u.As is "assembly" or "robot" && Circuit(u));
                     int bodies = e.Uses.Count(u => u.As == "part" || (u.As == "assembly" && !Circuit(u)));
                     var parts = new List<string>();
                     if (robots > 0) parts.Add(Count(robots, "1 montaj", "{0} montaj"));

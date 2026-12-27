@@ -369,6 +369,8 @@ namespace RobotWin.Studio.Pages
 
         private void Solve(ModelObject o, PartStudy study)
         {
+            // [sonuc-duzenleme] the faces are picked: the result is seen on the part, not on the mesh being edited
+            if (_ed.Mode == EditorMode.Edit) _ed.ToggleEditMode();
             var mesh = StudyMesh(o).Clone();
             var solvedScale = (o.Transform.SX, o.Transform.SY, o.Transform.SZ);
             var s = study.Clone();
@@ -414,6 +416,7 @@ namespace RobotWin.Studio.Pages
                     if (_studyResult != null && _studyResultFor == o.Id) _studyPrevious = _studyResult;
                     _studyResult = t.Result;
                     _studyResultScale = solvedScale;
+                    _studySolved = mesh;
                     _studyResultFor = o.Id;
                     _studyStale = false;
                     if (t.Result.Density.Length > 0) _plot = "density";   // [topoloji] the densities first
@@ -540,7 +543,22 @@ namespace RobotWin.Studio.Pages
         private void StudyGeometryChanged()
         {
             if (_vp.ResultModel == null) return;
+            // [sonuc-duzenleme] edit mode writes its mesh back when it is left, also when nothing was changed in it (a face picked for a load)
+            if (_studySolved != null && StudyTarget is { } o && _studyResultFor == o.Id && Same(StudyMesh(o), _studySolved)) return;
             if (StudyOutdated(Lang.T("Parça değişti: sonuç artık ona uymuyor, yeniden çözün.")) && _studyOn) BuildStudy();
+        }
+
+        /// <summary>[sonuc-duzenleme] The mesh the shown result was solved on.</summary>
+        private PolyMesh? _studySolved;
+
+        private static bool Same(PolyMesh a, PolyMesh b)
+        {
+            if (a.Vertices.Count != b.Vertices.Count || a.Faces.Count != b.Faces.Count) return false;
+            for (int v = 0; v < a.Vertices.Count; v++)
+                if ((a.Vertices[v] - b.Vertices[v]).Length > 0) return false;
+            for (int f = 0; f < a.Faces.Count; f++)
+                if (!a.Faces[f].AsSpan().SequenceEqual(b.Faces[f])) return false;
+            return true;
         }
 
         /// <summary>[katman-calisma] What the part is made of changed without its shape (its infill, the way of its layers): its study is of another part now.</summary>

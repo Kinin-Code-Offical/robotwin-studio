@@ -989,7 +989,9 @@ namespace RobotTwin.CoreSim.Modeling
                 if (patch.Length < 3) continue;
                 var normal = Vec3.Zero;
                 foreach (int f in ring) normal += flat.TryGetValue(f, out var p) ? p.Normal * m.FaceNormalRaw(f).Length : m.FaceNormalRaw(f);
-                if (PolyMesh.NewellNormal(patch, m.Vertices).Dot(normal) < 0) Array.Reverse(patch);
+                // [ic-kenar] The ring's order gives the patch the side its neighbours need. At an inner edge that is the side away from the
+                // walls: the arc lies within what the wall was filled up with, so the wall follows the arc instead
+                if (PolyMesh.NewellNormal(patch, m.Vertices).Dot(normal) < 0 && Join(output, patch, m.Vertices)) continue;
                 if (centres.Count == ring.Count && centres.Count >= 3)
                 {
                     // [fillet] every edge here is rounded: the corner is a piece of the sphere their arcs lie on
@@ -1015,6 +1017,34 @@ namespace RobotTwin.CoreSim.Modeling
             result.Vertices.Clear();
             result.Vertices.AddRange(verts);
             return result;
+        }
+
+        /// <summary>
+        /// [ic-kenar] A patch put into the face in its own plane that it shares an edge with: the face's border goes round the patch
+        /// instead of along that edge. False when no face takes it.
+        /// </summary>
+        private static bool Join(List<int[]> faces, int[] patch, List<Vec3> at)
+        {
+            var normal = PolyMesh.NewellNormal(patch, at).Normalized();
+            double size = patch.Max(v => (at[v] - at[patch[0]]).Length);
+            for (int f = 0; f < faces.Count; f++)
+            {
+                var face = faces[f];
+                for (int k = 0; k < face.Length; k++)
+                {
+                    int from = face[k], to = face[(k + 1) % face.Length], p = Array.IndexOf(patch, from);
+                    if (p < 0 || patch[(p - 1 + patch.Length) % patch.Length] != to) continue;
+                    if (Array.Exists(face, v => Math.Abs((at[v] - at[from]).Dot(normal)) > 1e-7 * Math.Max(size, (at[v] - at[from]).Length))) continue;
+                    var joined = new List<int>(face.Length + patch.Length);
+                    joined.AddRange(face.Take(k + 1));
+                    for (int i = 1; i < patch.Length - 1; i++) joined.Add(patch[(p + i) % patch.Length]);
+                    joined.AddRange(face.Skip(k + 1));
+                    faces[f] = Dedup(joined);
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

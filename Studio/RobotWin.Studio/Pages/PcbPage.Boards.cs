@@ -348,6 +348,7 @@ namespace RobotWin.Studio.Pages
 
         private void Fill()
         {
+            if (Theme.FieldFocus.Waits(_rows, Fill)) return;   // [ui-tik-kaybi]
             _rows.Children.Clear();
             var connectors = Connectors();
             foreach (var h in _s.Harnesses.ToList())

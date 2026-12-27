@@ -40,6 +40,10 @@ namespace RobotTwin.CoreSim.Sandbox
 
         public MateFeature Clone() => (MateFeature)MemberwiseClone();
 
+        /// <summary>A feature by its place and direction in the object's own frame.</summary>
+        public static MateFeature In(string objectId, MateFeatureKind kind, Vec3 at, Vec3 direction) =>
+            new MateFeature { Object = objectId, Kind = kind, X = at.X, Y = at.Y, Z = at.Z, DX = direction.X, DY = direction.Y, DZ = direction.Z };
+
         /// <summary>A feature from where it is in the world now (a picked point and its normal or axis).</summary>
         public static MateFeature At(WorldObject o, MateFeatureKind kind, Vec3 worldPoint, Vec3 worldDirection)
         {
@@ -68,7 +72,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Two faces or axes at a right angle.</summary>
         Perpendicular,
 
-        /// <summary>A point or face <see cref="WorldMate.Value"/> from a face, along its normal.</summary>
+        /// <summary>
+        /// <see cref="WorldMate.Value"/> apart: a face, an axis or a point from a face, along its normal; [bag-secim] two axes side by
+        /// side, a point from an axis, two points. Two faces or axes stay parallel to each other, an axis to its face.
+        /// </summary>
         Distance,
 
         /// <summary>The angle between two faces' normals or two axes (<see cref="WorldMate.Value"/> degrees).</summary>
@@ -98,7 +105,10 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <see cref="WorldMate.Value2"/> on B's. It places nothing (each gear sits by its own mates); in a world it becomes
         /// a gear coupling between the two parts' turning joints.
         /// </summary>
-        Gear
+        Gear,
+
+        /// <summary>[bag-secim] One on the other: a point on a point, on an axis or on a face; an axis in a face.</summary>
+        Coincident
     }
 
     public sealed class WorldMate
@@ -199,22 +209,20 @@ namespace RobotTwin.CoreSim.Sandbox
     public static class WorldMates
     {
         /// <summary>
-        /// [mate-suggest] The relation two picked features most likely mean, from how they lie now (as SolidWorks' smart
-        /// mates guess it): two faces turned towards each other rest on each other, two facing the same way are flush, two
-        /// shafts or holes in line share their axis, a shaft standing on a face is perpendicular to it and one lying along
-        /// it parallel; crosswise, perpendicular; anything else keeps its angle. Within about 25° of each case. Null for a point.
+        /// [mate-suggest] The relation two picked features most likely mean: two axes are one (however the shaft lies beside its hole),
+        /// two faces rest on each other, or are flush when they look the same way, an axis stands on a face or lies along it,
+        /// whichever it is nearer to; a point goes onto the other. A relation that holds already where they are (two faces square to
+        /// each other) is seldom the one meant. Null for a direction of no length.
         /// </summary>
         public static MateKind? Likely(MateFeatureKind a, Vec3 da, MateFeatureKind b, Vec3 db)
         {
-            if (a == MateFeatureKind.Point || b == MateFeatureKind.Point || da.Length < 1e-12 || db.Length < 1e-12) return null;
-            double dot = da.Normalized().Dot(db.Normalized()), along = Math.Abs(dot);
-            const double inLine = 0.9, across = 0.15;
-            if (a == MateFeatureKind.Plane && b == MateFeatureKind.Plane)
-                return dot < -inLine ? MateKind.Mate : dot > inLine ? MateKind.Flush : along < across ? MateKind.Perpendicular : MateKind.Angle;
-            if (a == MateFeatureKind.Axis && b == MateFeatureKind.Axis)
-                return along > inLine ? MateKind.Concentric : along < across ? MateKind.Perpendicular : MateKind.Angle;
+            if (a == MateFeatureKind.Point || b == MateFeatureKind.Point) return MateKind.Coincident;
+            if (da.Length < 1e-12 || db.Length < 1e-12) return null;
+            if (a == MateFeatureKind.Axis && b == MateFeatureKind.Axis) return MateKind.Concentric;
+            double dot = da.Normalized().Dot(db.Normalized());
+            if (a == MateFeatureKind.Plane && b == MateFeatureKind.Plane) return dot > 0.3 ? MateKind.Flush : MateKind.Mate;
             // a face and an axis: the axis along the face's normal stands on it
-            return along > inLine ? MateKind.Perpendicular : along < across ? MateKind.Parallel : MateKind.Angle;
+            return Math.Abs(dot) > 0.7 ? MateKind.Perpendicular : MateKind.Parallel;
         }
 
         /// <summary>Whether a relation can join these two kinds of feature.</summary>
@@ -223,7 +231,8 @@ namespace RobotTwin.CoreSim.Sandbox
             MateKind.Mate or MateKind.Flush => a == MateFeatureKind.Plane && b == MateFeatureKind.Plane,
             MateKind.Concentric => a == MateFeatureKind.Axis && b == MateFeatureKind.Axis,
             MateKind.Parallel or MateKind.Perpendicular or MateKind.Angle or MateKind.LimitAngle => a != MateFeatureKind.Point && b != MateFeatureKind.Point,
-            MateKind.Distance or MateKind.LimitDistance => a == MateFeatureKind.Plane,
+            MateKind.Distance or MateKind.LimitDistance => true,
+            MateKind.Coincident => a == MateFeatureKind.Point || b == MateFeatureKind.Point || a != b,
             MateKind.Symmetric => a == b,   // [mate-adv] its plane comes third
             MateKind.Width => a == MateFeatureKind.Plane && b == MateFeatureKind.Plane,
             MateKind.Gear => a == MateFeatureKind.Axis && b == MateFeatureKind.Axis,
@@ -243,25 +252,118 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <param name="d">[mate-adv] Width: the tab's other face (on <paramref name="b"/>'s part).</param>
         public static (WorldMate Mate, MateResult Result) Add(WorldDocument w, MateKind kind, MateFeature a, MateFeature b, double value = 0, double value2 = 0, MateFeature? c = null, MateFeature? d = null)
         {
+            var mate = new WorldMate { Id = NewId(w), Kind = kind, A = a, B = b, C = c, D = d, Value = value, Value2 = value2 };
+            return (mate, Put(w, mate));
+        }
+
+        /// <summary>The first free mate id.</summary>
+        public static string NewId(WorldDocument w)
+        {
+            int n = 1;
+            while (w.Mates?.Any(m => m.Id == "MT" + n) == true) n++;
+            return "MT" + n;
+        }
+
+        /// <summary>
+        /// [bag-duzenle] Puts a mate in the place of the one with its id, or adds it, and solves; one that contradicts the others is
+        /// taken back (the one that was there comes back).
+        /// </summary>
+        /// <param name="turned">Hold it the other way round than the nearest (<see cref="TurnOver"/>), for a mate that holds both ways.</param>
+        public static MateResult Put(WorldDocument w, WorldMate mate, bool turned = false)
+        {
+            if (turned && TurnsOver(mate.Kind, mate.A.Kind, mate.B.Kind) && Put(w, mate) is { State: not MateState.Conflicting } held)
+                return TurnOver(w, mate) == null ? held : Solve(w);
             w.Mates ??= new List<WorldMate>();
-            var used = new HashSet<string>(w.Mates.Select(m => m.Id), StringComparer.Ordinal);
-            string id = "";
-            for (int i = 1; ; i++)
-            {
-                id = "MT" + i;
-                if (!used.Contains(id)) break;
-            }
-
-            var mate = new WorldMate { Id = id, Kind = kind, A = a, B = b, C = c, D = d, Value = value, Value2 = value2 };
-            w.Mates.Add(mate);
+            int at = w.Mates.FindIndex(m => m.Id == mate.Id);
+            var had = at >= 0 ? w.Mates[at] : null;
+            if (had != null) w.Mates[at] = mate;
+            else w.Mates.Add(mate);
             var r = Solve(w);
-            if (r.State == MateState.Conflicting)
+            if (r.State != MateState.Conflicting) return r;
+            if (had != null) w.Mates[at] = had;
+            else w.Mates.Remove(mate);
+            if (w.Mates.Count == 0) w.Mates = null;
+            return r;
+        }
+
+        /// <summary>[bag-secim] How far apart (m) or at what angle (degrees) two features stand now, as a mate of this kind measures it.</summary>
+        public static double Now(WorldDocument w, MateKind kind, MateFeature a, MateFeature b)
+        {
+            (Vec3, Vec3) At(MateFeature f)
             {
-                w.Mates.Remove(mate);
-                if (w.Mates.Count == 0) w.Mates = null;
+                var o = w.Find(f.Object)!;
+                return (o.Pose.ToWorld(f.Origin), o.Pose.Orientation.Rotate(f.Direction).Normalized());
             }
 
-            return (mate, r);
+            var ((pa, da), (pb, db)) = (At(a), At(b));
+            if (kind is MateKind.Angle or MateKind.LimitAngle)
+            {
+                double between = Math.Atan2(da.Cross(db).Length, da.Dot(db)) * 180 / Math.PI;
+                return a.Kind == b.Kind ? between : Math.Abs(90 - between);   // an axis's to the face it leans to
+            }
+
+            return Apart(a.Kind, pa, da, b.Kind, pb, db);
+        }
+
+        /// <summary>
+        /// How far one feature is from another: along a face's normal (either of them the face; signed), square to an axis, or straight
+        /// between two points.
+        /// </summary>
+        private static double Apart(MateFeatureKind a, Vec3 pa, Vec3 da, MateFeatureKind b, Vec3 pb, Vec3 db)
+        {
+            if (a == MateFeatureKind.Plane) return (pb - pa).Dot(da);
+            if (b == MateFeatureKind.Plane) return (pa - pb).Dot(db);
+            var way = pb - pa;
+            if (a == MateFeatureKind.Axis) way -= da * way.Dot(da);
+            else if (b == MateFeatureKind.Axis) way -= db * way.Dot(db);
+            return way.Length;
+        }
+
+        /// <summary>Two faces or two axes a distance apart run side by side, an axis a distance from a face runs along it; a point has no direction to hold.</summary>
+        private static void SideBySide(WorldMate m, Vec3 da, Vec3 db, Vec3 u, Vec3 v, List<double> rows)
+        {
+            if (m.A.Kind == MateFeatureKind.Point || m.B.Kind == MateFeatureKind.Point) return;
+            if (m.A.Kind != m.B.Kind)
+            {
+                rows.Add(da.Dot(db));
+                return;
+            }
+
+            rows.Add(u.Dot(db));
+            rows.Add(v.Dot(db));
+        }
+
+        /// <summary>[bag-secim] Whether a mate holds as well with its second part turned end over end: which way round is then the user's to say (<see cref="TurnOver"/>).</summary>
+        public static bool TurnsOver(MateKind kind, MateFeatureKind a, MateFeatureKind b) =>
+            a != MateFeatureKind.Point && b != MateFeatureKind.Point
+            && (a == b ? kind is MateKind.Concentric or MateKind.Parallel or MateKind.Distance or MateKind.LimitDistance : kind == MateKind.Perpendicular);
+
+        /// <summary>
+        /// Turns the part a mate moves half round about a line across the mate's direction, through what was picked on it: the mate
+        /// solved then holds it the other way round. The second part with what is screwed to it, or the first where that one is fixed.
+        /// Null when both are.
+        /// </summary>
+        public static string? TurnOver(WorldDocument w, WorldMate mate)
+        {
+            var groups = Groups(w, new List<WorldMate> { mate });
+            foreach (var f in new[] { mate.B, mate.A })
+            {
+                if (w.Find(f.Object) is not { } o || !groups.TryGetValue(o.Id, out var g) || g.Members.Any(m => m.IsStatic)) continue;
+                var (across, _) = Square(f.Direction.Normalized());
+                Vec3 at = o.Pose.ToWorld(f.Origin), line = o.Pose.Orientation.Rotate(across).Normalized();
+                var half = new Quat(line.X, line.Y, line.Z, 0);
+                foreach (var m in g.Members)
+                {
+                    var p = at + half.Rotate(m.Pose.Position - at);
+                    var (roll, pitch, yaw) = (half * m.Pose.Orientation).Normalized().ToEuler();
+                    (m.Pose.X, m.Pose.Y, m.Pose.Z) = (p.X, p.Y, p.Z);
+                    (m.Pose.Roll, m.Pose.Pitch, m.Pose.Yaw) = (roll * 180 / Math.PI, pitch * 180 / Math.PI, yaw * 180 / Math.PI);
+                }
+
+                return o.Id;
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -320,9 +422,8 @@ namespace RobotTwin.CoreSim.Sandbox
             var movable = groups.Values.Distinct().Where(g => !g.Grounded).ToList();
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
-            var start = new double[n];
             var active = new HashSet<int>();   // [mate-limit] the limits standing at one of their ends: those hold like an equation
-            var (sol, r, it) = LeastSquares.MinNorm(new MateEquations(mates, groups, n, rank: false), start, 1e-10);
+            var (sol, r, it) = Meeting(mates, groups, n, round: explain);
             result.Iterations = it;
             result.Residual = r.Length == 0 ? 0 : LeastSquares.Max(r);
             if (result.Residual > 1e-7)
@@ -373,6 +474,96 @@ namespace RobotTwin.CoreSim.Sandbox
             return result;
         }
 
+        /// <summary>
+        /// The least motion from where the parts stand that meets every mate. [bag-secim] A face looking exactly the wrong way, or two that
+        /// must be parallel standing square to each other, have no way to begin turning by themselves (every way round is as good as
+        /// another), so with <paramref name="round"/> the part is tried turned by what is missing too, first about what its other mates
+        /// hold it by, before the mates are said to contradict.
+        /// </summary>
+        private static (double[] X, double[] Residual, int Iterations) Meeting(List<WorldMate> mates, Dictionary<string, Group> groups, int n, bool round)
+        {
+            var equations = new MateEquations(mates, groups, n, rank: false);
+            var first = LeastSquares.MinNorm(equations, new double[n], 1e-10);
+            if (!round || n == 0 || first.Item2.Length == 0 || LeastSquares.Max(first.Item2) <= 1e-7) return first;
+            var rest = new double[n];
+            int tries = 0;
+            foreach (var m in mates)
+            {
+                double missing = Missing(m, Place(m.A, groups, rest).D, Place(m.B, groups, rest).D);
+                if (Math.Abs(missing) < 0.02) continue;
+                foreach (string id in new[] { m.B.Object, m.A.Object })
+                {
+                    var g = groups[id];
+                    if (g.Grounded || g.Index < 0) continue;
+                    foreach (var about in Abouts(m, g))
+                        foreach (double turn in Math.Abs(missing) < Math.PI - 1e-6 ? new[] { missing, -missing } : new[] { missing })
+                        {
+                            if (++tries > 40) return first;
+                            var start = new double[n];
+                            (start[g.Index], start[g.Index + 1], start[g.Index + 2]) = (about.X * turn, about.Y * turn, about.Z * turn);
+                            var (x, r, it) = LeastSquares.MinNorm(equations, start, 1e-10);
+                            if (LeastSquares.Max(r) <= 1e-7) return (x, r, it);
+                        }
+                }
+            }
+
+            return first;
+
+            // how far the two directions are from the angle the mate asks for (radians); 0 for one that asks for none
+            static double Missing(WorldMate m, Vec3 da, Vec3 db)
+            {
+                double now = Math.Acos(Math.Max(-1, Math.Min(1, da.Normalized().Dot(db.Normalized())))), nearer = Math.Min(now, Math.PI - now);
+                bool point = m.A.Kind == MateFeatureKind.Point || m.B.Kind == MateFeatureKind.Point, alike = m.A.Kind == m.B.Kind;
+                return m.Kind switch
+                {
+                    MateKind.Mate => Math.PI - now,
+                    MateKind.Flush => now,
+                    MateKind.Concentric or MateKind.Parallel when alike => nearer,
+                    MateKind.Perpendicular when alike => Math.PI / 2 - now,
+                    MateKind.Parallel => Math.PI / 2 - now,   // [eksen-yuz] an axis along a face is square to its normal
+                    MateKind.Perpendicular => nearer,
+                    MateKind.Distance or MateKind.LimitDistance => point ? 0 : alike ? nearer : Math.PI / 2 - now,
+                    MateKind.Coincident => point ? 0 : Math.PI / 2 - now,
+                    MateKind.Angle or MateKind.LimitAngle when !alike && !point => Lean(m, Math.PI / 2 - nearer) * (now <= Math.PI / 2 ? -1 : 1),
+                    MateKind.Angle => m.Value * Math.PI / 180 - now,
+                    MateKind.LimitAngle => Math.Max(Math.Min(m.Value, m.Value2) * Math.PI / 180, Math.Min(Math.Max(m.Value, m.Value2) * Math.PI / 180, now)) - now,
+                    _ => 0
+                };
+            }
+
+            // how much steeper an axis must lean to a face than it does
+            static double Lean(WorldMate m, double leans)
+            {
+                double a = m.Value * Math.PI / 180, b = m.Kind == MateKind.LimitAngle ? m.Value2 * Math.PI / 180 : a;
+                return Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), leans)) - leans;
+            }
+
+            // the ways a part may be held by its other mates, then those across the one that is not met
+            List<Vec3> Abouts(WorldMate wrong, Group g)
+            {
+                var held = new List<Vec3>();
+                foreach (var m in mates)
+                    if (m != wrong)
+                        foreach (var f in m.Features)
+                            if (groups[f.Object] == g && f.Kind != MateFeatureKind.Point) Take(held, Place(f, groups, rest).D.Normalized());
+                var way = Place(wrong.A, groups, rest).D.Normalized();
+                var ways = new List<Vec3>();
+                foreach (var d in held) Take(ways, d);
+                foreach (var d in held) Take(ways, way.Cross(d));
+                var (u, v) = Square(way);
+                Take(ways, u);
+                Take(ways, v);
+                return ways.Take(8).ToList();
+            }
+
+            static void Take(List<Vec3> list, Vec3 d)
+            {
+                if (d.Length < 1e-6) return;
+                d = d.Normalized();
+                if (!list.Any(x => Math.Abs(x.Dot(d)) > 0.9999)) list.Add(d);
+            }
+        }
+
         /// <summary>The most mates whose contradiction is traced to its mates.</summary>
         private const int ExplainUpTo = 80;
 
@@ -384,7 +575,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var movable = groups.Values.Distinct().Where(g => !g.Grounded).ToList();
             for (int i = 0; i < movable.Count; i++) movable[i].Index = 6 * i;
             int n = 6 * movable.Count;
-            var (_, r, _) = LeastSquares.MinNorm(new MateEquations(mates, groups, n, rank: false), new double[n], 1e-10);
+            var (_, r, _) = Meeting(mates, groups, n, round: mates.Count <= 12);
             return r.Length == 0 || LeastSquares.Max(r) <= 1e-7;
         }
 
@@ -490,7 +681,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             var mates = w.Mates?.Where(m => m.Features.All(f => w.Find(f.Object) != null)).ToList() ?? new List<WorldMate>();
             var mine = mates.FirstOrDefault(m => m.Kind != MateKind.Gear && m.Features.Any(f => f.Object == objectId));   // a gear places nothing
-            if (mine == null) return (null, new Told("ilişkisi yok", "it has no mates"));
+            if (mine == null) return (null, new Told("bağı yok", "it has no mates"));
             var groups = Groups(w, mates);
             var g = groups[objectId];
             if (g.Grounded) return (null, new Told("bu parça yerinde duruyor; eklemi ona bağlanan parçada kurun", "it stays where it is: make the joint of the part mated to it"));
@@ -637,9 +828,50 @@ namespace RobotTwin.CoreSim.Sandbox
             if (m.Kind is not (MateKind.LimitDistance or MateKind.LimitAngle)) return null;
             var (pa, da) = Place(m.A, groups, x);
             var (pb, db) = Place(m.B, groups, x);
-            if (m.Kind == MateKind.LimitDistance) return ((pb - pa).Dot(da), Math.Min(m.Value, m.Value2), Math.Max(m.Value, m.Value2));
+            if (m.Kind == MateKind.LimitDistance) return (Apart(m.A.Kind, pa, da, m.B.Kind, pb, db), Math.Min(m.Value, m.Value2), Math.Max(m.Value, m.Value2));
+            if (AxisAndFace(m))
+            {
+                double s1 = Math.Sin(m.Value * Math.PI / 180), s2 = Math.Sin(m.Value2 * Math.PI / 180);
+                return (Math.Abs(da.Dot(db)), Math.Min(s1, s2), Math.Max(s1, s2));
+            }
+
             double c1 = Math.Cos(m.Value * Math.PI / 180), c2 = Math.Cos(m.Value2 * Math.PI / 180);
             return (da.Dot(db), Math.Min(c1, c2), Math.Max(c1, c2));
+        }
+
+        /// <summary>This near to in line (degrees) an angle mate is held by the directions' two crosswise parts, not by a cosine that is level there.</summary>
+        private const double LevelDeg = 0.02;
+
+        /// <summary>
+        /// [eksen-yuz] An axis with a face: "parallel", "perpendicular" and the angle between them are the axis's to the face itself, not to
+        /// its normal. Compared as the two directions they came out the other way round: a shaft made perpendicular to a face lay down on it.
+        /// </summary>
+        private static bool AxisAndFace(WorldMate m) => m.A.Kind != m.B.Kind && m.A.Kind != MateFeatureKind.Point && m.B.Kind != MateFeatureKind.Point;
+
+        /// <summary>
+        /// [eksen-yuz] The mates of an axis with a face in a file written before they were held so: the parts stand as the old way held
+        /// them, and the mate is named after what that is. One that holds as it is named stays.
+        /// </summary>
+        internal static void NamedAsHeld(WorldDocument w)
+        {
+            foreach (var m in w.Mates ?? Enumerable.Empty<WorldMate>())
+            {
+                if (!AxisAndFace(m) || m.Kind is not (MateKind.Parallel or MateKind.Perpendicular or MateKind.Angle or MateKind.LimitAngle) || w.Find(m.A.Object) == null || w.Find(m.B.Object) == null) continue;
+                double lean = Now(w, MateKind.Angle, m.A, m.B), off = 90 - lean;   // to the face, and to its normal
+                const double near = 0.01;
+                switch (m.Kind)
+                {
+                    case MateKind.Parallel when off < near:
+                        m.Kind = MateKind.Perpendicular;
+                        break;
+                    case MateKind.Perpendicular when lean < near:
+                        m.Kind = MateKind.Parallel;
+                        break;
+                    case MateKind.Angle when Math.Abs(lean - m.Value) > near && Math.Abs(off - Math.Min(m.Value, 180 - m.Value)) < near:
+                        m.Value = Math.Round(lean, 6);
+                        break;
+                }
+            }
         }
 
         /// <summary>[seyrek-cozum] The mates as equations of their groups' unknowns: each mate reads those of the parts it names.</summary>
@@ -700,15 +932,63 @@ namespace RobotTwin.CoreSim.Sandbox
                     rows.Add((pb - pa).Dot(u));
                     rows.Add((pb - pa).Dot(v));
                     break;
-                case MateKind.Parallel:
+                case MateKind.Parallel or MateKind.Perpendicular when (m.Kind == MateKind.Parallel) != AxisAndFace(m):
                     rows.Add(u.Dot(db));
                     rows.Add(v.Dot(db));
                     break;
-                case MateKind.Perpendicular:
+                case MateKind.Parallel or MateKind.Perpendicular:
                     rows.Add(da.Dot(db));
                     break;
                 case MateKind.Distance:
-                    rows.Add((pb - pa).Dot(da) - m.Value);
+                    SideBySide(m, da, db, u, v, rows);
+
+                    // beside an axis or a point there is no other side: a distance is never less than nothing there
+                    rows.Add(Apart(m.A.Kind, pa, da, m.B.Kind, pb, db) - (m.A.Kind == MateFeatureKind.Plane || m.B.Kind == MateFeatureKind.Plane ? m.Value : Math.Abs(m.Value)));
+                    break;
+                case MateKind.Coincident:
+                {
+                    // [bag-secim] the face first, then the axis, then the point
+                    var (first, p, d) = (m.A.Kind, pa, da);
+                    var (second, q, e) = (m.B.Kind, pb, db);
+                    if (first > second) ((first, p, d), (second, q, e)) = ((second, q, e), (first, p, d));
+                    var (du, dv) = Square(d);
+                    if (first == MateFeatureKind.Plane)
+                    {
+                        if (second == MateFeatureKind.Axis) rows.Add(d.Dot(e));
+                        rows.Add((q - p).Dot(d));
+                    }
+                    else if (first == MateFeatureKind.Axis)
+                    {
+                        rows.Add((q - p).Dot(du));
+                        rows.Add((q - p).Dot(dv));
+                    }
+                    else
+                    {
+                        rows.Add(q.X - p.X);
+                        rows.Add(q.Y - p.Y);
+                        rows.Add(q.Z - p.Z);
+                    }
+
+                    break;
+                }
+
+                // [aci-uc] in line, a cosine is level: the angle came out a few thousandths of a degree off and the freedom counted wrong
+                case MateKind.Angle when AxisAndFace(m) && Math.Abs(m.Value - 90) < LevelDeg:
+                    rows.Add(u.Dot(db));
+                    rows.Add(v.Dot(db));
+                    break;
+                case MateKind.Angle when !AxisAndFace(m) && (Math.Abs(m.Value) < LevelDeg || Math.Abs(m.Value - 180) < LevelDeg):
+                {
+                    var e = m.Value < 90 ? db - da : db + da;
+                    if (rank) e = new Vec3(u.Dot(db), v.Dot(db), 0);
+                    rows.Add(e.X);
+                    rows.Add(e.Y);
+                    if (!rank) rows.Add(e.Z);
+                    break;
+                }
+
+                case MateKind.Angle when AxisAndFace(m):
+                    rows.Add(Math.Abs(m.Value) < LevelDeg ? da.Dot(db) : Math.Abs(da.Dot(db)) - Math.Sin(m.Value * Math.PI / 180));
                     break;
                 case MateKind.Angle:
                     rows.Add(da.Dot(db) - Math.Cos(m.Value * Math.PI / 180));
@@ -777,6 +1057,8 @@ namespace RobotTwin.CoreSim.Sandbox
                 case MateKind.LimitDistance:
                 case MateKind.LimitAngle:
                 {
+                    if (m.Kind == MateKind.LimitDistance) SideBySide(m, da, db, u, v, rows);
+
                     var (value, lo, hi) = Limit(m, groups, x)!.Value;
                     if (!rank) rows.Add(value < lo ? value - lo : value > hi ? value - hi : 0);   // zero anywhere inside
                     else if (active != null && active.Contains(k)) rows.Add(value - (Math.Abs(value - lo) <= Math.Abs(value - hi) ? lo : hi));

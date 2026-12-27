@@ -178,6 +178,7 @@ namespace RobotWin.Studio.Pages
         private void BuildAssembliesPalette()
         {
             var list = _main.ProjectAssemblies().ToList();
+            _assembliesShown = string.Join("|", list);
             Palette.Children.Add(Caption("Projenin montajları"));
             if (list.Count == 0) Palette.Children.Add(Note(Lang.T("Projede montaj yok")));
             foreach (var (title, path) in list)
@@ -187,6 +188,17 @@ namespace RobotWin.Studio.Pages
             }
 
             Palette.Children.Add(Action("Dosyadan montaj ekle…", AddAssemblyFromFile));
+        }
+
+        private string _assembliesShown = string.Empty;
+
+        /// <summary>
+        /// [montaj-listesi] The project's folder was read again. A world opened with its project was shown before the project was known,
+        /// and its Montajlar tab went on saying that there were none.
+        /// </summary>
+        internal void ProjectRead()
+        {
+            if (TabBoards.IsChecked == true && World?.IsAssembly == false && _assembliesShown != string.Join("|", _main.ProjectAssemblies())) BuildLibrary();
         }
 
         /// <summary>An assembly from a file picked, put into the world.</summary>

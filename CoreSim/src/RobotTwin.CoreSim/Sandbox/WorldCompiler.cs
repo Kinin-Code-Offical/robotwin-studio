@@ -401,9 +401,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         int id = Key(k);
                         if (first < 0) first = id;
                         else Union(id, first);
-                        int s = pin.Name.StartsWith("GND", StringComparison.OrdinalIgnoreCase) ? 4
-                            : pin.Name == "-" || pin.Name == "V-" ? 3
-                            : pin.Name == "K" || pin.Name == "E" || pin.Name == "S" || pin.Name == "B" ? 1 : 0;
+                        int s = CircuitCompiler.GroundLikeness(def, pin.Name);
                         score[k] = Math.Max(score.TryGetValue(k, out int old) ? old : 0, s);
                     }
                 }

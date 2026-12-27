@@ -138,6 +138,15 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            dlg.WindowStartupLocation = WindowStartupLocation.Manual;
+            dlg.Loaded += (_, _) =>
+            {
+                if (PresentationSource.FromVisual(Scene)?.CompositionTarget is not { } screen) return;
+                var left = screen.TransformFromDevice.Transform(Scene.PointToScreen(new Point(0, 0)));
+                var right = screen.TransformFromDevice.Transform(Scene.PointToScreen(new Point(Scene.ActualWidth, 0)));
+                dlg.Left = Math.Max(left.X, right.X - dlg.ActualWidth - 8);   // [yan-pencere] beside what it tells of: in the middle it covered the part
+                dlg.Top = right.Y + 8;
+            };
             dlg.Show();
         }
 

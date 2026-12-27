@@ -69,6 +69,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(AssemblyFit.Of(w, mate, Meshes).ThroughOk);   // pressed in on purpose
         }
 
+        /// <summary>[gecme-uzakta] A Ø14 boss under a Ø3.2 screw hole, one axis: nothing to press in; a shaft a little wide says so even before it is in.</summary>
+        [Theory]
+        [InlineData(14.0, 0.02, true)]
+        [InlineData(3.3, 0.02, false)]
+        [InlineData(14.0, 0.0, false)]
+        public void ABossBesideAHoleIsNotItsShaft(double diameterMm, double under, bool unknown)
+        {
+            var (w, mate) = Assembly(diameterMm);
+            w.Find(mate.B.Object)!.Pose.Z = -under;
+            var f = AssemblyFit.Of(w, mate, Meshes);
+            _out.WriteLine($"{f.Kind} {f.Unknown}: {f.Reason} / {f.ReasonEnglish}");
+            Assert.Equal(unknown, f.Unknown);
+            if (!unknown) Assert.Equal(FitKind.Interference, f.Kind);
+        }
+
         [Fact]
         public void AShaftCannotRunPastABlindHolesClosedEnd()
         {

@@ -621,6 +621,7 @@ namespace RobotTwin.CoreSim.Automation
                     if (source.Montaj.Objects.Count == 0) throw ApiException.BadParam("path", "the project has nothing to put in a world (no physical part)");
                     var at = Pose(op, new WorldPose());
                     if (J.Num(op, "yaw_deg", -3600, 3600) is { } yaw) at.Yaw = yaw;
+                    if (!op.ContainsKey("position")) at = WorldRobots.FreePlace(doc, source.Montaj, _host.Library, at);   // [bos-yer]
                     return WorldRobots.Place(doc, source.Montaj, path, at, J.Str(op, "name"), source.Hash).Id;
                 }
 

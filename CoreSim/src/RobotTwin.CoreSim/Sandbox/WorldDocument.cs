@@ -1222,6 +1222,7 @@ namespace RobotTwin.CoreSim.Sandbox
             world.Created = manifest.Created;
             if (RobotWinFormats.ReadBytes(zip, "terrain.bin") is { } terrain) world.Terrain = TerrainMap.FromBytes(terrain); // [terrain]
             WorldBelongings.DropOrphans(world);
+            WorldMates.NamedAsHeld(world);   // [eksen-yuz]
             return world;
         }
 

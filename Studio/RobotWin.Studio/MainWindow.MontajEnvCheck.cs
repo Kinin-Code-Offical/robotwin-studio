@@ -88,6 +88,27 @@ namespace RobotWin.Studio
                 Check("montaj dünyada, dosyasına bağlı", first != null, first == null ? "yok" : first.Name + " · " + first.SourcePath);
                 int before = first != null ? Members(first) : 0;
 
+
+                // [baska-dunya] another project's world and assembly open beside: this project's things do not go into them
+                string elsewhere = folder + "-baska";
+                Directory.CreateDirectory(elsewhere);
+                string otherWorld = Path.Combine(elsewhere, "Baska" + WorldDocument.Extension), otherMontaj = Path.Combine(elsewhere, "Baska montaj" + WorldDocument.Extension);
+                new WorldDocument { Title = "Baska" }.Save(otherWorld);
+                new WorldDocument { Title = "Baska montaj", IsAssembly = true }.Save(otherMontaj);
+                W.Close(worldTab);
+                OpenFile(otherWorld);
+                OpenFile(otherMontaj);
+                var (theirs, theirMontaj) = (W.FindOpen(otherWorld)!, W.FindOpen(otherMontaj)!);
+                OpenProject(folder, montajPath);
+                tab = W.ActiveDocument;
+                TryInWorld();
+                worldTab = W.ActiveDocument;
+                Check("başka projenin dünyasına girmez", theirs.World!.Objects.Count == 0 && worldTab != theirs && worldTab.World is { IsAssembly: false }, worldTab.TabTitle);
+                Check("başka projenin montajına girmez", theirMontaj.World!.Objects.Count == 0);
+                W.Close(theirs);
+                W.Close(theirMontaj);
+                Directory.Delete(elsewhere, true);
+
                 // back in the assembly: the second part, then Dünyada dene again: the same one brought up to date
                 W.Activate(tab);
                 Navigate("world");

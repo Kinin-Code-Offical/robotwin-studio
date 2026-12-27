@@ -164,6 +164,7 @@ The keys on this page are the defaults. In **Settings → Keyboard shortcuts** y
 | --- | --- |
 | K | Draw cable |
 | B | Connect |
+| H | Mate: place two parts by a face, an edge, an axis or a point. Enter adds it, Tab goes to the next thing under the pointer, Backspace lets the last pick go, Esc all of them |
 | Esc | Cancel / select tool |
 | W / E / R / Y / T / Q | Move / rotate / scale / all-in-one / rect handles / no handles |
 | Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste (with what is mounted) |

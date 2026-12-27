@@ -274,6 +274,13 @@ namespace RobotWin.Studio.Shell
             }
         }
 
+        /// <summary>[kivrik-sekme] The arrow folds the bottom and opens it on the picked tab, which is told as a tab just picked is: it opened empty until a run changed.</summary>
+        internal void FoldBottom()
+        {
+            BottomHidden = !_bottomHidden;
+            if (PickedTab is { } tab && IsShowing(tab.Key)) Shown?.Invoke(tab.Key);
+        }
+
         private Button? _more;
         private Button[] _tabButtons = Array.Empty<Button>();   // the picked tab's own: gone while the bottom is folded
 
@@ -401,9 +408,11 @@ namespace RobotWin.Studio.Shell
                     Dock(it, it.LastDocked);
                     break;
                 case DockPlace.Bottom:
+                    bool untold = it.Chip?.IsChecked == true && !IsShowing(key);   // the folded bottom's picked tab: its chip says nothing
                     if (_bottomHidden) BottomHidden = false;
                     if (it.Chip != null) it.Chip.IsChecked = true;
                     SyncTabs();
+                    if (untold) Shown?.Invoke(key);
                     break;
             }
         }
@@ -853,7 +862,7 @@ namespace RobotWin.Studio.Shell
             };
             var fold = IconButton("I.ChevronDown", 12, "Alt bölmeyi katla: yalnız sekmeleri kalır");
             _foldIcon = fold.Content as Theme.Icon;
-            fold.Click += (_, _) => BottomHidden = !_bottomHidden;
+            fold.Click += (_, _) => FoldBottom();
             foreach (var b in new[] { pop, more, close, fold }) buttons.Children.Add(b);
             _tabButtons = new[] { pop, more, close };
             row.Children.Add(buttons);
@@ -1002,7 +1011,7 @@ namespace RobotWin.Studio.Shell
 
             menu.Items.Add(new Separator());
             var bottom = new MenuItem { Header = "Alt bölmeyi göster", IsChecked = !_bottomHidden };
-            bottom.Click += (_, _) => BottomHidden = !_bottomHidden;
+            bottom.Click += (_, _) => FoldBottom();
             menu.Items.Add(bottom);
             menu.Items.Add(Command("Sol ve sağ panelleri yer değiştir", SwapSides));
             menu.Items.Add(Command("Ayrı pencereleri geri yerleştir", DockAll, _items.Any(i => i.Place == DockPlace.Float)));

@@ -62,7 +62,7 @@ Denetçi bileşen kartlarından oluşur: **Konum ve yön**, **Fizik**, nesnenin 
 ## Ekranın bölümleri
 
 - **Üst araç çubuğu** (yalnız simgeler; adları ipucunda):
-  - Solda: dünyanın ya da montajın simgesi, geri al / yinele, **Bağla** grubu (kablo K, eklem B, hizala H, ip) ve cetvel (M). Bir gruba basılı tutunca ya da sağ tıklayınca öteki araçları açılır. Montaj'da bağlama araçları, sabitle, patlatılmış görünüm ve denetimler ortadadır.
+  - Solda: dünyanın ya da montajın simgesi, geri al / yinele, **Bağla** grubu (kablo K, eklem B, bağ H, ip) ve cetvel (M). Bir gruba basılı tutunca ya da sağ tıklayınca öteki araçları açılır. Montaj'da bağlama araçları, sabitle, patlatılmış görünüm ve denetimler ortadadır.
   - Ortada: çalıştır / duraklat, 10 ms ilerlet, durdur ve başa dön, kayıt ve hız (1× gerçek zaman).
   - Sağda: kamera, kamera takibi, hepsini sığdır ve **Görünüm** (sahne + oyun, kaplamalar, panellerin yeri).
 - **Seçimin yanındaki çubuk:** sığdır, döndürme adımı kadar çevir, çoğalt, sabitle, etkinleştir, bağla ve sil; Montaj'da desenle çoğalt da vardır.
@@ -831,19 +831,31 @@ Akım sınırını sürücünün **Akım sınırı** değeriyle ayarlayın; bu, 
 
 **Arduino ile Z ekseni:** **Arduino ile step motorlu Z ekseni** şablonundaki `z-axis-stepper` yazılımı (yerleşik, kütüphanesiz) bir Uno'dan A4988'i sürer: D2 → DIR, D3 → STEP, D8 → EN. Taşıyıcıyı T8 vidalı milde 40 mm kaldırır ve indirir. Hızı sabit ivmeyle artırıp azaltır (AccelStepper'ın yaptığı rampa). Rampasız tam hızla başlayan motor durur, rampayla başlayan izler.
 
-**Montaj ilişkileri:** parçaları yüzlerinden ve eksenlerinden birbirine göre yerleştirin. Araç çubuğundaki **Hizala** aracını (H) seçin, iki parçada birer yüz ya da eksen tıklayın; milin, tekerin ya da dişlinin yuvarlak yanına tıklamak ekseni seçer. Açılan menüde uygun ilişkiler çıkar; ikisinin şimdiki duruşundan en olası olanı en üstte, kalın ve **önerilen** yazılıdır, Enter onu kurar (karşılıklı yüzler yüz yüze, aynı yöne bakanlar aynı hizada, aynı doğrultudaki eksenler eş eksenli, yüze dik duran mil dik):
-- **Yüz yüze:** iki yüz birbirine dayanır.
-- **Aynı hizada:** iki yüz aynı yöne bakar ve aynı düzlemde durur.
-- **Eş eksenli:** mil deliğinde.
-- **Paralel**, **dik**, **mesafe** ve **açı**.
-- **Mesafe sınırı** ve **açı sınırı**: parça bir aralıkta serbesttir; aralığın dışındaysa yakın ucuna getirilir. Şimdiki değerin çevresinde (±10 mm, ±15°) gelir, iki ucu denetçide **En az** ve **En çok** ile değiştirilir. Aralığın içindeyken serbestlik sayısını azaltmaz ve tekrar sayılmaz.
-- **Simetrik** ve **Genişlik** (menüde üç noktayla biter, ek seçim ister): **Simetrik** için iki yüz, iki eksen ya da iki noktadan sonra herhangi bir parçada simetri düzlemi olacak yüzü tıklayın; ikinci, birincinin o düzlemdeki ayna görüntüsüne oturur. **Genişlik** için önce oluğun bir yüzünü, sonra tırnağın bir yüzünü, ardından oluğun öbür yüzünü ve tırnağın öbür yüzünü tıklayın; tırnak oluğun tam ortasına, yüzleri oluğunkilere paralel oturur (oluk tek parçada ya da iki duvarda olabilir). Denetçideki **Ortadan kayma** tırnağı ortadan kaydırır. Esc yarım seçimi bırakır.
-
-Sabit parça yerinde kalır, öteki parça olabildiğince az hareketle yerine oturur. Vidalı ya da gruplu parçalar onunla birlikte gider. Parçanın denetçisinde **Montaj ilişkileri** bölümü vardır. Burada aralıkları ve açıları değiştirebilir, ilişkiyi kaldırabilirsiniz; parçanın kaç serbestliği kaldığı da yazar. Örneğin deliğindeki milin iki serbestliği kalır (kayar ve döner), omzu da yatağa dayanırsa bire iner.
-
-İlişkiler parçayı yerleştirir; çalışırken parçayı tutan eklemdir. Bir ya da hiç serbestlik kaldığında **İlişkilerden eklem kur** düğmesi o eklemi kurar: dönmek kaldıysa ekseninde menteşe, kaymak kaldıysa kızak, hiçbiri kalmadıysa sabit bağlantı. Öteki ilişkilerle çelişen bir ilişki eklenmez ve çeliştiği ilişkiler adıyla yazılır. Bir parçayı sürüklediğinizde ona bağlı parçalar da ilişkileriyle birlikte gelir.
-
 Fizik bir animasyon değildir. Dişliler ve vida kısıt çözücüyle bağlanır (sanayideki çok gövdeli dinamik programları da böyle yapar). Motorun torkunu yük, verim, boşluk ve rulman sürtünmesi belirler. Dişlerin birbirine tek tek değmesini çarpışmayla çözmek hem yavaş hem kararsız olurdu; dişliler bu yüzden kendi gövdelerinde değil, kavrama kısıtında buluşur. Kendi 3B modelinizi kullanmak isterseniz **Bağla** aracıyla menteşe ya da kızak kurun, sonra **Bileşen ekle → Dişli, kayış, vidalı mil, kam** ile eşleyin. Fizik aynı yoldan çalışır.
+
+### Bağlar: parçaları yüzünden, kenarından, ekseninden yerleştirmek
+
+![Bağ paneli: göbeğin deliği ve mil seçili, mil Eş eksenli olarak yerinde gösteriliyor](../images/mate-panel.png)
+
+Araç çubuğundaki **Bağ** aracını (H) seçin. İmlecin altındaki yüz, delik, mil, kenar ya da köşe tıklamadan önce parlar; tıklayınca panelin 1. satırına girer. Sonra öteki parçada ikincisini seçin. Parça hemen gideceği yerde gösterilir; **Ekle** (Enter) bağı kurar, eklenene kadar belge değişmez.
+
+- **Ne seçileceği:** delik, mil, teker ya da dişlinin yuvarlak yüzü eksenini verir. Üst üste binen yerlerde **Tab** sıradakine geçer (Shift+Tab geriye). Üstteki süzgeç yalnız yüz, kenar, eksen ya da nokta seçtirir.
+- **Seçimi değiştirmek:** panelde bir satıra tıklayın, sonra yenisini seçin; öteki satır yerinde kalır. Çarpı ya da Geri tuşu bırakır, Esc hepsini bırakır.
+- **Ara referans:** satırın sağındaki düğmeyle aynı parçada bir yer daha seçin. İki yüzün orta düzlemi, iki yüzün kesiştiği eksen ya da iki noktanın ortası bağın ucu olur. Aynı yerde parçanın kendi düzlemleri, eksenleri ve merkezi de vardır.
+- **Bağın türü:** seçilenlere uymayan türler sönük durur. En olası olanı kendiliğinden seçilir. Ters duruyorsa **Ters çevir** düğmesine basın.
+
+Türler:
+- **Yüz yüze:** iki yüz birbirine dayanır; **Aynı hiza:** iki yüz aynı yöne bakar ve aynı düzlemde durur.
+- **Eş eksenli:** mil deliğinde.
+- **Çakışık:** köşe köşeye, kenara ya da yüze; eksen bir düzlemde.
+- **Paralel**, **Dik**, **Mesafe** ve **Açı**. Eksenle yüz arasında açı yüzün kendisinedir: yüze dik duran mil 90°, yüze yatan mil 0°.
+- **Aralık sınırı** (Mesafe ve Açı'da): parça bir aralıkta serbesttir; aralığın dışındaysa yakın ucuna getirilir. Aralığın içindeyken serbestliği azaltmaz.
+- **Simetrik:** iki yüz, eksen ya da noktadan sonra 3. satıra simetri düzlemi olacak yüz gelir. **Genişlik:** oluğun bir yüzü, tırnağın bir yüzü, oluğun öbür yüzü, tırnağın öbür yüzü; tırnak oluğun ortasına oturur, **Ortadan kayma** onu ortadan kaydırır.
+- **Dişli:** iki eksen birlikte döner; diş sayıları yazılır.
+
+Sabit parça yerinde kalır, öteki parça olabildiğince az hareketle yerine oturur. Vidalı ya da gruplu parçalar onunla birlikte gider. Kurulan bağlar sahne ağacında listelenir: çift tıklamak bağı panelde açar, seçimleri ve değeri değişir. Ekrandaki **SD** etiketi parçada kaç serbestlik kaldığını gösterir. Örneğin deliğindeki milin iki serbestliği kalır (kayar ve döner), omzu da yatağa dayanırsa bire iner.
+
+Bağlar parçayı yerleştirir; çalışırken parçayı tutan eklemdir. Bir ya da hiç serbestlik kaldığında **Bağlardan eklem kur** düğmesi o eklemi kurar: dönmek kaldıysa ekseninde menteşe, kaymak kaldıysa kızak, hiçbiri kalmadıysa sabit bağlantı. Öteki bağlarla çelişen bir bağ eklenmez ve çeliştiği bağlar adıyla yazılır. Bir parçayı sürüklediğinizde ona bağlı parçalar da birlikte gelir.
 
 ### Kol kinematiği: ileri ve ters kinematik
 
@@ -1464,6 +1476,7 @@ Seri monitör çıktısını `.csv` olarak kaydedip içe aktarın. Aynı çizimi
 | --- | --- |
 | K | Kablo çek |
 | B | Bağla |
+| H | Bağ: iki parçayı yüzünden, kenarından, ekseninden ya da noktasından yerleştir. Enter ekler, Tab imlecin altındaki sıradakine geçer, Geri son seçimi, Esc hepsini bırakır |
 | W / E / R / Y / T / Q | Taşı / döndür / ölçekle / hepsi bir arada / dikdörtgen tutamacı / tutamaçsız |
 | Ctrl+C / Ctrl+X / Ctrl+V | Kopyala / kes / yapıştır (takılı olanlarla) |
 | Ctrl+Shift+V | Seçilinin üstüne takılı olarak yapıştır |

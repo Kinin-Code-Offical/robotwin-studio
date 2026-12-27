@@ -309,6 +309,7 @@ namespace RobotWin.Studio.World
 
         private void ShowSettings()
         {
+            if (Theme.FieldFocus.Waits(_settings, ShowSettings)) return;   // [ui-tik-kaybi]
             _settings.Children.Clear();
             if (_canvas.Picked.Count > 1)
             {

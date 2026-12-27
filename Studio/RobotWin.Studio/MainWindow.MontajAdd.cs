@@ -244,12 +244,19 @@ namespace RobotWin.Studio
             }
         }
 
+        /// <summary>[baska-dunya] A document this project's things may go into: its own, or one not saved anywhere yet. Another project's open world took them.</summary>
+        private bool MayTake(OpenDocument d)
+        {
+            string? path = d.FilePath ?? d.OwnerProject?.FilePath;
+            return path == null || ProjectFolder == null || InProject(path);
+        }
+
         /// <summary>The Montaj to add to: the one in hand, an open one, the project's saved one (opened), else a new one.</summary>
         private OpenDocument? MontajForAdding()
         {
             if (W.ActiveDocument.World is { IsAssembly: true }) return W.ActiveDocument;
             var open = W.Documents.FirstOrDefault(d => d.World is { IsAssembly: true } && d.OwnerProject == null && InProject(d.FilePath))
-                       ?? W.Documents.FirstOrDefault(d => d.World is { IsAssembly: true });
+                       ?? W.Documents.FirstOrDefault(d => d.World is { IsAssembly: true } && MayTake(d));
             if (open != null) return open;
             if (ProjectFolder is { } folder)
             {
@@ -270,7 +277,7 @@ namespace RobotWin.Studio
         {
             if (W.ActiveDocument.World is { IsAssembly: false }) return W.ActiveDocument;
             var open = W.Documents.FirstOrDefault(d => d.World is { IsAssembly: false } && !d.IsEmbedded && InProject(d.FilePath))
-                       ?? W.Documents.FirstOrDefault(d => d.World is { IsAssembly: false } && !d.IsEmbedded);
+                       ?? W.Documents.FirstOrDefault(d => d.World is { IsAssembly: false } && !d.IsEmbedded && MayTake(d));
             if (open != null) return open;
             if (ProjectFolder is { } folder)
             {

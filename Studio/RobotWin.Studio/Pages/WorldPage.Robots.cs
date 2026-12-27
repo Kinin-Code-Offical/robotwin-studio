@@ -50,7 +50,16 @@ namespace RobotWin.Studio.Pages
 
             WorldRobot? robot = null;
             // [montaj-proje] dropped from the explorer: where it was dropped
+            bool chosen = at != null || Scene.AddAt != null;
             var pose = at is { } p ? new WorldPose { X = p.X, Y = p.Y, Z = Scene.GroundZAt(p.X, p.Y) } : NewPose();
+            if (!chosen)
+            {
+                // [bos-yer] beside what stands there, not into it
+                var scene = new SceneGeometry(Scene);
+                pose = WorldRobots.FreePlace(World!, source.Montaj, Lib, pose, new AssemblyGeometry { Bounds = o => scene.GeometryOf(o) is { } g && g.Max.X > g.Min.X ? (g.Min, g.Max) : null });
+                pose.Z = Scene.GroundZAt(pose.X, pose.Y);
+            }
+
             Edit("Montaj eklendi", () => robot = WorldRobots.Place(World!, source.Montaj, path, pose, sourceHash: source.Hash));
             if (robot == null) return;
             if (WorldRobots.ObjectsOf(World!, robot.Id).FirstOrDefault() is { } first) Scene.Select(first.Id);

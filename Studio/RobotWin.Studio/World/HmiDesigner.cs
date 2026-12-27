@@ -732,6 +732,7 @@ namespace RobotWin.Studio.World
 
         private void Properties()
         {
+            if (Theme.FieldFocus.Waits(_props, Properties)) return;   // [ui-tik-kaybi]
             _props.Children.Clear();
             if (_selected == null)
             {
@@ -966,6 +967,7 @@ namespace RobotWin.Studio.World
 
         private void BuildAlarms()
         {
+            if (Theme.FieldFocus.Waits(_alarms, BuildAlarms)) return;   // [ui-tik-kaybi]
             _alarms.Children.Clear();
             var plcs = Plcs;
             if (plcs.Count == 0)

@@ -81,6 +81,53 @@ namespace RobotTwin.CoreSim.Tests
         }
 
         [Fact]
+        public void APartsFacesEdgesAndCornersAreListedAndTaken()
+        {
+            using var s = Plate();
+            var f = Ok(s, "object.features", "{\"id\":\"Base\"}");
+            Assert.Equal((6, 0, 12, 0, 8), (((JsonArray)f["faces"]!).Count, ((JsonArray)f["walls"]!).Count, ((JsonArray)f["edges"]!).Count, ((JsonArray)f["rims"]!).Count, ((JsonArray)f["corners"]!).Count));
+            Assert.Equal(0.02, (double)f["faces"]![0]!["area"]!, 9);
+            Assert.Equal(0.2, (double)f["edges"]![0]!["length"]!, 9);
+            var few = Ok(s, "object.features", "{\"id\":\"Base\",\"kind\":\"corner\",\"most\":3}");
+            Assert.Equal((3, 5), (((JsonArray)few["corners"]!).Count, (int)few["left_out"]!));
+            Assert.Null(few["faces"]);
+
+            // a corner of the post on a corner of the plate
+            Edit(s, "{'op':'mate','a':{'object':'Base','kind':'point','at':[0.1,0.05,0.01]},'b':{'object':'Post','kind':'point','at':[0.02,0.02,-0.03]}}");
+            Assert.Equal("coincident", (string)Ok(s, "world.mates")["mates"]![0]!["kind"]!);
+        }
+
+        [Fact]
+        public void AMateTakesWhatLiesBetweenTwoFeatures()
+        {
+            using var s = Plate();
+            Edit(s, OnTop,
+                "{'op':'mate','kind':'flush','a':{'object':'Base','between':[{'face':'+x'},{'face':'-x'}]},'b':{'object':'Post','between':[{'face':'-x'},{'face':'+x'}]}}",
+                "{'op':'mate','kind':'flush','a':{'object':'Base','between':[{'face':'+y'},{'face':'-y'}]},'b':{'object':'Post','between':[{'face':'-y'},{'face':'+y'}]}}");
+            Stands(s, "Post", 0, 0, 0.02);   // in the middle of the plate
+            Assert.Contains("axis or", Refused(s, "{'op':'mate','a':{'object':'Base','kind':'point','between':[{'face':'+x'},{'face':'+y'}]},'b':{'object':'Post','face':'+x'}}"));
+            Assert.Contains("one part", Refused(s, "{'op':'mate','a':{'object':'Base','between':[{'object':'Post','face':'+x'},{'face':'+y'}]},'b':{'object':'Post','face':'+x'}}"));
+        }
+
+        [Fact]
+        public void AMateChangesItsKindAndItsFacesInPlace()
+        {
+            using var s = Plate();
+            Edit(s, OnTop, LevelX);
+            Assert.Equal(0.1 - 0.02, At(s, "Post")[0], 6);
+            Edit(s, "{'op':'mate','mate':'MT2','kind':'mate'}");
+            Assert.Equal(0.1 + 0.02, At(s, "Post")[0], 6);   // turned about, face to face
+            Edit(s, "{'op':'mate','mate':'MT2','kind':'distance','b':{'object':'Post','face':'-x'},'value':0.05}");
+            Assert.Equal(0.1 + 0.05 - 0.02, At(s, "Post")[0], 6);   // (it stands turned: that side looks away)
+            Edit(s, "{'op':'mate','mate':'MT2','kind':'mate','value':0}", LevelY);
+            var mates = (JsonArray)Ok(s, "world.mates")["mates"]!;
+            Assert.Equal(new[] { "MT1", "MT2", "MT3" }, mates.Select(m => (string)m!["id"]!));
+            Assert.Equal("mate", (string)mates[1]!["kind"]!);
+            Assert.Contains("does not fit", Refused(s, "{'op':'mate','mate':'MT2','kind':'concentric'}"));
+            Assert.Equal("mate", (string)Ok(s, "world.mates")["mates"]![1]!["kind"]!);
+        }
+
+        [Fact]
         public void AMateThatContradictsIsRefusedAndChangesNothing()
         {
             using var s = Plate();

@@ -53,6 +53,50 @@ namespace RobotTwin.CoreSim.Automation
             });
         }
 
+        /// <summary>[bag-secim] A part's surface as the align tool picks from it: what a mate may name by at and direction.</summary>
+        private void AddFeatureMethods()
+        {
+            Add("object.features", "{id, kind?: face|wall|edge|rim|corner, most?} → {id, faces[{at, direction, area}], walls[{at, direction, radius, length}], edges[{at, direction, length}], rims[{at, direction, radius}], corners[{at}], left_out?} — the flat faces, round walls (holes, bosses, rounded edges), straight edges, round edges and corners of a part's surface in its own frame (m), the largest first: a mate's plane, axis or point; most of each kind (200)", p =>
+            {
+                var doc = Design(WorldOnly("object.features"));
+                var o = ObjectNamed(doc, J.ReqStr(p, "id"), "id");
+                string? only = J.Str(p, "kind")?.Trim().ToLowerInvariant();
+                var kinds = new[] { ("face", "faces"), ("wall", "walls"), ("edge", "edges"), ("rim", "rims"), ("corner", "corners") };
+                if (only != null && !kinds.Any(k => k.Item1 == only)) throw ApiException.BadParam("kind", string.Join(" | ", kinds.Select(k => k.Item1)));
+                int most = J.Int(p, "most", 1, 100_000) ?? 200;
+                var map = SurfaceMap.Of(o, new ApproximateGeometry(doc, _host.Library), _host.Library) ?? throw ApiException.BadParam("id", o.Name + " has no surface of its own");
+                var faces = only is null or "face" or "wall" ? map.Faces() : new List<SurfaceSpot>();
+                var edges = only is null or "edge" or "rim" ? map.Edges().OrderByDescending(e => e.Length + e.Radius).ToList() : new List<SurfaceSpot>();
+                var result = new JsonObject { ["id"] = o.Id };
+                int left = 0;
+                foreach (var (kind, list) in kinds)
+                {
+                    if (only != null && only != kind) continue;
+                    var spots = kind switch
+                    {
+                        "face" => faces.Where(f => f.Kind == SurfaceSpotKind.Face).ToList(),
+                        "wall" => faces.Where(f => f.Kind == SurfaceSpotKind.Wall).ToList(),
+                        "edge" => edges.Where(f => f.Kind == SurfaceSpotKind.Edge).ToList(),
+                        "rim" => edges.Where(f => f.Kind == SurfaceSpotKind.Rim).ToList(),
+                        _ => map.Corners()
+                    };
+                    left += Math.Max(0, spots.Count - most);
+                    result[list] = new JsonArray(spots.Take(most).Select(s =>
+                    {
+                        var r = new JsonObject { ["at"] = J.V(s.At) };
+                        if (s.Kind != SurfaceSpotKind.Corner) r["direction"] = J.V(s.Direction);
+                        if (s.Radius > 0) r["radius"] = J.N(s.Radius);
+                        if (s.Length > 0) r["length"] = J.N(s.Length);
+                        if (s.Area > 0) r["area"] = J.N(s.Area);
+                        return (JsonNode)r;
+                    }).ToArray());
+                }
+
+                if (left > 0) result["left_out"] = left;
+                return result;
+            });
+        }
+
         /// <summary>A mate as world.edit's "mate" takes it.</summary>
         internal static JsonObject DescribeMate(WorldMate m)
         {
@@ -93,11 +137,21 @@ namespace RobotTwin.CoreSim.Automation
                     return had.Id;
                 }
 
-                foreach (string fixedOnce in new[] { "kind", "a", "b", "c", "d" })
-                    if (J.Has(op, fixedOnce)) throw ApiException.BadParam(fixedOnce, "a mate keeps its kind and its two parts: remove it and make another");
-                Values(had);
-                Hold(doc, had);
-                return had.Id;
+                // [bag-duzenle] its kind and what it holds change in place, as the panel's
+                var next = had.Clone();
+                if (J.Has(op, "a")) next.A = FeatureOf(doc, op, "a");
+                if (J.Has(op, "b")) next.B = FeatureOf(doc, op, "b");
+                if (next.A.Object == next.B.Object) throw ApiException.BadParam("b", "a mate is between two parts");
+                if (J.Str(op, "kind") is { } other) next.Kind = KindNamed(other);
+                Others(next);
+                if (next.Kind == MateKind.Gear && had.Kind != MateKind.Gear) (next.Value, next.Value2) = (20, 40);
+                else if (next.Kind == MateKind.Gear != (had.Kind == MateKind.Gear) || Turns(next.Kind) != Turns(had.Kind)) (next.Value, next.Value2) = (0, 0);   // degrees are no metres
+                if (next.Kind != MateKind.Concentric) next.PressFit = false;
+                Values(next);
+                doc.Mates![doc.Mates.IndexOf(had)] = next;
+                Hold(doc, next);
+                TurnedOver(next);
+                return next.Id;
             }
 
             if (J.Has(op, "remove")) throw ApiException.BadParam("mate", "the mate to remove, by its id");
@@ -105,29 +159,57 @@ namespace RobotTwin.CoreSim.Automation
             if (a.Object == b.Object) throw ApiException.BadParam("b", "a mate is between two parts");
             MateKind kind;
             if (J.Str(op, "kind") is { } named)
-                kind = MateKinds.TryGetValue(named.Trim().ToLowerInvariant(), out var k) ? k : throw ApiException.UnknownName("mate", named, MateKinds.Keys, "kind", "invalid_param");
+                kind = KindNamed(named);
             else
-                kind = WorldMates.Likely(a.Kind, InWorld(doc, a), b.Kind, InWorld(doc, b)) ?? throw ApiException.BadParam("kind", "required with a point: distance or symmetric");
+                kind = WorldMates.Likely(a.Kind, InWorld(doc, a), b.Kind, InWorld(doc, b)) ?? throw ApiException.BadParam("kind", "required");
             var made = new WorldMate { Kind = kind, A = a, B = b };
-            if (kind is MateKind.Symmetric or MateKind.Width) made.C = FeatureOf(doc, op, "c");
-            else if (J.Has(op, "c")) throw ApiException.BadParam("c", "a symmetric mate's plane or a width mate's third face; a " + Name(kind) + " mate has two features");
-            if (kind == MateKind.Width) made.D = FeatureOf(doc, op, "d");
-            else if (J.Has(op, "d")) throw ApiException.BadParam("d", "a width mate's fourth face; a " + Name(kind) + " mate has none");
-            if (!WorldMates.Fits(made))
-                throw ApiException.BadParam("kind", "a " + Name(kind) + " mate does not fit " + Name(a.Kind) + " and " + Name(b.Kind) + " (" + Takes(kind) + ")");
+            Others(made);
             (made.Value, made.Value2) = kind == MateKind.Gear ? (20, 40) : (0, 0);
             Values(made);
-            int n = 1;
-            while (doc.Mates?.Any(m => m.Id == "MT" + n) == true) n++;
-            made.Id = "MT" + n;
+            made.Id = WorldMates.NewId(doc);
             (doc.Mates ??= new List<WorldMate>()).Add(made);
             Hold(doc, made);
+            TurnedOver(made);
             return made.Id;
+
+            // [bag-secim] the other way round than it stands, where the mate holds both ways
+            void TurnedOver(WorldMate m)
+            {
+                if (!J.Bool(op, "turn_over", false)) return;
+                if (!WorldMates.TurnsOver(m.Kind, m.A.Kind, m.B.Kind)) throw ApiException.BadParam("turn_over", "a " + Name(m.Kind) + " mate between " + Name(m.A.Kind) + " and " + Name(m.B.Kind) + " holds one way round");
+                if (WorldMates.TurnOver(doc, m) != null) Hold(doc, m);
+            }
+
+            static MateKind KindNamed(string named) =>
+                MateKinds.TryGetValue(named.Trim().ToLowerInvariant(), out var k) ? k : throw ApiException.UnknownName("mate", named, MateKinds.Keys, "kind", "invalid_param");
+
+            static bool Turns(MateKind kind) => kind is MateKind.Angle or MateKind.LimitAngle;
+
+            // its third and fourth features, and whether all of them suit the kind
+            void Others(WorldMate m)
+            {
+                if (m.Kind is not (MateKind.Symmetric or MateKind.Width))
+                {
+                    if (J.Has(op, "c")) throw ApiException.BadParam("c", "a symmetric mate's plane or a width mate's third face; a " + Name(m.Kind) + " mate has two features");
+                    m.C = null;
+                }
+                else if (m.C == null || J.Has(op, "c")) m.C = FeatureOf(doc, op, "c");
+
+                if (m.Kind != MateKind.Width)
+                {
+                    if (J.Has(op, "d")) throw ApiException.BadParam("d", "a width mate's fourth face; a " + Name(m.Kind) + " mate has none");
+                    m.D = null;
+                }
+                else if (m.D == null || J.Has(op, "d")) m.D = FeatureOf(doc, op, "d");
+
+                if (!WorldMates.Fits(m))
+                    throw ApiException.BadParam("kind", "a " + Name(m.Kind) + " mate does not fit " + Name(m.A.Kind) + " and " + Name(m.B.Kind) + " (" + Takes(m.Kind) + ")");
+            }
 
             void Values(WorldMate m)
             {
-                bool turns = m.Kind is MateKind.Angle or MateKind.LimitAngle, teeth = m.Kind == MateKind.Gear;
-                var (least, most) = teeth ? (1.0, 1e4) : turns ? (-360.0, 360.0) : (-1e4, 1e4);
+                bool turns = Turns(m.Kind), teeth = m.Kind == MateKind.Gear;
+                var (least, most) = teeth ? (1.0, 1e4) : turns ? (m.A.Kind == m.B.Kind ? (-360.0, 360.0) : (0.0, 90.0)) : (-1e4, 1e4);   // an axis leans to a face by 0 to 90
                 bool one = turns || teeth || m.Kind is MateKind.Mate or MateKind.Flush or MateKind.Distance or MateKind.LimitDistance or MateKind.Width;
                 bool two = m.Kind is MateKind.Gear or MateKind.LimitAngle or MateKind.LimitDistance;
                 if (!one && J.Has(op, "value")) throw ApiException.BadParam("value", "a " + Name(m.Kind) + " mate has no size");
@@ -167,7 +249,8 @@ namespace RobotTwin.CoreSim.Automation
         {
             MateKind.Mate or MateKind.Flush => "two planes",
             MateKind.Concentric or MateKind.Gear => "two axes",
-            MateKind.Distance or MateKind.LimitDistance => "a plane, and anything as b",
+            MateKind.Distance or MateKind.LimitDistance => "planes, axes and points",
+            MateKind.Coincident => "a point and anything, or an axis and a plane",
             MateKind.Symmetric => "two of a kind, and a plane as c",
             MateKind.Width => "four planes: a and c of the groove, b and d of the tab",
             _ => "planes and axes"
@@ -182,12 +265,33 @@ namespace RobotTwin.CoreSim.Automation
         private MateFeature FeatureOf(WorldDocument doc, JsonObject op, string field)
         {
             var f = J.Get(op, field) as JsonObject
-                ?? throw ApiException.BadParam(field, "an object: {\"object\": id or name, \"face\": \"+x\" … \"-z\"} or {\"object\", \"kind\": plane | axis | point, \"at\": [x, y, z] m, \"direction\": [x, y, z]} in its own frame");
-            ApiException.OnlyFields(f, "'" + field + "'", "object", "face", "kind", "at", "direction");
+                ?? throw ApiException.BadParam(field, "an object: {\"object\": id or name, \"face\": \"+x\" … \"-z\"} or {\"object\", \"kind\": plane | axis | point, \"at\": [x, y, z] m, \"direction\": [x, y, z]} in its own frame, or {\"object\", \"between\": [two of these]}");
+            ApiException.OnlyFields(f, "'" + field + "'", "object", "face", "kind", "at", "direction", "between");
             var o = ObjectNamed(doc, J.ReqStr(f, "object"), field + ".object");
             var own = WorldMates.AxisOf(o);
             string? word = J.Str(f, "kind")?.Trim().ToLowerInvariant();
             if (word != null && word != "plane" && word != "axis" && word != "point") throw ApiException.BadParam(field + ".kind", "plane | axis | point");
+            if (J.Has(f, "between"))   // [ara-referans] what two features of the part give between them
+            {
+                foreach (string other in new[] { "face", "at", "direction" })
+                    if (J.Has(f, other)) throw ApiException.BadParam(field + "." + other, "between has its two features instead");
+                if (J.Get(f, "between") is not JsonArray { Count: 2 } pair) throw ApiException.BadParam(field + ".between", "two features of " + o.Name + ", each {face} or {kind, at, direction}");
+                var ends = new MateFeature[2];
+                for (int i = 0; i < 2; i++)
+                {
+                    string at1 = field + ".between[" + i + "]";
+                    var end = (pair[i] as JsonObject)?.DeepClone().AsObject() ?? throw ApiException.BadParam(at1, "a feature: {face} or {kind, at, direction}");
+                    if (!J.Has(end, "object")) end["object"] = o.Id;
+                    ends[i] = FeatureOf(doc, new JsonObject { [at1] = end }, at1);
+                    if (ends[i].Object != o.Id) throw ApiException.BadParam(at1 + ".object", "both are of one part (" + o.Name + ")");
+                }
+
+                var given = MateReference.Between(ends[0], ends[1]);
+                if (given.Count == 0) throw ApiException.BadParam(field + ".between", "the two lie on one another: there is nothing between them");
+                return word == null ? given[0] : given.FirstOrDefault(g => g.Kind.ToString().Equals(word, StringComparison.OrdinalIgnoreCase))
+                    ?? throw ApiException.BadParam(field + ".kind", "these two give " + string.Join(" or ", given.Select(g => Name(g.Kind))));
+            }
+
             if (J.Str(f, "face") is { } side)
             {
                 if (!Sides.TryGetValue(side.Trim().ToLowerInvariant(), out var normal)) throw ApiException.BadParam(field + ".face", "one of +x | -x | +y | -y | +z | -z, in the part's own frame");
@@ -216,6 +320,13 @@ namespace RobotTwin.CoreSim.Automation
                 if (!(own is { } axis))
                     throw ApiException.BadParam(field, o.Name + " has no axis of its own (a cylinder, a wheel, a gear, a pulley, a bearing, a shaft has): give a face, or kind, at and direction");
                 return Feature(MateFeatureKind.Axis, axis.Origin, axis.Direction);
+            }
+
+            if (at is { } place && direction == null)   // [delik-ekseni] a place on a round wall: its axis
+            {
+                var wall = SurfaceMap.Of(o, new ApproximateGeometry(doc, _host.Library), _host.Library)?.WallAt(place)
+                           ?? throw ApiException.BadParam(field + ".at", "a place on a round wall of " + o.Name + " (a hole, a boss), in its own frame: the surface there is not round; or give the axis's direction as well");
+                return Feature(MateFeatureKind.Axis, wall.At, wall.Direction);
             }
 
             return Feature(MateFeatureKind.Axis, at ?? throw ApiException.BadParam(field + ".at", "required"), direction ?? throw ApiException.BadParam(field + ".direction", "required: the way the axis runs"));

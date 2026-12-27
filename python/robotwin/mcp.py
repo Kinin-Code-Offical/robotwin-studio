@@ -541,6 +541,7 @@ API_TOOLS: List[Tuple[str, str, str, bool]] = [
     ("world_graph", "world.graph", "Who acts on whom: joints, cables, contacts, ropes, heat paths, magnets", True),
     ("world_joints", "world.joints", "How far each joint has turned, what it carries, whether it has parted", True),
     ("world_mates", "world.mates", "The assembly's mates, whether they hold, and how each part can still move", True),
+    ("world_features", "object.features", "A part's faces, round walls, edges and corners: what a mate can name", True),
     ("world_terrain", "terrain.describe", "The world's ground: its size, lowest and highest point, layers, and its heights when asked", True),
     ("world_terrain_at", "terrain.sample", "The ground's height, slope and layer at given points", True),
     ("world_behaviors", "world.behaviors", "The world's air, force fields, behaviours and scripts, and how they go", True),

@@ -56,6 +56,7 @@ namespace RobotWin.Studio.Pages
         /// <summary>The ready palettes under the tree: boards or assemblies, parts, mechanics, environment, scripts, terrain.</summary>
         private void BuildLibrary()
         {
+            if (Theme.FieldFocus.Waits(Palette, BuildLibrary)) return;   // [ui-tik-kaybi]
             Palette.Children.Clear();
             Palette.ContextMenu = null;
             SearchRow.Visibility = TabParts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;

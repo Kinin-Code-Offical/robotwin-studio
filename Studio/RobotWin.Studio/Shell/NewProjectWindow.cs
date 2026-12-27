@@ -23,7 +23,16 @@ namespace RobotWin.Studio.Shell
         private readonly TextBox _name = new TextBox { Text = Lang.T("Yeni proje") };
         private readonly TextBox _where = new TextBox();
         private readonly TextBlock _folder = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
-        private readonly ListBox _templates = new ListBox { Height = 320 };
+        private readonly ListBox _templates = new ListBox();
+
+        /// <summary>[secim-kayma] The list and what is told of the chosen one beside it: one height whatever is chosen. The window used to grow at the first choice, the list
+        /// slid under the pressed mouse, and the row above was the one picked.</summary>
+        internal readonly Grid Pick = new Grid();
+
+        private const double PickHeight = 380;
+
+        /// <summary>What is told of the chosen template: its picture, name and facts.</summary>
+        internal readonly StackPanel Side = new StackPanel();
         private readonly Image _cover = new Image { Stretch = Stretch.UniformToFill };
         private readonly Border _coverBox = new Border { Height = 176, CornerRadius = new CornerRadius(6), ClipToBounds = true, BorderThickness = new Thickness(1) };
 
@@ -84,12 +93,12 @@ namespace RobotWin.Studio.Shell
             panel.Children.Add(_folder);
             panel.Children.Add(Label("Neyle başlasın"));
             // [kapak] the list at the left, the chosen template's cover and what it is at the right
-            var pick = new Grid();
+            var pick = Pick;
             pick.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
             pick.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
             pick.ColumnDefinitions.Add(new ColumnDefinition());
             pick.Children.Add(_templates);
-            var side = new StackPanel();
+            var side = Side;
             Grid.SetColumn(side, 2);
             RenderOptions.SetBitmapScalingMode(_cover, BitmapScalingMode.HighQuality);
             _coverBox.Child = _cover;
@@ -105,7 +114,12 @@ namespace RobotWin.Studio.Shell
             ok.Click += (_, _) => Create();
             panel.Children.Add(ButtonRow.Of(new Thickness(0, 14, 0, 0), ok, ButtonRow.Cancel(Close)));
 
+            // on a low screen the list and the cover give way, so that the buttons stay in sight
+            Pick.Height = 0;
             Content = CardWindow.Card(this, panel);   // [siniflar] the dialogs' one card
+            ((UIElement)Content).Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Pick.Height = Math.Max(240, Math.Min(PickHeight, MaxHeight - ((UIElement)Content).DesiredSize.Height));
+            _coverBox.Height -= PickHeight - Pick.Height;
 
             _where.Text = ProjectActions.Root;
             _name.TextChanged += (_, _) =>
@@ -241,6 +255,17 @@ namespace RobotWin.Studio.Shell
             }
 
             if (_templates.SelectedItem is ListBoxItem sel) _templates.ScrollIntoView(sel);
+        }
+
+        /// <summary>For the self-test: each template chosen in turn, its name told.</summary>
+        internal IEnumerable<string> EachTemplate()
+        {
+            foreach (var item in _templates.Items.OfType<ListBoxItem>().Where(i => i.Tag is Template).ToList())
+            {
+                _templates.SelectedItem = item;
+                ShowAbout();
+                yield return ((Template)item.Tag).Title;
+            }
         }
 
         private Template? Chosen => (_templates.SelectedItem as ListBoxItem)?.Tag as Template;

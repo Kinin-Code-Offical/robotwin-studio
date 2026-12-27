@@ -918,6 +918,11 @@
         </Setter>
     </Style>
 
+    <!-- [tutamac-kart] A dialogue's card stands 20 inside its window: the grip belongs in the card's corner, not beside it -->
+    <Style TargetType="ResizeGrip">
+        <Setter Property="Margin" Value="0,0,24,24"/>
+    </Style>
+
     <Style TargetType="GridSplitter">
         <Setter Property="Background" Value="{DynamicResource B.Border}"/>
         <Setter Property="Focusable" Value="False"/>

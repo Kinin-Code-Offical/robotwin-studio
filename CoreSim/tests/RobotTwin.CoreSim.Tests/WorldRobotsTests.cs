@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Automation;
 using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Formats;
+using RobotTwin.CoreSim.Mechanics;
 using RobotTwin.CoreSim.Sandbox;
 using Xunit;
 using Xunit.Abstractions;
@@ -55,6 +56,39 @@ namespace RobotTwin.CoreSim.Tests
         private static bool IsBattery(JsonObject o) => (string?)o["preset"] == "bat-9v" || (string?)o["part"] == "bat-9v";
 
         private static JsonObject Robot(ApiSession s) => ((JsonArray)Ok(s, "world.links")["robots"]!).Single()!.AsObject();
+
+        /// <summary>[bos-yer] Montajs put one after another at the same spot stand apart, whichever way each is turned; one with room stays where it was asked.</summary>
+        [Fact]
+        public void MontajsPutAtOneSpotStandApart()
+        {
+            var random = new Random(5);
+            for (int round = 0; round < 40; round++)
+            {
+                var world = new WorldDocument();
+                var boxes = new System.Collections.Generic.List<(Vec3 Min, Vec3 Max)>();
+                for (int n = 0; n < 6; n++)
+                {
+                    var montaj = new WorldDocument { IsAssembly = true };
+                    for (int k = 0; k < 1 + random.Next(3); k++)
+                        montaj.AddBody("box", 0.01 + 0.1 * random.NextDouble(), 0.01 + 0.1 * random.NextDouble(), 0.02, new WorldPose { X = 0.1 * k, Y = 0.05 * random.NextDouble() });
+                    var asked = new WorldPose { X = 0.02 * random.NextDouble(), Y = 0.02 * random.NextDouble(), Yaw = 90 * random.Next(4) };
+                    var at = WorldRobots.FreePlace(world, montaj, PartLibrary.Default, asked);
+                    if (n == 0) Assert.Equal((asked.X, asked.Y, asked.Yaw), (at.X, at.Y, at.Yaw));
+                    Assert.True(at.X == asked.X || at.Y == asked.Y);
+                    int before = world.Objects.Count;
+                    WorldRobots.Place(world, montaj, Path.Combine(_dir, "m.rwworld"), at);
+                    var mine = ProjectAssembly.Extent(world, PartLibrary.Default, world.Objects.Skip(before))!.Value;
+                    foreach (var (min, max) in boxes)
+                    {
+                        double apart = Math.Max(Math.Max(min.X - mine.Max.X, mine.Min.X - max.X), Math.Max(min.Y - mine.Max.Y, mine.Min.Y - max.Y));
+                        Assert.True(apart > 0.029, $"round {round}, montaj {n}: {apart * 1000:F1} mm apart");
+                    }
+
+                    // each object's own box: a Montaj may stand in another's empty corner
+                    boxes.AddRange(world.Objects.Skip(before).Select(o => ProjectAssembly.Extent(world, PartLibrary.Default, new[] { o })!.Value));
+                }
+            }
+        }
 
         [Fact]
         public void ARobotFollowsItsProject()
@@ -223,6 +257,13 @@ namespace RobotTwin.CoreSim.Tests
                 Assert.EndsWith("pist.rwworld", (string)use["world"]!, StringComparison.Ordinal);
                 Assert.Single((JsonArray)docs.Single(d => ((string)d["path"]!).EndsWith("pist.rwworld", StringComparison.Ordinal))["uses"]!);
                 Assert.Empty((JsonArray)docs.Single(d => ((string)d["path"]!).EndsWith("bos.rwworld", StringComparison.Ordinal))["uses"]!);
+
+                // [bos-yer] a second one with no place given stands beside the first
+                Ok(s, "world.edit", "{\"ops\":[{\"op\":\"add_robot\",\"path\":" + Q(project) + "}]}");
+                var batteries = ((JsonArray)Ok(s, "world.describe")["objects"]!).Select(o => o!.AsObject()).Where(IsBattery).Select(o => o["position"]!).ToList();
+                _out.WriteLine(string.Join(" | ", ((JsonArray)Ok(s, "world.describe")["objects"]!).Select(o => o!["name"] + " " + o["position"]!.ToJsonString())));
+                Assert.Equal(2, batteries.Count);
+                Assert.True(Math.Abs((double)batteries[0][0]! - (double)batteries[1][0]!) + Math.Abs((double)batteries[0][1]! - (double)batteries[1][1]!) > 0.04);
             }
 
             Assert.Single(ProjectMap.WhereUsed(project, new[] { used, other, Path.Combine(_dir, "yok.rwworld") }, PartLibrary.Default));

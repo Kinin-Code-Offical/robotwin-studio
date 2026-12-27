@@ -89,7 +89,7 @@ On the Part page, **Send to assembly** sends each part as a body of its own:
 
 ## Joining and trying it
 
-1. **Attach** (B): select a part and click where it goes. That can be another part, a servo horn or a motor shaft. The right-click menu has moving joints such as hinges.
+1. **Attach** (B): select a part and click where it goes. That can be another part, a servo horn or a motor shaft. The right-click menu has moving joints such as hinges. To seat it exactly, **Mate** (H): pick a face, a hole, a shaft, an edge or a corner on each of two parts ([more](07-world.md#mates-placing-parts-by-a-face-an-edge-or-an-axis)).
 2. Lay your own cables with **Wire** (K).
 3. **Run the assembly** (F5): the boards' code, the circuit and the mechanics run together. Motors turn at the speed the circuit computes, sensors measure the world, and load and collisions feed back into the circuit.
 4. **Test environment**: pick a workshop, an empty floor, an oval or figure-eight line track, or an obstacle or ramp field from the list on the right. The robot moves with its Assembly to the environment's start.

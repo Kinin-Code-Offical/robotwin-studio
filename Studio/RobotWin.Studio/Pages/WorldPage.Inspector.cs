@@ -26,38 +26,14 @@ namespace RobotWin.Studio.Pages
         // ================================================================ inspector
 
         /// <summary>The inspector: its sections, then each made a component card (Pages/WorldPage.Components.cs).</summary>
-        private System.Windows.Threading.DispatcherTimer? _inspectorLate;
-
-        /// <summary>
-        /// [ui-tik-kaybi] Built again while the mouse is down in it, or a list or a menu of it is open, the inspector waits for that to be
-        /// over: a value typed and another control clicked took the value as the box lost the keyboard, and the click then fell on a
-        /// control that was gone.
-        /// </summary>
-        private bool InspectorWaits()
-        {
-            static bool Busy() => Mouse.LeftButton == MouseButtonState.Pressed || Mouse.Captured is FrameworkElement { IsVisible: true };
-            if (App.IsSnapshot || !Busy() || !Inspector.IsMouseOver && !Inspector.IsKeyboardFocusWithin) return false;
-            if (_inspectorLate != null) return true;
-            _inspectorLate = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(40) };
-            _inspectorLate.Tick += (_, _) =>
-            {
-                if (Busy()) return;
-                _inspectorLate.Stop();
-                _inspectorLate = null;
-                BuildInspector();
-            };
-            _inspectorLate.Start();
-            return true;
-        }
-
         private void BuildInspector()
         {
             // [k16] built again for the same object, the inspector keeps its place: the scroll, and the field the keyboard is in
             // (a value typed and Tab pressed lands in the next field, where before the focus fell out of the inspector)
-            if (InspectorWaits()) return;
+            if (Theme.FieldFocus.Waits(Inspector, BuildInspector, keeps: false)) return;   // [ui-tik-kaybi]
             string? shownFor = Scene.Selected ?? (_loadPick != null ? "load " + _loadPick : null);
             bool same = shownFor != null && shownFor == _inspectorFor;
-            int field = same ? FocusedInspectorField() : -1;
+            int field = same ? Theme.FieldFocus.In(Inspector) : -1;
             double offset = InspectorPane.VerticalOffset;
             BuildInspectorSections();
             CardifyInspector();   // [components]
@@ -72,15 +48,7 @@ namespace RobotWin.Studio.Pages
             }
 
             InspectorPane.ScrollToVerticalOffset(offset);
-            if (field >= 0)
-                Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    var fields = InspectorFields();
-                    if (field >= fields.Count) return;
-                    if (Keyboard.FocusedElement is DependencyObject there && fields.Any(f => ReferenceEquals(f, there))) return;   // the person is in another already
-                    fields[field].Focus();
-                    if (fields[field] is TextBox box) box.SelectAll();
-                }), System.Windows.Threading.DispatcherPriority.Loaded);
+            Theme.FieldFocus.Give(Inspector, field);
         }
 
         /// <summary>
@@ -125,7 +93,7 @@ namespace RobotWin.Studio.Pages
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
-                var fields = InspectorFields();
+                var fields = Theme.FieldFocus.Fields(Inspector);
                 int first = fields.FindIndex(f => f is TextBox);
                 if (first < 0 || first + 1 >= fields.Count) return;
                 var box = (TextBox)fields[first];
@@ -134,7 +102,7 @@ namespace RobotWin.Studio.Pages
                 box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    int now = FocusedInspectorField();
+                    int now = Theme.FieldFocus.In(Inspector);
                     W.Status = $"[k16] alan {first + 1} düzenlendi, Tab: odak {(now >= 0 ? (now + 1).ToString(CultureInfo.InvariantCulture) + ". alanda" : "denetçinin dışında")}";
                 }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -142,45 +110,6 @@ namespace RobotWin.Studio.Pages
 
         /// <summary>[k16] Whose inspector is shown (the selected object's id), so a rebuild for the same one keeps its place.</summary>
         private string? _inspectorFor;
-
-        /// <summary>[k16] The inspector's fields in order: text boxes, lists and switches that can take the keyboard.</summary>
-        private List<Control> InspectorFields()
-        {
-            var list = new List<Control>();
-            void Walk(DependencyObject d)
-            {
-                int n = VisualTreeHelper.GetChildrenCount(d);
-                for (int i = 0; i < n; i++)
-                {
-                    var c = VisualTreeHelper.GetChild(d, i);
-                    if (c is TextBox or ComboBox or System.Windows.Controls.Primitives.ToggleButton && c is Control ctl)
-                    {
-                        if (ctl.IsVisible && ctl.Focusable && ctl.IsEnabled) list.Add(ctl);
-                        if (c is TextBox or ComboBox) continue;   // their own parts are not fields
-                    }
-
-                    Walk(c);
-                }
-            }
-
-            Walk(Inspector);
-            return list;
-        }
-
-        /// <summary>[k16] The field the keyboard is in, as its place among <see cref="InspectorFields"/>; -1 when it is elsewhere.</summary>
-        private int FocusedInspectorField()
-        {
-            if (Keyboard.FocusedElement is not DependencyObject focused) return -1;
-            var fields = InspectorFields();
-            for (var d = focused; d != null; d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
-            {
-                int i = d is Control c ? fields.IndexOf(c) : -1;
-                if (i >= 0) return i;
-                if (ReferenceEquals(d, Inspector)) break;
-            }
-
-            return -1;
-        }
 
         private void BuildInspectorSections()
         {

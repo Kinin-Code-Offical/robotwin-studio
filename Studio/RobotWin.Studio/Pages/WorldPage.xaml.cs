@@ -177,8 +177,7 @@ namespace RobotWin.Studio.Pages
             Scene.CableRequested += AddCable;
             Scene.RopeRequested += AddRope;   // [ip-cizim] Pages/WorldPage.Ropes.cs
             Scene.JointTargetPicked += OnJointTarget;
-            Scene.MateFacePicked += OnMateFace;   // [mate] Pages/WorldPage.Mates.cs
-            Scene.MeasurePicked += OnMeasurePick;   // [montaj-ortami] the ruler (Pages/WorldPage.Measure.cs)
+            Scene.SpotPicked += OnSpot;   // [bag-secim] the mate tool and the ruler (Pages/WorldPage.MatePanel.cs)
             Scene.MeasureCleared += ClearMeasure;
             Simulation.EventLogView.Bind(LogList, _session.Log, id => Scene.Select(id));   // [u8] coloured, filtered, grouped; a failure's row selects its object
             _session.Updated += (_, _) => OnSimUpdated();
@@ -318,9 +317,11 @@ namespace RobotWin.Studio.Pages
             StopSimulation();
             _shown = world;
             StopTwin();   // [ikiz-golge] another world: the shadow was the last one's
+            if (Scene.Tool == WorldTool.Mate) SetTool(WorldTool.Select);   // [bag-secim] what was picked is the last one's
             // another world: nothing picked in it yet (the ids picked in the last one, O1 …, name other things here)
             if (Scene.Selected != null || Scene.SelectedAll.Count > 0) Scene.Select(null);
             Scene.Load(world);
+            if (TreeSearch.Text.Length > 0) TreeSearch.Text = string.Empty;   // [ara-kalir] what was looked for was the last one's
             BuildPalette();
             CheckRobotLinks(world);   // [l1-l2] robots whose projects changed since (Pages/WorldPage.Robots.cs)
             BuildInspector();
@@ -354,6 +355,8 @@ namespace RobotWin.Studio.Pages
             double palette = Lap();
             BuildInspector();
             ScheduleClashes();   // [montaj-sd-cakisma]
+            ShowMateFreedoms();   // [bag-secim] Pages/WorldPage.MontajTree.cs
+            MateWorldChanged();   // [bag-secim] Pages/WorldPage.MatePanel.cs
             LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
         }
 
@@ -735,9 +738,9 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
-            if (template == "mate-panel")
+            if (template == "mate-panel" || template == "mate-panel:reference")
             {
-                string mp = MatePanelSnapshot();   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
+                string mp = MatePanelSnapshot(template.Length > 10 ? template[11..] : string.Empty);   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
                 if (App.SnapshotPath != null) System.IO.File.WriteAllText(System.IO.Path.ChangeExtension(App.SnapshotPath, ".txt"), mp);
                 return;
             }

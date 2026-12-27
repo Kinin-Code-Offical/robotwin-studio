@@ -358,7 +358,7 @@ namespace RobotWin.Studio.Pages
             var joints = world.Joints.Where(j => j.ObjectA == o.Id || j.ObjectB == o.Id).ToList();
             int mates = world.Mates?.Count(m => m.A.Object == o.Id || m.B.Object == o.Id) ?? 0;
             var names = joints.Select(j => world.Find(j.ObjectA == o.Id ? j.ObjectB : j.ObjectA)?.Name).Where(n => n != null).Distinct().ToList();
-            W.Status = Shell.Lang.T($"{o.Name}: {cables.Count} kablo, {joints.Count} bağlantı, {mates} ilişki") + (names.Count > 0 ? " · " + string.Join(", ", names) : string.Empty);
+            W.Status = Shell.Lang.T($"{o.Name}: {cables.Count} kablo, {joints.Count} bağlantı, {mates} bağ") + (names.Count > 0 ? " · " + string.Join(", ", names) : string.Empty);
             if (cables.Count > 0) Scene.SelectCable(cables[0].Id);
         }
     }

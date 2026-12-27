@@ -82,6 +82,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Half the band of a transition fit (m, diametral): a hundredth of a millimetre either way.</summary>
         public const double TransitionM = 1e-5;
 
+        /// <summary>The widest a shaft standing outside its hole may be and still be meant for it (a share of the hole's width).</summary>
+        private const double PressedMost = 0.1;
+
         /// <summary>How far off the mate's axis a round wall may lie and still be its shaft or hole (m), and how far askew (cos).</summary>
         private const double OnAxisM = 2e-4;
 
@@ -121,6 +124,16 @@ namespace RobotTwin.CoreSim.Sandbox
                 return Unknown("bağın ekseninde bir mil ve bir delik bulunamadı", "no shaft and hole found on the mate's axis");
             }
 
+            // the two walls' spans along the axis
+            double s0 = (shaft.EndA - p).Dot(d), s1 = (shaft.EndB - p).Dot(d);
+            double h0 = (hole.EndA - p).Dot(d), h1 = (hole.EndB - p).Dot(d);
+            if (s0 > s1) (s0, s1) = (s1, s0);
+            if (h0 > h1) (h0, h1) = (h1, h0);
+            // [gecme-uzakta] a boss under a screw's hole: beside each other on one axis, and far wider than anything is
+            // pressed in by, it is no shaft of that hole
+            if (shaft.Diameter > (1 + PressedMost) * hole.Diameter && Math.Min(s1, h1) - Math.Max(s0, h0) < 1e-6)
+                return Unknown("mil deliğin içinde değil", "the shaft is not in the hole");
+
             double gap = hole.Diameter - shaft.Diameter;
             var kind = gap > TransitionM ? FitKind.Clearance : gap < -TransitionM ? FitKind.Interference : FitKind.Transition;
             string mm(double m) => (m * 1000).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
@@ -135,11 +148,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 };
             }
 
-            // the shaft's span along the axis against the hole's: past a closed end it cannot be
-            double s0 = (shaft.EndA - p).Dot(d), s1 = (shaft.EndB - p).Dot(d);
-            double h0 = (hole.EndA - p).Dot(d), h1 = (hole.EndB - p).Dot(d);
-            if (s0 > s1) (s0, s1) = (s1, s0);
-            if (h0 > h1) (h0, h1) = (h1, h0);
+            // past a closed end the shaft cannot be
             double past = 0;
             foreach (var (end, beyond) in new[] { (h0, s0 < h0 - 1e-6), (h1, s1 > h1 + 1e-6) })
             {

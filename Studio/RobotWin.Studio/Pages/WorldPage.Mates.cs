@@ -14,87 +14,14 @@ using RobotWin.Studio.World;
 namespace RobotWin.Studio.Pages
 {
     /// <summary>
-    /// [mate] Assembly mates in the world: the Hizala tool (H) picks a face or an axis on two parts and offers the relations
-    /// that fit them; the parts are placed at once (Sandbox/WorldMates.cs), and the inspector lists a part's mates with
-    /// their offsets and the freedom they leave. A dragged part takes the parts mated to it along.
+    /// [mate] An assembly's mates: the Bağ tool (H) picks faces, edges, axes or points on two parts and holds them in a relation
+    /// (Pages/WorldPage.MatePanel.cs, Sandbox/WorldMates.cs); the inspector lists a part's mates with their offsets and the
+    /// freedom they leave. A dragged part takes the parts mated to it along.
     /// </summary>
     public partial class WorldPage
     {
-        /// <summary>The first face or axis picked, waiting for the second.</summary>
-        private MateFeature? _mateFirst;
-
-        /// <summary>[mate-adv] A symmetric or width mate waiting for its plane or its other two faces, and what is picked so far.</summary>
-        private (MateKind Kind, List<MateFeature> Picked)? _matePending;
-
         /// <summary>What the last mate change came to (shown under the part's mates).</summary>
         private MateResult? _mateResult;
-
-        private void OnMateFace(string id, Point3D point, Vector3D normal)
-        {
-            var world = World;
-            var o = world?.Find(id);
-            if (world == null || o == null) return;
-            var feature = Feature(o, new Vec3(point.X, point.Y, point.Z), new Vec3(normal.X, normal.Y, normal.Z).Normalized());
-            if (_matePending is { } pending)
-            {
-                PickMore(world, pending.Kind, pending.Picked, feature, o.Name);
-                return;
-            }
-
-            if (_mateFirst == null || _mateFirst.Object == id)
-            {
-                _mateFirst = feature;
-                W.Status = $"Hizala: {o.Name} · {FeatureName(feature)} seçildi";
-                return;
-            }
-
-            var first = _mateFirst;
-            _mateFirst = null;
-            ShowMatePanel(world, first, feature);   // [montaj-ortami] Pages/WorldPage.MatePanel.cs
-        }
-
-        /// <summary>The picked spot as a face, or as the part's axis when the round side of a shaft, wheel or gear was picked.</summary>
-        private MateFeature Feature(WorldObject o, Vec3 p, Vec3 n)
-        {
-            if (WorldMates.AxisOf(o) is { } axis)
-            {
-                var along = o.Pose.Orientation.Rotate(axis.Direction).Normalized();
-                if (Math.Abs(along.Dot(n)) < 0.5)
-                    return new MateFeature { Object = o.Id, Kind = MateFeatureKind.Axis, X = axis.Origin.X, Y = axis.Origin.Y, Z = axis.Origin.Z, DX = axis.Direction.X, DY = axis.Direction.Y, DZ = axis.Direction.Z };
-            }
-
-            // A face square to the part's own axes is taken exactly square, and onto the part's own face when the pick is
-            // within a millimetre and a half of it (the screen pick is good to a pixel; the part's faces are exact).
-            var local = o.Pose.Orientation.InverseRotate(n);
-            var point = o.Pose.Orientation.InverseRotate(p - o.Pose.Position);
-            RobotTwin.CoreSim.Sandbox.WorldBodyGeometry? g = null;
-            try
-            {
-                g = new RobotTwin.CoreSim.Automation.ApproximateGeometry(World!, RobotTwin.CoreSim.Design.PartLibrary.Default).GeometryOf(o);
-            }
-            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException || ex is System.IO.IOException)
-            {
-                g = null;
-            }
-
-            double[] pt = { point.X, point.Y, point.Z };
-            var axes = new[] { new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1) };
-            for (int k = 0; k < 3; k++)
-            {
-                double d = local.Dot(axes[k]);
-                if (Math.Abs(Math.Abs(d) - 1) >= 0.002) continue;
-                local = axes[k] * Math.Sign(d);
-                if (g == null) continue;
-                double face = d > 0 ? (k == 0 ? g.Max.X : k == 1 ? g.Max.Y : g.Max.Z) : (k == 0 ? g.Min.X : k == 1 ? g.Min.Y : g.Min.Z);
-                if (Math.Abs(pt[k] - face) < 0.0015) pt[k] = face;
-            }
-
-            return new MateFeature
-            {
-                Object = o.Id, Kind = MateFeatureKind.Plane, X = pt[0], Y = pt[1], Z = pt[2],
-                DX = local.Normalized().X, DY = local.Normalized().Y, DZ = local.Normalized().Z
-            };
-        }
 
         private static string FeatureName(MateFeature f) => f.Kind switch
         {
@@ -106,8 +33,9 @@ namespace RobotWin.Studio.Pages
         private static string MateName(MateKind k) => k switch
         {
             MateKind.Mate => "Yüz yüze",
-            MateKind.Flush => "Aynı hizada",
+            MateKind.Flush => "Aynı hiza",
             MateKind.Concentric => "Eş eksenli",
+            MateKind.Coincident => "Çakışık",
             MateKind.Parallel => "Paralel",
             MateKind.Perpendicular => "Dik",
             MateKind.Distance => "Mesafe",
@@ -126,26 +54,6 @@ namespace RobotWin.Studio.Pages
             return (o.Pose.ToWorld(f.Origin), o.Pose.Orientation.Rotate(f.Direction).Normalized());
         }
 
-        /// <summary>[mate-adv] The symmetric mate's plane, or the width mate's groove face then tab face; the mate is made once all are in.</summary>
-        private void PickMore(WorldDocument world, MateKind kind, List<MateFeature> picked, MateFeature f, string partName)
-        {
-            if (f.Kind != MateFeatureKind.Plane)
-            {
-                W.Status = $"{MateName(kind)}: yüz gerekli";
-                return;
-            }
-
-            picked.Add(f);
-            if (kind == MateKind.Width && picked.Count == 3)
-            {
-                W.Status = "Genişlik: tırnağın öbür yüzü";
-                return;
-            }
-
-            _matePending = null;
-            AddMate(world, kind, picked[0], picked[1], 0, 0, picked[2], picked.Count > 3 ? picked[3] : null);
-        }
-
         private void AddMate(WorldDocument world, MateKind kind, MateFeature a, MateFeature b, double value, double value2 = 0, MateFeature? c = null, MateFeature? d = null)
         {
             // Tried on a copy first: a contradicting mate leaves no step in the undo history.
@@ -154,7 +62,7 @@ namespace RobotWin.Studio.Pages
             if (tried.State == MateState.Conflicting)
             {
                 _mateResult = tried;
-                W.Status = $"{MateName(kind)} eklenmedi: öteki ilişkilerle çelişiyor" + Names(trial, tried.Culprits);
+                W.Status = $"{MateName(kind)} eklenmedi: öteki bağlarla çelişiyor" + Names(trial, tried.Culprits);
                 return;
             }
 
@@ -174,13 +82,13 @@ namespace RobotWin.Studio.Pages
             int count = World.Mates?.Count ?? 0;
             if (count == 0)
             {
-                W.Status = "Montaj ilişkisi yok (Hizala aracı, H)";
+                W.Status = Shell.Lang.T("Bağ yok") + " (H)";
                 return;
             }
 
             var copy = WorldDocument.FromJson(World.ToJson());
             var r = WorldMates.Solve(copy, explain: true);
-            W.Status = $"Montaj ilişkileri ({count}): " + Describe(copy, r);
+            W.Status = $"Bağlar ({count}): " + Describe(copy, r);
         }
 
         /// <summary>After a drag: the mated parts follow the dragged one (and a fully placed one goes back). True when anything moved.</summary>
@@ -207,8 +115,8 @@ namespace RobotWin.Studio.Pages
             int freedom = part != null && r.FreedomOf(part) is { } f ? f : r.Freedom;
             return r.State switch
             {
-                MateState.Redundant => "başka ilişkileri tekrarlıyor" + Names(w, r.Culprits),
-                MateState.Conflicting => "ilişkiler çelişiyor" + Names(w, r.Culprits),
+                MateState.Redundant => "başka bağları tekrarlıyor" + Names(w, r.Culprits),
+                MateState.Conflicting => "bağlar çelişiyor" + Names(w, r.Culprits),
                 _ when freedom == 0 => "parçalar tam yerleşti",
                 _ => freedom == 1 ? "1 serbestlik kaldı" : $"{freedom} serbestlik kaldı"
             };
@@ -232,6 +140,8 @@ namespace RobotWin.Studio.Pages
                 return;
             }
 
+            // two holes on one axis, a boss under a hole: no shaft in it, nothing to say of a fit
+            if (fit.Unknown && !mate.PressFit) return;
             if (!fit.Unknown)
             {
                 string kind = fit.Kind switch { FitKind.Clearance => "Boşluklu", FitKind.Transition => "Geçiş", _ => "Sıkı" };
@@ -242,7 +152,7 @@ namespace RobotWin.Studio.Pages
                 Inspector.Children.Add(line);
             }
 
-            if (!fit.ThroughOk && fit.Reason != null)
+            if (!fit.Unknown && !fit.ThroughOk && fit.Reason != null)
             {
                 var why = Note(Shell.Lang.Current == "tr" ? fit.Reason : fit.ReasonEnglish ?? fit.Reason);
                 why.SetResourceReference(TextBlock.ForegroundProperty, "B.Danger");
@@ -259,13 +169,13 @@ namespace RobotWin.Studio.Pages
         {
             var mates = WorldMates.Of(world, o.Id).ToList();
             if (mates.Count == 0) return;
-            Inspector.Children.Add(Caption($"Montaj ilişkileri ({mates.Count})"));
+            Inspector.Children.Add(Caption($"Bağlar ({mates.Count})"));
             foreach (var m in mates)
             {
                 var mate = m;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
-                var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "İlişkiyi kaldır", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
-                del.Click += (_, _) => Edit("İlişki kaldırıldı", () =>
+                var del = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Bağı sil", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Delete"), Size = 13 } };
+                del.Click += (_, _) => Edit("Bağ silindi", () =>
                 {
                     world.Mates?.Remove(mate);
                     if (world.Mates is { Count: 0 }) world.Mates = null;
@@ -273,23 +183,27 @@ namespace RobotWin.Studio.Pages
                 });
                 DockPanel.SetDock(del, Dock.Right);
                 row.Children.Add(del);
+                var change = new Button { Style = (Style)FindResource("Btn.Icon"), Width = 26, Height = 26, ToolTip = "Bağı düzenle", Content = new Theme.Icon { Data = (Geometry)FindResource("I.Edit"), Size = 13 } };
+                change.Click += (_, _) => EditMate(mate);   // [bag-duzenle] Pages/WorldPage.MatePanel.cs
+                DockPanel.SetDock(change, Dock.Right);
+                row.Children.Add(change);
                 row.Children.Add(new TextBlock { Text = Label(world, mate), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
                 Inspector.Children.Add(row);
                 if (mate.Kind is MateKind.Mate or MateKind.Flush or MateKind.Distance)
-                    Inspector.Children.Add(NumberField("Aralık (mm)", mate.Value * 1000, v => SetMateValue(world, mate, v / 1000), -1e5, 1e5, "0.###"));
+                    Inspector.Children.Add(NumberField("Öteleme (mm)", mate.Value * 1000, v => SetMateValue(world, mate, v / 1000), -1e5, 1e5, "0.###"));
                 else if (mate.Kind == MateKind.Width)   // [mate-adv] SolidWorks' width by dimension: off the middle
                     Inspector.Children.Add(NumberField("Ortadan kayma (mm)", mate.Value * 1000, v => SetMateValue(world, mate, v / 1000), -1e5, 1e5, "0.###"));
                 else if (mate.Kind == MateKind.Angle)
                     Inspector.Children.Add(NumberField("Açı (°)", mate.Value, v => SetMateValue(world, mate, v), 0, 180, "0.##"));
                 else if (mate.Kind == MateKind.LimitDistance)   // [mate-limit] both ends
                 {
-                    Inspector.Children.Add(NumberField("En az (mm)", mate.Value * 1000, v => SetMateValue(world, mate, v / 1000), -1e5, 1e5, "0.###"));
-                    Inspector.Children.Add(NumberField("En çok (mm)", mate.Value2 * 1000, v => SetMateValue(world, mate, v / 1000, second: true), -1e5, 1e5, "0.###"));
+                    Inspector.Children.Add(NumberField("Alt sınır (mm)", mate.Value * 1000, v => SetMateValue(world, mate, v / 1000), -1e5, 1e5, "0.###"));
+                    Inspector.Children.Add(NumberField("Üst sınır (mm)", mate.Value2 * 1000, v => SetMateValue(world, mate, v / 1000, second: true), -1e5, 1e5, "0.###"));
                 }
                 else if (mate.Kind == MateKind.LimitAngle)
                 {
-                    Inspector.Children.Add(NumberField("En az (°)", mate.Value, v => SetMateValue(world, mate, v), 0, 180, "0.##"));
-                    Inspector.Children.Add(NumberField("En çok (°)", mate.Value2, v => SetMateValue(world, mate, v, second: true), 0, 180, "0.##"));
+                    Inspector.Children.Add(NumberField("Alt sınır (°)", mate.Value, v => SetMateValue(world, mate, v), 0, 180, "0.##"));
+                    Inspector.Children.Add(NumberField("Üst sınır (°)", mate.Value2, v => SetMateValue(world, mate, v, second: true), 0, 180, "0.##"));
                 }
                 else if (mate.Kind == MateKind.Concentric) FitRows(world, mate);
                 else if (mate.Kind == MateKind.Gear)
@@ -307,12 +221,11 @@ namespace RobotWin.Studio.Pages
                 bool joined = world.Joints.Any(x => (x.ObjectA == o.Id && x.ObjectB == joint.ObjectB) || (x.ObjectB == o.Id && x.ObjectA == joint.ObjectB));
                 string kind = joint.Kind switch { WorldJointKind.Hinge => "menteşe", WorldJointKind.Slider => "kızak", _ => "sabit" };
                 if (!joined)
-                    Inspector.Children.Add(Action($"İlişkilerden eklem kur ({kind})", () => Edit($"{o.Name}: {kind} eklem kuruldu", () => world.Joints.Add(joint)),
-                        "Çalışırken parça bu eklemle tutulur: ilişkilerin bıraktığı hareket kalır"));
+                    Inspector.Children.Add(Action($"Bağlardan eklem kur ({kind})", () => Edit($"{o.Name}: {kind} eklem kuruldu", () => world.Joints.Add(joint))));
             }
             else if (why != null) Inspector.Children.Add(Note("Eklem: " + why));
 
-            Inspector.Children.Add(Action("Başka bir ilişki ekle (H)", () => SetTool(WorldTool.Mate)));
+            Inspector.Children.Add(Action("Bağ ekle (H)", () => SetTool(WorldTool.Mate)));
         }
 
         /// <summary>
@@ -360,7 +273,7 @@ namespace RobotWin.Studio.Pages
 
         private void MateSnapshot()
         {
-            var w = new WorldDocument { Title = "Montaj ilişkileri", IsAssembly = true };
+            var w = new WorldDocument { Title = "Bağlar", IsAssembly = true };
             var table = w.AddBody("box", 0.3, 0.2, 0.02, new WorldPose());
             table.Name = "Masa";
             table.IsStatic = true;
@@ -380,16 +293,15 @@ namespace RobotWin.Studio.Pages
             MateFeature? Pick(WorldObject o, Vec3 local, string what)
             {
                 var at = o.Pose.ToWorld(local);
-                if (Scene.ScreenOf(new Point3D(at.X, at.Y, at.Z)) is not { } screen || Scene.SurfaceAt(screen) is not { } hit)
+                if (Scene.ScreenOf(new Point3D(at.X, at.Y, at.Z)) is not { } screen || Scene.SpotAt(screen) is not { } hit)
                 {
                     log.AppendLine($"{what}: ekranda bulunamadı");
                     return null;
                 }
 
-                log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0}: {1} ({2:0.0000},{3:0.0000},{4:0.0000}) n ({5:0.000},{6:0.000},{7:0.000}) [beklenen nokta ({8:0.0000},{9:0.0000},{10:0.0000})]",
-                    what, world.Find(hit.Id)?.Name, hit.Point.X, hit.Point.Y, hit.Point.Z, hit.Normal.X, hit.Normal.Y, hit.Normal.Z, at.X, at.Y, at.Z));
-                var f = Feature(world.Find(hit.Id)!, new Vec3(hit.Point.X, hit.Point.Y, hit.Point.Z), new Vec3(hit.Normal.X, hit.Normal.Y, hit.Normal.Z).Normalized());
-                log.AppendLine($"  → {world.Find(f.Object)?.Name} {FeatureName(f)}");
+                var f = hit.Spot.Of(hit.Id);
+                log.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0}: {1} {2} ({3:0.0000},{4:0.0000},{5:0.0000}) [beklenen nokta ({6:0.0000},{7:0.0000},{8:0.0000})]",
+                    what, world.Find(hit.Id)?.Name, FeatureName(f), hit.Hit.X, hit.Hit.Y, hit.Hit.Z, at.X, at.Y, at.Z));
                 return f;
             }
 
@@ -418,7 +330,7 @@ namespace RobotWin.Studio.Pages
             var tried = WorldMates.Solve(trial);
             if (tried.State == MateState.Conflicting)
             {
-                W.Status = $"{MateName(mate.Kind)} değişmedi: öteki ilişkilerle çelişiyor" + Names(trial, tried.Culprits);
+                W.Status = $"{MateName(mate.Kind)} değişmedi: öteki bağlarla çelişiyor" + Names(trial, tried.Culprits);
                 BuildInspector();
                 return;
             }

@@ -17,7 +17,6 @@ namespace RobotTwin.CoreSim.Tests
             var table = w.AddBody("box", 0.4, 0.3, 0.02, new WorldPose { Z = 0.01 });
             table.IsStatic = true;
             var cube = w.AddBody("box", 0.05, 0.05, 0.05, new WorldPose { Z = 0.02 + gap + 0.025 });
-            WorldMates.Add(w, MateKind.Parallel, Face(table, 0, 0, 0.01, 0, 0, 1), Face(cube, 0, 0, -0.025, 0, 0, 1));
             return (w, table, cube);
         }
 
@@ -29,7 +28,7 @@ namespace RobotTwin.CoreSim.Tests
             var (_, r) = WorldMates.Add(w, MateKind.LimitDistance, Face(table, 0, 0, 0.01, 0, 0, 1), Face(cube, 0, 0, -0.025, 0, 0, -1), 0.01, 0.05);
             Assert.Equal(before, cube.Pose.Z, 9);   // 30 mm is within 10 … 50: not moved
             Assert.Equal(MateState.UnderConstrained, r.State);
-            Assert.Equal(4, r.Freedom);   // parallel leaves 4; the limit takes none
+            Assert.Equal(4, r.Freedom);   // it keeps the faces parallel; the limit itself takes none
             Assert.Empty(r.Culprits);
         }
 

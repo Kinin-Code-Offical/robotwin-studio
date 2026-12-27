@@ -41,6 +41,16 @@ namespace RobotWin.Studio.Pages
             return _mateState;
         }
 
+        /// <summary>[bag-secim] What the mates leave each part, for the view's badges.</summary>
+        private void ShowMateFreedoms()
+        {
+            var left = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (World is { IsAssembly: true, Mates.Count: > 0 } world && SolvedMates(world) is { } state)
+                foreach (var o in world.Objects)
+                    if (Mated(world, o.Id) && state.Objects.TryGetValue(o.Id, out var f)) left[o.Id] = f.Fixed ? 0 : f.Freedom;
+            Scene.MateFreedoms = left;
+        }
+
         /// <summary>A hash of everything a mate solve reads.</summary>
         private static int MateKey(WorldDocument world)
         {
@@ -116,6 +126,7 @@ namespace RobotWin.Studio.Pages
             MateKind.Mate => "Yüz yüze",
             MateKind.Flush => "Aynı hiza",
             MateKind.Concentric => "Eş eksenli",
+            MateKind.Coincident => "Çakışık",
             MateKind.Parallel => "Paralel",
             MateKind.Perpendicular => "Dik",
             MateKind.Distance => "Mesafe",
@@ -153,6 +164,13 @@ namespace RobotWin.Studio.Pages
                     PickTreeLink("mate", mateId);   // Delete takes the mate, not the part
                 }, null, IsTreeLink("mate", mateId));
                 row.ContextMenu = TreeLinkMenu("mate", mateId);
+                var mate = m;
+                row.MouseLeftButtonDown += (_, e) =>
+                {
+                    if (e.ClickCount != 2) return;
+                    EditMate(mate);   // [bag-duzenle]
+                    e.Handled = true;
+                };
                 TreePanel.Children.Add(row);
             }
         }
@@ -216,8 +234,9 @@ namespace RobotWin.Studio.Pages
 
             if (mate != null && ids.Count > 0)
             {
-                var value = new MenuItem { Header = Lang.T("Değerini düzenle") };
-                value.Click += (_, _) => Scene.Select(ids[0]);   // the inspector's mates section has its offset or angle
+                var value = new MenuItem { Header = Lang.T("Bağı düzenle") };
+                var changed = mate;
+                value.Click += (_, _) => EditMate(changed);   // [bag-duzenle] Pages/WorldPage.MatePanel.cs
                 menu.Items.Add(value);
                 if (mate.Kind == MateKind.Concentric)
                 {

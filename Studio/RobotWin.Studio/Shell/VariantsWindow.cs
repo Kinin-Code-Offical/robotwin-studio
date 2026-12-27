@@ -103,6 +103,7 @@ namespace RobotWin.Studio.Shell
 
         private void Fill()
         {
+            if (Theme.FieldFocus.Waits(_list, Fill)) return;   // [ui-tik-kaybi]
             _list.Children.Clear();
             var s = W.Schematic;
             _list.Children.Add(Row(null, s));

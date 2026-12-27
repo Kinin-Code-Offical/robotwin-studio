@@ -26,6 +26,8 @@ public class MouseOnlyTests
         ["Pages/PcbPage.xaml"] = (2, "the shortcut list closes with Esc; the part list picks with Enter (Shell/PickList.cs)"),
         ["Pages/SchematicPage.Editor.cs"] = (2, "a window's body dragged; the shortcut list closes with Esc"),
         ["Pages/SchematicPage.xaml"] = (2, "the part list picks with Enter (Shell/PickList.cs); these start and end a drag"),
+        ["Pages/WorldPage.MatePanel.cs"] = (2, "the panel's head dragged"),
+        ["Pages/WorldPage.MontajTree.cs"] = (1, "a double click opens a mate; so does the row's menu"),
         ["Pages/WorldPage.SceneTree.cs"] = (1, "the arrow of a row: Right and Left on the row"),
         ["Pages/WorldPage.ViewState.cs"] = (2, "a row's eye and lock: the row's menu and their own keys"),
         ["Shell/CardWindow.cs"] = (1, "the window's body dragged"),

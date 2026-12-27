@@ -25,6 +25,7 @@ namespace RobotWin.Studio.Pages
 
         private void BuildInspector()
         {
+            if (FieldFocus.Waits(Inspector, BuildInspector)) return;   // [ui-tik-kaybi]
             Inspector.Children.Clear();
             _liveRefresh.Clear();   // [live] the rows belong to the inspector they were built in
             var selection = Canvas.Selection;

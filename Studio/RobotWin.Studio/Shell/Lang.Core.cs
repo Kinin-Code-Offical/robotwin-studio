@@ -551,6 +551,10 @@ namespace RobotWin.Studio.Shell
         /// <summary>[plc-dil] Why a PLC's program stopped, as <see cref="Of"/>; null when it runs.</summary>
         public static string? FaultOf(RobotTwin.CoreSim.Automation.PlcReading plc) => Current == "tr" ? plc.Fault : plc.FaultEnglish;
 
+        /// <summary>A text (in the language in use) as one that stands alone: its first letter a capital.</summary>
+        public static string Sentence(string text) =>
+            text.Length == 0 ? text : char.ToUpper(text[0], Current == "tr" ? RobotTwin.CoreSim.Formats.TextCulture.Turkish : System.Globalization.CultureInfo.InvariantCulture) + text[1..];
+
         /// <summary>A Turkish text in the language in use (itself when the pack has none).</summary>
         public static string T(string text)
         {

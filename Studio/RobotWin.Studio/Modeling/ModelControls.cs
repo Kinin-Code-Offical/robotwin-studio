@@ -82,11 +82,27 @@ namespace RobotWin.Studio.Modeling
                     e.Handled = true;
                 }
             };
-            _box.LostKeyboardFocus += (_, _) => CommitText();
+            _box.LostKeyboardFocus += (_, _) =>
+            {
+                Leaving = true;
+                try { CommitText(); }
+                finally { Leaving = false; }
+            };
             _box.GotKeyboardFocus += (_, _) =>
             {
                 // A bound value is edited as its formula.
                 if (_formula != null && FormulaCommitted != null) _box.Text = "=" + _formula;
+                _box.SelectAll();   // [bag-secim] what is typed next takes the value's place
+            };
+            _box.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if (_box.IsKeyboardFocusWithin) return;   // a second click puts the caret
+                _box.Focus();
+                e.Handled = true;
+            };
+            _box.TextChanged += (_, _) =>
+            {
+                if (Typed != null && _box.IsKeyboardFocused && ReadTyped(_box.Text) is { Ok: true } r) Typed(r.Value);
             };
             _label.MouseLeftButtonDown += (_, e) =>
             {
@@ -165,6 +181,9 @@ namespace RobotWin.Studio.Modeling
         /// <summary>Typed or stepped value (final).</summary>
         public event Action<double>? Committed;
 
+        /// <summary>[bag-secim] The value read in the box while it is still being typed (not committed).</summary>
+        public event Action<double>? Typed;
+
         /// <summary>Value while dragging the label.</summary>
         public event Action<double>? Scrubbed;
 
@@ -227,6 +246,9 @@ namespace RobotWin.Studio.Modeling
         }
 
         private string Format(double v) => RobotWin.Studio.Shell.LengthUnits.NoMinusZero(Integer ? v.ToString("0", CultureInfo.CurrentCulture) : v.ToString("0." + new string('#', Math.Max(1, Decimals)), CultureInfo.CurrentCulture));
+
+        /// <summary>[alan-sekme] True while a field commits because the keyboard went on to another one.</summary>
+        internal static bool Leaving { get; private set; }
 
         private void CommitText()
         {

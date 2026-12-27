@@ -14,18 +14,19 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(MateKind.Mate, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, new Vec3(0.1, 0, -1)));
 
         [Fact]
-        public void FacesTheSameWayAreFlushAndCrosswisePerpendicular()
+        public void FacesTheSameWayAreFlushAndSquareOnesRestOnEachOther()
         {
             Assert.Equal(MateKind.Flush, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, Up));
-            Assert.Equal(MateKind.Perpendicular, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, Side));
-            Assert.Equal(MateKind.Angle, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, new Vec3(1, 0, 1)));
+            Assert.Equal(MateKind.Mate, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, Side));   // square they are already
+            Assert.Equal(MateKind.Flush, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Plane, new Vec3(1, 0, 1)));
         }
 
         [Fact]
-        public void AShaftInLineWithAHoleSharesItsAxis()
+        public void AShaftSharesItsHolesAxisHoweverItLies()
         {
             Assert.Equal(MateKind.Concentric, WorldMates.Likely(MateFeatureKind.Axis, Up, MateFeatureKind.Axis, Down));
-            Assert.Equal(MateKind.Perpendicular, WorldMates.Likely(MateFeatureKind.Axis, Up, MateFeatureKind.Axis, Side));
+            Assert.Equal(MateKind.Concentric, WorldMates.Likely(MateFeatureKind.Axis, Up, MateFeatureKind.Axis, Side));
+            Assert.Equal(MateKind.Concentric, WorldMates.Likely(MateFeatureKind.Axis, Up, MateFeatureKind.Axis, new Vec3(1, 0, 1)));
         }
 
         [Fact]
@@ -33,7 +34,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             Assert.Equal(MateKind.Perpendicular, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Axis, Up));
             Assert.Equal(MateKind.Parallel, WorldMates.Likely(MateFeatureKind.Plane, Up, MateFeatureKind.Axis, Side));
-            Assert.Null(WorldMates.Likely(MateFeatureKind.Point, Up, MateFeatureKind.Plane, Up));
+            Assert.Equal(MateKind.Coincident, WorldMates.Likely(MateFeatureKind.Point, Up, MateFeatureKind.Plane, Up));
         }
 
         [Fact]

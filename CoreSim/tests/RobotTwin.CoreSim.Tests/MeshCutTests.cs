@@ -216,6 +216,38 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(m.Volume() < v0 && m.Volume() > v0 - chamferedLoss, "a fillet takes less than a chamfer of the same set-back: " + m.Volume());
         }
 
+        /// <summary>
+        /// [ic-kenar] The inner edge of a bracket made as a person makes one: a loop cut near a plate's end, the piece beyond it
+        /// drawn up, the edge between rounded or chamfered. The web gets the closed form's metal and the body stays closed, also
+        /// when the bevel is wider than one of the two walls is thick.
+        /// </summary>
+        [Theory]
+        [InlineData(2, 1)]
+        [InlineData(5, 1)]
+        [InlineData(2, 4)]
+        [InlineData(5, 4)]
+        [InlineData(10, 4)]
+        public void TheInnerEdgeOfABracketTakesItsClosedForm(double width, int segments)
+        {
+            var m = PrimitiveBuilder.RoundedBox(60, 24, 6, 0, 1, false);
+            double top = m.Bounds.Max.Z;
+            var along = m.Edges().First(e => Math.Abs(m.Vertices[e.A].X - m.Vertices[e.B].X) > 1);
+            var cut = MeshCut.LoopCut(m, along.A, along.B, 1, 0.8);
+            double x = cut.Vertices.Average(v => m.Vertices[v].X);
+            int end = Enumerable.Range(0, m.Faces.Count).Where(f => m.FaceNormal(f).Z > 0.9).OrderBy(f => Math.Min(Math.Abs(m.FaceCenter(f).X - 30), Math.Abs(m.FaceCenter(f).X + 30))).First();
+            MeshEdit.ExtrudeFaces(m, new[] { end }, 22);
+            Closed(m, "bracket");
+            double before = m.Volume();
+            bool On(int v) => Math.Abs(m.Vertices[v].X - x) < 1e-6 && Math.Abs(m.Vertices[v].Z - top) < 1e-6;
+            var inner = m.Edges().Where(e => On(e.A) && On(e.B)).ToList();
+            Assert.Single(inner);
+            MeshCut.Bevel(m, inner, width, segments);
+            Closed(m, "bracket with its inner edge bevelled");
+            // the corner square less a quarter turn of a regular 4n-gon
+            double turn = Math.PI / 2 / segments, web = width * width - segments * width * width * Math.Sin(turn) / 2;
+            Assert.Equal(before + web * 24, m.Volume(), 6);
+        }
+
         [Fact]
         public void BevelOfTwoEdgesMeetingAtACornerStaysClosed()
         {

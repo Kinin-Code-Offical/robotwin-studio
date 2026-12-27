@@ -57,6 +57,8 @@ namespace RobotWin.Studio.Pages
                 h.Add(j.PortB);
             }
 
+            if (world.Mates is { Count: > 0 }) h.Add(MateKey(world));   // [bag-secim] the Bağlar folder and the parts' freedoms (a mate put in did not show)
+
             // [ui-agac-ortam] the environment rows: what they say and which is picked; [ui-agac-gorunurluk] show only this
             h.Add(_envPick);
             h.Add((world.Environment.Gravity, world.RoomLight, world.Environment.Sensing?.LightElevationDeg, world.Environment.Sensing?.LightAzimuthDeg));

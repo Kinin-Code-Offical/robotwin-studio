@@ -41,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`circuit.export_fmu` exports a circuit as an FMU.** Any net or pin can be an input or an output, in FMI 2.0 or 3.0; it could be done in the app only. MCP tool `circuit_export_fmu`. Tests: CircuitFmuTests [fmu-api]
 - **`parts.describe` tells what a part is and which settings it takes.** `parts.list` gave its name and pins; the settings `circuit.edit` and `world.edit` take for it, with their units, values and choices, were only on the Library page. MCP tool `world_part`, Python `describe_part`. Tests: PartsDescribeTests [parca-ayarlari]
 - **A battery's past is among its settings.** The model has read its age, its cycles and how it was kept since the ageing came, but no list held them, so no editor showed them: **Age (days)** and **Cycle count** are in the inspector now, the rest appears once one of them is above 0. A converter module's highest duty cycle is listed too. Tests: UsedBatteryTests, UnreadValuesTests [pil-gecmisi]
+- **A panel for mates.** The face, hole, shaft, edge or corner under the pointer lights up, Tab goes to the next one there, and a filter picks one sort only. The two picks stand in a list and each can be changed by itself. A middle plane between two faces, the axis two faces meet in, or the part's own planes and axes can stand in for a pick. The kinds of mate are icons, those that do not suit are dimmed, and the part is shown in its new place before the mate is added. A mate opens again from the scene tree to be changed. Tests: MateReferenceTests, MateSuggestTests, `--fault mate-panel` [bag-secim]
+- **Features of a part's surface through the API.** `object.features` lists a part's flat faces, round walls, edges, rims and corners. A `mate` can be named by them, by `between` two of them, as `coincident`, and turned over (`turn_over`); its kind and its ends change in place. Tests: SurfaceMapTests, ApiAssemblyTests [bag-secim] [ara-referans]
 
 ### Changed
 
@@ -62,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A stepper driver starts only once its RST and SLP pins are wired, as on the bench.** An A4988 with RST left open and a DRV8825 with either open ran all the same; the real ones stay off. Join RST to SLP on an A4988, take both to 3.3–5 V on a DRV8825; fault finding says so. The ready Z axis has the wire. Tests: DiagnosticsTests [surucu-uyku]
 - **The interaction graph misses nothing any more.** `world.graph` also joins what warms another part by radiation, a part and the liquid round it, gears, belts, screws and joints that follow others, a rope and the pulleys it runs over, and a propeller's slipstream or a nozzle's jet and what it blows on, each with its measure. It is judged by cause: in 46 ready worlds a part is pushed or warmed, and nothing changes that no edge joins to it (in the factory cell 42 things did). [cizge-neden] [hf-cizge]
 - **Every value a part offers does something.** A test changes each value of each part in the library and looks for what it changes; it found the figures above. Tests: DeclaredValuesTests [olu-deger]
+- The ruler measures between the same things a mate is made of: faces, hole and shaft axes, edges and corners, each lit before it is clicked. [bag-secim]
 
 ### Fixed
 
@@ -154,6 +157,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A saved file carries every part of your own that it uses.** Only the parts drawn on a project's sheet went along: one used in a design alternative stayed behind, and so did those of a world saved in the app, of the boards in a world, of a regression folder's world and of an assembly kept in its project. On another computer an alternative with a 47 kΩ of your own was solved with the 10 kΩ it replaces (8.25 V instead of 5 V), and a board's module as nothing at all. Values that rest on a model of your own bring the model. A module's inside is built with the library it stands in. Tests: OwnPartsTravelTests [parca-yolculugu]
 - **A part that is not in the library is told of whatever it is.** Only an unknown model was: an unknown ready part was solved with its model's default values without a word, in the circuit, in an alternative and inside a module. The run's warnings, the electrical rules (`unknown-part`) and `project.validate` (`unknown_part`) name it now, and `project.validate` runs the electrical rules on projects that bring parts of their own too. Tests: OwnPartsTravelTests [kayip-parca]
 - **A value a part cannot read is told of when it runs.** "47 kohmm" in a project file, or 47 kΩ under the mistyped name `resistnace`, was solved as the resistor's own 1 kΩ: 9.79 V instead of 5 V over a divider, with no word from the run and `project.validate` calling the project clean. The run's warnings, the electrical rules and `project.validate` (`unread_value`) name it, in alternatives, on a world's boards and in ready parts of your own too; a choice that is not in the list and a count that is no number ("two" cells) are told like a quantity. The inspector takes no such count either. Tests: UnreadValuesTests [okunmayan-deger]
+- **An axis is held to the face itself.** Between a shaft's axis and a face, parallel, perpendicular and angle were measured to the face's normal: "perpendicular" laid the shaft down on the face. A file saved before opens with its parts where they stood, its mate named after how they stand. Tests: MateReferenceTests [eksen-yuz]
+- **A distance mate keeps the faces parallel,** and a part that has to turn right round to fit does so; it was refused as a contradiction from some starting places. Tests: WorldMateTests, MateReferenceTests [ters-yuz]
+- An angle mate at 0° or 180° holds exactly, and is counted as the two degrees of freedom it takes; it came out a few thousandths of a degree off. [aci-uc]
+- A new mate shows in the scene tree at once, and the labels in the view count what the mates leave a part free to do. [bag-secim]
+- **Sketch: the second click of a circle or a rectangle is not lost.** The preview line under the pointer took it. [eskiz-tik]
+- **A click on a button is not lost when a value was just typed.** In the circuit's properties, the PLC, block diagram, operator panel, measurement, variants, harness and part creator panels the value was taken as the box lost the keyboard, the panel was drawn again and the click fell on a button that was gone. Going on to the next field also keeps the keyboard there. [ui-tik-kaybi] [alan-sekme] [tablo-odak]
+- **Bevelling the edge inside a through hole** cuts the hole's rim, not the outside of the part. Tests: MeshCutTests [ic-kenar]
+- A strength result stays shown when the part's faces are picked for a load and nothing in the mesh changed. [sonuc-duzenleme]
+- Two parts of a fit that stand apart are no longer told of as a clash of their sizes. Tests: AssemblyFitTests [gecme-uzakta]
+- A second assembly put into a world lands beside the first, not inside it, in the app and with `add_robot`. Tests: WorldRobotsTests [bos-yer]
+- **A circuit without a ground symbol measures from its supply's minus end,** not from whichever net came first: voltages read as on a meter's black lead. Tests: ZeroVoltTests [sifir-ucu]
+- Try in a world puts an assembly into this project's world, not into another project's that happens to be open. [baska-dunya]
+- A new, empty circuit page is empty: the last circuit's readings no longer stay on it. [bos-sayfa]
+- A folded bottom panel opened again shows its tab's content at once. [kivrik-sekme]
+- The new-project window keeps its size as templates are chosen; the list slid under the mouse. [secim-kayma]
+- The camera that follows a part keeps to it when it is let go of, and returns with it when the run stops. [takip-kalir] [takip-geri]
+- The scene tree's search is cleared when another document is shown, and a world's Assemblies tab lists the project's assemblies when the world opens with its project. [ara-kalir] [montaj-listesi]
+- The exploded view, clearance and hole alignment windows open beside the part, not over it. [yan-pencere]
 
 ## [0.15.14] - 2026-12-26 (Early access)
 

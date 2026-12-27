@@ -31,8 +31,9 @@ namespace RobotWin.Studio.World
             }
         }
 
-        /// <summary>The part the camera follows: the selected one, else the first that is not fixed in place.</summary>
-        public string? FollowedId => Selected ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
+        /// <summary>The part the camera follows: the selected one; let go of, [takip-kalir] the one it was on; else the first of a mechanism, else the first that is not fixed in place.</summary>
+        public string? FollowedId => Selected ?? (_followId is { } on && World?.Find(on) != null ? on : null)
+            ?? World?.Objects.FirstOrDefault(o => !o.IsStatic && World.Joints.Any(j => j.ObjectA == o.Id || j.ObjectB == o.Id))?.Id ?? World?.Objects.FirstOrDefault(o => !o.IsStatic)?.Id;
 
         private void LetGoOfFollowed()
         {
@@ -102,6 +103,11 @@ namespace RobotWin.Studio.World
                 return;
             }
 
+            PutOnFollowed();
+        }
+
+        private void PutOnFollowed()
+        {
             if (FollowedId is not { } id || !_items.TryGetValue(id, out var it)) return;
             var at = it.Current.Transform(new Point3D(0, 0, 0));
             var turned = TurnOf(it.Current);
@@ -109,6 +115,22 @@ namespace RobotWin.Studio.World
             _followed.Begin(new Vec3(at.X, at.Y, at.Z + 0.02), turned, FollowCamera.HeadingOf(turned));
             _followTime = Session?.Drawn is { } drawn ? drawn.Time : Session?.Time ?? double.NaN;
             LookAtFollowed();
+        }
+
+        private bool _followRan;
+
+        /// <summary>
+        /// [takip-geri] A run stopped puts its parts back where they began, and the view that went along goes back with its
+        /// part: it stayed where the car had been driven to, on an empty floor.
+        /// </summary>
+        internal void FollowHome(bool runs)
+        {
+            bool stopped = _followRan && !runs;
+            _followRan = runs && Follow;
+            if (stopped && Follow && _followed.IsSet) PutOnFollowed();
+            if (runs || !Follow || Selected is not { } picked || string.Equals(picked, _followId, StringComparison.OrdinalIgnoreCase)) return;
+            LetGoOfFollowed();   // picked while the world stands: the one to go with, also once it is let go of
+            _followId = picked;
         }
 
         /// <summary>A view saved while the camera follows: the part, the view's place from it and whether it turns with it.</summary>

@@ -328,6 +328,12 @@ namespace RobotWin.Studio.Libraries
             UpdatePreview();
         }
 
+        /// <summary>[ui-tik-kaybi] The step built again after a value of it: the field gone to keeps the keyboard, a button pressed its click.</summary>
+        private void Again()
+        {
+            if (!Theme.FieldFocus.Waits(_body, Again)) Go(_step);
+        }
+
         private TextBox Bound(Panel p, string label, string value, Action<string> set, string? tip = null)
         {
             var box = Field(p, label, value, tip);
@@ -1031,7 +1037,7 @@ namespace RobotWin.Studio.Libraries
                             if (RobotWin.Studio.Theme.NumberCheck.TryTake(t, out double v, positive: true))
                             {
                                 set(v);
-                                Go(6);
+                                Again();
                             }
                         };
                     }
@@ -1045,7 +1051,7 @@ namespace RobotWin.Studio.Libraries
                     color.LostFocus += (_, _) =>
                     {
                         _boxColor = color.Text.Trim();
-                        Go(6);
+                        Again();
                     };
                     box.Children.Add(Row(Btn("Kılıf boyutunu al", () =>
                     {

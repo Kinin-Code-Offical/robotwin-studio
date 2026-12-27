@@ -83,6 +83,13 @@ namespace RobotWin.Studio.Pages
                     item.Items.Add(go);
                 }
 
+                if (kind == "mate" && world.Mates?.FirstOrDefault(m => m.Id == linkId) is { } linked)
+                {
+                    var change = new MenuItem { Header = Lang.T("Bağı düzenle") };
+                    change.Click += (_, _) => EditMate(linked);   // [bag-duzenle]
+                    item.Items.Add(change);
+                }
+
                 var remove = new MenuItem { Header = Lang.T(kind == "mate" ? "Bağı sil" : "Bağlantıyı çöz") };
                 remove.Click += (_, _) =>
                 {

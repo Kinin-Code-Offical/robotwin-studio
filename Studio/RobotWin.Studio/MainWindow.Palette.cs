@@ -293,7 +293,7 @@ namespace RobotWin.Studio
                 }, key) { Context = "world", Keywords = keywords, Ready = () => W.ActiveWorld != null };
             }
 
-            yield return new PaletteCommand("Dünya", "Montaj ilişkilerini denetle", () =>
+            yield return new PaletteCommand("Dünya", "Bağları denetle", () =>
             {
                 Navigate("world");
                 _world.CheckMates();

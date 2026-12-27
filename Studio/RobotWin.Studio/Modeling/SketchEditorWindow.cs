@@ -1360,6 +1360,15 @@ namespace RobotWin.Studio.Modeling
             return 1000;
         }
 
+        /// <summary>For the self-test: how many things are drawn on the sheet, and how many of them would take a click.</summary>
+        internal (int Drawn, int Taking) DrawnForCheck()
+        {
+            _canvas.Measure(new Size(900, 700));
+            _canvas.Arrange(new Rect(0, 0, 900, 700));
+            Redraw();
+            return (_canvas.Children.Count, _canvas.Children.Cast<UIElement>().Count(c => c.IsHitTestVisible));
+        }
+
         private void Redraw()
         {
             _canvas.Children.Clear();
@@ -1386,7 +1395,7 @@ namespace RobotWin.Studio.Modeling
             scaleText.SetResourceReference(TextBlock.ForegroundProperty, "B.TextMuted");
             Canvas.SetLeft(scaleText, 8);
             Canvas.SetTop(scaleText, h - 20);
-            _canvas.Children.Add(scaleText);
+            Draw(scaleText);
 
             bool full = _result?.State == SketchState.FullyConstrained;
             var edge = B(full ? "B.Success" : "B.Text");
@@ -1418,7 +1427,7 @@ namespace RobotWin.Studio.Modeling
                         var el = new Ellipse { Width = 2 * r, Height = 2 * r, Stroke = stroke, StrokeThickness = thick, StrokeDashArray = dash };
                         Canvas.SetLeft(el, pc.X - r);
                         Canvas.SetTop(el, pc.Y - r);
-                        _canvas.Children.Add(el);
+                        Draw(el);
                     }
                     else if (_sk.Point(e.Start) is { } s && _sk.Point(e.End) is { } t)
                     {
@@ -1447,7 +1456,7 @@ namespace RobotWin.Studio.Modeling
                 var dot = new Rectangle { Width = sel ? 8 : 6, Height = sel ? 8 : 6, Stroke = sel ? accent : edge, StrokeThickness = 1.2, Fill = fixedPoint || sel ? (sel ? accent : edge) : B("B.Canvas") };
                 Canvas.SetLeft(dot, sp.X - dot.Width / 2);
                 Canvas.SetTop(dot, sp.Y - dot.Height / 2);
-                _canvas.Children.Add(dot);
+                Draw(dot);
             }
 
             // The tool's rubber band.
@@ -1468,7 +1477,7 @@ namespace RobotWin.Studio.Modeling
                         var r = new Rectangle { Width = Math.Abs(_mouse.X - pf.X), Height = Math.Abs(_mouse.Y - pf.Y), Stroke = rubber, StrokeThickness = 1.2, StrokeDashArray = new DoubleCollection { 3, 3 } };
                         Canvas.SetLeft(r, Math.Min(pf.X, _mouse.X));
                         Canvas.SetTop(r, Math.Min(pf.Y, _mouse.Y));
-                        _canvas.Children.Add(r);
+                        Draw(r);
                         Label(new Point(Math.Max(pf.X, _mouse.X) + 6, Math.Max(pf.Y, _mouse.Y) + 4), $"{F(Math.Round(Math.Abs(_mouse.X - pf.X) / _scale, 2))} × {F(Math.Round(Math.Abs(_mouse.Y - pf.Y) / _scale, 2))} mm", "B.Accent");
                         break;
                     }
@@ -1500,7 +1509,7 @@ namespace RobotWin.Studio.Modeling
                         var el = new Ellipse { Width = 2 * r, Height = 2 * r, Stroke = rubber, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 3 } };
                         Canvas.SetLeft(el, pf.X - r);
                         Canvas.SetTop(el, pf.Y - r);
-                        _canvas.Children.Add(el);
+                        Draw(el);
                         Label(new Point(pf.X + r + 6, pf.Y), "r " + F(Math.Round(r / _scale, 2)) + " mm", "B.Accent");
                         break;
                     }
@@ -1508,10 +1517,16 @@ namespace RobotWin.Studio.Modeling
             }
         }
 
-        private void Add(Shape s)
+        private void Add(Shape s) => Draw(s);
+
+        /// <summary>
+        /// [eskiz-tik] What is drawn never takes a click: every move draws the sheet anew, and a press on a line that is no longer there
+        /// was lost (the circle's own preview runs under the pointer that sets its radius).
+        /// </summary>
+        private void Draw(FrameworkElement e)
         {
-            s.IsHitTestVisible = false;
-            _canvas.Children.Add(s);
+            e.IsHitTestVisible = false;
+            _canvas.Children.Add(e);
         }
 
         private void Cross(Point c, Brush b)

@@ -124,7 +124,7 @@ namespace RobotWin.Studio
             var dialogs = new List<string>();
             Dialog.Unanswered = d => dialogs.Add(d.Replace('\n', ' '));   // a question the user would have had to answer
             Application.Current.DispatcherUnhandledException += OnError;
-            int failed = 0, steps = 0;
+            int failed = 0, steps = 0, errorsSeen = 0;
             string at = string.Empty;
             var layout = WatchLayout(why =>
             {
@@ -342,7 +342,46 @@ namespace RobotWin.Studio
                 if (problems.Count > 0) failed++;
                 report.AppendLine((problems.Count == 0 ? "ok    " : "HATA  ") + t.Key + $" ({sw.Elapsed.TotalSeconds:0.0} s)" + (problems.Count > 0 ? ": " + string.Join(" | ", problems) : string.Empty));
                 previousFolder = folder;
+                errorsSeen = dispatcherErrors.Count;
                 File.WriteAllText(reportPath, report.ToString());   // as it goes: a hang shows how far it got
+            }
+
+            // [arac-denetimi] tools used as with the pointer, each check telling what did not hold
+            if (most > 1)
+            {
+                var checks = new (string Name, Func<string> Run)[]
+                {
+                    ("bağ paneli", () => _world.MatePanelSnapshot()),
+                    ("bağ paneli: ara referans", () => _world.MatePanelSnapshot("reference")),
+                    ("montaj ortamı", () =>
+                    {
+                        string log = Path.Combine(root, "montaj-ortam.txt");
+                        RunMontajEnvironmentCheck(log);
+                        return File.ReadAllText(log);
+                    }),
+                };
+                foreach (var (name, run) in checks)
+                {
+                    at = name;
+                    steps++;
+                    string wrong;
+                    try
+                    {
+                        Navigate("world");
+                        wrong = string.Join(" | ", run().Split('\n').Where(l => l.StartsWith("FAIL", StringComparison.Ordinal)));
+                        await Settle();
+                    }
+                    catch (Exception ex)
+                    {
+                        wrong = ex.GetType().Name + ": " + ex.Message + " @ " + FirstFrame(ex);
+                    }
+
+                    wrong = string.Join(" | ", new[] { wrong }.Concat(dispatcherErrors.Skip(errorsSeen)).Concat(dialogs).Where(l => l.Length > 0));
+                    errorsSeen = dispatcherErrors.Count;
+                    dialogs.Clear();
+                    if (wrong.Length > 0) failed++;
+                    report.AppendLine((wrong.Length == 0 ? "ok    " : "HATA  ") + name + (wrong.Length > 0 ? ": " + wrong : string.Empty));
+                }
             }
 
             layout.Stop();

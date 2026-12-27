@@ -197,6 +197,17 @@ namespace RobotTwin.CoreSim.Design
 
         private static string OpenNode(string refDes, string pin) => refDes + "." + pin + "#open";
 
+        /// <summary>
+        /// [sifir-ucu] How like a circuit's 0 V a pin is, for one drawn without a ground sign: a part's ground first, then a
+        /// supply's minus, then any other minus (an electrolytic capacitor's comes at the end of a coupling as well: taken for
+        /// 0 V there, the scope read 11.7 V in a circuit on a 9 V battery).
+        /// </summary>
+        internal static int GroundLikeness(PartDefinition def, string pin) =>
+            pin.StartsWith("GND", StringComparison.OrdinalIgnoreCase) ? 5
+            : pin == "-" && def.Category == StandardParts.Power ? 4
+            : pin == "-" || pin == "V-" ? 3
+            : pin == "K" || pin == "E" || pin == "S" || pin == "B" ? 1 : 0;
+
         private static List<string> ChooseReferences(Schematic schematic, PartLibrary library, Netlist netlist,
             Dictionary<string, string> netOfPin, List<Told> warnings)
         {
@@ -237,9 +248,7 @@ namespace RobotTwin.CoreSim.Design
                     if (first < 0) first = id;
                     else parent[Find(id)] = Find(first);
 
-                    int s = pin.Name.StartsWith("GND", StringComparison.OrdinalIgnoreCase) ? 4
-                        : pin.Name == "-" || pin.Name == "V-" ? 3
-                        : pin.Name == "K" || pin.Name == "E" || pin.Name == "S" || pin.Name == "B" ? 1 : 0;
+                    int s = GroundLikeness(def, pin.Name);
                     score[k] = Math.Max(score.TryGetValue(k, out int old) ? old : 0, s);
                 }
             }

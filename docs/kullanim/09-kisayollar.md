@@ -164,6 +164,7 @@ Bu sayfadaki tuşlar varsayılanlardır. Pencerenin kısayollarını ve Devre, P
 | --- | --- |
 | K | Kablo çek |
 | B | Bağla |
+| H | Bağ: iki parçayı yüzünden, kenarından, ekseninden ya da noktasından yerleştir. Enter ekler, Tab imlecin altındaki sıradakine geçer, Geri son seçimi, Esc hepsini bırakır |
 | Esc | İptal / seçme aracı |
 | W / E / R / Y / T / Q | Taşı / döndür / ölçekle / hepsi bir arada / dikdörtgen tutamacı / tutamaçsız |
 | Ctrl+C / Ctrl+X / Ctrl+V | Kopyala / kes / yapıştır (takılı olanlarla) |

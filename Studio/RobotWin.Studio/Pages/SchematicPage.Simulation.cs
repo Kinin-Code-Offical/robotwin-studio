@@ -128,7 +128,7 @@ namespace RobotWin.Studio.Pages
 
         private void OnSimStateChanged()
         {
-            EmptyHint.Visibility = !W.Schematic.Parts.Any(p => Schematic.SameSheet(p.Sheet, Canvas.CurrentSheet)) && !W.Schematic.SheetsOn(Canvas.CurrentSheet).Any() ? Visibility.Visible : Visibility.Collapsed;   // [sheets] the shown sheet   // a circuit being simulated is never an empty sheet
+            ShowEmptyHint();   // a circuit being simulated is never an empty sheet
             var state = W.Simulation.State;
             RunText.Text = state == SimState.Running ? "Duraklat" : state == SimState.Paused ? "Devam" : "Simüle et";
             RunButton.ToolTip = RobotWin.Studio.Shell.Lang.T(RunText.Text) + " (F5)";   // [toolbar] an icon: its word is the tooltip

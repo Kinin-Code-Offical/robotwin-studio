@@ -7,9 +7,6 @@ namespace RobotWin.Studio.World
 {
     public sealed partial class WorldScene
     {
-        /// <summary>[mate] A spot picked with the Hizala tool: the object, the world point, and the surface's normal towards the eye.</summary>
-        public event Action<string, Point3D, Vector3D>? MateFacePicked;
-
         /// <summary>
         /// [mate] The object surface under a screen point: the world point where the camera's ray meets it, and the
         /// surface's normal from two more rays a few pixels off (so it needs no model transforms; a flat face gives its
