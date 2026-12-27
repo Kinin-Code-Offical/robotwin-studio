@@ -537,8 +537,8 @@ namespace RobotTwin.CoreSim.Analog
                     continue;
                 }
 
+                bool damped = p.Damping > 0, free = growth >= 4.0 - 1e-9 && !damped;
                 if (iterations > 12) growth = Math.Min(growth, 1.0);
-                bool damped = p.Damping > 0;
                 if (damped)
                 {
                     growth = Math.Min(growth, 1.0);   // [zikzak] its two steps go unjudged: no longer than the last one that was
@@ -637,8 +637,9 @@ namespace RobotTwin.CoreSim.Analog
                     if (p.StepsSinceDiscontinuity <= 2 && !p.Zigzag && !damped && !forced && GoesOnAsBefore(p)) continue;   // [sessiz-kenar]
                     if (p.StepsSinceDiscontinuity != 1 || !p.Zigzag && !damped) AfterShortStep(p);
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
-                    // call goes on at the step that was planned, not at four times the cut one
-                    if (cut && !hitsBreakpoint && growth >= 4.0 - 1e-9) p.HNext = Math.Max(p.HNext, planned);
+                    // call goes on at the step that was planned, not at four times the cut one. (Nor at the cut one where the solver
+                    // took its time over it: each call then ended on a shorter step than the last, down to nanoseconds.)
+                    if (cut && !hitsBreakpoint && free) p.HNext = Math.Max(p.HNext, planned);
                     if (p.StepsSinceDiscontinuity >= 3) p.HCruise = p.HNext;   // settled: the pace a restart starts from
                 }
             }

@@ -268,5 +268,51 @@ namespace RobotTwin.CoreSim.Tests
             var ex = Assert.Throws<AnalogSimulationException>(() => sim.Initialize(InitialState.OperatingPoint));
             Assert.Contains("V2", ex.Message);
         }
+
+        /// <summary>A part whose lines are laid afresh fourteen times before it is content, as a chip on a supply it pulls down itself.</summary>
+        private sealed class Slow : AnalogDevice
+        {
+            private double _time = double.NaN;
+            private int _rounds;
+            private readonly int _node;
+
+            public Slow(int node) : base("SLOW") => _node = node;
+
+            public override bool IsNonlinear => true;
+
+            public override void Stamp(StampContext ctx)
+            {
+                if (ctx.Time != _time) (_time, _rounds) = (ctx.Time, 0);
+                if (_rounds++ < 14) ctx.LimitingApplied = true;
+                ctx.AddConductance(_node, AnalogCircuit.Ground, 1e-6);
+            }
+
+            public override void Accept(AcceptContext ctx) { }
+        }
+
+        /// <summary>
+        /// [kesik-adim] A step cut short only because the call ends there says nothing of the next one. Where the solver took over twelve rounds it was kept as
+        /// the pace all the same: every call ended on a shorter step than the last, and a circuit that took 600 steps a millisecond soon took 200,000.
+        /// </summary>
+        [Fact]
+        public void ACallsLastStepIsNotTheNextOnesPace()
+        {
+            var c = new AnalogCircuit();
+            int a = c.Node("a"), b = c.Node("b");
+            c.Add(new VoltageSource("V", a, 0, 5));
+            c.Add(new Resistor("R", a, b, 1000));
+            c.Add(new Capacitor("C", b, 0, 1e-6));
+            c.Add(new Slow(b));
+            var sim = new AnalogSimulator(c);
+            sim.Initialize();
+            var steps = new int[40];
+            for (int i = 0; i < steps.Length; i++)
+            {
+                sim.Step(1.37e-5 + 1.3e-9 * i);   // never a whole number of steps, so each call cuts its last
+                steps[i] = sim.Statistics.Substeps;
+            }
+
+            Assert.True(steps[^1] <= 2 * steps[1] + 2, string.Join(" ", steps));
+        }
     }
 }

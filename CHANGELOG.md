@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A circuit whose solution takes the solver many rounds no longer stops the run:** a step cut short only because the time asked for ended there set the pace of the next, and the steps shrank from call to call until the circuit was given up. Tests: ACallsLastStepIsNotTheNextOnesPace [kesik-adim]
 - **PDFs write every letter:** reports, technical drawings and ladder and FBD sheets wrote ı, ş, ğ and İ as i, s, g and I, and −, σ or an arrow as "?"; they now draw, search and copy as they are. A report's tables stand in measured columns and stay on the page, a heading is no longer left alone at a page's end, and the parts' table gives the mass the run used where none was set. Tests: PdfTextTests, ReportBuildTests, PlcPlotTests [pdf-harf]
 - The frame round a selected robot arm goes with the arm as it moves [kol-cerceve]
 - Choices drawn side by side are no longer cut in the middle of a word: ones that do not fit are a list [secim-kirpik]
