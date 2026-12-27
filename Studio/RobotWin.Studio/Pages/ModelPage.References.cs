@@ -9,20 +9,11 @@ namespace RobotWin.Studio.Pages
         private void ReferenceSection(ModelObject o)
         {
             var r = o.Reference!;
-            Section("Referans", r.Kind == ReferenceKind.Point ? null : "çizim boyu");
-            if (r.Kind != ReferenceKind.Point)
-            {
-                var host = new StackPanel();
-                Props.Children.Add(host);
-                Num(host, r.Kind == ReferenceKind.Plane ? "Kenar" : "Uzunluk", r.Size, "mm", v => r.Size = v, "Referans boyu", false, 5, 1, 1, 1e5);
-            }
-
-            Caption(r.Kind switch
-            {
-                ReferenceKind.Plane => "Düzlem nesnenin kendi XY düzlemidir, normali Z ekseni. Seçiliyken sağ tık ▸ Ayna kopyası parçaları ona göre aynalar; Ekle ▸ Referans düzlem ondan uzaklıkta yeni bir düzlem, iki düzlem seçiliyse ortalarındakini, Referans eksen ise kesiştikleri yeri verir.",
-                ReferenceKind.Axis => "Eksen nesnenin kendi Z ekseni boyuncadır. Seçiliyken Dairesel dizi kopyaları onun çevresinde dağıtır; Ekle ▸ Referans düzlem ona dik bir düzlem verir.",
-                _ => "Nokta nesnenin orijinidir. İki nokta seçip Referans eksen, üç nokta seçip Referans düzlem eklenebilir."
-            });
+            if (r.Kind == ReferenceKind.Point) return;   // a point has no size of its own
+            Section("Referans", "çizim boyu");
+            var host = new StackPanel();
+            Props.Children.Add(host);
+            Num(host, r.Kind == ReferenceKind.Plane ? "Kenar" : "Uzunluk", r.Size, "mm", v => r.Size = v, "Referans boyu", false, 5, 1, 1, 1e5);
         }
     }
 }

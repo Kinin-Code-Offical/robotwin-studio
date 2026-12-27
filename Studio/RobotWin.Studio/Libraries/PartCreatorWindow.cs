@@ -1151,8 +1151,8 @@ namespace RobotWin.Studio.Libraries
         {
             var log = Validate();
             p.Children.Add(Body(log.HasErrors
-                ? "Kaydetmeden önce kırmızı hataları düzeltin. Uyarılar kaydetmeyi engellemez."
-                : "Parça kaydedilmeye hazır. Kullanıcı kütüphanesine .rwpart olarak yazılır ve hemen yerleştirilebilir."));
+                ? "Kaydetmeyi engelleyen hata var"
+                : "Kaydedilmeye hazır"));
             p.Children.Add(Overline($"Doğrulama · {log.Summary()}"));
             p.Children.Add(Issues(log.Issues, 420));
             p.Children.Add(Row(Primary("Kütüphaneye kaydet", Save), Btn(".rwpart olarak dışa aktar…", Export, "Paylaşmak için ayrı bir dosyaya yaz")));

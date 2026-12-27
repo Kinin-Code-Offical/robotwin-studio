@@ -66,6 +66,7 @@
     <Geometry x:Key="I.Chip">M7,7 H17 V17 H7 Z M10,3 V7 M14,3 V7 M10,17 V21 M14,17 V21 M3,10 H7 M3,14 H7 M17,10 H21 M17,14 H21</Geometry>
     <Geometry x:Key="I.Bolt">M13,3 L5,13 H11 L10,21 L19,10 H13 Z</Geometry>
     <Geometry x:Key="I.Probe">M4.5,19.5 L10.5,13.5 M8.5,11.5 L15,5 L19,9 L12.5,15.5 Z</Geometry>
+    <Geometry x:Key="I.Pipette">M12.5,9 L5,16.5 V19 H7.5 L15,11.5 M10.5,7 L17,13.5 M13,8.5 L16.2,5.3 A1.9,1.9 0 0 1 18.9,8 L15.5,11.5</Geometry>
     <Geometry x:Key="I.Pointer">M5.5,3.5 L18.5,11.5 L12,13 L9,19.5 Z</Geometry>
     <Geometry x:Key="I.Part">M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M12,12 L20,7.5 M12,12 V21 M12,12 L4,7.5</Geometry>
     <Geometry x:Key="I.Chevron">M9,6 L15,12 L9,18</Geometry>

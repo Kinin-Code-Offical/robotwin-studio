@@ -355,6 +355,7 @@ namespace RobotWin.Studio
                 {
                     ("bağ paneli", () => _world.MatePanelSnapshot()),
                     ("bağ paneli: ara referans", () => _world.MatePanelSnapshot("reference")),
+                    ("kısıt kaynağı sahneden", () => _world.ConstraintPickCheck()),
                     ("montaj ortamı", () =>
                     {
                         string log = Path.Combine(root, "montaj-ortam.txt");

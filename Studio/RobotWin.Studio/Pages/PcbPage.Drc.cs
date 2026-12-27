@@ -65,8 +65,8 @@ namespace RobotWin.Studio.Pages
                 {
                     Fix = net != null ? () => RerouteNet(net) : () => Exclude(marker),
                     FixTip = net != null
-                        ? Lang.T($"Hattı yeniden çiz: {net} hattının yolları kaldırılır, otomatik rota yalnız onu öbür hatların arasından yeniden çizer (geri alınabilir)")
-                        : "İstisna olarak işaretle…: kabul edildi, raporda nedeniyle istisna olarak kalır"
+                        ? Lang.T($"Hattı yeniden çiz: {net}")
+                        : "İstisna olarak işaretle…"
                 });
             }
 

@@ -61,8 +61,6 @@ namespace RobotWin.Studio.Pages
             Palette.ContextMenu = null;
             SearchRow.Visibility = TabParts.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             SearchBox.Tag = Shell.Lang.T("Parça ara");
-            // [ui-review] the hint fits the box; what a search reads is in the tooltip
-            SearchBox.ToolTip = Shell.Lang.T("Parçanın adına, numarasına ve açıklamasına göre arar");
             if (TabBoards.IsChecked == true && World?.IsAssembly == false) BuildAssembliesPalette();   // [montaj-ortami] a world's Montajlar
             else if (TabBoards.IsChecked == true) BuildBoardsPalette();
             else if (TabParts.IsChecked == true) BuildPartsPalette();

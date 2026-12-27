@@ -80,7 +80,6 @@ namespace RobotWin.Studio
             {
                 _updateBadge.Visibility = um.ShowNotice ? Visibility.Visible : Visibility.Collapsed;
                 _updateBadge.Content = um.Available != null ? "Güncelleme var: " + um.Available.DisplayVersion : string.Empty;
-                _updateBadge.ToolTip = "Yeni sürümü kur, notlarını oku ya da ertele";
             }
 
             Rail.SetToolBadge("help", um.Available != null || um.UnreadCount > 0);

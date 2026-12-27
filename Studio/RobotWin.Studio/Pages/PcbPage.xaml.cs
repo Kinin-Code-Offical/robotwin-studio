@@ -1043,7 +1043,7 @@ namespace RobotWin.Studio.Pages
             if (errors + warnings == 0)
             {
                 bool routed = board.Tracks.Count > 0 && DesignRuleChecker.UnroutedNets(board).Count == 0;
-                DrcSummary.Text = routed ? "Son denetimden beri sorun bildirilmedi. Değişiklikten sonra yeniden çalıştırın." : "DRC'yi çalıştırın: aralıklar (hat sınıfı), halka, delik, kenar, serigrafi, bağlantı, dolgu ve akım.";
+                DrcSummary.Text = routed ? "Sorun bildirilmedi" : "Henüz denetlenmedi";
                 DrcSummary.Foreground = B("B.TextSecondary");
             }
             else

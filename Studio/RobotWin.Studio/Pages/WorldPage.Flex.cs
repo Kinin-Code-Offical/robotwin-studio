@@ -40,7 +40,7 @@ namespace RobotWin.Studio.Pages
                 double d = mat.E * Math.Pow(plate.Thickness, 3) / (12 * (1 - mat.Nu * mat.Nu));
                 double fp = 3.492 / (2 * Math.PI * plate.Lu * plate.Lu) * Math.Sqrt(d / Math.Max(1e-12, mass / (plate.Lu * plate.Lv)));
                 var cp = CultureInfo.CurrentCulture;
-                Inspector.Children.Add(Note(string.Format(cp, RobotWin.Studio.Shell.Lang.T("İki yönde eğilen plaka ({0} × {1} parça): D {2:G3} N·m, ν {3:0.00}; kare bir plaka bir kenarından tutulunca ilk frekans yaklaşık {4:0.0} Hz. Statikse −kenarı sabittir."),
+                Inspector.Children.Add(Note(string.Format(cp, RobotWin.Studio.Shell.Lang.T("Plaka, {0} × {1} parça · D {2:G3} N·m · ν {3:0.00} · bir kenarından tutulunca {4:0.0} Hz"),
                     plate.Nu + 1, plate.Nv + 1, d, mat.Nu, fp)));
                 _flexLive = Note(string.Empty);
                 _flexLiveId = o.Id;
@@ -62,7 +62,7 @@ namespace RobotWin.Studio.Pages
             double soft = Math.Min(s.EIa, s.EIb);
             double f1 = 1.875 * 1.875 / (2 * Math.PI) * Math.Sqrt(soft / Math.Max(1e-12, s.MassPerMetre * Math.Pow(length, 4)));
             var c = CultureInfo.CurrentCulture;
-            Inspector.Children.Add(Note(string.Format(c, RobotWin.Studio.Shell.Lang.T("Uzun kenarı boyunca kiriş: E·I {0:G3} N·m² (zayıf yön), G·J {1:G3} N·m²; bir ucundan tutulunca ilk eğilme frekansı {2:0.0} Hz. Statikse −uç sabittir; bir eklem, bağlandığı yerdeki parçayı tutar."),
+            Inspector.Children.Add(Note(string.Format(c, RobotWin.Studio.Shell.Lang.T("Kiriş · E·I {0:G3} N·m² · G·J {1:G3} N·m² · bir ucundan tutulunca {2:0.0} Hz"),
                 soft, s.GJ, f1)));
             _flexLive = Note(string.Empty);
             _flexLiveId = o.Id;

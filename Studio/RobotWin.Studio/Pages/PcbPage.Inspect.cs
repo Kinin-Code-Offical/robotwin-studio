@@ -131,13 +131,12 @@ namespace RobotWin.Studio.Pages
                 cb.Click += (_, _) =>
                 {
                     set(cb.IsChecked == true);
-                    UpdateLayersPanel();   // "Hepsi" and the note follow
+                    UpdateLayersPanel();   // "Hepsi" follows
                 };
                 grid.Children.Add(cb);
             }
 
             LayersPanel.Children.Add(grid);
-            if (!filter.All) LayersPanel.Children.Add(Caption("Kapalı türler çizilir ve denetlenir, yalnızca seçilemez.", 2));
         }
 
         // ================================================================ [headsup] the view bar and find

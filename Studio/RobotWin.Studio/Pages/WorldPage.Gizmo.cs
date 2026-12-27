@@ -35,12 +35,12 @@ namespace RobotWin.Studio.Pages
             Scene.SetGizmo(mode);
             W.Status = mode switch
             {
-                GizmoMode.Move => "Taşı tutamacı (W): okla bir eksende, kareyle bir düzlemde, ortasıyla ekran düzleminde",
-                GizmoMode.Rotate => "Döndür tutamacı (E): halkayla bir eksen çevresinde, dış halkayla görüş ekseni çevresinde, içiyle serbest",
-                GizmoMode.Scale => "Ölçekle tutamacı (R): küple bir eksende, ortasıyla üç eksende",
-                GizmoMode.All => "Hepsi bir arada (Y): taşı, döndür, ölçekle",
-                GizmoMode.Rect => "Dikdörtgen (T): kenar ve köşeden boyutlandır (karşı kenar yerinde kalır, köşede Shift oranı korur), içinden taşı, köşenin dışından döndür",
-                _ => "Tutamaç yok (Q): yalnız seçim"
+                GizmoMode.Move => "Taşı tutamacı (W)",
+                GizmoMode.Rotate => "Döndür tutamacı (E)",
+                GizmoMode.Scale => "Ölçekle tutamacı (R)",
+                GizmoMode.All => "Hepsi bir arada (Y)",
+                GizmoMode.Rect => "Dikdörtgen (T)",
+                _ => "Tutamaç yok (Q)"
             };
         }
 

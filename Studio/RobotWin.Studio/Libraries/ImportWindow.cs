@@ -360,7 +360,7 @@ namespace RobotWin.Studio.Libraries
         public override string Title => "KiCad kütüphanesi içe aktar";
 
         public override string Subtitle =>
-            $"{_s.Items.Count} sembol, {_s.Footprints.Count} footprint · {string.Join(", ", _s.Paths.Select(Path.GetFileName))}. Her sembol için yerleşik simülasyon modeline otomatik eşleme ya da KiCad'deki bacaklarıyla kendi parçası seçilebilir; bacak→pad eşlemesi düzenlenebilir.";
+            $"{_s.Items.Count} sembol, {_s.Footprints.Count} footprint · {string.Join(", ", _s.Paths.Select(Path.GetFileName))}";
 
         public override List<ImportRow> Rows => _rows;
         public override ImportLog SessionLog => _s.Log;
@@ -555,8 +555,7 @@ namespace RobotWin.Studio.Libraries
         public override string Title => "SPICE modelleri içe aktar";
 
         public override string Subtitle =>
-            $"{_s.Items.Count(i => i.Kind == SpiceItemKind.Model)} .model, {_s.Items.Count(i => i.Kind == SpiceItemKind.Subcircuit)} .subckt · {string.Join(", ", _s.Paths.Select(Path.GetFileName))}. " +
-            ".model kartları yerleşik diyot / BJT / MOSFET modellerinin parametrelerine çevrilir; .subckt tanımları desteklenen elemanlardan (R C L V I D Q M E G F H X) oluşan bileşik parçalar olur. Desteklenmeyen her satır raporlanır.";
+            $"{_s.Items.Count(i => i.Kind == SpiceItemKind.Model)} .model, {_s.Items.Count(i => i.Kind == SpiceItemKind.Subcircuit)} .subckt · {string.Join(", ", _s.Paths.Select(Path.GetFileName))}";
 
         public override List<ImportRow> Rows => _rows;
         public override ImportLog SessionLog => _s.Log;
@@ -693,7 +692,7 @@ namespace RobotWin.Studio.Libraries
 
         public override string Title => "Fritzing parçası içe aktar";
 
-        public override string Subtitle => $"{_parts.Count} parça. Fritzing parçaları bağlantı noktaları, açıklama ve breadboard resmiyle gelir; elektriksel modelleri yoktur (Parça oluşturucuda eklenebilir).";
+        public override string Subtitle => $"{_parts.Count} parça · elektriksel modelleri yok";
 
         public override List<ImportRow> Rows => _rows;
         public override ImportLog SessionLog => _log;

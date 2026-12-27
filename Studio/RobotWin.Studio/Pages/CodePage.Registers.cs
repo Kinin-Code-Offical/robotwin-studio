@@ -144,8 +144,7 @@ namespace RobotWin.Studio.Pages
             }
 
             RegistersList.ItemsSource = rows;
-            RegistersNote.Text = (p.IsHalted ? "Değerler kartın durduğu andan" : "Değerler çalışırken okunuyor")
-                + "; turuncu: son bakıştan beri değişen. Bakmak donanımı etkilemez (UDR0'daki bayt alınmaz, sayaç kilitlenmez).";
+            RegistersNote.Text = p.IsHalted ? "Kartın durduğu an" : "Canlı";
         }
 
         private readonly LookBack<uint> _chipSeen = new LookBack<uint>();

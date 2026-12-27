@@ -103,7 +103,7 @@
         </Grid>
 
         <GridSplitter x:Name="DockSplitter" Grid.Row="2" Height="7" Margin="0,-3" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows"
-                      ResizeBehavior="PreviousAndNext" Cursor="SizeNS" Panel.ZIndex="5" ToolTip="Sürükleyerek alt bölmeyi büyütün / küçültün"/>
+                      ResizeBehavior="PreviousAndNext" Cursor="SizeNS" Panel.ZIndex="5"/>
         <Border x:Name="DockLine" Grid.Row="2" Background="{DynamicResource B.Border}" IsHitTestVisible="False"/>
 
         <DockPanel x:Name="BottomArea" Grid.Row="3">

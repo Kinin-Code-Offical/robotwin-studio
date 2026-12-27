@@ -219,7 +219,7 @@ namespace RobotWin.Studio.Pages
                 turn.Text = s.WorldGridAngleDeg.ToString("0.###", CultureInfo.CurrentCulture);
                 Save();
             };
-            var toWorld = new Button { Content = Lang.T("Dünyaya sıfırla"), Style = (Style)FindResource("Btn.Ghost"), ToolTip = Lang.T("Izgara dünyanın başlangıç noktasından başlar") };
+            var toWorld = new Button { Content = Lang.T("Dünyaya sıfırla"), Style = (Style)FindResource("Btn.Ghost") };
             toWorld.Click += (_, _) =>
             {
                 s.WorldGridOriginXMm = 0;

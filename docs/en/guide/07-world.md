@@ -317,7 +317,7 @@ Add it to a part that can move with **Add component → Constant force**: **Forc
 
 ### Constraints
 
-There are four constraints under **Add component → Constraints**. Pick the **Source** on the card; the part keeps the offset it has then, follows when the source is moved or turned, and the parts mounted on it come along.
+There are four constraints under **Add component → Constraints**. Pick the **Source** on the card from the list, or in the view with the pipette beside it: the part under the pointer is outlined, a click makes it the source, **Esc** lets go. The part keeps the offset it has then, follows when the source is moved or turned, and the parts mounted on it come along.
 
 - **Aim constraint**: the part's **Aim axis** (a camera and a distance sensor look along +X) keeps turning to the source, without rolling over.
 - **Position constraint**: the part stays the same distance from its source; **Followed axes** X, Y, Z are chosen one by one, and the **Offset (mm)** can be typed.

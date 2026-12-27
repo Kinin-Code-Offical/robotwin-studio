@@ -284,7 +284,7 @@ public class LangTests
     [InlineData("Çizgi geri alındı, kısıtlar çelişiyor: Uzunluk (L1) · Dikey (L2)", "Line undone, the constraints contradict each other: Length (L1) · Vertical (L2)")]
     [InlineData("Başka kısıtları tekrarlıyor: Paralel (L1–L3)", "Repeats other constraints: Parallel (L1–L3)")]
     [InlineData("3 serbestlik kaldı.", "3 degrees of freedom left.")]
-    [InlineData("4 çizgi, 2 daire, 1 yay; 15 kısıt. Kapalı döngüler profil olur: en büyüğü dış şekil, içindekiler delik.", "4 lines, 2 circles, 1 arcs; 15 constraints. Closed loops become the profile: the largest the outline, the ones inside it holes.")]
+    [InlineData("4 çizgi, 2 daire, 1 yay · 15 kısıt", "4 lines, 2 circles, 1 arcs · 15 constraints")]
     [InlineData("ızgara 5 mm", "grid 5 mm")]
     [InlineData("Yatay ölçü (P1–P6)", "Horizontal dimension (P1–P6)")]
     [InlineData("1456 mm²: destek gerekir (45°'den yatık)", "1456 mm²: needs support (flatter than 45°)")]

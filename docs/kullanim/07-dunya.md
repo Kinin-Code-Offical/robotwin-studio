@@ -317,7 +317,7 @@ Hareket edebilen bir parçaya **Bileşen ekle → Sabit kuvvet** ile ekleyin: **
 
 ### Kısıtlar
 
-**Bileşen ekle → Kısıtlar** altında dört tane vardır. Kartta **Kaynak** seçilir; parça o andaki farkı korur, kaynak taşınınca ya da döndürülünce izler, ona takılı parçalar da birlikte gelir.
+**Bileşen ekle → Kısıtlar** altında dört tane vardır. Kartta **Kaynak** listeden ya da yanındaki damlalıkla sahneden seçilir: imlecin altındaki parça çerçevelenir, tık onu kaynak yapar, **Esc** bırakır. Parça o andaki farkı korur, kaynak taşınınca ya da döndürülünce izler, ona takılı parçalar da birlikte gelir.
 
 - **Hedefe bak kısıtı**: parçanın **Bakan eksen**i (kamera ve mesafe sensörü +X boyunca bakar) hep kaynağa döner, yan yatmadan.
 - **Konum kısıtı**: parça kaynağıyla aynı uzaklıkta kalır; **İzlenen eksenler** X, Y, Z ayrı ayrı seçilir, **Uzaklık (mm)** elle de verilir.

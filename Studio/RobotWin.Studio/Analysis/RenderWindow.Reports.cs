@@ -266,7 +266,7 @@ namespace RobotWin.Studio.Analysis
             DockPanel.SetDock(left, Dock.Left);
             top.Children.Add(left);
             top.Children.Add(picture);
-            return Split(top, plot, Lang.T("Parçanın kesitinin çevresindeki 2B akış; resim hızı ya da girdabı gösterir (katı hücreler koyu)."));
+            return Split(top, plot);
         }
 
         private static string N(double v, string format = "0.###") =>
@@ -382,7 +382,7 @@ namespace RobotWin.Studio.Analysis
                 new double[] { 190, 70, 130, 145, 130, 130 },
                 rows.Select(m => new[] { m.Name, N(m.PathM), N(m.MaxSpeed), N(m.MaxAcceleration, "0.##"), N(m.RiseM), N(m.DisplacementM) }).ToList(),
                 k => Plot(plot, r, ("body/" + rows[k].Id + "/v", rows[k].Name + " · " + Lang.T("hız")), ("body/" + rows[k].Id + "/a", rows[k].Name + " · " + Lang.T("ivme"))));
-            return Split(table, plot, "İzler sahnede: alttaki iz düğmesi açıp kapar. Bir satır o gövdenin hızını ve ivmesini çizer.");
+            return Split(table, plot);
         }
 
         private FrameworkElement JointsTab(AnalysisResult r)
@@ -395,7 +395,7 @@ namespace RobotWin.Studio.Analysis
                 rows.Select(j => new[] { Friendly(j.Name), j.Linear ? N(j.MinMm, "0.#") + " … " + N(j.MaxMm, "0.#") + " mm" : Range(j.MinAngleDeg, j.MaxAngleDeg) + "°",
                     N(j.MaxSpeed, "0.##") + " " + j.SpeedUnit, N(j.PeakForce, "0.##"), N(j.PeakTorque, "0.####"), N(j.PeakDrive, "0.####") + " " + j.DriveUnit, N(j.PeakPower, "0.##"), N(j.WorkJ) }).ToList(),
                 k => Plot(plot, r, ("joint/" + rows[k].Id + "/angle", Friendly(rows[k].Name) + " · " + Lang.T("açı")), ("joint/" + rows[k].Id + "/power", Friendly(rows[k].Name) + " · " + Lang.T("güç"))));
-            return Split(table, plot, "Tepe değerler; iş, sürücünün verdiği güç zamanla toplanarak. Bir satır o eklemin açısını ve gücünü çizer.");
+            return Split(table, plot);
         }
 
         private FrameworkElement ContactsTab(AnalysisResult r)
@@ -408,8 +408,8 @@ namespace RobotWin.Studio.Analysis
                 rows.Select(c => new[] { c.Name, N(c.PeakForce, "0.##"), N(c.PeakTime), N(c.ImpulseNs, "0.####") }).ToList(),
                 k => Plot(plot, r, ("scene/peak_contact", "En büyük temas kuvveti")));
             string caption = impacts.Count == 0
-                ? "Darbe olayı yok. Temaslar kayıt hızında okunur."
-                : string.Format(Lang.Culture, Lang.T("{0} darbe: ilki {1} s'de, {2}. Temaslar kayıt hızında okunur."), impacts.Count, N(impacts[0].Time - (r.Channels.Count > 0 ? r.Channels.Time(0) : 0)), Friendly(impacts[0].Source));
+                ? "Darbe olayı yok"
+                : string.Format(Lang.Culture, Lang.T("{0} darbe: ilki {1} s'de, {2}"), impacts.Count, N(impacts[0].Time - (r.Channels.Count > 0 ? r.Channels.Time(0) : 0)), Friendly(impacts[0].Source));
             return Split(table, plot, caption);
         }
 
@@ -426,9 +426,7 @@ namespace RobotWin.Studio.Analysis
             var table = Table(new[] { "Parça", "Malzeme", "Hasar", "Tekrar", "Sürekli çalışmada ömür", "En büyük genlik (MPa)", "Çevrim" },
                 new double[] { 170, 100, 120, 90, 150, 140, 70 },
                 rows.Select(f => new[] { f.Part, f.Material, N(f.Damage, "0.###E+0"), N(f.Repetitions, "0.##E+0"), Life(f.LifeSeconds), N(f.PeakAmplitudePa / 1e6, "0.##"), N(f.Cycles, "0.#") }).ToList(), null);
-            return Split(table, plot, rows.Count == 0
-                ? "Gerilmesi çözülen parça yok: yorulma gerilmenin karelerinden hesaplanır."
-                : "S-N eğrisi, rainflow sayımı ve Miner kuralı; kayıttaki yükler sürekli tekrarlanırsa. Kare hızından hızlı çevrimler görünmez.");
+            return Split(table, plot, rows.Count == 0 ? "Gerilmesi çözülen parça yok" : null);
         }
 
         private FrameworkElement SpectrumTab(AnalysisResult r)
@@ -451,7 +449,7 @@ namespace RobotWin.Studio.Analysis
 
             var table = Table(new[] { "Gövde", "Frekans (Hz)", "Genlik (m/s²)", "Yakın doğal frekans" }, new double[] { 220, 100, 110, 240 },
                 peaks.Select(p => new[] { p.Body, N(p.FrequencyHz, "0.##"), N(p.Amplitude, "0.###"), double.IsNaN(p.NearModeHz) ? "–" : p.NearModePart + " " + N(p.NearModeHz, "0.#") + " Hz" }).ToList(), Show);
-            return Split(table, plot, "Her gövdenin ivmesinin en güçlü frekansları (Hann pencereli). Doğal frekanslar açıksa bir parçanınkine %10 yakın tepe rezonanstır.");
+            return Split(table, plot);
         }
 
         private FrameworkElement EnergyTab(AnalysisResult r)
@@ -508,8 +506,7 @@ namespace RobotWin.Studio.Analysis
                 lower = both;
             }
 
-            return Split(Table(new[] { "Büyüklük", "Değer" }, new double[] { 260, 160 }, rows, null), lower,
-                "Pillerin verdiği enerjinin sürücülerin işinden ve ısıdan büyük kalan kısmı devrenin öbür parçalarında ve sürtünmede harcanır.");
+            return Split(Table(new[] { "Büyüklük", "Değer" }, new double[] { 260, 160 }, rows, null), lower);
         }
 
         private FrameworkElement PowerTab(AnalysisResult r)
@@ -540,9 +537,9 @@ namespace RobotWin.Studio.Analysis
                 new double[] { 200, 100, 90, 90, 160, 160, 190 },
                 rows.Select(p => new[] { Friendly(p.Name), N(p.MeanW, "0.###"), N(p.PeakW, "0.###"), N(p.EnergyJ, "0.###"), p.Battery ? Lang.Percent(p.SocStart * 100, "0.0") + " → " + Lang.Percent(p.SocEnd * 100, "0.0") : "–", Runtime(p), Warm(p) }).ToList(), Show);
             var energy = RenderReports.Energy(r);
-            string note = "Güç gerilim × akımdan; pilin süresi koşudaki ortalama tüketimle, şarjın düşüşünden.";
+            string? note = null;
             if (double.IsFinite(energy.Efficiency))
-                note = Lang.T("Devrenin verimi") + ": " + Lang.Percent(energy.Efficiency * 100, "0.#") + " (" + Lang.T("sürücülerin işi") + " " + N(energy.JointWorkJ, "0.###") + " J / " + Lang.T("pillerin verdiği") + " " + N(energy.BatteryOutJ, "0.###") + " J; " + Lang.T("kalanı parçalarda, kablolarda ve pillerin kendisinde ısı") + "). " + Lang.T(note);
+                note = Lang.T("Devrenin verimi") + ": " + Lang.Percent(energy.Efficiency * 100, "0.#") + " (" + Lang.T("sürücülerin işi") + " " + N(energy.JointWorkJ, "0.###") + " J / " + Lang.T("pillerin verdiği") + " " + N(energy.BatteryOutJ, "0.###") + " J)";
             return Split(table, plot, note);
         }
 

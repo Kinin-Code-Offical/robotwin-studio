@@ -423,7 +423,7 @@ namespace RobotWin.Studio.Pages
             locked.Click += (_, _) => Edit(locked.IsChecked == true ? $"{o.Name} kilitlendi" : $"{o.Name} kilidi açıldı", () => WorldBuilding.SetLocked(o, locked.IsChecked == true));
             Inspector.Children.Add(locked);
 
-            var group = new TextBox { Text = WorldBuilding.GroupOf(o) ?? string.Empty, Tag = "grup adı (aynı adlı nesneler birlikte taşınır)" };
+            var group = new TextBox { Text = WorldBuilding.GroupOf(o) ?? string.Empty };
             group.LostFocus += (_, _) =>
             {
                 string g = group.Text.Trim();

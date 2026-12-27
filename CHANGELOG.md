@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A constraint's source is picked in the view: the button beside the source list, then a click on the part; the part under the pointer is outlined, Esc lets go. [kisit-sec]
 - **What a liquid does to a body, against closed forms:** a ball sinking in honey (Stokes and Faxén, +4 %), a tap's water on a tray (its weight and its momentum, +1.5 %) and a light ball let go under water, right at the start and 28 % behind after 40 ms, on the validation page. Tests: LiquidForceTests [sivi-kuvvet]
 - **Four more benchmark worlds:** the voltage two coils pick up from a third 30 and 60 mm away (Maxwell's formula within 0.1 %, none in one lying across), 5 W through a soldered row of copper, steel and copper (Fourier's law), a disc and its seat warmed by a turning joint's friction (0.13 %), and a pair of gears, which turn nothing once taken apart. All run through the API in every test round.
 - **Gears, pulleys, bearings, shafts, lead screws and racks through the API too.** `parts.list` lists them, `world.edit`'s `add_part` places them, and they join themselves by where they stand as in the app: a shaft turns in its bearings, a gear is fixed on its shaft, gears whose pitch circles touch mesh. The answer's `mechanism` says what joined and what keeps the machine from working; `fit_belt` puts a closed GT2 belt round two pulleys and says how long it is. [guc-aktarim-api]
@@ -47,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A heap of jointed parts is worked out two to four times as fast: thirty chains falling into a box take 38 ms a step instead of 96, and 11 instead of 42 once they lie there. Tests: TurnHoldTests [yigin-ince-adim]
+- Panels and reports no longer carry sentences that explain them: the sketch, mirrors and references, the DRC summary, registers and watches, flexible parts, patterns, imports and the render window's reports show their values only. [cumle-temizligi]
 - **A stepper motor costs half as much to simulate.** Each step of a turning motor was solved twice, because its currents move far while its equations hardly bend. The motor now judges that itself: the ready Z axis takes 41,000 solves a second in place of 79,500, with the same result. Tests: CircuitStepReuseTests [adim-turu]
 - A flexible part's wear costs next to nothing while it is far from breaking: every fibre's cycles were counted out in each step to ask whether one had reached its end. The flexible bodies' world runs a tenth faster. Test: FlexFatigueTests [omur-hizi]
 - A cloth that lies still is not worked out again until something stirs it, as a wire and a part are. A tablecloth over a box, which cost a second of computing for every second it lay there, costs 15 ms; `cloth.list` and `cloth.state` tell `asleep`. Tests: ClothRestTests [kumas-uyku]

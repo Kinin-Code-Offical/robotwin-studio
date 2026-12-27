@@ -142,6 +142,7 @@ namespace RobotWin.Studio.Pages
             Scene.SelectionChanged += _ =>
             {
                 _treeLink = null;   // [montaj-ortami] a picked mate or joint row lets go (its own click picks it again after)
+                if (Scene.PickingPart) Scene.CancelPointPick();   // [kisit-sec] the part it was picked for is no longer shown
                 ForgetEnvironmentPick();   // [ui-agac-ortam] so does an environment row
                 if (Scene.Selected != null) ForgetRopePick();   // [ip-cizim] and a rope row
                 BuildInspector();

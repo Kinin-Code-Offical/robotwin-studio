@@ -474,7 +474,7 @@ namespace RobotWin.Studio.Pages
                 menu.IsOpen = true;
             }, "Parçanın bir düzlemindeki çizgiden parçaya doğru dolan, verilen kalınlıkta bir duvar (braket köşesine payanda); özellik geçmişine girer");
             wrap.Children.Add(rib);
-            wrap.Children.Add(SmallButton("Delik sihirbazı…", OpenHoleWizard, "Vida ölçüsüne göre delik: geçiş, silindir başlı, havşa başlı, kılavuz, ısıyla gömme somun; yüzeye tıklayarak yerleştirin"));
+            wrap.Children.Add(SmallButton("Delik sihirbazı…", OpenHoleWizard));
             Props.Children.Add(wrap);
         }
 
@@ -687,8 +687,8 @@ namespace RobotWin.Studio.Pages
             int arcs = c.Entities.Count(e => e.Kind == SketchEntityKind.Arc && !e.Construction);
             int curves = c.Entities.Count(e => e.Kind is SketchEntityKind.Ellipse or SketchEntityKind.Spline && !e.Construction);   // [curves]
             Caption(curves > 0
-                ? $"{lines} çizgi, {circles} daire, {arcs} yay, {curves} eğri; {c.Constraints.Count} kısıt. Kapalı döngüler profil olur: en büyüğü dış şekil, içindekiler delik."
-                : $"{lines} çizgi, {circles} daire, {arcs} yay; {c.Constraints.Count} kısıt. Kapalı döngüler profil olur: en büyüğü dış şekil, içindekiler delik.");
+                ? $"{lines} çizgi, {circles} daire, {arcs} yay, {curves} eğri · {c.Constraints.Count} kısıt"
+                : $"{lines} çizgi, {circles} daire, {arcs} yay · {c.Constraints.Count} kısıt");
             var dims = c.Dimensions.ToList();
             if (dims.Count > 0)
             {

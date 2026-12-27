@@ -310,7 +310,7 @@ namespace RobotWin.Studio.Pages
 
             VariablesNote.Text = rows.Count == 0
                 ? "Sabit adresli değişken yok"
-                : (p.IsHalted ? "Kartın durduğu an" : "Canlı") + "; turuncu: son bakıştan beri değişen.";
+                : p.IsHalted ? "Kartın durduğu an" : "Canlı";
         }
 
         /// <summary>[debug] The line the editor marks as where the stopped program is (for checks).</summary>

@@ -177,7 +177,7 @@
                         </RadioButton>
                     </StackPanel>
                     <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,6,8" Visibility="Collapsed">
-                        <TextBox x:Name="SearchBox" Tag="Parça ara (servo, motor, pil, sensör…)" Padding="28,4,8,4" TextChanged="OnSearch"/>
+                        <TextBox x:Name="SearchBox" Tag="Parça ara" Padding="28,4,8,4" TextChanged="OnSearch"/>
                         <t:Icon Data="{StaticResource I.Search}" Size="14" Foreground="{DynamicResource B.TextMuted}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" IsHitTestVisible="False"/>
                     </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">

@@ -103,7 +103,7 @@ namespace RobotWin.Studio.Pages
 
             if (!editing)
             {
-                Caption(Shell.Lang.T("Yüzleri değiştirmek için düzenleme kipine (Tab) geçin."));
+                Props.Children.Add(SmallButton(Shell.Lang.T("Yüzleri düzenle"), _ed.ToggleEditMode));
                 return;
             }
 

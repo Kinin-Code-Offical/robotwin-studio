@@ -69,6 +69,56 @@ namespace RobotWin.Studio.Pages
             }
         }
 
+        /// <summary>
+        /// [kisit-sec] For the journeys: a constraint's source picked in the view as by hand. Beside every part the pick goes on, the part
+        /// that carries the constraint is not taken, Esc leaves it, and a click on a part makes it the source. What went wrong, or nothing.
+        /// </summary>
+        internal string ConstraintPickCheck()
+        {
+            ConstraintSnapshot();
+            var w = World!;
+            var camera = w.Objects.First(o => o.Name == "Kamera");
+            var flag = w.Objects.First(o => o.Name == "Bayrak");
+            Scene.Select(camera.Id);
+            BuildInspector();
+            InspectorPane.UpdateLayout();
+            var wrong = new System.Collections.Generic.List<string>();
+            var button = Descendants(Inspector).OfType<System.Windows.Controls.Primitives.ToggleButton>().FirstOrDefault(b => System.Windows.Automation.AutomationProperties.GetName(b) == Shell.Lang.T("Sahneden seç"));
+            if (button == null) return "FAIL no button that picks the source in the view";
+            void Press()
+            {
+                button.IsChecked = button.IsChecked != true;
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            }
+
+            Point At(WorldObject o) => Scene.ScreenOf(new System.Windows.Media.Media3D.Point3D(o.Pose.X, o.Pose.Y, o.Pose.Z)) ?? new Point(-1, -1);
+            Press();
+            if (!Scene.PickingPart) wrong.Add("the button does not start the pick");
+            Scene.PartPickDown(new Point(1, 1));
+            if (!Scene.PickingPart) wrong.Add("a click beside every part ended the pick");
+            Scene.PartPickMove(At(camera));
+            if (Scene.PartUnderPick != null) wrong.Add("the part itself can be taken as its source");
+            if (!Scene.LeaveSurfacePick() || Scene.PickingPart || button.IsChecked == true) wrong.Add("Esc does not leave the pick");
+            Press();
+            Scene.PartPickMove(At(flag));
+            if (Scene.PartUnderPick != flag.Id) wrong.Add("the part under the pointer is not marked");
+            Scene.PartPickDown(At(flag));
+            string source = camera.Parameters.TryGetValue(WorldConstraints.AimKey, out var s) ? s : "";
+            if (source != flag.Id) wrong.Add("the click did not make the part the source: " + source);
+            if (Scene.PickingPart || Scene.Selected != camera.Id) wrong.Add("after the pick the part is not selected any more");
+            return string.Join("\n", wrong.Select(x => "FAIL " + x));
+        }
+
+        private static System.Collections.Generic.IEnumerable<DependencyObject> Descendants(DependencyObject root)
+        {
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+                yield return child;
+                foreach (var d in Descendants(child)) yield return d;
+            }
+        }
+
         private static string ConstraintTitle(string key) => key switch
         {
             WorldConstraints.AimKey => "Hedefe bak kısıtı",
@@ -80,15 +130,11 @@ namespace RobotWin.Studio.Pages
         /// <summary>The "Kısıtlar" group of Add Component: the constraints the part does not carry yet.</summary>
         private MenuItem? ConstraintMenu(WorldObject o)
         {
-            var group = new MenuItem
-            {
-                Header = "Kısıtlar",
-                ToolTip = null
-            };
-            void Item(string key, string tip)
+            var group = new MenuItem { Header = "Kısıtlar" };
+            void Item(string key)
             {
                 if (WorldComponents.Has(o, key)) return;
-                var mi = new MenuItem { Header = ConstraintTitle(key), ToolTip = tip };
+                var mi = new MenuItem { Header = ConstraintTitle(key) };
                 mi.Click += (_, _) =>
                 {
                     Edit(ConstraintTitle(key) + " eklendi", () =>
@@ -101,10 +147,7 @@ namespace RobotWin.Studio.Pages
                 group.Items.Add(mi);
             }
 
-            Item(WorldConstraints.AimKey, "Parçanın bir ekseni (kamerada, sensörde +X) hep hedefe bakar, yan yatmadan.");
-            Item(WorldConstraints.PositionKey, "Parça kaynağıyla aynı uzaklıkta kalır; seçilen eksenlerde izler.");
-            Item(WorldConstraints.RotationKey, "Parça kaynağıyla birlikte döner, aradaki açı korunur.");
-            Item(WorldConstraints.ParentKey, "Parça kaynağına takılıymış gibi onunla taşınır ve döner, hiyerarşi değişmeden.");
+            foreach (string key in new[] { WorldConstraints.AimKey, WorldConstraints.PositionKey, WorldConstraints.RotationKey, WorldConstraints.ParentKey }) Item(key);
             return group.Items.Count > 0 ? group : null;
         }
 
@@ -162,7 +205,7 @@ namespace RobotWin.Studio.Pages
 
         private void SourceRow(WorldDocument world, WorldObject o, string key)
         {
-            var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6), ToolTip = Shell.Lang.T("Parçanın göre yerleştiği nesne") };
+            var combo = new ComboBox { Margin = new Thickness(0, 0, 0, 6) };
             combo.Items.Add(new ComboBoxItem { Content = Shell.Lang.T("(kaynak yok)"), Tag = "" });
             string current = o.Parameters.TryGetValue(key, out var id) ? id : "";
             foreach (var s in world.Objects.Where(s => WorldConstraints.CanUse(world, o, s)))
@@ -173,9 +216,8 @@ namespace RobotWin.Studio.Pages
             }
 
             combo.SelectedItem ??= combo.Items[0];
-            combo.SelectionChanged += (_, _) =>
+            void Take(string pick)
             {
-                string pick = (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
                 if (string.Equals(pick, current, StringComparison.OrdinalIgnoreCase)) return;
                 Edit(ConstraintTitle(key) + ": kaynak seçildi", () =>
                 {
@@ -183,11 +225,29 @@ namespace RobotWin.Studio.Pages
                     else o.Parameters[key] = "";
                 });
                 BuildInspector();
+            }
+
+            combo.SelectionChanged += (_, _) => Take((combo.SelectedItem as ComboBoxItem)?.Tag as string ?? "");
+            // [kisit-sec] the source clicked in the view: a list of every part's name is no help among a hundred of them
+            var pipette = IconButton<System.Windows.Controls.Primitives.ToggleButton>("I.Pipette", "Sahneden seç", 26, 15);
+            pipette.Margin = new Thickness(4, 0, 0, 6);
+            pipette.Click += (_, _) =>
+            {
+                if (pipette.IsChecked != true) Scene.CancelPointPick();
+                else
+                    Scene.PickPart(id => world.Find(id) is { } s && WorldConstraints.CanUse(world, o, s), id =>
+                    {
+                        pipette.IsChecked = false;
+                        Take(id);
+                    }, () => pipette.IsChecked = false);
+                Scene.Focus();
             };
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
             var label = new TextBlock { Text = Shell.Lang.T("Kaynak"), Width = 90, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
             DockPanel.SetDock(label, Dock.Left);
             row.Children.Add(label);
+            DockPanel.SetDock(pipette, Dock.Right);
+            row.Children.Add(pipette);
             row.Children.Add(combo);
             Inspector.Children.Add(row);
         }

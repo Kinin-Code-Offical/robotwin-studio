@@ -1164,6 +1164,7 @@ namespace RobotWin.Studio.World
 
             AppendLightGizmo();   // [isik] World/WorldScene.LightGizmo.cs
             AppendJointHighlight(g);   // [baglantilar] World/WorldScene.JointHighlight.cs
+            AppendPartPick(g);   // [kisit-sec] World/WorldScene.PartPick.cs
             AppendGap(g);   // [clearance] World/WorldScene.Explode.cs
             AppendTechnical(g);   // [technical] World/WorldScene.Technical.cs
             AppendGizmo(g); // [terrain] move/rotate/scale gizmo
@@ -2318,6 +2319,7 @@ namespace RobotWin.Studio.World
             UpdateThermalHover(e.GetPosition(_view));   // [thermal] World/WorldScene.Thermal.cs
             var p = e.GetPosition(this);
             TakePressure(e);   // [fir-ortak] a pen paints as hard as it is pressed
+            if (PartPickMove(p)) return;   // [kisit-sec]
             if (PullMove(p)) return;   // [elle-cekme]
             if (SelectBrushMove(p)) return;   // [fir-secim] painting the selection
             if (PaintBrushMove(p)) return;   // [fir-sivi] [fir-isi]

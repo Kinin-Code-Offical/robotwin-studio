@@ -377,7 +377,7 @@ namespace RobotWin.Studio.Pages
             ToolOptionsRow.Children.Add(Label("mm", 4));
             if (Canvas.Tool is PcbTool.Rectangle or PcbTool.Circle or PcbTool.Polygon)
             {
-                var filled = new CheckBox { Content = "Dolgulu", IsChecked = Canvas.DrawFilled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), ToolTip = "Dikdörtgen, daire ve çokgen içi dolu çizilir" };
+                var filled = new CheckBox { Content = "Dolgulu", IsChecked = Canvas.DrawFilled, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
                 filled.Click += (_, _) => Canvas.DrawFilled = filled.IsChecked == true;
                 ToolOptionsRow.Children.Add(filled);
             }

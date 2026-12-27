@@ -1021,10 +1021,7 @@ namespace RobotWin.Studio.Modeling
             string name = centre == null ? "Doğrusal çoğalt" : "Dairesel çoğalt";
             var go = new Button
             {
-                Content = name, Tag = "pattern", Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 4, 8, 4),
-                ToolTip = centre == null
-                    ? "Seçilenleri adım adım sıralar; kopyalar ölçülerle aslına bağlı, aslı değişince izler"
-                    : "Seçilenleri seçili noktanın çevresinde döndürerek çoğaltır; kopyalar açı ölçüsüyle aslını izler"
+                Content = name, Tag = "pattern", Style = R<Style>("Btn.Ghost"), Margin = new Thickness(0, 0, 6, 4), Padding = new Thickness(8, 4, 8, 4)
             };
             go.Click += (_, _) =>
             {

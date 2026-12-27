@@ -54,7 +54,7 @@ namespace RobotWin.Studio.Pages
             if (world == null) return;
             var panel = new StackPanel { Width = 460 };
             panel.Children.Add(new TextBlock { Text = Lang.T("Boşluk doğrulama"), Style = (Style)FindResource("Text.Title"), FontSize = Shell.TypeScale.Heading, Margin = new Thickness(0, 0, 0, 4) });
-            var minimum = new TextBox { Text = Fmt(_clearanceMm), Width = 80, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Lang.T("Bundan yakın duran çiftler listelenir (mm)") };
+            var minimum = new TextBox { Text = Fmt(_clearanceMm), Width = 80, HorizontalAlignment = HorizontalAlignment.Left };
             panel.Children.Add(Field("En az boşluk (mm)", minimum));
             var overlapping = new CheckBox { Content = Lang.T("Çakışan parçaları da listele"), IsChecked = true, Margin = new Thickness(0, 2, 0, 4) };
             var joined = new CheckBox { Content = Lang.T("Eklemle bağlı parçaları da denetle"), Margin = new Thickness(0, 0, 0, 4) };

@@ -46,6 +46,7 @@ namespace RobotWin.Studio.World
         {
             _pointPick = null;
             _surfacePick = null;
+            ForgetPartPick();   // [kisit-sec]
             ClearValue(CursorProperty);
         }
 
@@ -65,9 +66,16 @@ namespace RobotWin.Studio.World
             return true;
         }
 
-        /// <summary>Esc while a place is picked: nothing is.</summary>
+        /// <summary>Esc while a place or a part is picked: nothing is.</summary>
         internal bool LeaveSurfacePick()
         {
+            if (_partPick is { } part)
+            {
+                CancelPointPick();
+                part.Left();
+                return true;
+            }
+
             if (_surfacePick is not { } pick) return false;
             CancelPointPick();
             pick.Left();
@@ -77,7 +85,7 @@ namespace RobotWin.Studio.World
         /// <summary>A pending point pick takes the click (true when it did).</summary>
         private bool PointPickDown(MouseButtonEventArgs e, Point p)
         {
-            if (e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && SurfacePickDown(p))
+            if (e.ChangedButton == MouseButton.Left && !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && (PartPickDown(p) || SurfacePickDown(p)))
             {
                 e.Handled = true;
                 return true;
