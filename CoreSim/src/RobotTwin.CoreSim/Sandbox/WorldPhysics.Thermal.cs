@@ -1184,6 +1184,7 @@ namespace RobotTwin.CoreSim.Sandbox
                         else if (DeviceThermal(d) is { } ts && ts.ThermalResistance > 0)
                         {
                             if (d.OwnPackage) apart += 1 / ts.OuterResistance;   // [isi-ayri-paket] nine LEDs of a strip cool side by side: through one's 300 K/W its 1.5 W read 490 °C
+                            else if (d.ChipPackage != null) rated = Math.Max(rated, 1 / ts.ThermalResistance);   // [regulator-siniri] a chip's own copper is not its board's surface
                             else rated = Math.Max(rated, 1 / ts.OuterResistance);   // [paket-isi] what lies between its junction and its body is not the body's
                         }
 
@@ -1391,7 +1392,7 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (d is DcMotor || d is Battery || DeviceThermal(d) is not { } ts || ts.Driven) continue;
                     ts.FollowAmbient(() => node.T);
                     // [paket-isi] what makes its heat all over (a winding, a heater, a resistor's body) is as warm as its node; on a design's board its body stands on the board
-                    ts.BodyIsNode = n.Item.Object.Kind == WorldObjectKind.Component;
+                    ts.BodyIsNode = n.Item.Object.Kind == WorldObjectKind.Component && d.ChipPackage == null;
                     ts.ResistanceToAmbient = !(g > 0) ? ts.OuterResistance : ts.BodyIsNode && ts.Package is { Inner.Count: 0 } ? 0
                         : Math.Max(0, ts.OuterResistance - (d.OwnPackage ? n.Rated * ts.OuterResistance : 1) / g);   // [serit-isi] of a strip's surface each LED has its own share only
                 }

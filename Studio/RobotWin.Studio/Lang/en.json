@@ -15018,7 +15018,7 @@
   "Kayma       %{slip * 100:0}": "Slip        {0}%",
   "Kayma       %{…}": "Slip        {0}%",
   "Kaynak  : {…}": "Source  : {0}",
-  "Kayıp güç (Vin − Vout)·I = {…}; soğutucusuz Rth = {…} K/W ile kalıcı jonksiyon sıcaklığı ≈ {…} °C olur (sınır ~125–150 °C).": "Power dissipation (Vin − Vout)·I = {0}; with Rth = {1} K/W without a heatsink, the steady junction temperature is ≈ {2} °C (limit ~125–150 °C).",
+  "Kayıp güç (Vin − Vout)·I = {…}; soğutucusuz Rth = {…} K/W ile kalıcı jonksiyon sıcaklığı ≈ {…} °C olur (sınır ~125–{…} °C).": "Power dissipation (Vin − Vout)·I = {0}; with Rth = {1} K/W without a heatsink, the steady junction temperature is ≈ {2} °C (limit ~125–{3} °C).",
   "Kayıp güç {…}: jonksiyon {…} °C'ye ulaştı ve regülatör çıkışı kapattı.": "Power dissipation {0}: the junction reached {1} °C and the regulator switched its output off.",
   "Kayıt açıldı: {rec.Title} ({rec.Channels.Count} kanal, {rec.Events.Count} olay)": "Recording opened: {0} ({1} channels, {2} events)",
   "Kayıt açıldı: {…} ({…} kanal, {…} olay)": "Recording opened: {0} ({1} channels, {2} events)",

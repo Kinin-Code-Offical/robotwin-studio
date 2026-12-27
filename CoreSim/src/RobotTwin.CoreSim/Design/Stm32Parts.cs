@@ -239,7 +239,7 @@ namespace RobotTwin.CoreSim.Design
             // 662K (XC6206P332MR): 3.3 V, 250 mA, 0.25 V dropout at 100 mA, up to 6 V in, ~1 µA quiescent
             c.Add(new LinearRegulator(c.Sub("REG3V3"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.25, CurrentLimit = 0.25, MaxInputVoltage = 6, ThermalResistance = 250, QuiescentCurrent = 1e-6, PassesBack = true
+                Dropout = 0.25, CurrentLimit = 0.25, MaxInputVoltage = 6, ThermalResistance = 250, QuiescentCurrent = 1e-6, ChipPackage = "SOT23", PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C3V3"), v3, gnd, 10e-6));
 
@@ -327,12 +327,12 @@ namespace RobotTwin.CoreSim.Design
             if (e5vJumper) c.Add(new Resistor(c.Sub("JP5"), e5v, v5, 0.01));
             else c.Add(new Resistor(c.Sub("T2"), u5v, v5, 0.03));   // STS7PF30L: 21 mΩ on, with the board's traces
 
-            // VIN (7–12 V) → LD1117S50TR: 5 V, 800 mA, 1.1 V dropout, up to 15 V, 5 mA quiescent, SOT-223
+            // VIN (7–12 V) → LD1117S50TR: 5 V, 800 mA, 950 mA into a short, 1.1 V dropout, up to 15 V, 5 mA quiescent, SOT-223
             int u3 = c.Internal("u3");
             c.Add(new Capacitor(c.Sub("C16"), vin, gnd, 10e-6));
             c.Add(new LinearRegulator(c.Sub("U3"), vin, gnd, u3, 5.0)
             {
-                Dropout = 1.1, CurrentLimit = 0.8, MaxInputVoltage = 15, ThermalResistance = 110, QuiescentCurrent = 5e-3, PassesBack = true
+                Dropout = 1.1, RatedCurrent = 0.8, CurrentLimit = 0.95, MaxInputVoltage = 15, ThermalResistance = 110, QuiescentCurrent = 5e-3, ChipPackage = "SOT223", PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C17"), u3, gnd, 10e-6));
             c.Add(new Diode(c.Sub("D4"), u3, e5v)   // STPS2L30A: 30 V, 2 A Schottky
@@ -341,10 +341,10 @@ namespace RobotTwin.CoreSim.Design
                 MaxCurrent = 2.0, ThermalResistance = 75
             });
 
-            // 5V → LD39050PU33R: 3.3 V, 500 mA, 0.2 V dropout at 500 mA, up to 5.5 V, 20 µA quiescent, DFN6 3 × 3
+            // 5V → LD39050PU33R: 3.3 V, 500 mA, 800 mA into a short, 160 °C, 0.2 V dropout at 500 mA, up to 5.5 V, 20 µA quiescent, DFN6 3 × 3
             c.Add(new LinearRegulator(c.Sub("U4"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.2, CurrentLimit = 0.5, MaxInputVoltage = 5.5, ThermalResistance = 55, QuiescentCurrent = 20e-6, PassesBack = true
+                Dropout = 0.2, RatedCurrent = 0.5, CurrentLimit = 0.8, ShutdownTempC = 160, MaxInputVoltage = 5.5, ThermalResistance = 55, QuiescentCurrent = 20e-6, ChipPackage = "DFN3X3", PassesBack = true
             });
             c.Add(new Capacitor(c.Sub("C18"), v3, gnd, 1e-6));
             c.Add(new Capacitor(c.Sub("C19"), v3, gnd, 100e-9));

@@ -109,7 +109,7 @@ namespace RobotTwin.CoreSim.Design
                     // [modul-giris] a real one, out of VCC: it was a source of its own, and a module nobody fed held its lines at 3.3 V
                     c.Add(new LinearRegulator(c.Sub("LDO"), vcc, gnd, v33, 3.3)
                     {
-                        Dropout = 0.28, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3, PassesBack = true
+                        Dropout = 0.28, RatedCurrent = 0.15, CurrentLimit = 0.35, ShutdownTempC = 170, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3, ChipPackage = "SOT23-5", PassesBack = true
                     });
                     c.Add(new Resistor(c.Sub("ISUPPLY"), v33, gnd, 3.3 / Math.Max(1e-4, c.Num("isupply", 0.035))));
                     c.Add(new DigitalPin(c.Sub("VSENSE"), vcc, vcc, gnd) { Mode = PinMode.Input });

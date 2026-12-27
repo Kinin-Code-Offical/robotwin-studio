@@ -49,7 +49,7 @@ namespace RobotTwin.CoreSim.Design
                     int vs = c.Pin("12V"), gnd = c.Pin("GND"), v5 = c.Pin("5V");
                     // the board's 78M05 makes the logic supply from the motors', unless its jumper is off and 5V comes from outside
                     if (c.Flag("reg5v"))
-                        c.Add(new LinearRegulator(c.Sub("REG"), vs, gnd, v5, 5) { Dropout = 2, OutputResistance = 0.02, CurrentLimit = 0.7, QuiescentCurrent = 4.5e-3, ThermalResistance = 80 });
+                        c.Add(new LinearRegulator(c.Sub("REG"), vs, gnd, v5, 5) { Dropout = 2, OutputResistance = 0.02, RatedCurrent = 0.5, CurrentLimit = 0.7, QuiescentCurrent = 4.5e-3, ThermalResistance = 80, ChipPackage = "DPAK" });
                     c.Add(new Resistor(c.Sub("ISS"), v5, gnd, 5 / 18e-3));      // the chip's 24 or 7 mA as its inputs lie, and the board's LED
                     c.Add(new Resistor(c.Sub("IQ"), vs, gnd, 42 / 32e-3));      // 50 or 13 mA at 42 V
                     var halves = new List<AveragedPwmDriver>();

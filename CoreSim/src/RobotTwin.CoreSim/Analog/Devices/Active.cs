@@ -483,7 +483,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public double MaxInputVoltage { get; set; } = 35.0;
         public double ThermalResistance { get; set; } = 50.0;
         public double ThermalCapacitance { get; set; } = 0.5;
+        /// <summary>The junction temperature its thermal shutdown acts at (°C); it runs again 20 K below. An LM340's is 150 °C, an NCP1117's 175 °C.</summary>
         public double ShutdownTempC { get; set; } = 150.0;
+
+        /// <summary>[regulator-siniri] The output current its sheet promises (A); a chip gives more before it limits (<see cref="CurrentLimit"/>). 0: its limit is all that is known.</summary>
+        public double RatedCurrent { get; set; }
         public ThermalState? Thermal { get; private set; }
 
         /// <summary>

@@ -689,15 +689,17 @@ namespace RobotTwin.CoreSim.Design
                     OutputResistance = c.Num("rout", 0.008),
                     OutputInductance = c.Num("lout", 0.5e-6),
                     OpenLoopResistance = c.Num("rol", 1.2),
-                    CurrentLimit = c.Num("ilim", 1.5),
+                    CurrentLimit = c.Num("ilim", 2.1),   // [regulator-siniri] LM340 (TI SNOSBT0L): 1.5 A promised, 2.1 A into a short
+                    RatedCurrent = Math.Min(c.Num("irated", 1.5), c.Num("ilim", 2.1)),
                     QuiescentCurrent = c.Num("iq", 5e-3),
                     MaxInputVoltage = c.Num("vinmax", 35),
                     ThermalResistance = c.Num("rth", 65),
+                    ShutdownTempC = c.Num("tsd", 150),   // [regulator-siniri] LM340 (TI SNOSBT0L): 150 °C
                     PassesBack = c.Flag("backdiode")   // [regulator-geri]
                 }),
                 P("model", "Model", "LM7805"), P("vout", "Çıkış", "5", "V"), P("dropout", "Düşme gerilimi", "2", "V"),
-                P("ilim", "Akım sınırı", "1.5", "A"), P("iq", "Boşta akım", "5m", "A"), P("vinmax", "Maks. giriş", "35", "V"),
-                P("rth", "Rth (soğutucusuz)", "65", "K/W"), P("pinout", "Bacak sırası", "IGO"), P("tolerance", "Çıkış toleransı", "2", "%"),
+                P("irated", "Anma akımı", "1.5", "A"), P("ilim", "Akım sınırı", "2.1", "A"), P("iq", "Boşta akım", "5m", "A"), P("vinmax", "Maks. giriş", "35", "V"),
+                P("rth", "Rth (soğutucusuz)", "65", "K/W"), P("tsd", "Isıl kapanma", "150", "°C"), P("pinout", "Bacak sırası", "IGO"), P("tolerance", "Çıkış toleransı", "2", "%"),
                 // [regulator] the output impedance: R + L ∥ R_ol (the LM7805's, TI SNOSBT0L, for the default part)
                 P("rout", "Çıkış direnci", "8m", "Ω"), P("lout", "Çıkış endüktansı", "0.5u", "H"), P("rol", "Açık çevrim direnci", "1.2", "Ω"),
                 P("backdiode", "Çıkıştan girişe iç diyot", "false", "", "false", "true"))
@@ -706,16 +708,16 @@ namespace RobotTwin.CoreSim.Design
             // [regulator] TI SNOSBT0L: output resistance 8 mΩ at 1 kHz; Figure 7 (no output capacitor) rises like 0.5 µH above
             // ~2 kHz and levels near 1 Ω toward 1 MHz
             Preset(lib, "lm7805", "LM7805", "regulator", Power, "5 V 1.5 A lineer regülatör (TO-220)");   // the regulator part's defaults are the LM7805's
-            Preset(lib, "lm7809", "LM7809", "regulator", Power, "9 V 1.5 A lineer regülatör (TO-220)", "model=LM7809;vout=9");
-            Preset(lib, "lm7812", "LM7812", "regulator", Power, "12 V 1.5 A lineer regülatör (TO-220)", "model=LM7812;vout=12");
-            Preset(lib, "ams1117-3v3", "AMS1117-3.3", "regulator", Power, "3.3 V 1 A LDO (SOT-223)",
-                "model=AMS1117-3.3;vout=3.3;dropout=1.1;ilim=1;vinmax=15;rth=90;pinout=GOI;footprint=SOT223;rout=0.02;lout=0;rol=0;backdiode=true");   // LDOs: no output impedance data yet, an instant loop
-            Preset(lib, "ams1117-5v0", "AMS1117-5.0", "regulator", Power, "5 V 1 A LDO (SOT-223)",
-                "model=AMS1117-5.0;vout=5;dropout=1.1;ilim=1;vinmax=15;rth=90;pinout=GOI;footprint=SOT223;rout=0.02;lout=0;rol=0;backdiode=true");
+            Preset(lib, "lm7809", "LM7809", "regulator", Power, "9 V 1.5 A lineer regülatör (TO-220)", "model=LM7809;vout=9;ilim=1.5");
+            Preset(lib, "lm7812", "LM7812", "regulator", Power, "12 V 1.5 A lineer regülatör (TO-220)", "model=LM7812;vout=12;ilim=1.5");   // 1.5 A into a short
+            Preset(lib, "ams1117-3v3", "AMS1117-3.3", "regulator", Power, "3.3 V 800 mA LDO (SOT-223)",
+                "model=AMS1117-3.3;vout=3.3;dropout=1.1;irated=0.8;ilim=1.1;vinmax=15;rth=90;tsd=165;pinout=GOI;footprint=SOT223;rout=0.02;lout=0;rol=0;backdiode=true");   // LDOs: no output impedance data yet, an instant loop
+            Preset(lib, "ams1117-5v0", "AMS1117-5.0", "regulator", Power, "5 V 800 mA LDO (SOT-223)",
+                "model=AMS1117-5.0;vout=5;dropout=1.1;irated=0.8;ilim=1.1;vinmax=15;rth=90;tsd=165;pinout=GOI;footprint=SOT223;rout=0.02;lout=0;rol=0;backdiode=true");
             Preset(lib, "ld1117v33", "LD1117V33", "regulator", Power, "3.3 V 800 mA LDO (TO-220)",
-                "model=LD1117V33;vout=3.3;dropout=1.1;ilim=0.8;vinmax=15;pinout=GOI;rout=0.02;lout=0;rol=0;backdiode=true");
+                "model=LD1117V33;vout=3.3;dropout=1.1;irated=0.8;ilim=0.95;vinmax=15;pinout=GOI;rout=0.02;lout=0;rol=0;backdiode=true");
             Preset(lib, "mcp1700-3v3", "MCP1700-3.3", "regulator", Power, "3.3 V 250 mA düşük akımlı LDO (TO-92)",
-                "model=MCP1700-3.3;vout=3.3;dropout=0.18;ilim=0.25;iq=1.6u;vinmax=6;rth=200;pinout=GIO;footprint=TO92;backdiode=true");
+                "model=MCP1700-3.3;vout=3.3;dropout=0.18;irated=0.25;ilim=0.41;iq=1.6u;vinmax=6;rth=200;tsd=140;pinout=GIO;footprint=TO92;backdiode=true");
 
             Def(lib, "battery", "Batarya", Power, "BT", SymbolKind.Battery, "WIRE-2", "model",
                 BuildBattery,
@@ -1368,12 +1370,14 @@ namespace RobotTwin.CoreSim.Design
             // NCP1117 5 V regulator fed from the barrel jack / VIN.
             c.Add(new LinearRegulator(c.Sub("REG5V"), vin, gnd, v5, 5.0)
             {
-                Dropout = 1.1, CurrentLimit = 0.8, MaxInputVoltage = 20, ThermalResistance = 60, QuiescentCurrent = 5e-3, PassesBack = true
+                Dropout = 1.1, RatedCurrent = 1.0, CurrentLimit = 1.5, ShutdownTempC = 175,   // [regulator-siniri] its sheet: 1 A, limits at 1.5 A, shuts down at 175 °C
+                MaxInputVoltage = 20, ThermalResistance = 60, QuiescentCurrent = 5e-3, ChipPackage = "SOT223", PassesBack = true
             });
             // [usb-yolu] the Uno's own regulator (LP2985); the Nano has none, its 3V3 pin is the USB chip's (FT232RL): 50 mA, 6 V
             c.Add(new LinearRegulator(c.Sub("REG3V3"), v5, gnd, v3, 3.3)
             {
-                Dropout = 0.3, CurrentLimit = nano ? 0.05 : 0.15, MaxInputVoltage = nano ? 6 : 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3, PassesBack = !nano
+                Dropout = 0.3, RatedCurrent = nano ? 0 : 0.15, CurrentLimit = nano ? 0.05 : 0.35, ShutdownTempC = nano ? 150 : 170,   // [regulator-siniri] LP2985: 150 mA, 350 mA at its peak, 170 °C
+                ChipPackage = nano ? null : "SOT23-5", MaxInputVoltage = nano ? 6 : 16, ThermalResistance = 250, QuiescentCurrent = 0.1e-3, PassesBack = !nano
             });
 
             // Microcontroller core, USB bridge and power LED.

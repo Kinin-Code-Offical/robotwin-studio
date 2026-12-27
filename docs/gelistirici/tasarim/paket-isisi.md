@@ -31,6 +31,18 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 | 10 s | 42,5 | 225 | 175 | 313 | | |
 | 100 s | 54 | | 312 | 405 | | |
 
+Kartına lehimli küçük paketler, sayfanın kendi bakırı üstünde ([NDT014L](https://www.onsemi.com/pdf/datasheet/ndt014l-d.pdf), [FDD8447L](https://www.onsemi.com/pdf/datasheet/fdd8447l-d.pdf), [FDMC8878](https://www.onsemi.com/pdf/datasheet/fdmc8878-d.pdf), [FDC6330L](https://www.onsemi.com/pdf/datasheet/fdc6330l-d.pdf)):
+
+| Süre | SOT-223 (110 K/W) | D-PAK (96 K/W) | DFN 3,3 × 3,3 (60 K/W) | SOT-23, 6 bacak (180 K/W) |
+|---|---|---|---|---|
+| 1 ms | 0,61 | 0,99 | 0,40 | 5,0 |
+| 10 ms | 1,95 | 5,5 | 1,5 | 12,7 |
+| 0,1 s | 6,2 | 19,2 | 4,9 | 43 |
+| 1 s | 19,7 | 47 | 15 | 118 |
+| 10 s | 50 | 70 | 32 | 170 |
+| 100 s | 92 | 90 | 53 | 177 |
+
+- Regülatörlerin ısıl kapanması: LM340 150 °C, NCP1117 175 °C, AMS1117 165 °C, LP2985 170 °C, LD39050 160 °C, MCP1700 140 °C. Verdikleri en çok akım: NCP1117 1,5 A (anması 1 A), AMS1117 1,1 A (0,8 A), LP2985 0,35 A (0,15 A), LD39050 0,8 A (0,5 A), LM340-5 2,1 A (1,5 A), LD1117 0,95 A (0,8 A), MCP1700 0,41 A (0,25 A).
 - DO-201 (1N5408, 1N5822): iki sayfanın ilk 2,5 saniyesinin geometrik ortası. Ondan sonra sayfaların kartındaki bakır sayılır.
 - LED lamba (Broadcom I-002): yongadan bacağına 260 K/W (5 mm), 290 K/W (3 mm). Geçici eğri verilmez.
 - Direnç: IEC 60115-1 madde 4.13, anma gerilimin 2,5 katını 5 s taşımasını ister.
@@ -51,11 +63,12 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 10. **Bobin dik duran bir ferrit makaradır**, yatık bir direnç gövdesi değil: kartta kendi bacak aralığı, dünyada kendi boyu ve ağırlığı vardır. Isısını da o ağırlık tutar.
 11. **Kendi kartı olan modül, kartının tuttuğu ve yüzeylerinin attığı ısıyla ısınır** (ağırlığı × 900 J/kgK, modelinin boyu). Dünya onu bugüne kadar şekli bilinmeyen bir kutu sayıyor, bütün ısısını en iyi direncinin yolundan atıyordu: 0,14 W çeken çizgi sensörü 75 °C okuyordu. Şimdi odasının 8 K üstünde durur.
 12. **Tasarım kartına telle bağlı parça kendi gövdesini ısıtır**, kartı değil. Ayak izi `WIRE-` olanlar ile motor, servo, step motor, pil ve Peltier böyledir; dünyada tek başına duran aynı parçanın gövdesini ve yüzeylerini alırlar, hava kartın çevresindeki havadır. Bugüne kadar hepsi kartı ısıtıyordu. Birden çok motor, pil ya da Peltier varsa yalnız ilkinin ısısı sayılıyordu: iki Peltier'in 20 saniyede 148 J'ü hiçbir deftere girmiyordu.
+13. **Kart üstündeki regülatör kendi paketini ısıtır**, ısısını da karta verir (`AnalogDevice.ChipPackage`). Paketin içi sayfanın direncidir, altındaki bakırın tuttuğu ısı da sayfadandır. Her regülatör kendi sayfasının akımında sınırlar ve kendi sıcaklığında kapanır; tanı, yükü sınıra değil anma akımına göre yargılar.
 
 ## Sınırlar
 
 - Motorun ısısı ayrıdır ([motorun ısısı](motor-isisi.md)). Pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
-- Regülatör ile kart üstü çipler, TO-220 dışında, tek sığayla ısınır.
+- Kart üstünde regülatörden başka çipler tek sığayla ısınır. XC6206'nın kısa devrede akımını düşürmesi, MCP1700'ün kısa devrede açılıp kapanması modellenmez; LD1117 ile 78M05'in sayfası kapanma sıcaklığını vermez, 150 °C alınır.
 - Telle bağlı parçanın teli karta ısı taşımaz: 10 cm'lik iki AWG 24 bakır tel 2 mW/K iletir, parçanın yüzeyi 10–100 mW/K atar. Parçanın kartın hangi yanında durduğu bilinmez; kartla birbirlerine ışımazlar.
 - Makaranın ağırlığı (Ø8,7 mm'de 3 g) biçiminden hesaplanmıştır; veri sayfası ağırlık vermez.
 - LED şeridin parçaları dünyada ortak bir yüzeyi paylaşır; yalnız devrede her biri kendi yolundan soğur. Kırmızı şeridin dirençleri bu yüzden devrede 103 °C, dünyada 66 °C okur. Şeridin bakırı komşu parçalar arasında havadan beş kat kadar iyi iletir (70 µm, 5 mm genişlikte hesapla), gerçeğe yakın olan dünyadakidir.
@@ -64,6 +77,8 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 - Eğrilerden okuma payı yaklaşık %5'tir. Modelin sapması DO-41, TO-92 ve TO-220 FET'te en çok %5, DO-35'te %7, TIP31'de %13'tür; SOT-23'te 1 ms ve altında %21, 10 ms'den sonra %4'tür.
 
 ## Doğrulama
+
+`RegulatorLimitTests`: yedi regülatör kısa devrede kendi akımında sınırlar ve kendi sıcaklığında, sayfasının eğrisinin verdiği sürede kapanır; dört paketin ısınması eğrilerine %13 içinde uyar; anma akımını aşan yük tanıda söylenir.
 
 `HungPartsTests`: kartta iki motorun, pilin ve Peltier'in her biri tezgâhtaki kadar ısınır, defter kapanır; 12 V'a bağlanan CR2032 iki yerde de alev alır; ısıtıcı kartı ısıtmaz, lehimli direnç ısıtır.
 

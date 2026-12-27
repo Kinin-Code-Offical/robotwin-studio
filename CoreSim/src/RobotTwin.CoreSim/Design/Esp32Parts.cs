@@ -181,10 +181,10 @@ namespace RobotTwin.CoreSim.Design
 
             c.Add(new Capacitor(c.Sub("CIN"), vin, gnd, 10e-6));
 
-            // AMS1117-3.3 LDO: 1.1 V dropout, 1 A limit, 5 mA quiescent.
+            // AMS1117-3.3 LDO: 800 mA, limits at 1.1 A, shuts down at 165 °C, 1.1 V dropout, 5 mA quiescent.
             c.Add(new LinearRegulator(c.Sub("REG3V3"), vin, gnd, v3, 3.3)
             {
-                Dropout = 1.1, CurrentLimit = 1.0, MaxInputVoltage = 15, ThermalResistance = 90, QuiescentCurrent = 5e-3, PassesBack = true
+                Dropout = 1.1, RatedCurrent = 0.8, CurrentLimit = 1.1, ShutdownTempC = 165, MaxInputVoltage = 15, ThermalResistance = 90, QuiescentCurrent = 5e-3, ChipPackage = "SOT223", PassesBack = true
             });
 
             // EN (CHIP_PU): 10 kΩ pull-up and 1 µF to ground (~10 ms power-on reset delay).

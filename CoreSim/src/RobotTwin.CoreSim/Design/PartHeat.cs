@@ -29,6 +29,23 @@ namespace RobotTwin.CoreSim.Design
         private static readonly (double, double)[] Sot23 = { (0.0377, 3.91e-3), (0.449, 0.194) };
         private const double Sot23Board = 13.8;
 
+        // [regulator-siniri] on their smallest pads, and what the copper they stand on holds (J/K)
+        // onsemi NDT014L fig. 17: 35 of its 110 K/W, the rest with 52 s
+        private static readonly (double, double)[] Sot223 = { (0.4, 2.0e-4), (3.6, 0.0213), (31.0, 1.51) };
+        private const double Sot223Holds = 0.70;
+
+        // onsemi FDD8447L fig. 13: 56 of its 96 K/W, the rest with 29 s
+        private static readonly (double, double)[] DPak = { (0.7, 8.6e-4), (11.5, 0.0234), (43.9, 0.593) };
+        private const double DPakHolds = 0.73;
+
+        // onsemi FDMC8878 fig. 15 on 6.5 cm² of copper: 24 of its 60 K/W, the rest with 44 s
+        private static readonly (double, double)[] Dfn3 = { (0.7, 1.61e-3), (3.6, 0.0551), (19.6, 1.45) };
+        private const double Dfn3Holds = 1.22;
+
+        // onsemi FDC6330L fig. 8, a six-legged one's: shares of its 180 K/W, the rest with 1.76 s
+        private static readonly (double, double)[] Sot23Five = { (0.018, 2.6e-5), (0.038, 4.8e-3), (0.284, 0.143) };
+        private const double Sot23FiveHolds = 0.0148;
+
         // International Rectifier IRFZ44N fig. 11, 1.5 K/W to its tab
         private static readonly (double, double)[] To220Fet = { (0.31, 2.31e-4), (1.19, 5.61e-3) };
 
@@ -67,19 +84,37 @@ namespace RobotTwin.CoreSim.Design
         public static void Lay(PartBuildContext c, PartDefinition def, PartLibrary library)
         {
             foreach (var motor in c.Devices.OfType<DcMotor>()) MotorHeat.Lay(motor, c, def, library);   // [motor-isi]
-            var warm = c.Devices.Where(d => !d.OwnPackage && Warms(d)).ToList();
+            foreach (var chip in c.Devices)
+                if (chip.ChipPackage != null) LayChip(chip);
+            var warm = c.Devices.Where(d => !d.OwnPackage && d.ChipPackage == null && Warms(d)).ToList();
             if (warm.Count == 0) return;
             string key = BodyKey(def, c.Parameters).Trim().ToUpperInvariant();
             double holds = HeldBy(def.Id == "coil" ? CoilBody(c.Parameters) : ApproximateGeometry.PackageBody(key, def.Id));
             foreach (var d in warm)
             {
-                if (key == "SOT23" && RatedOf(d) is var rth && rth > 0)
-                {
-                    double inside = Sot23.Sum(p => p.Item1);
-                    d.Package = new PackageHeat(Sot23Board / ((1 - inside) * rth), Sot23.Select(p => (p.Item1 * rth, p.Item2)).ToArray());
-                }
+                if (OnItsPads(key, RatedOf(d)) is { } pads) d.Package = pads;
                 else if (holds > 0) d.Package = new PackageHeat(holds / warm.Count, Inside(key, d, holds));
             }
+        }
+
+        /// <summary>[regulator-siniri] A chip on a part's own board gets the package it says it is in.</summary>
+        internal static void LayChip(AnalogDevice chip) =>
+            chip.Package = OnItsPads(chip.ChipPackage!, RatedOf(chip)) ?? throw new InvalidOperationException($"{chip.Id}: {chip.ChipPackage}");
+
+        /// <summary>A surface-mount package with the copper it stands on; null for any other.</summary>
+        private static PackageHeat? OnItsPads(string key, double rth)
+        {
+            (double, double)[] Shares((double, double)[] of) => of.Select(p => (p.Item1 * rth, p.Item2)).ToArray();
+            if (!(rth > 0)) return null;
+            return key switch
+            {
+                "SOT23" => new PackageHeat(Sot23Board / ((1 - Sot23.Sum(p => p.Item1)) * rth), Shares(Sot23)),
+                "SOT23-5" => new PackageHeat(Sot23FiveHolds, Shares(Sot23Five)),
+                "SOT223" => new PackageHeat(Sot223Holds, Sot223),
+                "DPAK" => new PackageHeat(DPakHolds, DPak),
+                "DFN3X3" => new PackageHeat(Dfn3Holds, Dfn3),
+                _ => null
+            };
         }
 
         private static Sandbox.WorldBodyGeometry CoilBody(IReadOnlyDictionary<string, string> parameters) =>

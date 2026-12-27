@@ -526,7 +526,8 @@ namespace RobotTwin.CoreSim.Design
                     break;
                 case LinearRegulator reg:
                     if (reg.MaxInputVoltage > 0) yield return new DeviceLoad("VIN", "Giriş gerilimi", "V", reg.MaxInputVoltage, LoadJudged.ByPeak, d => ((LinearRegulator)d).Vin);
-                    if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
+                    if (reg.RatedCurrent > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.RatedCurrent, LoadJudged.ByMean, d => ((LinearRegulator)d).Current, lasting: true);   // [regulator-siniri]
+                    else if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
                     break;
                 case Fuse f:
                     yield return new DeviceLoad("I", "Akım", "A", f.RatedCurrent, LoadJudged.ByRms, d => ((Fuse)d).Current, lasting: true);
@@ -1708,9 +1709,9 @@ namespace RobotTwin.CoreSim.Design
                     else if (tj > 125)
                     {
                         list.Add(new Diagnosis(DiagnosisSeverity.Warning, "REG_HEATSINK", $"{part.RefDes}: soğutucu gerekli",
-                            I($"Kayıp güç (Vin − Vout)·I = {SiValue.Format(reg.Power, "W")}; soğutucusuz Rth = {rth:0} K/W ile kalıcı jonksiyon sıcaklığı ≈ {tj:0} °C olur (sınır ~125–150 °C)."),
+                            I($"Kayıp güç (Vin − Vout)·I = {SiValue.Format(reg.Power, "W")}; soğutucusuz Rth = {rth:0} K/W ile kalıcı jonksiyon sıcaklığı ≈ {tj:0} °C olur (sınır ~125–{reg.ShutdownTempC:0} °C)."),
                             I($"Soğutucu kullanın (gerekli toplam Rth < {(125 - ambientC) / Math.Max(1e-3, reg.Power):0} K/W) veya giriş gerilimini düşürün."),
-                            part.RefDes) { MarginPercent = (1 - (tj - ambientC) / (150 - ambientC)) * 100 });
+                            part.RefDes) { MarginPercent = (1 - (tj - ambientC) / (reg.ShutdownTempC - ambientC)) * 100 });
                     }
                 }
             }

@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Firmware
             if (c.Devices.Any(d => d.Id == c.Sub("LDO"))) return rail;
             c.Add(new LinearRegulator(c.Sub("LDO"), supply, ground, rail, 3.3)
             {
-                Dropout = 0.28, CurrentLimit = 0.15, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0, PassesBack = true
+                Dropout = 0.28, RatedCurrent = 0.15, CurrentLimit = 0.35, ShutdownTempC = 170, MaxInputVoltage = 16, ThermalResistance = 250, QuiescentCurrent = 0, ChipPackage = "SOT23-5", PassesBack = true
             });
             return rail;
         }
