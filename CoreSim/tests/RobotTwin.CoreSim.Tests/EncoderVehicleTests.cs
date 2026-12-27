@@ -137,8 +137,9 @@ namespace RobotTwin.CoreSim.Tests
             var way = end.Position - start.Position;
             double ahead = way.X, yaw = end.Orientation.ToEuler().Yaw - start.Orientation.ToEuler().Yaw;
             _out.WriteLine($"{motor}: motors {motors[0].Pose.Y * 1000:0} mm out, wheels {wheels[0].Pose.Y * 1000:0}; {ahead * 1000:0} mm ahead, {way.Length * 1000:0} mm in all, turned {yaw:0.000} rad");
-            Assert.True(ahead > atLeast / 1000.0 && ahead > 0.99 * way.Length, "it drives ahead");
-            Assert.InRange(yaw, -0.2, 0.2);
+            // ([teker-kivrim] with nothing to steer by it veers with what its one wheel carries more than the other: up to 13° in a metre)
+            Assert.True(ahead > atLeast / 1000.0 && ahead > 0.97 * way.Length, "it drives ahead");
+            Assert.InRange(yaw, -0.35, 0.35);
             Assert.InRange(end.Position.Z, start.Position.Z - 0.005, start.Position.Z + 0.005);
             if (!motor.EndsWith("-encoder", StringComparison.Ordinal)) return;
             string Net(WorldObject m, string pin) => w.Cables.First(c => c.A.ObjectId == m.Id && c.A.Pin == pin || c.B.ObjectId == m.Id && c.B.Pin == pin).ProjectNet!;

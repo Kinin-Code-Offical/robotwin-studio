@@ -633,6 +633,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public bool Rolling;
             public long Key;
             public double Ps, MassS, SpinR; // [phys] torsional (spin) friction
+            public double Creep;   // [teker-kivrim] how fast a rolling tread turns on the spot for each N·m·s that resists it (Mechanics/PhysicsScene.TreadCreep.cs)
 
             /// <summary>
             /// [phys] A tread's friction contact: the normal loads of contacts [TreadFirst, TreadFirst + TreadCount) are

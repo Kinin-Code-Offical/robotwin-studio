@@ -1014,7 +1014,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int kind = 0; kind < GripsOfContact; kind++)
                 {
                     double at = Reckoned(in c, GripRow(in c, kind)), bound = MostGrip(in c, kind, load);
-                    if (!(bound > 0)) continue;
+                    if (!(bound > 0) || kind == 2 && CreepOf(in c, MassOf(ch, t, 5)) > 0) continue;   // [teker-kivrim] (what creeps does not hold)
                     var (p1, p2) = Grip(in c, kind);
                     {
                         // sliding already, or faster than it could stop: it holds again only when that turns
@@ -1304,8 +1304,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             if ((holds & 4) == 0 && c.SpinR > 0 && (load > 0 || c.Ps != 0))   // [phys]
             {
-                double mass = MassOf(ch, t, 5), most = c.Mu * load * SpinArm(in c, load);
-                double next = Math.Max(-most, Math.Min(most, c.Ps - mass * At(5))), more = next - c.Ps;
+                double mass = MassOf(ch, t, 5), most = c.Mu * load * SpinArm(in c, load), creep = CreepOf(in c, mass);
+                double next = Math.Max(-most, Math.Min(most, c.Ps - mass / (1 + creep * mass) * (At(5) + creep * c.Ps))), more = next - c.Ps;
                 c.Ps = next;
                 if (more != 0) Push(5, more);
             }

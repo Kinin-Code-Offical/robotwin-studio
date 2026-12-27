@@ -241,7 +241,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         z.Go[q] += gives[q] * had;
                     }
 
-                    z.Soft[row] = e == 0 ? soft : 0;
+                    z.Soft[row] = e == 0 ? soft : e == 5 && k > 0 ? CreepOf(in c, 1 / k) : 0;
                     z.Own[row] = Math.Max(k, LeastOwn * alone) is > 0 and var own ? own : 1;
                     z.Free[row] = speed + (e == 0 ? bias : 0);
                     z.Had[row] = z.Was[row] = z.Push[row] = had;
@@ -367,7 +367,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     }
                     else if (z.Mate[g] >= 0) continue;
                     else if (z.Kind[g] < 0) z.Push[i] = Math.Min(most, Math.Max(0, Loads(g, i, 0).Push));
-                    else if (z.Size[g] == 1) z.Push[i] = Math.Max(-most, Math.Min(most, z.Had[i] - z.Speed[i] / z.Near[i]));
+                    else if (z.Size[g] == 1) z.Push[i] = Math.Max(-most, Math.Min(most, (z.Near[i] * z.Had[i] - z.Speed[i]) / (z.Soft[i] + z.Near[i])));
                     else
                     {
                         var (p1, p2, _) = Asks(i);
@@ -486,7 +486,7 @@ namespace RobotTwin.CoreSim.Mechanics
                         }
                         else if (z.Size[g] == 1)
                         {
-                            if (Math.Abs(z.Push[i]) < most) Stiffer(g, i, i, 1 / z.Near[i]);
+                            if (Math.Abs(z.Push[i]) < most) Stiffer(g, i, i, 1 / (z.Soft[i] + z.Near[i]));
                         }
                         else if (most > 0)
                         {

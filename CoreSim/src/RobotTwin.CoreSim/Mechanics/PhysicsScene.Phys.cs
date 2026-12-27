@@ -53,6 +53,7 @@ namespace RobotTwin.CoreSim.Mechanics
             c.SpinR = 0;
             c.MassS = 0;
             c.SpinK = 0;
+            c.Creep = 0;
             if (rollRadius <= 0 || SpinPatchFraction <= 0) return;
             double k = c.N.Dot((invIA + invIB) * c.N);
             if (k <= 0) return;
@@ -188,12 +189,13 @@ namespace RobotTwin.CoreSim.Mechanics
             if (c.SB >= 0) invI = invI + _state[c.SB].InvI;
             double k = c.N.Dot(invI * c.N);
             c.MassS = k > 0 ? 1 / k : 0;
-            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? ScrubArm(roundB ? b : a, first, c.N, halfWidth, h) : 0;   // (a roller touches at one place)
+            c.SpinR = c.MassS > 0 && !(c.Drag > 0) ? ScrubArm(roundB ? b : a, first, c.N, halfWidth, h, out double load, out double deep) : (load = deep = 0);   // (a roller touches at one place)
+            if (c.SpinR > 0) TreadCreeps(ref c, roundB ? b : a, radius, load, deep);
             if (c.SpinR > 0 && _warm.TryGetValue(c.Key, out var ws)) c.Ps = ws.In(_h).Ps;
 
             // a cylinder on its tread touches along a line, not in a ball's spot: its points across its width hold it from turning. Told by the first body's shape alone,
             // a roller that came second had a ball's few microns for its whole width, and one on a pulley's side had none
-            static void NoSpot(ref Contact c) => c.SpinR = c.SpinK = c.MassS = c.Ps = 0;
+            static void NoSpot(ref Contact c) => c.SpinR = c.SpinK = c.MassS = c.Creep = c.Ps = 0;
         }
 
         /// <summary>
@@ -201,13 +203,14 @@ namespace RobotTwin.CoreSim.Mechanics
         /// a tyre 0.2 mm), and what a tilt lifts one side by, that much less there: across its whole width while level (w/4), a triangle at its lower edge when tilted
         /// further. A coin rolling 15° to 30° off upright had the couple of one flat on the floor: it lost energy six times as fast as on a slab, and rolled another way.
         /// </summary>
-        private double ScrubArm(int round, int first, Vec3 n, double halfWidth, double h)
+        private double ScrubArm(int round, int first, Vec3 n, double halfWidth, double h, out double load, out double deep)
         {
             var nw = Narrow;
-            double load = 0;
+            load = 0;
             for (int i = first; i < nw.Count; i++) load += nw.Contacts[i].Pn;
             ref var c = ref nw.Contacts[first];
-            double lift = 2 * halfWidth * Math.Abs(Bodies[round].Orientation.Rotate(Vec3.UnitZ).Dot(n)), deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
+            double lift = 2 * halfWidth * Math.Abs(Bodies[round].Orientation.Rotate(Vec3.UnitZ).Dot(n));
+            deep = Math.Min(TreadDeflection, load / (h * c.Stiff));
             if (lift > deep) return 2 * halfWidth * (16.0 / 81) * deep / lift;
             double less = lift > 0 ? lift / deep : 0, whole = 1 - less / 2, middle = (0.5 - less / 3) / whole;
             return 2 * halfWidth * middle * middle * (1 - less * middle / 3) / whole;
@@ -246,7 +249,7 @@ namespace RobotTwin.CoreSim.Mechanics
             ref var sa = ref _state[c.SA];
             var dw = sa.W;
             if (c.B >= 0) dw -= _state[c.SB].W;
-            double lambda = -c.MassS * dw.Dot(c.N);
+            double creep = CreepOf(in c, c.MassS), lambda = -(dw.Dot(c.N) + creep * c.Ps) * c.MassS / (1 + creep * c.MassS);
             double load = c.TreadCount > 0 ? TreadLoad(in c) : c.Pn;
             double max = c.Mu * load * (c.SpinK > 0 ? Math.Min(c.SpinR, c.SpinK * Math.Cbrt(Math.Max(0, load))) : c.SpinR);
             double next = Math.Max(-max, Math.Min(max, c.Ps + lambda));

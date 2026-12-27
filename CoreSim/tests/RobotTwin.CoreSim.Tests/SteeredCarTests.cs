@@ -240,7 +240,7 @@ namespace RobotTwin.CoreSim.Tests
             }
 
             _out.WriteLine($"{at.Min():F3} to {at.Max():F3} mm on; at most {most:F3} mm from the ones about it");
-            Assert.InRange(at[0], 5.4, 6.4);   // (5.65 in steps of a sixteenth)
+            Assert.InRange(at[0], 6.2, 7.3);   // (6.48 in steps of a sixteenth; [teker-kivrim] 5.65 while a tread that rolls turned as hard as one that stands)
             Assert.True(most < 0.25, $"{most:F3} mm from the ones about it");
         }
 
