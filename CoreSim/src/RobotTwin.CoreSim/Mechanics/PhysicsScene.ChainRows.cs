@@ -630,7 +630,7 @@ namespace RobotTwin.CoreSim.Mechanics
 
                 double way = face > 0 ? mean : s;
                 if (way > (useBias ? Touching : 0)) bias = Math.Max(s, 0) * invH;   // [egik-yuz] Mechanics/PhysicsScene.Patches.cs
-                if (gives && way >= Touching - LinearSlop && s >= -LinearSlop - Touching && c.Vn0 >= -BlowSpeed && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
+                if (gives && way >= Touching - LinearSlop && s >= -LinearSlop - Touching && c.Vn0 >= -SpringGives && !c.Firm) (ms, isc) = (massScale, impulseScale);   // (a corner in already of a face that is open stays as it is)
                 else if (useBias && way < Touching - LinearSlop)
                 {
                     double rate;

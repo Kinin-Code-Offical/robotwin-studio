@@ -259,11 +259,11 @@ namespace RobotTwin.CoreSim.Tests
             double fallen = Math.Sqrt(2 * 9.81 * 1);
             while (p.Breaks.Count == 0 && p.Scene.Time < 1) p.Advance(p.Step, null);
             Assert.NotEmpty(p.Breaks);
-            Assert.InRange(-it.Velocity.Z / fallen, 0.95, 1.0);   // it has only given what the breaks took and what the pieces under it go with
+            Assert.InRange(-it.Velocity.Z / fallen, 0.86, 1.0);   // it has only given what the breaks took and what the pieces under it go with, or jam with
             while (it.Position.Z > 0.1 && p.Scene.Time < 1) p.Advance(p.Step, null);
             double left = -it.Velocity.Z / fallen;
             _out.WriteLine($"{p.Breaks.Count} breaks, {p.Breaks.Sum(b => b.Energy) * 1000:F1} mJ; the ball has {left:P0} of its speed");
-            Assert.InRange(left, 0.8, 0.98);
+            Assert.InRange(left, 0.72, 0.98);
             Assert.InRange(p.Breaks.Count, 2, 40);
             for (int i = 0; i < 300; i++) p.Advance(p.Step, null);
             while (Math.Abs(p.Scene.Time / WorldPhysics.ThermalStep - Math.Round(p.Scene.Time / WorldPhysics.ThermalStep)) > 0.01) p.Advance(p.Step, null);   // the contacts' heat is booked every 50 ms
@@ -272,6 +272,43 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Math.Abs(mechanical.Unaccounted) / mechanical.Out, 0, 0.01);
             Assert.Equal(0.28 * 0.06 * 0.006 * StructuralMaterial.For("CAM").Density, p.PiecesOf(strip.Id)!.Sum(x => x.Body.Mass), 6);
             Assert.All(p.PiecesOf(strip.Id)!, x => Assert.InRange(x.Body.Position.Z, 0, 0.6));   // none through the ground
+        }
+
+        /// <summary>
+        /// [sikisan-enerji] How much the ball keeps hangs on which pieces jam between the others on their way out, and that is chance: put down a millimetre or two aside it is anything
+        /// from 75 to 93 %. Forty of them solved to the end, with 400 rounds a substep, keep 94.5 % (the median) as the glass breaks and 84 to 85 % as they come out under it.
+        /// </summary>
+        [Fact]
+        public void BallsThroughGlassKeepWhatTheFullSolutionLeavesThem()
+        {
+            const int n = 24;
+            double fallen = Math.Sqrt(2 * 9.81 * 1);
+            var broke = new double[n];
+            var left = new double[n];
+            System.Threading.Tasks.Parallel.For(0, n, i =>
+            {
+                var random = new Random(i);
+                double Off() => 0.004 * (random.NextDouble() - 0.5);
+                var w = Space(9.81);
+                foreach (double x in new[] { -0.12, 0.12 }) w.AddBody("box", 0.02, 0.08, 0.12, new WorldPose { X = x }, "AHŞAP").IsStatic = true;
+                w.AddBody("box", 0.28, 0.06, 0.006, new WorldPose { Z = 0.12 }, "CAM");
+                var ball = w.AddBody("sphere", 0.04, 0.04, 0.04, new WorldPose { X = 0.004 + Off(), Y = Off(), Z = 1.128 + Off() }, "ÇELİK");
+                var p = Build(w);
+                var it = p.Scene.Bodies.First(b => b.Tag == ball);
+                while (p.Breaks.Count == 0 && p.Scene.Time < 1) p.Advance(p.Step, null);
+                broke[i] = -it.Velocity.Z / fallen;
+                while (it.Position.Z > 0.1 && p.Scene.Time < 1) p.Advance(p.Step, null);
+                left[i] = -it.Velocity.Z / fallen;
+            });
+
+            Array.Sort(broke);
+            Array.Sort(left);
+            _out.WriteLine($"as it breaks {broke[0]:F3} .. {broke[n / 2]:F3} .. {broke[n - 1]:F3}; under it {left[0]:F3} .. {left[n / 2]:F3} .. {left[n - 1]:F3} of the speed");
+            Assert.InRange(broke[n / 2], 0.93, 0.975);
+            Assert.InRange(left[n / 2], 0.80, 0.89);
+            Assert.InRange(broke[0], 0.86, 1);
+            Assert.InRange(left[0], 0.72, 1);
+            Assert.InRange(left[n - 1], 0.8, 0.97);
         }
 
         /// <summary>A bar pulled down at its tip until it breaks at its clamp: the pull goes on with the tip, at the point it was put on, and the stub is let go.

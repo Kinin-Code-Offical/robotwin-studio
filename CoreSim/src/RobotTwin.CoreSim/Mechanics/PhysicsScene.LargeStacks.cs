@@ -61,7 +61,7 @@ namespace RobotTwin.CoreSim.Mechanics
             {
                 ref readonly var c = ref _contacts[st.Contacts[q]];
                 bears = Math.Max(bears, c.Carried);
-                if (c.Vn0 < -BlowSpeed && c.Sep < 1e-5 - 2 * c.Vn0 * _h) blow = Math.Max(blow, -c.Vn0 * c.MassN);
+                if (c.Vn0 < -SpringGives && c.Sep < 1e-5 - 2 * c.Vn0 * _h) blow = Math.Max(blow, -c.Vn0 * c.MassN);
             }
 
             return blow > bears;

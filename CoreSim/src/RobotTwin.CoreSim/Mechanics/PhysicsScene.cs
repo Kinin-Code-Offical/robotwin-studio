@@ -617,6 +617,7 @@ namespace RobotTwin.CoreSim.Mechanics
             public double MassG;   // [levha-yuk] the mass its spring is of (0: MassN); [dayali-kol] on a chain's part, what it feels with the chain's axes free
             public double Pn, Pt1, Pt2, Pr1, Pr2, MaxPn;
             public double Carried;   // [sikisan-parca] what of its push has been there for a while (<see cref="CarriedWithin"/>)
+            public double Struck, StruckAt;   // [sikisan-enerji] what of the push it starts with was a blow, and that one's speed (m/s)
             public double Borne;   // [agir-yuk] how long (s) its face has carried a load far over the weight of what it holds
             public double Began;   // [agir-yuk] how deep it was as it came to be: two parts put a little into each other
             public int Film;   // [f-sikisma-filmi] its patch's squeeze film, from 1 (on the patch's first contact)
@@ -656,10 +657,11 @@ namespace RobotTwin.CoreSim.Mechanics
             public double H;   // [adim-degisimi] the substep they were pushed in
             public double Began, Borne;   // [agir-yuk] the contact's
             public double Carried;   // [sikisan-parca]
+            public double Struck, StruckAt;   // [sikisan-enerji] what of Pn was no load but a blow, and its speed
             public int A, B;   // [kirbac-geri] whose contact it is
 
             /// <summary>The same forces' impulses in a substep of another length.</summary>
-            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne, Carried = Carried * (h / H), A = A, B = B };
+            public WarmImpulse In(double h) => H == h || !(H > 0) ? this : new WarmImpulse { Pn = Pn * (h / H), Pt = Pt * (h / H), Pr = Pr * (h / H), Ps = Ps * (h / H), H = h, Began = Began, Borne = Borne, Carried = Carried * (h / H), Struck = Struck * (h / H), StruckAt = StruckAt, A = A, B = B };
         }
 
         private enum RowType : byte
@@ -2904,13 +2906,14 @@ namespace RobotTwin.CoreSim.Mechanics
             double began = BeganOf(c.A, c.B);   // [agir-yuk]
             c.Began = double.IsPositiveInfinity(began) ? Math.Max(0, -c.Sep) : began;
             c.Gentle = c.Began > BuiltIn;   // [ic-ice]
-            c.Borne = c.Carried = 0;
+            c.Borne = c.Carried = c.Struck = 0;
             if (_warm.TryGetValue(c.Key, out var ws))
             {
                 c.Borne = ws.Borne;
                 ws = ws.In(_h);
                 c.Pn = ws.Pn;
                 c.Carried = Math.Min(ws.Pn, ws.Carried * (1 + _h / CarriedWithin) + c.MassN * SpringGives);   // [sikisan-parca]
+                (c.Struck, c.StruckAt) = (ws.Struck, ws.StruckAt);   // [sikisan-enerji] Mechanics/PhysicsScene.LooseBlows.cs
                 c.Pt1 = c.Mu > 0 ? ws.Pt.Dot(c.T1) : 0;   // (friction switched off since: none is left)
                 c.Pt2 = c.Mu > 0 ? ws.Pt.Dot(c.T2) : 0;
                 c.Pr1 = c.Rolling ? ws.Pr.Dot(c.T1) : 0;
@@ -3374,11 +3377,13 @@ namespace RobotTwin.CoreSim.Mechanics
         private void StoreAndReport(double h)
         {
             _warmNext.Clear();
+            NoteStruck();   // [sikisan-enerji] Mechanics/PhysicsScene.LooseBlows.cs
             MeterFalls(Bodies.Count, h);   // [saat-isi] Mechanics/PhysicsScene.BlowBooks.cs
             for (int i = 0; i < _contactCount; i++)
             {
                 ref var c = ref _contacts[i];
-                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne, Carried = c.Carried, A = c.A, B = c.B }; // [phys] Ps
+                var blow = StruckBy(i);
+                _warmNext[c.Key] = new WarmImpulse { Pn = c.Pn, Pt = c.T1 * c.Pt1 + c.T2 * c.Pt2, Pr = c.T1 * c.Pr1 + c.T2 * c.Pr2, Ps = c.Ps, H = h, Began = c.Began, Borne = c.Borne, Carried = c.Carried, Struck = blow.Push, StruckAt = blow.At, A = c.A, B = c.B }; // [phys] Ps
 
                 // Net contact impulse per body (averaged over the step later); an impact is
                 // spread over the physical contact time π·√(m/k) of the material pair.

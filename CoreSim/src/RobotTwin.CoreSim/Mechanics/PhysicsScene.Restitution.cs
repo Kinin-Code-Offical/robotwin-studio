@@ -95,18 +95,25 @@ namespace RobotTwin.CoreSim.Mechanics
             _calmRopes.Clear();
             _calmCouplings.Clear();
             _calmContacts.Clear();
+            _loose.Clear();
             int islands = Math.Max(1, _islandCount);
             if (_blow.Length < islands) (_blow, _calm, _crowded) = (new double[2 * islands], new bool[2 * islands], new bool[2 * islands]);
             for (int n = 0; n < islands; n++)
             {
                 int k = _islandCount < 2 ? -1 : n;
                 (_blow[n], _calm[n], _crowded[n]) = (0, false, false);
-                if (!Jointed(k)) continue;
+                ForgetBlow(k);   // [sikisan-enerji] Mechanics/PhysicsScene.LooseBlows.cs
+                if (!Jointed(k))
+                {
+                    if (Loose(k) && MayBeStruck(k, h)) NoteLoose(n, k);
+                    continue;
+                }
+
                 var (cf, ct, ci) = IslandRange(k, _contactCount, _islContactStart, _islContactIndex);
                 for (int t = cf; t < ct && !_calm[n]; t++)
                 {
                     ref var c = ref _contacts[ci == null ? t : ci[t]];
-                    _calm[n] = c.Vn0 < -BlowSpeed && c.Sep < 1e-5 - 2 * c.Vn0 * h;
+                    _calm[n] = c.Vn0 < -SpringGives && c.Sep < 1e-5 - 2 * c.Vn0 * h;
                 }
 
                 if (_calm[n]) KeepCalm(n);
@@ -153,11 +160,13 @@ namespace RobotTwin.CoreSim.Mechanics
                 for (int t = cf; t < ct; t++)
                 {
                     ref var c = ref _contacts[ci == null ? t : ci[t]];
-                    if (c.Vn0 < -BlowSpeed && c.Pn > 0 && !c.Ahead) _blow[n] = Math.Max(_blow[n], -c.Vn0);
+                    if (c.Vn0 < -SpringGives && c.Pn > 0 && !c.Ahead) _blow[n] = Math.Max(_blow[n], -c.Vn0);
                 }
 
                 if (_blow[n] > 0) Settle(k, pass, _blow[n]);
             }
+
+            SettleLoose(pass);
         }
 
         private void ApplyRestitution()
