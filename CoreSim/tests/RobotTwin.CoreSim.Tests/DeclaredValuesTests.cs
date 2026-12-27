@@ -39,7 +39,6 @@ namespace RobotTwin.CoreSim.Tests
             ["electromagnet"] = "hold",
             ["esp32-devkit-v1"] = "mode",
             ["esp32-devkitc"] = "mode",
-            ["fan"] = "airflow body",
             ["gps"] = "rate start baud",
             ["hc-05"] = "name baud format role pin cmode bind",
             ["hmc5883l"] = "address hardiron",

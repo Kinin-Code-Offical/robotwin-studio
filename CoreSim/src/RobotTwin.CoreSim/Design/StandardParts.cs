@@ -1173,7 +1173,7 @@ namespace RobotTwin.CoreSim.Design
             // +Z face (Sandbox/WorldPhysics.Fans.cs)
             Def(lib, "fan", "Fan (kasalı, fırçasız)", Electromechanical, "FAN", SymbolKind.Module, "WIRE-2", "voltage",
                 c => c.Add(new Fan(c.RefDes, c.Pin("+"), c.Pin("-"), c.Num("voltage", 5), c.Num("current", 0.1), c.Num("rpm", 6000) * 2 * Math.PI / 60,
-                    c.Num("start", 45) / 100 * c.Num("voltage", 5), c.Num("spinup", 0.8))),
+                    c.Num("start", 45) / 100 * c.Num("voltage", 5), c.Num("spinup", 0.8)) { FreeAirPower = Sandbox.WorldPhysics.FreeDelivery(c.Num("airflow", 10.2), c.Text("body")).Power }),
                 P("voltage", "Anma gerilimi", "5", "V"), P("current", "Anma akımı", "0.1", "A"), P("rpm", "Anma devri", "6000", "dev/dk"),
                 P("airflow", "Serbest havada debi", "10.2", "m³/h"), P("start", "Kalkış gerilimi (anma geriliminin)", "45", "%"),
                 P("spinup", "Kalkış süresi", "0.8", "s"), P("body", "Gövde", "4010", "", "4010", "6015", "8025", "12025"))

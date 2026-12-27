@@ -39,11 +39,9 @@ namespace RobotTwin.CoreSim.Sandbox
                 var fan = _circuit.Compiled.DevicesOf(r).OfType<Fan>().FirstOrDefault();
                 if (fan == null) continue;
                 var p = ParamsOf(o);
-                double airflow = Math.Max(0, Read(p, "airflow", 10.2)) / 3600;   // m³/h → m³/s
-                // the blades' ring: about 95 % of the frame, its hub 40 % of that; the disc of the same area
-                double frame = FanFrame(p.TryGetValue("body", out var body) ? body : "4010");
-                double blades = 0.95 * frame, area = Math.PI / 4 * blades * blades * (1 - 0.16), diameter = Math.Sqrt(4 * area / Math.PI);
-                double vi = airflow / area, thrust = 2 * 1.225 * airflow * airflow / area, w = fan.RatedSpeed;
+                var (diameter, thrust, power) = FreeDelivery(Read(p, "airflow", 10.2), p.TryGetValue("body", out var body) ? body : "4010");
+                double w = fan.RatedSpeed;
+                fan.InWorld = true;
                 var disc = new Propeller
                 {
                     Body = it.Body,
@@ -51,12 +49,22 @@ namespace RobotTwin.CoreSim.Sandbox
                     Axis = -Vec3.UnitZ,   // it blows out of its +Z face: its thrust the other way
                     Diameter = diameter,
                     ThrustCoefficient = thrust / (w * w),
-                    TorqueCoefficient = thrust * vi / FanEfficiency / (w * w * w),
+                    TorqueCoefficient = power / (w * w * w),
                     SpinDirection = 1
                 };
                 Scene.Propellers.Add(disc);
                 _fans.Add(new FanUnit { Device = fan, Disc = disc, ObjectId = o.Id });
             }
+        }
+
+        /// <summary>[fan-havasi] A fan's disc (m), its thrust (N) and what its blades give the air (W) at its free delivery (m³/h).</summary>
+        internal static (double Diameter, double Thrust, double Power) FreeDelivery(double airflow, string body)
+        {
+            airflow = Math.Max(0, airflow) / 3600;   // m³/h → m³/s
+            // the blades' ring: about 95 % of the frame, its hub 40 % of that; the disc of the same area
+            double blades = 0.95 * FanFrame(body), area = Math.PI / 4 * blades * blades * (1 - 0.16);
+            double vi = airflow / area, thrust = 2 * 1.225 * airflow * airflow / area;
+            return (Math.Sqrt(4 * area / Math.PI), thrust, thrust * vi / FanEfficiency);
         }
 
         /// <summary>A fan's frame size (m) from its body: 4010 is 40 mm square, 10 mm deep.</summary>

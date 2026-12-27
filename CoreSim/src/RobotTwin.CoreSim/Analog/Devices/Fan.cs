@@ -7,7 +7,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
     /// rated voltage (a load of V/I, as a fan's current goes about with its voltage), and its driver spins it to its rated
     /// speed × V/V_rated once the voltage reaches its starting voltage (below it the driver cannot start the rotor; a running
     /// one keeps turning down to 60 % of it), getting there with the rotor's spin-up time. What it draws heats its body but
-    /// for what its blades give the air (<see cref="AirPower"/>, set by the world's disc on it).
+    /// for what its blades give the air (<see cref="AirPower"/>: of its free delivery, or of the world's disc on it).
     /// [ters-fan] Wired backwards it stands and draws nothing: its driver's protection is an open circuit then, as its data sheet says.
     /// </summary>
     public sealed class Fan : AnalogDevice
@@ -41,6 +41,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>The rotor's speed (rad/s).</summary>
         public double Speed { get; private set; }
+
+        /// <summary>
+        /// [fan-havasi] What its blades give free air at its rated speed (W), as its speed to the cube; a world has a disc of its own on it (<see cref="InWorld"/>).
+        /// Outside one all it drew was heat, and a circuit's energy had no work of it.
+        /// </summary>
+        internal double FreeAirPower { get; set; }
+
+        internal bool InWorld { get; set; }
+
+        private double _owed;   // J its blades have given that it has not drawn yet: a pulsed fan's between two pulses
 
         /// <summary>What the blades give the air (W), set by the world from its disc; the rest of what it draws heats it.</summary>
         public double AirPower { get; set; }
@@ -90,11 +100,18 @@ namespace RobotTwin.CoreSim.Analog.Devices
             bool turns = Voltage >= StartVoltage || (Speed > 0.05 * RatedSpeed && Voltage >= 0.6 * StartVoltage);
             double target = turns ? RatedSpeed * Math.Min(1.3, Voltage / RatedVoltage) : 0;
             Speed = target + (Speed - target) * Math.Exp(-_dt / SpinUp);
+            if (InWorld || !(FreeAirPower > 0) || !(_dt > 0)) return;
+            double x = Speed / RatedSpeed, blades = FreeAirPower * 288.15 / (273.15 + ctx.AmbientTempC) * x * x * x;   // (its figure is for air of 15 °C)
+            _owed = Math.Min(_owed, 0.01 * blades) + blades * _dt;   // (a rotor coasting down gives what it carried)
+            double given = Math.Min(_owed, Voltage * Current * _dt);
+            _owed -= given;
+            AirPower = given / _dt;
+            AirWork += given;
         }
 
         public override void Reset()
         {
-            Voltage = Current = Speed = AirPower = AirWork = 0;
+            Voltage = Current = Speed = AirPower = AirWork = _owed = 0;
             _fed = true;
             _accepted = double.NaN;
         }

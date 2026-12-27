@@ -56,6 +56,7 @@ Jonksiyonun geçici ısıl empedansı (tek darbe, 1 W için K):
 - Motorun ısısı ayrıdır ([motorun ısısı](motor-isisi.md)). Pil, step motor, Peltier, akkor tel, sigorta ve termistör kendi modellerinde kalır.
 - Regülatör ile kart üstü çipler, TO-220 dışında, tek sığayla ısınır.
 - Makaranın ağırlığı (Ø8,7 mm'de 3 g) biçiminden hesaplanmıştır; veri sayfası ağırlık vermez.
+- LED şeridin parçaları dünyada ortak bir yüzeyi paylaşır; yalnız devrede her biri kendi yolundan soğur. Kırmızı şeridin dirençleri bu yüzden devrede 103 °C, dünyada 66 °C okur. Şeridin bakırı komşu parçalar arasında havadan beş kat kadar iyi iletir (70 µm, 5 mm genişlikte hesapla), gerçeğe yakın olan dünyadakidir.
 - LED'in bacağı boyunca ısınması bir çubuk modelidir; ölçülmüş eğrisi yoktur.
 - Isıl dirençler sıcaklıkla değişmez.
 - Eğrilerden okuma payı yaklaşık %5'tir. Modelin sapması DO-41, TO-92 ve TO-220 FET'te en çok %5, DO-35'te %7, TIP31'de %13'tür; SOT-23'te 1 ms ve altında %21, 10 ms'den sonra %4'tür.
