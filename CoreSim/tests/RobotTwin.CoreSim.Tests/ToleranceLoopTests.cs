@@ -67,6 +67,41 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Equal(new[] { "Plate", "Block" }, new[] { plate.Name, block.Name });
         }
 
+        /// <summary>A copy of the parts, or what is cut and pasted, has its own chain with the tolerances written for its own parts and mates; a copy of one end alone has none.</summary>
+        [Fact]
+        public void ACopiedAssemblyHasItsOwnChain()
+        {
+            var (w, plate, block, lid, post) = Stack();
+            var chain = new ToleranceChain { Id = "TZ1", Name = "Gap", From = Face(lid, 0.005), To = Face(post, 0.06), Own = { ["M2"] = "±0.05", [post.Id + "|M3|to"] = "h9" } };
+            w.ToleranceChains = new List<ToleranceChain> { chain };
+            (double, double) Worst(ToleranceChain c)
+            {
+                var (loop, why) = ToleranceLoop.Between(w, c.From, c.To);
+                Assert.Null(why);
+                Assert.All(c.Own.Keys, k => Assert.Contains(k, loop!.Links.Select(l => l.Key)));
+                var stack = loop!.Stack(w, c).WorstCase;
+                return (Math.Round(stack.Min, 9), Math.Round(stack.Max, 9));
+            }
+
+            var was = Worst(chain);
+            Assert.Empty(WorldFragment.Take(w, new[] { block.Id, lid.Id }).ToleranceChains);
+            var all = new[] { plate.Id, block.Id, lid.Id, post.Id };
+            string copy = WorldFragment.Take(w, all).ToJson();
+            WorldFragment.FromJson(copy)!.PasteInto(w, new Vec3(1, 0, 0));
+            Assert.Equal(new[] { "TZ1", "TZ2" }, w.ToleranceChains.Select(c => c.Id));
+            var its = w.ToleranceChains[1];
+            Assert.DoesNotContain(its.From.Object, all);
+            Assert.Empty(its.Own.Keys.Intersect(chain.Own.Keys));
+            Assert.NotEqual("Gap", its.Name);
+            Assert.Equal(was, Worst(its));
+            Assert.Equal(was, Worst(chain));
+
+            WorldFragment.RemoveFrom(w, all);
+            Assert.Same(its, Assert.Single(w.ToleranceChains!));
+            WorldFragment.FromJson(copy)!.PasteInto(w, Vec3.Zero);
+            Assert.Equal(was, Worst(w.ToleranceChains![1]));
+        }
+
         [Fact]
         public void WhatHasNoChainSaysWhy()
         {

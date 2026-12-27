@@ -39,6 +39,18 @@ namespace RobotTwin.CoreSim.Sandbox
             return c;
         }
 
+        /// <summary>Its faces, and the parts and the mates its own tolerances are written for, by their new ids; what a table does not know stays.</summary>
+        internal void Rename(IReadOnlyDictionary<string, string> objects, IReadOnlyDictionary<string, string>? mates = null)
+        {
+            string Now(IReadOnlyDictionary<string, string>? ids, string id) => ids != null && ids.TryGetValue(id, out string? now) ? now : id;
+            (From.Object, To.Object) = (Now(objects, From.Object), Now(objects, To.Object));
+            Own = Own.ToDictionary(o =>
+            {
+                var said = o.Key.Split('|');   // a mate's own, or a part between two places, each a mate or an end of the chain
+                return said.Length == 1 ? Now(mates, o.Key) : Now(objects, said[0]) + "|" + string.Join("|", said.Skip(1).Select(m => Now(mates, m)));
+            }, o => o.Value, StringComparer.Ordinal);
+        }
+
         /// <summary>The first free chain id.</summary>
         public static string NewId(WorldDocument w)
         {

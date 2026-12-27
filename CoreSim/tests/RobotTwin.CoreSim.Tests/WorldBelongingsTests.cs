@@ -369,7 +369,7 @@ namespace RobotTwin.CoreSim.Tests
         {
             var carried = new HashSet<string>
             {
-                "Objects", "Cables", "Joints", "Couplings", "Mates", "Ropes", "Loads", "Sensors", "FrictionPairs", "Materials", "Designs", "Parts",
+                "Objects", "Cables", "Joints", "Couplings", "Mates", "ToleranceChains", "Ropes", "Loads", "Sensors", "FrictionPairs", "Materials", "Designs", "Parts",
                 "Sdk.Behaviors", "Sdk.ObjectAero", "Sdk.Fields", "Sdk.Scripts", "Sdk.EnabledPlugins"
             };
             var ofTheWorld = new HashSet<string> { "Explode", "LayerNames", "LayerIgnores", "CameraViews", "Hmi", "HmiAlarms", "Robots", "AssemblySources" };

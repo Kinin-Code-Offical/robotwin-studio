@@ -25,6 +25,9 @@ namespace RobotTwin.CoreSim.Sandbox
         public List<WorldMate> Mates { get; set; } = new List<WorldMate>();
         public List<WorldCoupling> Couplings { get; set; } = new List<WorldCoupling>();
 
+        /// <summary>[tolerans-zinciri] The tolerance chains between two of its faces.</summary>
+        public List<ToleranceChain> ToleranceChains { get; set; } = new List<ToleranceChain>();
+
         /// <summary>[yuk-cizelgesi] What the timeline puts on its parts.</summary>
         public List<TimedLoad> Loads { get; set; } = new List<TimedLoad>();
 
@@ -70,6 +73,7 @@ namespace RobotTwin.CoreSim.Sandbox
             f.Cables.AddRange(world.Cables.Where(c => set.Contains(c.A.ObjectId) && set.Contains(c.B.ObjectId)).Select(Copy));
             if (world.Mates != null)
                 f.Mates.AddRange(world.Mates.Where(m => m.Features.All(x => set.Contains(x.Object))).Select(m => m.Clone()));
+            f.ToleranceChains.AddRange((world.ToleranceChains ?? new List<ToleranceChain>()).Where(c => set.Contains(c.From.Object) && set.Contains(c.To.Object)).Select(c => c.Clone()));
             var jointIds = new HashSet<string>(joints.Select(j => j.Id), StringComparer.OrdinalIgnoreCase);
             if (world.Couplings != null)
                 f.Couplings.AddRange(world.Couplings.Where(c => jointIds.Contains(c.JointA) && jointIds.Contains(c.JointB)).Select(Copy));
@@ -167,6 +171,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 world.Cables.Add(c);
             }
 
+            var mateIds = new Dictionary<string, string>(StringComparer.Ordinal);
             if (Mates.Count > 0)
             {
                 world.Mates ??= new List<WorldMate>();
@@ -176,7 +181,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     var m = src.Clone();
                     while (used.Contains("MT" + n)) n++;
-                    m.Id = "MT" + n;
+                    m.Id = mateIds[src.Id] = "MT" + n;
                     m.Robot = RobotOf(src.Robot);
                     used.Add(m.Id);
                     m.A.Object = ids[src.A.Object];
@@ -185,6 +190,15 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (m.D != null) m.D.Object = ids[src.D!.Object];
                     world.Mates.Add(m);
                 }
+            }
+
+            foreach (var src in ToleranceChains)
+            {
+                var c = src.Clone();
+                c.Id = ToleranceChain.NewId(world);
+                c.Name = FreeNames.First(src.Name, " ", null, world.ToleranceChains ?? new List<ToleranceChain>(), x => x.Name);
+                c.Rename(ids, mateIds);
+                (world.ToleranceChains ??= new List<ToleranceChain>()).Add(c);
             }
 
             if (Couplings.Count > 0)
