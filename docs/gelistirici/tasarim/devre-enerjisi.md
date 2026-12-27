@@ -1,6 +1,6 @@
 # Devrenin enerjisi nereye gidiyor
 
-*26 Aralık 2026 · [devre-enerjisi]; 27 Aralık 2026 · [sonen-enerji] [ortak-enerji]*
+*26 Aralık 2026 · [devre-enerjisi]; 27 Aralık 2026 · [sonen-enerji] [ortak-enerji] [rampa]*
 
 ## Bugün
 
@@ -22,7 +22,8 @@ Oysa her parçanın verdiği ve yitirdiği, çözücünün her adımında sayıl
 10. `actuator.set` ile dünyada sürülen eyleyici kendi beslemesindedir [surulen-motor]: uçları devreden ayrılır, `release` ile geri takılır. Gerilimle sürülen motorun beslemesi satırında "verdiği" olur, ısısı kendi akımınındır ve fazlası sargıyı yakar. Hızla, torkla ya da açıyla sürülende işi veren dışarısıdır; devredeki parçanın işi değildir.
 11. Defter her adımı çözücünün o adımı çözdüğü kuralla yazar [sonen-enerji]. Bir kenardan sonraki adımlar geri Euler'dir: taşınan yük, adımın sonundaki akım çarpı süredir. Orada verilen de alınan da adım sonundaki güçle sayılır; trapez adımlarında iki ucun ortalaması kalır (9). Ortalama, büyük bir kondansatörün arkasındaki beslemeyi %12'ye kadar eksik gösteriyordu.
 12. Geri Euler adımı, tuttuğu enerjiden ½·C·ΔV² ve ½·L·ΔI² kadarını söndürür. Bu enerji ısıdır ve sahibi vardır: bir MOSFET kapısı açılınca 100 nF'ı birkaç nanosaniyede, 10 ns'lik adımın içinde boşaltır; adımın sonunda akım bitmiştir, güçten hiçbir şey okunmaz. Çözücü söneni toplar ve bir sonraki adımda daha az ısı üretenlere, azaldıkları kadar paylaştırır: akımı taşıyan odur, yanında çekmeyi sürdüren yük değil. Azalan yoksa hepsi ürettiği ısıya göre paylaşır. Isı, parçanın defterine de kendi sıcaklığına da girer.
-13. Alanı ortak iki sargı M·i₁·i₂ de tutar [ortak-enerji]; yarısı birinin, yarısı ötekinindir. Dünyada sargılar birbirinden uzaklaşırken bu enerji devreden bir şey almadan değişir: iki defter de yeni değerden saymaya devam eder.
+13. Söndürme adımı uzun olmaz [rampa]. Bir girişin birkaç pikofaradı sönerken çözücü tek bir geri Euler adımını temponun boyunda atıyordu; aynı adımda yükselen bobin akımı da sonundaki değeriyle taşınıyor, kaynak %5'e kadar fazla veriyordu. Yavaş bir büyüklük o adımda yüzde birden çok değişecekse adım yalnız sönene yetecek kadar sürer.
+14. Alanı ortak iki sargı M·i₁·i₂ de tutar [ortak-enerji]; yarısı birinin, yarısı ötekinindir. Dünyada sargılar birbirinden uzaklaşırken bu enerji devreden bir şey almadan değişir: iki defter de yeni değerden saymaya devam eder.
 
 ## Sınırlar
 
@@ -44,6 +45,7 @@ Oysa her parçanın verdiği ve yitirdiği, çözücünün her adımında sayıl
 - Kare dalgayla dolan kondansatörde direncin ısısı kapalı biçimdedir.
 - Bir MOSFET'in her açılışta boşalttığı kondansatör onu ½·C·V² ısıtır: 24 V, 100 nF, 5 kHz'te 50 ms'de 7,24 mJ (elle 7,23) ve kristali bu ısı kadar ılınır.
 - Rastgele 666 anahtarlamalı devrede (besleme, kondansatör, MOSFET ya da BJT, valf, röle, bobin, diyot) açık ortanca %0,016, en çok %3,5; aynı devreler 1 µs'lik adımlarla en çok %1. Önceki kuralda 217 devrenin en kötüsü %74'tü.
+- Aynı devrelerde kaynağın verdiği, 1 µs'lik adımlarla bulunandan en çok %2 ayrılır (önce %12). Kalan fark diyotsuz valflerdedir: çığdan çıkan bobin MOSFET'in sığasıyla çınlar ve bir sonraki açılış bu çınlamanın bir anına denk gelir.
 - Birbirine bağlı iki sargının defteri her an kapanır (bağ katsayısı 0,95'e kadar); akım taşırken ayrılan iki bobinde dünyanınki de.
 - Defter devrede, araçta ve dünyada kapanır; yürüyen aracın motorlarında iş, çekilenin küçük bir payıdır.
 - Hazır devrelerin, araçların ve dünyaların hepsinde açık kalan ölçülür.

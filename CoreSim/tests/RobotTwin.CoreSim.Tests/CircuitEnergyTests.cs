@@ -193,18 +193,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Math.Abs(N(later["unaccounted_j"])) / N(later["given_j"]), 0, 0.01);
         }
 
-        private static (double Given, double Unaccounted, Func<string, double> Heat, AnalogSimulator Sim, CompiledCircuit Circuit) Switched(double step, double seconds, params (string, string, string)[] parts)
+        private static (double Given, double Unaccounted, Func<string, double> Heat, AnalogSimulator Sim, CompiledCircuit Circuit) Switched(double step, double seconds, int calls, (string, string, string)[] parts)
         {
             var c = CircuitCompiler.Compile(SpiceExportTests.Circuit("switched", parts), SpiceExportTests.Library);
             var sim = new AnalogSimulator(c.Circuit, new AnalogOptions { MaxStep = step });
             sim.Initialize(InitialState.OperatingPoint);
             var books = new CircuitBooks();
             books.Follow(sim);
-            for (int i = 0; i < 100; i++) sim.Step(seconds / 100);
+            for (int i = 0; i < calls; i++) sim.Step(seconds / calls);
             var own = books.All().Where(x => !x.Device.Id.Contains('#')).ToList();   // what a part made for itself inside tells its heat through it
             double given = own.Sum(x => x.Given), rest = given - own.Sum(x => x.Heat + (double.IsNaN(x.Work) ? 0 : x.Work)) - books.All().Sum(x => x.Held);
             return (given, rest, id => own.Single(x => x.Device.Id == id).Heat, sim, c);
         }
+
+        private static (double Given, double Unaccounted, Func<string, double> Heat, AnalogSimulator Sim, CompiledCircuit Circuit) Switched(double step, double seconds, params (string, string, string)[] parts) =>
+            Switched(step, seconds, 100, parts);
 
         /// <summary>
         /// [sonen-enerji] A supply behind a large capacitor, a capacitor beside a switch: the first gave a fifth less than it did
@@ -231,6 +234,28 @@ namespace RobotTwin.CoreSim.Tests
             Assert.InRange(Math.Abs(fine.Unaccounted) / fine.Given, 0, 0.003);
             Assert.InRange(Math.Abs(told.Unaccounted) / told.Given, 0, 0.01);
             Assert.InRange(told.Given / fine.Given, 0.97, 1.03);
+        }
+
+        /// <summary>
+        /// [rampa] A valve's rising current after each edge, while a transistor's junctions settle beside it: the step that lets them
+        /// settle was as long as the pace, and moved its charge at the current it ended with. The supply gave a twentieth too much.
+        /// </summary>
+        [Theory]
+        [InlineData("tip31c", "G Y GND", 930.9, 5.0, 0.201)]
+        [InlineData("tip31c", "G Y GND", 1267.0, 10.0, 0.165)]
+        [InlineData("2n7000", "G Y GND", 639.0, 10.0, 0.279)]
+        public void ACurrentThatRisesInOneStepIsNotTakenAtItsEnd(string transistor, string pins, double hertz, double gate, double duty)
+        {
+            var parts = new[]
+            {
+                ("dc-source", "voltage=24;rs=0.2454", "V GND"), ("gnd", "", "GND"), ("siggen-square", FormattableString.Invariant($"frequency={hertz};amplitude={gate};duty={duty}"), "S GND"),
+                ("resistor", "resistance=26.68;power=5", "S G"), ("solenoid-valve-12v", "", "V Y"), ("1n4007", "", "Y V"), (transistor, "", pins)
+            };
+            var told = Switched(2e-4, 0.1, 10, parts);
+            var fine = Switched(1e-6, 0.1, 10, parts);
+            _out.WriteLine(FormattableString.Invariant($"{transistor} at {hertz} Hz: given {1e3 * told.Given:0.000} mJ, in steps of 1 us {1e3 * fine.Given:0.000} ({told.Given / fine.Given - 1:P2}); unaccounted {told.Unaccounted / told.Given:P3}"));
+            Assert.InRange(told.Given / fine.Given, 0.985, 1.015);
+            Assert.InRange(Math.Abs(told.Unaccounted) / told.Given, 0, 0.01);
         }
 
         /// <summary>[sonen-enerji] A switch that empties a capacitor turns its ½·C·V² into heat each time, in a few nanoseconds, and its die warms by it.</summary>

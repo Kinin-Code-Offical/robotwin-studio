@@ -618,6 +618,7 @@ namespace RobotTwin.CoreSim.Analog
                     p.ForceBackwardEuler = true;
                     p.StepsSinceDiscontinuity = 0;
                     p.HNext = p.RestartStep(Options);
+                    p.Onward = 0;
                 }
                 else
                 {
@@ -637,6 +638,8 @@ namespace RobotTwin.CoreSim.Analog
                     // Never below the floor: a step accepted at the minimum because the error could not be met there would
                     // otherwise halve on every step, down to 1e-21 s where the companion models are all round-off.
                     p.HNext = Math.Min(Math.Max(h * growth, Options.MinStep), p.Quiet ? Math.Max(Options.MaxStep, Options.QuietMaxStep) : Options.MaxStep);
+                    if (p.Onward > 0 && !forced) p.HNext = Math.Max(p.HNext, p.Onward);   // [rampa]
+                    p.Onward = 0;
                     if (p.StepsSinceDiscontinuity <= 2 && !p.Zigzag && !damped && !forced && GoesOnAsBefore(p)) continue;   // [sessiz-kenar]
                     if (p.StepsSinceDiscontinuity != 1 || !p.Zigzag && !damped) AfterShortStep(p);
                     // [perf] a step cut short only to end the call, with the error allowing all the growth there is: the next
@@ -665,9 +668,14 @@ namespace RobotTwin.CoreSim.Analog
             else if (p.StepsSinceDiscontinuity == 2 && Options.ErrorControl)
             {
                 // [kenar-tempo] nothing that is integrated is bent by it: on at the pace before the edge, in a step that is judged
-                double foreseen = Foreseen(p, out bool dying), longest = double.IsPositiveInfinity(foreseen) ? Math.Min(Math.Max(p.Stride(Options), p.HCruise), Options.MaxStep) : p.Stride(Options);
+                double foreseen = Foreseen(p, out bool dying, out double dead, out double ramp), longest = double.IsPositiveInfinity(foreseen) ? Math.Min(Math.Max(p.Stride(Options), p.HCruise), Options.MaxStep) : p.Stride(Options);
                 p.HNext = Math.Max(Options.MinStep, Math.Min(longest, foreseen));
                 p.ForceBackwardEuler = dying;
+                // [rampa] the backward Euler rule moves a step's charge at the current it ends with: a coil's rising current drew half its
+                // rise too much from its supply, up to a twentieth of what the supply gave. So where something slow goes on meanwhile,
+                // that step is only as long as what dies away needs, and the trapezoidal rule takes the pace up from there.
+                dead = Math.Max(dead, p.HPrev);
+                if (dying && ramp * p.HNext > 0.01 && dead < 0.25 * p.HNext) (p.Onward, p.HNext) = (p.HNext, dead);
             }
         }
 
@@ -675,11 +683,13 @@ namespace RobotTwin.CoreSim.Analog
         /// [kenar-adim] The step the curvature of the two short steps after a discontinuity allows: what is integrated goes on
         /// from where it was, so three points of it stand there. What is far quicker than those steps (an input's few
         /// picofarads) is all but there already and dies in one step of the backward Euler rule, however long
-        /// (<paramref name="dying"/>); the trapezoidal rule would swing it about its answer.
+        /// (<paramref name="dying"/>); the trapezoidal rule would swing it about its answer. <paramref name="dead"/> is how long that
+        /// takes it (s), <paramref name="ramp"/> how fast the rest goes on: the most of itself any of it changes by (1/s).
         /// </summary>
-        private double Foreseen(Part p, out bool dying)
+        private double Foreseen(Part p, out bool dying, out double dead, out double ramp)
         {
             dying = false;
+            dead = ramp = 0;
             if (!Options.ErrorOnStates || p.Checked is not { } check || p.HPrev2 <= 0) return double.PositiveInfinity;
             double h2 = p.HPrev, h1 = p.HPrev2, euler = double.PositiveInfinity, most = double.PositiveInfinity;
             var u = p.Unknowns;
@@ -689,8 +699,9 @@ namespace RobotTwin.CoreSim.Analog
                 if (kind != Integrated && kind != Branch) continue;
                 int i = u[check[c]];
                 double was = (_xPrev[i] - _xPrev2[i]) / h1, now = (_x[i] - _xPrev[i]) / h2;   // its slopes
-                if (Math.Abs(now - was) * h2 <= (kind == Branch ? Options.CurrentTol : Options.VoltageTol) + 1e-9 * Math.Abs(_x[i])) continue;   // what the iteration leaves
                 double allowed = Options.ErrorRelTol * Math.Abs(_x[i]) + (kind == Branch ? Options.ErrorAbsTolBranch : Options.ErrorAbsTol);
+                if (Math.Abs(now) >= 0.5 * Math.Abs(was)) ramp = Math.Max(ramp, Math.Abs(now) / (Math.Abs(_x[i]) + 100 * (kind == Branch ? Options.ErrorAbsTolBranch : Options.ErrorAbsTol)));
+                if (Math.Abs(now - was) * h2 <= (kind == Branch ? Options.CurrentTol : Options.VoltageTol) + 1e-9 * Math.Abs(_x[i])) continue;   // what the iteration leaves
                 double half = Math.Abs(now - was) / (h1 + h2);   // x″/2
                 if (Math.Abs(now) < 0.5 * Math.Abs(was))
                 {
@@ -699,7 +710,11 @@ namespace RobotTwin.CoreSim.Analog
                     // what it has left to go is x′/rate: within the tolerance of its swing as it stands (who reads the waveform
                     // draws a line to the next point), and what that step leaves of it too little for the trapezoidal rule to swing
                     double left = Math.Abs(now) / rate;
-                    if (now == 0 || left <= allowed + Options.ErrorRelTol * Math.Abs(was) * h1 && left / (1 + s) <= 0.1 * allowed) continue;
+                    if (now == 0 || left <= allowed + Options.ErrorRelTol * Math.Abs(was) * h1 && left / (1 + s) <= 0.1 * allowed)
+                    {
+                        if (now != 0) dead = Math.Max(dead, (left / (0.1 * allowed) - 1) / rate);
+                        continue;
+                    }
                 }
 
                 // the trapezoidal rule's own order from there: h³·x‴/12, and what dies away has x‴ = x″²/x′

@@ -89,6 +89,7 @@ namespace RobotTwin.CoreSim.Analog
             internal double HCruise;
 
             internal bool ForceBackwardEuler = true;
+            internal double Onward;   // [rampa] the pace to go on at once the step that lets something die away is over (s; 0: none)
             internal int StepsSinceDiscontinuity;
 
             // [sessiz-kenar] the points before the last edge are kept (AnalogSimulator.Edges.cs): when it was, the two steps before it, the pace
@@ -120,6 +121,7 @@ namespace RobotTwin.CoreSim.Analog
                 ResumedAfter = 0;
                 Quiet = false;
                 QuietSteps = 0;
+                Onward = 0;
                 HNext = Math.Min(HNext, RestartStep(o));
             }
 
@@ -131,6 +133,7 @@ namespace RobotTwin.CoreSim.Analog
                 HPrev2 = from.HPrev2;
                 HCruise = from.HCruise;
                 ForceBackwardEuler = from.ForceBackwardEuler;
+                Onward = from.Onward;
                 StepsSinceDiscontinuity = from.StepsSinceDiscontinuity;
                 Quiet = from.Quiet;
                 QuietSteps = from.QuietSteps;
