@@ -1356,7 +1356,8 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>Heat produced inside an object by its devices (W); motors and batteries are handled with their inner nodes.</summary>
         private double HeatOf(ThermalNode n, AnalogSimulator sim, double dt)
         {
-            double p = 0;
+            double p = 0, drawn = 0, given = 0;
+            bool works = false;
             foreach (var d in n.Devices)
             {
                 switch (d)
@@ -1369,20 +1370,15 @@ namespace RobotTwin.CoreSim.Sandbox
                     case CurrentSource:   // a board's USB supply heated the board by all the board drew (the ledger found it)
                     case BenchSupply:
                         break;
-                    case Servo s:
+                    case Servo:
+                    case Fan:
                         // A servo turns what it draws into heat (motor, gears, driver) but for what its horn does: holding or at
                         // stall all of it. [cf-enerji-defteri] it was a fixed 85 %, so a holding servo's last 15 % went nowhere.
-                        if (_circuit != null && _circuit.ComponentRef(n.Item.Object.Id) is { } r)
-                        {
-                            double v = _circuit.Compiled.PinVoltage(sim, r, "V+") - _circuit.Compiled.PinVoltage(sim, r, "GND");
-                            // [sonum-isi] what the horn did as its joint counted it (a load that turned it gave it work, and that is
-                            // heat too), not the torque and the speed the step ended with: an arm swinging to its place was off by a tenth
-                            double left = Math.Max(0, v) * Math.Abs(s.SupplyCurrent) * dt - (s.HornWork - n.Item.HornBooked) - n.Item.HornLeft;
-                            n.Item.HornBooked = s.HornWork;
-                            n.Item.HornLeft = Math.Max(0, -left);
-                            p += Math.Max(0, left) / dt;
-                        }
-
+                        // A fan, but for what its blades give the air. [is-isi] What it drew in every step the circuit took: on
+                        // a supply that is switched, the power the step ended with was all of it or nothing.
+                        double took = _booksKept ? _circuitBooks.TakenIn(d) : d.TakenNow * dt;
+                        (drawn, given, works) = (drawn + took, given + d.GivenOn, true);
+                        if (n.DeviceJ != null) n.DeviceJ[d] = (n.DeviceJ.TryGetValue(d, out double before) ? before : 0) + took;
                         break;
                     default:
                         double lost = _booksKept ? _circuitBooks.LostIn(d) / dt : CircuitBooks.HeatNow(d);
@@ -1390,6 +1386,15 @@ namespace RobotTwin.CoreSim.Sandbox
                         if (n.DeviceJ != null) n.DeviceJ[d] = (n.DeviceJ.TryGetValue(d, out double j) ? j : 0) + lost * dt;   // [render-isi]
                         break;
                 }
+            }
+
+            if (works)
+            {
+                // [sonum-isi] what the horn did as its joint counted it (a load that turned it gave it work, and that is heat
+                // too), not the torque and the speed the step ended with: an arm swinging to its place was off by a tenth
+                double left = drawn - (given - n.Item.WorkBooked) - n.Item.WorkLeft;
+                (n.Item.WorkBooked, n.Item.WorkLeft) = (given, Math.Max(0, -left));
+                p += Math.Max(0, left) / dt;
             }
 
             return Math.Max(0, p);

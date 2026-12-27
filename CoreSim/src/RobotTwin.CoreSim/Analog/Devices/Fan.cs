@@ -45,6 +45,11 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>What the blades give the air (W), set by the world from its disc; the rest of what it draws heats it.</summary>
         public double AirPower { get; set; }
 
+        /// <summary>[is-isi] The work its blades have done on the air since the run began (J), set by the world likewise.</summary>
+        public double AirWork { get; set; }
+
+        internal override double GivenOn => AirWork;
+
         public override int BranchCount => 0;
 
         private double _dt, _accepted = double.NaN, _time;
@@ -89,7 +94,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         public override void Reset()
         {
-            Voltage = Current = Speed = AirPower = 0;
+            Voltage = Current = Speed = AirPower = AirWork = 0;
             _fed = true;
             _accepted = double.NaN;
         }

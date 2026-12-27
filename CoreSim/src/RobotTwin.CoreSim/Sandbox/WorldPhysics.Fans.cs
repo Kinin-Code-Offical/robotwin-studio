@@ -25,6 +25,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public Fan Device = null!;
             public Propeller Disc = null!;
             public string ObjectId = string.Empty;
+            public double Work;   // [is-isi] J its blades have given the air
         }
 
         private readonly List<FanUnit> _fans = new List<FanUnit>();
@@ -77,8 +78,10 @@ namespace RobotTwin.CoreSim.Sandbox
                 double w = f.Device.Speed;
                 f.Disc.AngularVelocity = w;
                 // what the blades give the air, no more than the fan draws (a rotor coasting down gives what it carried)
-                double air = Math.Min(Math.Abs(f.Disc.TorqueCoefficient * f.Disc.DensityRatio * w * w * w), Math.Max(0, f.Device.Voltage * f.Device.Current));
+                double drawn = _booksKept ? _circuitBooks.TakenIn(f.Device) / Step : f.Device.TakenNow;   // [is-isi] over the circuit's steps
+                double air = Math.Min(Math.Abs(f.Disc.TorqueCoefficient * f.Disc.DensityRatio * w * w * w), Math.Max(0, drawn));
                 f.Device.AirPower = air;
+                f.Device.AirWork = f.Work += air * Step;
                 Energy.Book(EnergyAccount.Electrical, EnergyAccount.Room, air * Step, "fan havası");
             }
         }

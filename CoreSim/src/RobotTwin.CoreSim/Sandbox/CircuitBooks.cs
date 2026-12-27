@@ -22,6 +22,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double AllGiven, AllHeat, AllTaken;   // [devre-enerjisi] J since the run began, up to the last close; what it took in, since then to now
             public double LastGiven, LastLoss, LastCopper, LastFriction, LastGear;   // J between the last two closes
             public double Charge, LastCharge;   // [peltier-darbe] A·s a Peltier module carried, likewise
+            public double Taken, LastTaken;   // [is-isi] J it took in at its pins, likewise
             private double _wasCurrent;
             private double _power;
             private readonly bool _takes;   // [devre-enerjisi] gives part of what it takes on as something else than heat
@@ -57,7 +58,7 @@ namespace RobotTwin.CoreSim.Sandbox
             private double Heated => Loss + Copper + Friction + Gear;
 
             /// <summary>[devre-enerjisi] What it gave the circuit, turned into heat and took in at its pins since the run began (J; what it took NaN where all of that is heat or held).</summary>
-            public (double Given, double Heat, double Taken) All => (AllGiven + Given, AllHeat + Heated, _takes ? AllTaken : double.NaN);
+            public (double Given, double Heat, double Taken) All => (AllGiven + Given, AllHeat + Heated, _takes ? AllTaken + Taken : double.NaN);
 
             private (double Given, double Loss, double Copper, double Friction, double Gear, double Taken) _was;   // W at the last step's end
             private bool _begun;
@@ -116,19 +117,21 @@ namespace RobotTwin.CoreSim.Sandbox
                 Copper += (was.Copper + now.Copper) * half;
                 Friction += (was.Friction + now.Friction) * half;
                 Gear += (was.Gear + now.Gear) * half;
-                AllTaken += (was.Taken + now.Taken) * half;
+                Taken += (was.Taken + now.Taken) * half;
             }
 
             /// <summary>[devre-enerjisi] Counts from now on; what it gave and lost since the last close stays the physics step's.</summary>
-            public void Restart() => (AllGiven, AllHeat, AllTaken) = (-Given, -Heated, 0);
+            public void Restart() => (AllGiven, AllHeat, AllTaken) = (-Given, -Heated, -Taken);
 
             public void Close()
             {
                 AllGiven += Given;
                 AllHeat += Heated;
+                AllTaken += Taken;
                 (LastGiven, LastLoss, LastCopper, LastFriction, LastGear) = (Given, Loss, Copper, Friction, Gear);
                 Given = Loss = Copper = Friction = Gear = 0;
                 (LastCharge, Charge) = (Charge, 0);
+                (LastTaken, Taken) = (Taken, 0);
             }
         }
 
@@ -240,6 +243,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>The energy (J) a device turned into heat between the last two closes (a cell's resistance and polarisation).</summary>
         public double LostIn(AnalogDevice d) => _entries.TryGetValue(d, out var e) ? e.LastLoss : 0;
+
+        /// <summary>[is-isi] The energy (J) a device took in at its pins between the last two closes; 0 for one that does not tell it.</summary>
+        public double TakenIn(AnalogDevice d) => _entries.TryGetValue(d, out var e) ? e.LastTaken : 0;
 
         /// <summary>[peltier-darbe] The charge (A·s) that went through a Peltier module between the last two closes.</summary>
         public double ChargeThrough(Peltier d) => _entries.TryGetValue(d, out var e) ? e.LastCharge : 0;

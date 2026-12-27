@@ -133,7 +133,7 @@ namespace RobotTwin.CoreSim.Sandbox
             public double MotorStood;   // [rotor-satir] where the motor's model stood (rad/s at the shaft) when the bodies' step was set going
             public string? PortName;
             public Servo? Servo;
-            public double HornBooked, HornLeft;   // [sonum-isi] J: the horn's work its heat has been told of, and what of it was more than the servo drew
+            public double WorkBooked, WorkLeft;   // [sonum-isi] J: the work of its horn or blades its heat has been told of, and what of it was more than it drew
             public ServoMotor? ServoMotor;
             public DcMotor? Motor;
             public StepperMotor? Stepper;   // [stepper]

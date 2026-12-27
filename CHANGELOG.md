@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Peltier module driven by PWM cools and warms.** The world read its current once a millisecond, just where a period of 100, 490 or 1000 Hz ends: a module took 300 to 500 J from its supply and both its faces stayed at 25 °C. Its faces now take what its current carried over every step of the circuit. Between two aluminium blocks it goes within 0.05 °C of the averaged equations, and its heat and work stand in the circuit's energy. Tests: PeltierHeatTests [peltier-darbe]
 - **A stepper driver holds the current it is set to where no winding does.** Set to 1 A, an A4988, DRV8825 or TMC2209 drove 26 to 39 A into shorted outputs and 7 A into a 2 Ω resistor. It now gives 1 A, in some 500 steps of the solver for 100 000. Tests: StepperTests [surucu-kisa]
 - **A stepper driver on a weak supply comes back a millisecond after its voltage does.** Its outputs went off and on again in the same instant, up to 200 000 times in 40 ms, and the run crawled. Now its charge pump has to fill first, as the data sheets say. Tests: StepperTests [surucu-uyanma]
+- **A servo or a fan on a pulsed supply warms by what it draws.** The world read their current once a millisecond, so on a 1 kHz supply a servo warmed not at all or four times the mean, by where the pulse lay. Their heat is now what they drew over every step of the circuit less the work of the horn or the blades. Tests: SwitchedSupplyHeatTests [is-isi]
 
 ## [0.15.15] - 2026-12-27 (Early access)
 
