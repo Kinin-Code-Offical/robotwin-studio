@@ -85,7 +85,8 @@ namespace RobotWin.Studio.Render
         /// <summary>A model of these edges in a colour; it belongs in a group that places it as the shape is.</summary>
         public Model3D Draw(System.Windows.Media.Color colour, double widthPx, Which which)
         {
-            var mesh = new MeshGeometry3D { Positions = new Point3DCollection { new Point3D(Min.X, Min.Y, Min.Z), new Point3D(Max.X, Max.Y, Max.Z) }, TriangleIndices = new System.Windows.Media.Int32Collection { 0, 0, 0 } };
+            // [bos-cizgi] (a set without a line is nowhere: its corners were the largest numbers there are, and the light's shadow was laid over all that)
+            var mesh = Indices.Length == 0 ? new MeshGeometry3D() : new MeshGeometry3D { Positions = new Point3DCollection { new Point3D(Min.X, Min.Y, Min.Z), new Point3D(Max.X, Max.Y, Max.Z) }, TriangleIndices = new System.Windows.Media.Int32Collection { 0, 0, 0 } };
             mesh.SetValue(OfProperty, new LineSet { Vertices = Vertices, Indices = Indices, Min = Min, Max = Max, WidthPx = (float)widthPx, Draws = which });
             mesh.Freeze();
             var material = Modeling.ModelGeometry.Unlit(colour);

@@ -474,7 +474,8 @@ namespace RobotTwin.CoreSim.Modeling
         /// <summary>Display colour "#RRGGBB".</summary>
         public string Color { get; set; } = "#B9BFC9";
 
-        public bool SmoothShading { get; set; }
+        /// <summary>[yumusak] Round faces are drawn round, and an edge sharper than <see cref="AutoSmoothAngle"/> stays an edge.</summary>
+        public bool SmoothShading { get; set; } = true;
 
         /// <summary>Edges sharper than this stay hard when smooth shading (degrees).</summary>
         public double AutoSmoothAngle { get; set; } = 35;

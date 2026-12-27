@@ -272,47 +272,60 @@ namespace RobotWin.Studio.Modeling
                 fn[f] = raw[f].Normalized();
             }
 
-            List<int>[]? vf = smooth ? m.VertexFaces() : null;
+            // [yumusak] the faces round each point, one after another in one array (a list for each point of a scanned part took longer than the drawing)
+            int[] from = Array.Empty<int>(), round = Array.Empty<int>();
+            if (smooth)
+            {
+                from = new int[m.Vertices.Count + 1];
+                foreach (var loop in m.Faces)
+                    foreach (int v in loop) from[v + 1]++;
+                for (int v = 0; v < m.Vertices.Count; v++) from[v + 1] += from[v];
+                round = new int[from[^1]];
+                var at = (int[])from.Clone();
+                for (int f = 0; f < fc; f++)
+                    foreach (int v in m.Faces[f]) round[at[v]++] = f;
+            }
+
             double cosTol = Math.Cos(angleDeg * Math.PI / 180);
-            var cornerCache = smooth ? new Dictionary<long, Vector3D>() : null;
             Vector3D Normal(int v, int f)
             {
                 if (!smooth) return new Vector3D(fn[f].X, fn[f].Y, fn[f].Z);
-                long key = RobotTwin.CoreSim.Mechanics.PairKeys.Way(v, f);
-                if (cornerCache!.TryGetValue(key, out var c)) return c;
                 var sum = Vec3.Zero;
-                foreach (int g in vf![v])
-                {
-                    if (fn[g].Dot(fn[f]) >= cosTol) sum += raw[g];
-                }
-
+                for (int k = from[v]; k < from[v + 1]; k++)
+                    if (fn[round[k]].Dot(fn[f]) >= cosTol) sum += raw[round[k]];
                 var n = sum.Normalized();
                 if (n.Length < 0.5) n = fn[f];
-                c = new Vector3D(n.X, n.Y, n.Z);
-                cornerCache[key] = c;
-                return c;
+                return new Vector3D(n.X, n.Y, n.Z);
             }
 
-            var pos = new Point3DCollection(tri.TriangleCount * 3);
-            var nor = new Vector3DCollection(tri.TriangleCount * 3);
-            var idx = new Int32Collection(tri.TriangleCount * 3);
-            for (int t = 0; t < tri.TriangleCount; t++)
+            var drawn = filter == null ? null : new List<int>(tri.TriangleCount);
+            if (drawn != null)
+                for (int t = 0; t < tri.TriangleCount; t++)
+                    if (filter!(triFace[t])) drawn.Add(t);
+            int count = drawn?.Count ?? tri.TriangleCount;
+            var pos = new Point3D[count * 3];
+            var nor = new Vector3D[count * 3];
+            var idx = new int[count * 3];
+            void Put(int i)
             {
-                int f = triFace[t];
-                if (filter != null && !filter(f)) continue;
+                int t = drawn == null ? i : drawn[i], f = triFace[t];
                 for (int k = 0; k < 3; k++)
                 {
-                    int v = tri.Indices[3 * t + k];
+                    int v = tri.Indices[3 * t + k], to = 3 * i + k;
                     var p = tri.Vertices[v];
-                    idx.Add(pos.Count);
-                    pos.Add(new Point3D(p.X, p.Y, p.Z));
-                    nor.Add(Normal(v, f));
+                    idx[to] = to;
+                    pos[to] = new Point3D(p.X, p.Y, p.Z);
+                    nor[to] = Normal(v, f);
                 }
             }
 
-            geo.Positions = pos;
-            geo.Normals = nor;
-            geo.TriangleIndices = idx;
+            if (count < 20_000)
+                for (int i = 0; i < count; i++) Put(i);
+            else
+                System.Threading.Tasks.Parallel.For(0, count, Put);
+            geo.Positions = new Point3DCollection(pos);
+            geo.Normals = new Vector3DCollection(nor);
+            geo.TriangleIndices = new Int32Collection(idx);
             geo.Freeze();
             return geo;
         }

@@ -485,6 +485,41 @@ namespace RobotWin.Studio.Pages
                     break;
                 }
 
+                case "ball":
+                case "ball-edges":   // [bos-cizgi] a ball (it has no sharp edge) with the edges shown
+                {
+                    var ball = ModelOps.AddPrimitive(doc, PrimitiveKind.Sphere);
+                    ball.Color = "#3B82C4";
+                    ShowDemo(doc);
+                    SetWireOverlay(true);
+                    break;
+                }
+
+                case "edithole":   // [duz-kenar] a plate with holes, its edges in edit mode
+                {
+                    var plate = ModelOps.AddPrimitive(doc, PrimitiveKind.Box);
+                    plate.Primitive!.Set("x", 80);
+                    plate.Primitive.Set("y", 50);
+                    plate.Primitive.Set("z", 8);
+                    var tools = new System.Collections.Generic.List<ModelObject>();
+                    foreach (var (x, y, d) in new[] { (-28.0, 0.0, 12.0), (0.0, 0.0, 26.0), (28.0, 12.0, 8.0), (28.0, -12.0, 8.0) })
+                    {
+                        var drill = ModelOps.AddPrimitive(doc, PrimitiveKind.Cylinder);
+                        drill.Primitive!.Set("d", d);
+                        drill.Primitive.Set("h", 30);
+                        drill.Transform.Position = new Vec3(x, y, 0);
+                        tools.Add(drill);
+                    }
+
+                    ModelOps.Boolean(doc, plate, tools, BooleanOp.Difference);
+                    ModelOps.ConvertToMesh(plate);
+                    ShowDemo(doc);
+                    _ed.Select(plate.Id);
+                    _ed.ToggleEditMode();
+                    _ed.SetElementMode(ElementMode.Edge);
+                    break;
+                }
+
                 case "boolean":
                 case "section":   // [section] the plate and its bearing boss cut through the middle
                 case "section-props":   // [section-props] and the cut's properties

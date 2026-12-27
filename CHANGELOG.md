@@ -11,8 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A 555 timer, bipolar and CMOS.** The NE555 and the TLC555 are in the library as the data sheets draw them: the divider's three real resistors behind CONT, two comparators and a latch, an output that drops the volts the makers measured at each current, a discharge transistor, RESET, and the current each pin takes. Oscillators, one-shots and pulse width modulation follow from the parts round it. Too much current heats and burns it. A KiCad schematic's NE555, LM555, TLC555 or ICM7555 becomes it. A ready circuit, "555: Blinking LED", is on the home page and in the API (`timer-555`). Tests: Timer555Tests [zamanlayici-555]
 
+### Changed
+
+- A new part's round faces are drawn round on the Part page, and an edge sharper than 35° stays an edge; a ball and a tube stood in flat facets there. A saved part keeps what was chosen for it, and the switch is where it was. Working out a part of 360,000 triangles takes 27 ms this way, 192 ms before. Tests: the app's self-test `model-lines` [yumusak]
+
 ### Fixed
 
+- The Part page went dark as if all of it lay in shadow when the edges were shown and no part had a sharp one, as with a ball. Tests: the app's self-test `model-lines` [bos-cizgi]
+- Editing a flat face with holes in it, the edges of the triangles it is cut into are drawn fainter than the shape's own edges and the cuts put in by hand. All were black, and a plate with a few holes was hard to read [duz-kenar]
 - In the ready circuits a supply or ground sign stands where it covers nothing: the display's 5 V, the servo's 5 V, the motion sensor's ground and the ESP32's 3.3 V lay under the labels beside them, or on the board. Tests: SignPlacesTests [isaret-yeri]
 - Automatic placing on a board leaves room for the parts' printed outlines and references: none is printed over another's or cut by the board's edge. Tests: LegendPlacingTests [yerlesim-baski]
 - A capacitor's reference and value on the Circuit page stand clear of its plates, and an LED's of its arrows. [sembol-adi]

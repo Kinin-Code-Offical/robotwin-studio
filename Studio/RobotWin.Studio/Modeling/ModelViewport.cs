@@ -70,8 +70,11 @@ namespace RobotWin.Studio.Modeling
             public Vec3[]? WC;
 
             /// <summary>[gpu-cizgi] Its edges on the GPU: all, the sharp ones, and the chosen ones of an edited mesh with what was chosen then.</summary>
-            public Render.LineSet? AllLines, SharpLines, ChosenLines, Points, ChosenPoints;
+            public Render.LineSet? AllLines, ShapeLines, FlatLines, SharpLines, ChosenLines, Points, ChosenPoints;
             public int Chosen, FacesThen, VerticesThen;
+
+            /// <summary>[duz-kenar] Of each edge, whether it lies inside a flat face cut into triangles.</summary>
+            public bool[]? Flat;
 
             /// <summary>[agir-parca] The mesh's edges with the two faces beside each (Two -1: an open edge, or one more than two faces share).</summary>
             public (int A, int B, int One, int Two)[]? Edges;
@@ -439,7 +442,8 @@ namespace RobotWin.Studio.Modeling
                 e.Tri = e.Mesh.Triangulate(out e.TriFace);
                 e.Bvh = null;
                 e.Edges = null;
-                e.AllLines = e.SharpLines = e.ChosenLines = e.Points = e.ChosenPoints = null;
+                e.Flat = null;
+                e.AllLines = e.ShapeLines = e.FlatLines = e.SharpLines = e.ChosenLines = e.Points = e.ChosenPoints = null;
                 e.World = _ed.Doc.WorldMatrix(e.Obj);
                 e.Inverse = e.World.Inverse();
                 e.InvalidateWorld();
@@ -731,7 +735,8 @@ namespace RobotWin.Studio.Modeling
                 var own = new Model3DGroup { Transform = new MatrixTransform3D(ModelGeometry.ToMatrix(e.World)) };
                 if (e.IsEdit)
                 {
-                    own.Children.Add((e.AllLines ??= LinesOf(e, null)).Draw(WireColor, 1.1, Render.LineSet.Which.All));
+                    own.Children.Add((e.FlatLines ??= LinesOf(e, i => WithinFlat(e, i))).Draw(FlatWireColor, 0.8, Render.LineSet.Which.All));
+                    own.Children.Add((e.ShapeLines ??= LinesOf(e, i => !WithinFlat(e, i))).Draw(WireColor, 1.1, Render.LineSet.Which.All));
                     int what = ChosenKey();
                     if (e.ChosenLines == null || e.Chosen != what) (e.ChosenLines, e.ChosenPoints, e.Chosen) = (LinesOf(e, ChosenEdges(e)), null, what);
                     if (e.ChosenLines.Indices.Length > 0) own.Children.Add(e.ChosenLines.Draw(SelectColor, 1.8, Render.LineSet.Which.All));
@@ -756,6 +761,49 @@ namespace RobotWin.Studio.Modeling
             _edges3d.Content = all;
             return true;
         }
+
+        /// <summary>[duz-kenar] An edge of the triangles a flat face with holes is cut into: it is there to be chosen, and drawn fainter than the shape's own edges and the cuts put in by hand.</summary>
+        private static bool WithinFlat(Entry e, int edge) => (e.Flat ??= FlatInside(e))[edge];
+
+        /// <summary>Of each edge, whether it lies inside a flat face that has a triangle in it (one cut by hand has none).</summary>
+        private static bool[] FlatInside(Entry e)
+        {
+            var edges = e.Edges!;
+            var wn = e.WN!;
+            var of = new int[wn.Length];   // (the flat face each belongs to, as the first of its pieces)
+            for (int f = 0; f < of.Length; f++) of[f] = f;
+            int Of(int f)
+            {
+                while (of[f] != f) f = of[f] = of[of[f]];
+                return f;
+            }
+
+            var flat = new bool[edges.Length];
+            for (int i = 0; i < edges.Length; i++)
+            {
+                var (_, _, one, two) = edges[i];
+                if (two < 0 || wn[one].Dot(wn[two]) <= FlatCos) continue;
+                flat[i] = true;
+                of[Of(one)] = Of(two);
+            }
+
+            var cut = new bool[of.Length];
+            for (int f = 0; f < of.Length; f++)
+                if (e.Mesh.Faces[f].Length == 3) cut[Of(f)] = true;
+            for (int i = 0; i < edges.Length; i++) flat[i] &= cut[Of(edges[i].One)];
+            return flat;
+        }
+
+        /// <summary>How many of a mesh's edges lie inside a flat face cut into triangles.</summary>
+        internal static int CountFlatInside(PolyMesh mesh)
+        {
+            var e = new Entry { Mesh = mesh, World = Affine.Identity };
+            e.EnsureWorld();
+            return FlatInside(e).Count(x => x);
+        }
+
+        private static readonly double FlatCos = Math.Cos(0.1 * Math.PI / 180);
+        private static readonly Color FlatWireColor = Color.FromRgb((byte)((WireColor.R + EditMeshColor.R) / 2), (byte)((WireColor.G + EditMeshColor.G) / 2), (byte)((WireColor.B + EditMeshColor.B) / 2));
 
         private static readonly Color SharpColor = Color.FromRgb(0x14, 0x15, 0x19);
 
@@ -861,7 +909,8 @@ namespace RobotWin.Studio.Modeling
                 }
 
                 bool s = face ? faceEdges.Contains(PolyMesh.EdgeKey(va, vb)) : vs.Contains(va) && vs.Contains(vb);
-                rb.Line(e.WV![va], e.WV[vb], s ? SelectColor : WireColor, s ? 1.8 : 1.1);
+                bool flat = !s && WithinFlat(e, i);
+                rb.Line(e.WV![va], e.WV[vb], s ? SelectColor : flat ? FlatWireColor : WireColor, s ? 1.8 : flat ? 0.8 : 1.1);
             }
 
             if (_ed.Element == ElementMode.Vertex)
@@ -939,7 +988,7 @@ namespace RobotWin.Studio.Modeling
             }
             else
             {
-                // side views: a vertical grid through the target, like Blender's ortho grid
+                // side views: a vertical grid through the target
                 var right = Math.Abs(Cam.Forward.X) > 0.5 ? Vec3.UnitY : Vec3.UnitX;
                 double extent = major * 12;
                 double c0 = Math.Round(Cam.Target.Dot(right) / major) * major, z0 = Math.Round(Cam.Target.Z / major) * major;
