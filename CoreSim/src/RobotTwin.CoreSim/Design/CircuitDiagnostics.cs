@@ -1562,11 +1562,40 @@ namespace RobotTwin.CoreSim.Design
                 });
             }
 
+            foreach (var (part, def, _) in m.Parts.Values)   // [surucu-kisa]
+            {
+                string[]? outputs = def.Id == MotionParts.A4988Id ? new[] { "1A", "1B", "2A", "2B" }
+                    : def.Id is MotionParts.Drv8825Id or MotionParts.Tmc2209Id ? new[] { "A1", "A2", "B1", "B2" } : null;
+                if (outputs == null) continue;
+                foreach (var joined in outputs.Where(p => m.Net(part.RefDes, p) != null).GroupBy(p => m.Net(part.RefDes, p)!, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+                {
+                    string tr = string.Join(", ", joined.Take(joined.Count() - 1)) + " ve " + joined.Last(), en = string.Join(", ", joined.Take(joined.Count() - 1)) + " and " + joined.Last();
+                    list.Add(new Diagnosis(DiagnosisSeverity.Error, "PINS_JOINED", $"{part.RefDes}: {tr} çıkışları birleşik",
+                        "Sürücünün akımı sargıdan değil, çıkışları birleştiren kablodan geçer: motor dönmez.", "Uçları birleştiren kabloyu kaldırın ya da başka yerden geçirin.", part.RefDes)
+                    {
+                        Net = joined.Key, TitleEnglish = $"{part.RefDes}: outputs {en} joined",
+                        DetailEnglish = "The driver's current runs through the wire that joins its outputs, not through a winding: the motor doesn't turn."
+                    });
+                }
+            }
+
             if (m.Sim == null || m.Compiled == null) return;
             foreach (var (part, _, _) in m.Parts.Values)   // [sinir-adim]
             {
                 if (m.Sim.Time <= 0 || m.Compiled.DevicesOf(part.RefDes).OfType<StepperDriver>().FirstOrDefault(d => !d.IsFailed) is not { } step) continue;
-                if (step.SupplyMissing)
+                // [surucu-uyanma] one that falls and comes back again and again is a weak supply; one that fell once and stayed down was switched off
+                if (step.Lockouts > 1 || step.Lockouts == 1 && !step.SupplyMissing)
+                {
+                    string least = I($"{step.MinimumVmot:0.##} V");
+                    list.Add(new Diagnosis(DiagnosisSeverity.Warning, "SUPPLY_DIPS", $"{part.RefDes}: beslemesi düşüyor",
+                        (step.Lockouts == 1 ? $"Motor beslemesi {least} altına düştü" : $"Motor beslemesi {step.Lockouts} kez {least} altına düştü") + "; sürücü çıkışlarını kapattı.",
+                        "Motor beslemesini güçlendirin ya da sürücünün akım sınırını düşürün.", part.RefDes)
+                    {
+                        TitleEnglish = $"{part.RefDes}: supply dips",
+                        DetailEnglish = (step.Lockouts == 1 ? $"Its motor supply fell below {least}" : $"Its motor supply fell below {least} {step.Lockouts} times") + "; the driver turned its outputs off."
+                    });
+                }
+                else if (step.SupplyMissing)
                     list.Add(new Diagnosis(DiagnosisSeverity.Error, "DRIVER_NO_SUPPLY", $"{part.RefDes}: motor beslemesi yetersiz",
                         I($"Sürücünün motor beslemesi {Math.Max(0, step.SupplyVoltage):0.0} V; en az {step.MinimumVmot:0.##} V olmadan bütün çıkışlarını kapalı tutar."),
                         "Motor beslemesini bağlayın ya da yükseltin.", part.RefDes)

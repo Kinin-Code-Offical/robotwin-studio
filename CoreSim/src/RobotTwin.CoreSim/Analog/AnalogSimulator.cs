@@ -799,7 +799,7 @@ namespace RobotTwin.CoreSim.Analog
 
         /// <summary>A resistance of the circuit's own: not a source, nor what turns part of what it takes into work, nor what is told with another's heat.</summary>
         private static bool MakesHeatHere(AnalogDevice d) =>
-            d.ReportsHeat && double.IsNaN(d.TakenNow) && !(d is Devices.VoltageSource || d is Devices.CurrentSource || d is Devices.BenchSupply || d is Devices.Relay || d is Devices.Diode { Die: { } });
+            d.ReportsHeat && (double.IsNaN(d.TakenNow) || d is Devices.Peltier) && !(d is Devices.VoltageSource || d is Devices.CurrentSource || d is Devices.BenchSupply || d is Devices.Relay || d is Devices.Diode { Die: { } });
 
         private static double HeatHere(AnalogDevice d)
         {

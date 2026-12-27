@@ -116,10 +116,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
         {
             Voltage = ctx.V(Plus, Minus);
             Current = ctx.Unknown(BranchBase);
-            double i = Current, dt = Th - Tc;
-            ColdHeat = Seebeck * i * Tc - 0.5 * i * i * ResistanceNow - Conductance * dt;
-            HotHeat = ColdHeat + Voltage * i;
+            (HotHeat, ColdHeat) = Faces(Current, Current * Current * ResistanceNow, 1);
         }
+
+        /// <summary>
+        /// [peltier-darbe] What goes into its hot face and out of its cold one (J) while this much charge passes (A·s), its resistance makes this
+        /// much heat (J) and this much time goes by (s): a pulsed current pumps by its mean and heats by the mean of its square.
+        /// </summary>
+        internal (double Hot, double Cold) Faces(double charge, double heat, double seconds)
+        {
+            double leaks = Conductance * (Th - Tc) * seconds;
+            return (Seebeck * charge * Th + 0.5 * heat - leaks, Seebeck * charge * Tc - 0.5 * heat - leaks);
+        }
+
+        /// <summary>[peltier-darbe] What its resistance turns into heat; the rest of what it takes pumps (or, heated across, it gives).</summary>
+        protected internal override double HeatNow => Current * Current * ResistanceNow;
+
+        internal override double TakenNow => Voltage * Current;
 
         public override void Reset()
         {

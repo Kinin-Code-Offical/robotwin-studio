@@ -21,6 +21,8 @@ namespace RobotTwin.CoreSim.Sandbox
             public double Given, Loss, Copper, Friction, Gear;   // J since the last close
             public double AllGiven, AllHeat, AllTaken;   // [devre-enerjisi] J since the run began, up to the last close; what it took in, since then to now
             public double LastGiven, LastLoss, LastCopper, LastFriction, LastGear;   // J between the last two closes
+            public double Charge, LastCharge;   // [peltier-darbe] A·s a Peltier module carried, likewise
+            private double _wasCurrent;
             private double _power;
             private readonly bool _takes;   // [devre-enerjisi] gives part of what it takes on as something else than heat
             private readonly bool _loses;   // neither a cell, a motor nor a source: all it takes, it turns into heat
@@ -100,6 +102,12 @@ namespace RobotTwin.CoreSim.Sandbox
                     return;
                 }
 
+                if (Device is Peltier { Current: var i })
+                {
+                    Charge += (i + (afterBreak || !_begun ? i : _wasCurrent)) * half;
+                    _wasCurrent = i;
+                }
+
                 var now = Now();
                 var was = afterBreak || !_begun ? now : _was;
                 (_was, _begun) = (now, true);
@@ -120,6 +128,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 AllHeat += Heated;
                 (LastGiven, LastLoss, LastCopper, LastFriction, LastGear) = (Given, Loss, Copper, Friction, Gear);
                 Given = Loss = Copper = Friction = Gear = 0;
+                (LastCharge, Charge) = (Charge, 0);
             }
         }
 
@@ -231,6 +240,9 @@ namespace RobotTwin.CoreSim.Sandbox
 
         /// <summary>The energy (J) a device turned into heat between the last two closes (a cell's resistance and polarisation).</summary>
         public double LostIn(AnalogDevice d) => _entries.TryGetValue(d, out var e) ? e.LastLoss : 0;
+
+        /// <summary>[peltier-darbe] The charge (A·s) that went through a Peltier module between the last two closes.</summary>
+        public double ChargeThrough(Peltier d) => _entries.TryGetValue(d, out var e) ? e.LastCharge : 0;
 
         /// <summary>[devre-isi] The heat a device makes now (W), while nothing is counted yet.</summary>
         public static double HeatNow(AnalogDevice d) => d.ReportsHeat ? new Entry(d).Heat() : 0;

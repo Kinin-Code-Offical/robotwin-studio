@@ -101,14 +101,14 @@ namespace RobotTwin.CoreSim.Tests
             });
             var micro = Build(3200, sixteenth: true);
             Run(micro, 1.0);
-            var slow = Build(150);
+            var slow = Build(120);   // (at 150 a second it slips or not by the moment its first step comes)
             Run(slow, 1.0);
             var fast = Build(300);
             Run(fast, 1.0);
-            _out.WriteLine($"1 s: tam adım 192–208/s kayıp {string.Join(" ", lost.Select(l => l.ToString("0.0")))}, 1/16 3200/s mil {micro.Motor.FullSteps:0.00}, tam adım 150/s {slow.Motor.FullSteps:0.00}, 300/s {fast.Motor.FullSteps:0.00}");
+            _out.WriteLine($"1 s: tam adım 192–208/s kayıp {string.Join(" ", lost.Select(l => l.ToString("0.0")))}, 1/16 3200/s mil {micro.Motor.FullSteps:0.00}, tam adım 120/s {slow.Motor.FullSteps:0.00}, 300/s {fast.Motor.FullSteps:0.00}");
             Assert.True(lost.Sum() > 60, "full steps at its resonance lose steps");
             Assert.InRange(micro.Motor.FullSteps, 198, 201.5);
-            Assert.InRange(slow.Motor.FullSteps, 148.5, 151.5);
+            Assert.InRange(slow.Motor.FullSteps, 118.5, 121.5);
             Assert.InRange(fast.Motor.FullSteps, 298.5, 301.5);
         }
 
@@ -456,6 +456,79 @@ namespace RobotTwin.CoreSim.Tests
                 slowPullOut >= kI - detent && slowPullOut <= kI + detent ? ValidationRecord.Cell.Of("aralıkta", "in range") : ValidationRecord.Cell.Of("aralık dışında", "outside the range"));
             Assert.InRange(sudden / energy, 0.98, 1.05);   // the bearings' drag and the driver's current, which gives a little under a pull, only raise it
             Assert.InRange(slowPullOut, kI - detent, kI + detent);
+        }
+
+        /// <summary>A driver set to 1 A on two loads that are no windings (ohm, henry), behind a supply of 12 V with a resistance: what it drew on average and at most (A), how often its bridges opened, the solver's steps.</summary>
+        private static (double Mean, double Most, int Opened, int Steps, StepperDriver Driver) OnLoads(StepperChip chip, double supplyOhm, double ohm, double henry, double seconds = 0.04)
+        {
+            var c = new AnalogCircuit();
+            int v = c.Node("v"), vm = c.Node("vm"), logic = c.Node("logic"), step = c.Node("step"), a1 = c.Node("a1"), a2 = c.Node("a2"), b1 = c.Node("b1"), b2 = c.Node("b2");
+            c.Add(new VoltageSource("V1", v, 0, new PulseWaveform(0, 12, 1, 0.9, 1e-3, 1e-3, 1e-3)));
+            c.Add(new Resistor("RS", v, vm, supplyOhm));
+            c.Add(new Capacitor("CB", vm, 0, 100e-6) { SeriesResistance = 0.1 });
+            c.Add(new VoltageSource("V2", logic, 0, 5.0));
+            c.Add(new VoltageSource("V3", step, 0, new PulseWaveform(0, 5, 2e-3, 1e-3, 5e-3, 1e-6, 1e-6)));
+            foreach (var (from, to, name) in new[] { (a1, a2, "A"), (b1, b2, "B") })
+                if (henry > 0) c.Add(new Inductor("L" + name, from, to, henry) { SeriesResistance = ohm });
+                else c.Add(new Resistor("R" + name, from, to, ohm));
+            bool tmc = chip == StepperChip.Tmc2209;
+            var d = c.Add(new StepperDriver("U1", chip, vm, 0, a1, a2, b1, b2, chip == StepperChip.Drv8825 ? -1 : logic, step, 0, 0, 0, 0, tmc ? -1 : 0, tmc ? -1 : logic, tmc ? -1 : logic) { CurrentLimit = 1.0 });
+            var sim = new AnalogSimulator(c, new AnalogOptions { MaxStep = 2e-4 });
+            sim.Initialize(InitialState.OperatingPoint);
+            double charge = 0, most = 0, time = 0;
+            int steps = 0, opened = 0;
+            bool was = false;
+            sim.StepTaken += (devices, h, _, _) =>
+            {
+                steps++;
+                if (d.Enabled && !was) opened++;
+                was = d.Enabled;
+                if (sim.Time < 0.01 || !devices.Contains(d)) return;
+                double amperes = Math.Sqrt(d.Phase1Current * d.Phase1Current + d.Phase2Current * d.Phase2Current);
+                (charge, time, most) = (charge + amperes * h, time + h, Math.Max(most, amperes));
+            };
+            for (int k = 0; k < seconds * 1e3 - 0.5 && steps < 100000; k++) sim.Step(1e-3);
+            return (charge / time, most, opened, steps, d);
+        }
+
+        /// <summary>
+        /// [surucu-kisa] A driver set to 1 A gives 1 A into a short, a heater and a small coil as into a winding. Where nothing holds the
+        /// current it was thrown from full on one way to full on the other at every step of the solver: 26 to 39 A into a short, 6.5 A into 2 Ω.
+        /// </summary>
+        [Theory]
+        [InlineData(StepperChip.A4988, 0.02, 0.05, 0.0)]
+        [InlineData(StepperChip.A4988, 2.0, 2.0, 0.0)]
+        [InlineData(StepperChip.A4988, 0.02, 0.1, 20e-6)]
+        [InlineData(StepperChip.Drv8825, 0.02, 2.0, 0.0)]
+        [InlineData(StepperChip.Drv8825, 2.0, 0.05, 0.0)]
+        [InlineData(StepperChip.Tmc2209, 0.02, 0.05, 0.0)]
+        [InlineData(StepperChip.Tmc2209, 2.0, 2.0, 0.0)]
+        public void ADriverHoldsItsCurrentWhereNoWindingDoes(StepperChip chip, double supplyOhm, double ohm, double henry)
+        {
+            var (mean, most, opened, steps, _) = OnLoads(chip, supplyOhm, ohm, henry);
+            _out.WriteLine(FormattableString.Invariant($"{chip}, {ohm} ohm {1e6 * henry} uH behind {supplyOhm} ohm: {mean:0.0000} A, at most {most:0.0000}; opened {opened} times, {steps} steps"));
+            Assert.InRange(mean, 0.99, 1.01);
+            Assert.InRange(most, 0.99, 1.02);
+            Assert.Equal(1, opened);
+            Assert.InRange(steps, 1, 5000);
+        }
+
+        /// <summary>
+        /// [surucu-uyanma] A supply too weak for its driver: it falls below what the chip runs from, the bridges close, the supply is back, and only
+        /// once the charge pump has filled do they open again. They went off and on in the same instant, up to 200 000 times in 40 ms.
+        /// </summary>
+        [Theory]
+        [InlineData(StepperChip.A4988)]
+        [InlineData(StepperChip.Drv8825)]
+        [InlineData(StepperChip.Tmc2209)]
+        public void AWeakSupplyLocksItsDriverOutForAMillisecondAtATime(StepperChip chip)
+        {
+            var (mean, _, opened, steps, d) = OnLoads(chip, 60, 2, 0);
+            _out.WriteLine(FormattableString.Invariant($"{chip}: {mean:0.000} A, opened {opened} times, {d.Lockouts} lockouts, {steps} steps"));
+            Assert.InRange(opened, 5, 40);   // at most one a millisecond
+            Assert.InRange(d.Lockouts, opened - 1, opened);
+            Assert.InRange(mean, 0.05, 0.6);
+            Assert.InRange(steps, 1, 5000);
         }
 
         [Fact]

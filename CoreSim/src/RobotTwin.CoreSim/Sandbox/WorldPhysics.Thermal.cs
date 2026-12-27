@@ -343,7 +343,15 @@ namespace RobotTwin.CoreSim.Sandbox
         }
 
         /// <summary>The motor's inner nodes by its construction (see <see cref="MotorThermal"/>).</summary>
-        private readonly List<(Peltier Tec, ThermalNode Hot, ThermalNode Cold)> _peltierThermal = new List<(Peltier, ThermalNode, ThermalNode)>();
+        private readonly List<PeltierThermal> _peltierThermal = new List<PeltierThermal>();
+
+        /// <summary>[peltier-darbe] A thermoelectric module's faces, and what it carried (A·s) and its resistance made (J) since the last thermal step.</summary>
+        private sealed class PeltierThermal
+        {
+            public Peltier Tec = null!;
+            public ThermalNode Hot = null!, Cold = null!;
+            public double Charge, HeatJ;
+        }
 
         /// <summary>
         /// [cf-aktuator] A thermoelectric module's two faces: its object's node is its hot face (its +Z side, the module's
@@ -367,7 +375,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Label = "soğuk yüz", Inner = true
             };
             _thermalNodes.Add(cold);
-            _peltierThermal.Add((tec, hot, cold));
+            _peltierThermal.Add(new PeltierThermal { Tec = tec, Hot = hot, Cold = cold });
             tec.HotC = hot.T;
             tec.ColdC = cold.T;
         }
@@ -375,8 +383,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[cf-aktuator] A thermoelectric module's face on the side of <paramref name="other"/>'s part (its hot face otherwise any node itself).</summary>
         private ThermalNode FaceToward(ThermalNode n, ThermalNode other)
         {
-            foreach (var (_, hot, cold) in _peltierThermal)
+            foreach (var pt in _peltierThermal)
             {
+                var (hot, cold) = (pt.Hot, pt.Cold);
                 if (n != hot) continue;
                 var body = hot.Item.Body;
                 var local = body.Orientation.InverseRotate(other.Item.Body.Position - body.Position);
@@ -908,11 +917,15 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             // [cf-aktuator] a thermoelectric module's pumped heat: Q_h into its hot face, Q_c out of its cold one
-            foreach (var (tec, hot, cold) in _peltierThermal)
+            // [peltier-darbe] by all it carried over the thermal step: read at the step's end alone, one pulsed at 100, 490 or 1000 Hz was
+            // always met in its pause and pumped nothing of the 310 J its supply gave
+            foreach (var pt in _peltierThermal)
             {
-                hot.Power += tec.HotHeat;
-                cold.Power -= tec.ColdHeat;
-                Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, (tec.HotHeat - tec.ColdHeat) * h, "Peltier");
+                var (into, from) = pt.Tec.Faces(pt.Charge, pt.HeatJ, h);
+                pt.Charge = pt.HeatJ = 0;
+                pt.Hot.Power += into / h;
+                pt.Cold.Power -= from / h;
+                Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, into - from, "Peltier");
             }
 
             // [bearing-heat] a bearing's friction turns into heat where it sits: half in each part it joins (a pin in a
@@ -1239,10 +1252,10 @@ namespace RobotTwin.CoreSim.Sandbox
             Energy.Book(EnergyAccount.Thermal, EnergyAccount.Vapour, vapour * h, "buharlaşma ve kaynama");
 
             foreach (var mt in _motorThermal) mt.Motor.DriveCaseTemperature(mt.Can.T);   // [motor-thermal] the magnets' flux the can
-            foreach (var (tec, hot, cold) in _peltierThermal)
+            foreach (var pt in _peltierThermal)
             {
-                tec.HotC = hot.T;   // [cf-aktuator] its Seebeck EMF and its pumping from its faces' temperatures
-                tec.ColdC = cold.T;
+                pt.Tec.HotC = pt.Hot.T;   // [cf-aktuator] its Seebeck EMF and its pumping from its faces' temperatures
+                pt.Tec.ColdC = pt.Cold.T;
             }
 
             CoupleDevices();
@@ -1325,6 +1338,12 @@ namespace RobotTwin.CoreSim.Sandbox
                 mt.GearJ += gear;
             }
 
+            foreach (var pt in _peltierThermal)
+            {
+                pt.Charge += _booksKept ? _circuitBooks.ChargeThrough(pt.Tec) : pt.Tec.Current * dt;
+                pt.HeatJ += _booksKept ? _circuitBooks.LostIn(pt.Tec) : pt.Tec.HeatNow * dt;
+            }
+
             if (_batteryLossJ.Length != _batteryThermal.Count) Array.Resize(ref _batteryLossJ, _batteryThermal.Count);
             for (int i = 0; i < _batteryThermal.Count; i++)
             {
@@ -1344,6 +1363,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 {
                     case DcMotor:
                     case Battery:
+                    case Peltier:   // [peltier-darbe] into its two faces
                         break;
                     case VoltageSource:   // [cf-enerji-defteri] a source's P is what it gives the circuit, not what it loses:
                     case CurrentSource:   // a board's USB supply heated the board by all the board drew (the ledger found it)

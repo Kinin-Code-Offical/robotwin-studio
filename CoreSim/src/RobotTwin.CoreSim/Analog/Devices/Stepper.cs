@@ -589,6 +589,26 @@ namespace RobotTwin.CoreSim.Analog.Devices
         // the regulator over the step under way: its gain with the integral's share, what it stands on, and how far short of its target the last step ended
         private readonly double[] _gain = new double[2], _base = new double[2], _short = new double[2];
 
+        // [surucu-kisa] this step's solve found the diodes of a let-go winding with nothing to carry: they do not conduct the other way
+        private readonly bool[] _spent = new bool[2], _caught = new bool[2];   // ... and that a bridge taken for full on regulates
+        private readonly double[] _about = new double[2];   // the current (A) the power a regulating phase takes is drawn about, at the step's first solve
+
+        /// <summary>
+        /// [surucu-kisa] What a phase was stamped as cannot be at this current: full on, its current went past its target, or the diodes carry one
+        /// backwards. A winding's current cannot jump, so for one neither happens; a short or a heater between the outputs took 26 A or 6.5 A
+        /// of a driver set to 1 A, thrown from full on one way to full on the other at every step.
+        /// </summary>
+        private bool Contradicted(int p, double amperes) =>
+            Failure != FailureMode.Open && (Enabled ? _mode[p] != 0 && (amperes - _target[p]) * _mode[p] > 0.05 * CurrentLimit + 5e-3
+                : _decay[p] != 0 && !_spent[p] && amperes * _decay[p] > 1e-3);
+
+        public override bool IsNonlinear => true;
+
+        internal override bool TellsIfHeld => true;
+
+        internal override bool Held(StampContext ctx, double relative, double volts, double amperes) =>
+            !Contradicted(0, ctx.Unknown(BranchBase)) && !Contradicted(1, ctx.Unknown(BranchBase + 1));
+
         /// <summary>[surucu-uyku] It holds its own SLEEP and RESET low until something makes them high (a DRV8825; an A4988 has no such resistors).</summary>
         private bool PullsDown => Chip == StepperChip.Drv8825;
 
@@ -602,6 +622,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public bool SupplyMissing => _vmot <= MinimumVmot;
 
         public bool LogicMissing => _vdd <= 3.0;
+
+        /// <summary>
+        /// [surucu-uyanma] How long after its supply is back until its bridges open (s): an A4988's charge pump takes 1 ms, a DRV8825 is given
+        /// about 1 ms to settle. No figure was found for a TMC2209: the same.
+        /// </summary>
+        private const double Settles = 1e-3;
+
+        private double _readyAt = double.PositiveInfinity;   // when its bridges may open; ∞ while its supply is too low
+
+        /// <summary>[surucu-uyanma] How many times its supply fell below what it runs from while it drove its windings.</summary>
+        public int Lockouts { get; private set; }
 
         /// <summary>[surucu-gerilim] Its motor supply (V).</summary>
         public double SupplyVoltage => _vmot;
@@ -670,7 +701,8 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Array.Clear(_target, 0, 2);
             Array.Clear(_short, 0, 2);
             Position = 0;
-            Steps = 0;
+            Steps = Lockouts = 0;
+            _readyAt = double.PositiveInfinity;
             _stepHigh = _hot = false;
             _edgeTime = double.NaN;
             Thermal.Reset(25.0);
@@ -685,10 +717,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
         public override void BeginStep(StepInfo step)
         {
             var (t1, t2) = Enabled ? Currents(PositionAt(step.Time)) : (0, 0);
+            // [surucu-kisa] a TMC2209 moves its targets all through a step and the currents go with them: drawn about where they began, its supply
+            // gave 1 to 5 % too much
+            bool glides = !step.IsDc && Enabled && Chip == StepperChip.Tmc2209 && _interval > 0;
+            _about[0] = _i[0] + (glides ? t1 - _target[0] : 0);
+            _about[1] = _i[1] + (glides ? t2 - _target[1] : 0);
             _target[0] = t1;
             _target[1] = t2;
             for (int p = 0; p < 2; p++)
             {
+                _spent[p] = _caught[p] = false;
                 if (!Enabled)
                 {
                     _mode[p] = 0;
@@ -734,7 +772,16 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     continue;
                 }
 
-                if (!Enabled && _decay[p] == 0)
+                double about = _about[p];
+                if (_caught[p]) about = ctx.Unknown(k);
+                else if (!ctx.IsDc && (Enabled ? _mode[p] : _decay[p]) != 0 && Contradicted(p, ctx.Unknown(k)))
+                {
+                    if (Enabled) (_mode[p], _caught[p], about) = (0, true, _target[p]);   // regulating, from where its integral stands
+                    else _spent[p] = true;
+                    ctx.LimitingApplied = true;
+                }
+
+                if (!Enabled && (_decay[p] == 0 || _spent[p]))
                 {
                     // Off, its current decayed: the outputs float. 1 kΩ takes the last milliamps the diodes leave (5 nJ in
                     // the winding) instead of stopping them in one step, which put tens of volts across it.
@@ -767,7 +814,9 @@ namespace RobotTwin.CoreSim.Analog.Devices
                     {
                         // [surucu-cekisi] (G·(i* − i) + u_ff)·i over VMOT, about the current the step begins with: taken from the step before,
                         // each change of the outputs reached the supply a step late, and stood there as a slope of thousands of volts a second
-                        double i0 = _i[p], push = gain * (_target[p] - i0) + _base[p], slope = (push - gain * i0) / _vmot;
+                        // [surucu-kisa] ... or about the one it is solved at, where that one jumped: drawn along the tangent at nought, a
+                        // regulator catching 1 A asked its supply for 8 A in that step, and a weak one fell below what the chip runs from
+                        double i0 = about, push = gain * (_target[p] - i0) + _base[p], slope = (push - gain * i0) / _vmot;
                         ctx.AddCurrent(Vmot, Gnd, push * i0 / _vmot - slope * i0);
                         int vm = ctx.Row(Vmot), gn = ctx.Row(Gnd);
                         if (vm >= 0) ctx.AddMatrix(vm, k, slope);
@@ -849,6 +898,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             for (int p = 0; p < 2; p++)
             {
                 if (_zeroAt[p] > time && _zeroAt[p] < next) next = _zeroAt[p];
+                if (_readyAt > time && _readyAt < next) next = _readyAt;
                 if (_heldAt[p] > time && _heldAt[p] < next) next = _heldAt[p];
             }
 
@@ -871,7 +921,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             {
                 double was = _i[p];
                 _i[p] = ctx.Unknown(BranchBase + p);
-                lost += Failure == FailureMode.Open ? 0 : !Enabled && _decay[p] == 0 ? OffResistance * _i[p] * _i[p]
+                lost += Failure == FailureMode.Open ? 0 : !Enabled && (_decay[p] == 0 || _spent[p]) ? OffResistance * _i[p] * _i[p]
                     : OnResistance * _i[p] * _i[p] + (Enabled ? 0 : 1.4 * Math.Abs(_i[p]));
                 double middle = 0.5 * (ctx.V(p == 0 ? _out1[0] : _out2[0], Gnd) + ctx.V(p == 0 ? _out1[1] : _out2[1], Gnd) - _vmot);
                 lost += 2 * CommonMode * middle * middle;
@@ -919,8 +969,17 @@ namespace RobotTwin.CoreSim.Analog.Devices
             }
 
             bool powered = vdd > 3.0 && _vmot > MinimumVmot;
+            // [surucu-uyanma] its supply back, its charge pump has to fill before its bridges open again. An undervoltage of what its logic runs
+            // from (VDD for an A4988, VMOT for the others) takes its translator home.
+            if (!powered)
+            {
+                if (Enabled && SupplyMissing && !ctx.IsDc) Lockouts++;
+                _readyAt = double.PositiveInfinity;
+            }
+            else if (double.IsPositiveInfinity(_readyAt)) _readyAt = ctx.IsDc ? ctx.Time : ctx.Time + Settles;
+            if (Chip == StepperChip.A4988 ? vdd <= 3.0 : _vmot <= MinimumVmot) Position = 0;
             bool awake = (Sleep < 0 || High(Sleep, true)) && (ResetPin < 0 || High(ResetPin, true));
-            bool on = powered && !High(Enable, false) && awake && !_hot && !IsFailed;
+            bool on = powered && ctx.Time >= _readyAt - 1e-12 && !High(Enable, false) && awake && !_hot && !IsFailed;
             if (powered && ResetPin >= 0 && !High(ResetPin, true)) Position = 0;   // RESET low: the translator goes home
             bool m1 = High(Ms1, false), m2 = High(Ms2, false), m3 = High(Ms3, false);
             Microsteps = Chip switch

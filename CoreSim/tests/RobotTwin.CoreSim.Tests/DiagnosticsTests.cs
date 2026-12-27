@@ -183,6 +183,20 @@ namespace RobotTwin.CoreSim.Tests
             }
         }
 
+        /// <summary>[surucu-kisa] A driver whose outputs a wire joins: its current never reaches the motor. Nothing was said, before a run or after one.</summary>
+        [Theory]
+        [InlineData("a4988", "1A", "1B")]
+        [InlineData("drv8825", "B1", "B2")]
+        [InlineData("tmc2209", "A2", "B1")]
+        public void ADriversJoinedOutputsAreTold(string driver, string a, string b)
+        {
+            var sch = Stepper(driver, driver == "a4988" ? "RST-SLP" : driver == "drv8825" ? "RST-VDD SLP-VDD" : "");
+            Assert.DoesNotContain(Analyze(sch), d => d.Code == "PINS_JOINED");
+            Tie(sch, sch.Parts[2], b, "OUT" + a);
+            var told = Assert.Single(InEnglishToo(Analyze(sch)), d => d.Code == "PINS_JOINED").InEnglish();
+            Assert.Equal((DiagnosisSeverity.Error, $"{sch.Parts[2].RefDes}: outputs {a} and {b} joined"), (told.Severity, told.Title));
+        }
+
         /// <summary>
         /// [sinir-adim] A stepper motor and its driver are held against what they are made for: the phases' current against the motor's, the
         /// driver's junction against its shutdown, its supplies against what its chip starts from. They burnt without a word before.
@@ -209,6 +223,21 @@ namespace RobotTwin.CoreSim.Tests
             Assert.Single(InEnglishToo(CircuitDiagnostics.Analyze(sch, Lib, compiled, sim)), d => d.Code == "DRIVER_THERMAL");
 
             Assert.Single(Simulate(Stepper("drv8825", "RST-VDD SLP-VDD", "7"), 0.05).List, d => d.Code == "DRIVER_NO_SUPPLY");
+
+            // [surucu-uyanma] a supply that falls under what it runs from again and again, and one that holds
+            Schematic Behind(string ohm)
+            {
+                var weak = Stepper("a4988", "RST-SLP", imax: "1");
+                weak.Parts.Single(p => p.Parameters.TryGetValue("voltage", out var v) && v == "12").Parameters["rs"] = ohm;
+                Tie(weak, Add(weak, "ecap-470u", 0, 80), "+", "VM");
+                Tie(weak, weak.Parts.Last(), "-", "GND");
+                return weak;
+            }
+
+            var dips = InEnglishToo(Simulate(Behind("30"), 0.3).List).Single(d => d.Code == "SUPPLY_DIPS").InEnglish();
+            Assert.EndsWith(": supply dips", dips.Title);
+            Assert.Matches(@"^Its motor supply fell below 8 V \d+ times; the driver turned its outputs off\.$", dips.Detail);
+            Assert.DoesNotContain(Simulate(Behind("0.1"), 0.3).List, d => d.Code is "SUPPLY_DIPS" or "PINS_JOINED");
             var dark = Stepper("a4988", "RST-SLP");
             dark.Parts.Where(p => p.Parameters.TryGetValue("voltage", out var v) && v == "5").Single().Parameters["voltage"] = "2";
             Assert.Single(Simulate(dark, 0.05).List, d => d.Code == "DRIVER_NO_LOGIC");

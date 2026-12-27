@@ -9404,6 +9404,7 @@
   "En yüksek motor beslemesi": "Highest motor supply",
   "Faz akımı": "Phase current",
   "Motor beslemesini bağlayın ya da yükseltin.": "Connect the motor supply or raise it.",
+  "Motor beslemesini güçlendirin ya da sürücünün akım sınırını düşürün.": "Make the motor supply stronger or lower the driver's current limit.",
   "Sürücünün mantık beslemesi 3 V'un altında: bütün çıkışlarını kapalı tutar.": "The driver's logic supply is under 3 V: it keeps all its outputs off.",
   "Mantık besleme ayağına (VDD, VIO) 3,3–5 V verin.": "Give its logic supply pin (VDD, VIO) 3.3–5 V.",
   "Sürücünün akım sınırını düşürün ya da sürücüyü soğutun.": "Lower the driver's current limit or cool the driver.",

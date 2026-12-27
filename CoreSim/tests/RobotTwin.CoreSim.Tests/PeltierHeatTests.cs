@@ -62,7 +62,20 @@ namespace RobotTwin.CoreSim.Tests
         /// plastic, eleven times the resistance of its hot one, and a module held in place weighed a box of plastic's 6 g.
         /// </summary>
         [Fact]
-        public void AModuleGluedBetweenTwoBlocksGoesAsItsFourTemperaturesDo()
+        public void AModuleGluedBetweenTwoBlocksGoesAsItsFourTemperaturesDo() => Glued(0, 1, 10, 0.6, 1.0, 1.5);
+
+        /// <summary>
+        /// [peltier-darbe] The same on a supply switched on and off (a MOSFET and PWM): its faces take what its current carried over the whole of each
+        /// period and the heat of its square. The world looked at its current once a millisecond, just where a period of 100, 490 or
+        /// 1000 Hz ends: it drew 300 to 500 J from its supply and neither cooled nor warmed.
+        /// </summary>
+        [Theory]
+        [InlineData(490.0, 0.3)]
+        [InlineData(100.0, 0.5)]
+        [InlineData(1000.0, 0.7)]
+        public void AModuleSwitchedOnAndOffPumpsWhatItsCurrentCarries(double hertz, double duty) => Glued(hertz, duty, 4, 0.1, 0.1, 0.8);
+
+        private void Glued(double hertz, double duty, int every, double underOff, double overOff, double hotOff)
         {
             var w = new WorldDocument();
             w.Environment.AmbientC = 25;
@@ -76,17 +89,21 @@ namespace RobotTwin.CoreSim.Tests
             w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "+" }, new CableEnd { ObjectId = tec.Id, Pin = "+" }, 16);
             w.Connect(new CableEnd { ObjectId = psu.Id, Pin = "-" }, new CableEnd { ObjectId = tec.Id, Pin = "-" }, 16);
             using var r = new Automation.WorldRunner(w, new Automation.RunnerOptions { Clock = 0 });
+            if (hertz > 0)
+                foreach (var v in r.Simulator!.Circuit.Devices.OfType<VoltageSource>().Where(v => v is not Ammeter)) v.Waveform = new PulseWaveform(0, 12, 1 / hertz, duty / hertz, 0, 1e-6, 1e-6);
+            r.RestartEnergy();
 
             var (s, cool, k, warmer) = Peltier.FromDatasheet(14.4, 6.4, 66, 50, 25);
             const double area = 0.04 * 0.04, glue = 0.7 * 2000 * area, face = 0.022 * 600 / 2, block = 2700 * area * 0.01 * 900, air = 0.05, dt = 1e-3;
             double a = 25, c = 25, h = 25, b2 = 25, t = 0;
-            for (int second = 10; second <= 30; second += 10)
+            for (int second = every; second <= 3 * every; second += every)
             {
-                r.Step(10);
+                r.Step(every);
                 for (; t < second - dt / 2; t += dt)
                 {
-                    double ohm = cool * (1 + warmer * ((h + c) / 2 - 25)), i = (12 - s * (h - c)) / (ohm + 0.03);   // (its leads and their terminals: 30 mΩ)
-                    double qc = s * i * (c + 273.15) - i * i * ohm / 2 - k * (h - c), qh = s * i * (h + 273.15) + i * i * ohm / 2 - k * (h - c);
+                    double ohm = cool * (1 + warmer * ((h + c) / 2 - 25)), on = (12 - s * (h - c)) / (ohm + 0.03), off = -s * (h - c) / (ohm + 0.03);   // (its leads and their terminals: 30 mΩ)
+                    double i = duty * on + (1 - duty) * off, squared = duty * on * on + (1 - duty) * off * off;
+                    double qc = s * i * (c + 273.15) - squared * ohm / 2 - k * (h - c), qh = s * i * (h + 273.15) + squared * ohm / 2 - k * (h - c);
                     double fromBelow = glue * (a - c), toAbove = glue * (h - b2);
                     a -= dt * (fromBelow + air * (a - 25)) / block;
                     b2 += dt * (toAbove - air * (b2 - 25)) / block;
@@ -96,10 +113,15 @@ namespace RobotTwin.CoreSim.Tests
 
                 double under = r.Physics!.TemperatureOf(below.Id), over = r.Physics.TemperatureOf(above.Id), hot = r.Physics.TemperatureOf(tec.Id);
                 _out.WriteLine($"{second} s: under it {under:F2} °C ({a:F2}), over it {over:F2} ({b2:F2}), its hot face {hot:F2} ({h:F2})");
-                Assert.InRange(under, a - 0.6, a + 0.6);
-                Assert.InRange(over, b2 - 1.0, b2 + 1.0);
-                Assert.InRange(hot, h - 1.5, h + 1.5);
+                Assert.InRange(under, a - underOff, a + underOff);
+                Assert.InRange(over, b2 - overOff, b2 + overOff);
+                Assert.InRange(hot, h - hotOff, h + hotOff);
             }
+
+            var told = r.CircuitEnergy();
+            double given = told.Sum(x => x.Given), spent = told.Sum(x => x.Heat + (double.IsNaN(x.Work) ? 0 : x.Work));
+            _out.WriteLine($"the circuit's books: given {given:F2} J, heat and work {spent:F2}");
+            Assert.InRange(spent / given, 0.995, 1.005);
         }
 
         /// <summary>[sabit-isi] Held in place a part takes as much heat to warm as let go: a module, a board's worth of parts, a printed block.</summary>
