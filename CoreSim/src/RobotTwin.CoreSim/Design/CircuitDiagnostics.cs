@@ -540,6 +540,10 @@ namespace RobotTwin.CoreSim.Design
                 case LogicGate { MaxOutputCurrent: > 0 } gate:   // [kapi-akimi]
                     yield return new DeviceLoad("I", "Çıkış akımı", "A", gate.MaxOutputCurrent, LoadJudged.ByMean, d => ((LogicGate)d).OutputCurrent, lasting: true);
                     break;
+                case Timer555 timer:   // [zamanlayici-555] what its output is made for, sinking and sourcing
+                    yield return new DeviceLoad("ISINK", "Çıkışa giren akım", "A", timer.MaxSinkCurrent, LoadJudged.ByPeak, d => Math.Max(0, -((Timer555)d).OutputCurrent));
+                    yield return new DeviceLoad("ISOURCE", "Çıkıştan çıkan akım", "A", timer.MaxSourceCurrent, LoadJudged.ByPeak, d => Math.Max(0, ((Timer555)d).OutputCurrent));
+                    break;
                 case SubstrateDiode { MaxSupply: > 0, Watched: false } die:   // [yonga-siniri]
                     yield return new DeviceLoad("VS", "Çip beslemesi", "V", die.MaxSupply, LoadJudged.ByPeak, d => double.IsFinite(((SubstrateDiode)d).Voltage) ? Math.Max(0, ((SubstrateDiode)d).Voltage) : 0, closeByNature: true);
                     break;
@@ -581,6 +585,7 @@ namespace RobotTwin.CoreSim.Design
                 StepperMotor stepper => Temp(stepper.Thermal.TemperatureC, stepper.MaxWindingTempC),   // [sinir-adim]
                 StepperDriver step => Temp(step.Thermal.TemperatureC, step.ShutdownC),
                 SwitchingRegulator conv => Temp(conv.Thermal.TemperatureC, conv.ShutdownC),
+                Timer555 timer => Temp(timer.Thermal.TemperatureC, 150.0),   // [zamanlayici-555]
                 Battery { CapacityAh: > 0 } b => Temp(b.Thermal.TemperatureC, b.IsLithium ? 60.0 : 55.0),
                 _ => null
             };
@@ -1302,6 +1307,11 @@ namespace RobotTwin.CoreSim.Design
                 {
                     inputs = new[] { "IN+", "IN-" };
                     kind = ("op-amp girişi", "op-amp input");
+                }
+                else if (def.Id == TimerParts.Id)   // [zamanlayici-555] TRIG, and the CMOS one's RESET: the bipolar one's pulls itself high
+                {
+                    inputs = string.Equals(p.TryGetValue("type", out var type) ? type : null, "cmos", StringComparison.OrdinalIgnoreCase) ? new[] { "TRIG", "THRES", "RESET" } : new[] { "TRIG", "THRES" };
+                    kind = ("555 girişi", "555 input");
                 }
                 else if (def.Symbol == SymbolKind.Board)
                 {
@@ -2076,6 +2086,7 @@ namespace RobotTwin.CoreSim.Design
                     return FeedIt;
                 case SubstrateDiode _:   // [yonga-siniri]
                     return LowerIt;
+                case Timer555 _:   // [zamanlayici-555]
                 case LogicGate _:   // [kapi-akimi]
                     return DriveIt;
                 case LinearRegulator _ when s.Key == "VIN":

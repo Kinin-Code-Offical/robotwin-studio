@@ -179,7 +179,7 @@ total time gives the same poses however it is cut into calls.
   built-in sensors `odom`, `imu`, `gps` plus one per mounted sensor (by refdes). Its bars are `link:NAME`, the arena's walls `wall…` and
   obstacles `obstacle…`, in every answer and in an instance picture. A real picture draws it by its parts' own models: motors, wheels as
   far round as they have turned, boards, sensors; what came off lies where it fell.
-* **Circuit** (`.rwproj` without a robot assembly, or `example` with the name of a ready circuit: `led-button`, `arduino-blink`, `arduino-displays`, `esp32-dimmer`, `esp32-neopixel`, `pico-dual-core`, `nucleo-pot-imu`, `bluepill-timer-servo`, `motor-driver`, `opamp-amp`, `power-7805`, `rc-filter`, `relay-lamp`, `nand-logic`, `front-panel`): the Circuit page's simulation with its boards' code (the project's
+* **Circuit** (`.rwproj` without a robot assembly, or `example` with the name of a ready circuit: `led-button`, `arduino-blink`, `arduino-displays`, `esp32-dimmer`, `esp32-neopixel`, `pico-dual-core`, `nucleo-pot-imu`, `bluepill-timer-servo`, `motor-driver`, `opamp-amp`, `power-7805`, `rc-filter`, `relay-lamp`, `nand-logic`, `front-panel`, `timer-555`): the Circuit page's simulation with its boards' code (the project's
   compiled HEX for Unos / Nanos, its sketches for ESP32s). No objects or actuators; pins, nets, serial, sensors and
   `circuit.*` work as in the other modes. `esp32-neopixel` is a world's name too; `"world": false` opens the circuit.
 

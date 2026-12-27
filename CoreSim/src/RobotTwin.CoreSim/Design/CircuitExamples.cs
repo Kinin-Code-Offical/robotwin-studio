@@ -14,7 +14,7 @@ namespace RobotTwin.CoreSim.Design
         public static IReadOnlyList<string> Names { get; } = new[]
         {
             "led-button", "arduino-blink", "arduino-displays", "esp32-dimmer", "esp32-neopixel", "pico-dual-core", "nucleo-pot-imu",
-            "bluepill-timer-servo", "motor-driver", "opamp-amp", "power-7805", "rc-filter", "relay-lamp", "nand-logic", "front-panel"
+            "bluepill-timer-servo", "motor-driver", "opamp-amp", "power-7805", "rc-filter", "relay-lamp", "nand-logic", "front-panel", "timer-555"
         };
 
         /// <summary>The circuit as the app opens it: drawn, then its supplies and grounds as symbols (<see cref="SchematicTidy"/>); null for an unknown name.</summary>
@@ -46,6 +46,7 @@ namespace RobotTwin.CoreSim.Design
             "relay-lamp" => RelayLamp(lib),
             "nand-logic" => NandLogic(lib),
             "front-panel" => FrontPanel(lib),
+            "timer-555" => TimerBlinker(lib),
             _ => null
         };
 
@@ -389,6 +390,41 @@ namespace RobotTwin.CoreSim.Design
             b.Wire(u, "OUT", rl, "A");
             b.Gnd(rl, "B");
             b.Label(u, "OUT", "VOUT");
+            return b.S;
+        }
+
+        /// <summary>[zamanlayici-555] A 555 on its own: 10 µF charged through 10 k and 68 k and let out through the 68 k, once a second, and an LED on its output.</summary>
+        private static Schematic TimerBlinker(PartLibrary lib)
+        {
+            var b = new B(lib, "555: Yanıp Sönen LED");
+            var psu = b.Add("psu-5v", -22, 2);
+            var u = b.Add("ne555", 0, 0);
+            var ra = b.Add("res-10000", -14, -9, 270);
+            var rb = b.Add("res-68000", -14, -2, 270);
+            var c = b.Add("ecap-10u", -14, 7, 270);
+            var cv = b.Add("cap-10n", -8, 9, 270);
+            var r = b.Add("res-330", 13, 1);
+            var led = b.Add("led5-green", 19, 6, 270);
+
+            b.Rail(psu, "+", "5V");
+            b.Gnd(psu, "-");
+            b.Rail(ra, "A", "5V");
+            b.Wire(b.Pin(ra, "B"), b.Pin(rb, "A"));
+            var (disch, high) = (b.Pin(u, "DISCH"), b.Pin(rb, "A"));
+            b.Wire(disch, new GridPoint(disch.X - 4, disch.Y), new GridPoint(disch.X - 4, high.Y), high);
+            b.Wire(b.Pin(rb, "B"), b.Pin(c, "+"));
+            var (thres, trig) = (b.Pin(u, "THRES"), b.Pin(u, "TRIG"));
+            b.Wire(trig, b.Pin(rb, "B"));
+            b.Wire(thres, new GridPoint(thres.X - 2, thres.Y), new GridPoint(trig.X - 2, trig.Y));
+            b.Gnd(c, "-");
+            b.Wire(u, "CONT", cv, "A");
+            b.Gnd(cv, "B");
+            b.Rail(u, "VCC", "5V");
+            b.Wire(b.Pin(u, "RESET"), b.Pin(u, "VCC"));
+            b.Gnd(u, "GND");
+            b.Wire(u, "OUT", r, "A");
+            b.Wire(r, "B", led, "A");
+            b.Gnd(led, "K");
             return b.S;
         }
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A 555 timer, bipolar and CMOS.** The NE555 and the TLC555 are in the library as the data sheets draw them: the divider's three real resistors behind CONT, two comparators and a latch, an output that drops the volts the makers measured at each current, a discharge transistor, RESET, and the current each pin takes. Oscillators, one-shots and pulse width modulation follow from the parts round it. Too much current heats and burns it. A KiCad schematic's NE555, LM555, TLC555 or ICM7555 becomes it. A ready circuit, "555: Blinking LED", is on the home page and in the API (`timer-555`). Tests: Timer555Tests [zamanlayici-555]
+
 ### Fixed
 
 - **A part that turns and is struck is no longer bent by its own turning.** How its spin changes by itself was taken for a load: a free glass strip came to three times its strength from it alone. Now only what its turning pulls (ρω²L²/8) counts. Tests: StruckSplinterTests [donen-sakin]

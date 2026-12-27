@@ -30,7 +30,7 @@ namespace RobotTwin.CoreSim.Design
             // Anahtar & röle
             ["button"] = "Buton", ["switch"] = "Anahtar", ["relay"] = "Röle",
             // Analog / lojik
-            ["opamp"] = "Op-amp", ["gate1"] = "Kapı", ["gate2"] = "Kapı",
+            ["opamp"] = "Op-amp", ["timer555"] = "Zamanlayıcı", ["gate1"] = "Kapı", ["gate2"] = "Kapı",
             // Bağlantı
             ["header-2"] = "Pin başlığı", ["header-3"] = "Pin başlığı", ["header-4"] = "Pin başlığı", ["header-5"] = "Pin başlığı", ["header-6"] = "Pin başlığı",
             ["header-8"] = "Pin başlığı", ["terminal-2"] = "Klemens", ["terminal-3"] = "Klemens",

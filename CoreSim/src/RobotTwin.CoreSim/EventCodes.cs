@@ -102,6 +102,7 @@ namespace RobotTwin.CoreSim
         public const string DriverCurrentShutdown = "driver_current_shutdown";
         public const string DriverThermalShutdown = "driver_thermal_shutdown";
         public const string LampFilamentBroken = "lamp_filament_broken";
+        public const string TimerBurnt = "timer_burnt";   // [zamanlayici-555]
         public const string ResistorBurnt = "resistor_burnt";
         public const string InductorBurnt = "inductor_burnt";   // [bobin-akimi]
         public const string RelayCoilBurnt = "relay_coil_burnt";   // [role-bobini]
@@ -349,6 +350,7 @@ namespace RobotTwin.CoreSim
             [DriverCurrentShutdown] = "A motor driver turned its bridge off on too much current; it tries again by itself.",
             [DriverThermalShutdown] = "A motor driver turned its outputs off on its own temperature; it goes on once it has cooled.",
             [LampFilamentBroken] = "A lamp's filament broke on an overvoltage.",
+            [TimerBurnt] = "A 555 timer overheated and burnt out: its output or its discharge pin carried too much.",
             [ResistorBurnt] = "A resistor, or a potentiometer's track, burnt open on more power than its rating.",
             [InductorBurnt] = "An inductor's winding burnt open on more current than its rating.",
             [RelayCoilBurnt] = "A relay's coil burnt open on more voltage than it is wound for.",

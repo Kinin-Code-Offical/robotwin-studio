@@ -38,6 +38,7 @@ namespace RobotTwin.CoreSim.Design
             Stm32Parts.Register(lib);    // [stm32]
             WirelessParts.Register(lib);   // [radio] wireless / USB parts (Design/WirelessParts.cs)
             SensingParts.Register(lib);    // [sense] line sensors, cameras, LiDAR, GPS, compass, encoder motors (Design/SensingParts.cs)
+            TimerParts.Register(lib);      // [zamanlayici-555] NE555 and TLC555 (Design/TimerParts.cs)
             BridgeParts.Register(lib);     // [cift-kopru] L298N and TB6612FNG boards (Design/BridgeParts.cs)
             MotionParts.Register(lib);     // [stepper] stepper motors and the A4988 driver (Design/MotionParts.cs)
             PowerParts.Register(lib);      // [smps] buck and boost regulator modules (Design/PowerParts.cs)

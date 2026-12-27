@@ -30,6 +30,7 @@ namespace RobotTwin.CoreSim.Design
             ["darlington"] = new[] { "Ebers–Moll tabanlı: yüksek akımda beta düşmesi ve taban direnci yok." },
             ["nmos"] = new[] { "Seviye 1 (Shichman–Hodges): kısa kanal etkileri, eşik altı iletim ve eşiğin sıcaklıkla kayması yok." },
             ["pmos"] = new[] { "Seviye 1 (Shichman–Hodges): kısa kanal etkileri, eşik altı iletim ve eşiğin sıcaklıkla kayması yok." },
+            ["timer555"] = new[] { "25 °C'deki tipik değerler: eşikler, gecikme ve çıkış düşümü sıcaklıkla kaymaz; anahtarlarken beslemeden çektiği kısa akım darbesi yok." },
             ["opamp"] = new[] { "Makro model: giriş kutuplama akımı, gürültü ve ikinci kutup yok." },
             ["regulator"] = new[] { "Doğrusal regülatörün besleme bastırması (PSRR) frekansla değişmez; çıkış empedansı (yük geçici tepkisi) LM7805'te veri sayfasının eğrisinden, AMS1117 ve LD1117'de sonsuz hızlı döngüyle." },
             ["buck-module"] = new[]

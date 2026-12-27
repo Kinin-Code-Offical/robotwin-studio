@@ -131,7 +131,7 @@ $exe = "builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe"
 | Seçenek | Anlamı |
 | --- | --- |
 | `--page` | `home`, `schematic`, `pcb`, `code`, `model`, `assembly`, `world`, `library`, `settings` |
-| `--example <id>` | Önce bir devre örneği yükler (`led-button`, `arduino-blink`, `arduino-displays`, `esp32-dimmer`, `motor-driver`, `opamp-amp`, `power-7805`, `rc-filter`, `relay-lamp`, `nand-logic`, `line-follower`, `obstacle-avoider`, `quadcopter`) |
+| `--example <id>` | Önce bir devre örneği yükler (`led-button`, `arduino-blink`, `arduino-displays`, `esp32-dimmer`, `motor-driver`, `opamp-amp`, `power-7805`, `rc-filter`, `relay-lamp`, `nand-logic`, `front-panel`, `timer-555`, `line-follower`, `obstacle-avoider`, `quadcopter`) |
 | `--simulate <s>` | Görüntüyü almadan önce simülasyonu bu kadar simüle saniye çalıştırır |
 | `--fault <ad>` | Sayfaya özel senaryo. Dünya sayfası: dünya şablonunun kimliği (`empty`, `two-boards`, `servo-arm`, `displays`, `car`, `sonar`, `motor-wheel`, `ps5-car`, `esp32-quad`, `shell-box`, `motor-glider`, `glider`, `water-rocket`, `sugar-motor`, …). Devre: ör. `scope`, `dmm`, `burn`, `diag`, `montecarlo`, `tolerance`, `erc`, `find`, `help`. PCB: `3d`, `fpeditor`, `module`. Her sayfa: `split` (bölünmüş görünüm). |
 | `--collision` | Dünya sayfası: çarpışma şekilleri gösterilirken alır |

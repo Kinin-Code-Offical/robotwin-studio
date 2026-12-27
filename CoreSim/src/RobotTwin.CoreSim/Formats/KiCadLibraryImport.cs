@@ -1514,6 +1514,8 @@ namespace RobotTwin.CoreSim.Formats
                     Add("opamp", "op-amp sözcükleri");
                 if (w.Any("regulator", "ldo") || Regex.IsMatch(name, @"^(L?M?78[ML]?\d\d|AMS1117|LD1117|LM1117|MCP1700)"))
                     Add("regulator", "gerilim regülatörü sözcükleri");
+                if (Regex.IsMatch(name, @"^(NE|SA|SE|NA|LM|LMC|TLC|TS|ICM7|MC1[45])555"))   // [zamanlayici-555]
+                    Add(TimerParts.Id, "555 zamanlayıcı");
                 var gate = GateFunction(w, name);
                 if (gate != null) Add(gate == "Not" || gate == "Buffer" ? "gate1" : "gate2", gate + " gate");
                 if (c.Count == 0)
@@ -1666,6 +1668,12 @@ namespace RobotTwin.CoreSim.Formats
                 case "servo/SIG": return new[] { "PWM", "SIGNAL", "S", "CTRL", "CONTROL", "IN", "PULSE" };
                 case "servo/V+": return new[] { "+", "VCC", "VDD", "PWR", "V" };
                 case "servo/GND": return new[] { "-", "V-", "VSS", "0V" };
+                case "timer555/TRIG": return new[] { "TR", "TRIGGER" };
+                case "timer555/THRES": return new[] { "THR", "THRESHOLD" };
+                case "timer555/CONT": return new[] { "CV", "CTRL", "CONTROL", "CONTROLVOLTAGE" };
+                case "timer555/DISCH": return new[] { "DIS", "DISCHARGE" };
+                case "timer555/RESET": return new[] { "R", "RST" };
+                case "timer555/OUT": return new[] { "Q", "OUTPUT" };
                 case "relay/COIL1": return new[] { "A1", "COIL+", "COIL_1", "+", "L1" };
                 case "relay/COIL2": return new[] { "A2", "COIL-", "COIL_2", "-", "L2" };
                 case "relay/COM": return new[] { "C", "11", "COMMON" };
@@ -1898,6 +1906,12 @@ namespace RobotTwin.CoreSim.Formats
 
             switch (def.Id)
             {
+                case TimerParts.Id:   // [zamanlayici-555]
+                    string timer = placeholder ? symbol.Name : value;
+                    parameters["model"] = timer;
+                    parameters["type"] = Regex.IsMatch(timer, @"^(LMC|TLC|TS|ICM7)", RegexOptions.IgnoreCase) ? "cmos" : "bipolar";
+                    log.Add($"model = {timer}, type = {parameters["type"]}.");
+                    break;
                 case "resistor":
                 case "potentiometer":
                 case "ntc":

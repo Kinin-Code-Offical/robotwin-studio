@@ -16,6 +16,7 @@ namespace RobotTwin.CoreSim.Design
             ["opamp"] = new[] { ("V+", "V-") },
             ["gate1"] = Vcc,
             ["gate2"] = Vcc,
+            ["timer555"] = Vcc,
             ["regulator"] = new[] { ("IN", "GND") },
             ["buck-module"] = new[] { ("IN+", "IN-") },
             ["boost-module"] = new[] { ("IN+", "IN-") },
@@ -71,6 +72,7 @@ namespace RobotTwin.CoreSim.Design
             ["mcp6002.V+"] = 7,
             ["gate1.VCC"] = 7,              // SN74HC
             ["gate2.VCC"] = 7,
+            ["timer555.VCC"] = 18,          // NE555 and TLC555 alike
             ["mcp3008.VDD"] = 7,
             ["mcp2515-module.VCC"] = 6,     // its TJA1050; the MCP2515 itself takes 7
             ["can-transceiver.3V3"] = 6,    // SN65HVD230
@@ -133,6 +135,6 @@ namespace RobotTwin.CoreSim.Design
         }
 
         private static bool IsSilicon(AnalogDevice d) =>
-            d is LinearRegulator or SwitchingRegulator or OpAmp or LogicGate or Servo or StepperDriver or AveragedPwmDriver;
+            d is LinearRegulator or SwitchingRegulator or OpAmp or LogicGate or Timer555 or Servo or StepperDriver or AveragedPwmDriver;
     }
 }
