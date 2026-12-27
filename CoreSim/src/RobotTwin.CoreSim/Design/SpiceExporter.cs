@@ -127,7 +127,7 @@ namespace RobotTwin.CoreSim.Design
                 VoltageSource source => CanWrite(source.Waveform),
                 Potentiometer or Capacitor or Switch or FaultSwitch or Fuse or Diode or Bjt or Mosfet => true,
                 SpiceVcvs or SpiceVccs or SpiceCccs or SpiceCcvs => true,
-                Relay or LinearRegulator or OpAmp => true,
+                Relay or LinearRegulator or PackConverter or OpAmp => true,
                 SubstrateDiode or InputPad => true,
                 LithiumProtection or BreakerRelease or ResidualRelease => true,   // they only work a switch: it is written as it stands
                 _ => false
@@ -258,6 +258,10 @@ namespace RobotTwin.CoreSim.Design
                         Regulator(regulator);
                         break;
 
+                    case PackConverter pack:   // [usb-sarj]
+                        Pack(pack);
+                        break;
+
                     case OpAmp amp:
                         Amplifier(amp);
                         break;
@@ -352,6 +356,25 @@ namespace RobotTwin.CoreSim.Design
                 Line(Element('B', u, "PASS"), input, pass, "I=max(0,min(" + F(u.CurrentLimit) + ",V(" + aim + "," + pass + ")/" + F(u.OutputResistance) + "))");
                 if (u.PassesBack)   // [regulator-geri] a straight line above its drop
                     Line(Element('B', u, "BACK"), output, input, "I=max(0,(V(" + output + "," + input + ")-" + F(BodyDiode.Drop) + ")/" + F(BodyDiode.Resistance) + ")");
+            }
+
+            /// <summary>[usb-sarj] A pack's converter: its output's current, and at its input the power of that and its losses. A full pack's charger stands still.</summary>
+            private void Pack(PackConverter u)
+            {
+                string input = Node(u.Input), ground = Node(u.Ground), output = Node(u.Output);
+                Line(Element('R', u, "Q"), input, ground, F(u.RatedInput / Math.Max(1e-12, u.QuiescentCurrent)));
+                if (u.IsFull || u.IsFailed) return;
+                string aim = Internal(u, "aim"), give = Internal(u, "give"), sense = Element('V', u, "GIVE"), vin = "V(" + input + "," + ground + ")", vout = "V(" + output + "," + ground + ")";
+                string low = F(u.OutputVoltage) + "-" + Soft(F(u.OutputVoltage) + "-" + F(u.Reach) + "*(" + vin + "-" + F(u.Dropout) + ")", 0.03);
+                Line(Element('B', u, "AIM"), aim, ground, "V=" + Soft("(" + low + ")", 0.03));
+                string share = "min(1,max(0,(" + vin + "-" + F(u.LeastInput) + ")/0.1))", most = F(u.CurrentLimit);
+                if (u.TrickleBelow > 0) most = "(" + F(u.TrickleCurrent) + "+" + F(u.CurrentLimit - u.TrickleCurrent) + "*u(" + vout + "-" + F(u.TrickleBelow) + "))";
+                Line(Element('B', u, "PASS"), ground, give, "I=" + share + "*max(0,min(" + most + ",V(" + aim + "," + output + ")/" + F(u.OutputResistance) + "))");
+                Line(sense, give, output, "DC 0");
+                string current = "I(" + sense + ")", power = u.OutputLoss > 0 ? "(" + vout + "+" + F(u.OutputLoss) + "*" + current + ")*" + current : vout + "*" + current;
+                Line(Element('B', u, "DRAW"), input, ground, "I=" + (u.Apart > 0 ? F(u.Apart) + "*" + current
+                    : u.InputLoss > 0 ? "2*" + power + "/(max(0.5," + vin + ")+sqrt(max(0.04*" + vin + "^2," + vin + "^2-" + F(4.0 * u.InputLoss) + "*" + power + ")))"
+                    : power + "/max(0.5," + vin + ")"));
             }
 
             private void Amplifier(OpAmp u)

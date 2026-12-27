@@ -136,7 +136,7 @@ The electronics inside the pack are built from real devices:
 
 ```mermaid
 flowchart LR
-    USB["USB-C 5 V"] --> CHG["CC/CV charger<br/>(TP4056-like)"]
+    USB["USB-C 5 V"] --> CHG["CC/CV charger"]
     CHG --> CELL["Cell(s)"]
     CELL --> REG["Regulated output<br/>(1.5 V AA only)"]
     REG --> OUT["Battery +"]
@@ -153,7 +153,15 @@ flowchart LR
 
 The delays are the chip's own (DW01A, typical): a spike of microseconds at a switching edge is neither a full nor an empty cell and cuts nothing.
 
-The charger is a 4.2 V-per-cell regulator limited to $`I_\text{charge}`$: constant current until the cell reaches 4.2 V, then constant voltage with a tapering current.
+The charger is a 4.2 V-per-cell converter limited to $`I_\text{charge}`$: constant current until the cell reaches 4.2 V, then constant voltage with a tapering current. An empty cell gets a tenth of that current first (up to 2.9 V a cell, 3 V with the step-up). The charge ends when the current has fallen to a tenth of its setting (with the step-up, a fifth, for 30 seconds); it begins again when a full cell falls below 4.05 V (4.0 V with the step-up).
+
+What the converter draws from USB is the power it gives the cells and what it loses:
+
+- **A single-cell pack (TP4056):** linear. It draws the same current that goes into the cell; the voltage between is heat. AA cells are charged each by itself, so four of them draw four times as much.
+- **A pack of several cells (IP2326):** steps the 5 V up. It loses by 0.14 Ω at its input and the 20 mA it takes itself. For 8 V · 1 A it draws 1.7 A from USB, 94 % efficient; 92 % at 8 V · 1.5 A. With its input under 4.65 V it cuts its current back, and at 4.55 V it stands still.
+- **The step-down of a 1.5 V AA:** loses I² · 0.35 Ω. A cell drawn at 1 A gives an eighth less charge than one drawn at 0.3 A (the 1863 and 2120 mAh measured of an XTAR AA). Its cell holds 0.7 Ah: the 2600 mWh written on it.
+
+The batteries' USB-C input is a 5 V charger, not a computer's port.
 
 ### Parts at their own temperature
 

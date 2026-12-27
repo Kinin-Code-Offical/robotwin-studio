@@ -136,7 +136,7 @@ Pilin içindeki devre gerçek elemanlardan kurulur:
 
 ```mermaid
 flowchart LR
-    USB["USB-C 5 V"] --> CHG["CC/CV şarj<br/>(TP4056 benzeri)"]
+    USB["USB-C 5 V"] --> CHG["CC/CV şarj çeviricisi"]
     CHG --> CELL["Hücre(ler)"]
     CELL --> REG["Sabit çıkış<br/>(yalnız 1,5 V AA)"]
     REG --> OUT["Pil +"]
@@ -153,7 +153,15 @@ flowchart LR
 
 Gecikmeler yonganın kendi gecikmeleridir (DW01A, tipik): bir anahtarlama kenarındaki mikrosaniyelik sıçrama ne dolu ne boş hücredir, hiçbir şeyi kesmez.
 
-Şarj, akımı $`I_\text{şarj}`$ ile sınırlı bir 4,2 V/hücre regülatörüdür: hücre 4,2 V'a ulaşana kadar sabit akım, sonra sabit gerilimde azalan akım.
+Şarj, akımı $`I_\text{şarj}`$ ile sınırlı bir 4,2 V/hücre çeviricisidir: hücre 4,2 V'a ulaşana kadar sabit akım, sonra sabit gerilimde azalan akım. Boş hücreye önce bu akımın onda biri verilir (hücre başına 2,9 V'a, yükselticide 3 V'a kadar). Akım, ayarının onda birine (yükselticide 30 saniye boyunca beşte birine) inince şarj biter; dolu hücre 4,05 V'un (yükselticide 4,0 V) altına inince yeniden başlar.
+
+Çeviricinin USB'den çektiği güç, hücrelere verdiği ile kaybının toplamıdır:
+
+- **Tek hücreli paket (TP4056):** doğrusaldır. USB'den hücreye giden akımın aynısı çekilir, aradaki gerilim ısıdır. AA'ların her biri kendi başına şarj edilir; dördü birlikte dört katını çeker.
+- **Çok hücreli paket (IP2326):** 5 V'u yükseltir. Kaybı girişindeki 0,14 Ω ile kendi çektiği 20 mA'dir. 8 V · 1 A için USB'den 1,7 A çeker, verimi %94'tür; 8 V · 1,5 A'de %92. Girişi 4,65 V'un altına inerse akımını kısar, 4,55 V'ta durur.
+- **1,5 V AA'nın düşürücüsü:** kaybı I² · 0,35 Ω'dur. 1 A çekilen pil, 0,3 A çekilenden sekizde bir daha az yük verir (XTAR AA'nın ölçülmüş 1863 ve 2120 mAh'i). Hücresi 0,7 Ah'tir: üzerinde yazan 2600 mWh.
+
+Pillerin USB-C girişi bir bilgisayar portu değil, 5 V'luk bir şarj aletidir.
 
 ### Parçaların kendi sıcaklığı
 

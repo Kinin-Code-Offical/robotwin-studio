@@ -86,11 +86,12 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
         /// <summary>
         /// [ters-besleme] The supply (V, <paramref name="high"/> to <paramref name="low"/>) a stage gives its current from: under
-        /// half a volt it passes a share of it, at nought or turned round none (<see cref="SupplyShare"/>).
+        /// half a volt it passes a share of it, at nought or turned round none (<see cref="SupplyShare"/>). [usb-sarj] Or none at
+        /// <paramref name="dead"/> and all of it from <paramref name="whole"/> on.
         /// </summary>
-        public void Fed(double supply, int high, int low, StampContext? solving = null)
+        public void Fed(double supply, int high, int low, StampContext? solving = null, double dead = 0.0, double whole = 0.5)
         {
-            _fed.Look(supply, 0.0, 0.5, solving);
+            _fed.Look(supply, dead, whole, solving);
             (_share, _high, _low) = (_fed.Share, high, low);
         }
 

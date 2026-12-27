@@ -113,8 +113,8 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(parts > 90, $"only {parts} parts");
         }
 
-        /// <summary>ngspice-46's operating point (reltol 1e-6) of each circuit, from the file written here.</summary>
-        public static TheoryData<string> Named => new TheoryData<string> { "regulator", "amplifier", "relay", "pack", "mosfets" };
+        /// <summary>ngspice-46's operating point (reltol 1e-6) of each circuit (47's of the chargers), from the file written here.</summary>
+        public static TheoryData<string> Named => new TheoryData<string> { "regulator", "amplifier", "relay", "pack", "chargers", "mosfets" };
 
         private static (Schematic Circuit, string Volts) Reference(string name) => name switch
         {
@@ -126,6 +126,9 @@ namespace RobotTwin.CoreSim.Tests
             "relay" => (Circuit(name, ("dc-source", "voltage=5;rs=0.1", "VCC GND"), ("resistor", "resistance=1k", "VCC B"), ("2n3904", "", "B C GND"), ("1n4148", "", "C VCC"),
                 ("relay-srd-05", "", "VCC C NO COM NC"), ("dc-source", "voltage=12;rs=0.1", "COM GND"), ("resistor", "resistance=100", "NO GND"), ("resistor", "resistance=100", "NC GND")), "B=0.7992255 C=0.1058693 COM=11.98802 NC=0 NO=11.98203 VCC=4.9926"),
             "pack" => (Circuit(name, ("bat-2s-usbc", "soc=0.5", "BAT GND"), ("heater-12v-40w", "", "BAT X"), ("resistor", "resistance=10", "X GND"), ("bare-wire-nichrome", "", "X GND")), "BAT=7.387994 X=2.011872"),
+            // [usb-sarj] two packs that charge and feed a load, an AA that feeds one, and a flat cell's trickle
+            "chargers" => (Circuit(name, ("bat-2s-usbc", "soc=0.5;usb=true", "TWO GND"), ("resistor", "resistance=16", "TWO GND"), ("bat-4aa-usbc", "soc=0.5;usb=true", "FOUR GND"), ("resistor", "resistance=6", "FOUR GND"),
+                ("bat-aa-usbc", "soc=0.5", "ONE GND"), ("resistor", "resistance=1.5", "ONE GND"), ("bat-18650-usbc", "soc=0.0005;usb=true", "FLAT GND")), "FLAT=0.7737200 FOUR=5.950413 ONE=1.451613 TWO=7.727252"),
             _ => (Circuit(name, ("dc-source", "voltage=12;rs=0.05", "VCC GND"), ("resistor", "resistance=4.7", "VCC D"), ("dc-source", "voltage=5;rs=50", "G GND"), ("irlz44n", "", "G D GND"),
                 ("resistor", "resistance=100k", "P GND"), ("ao3401", "", "P VCC Q"), ("resistor", "resistance=220", "Q GND"), ("bs170", "", "G VCC S"), ("resistor", "resistance=47k", "S GND")), "D=0.05161476 G=5 P=0 Q=11.87049 S=2.867633 VCC=11.87156")
         };

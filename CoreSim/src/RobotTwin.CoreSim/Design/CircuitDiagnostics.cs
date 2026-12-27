@@ -529,6 +529,9 @@ namespace RobotTwin.CoreSim.Design
                     if (reg.RatedCurrent > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.RatedCurrent, LoadJudged.ByMean, d => ((LinearRegulator)d).Current, lasting: true);   // [regulator-siniri]
                     else if (reg.CurrentLimit > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", reg.CurrentLimit, LoadJudged.ByPeak, d => ((LinearRegulator)d).Current);
                     break;
+                case PackConverter { EndCurrent: 0 } supply:   // [usb-sarj]
+                    yield return new DeviceLoad("I", "Çıkış akımı", "A", supply.CurrentLimit, LoadJudged.ByMean, d => ((PackConverter)d).Current, lasting: true);
+                    break;
                 case UsbPort port:   // [usb-portu]
                     if (port.RatedCurrent > 0) yield return new DeviceLoad("I", "Çıkış akımı", "A", port.RatedCurrent, LoadJudged.ByMean, d => ((UsbPort)d).Current, lasting: true);
                     break;
@@ -1162,14 +1165,14 @@ namespace RobotTwin.CoreSim.Design
                 var d = new Diagnosis(DiagnosisSeverity.Error, "SUPPLY_SHORT", $"{part.RefDes}: besleme kısa devre",
                     direct
                         ? $"{what.Turkish} aynı hatta ({np}) bağlı: aralarında hiçbir yük yok."
-                        : $"{what.Turkish} {through} üzerinden (neredeyse 0 Ω) birbirine bağlı. Kaynak sınırsız akım vermeye çalışır; sigorta atar, pil ısınır, iletkenler yanar.",
+                        : $"{what.Turkish} {through} üzerinden (neredeyse 0 Ω) birbirine bağlı. Kaynak verebildiği bütün akımı verir: sigorta atabilir, pil ısınabilir, iletkenler yanabilir.",
                     "Kablolamayı kontrol edin: + ile − arasında mutlaka bir yük (direnç, LED+direnç, motor...) olmalı. Ampermetre/multimetre akım girişi devreye SERİ bağlanır, kaynağın uçlarına değil.",
                     chain.Distinct().ToArray())
                 {
                     Net = np, MarginPercent = -100,
                     DetailEnglish = direct
                         ? $"{what.English} are on the same net ({np}): there is no load between them."
-                        : $"{what.English} are joined through {through} (almost 0 Ω). The source tries to deliver unlimited current; a fuse blows, a battery heats up, conductors burn."
+                        : $"{what.English} are joined through {through} (almost 0 Ω). The source gives all the current it can: a fuse may blow, a battery heat up, wires burn."
                 };
                 list.Add(d);
             }
@@ -2249,6 +2252,8 @@ namespace RobotTwin.CoreSim.Design
                     return "Soğutucu ekleyin veya giriş-çıkış farkını azaltın.";
                 case LinearRegulator _:
                     return "Yükü azaltın veya daha güçlü regülatör seçin.";
+                case PackConverter _:   // [usb-sarj]
+                    return "Yükü azaltın ya da daha çok akım veren bir pil kullanın.";
                 case Fuse _:
                     return "Yük akımını kontrol edin; sigorta anma akımının ~%75'inden fazlası sürekli akmamalı.";
                 case DigitalPin _:

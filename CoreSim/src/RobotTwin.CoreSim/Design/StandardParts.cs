@@ -112,9 +112,9 @@ namespace RobotTwin.CoreSim.Design
         /// A battery: its cells, and for [usbc] lithium packs the electronics inside them — a protection
         /// board (FET + body diode in the − lead, cut on over-discharge / over-charge / over-current), a
         /// regulated output (USB-C AA cells give a flat 1.5 V until empty) and a CC/CV charger fed from
-        /// the USB-C port. The charger is the TP4056 shape: constant current up to 4.2 V per cell, then
-        /// constant voltage while the current tapers; a multi-cell pack's step-up charger is modelled the
-        /// same way at the pack voltage (its USB current is the charge current, not the boosted input current).
+        /// the USB-C port: constant current up to 4.2 V per cell, then constant voltage while the current tapers.
+        /// [usb-sarj] A single cell's is a TP4056, a series pack's steps the 5 V up (an IP2326) and draws the power it gives and loses;
+        /// AA cells have one each.
         /// </summary>
         private static void BuildBattery(PartBuildContext c)
         {
@@ -151,9 +151,11 @@ namespace RobotTwin.CoreSim.Design
 
             if (regulated > 0)
             {
-                c.Add(new LinearRegulator(c.Sub("REG"), cellPlus, minus, plus, regulated)
+                // [usb-sarj] a step-down converter; its loss by what an XTAR AA gives: 2120 mAh at 0.3 A, 1863 at 1 A, 1663 at 1.5 A
+                c.Add(new PackConverter(c.Sub("REG"), cellPlus, minus, plus, regulated)
                 {
-                    Dropout = 0.05, CurrentLimit = 2.0 * Math.Max(1, cells / 4.0), OutputResistance = 0.05, QuiescentCurrent = 5e-5, ThermalResistance = 0
+                    Dropout = 0.05, CurrentLimit = 2.0 * Math.Max(1, cells / 4.0), OutputLoss = 0.35 * cells, QuiescentCurrent = 5e-5,
+                    RatedInput = Battery.NominalCellVoltage(chem) * cells
                 });
             }
 
@@ -161,17 +163,33 @@ namespace RobotTwin.CoreSim.Design
             if (charge > 0 && (usb.Equals("true", StringComparison.OrdinalIgnoreCase) || usb.Equals("cable", StringComparison.OrdinalIgnoreCase)))
             {
                 int vbus = WirelessParts.UsbSupply(c, minus, 0.1, charger: true);
-                double full = (chem == BatteryChemistry.LiFePO4 ? 3.6 : 4.2) * cells;
-                c.Add(new LinearRegulator(c.Sub("CHG"), vbus, minus, cellPlus, full)
+                double fullCell = chem == BatteryChemistry.LiFePO4 ? 3.6 : 4.2;
+                var charger = c.Add(new PackConverter(c.Sub("CHG"), vbus, minus, cellPlus, fullCell * cells) { CurrentLimit = charge, TrickleCurrent = 0.1 * charge });
+                if (cells == 1 || regulated > 0)   // [usb-sarj] a TP4056 for each cell
                 {
-                    CurrentLimit = charge,
-                    // One cell: a linear charger with ~0.15 V headroom. Several: a step-up charger reaches above VBUS.
-                    Dropout = cells == 1 ? 0.15 : 5.0 - full - 0.5,
-                    OutputResistance = 0.05,
-                    QuiescentCurrent = 1e-3,
-                    MaxInputVoltage = 8.0,
-                    ThermalResistance = 0
-                });
+                    charger.Apart = cells;
+                    charger.Reach = cells;
+                    charger.Dropout = 0.15;
+                    charger.QuiescentCurrent = 150e-6 * cells;
+                    charger.LeastInput = 3.7;
+                    charger.TrickleBelow = 2.9 * cells;
+                    charger.TrickleHysteresis = 0.08 * cells;
+                    charger.EndCurrent = 0.1 * charge;
+                    charger.EndDelay = 2e-3;
+                    charger.RestartBelow = (fullCell - 0.15) * cells;
+                }
+                else   // [usb-sarj] an IP2326: 94 % from 5 V to 8 V at 1 A, 92 % at 1.5 A, 91.5 % to 12 V at 1 A
+                {
+                    charger.Reach = 5.0;
+                    charger.InputLoss = 0.14;
+                    charger.QuiescentCurrent = 0.02;
+                    charger.LeastInput = 4.55;
+                    charger.TrickleBelow = 3.0 * cells;
+                    charger.TrickleHysteresis = 0.08 * cells;
+                    charger.EndCurrent = 0.2 * charge;
+                    charger.EndDelay = 30.0;
+                    charger.RestartBelow = (fullCell - 0.2) * cells;
+                }
             }
         }
 
@@ -758,10 +776,10 @@ namespace RobotTwin.CoreSim.Design
                 "model=2S 18650 USB-C;chemistry=LithiumIon;cells=2;capacity=2.6;charge=1;protect=true");
             Preset(lib, "bat-aa-usbc", "AA Li-ion USB-C şarjlı 1.5 V", "battery", Power,
                 "AA boyunda Li-ion: içindeki düşürücü sabit 1.5 V verir, sonuna kadar düşmez; USB-C ile şarj",
-                "model=AA USB-C Li-ion;chemistry=LithiumIon;cells=1;capacity=1.7;charge=0.6;protect=true;regulated=1.5");
+                "model=AA USB-C Li-ion;chemistry=LithiumIon;cells=1;capacity=0.7;charge=0.35;protect=true;regulated=1.5");   // [usb-sarj] 2600 mWh
             Preset(lib, "bat-4aa-usbc", "4×AA Li-ion USB-C şarjlı 6 V", "battery", Power,
                 "Yuvada 4 adet USB-C şarjlı 1.5 V AA (sabit 6 V; 4'lü USB-C kablosuyla şarj)",
-                "model=4×AA USB-C Li-ion;chemistry=LithiumIon;cells=4;capacity=1.7;charge=0.6;protect=true;regulated=6");
+                "model=4×AA USB-C Li-ion;chemistry=LithiumIon;cells=4;capacity=0.7;charge=0.35;protect=true;regulated=6");
 
             Def(lib, "dc-source", "DC Güç Kaynağı", Instruments, "V", SymbolKind.VoltageSource, "WIRE-2", "voltage",
                 c =>

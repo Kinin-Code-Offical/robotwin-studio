@@ -62,7 +62,7 @@ namespace RobotTwin.CoreSim.Tests
             Run(full.Sim, 30);
             _out.WriteLine($"99.5 % pack: {full.Cell.Current:F3} A, terminal {full.Sim.NodeVoltage("VB"):F3} V");
             Assert.True(-full.Cell.Current < 0.95, "constant-voltage phase: the current tapers");
-            Assert.InRange(full.Compiled.Circuit.Find<LinearRegulator>(full.Bat.RefDes + ".CHG")!.Vout, 4.15, 4.22);
+            Assert.InRange(full.Compiled.Circuit.Find<PackConverter>(full.Bat.RefDes + ".CHG")!.Vout, 4.15, 4.22);
         }
 
         [Fact]
@@ -173,7 +173,7 @@ namespace RobotTwin.CoreSim.Tests
             Run(charging.Sim, 120);
             _out.WriteLine($"charging the flat pack: cell {bms2.CellVoltage:F2} V, {charging.Cell.Current:F2} A, cut: '{bms2.Tripped}'");
             Assert.True(bms2.Tripped.Length == 0, "the charger woke the protection chip and the FET reconnected");
-            Assert.True(-charging.Cell.Current > 0.5);
+            Assert.InRange(-charging.Cell.Current, 0.995, 1.005);   // [usb-sarj] past the 2.9 V until which it got a tenth
         }
 
         [Fact]
