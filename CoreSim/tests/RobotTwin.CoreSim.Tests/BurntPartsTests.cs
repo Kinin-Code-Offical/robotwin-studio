@@ -89,10 +89,13 @@ namespace RobotTwin.CoreSim.Tests
             Until(sim, 5, () => cell.IsFailed);
             Assert.Equal(EventCodes.BatteryRunaway, cell.FailureCode);
             double burnt = cell.Thermal.TemperatureC;
+            Until(sim, 5, () => false);   // [hucre-yangini] its own fire is over by then
+            double spent = cell.Thermal.TemperatureC;
             Until(sim, 5, () => false);
             _out.WriteLine($"{burnt:F0} °C burnt, {cell.Thermal.TemperatureC:F0} °C 5 s later, {supply.Current:G3} A, charge {cell.StateOfCharge:G3}");
             Assert.InRange(burnt, 130, 135);
-            Assert.InRange(cell.Thermal.TemperatureC, 25, burnt);
+            Assert.InRange(spent, 350, 480);
+            Assert.InRange(cell.Thermal.TemperatureC, 25, spent);
             Assert.InRange(Math.Abs(supply.Current), 0, 1e-3);
             Assert.Equal(0, cell.StateOfCharge);
         }

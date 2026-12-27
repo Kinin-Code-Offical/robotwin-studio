@@ -77,7 +77,7 @@ Yalnız değen parçalar da ısı iletir, temasın taşıdığı yüke ve değdi
 
 ## Pil
 
-Pilin ısısı, kimyasının verdiğinden uçlarına ulaşmayandır: iç direncin I²·R'si, polarizasyonun V_p²/R_p'si ve [saklayamadığı yükün gücü](01-devre.md). Lityum hücreler 130 °C'yi aşınca termal kaçağa girer (devrede açık devre olur, olay yazılır).
+Pilin ısısı, kimyasının verdiğinden uçlarına ulaşmayandır: iç direncin I²·R'si, polarizasyonun V_p²/R_p'si ve [saklayamadığı yükün gücü](01-devre.md). Lityum iyon hücreler 130 °C'yi aşınca termal kaçağa girer: devrede açık devre olur, olay yazılır ve hücre, tuttuğu elektrik enerjisinin 1,45 katını verir. Dörtte biri iki saniyede kendi gövdesini ısıtır (dolu bir 18650'yi 450 °C'ye), kalanı gazla ve alevle odaya gider; bu sayılar 18650'lerin kalorimetre ölçümlerindendir. Yanındaki parçalar gövdesinden temasla, ışınımla ve havayla ısınır; komşu hücre 130 °C'yi geçerse o da alev alır. LiFePO4 195 °C'de bozulur ve alev almaz.
 
 ## Gövdenin kendi ısıtıcısı ya da termostatı
 

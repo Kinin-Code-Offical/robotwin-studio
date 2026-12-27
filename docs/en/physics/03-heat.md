@@ -77,7 +77,7 @@ Parts that only touch pass heat too, by what the contact carries and where it is
 
 ## Battery
 
-A battery heats by what its chemistry gives and its terminals do not get: its internal resistance's I²·R, its polarization's V_p²/R_p and [the power of the charge it cannot store](01-circuit.md). Lithium cells above 130 °C go into thermal runaway (they turn into an open circuit and an event is written).
+A battery heats by what its chemistry gives and its terminals do not get: its internal resistance's I²·R, its polarization's V_p²/R_p and [the power of the charge it cannot store](01-circuit.md). Lithium-ion cells above 130 °C go into thermal runaway: they turn into an open circuit, an event is written, and the cell gives off 1.45 times the electrical energy it held. A quarter of it heats its own body within two seconds (a full 18650 to 450 °C), the rest leaves into the room with the gas and flames; the figures are from calorimeter measurements of 18650 cells. The parts beside it warm from its body through contact, radiation and air; a neighbouring cell that passes 130 °C catches fire too. A LiFePO4 cell fails at 195 °C and does not catch fire.
 
 ## A body's own heater or thermostat
 

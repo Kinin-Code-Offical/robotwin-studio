@@ -2078,10 +2078,10 @@ namespace RobotTwin.CoreSim.Design
                         string amps = SiValue.Format(vain, "A", 3), warmth = I($"{cell.Thermal.TemperatureC:0} °C");
                         list.Add(cell.Rechargeable
                             ? new Diagnosis(cell.IsLithium ? DiagnosisSeverity.Error : DiagnosisSeverity.Warning, "BATTERY_OVERCHARGED", $"{kv.Key}: dolu pil hâlâ şarj ediliyor",
-                                $"Pil dolu ve ortalama {amps} basılmaya devam ediyor; gelen güç ısıya dönüyor ({warmth})." + (cell.IsLithium ? " Lityum pili bu, termal kaçağa götürür." : string.Empty), StopIt, kv.Key)
+                                $"Pil dolu ve ortalama {amps} basılmaya devam ediyor; gelen güç ısıya dönüyor ({warmth})." + (cell.Burns ? " Lityum pili bu, termal kaçağa götürür." : string.Empty), StopIt, kv.Key)
                             {
                                 TitleEnglish = $"{kv.Key}: a full battery is still being charged",
-                                DetailEnglish = $"It is full and {amps} is still pushed into it on average; the power becomes heat ({warmth})." + (cell.IsLithium ? " In a lithium cell this leads to thermal runaway." : string.Empty)
+                                DetailEnglish = $"It is full and {amps} is still pushed into it on average; the power becomes heat ({warmth})." + (cell.Burns ? " In a lithium cell this leads to thermal runaway." : string.Empty)
                             }
                             : new Diagnosis(DiagnosisSeverity.Error, "BATTERY_CHARGED", $"{kv.Key}: şarj edilemeyen pil şarj ediliyor",
                                 $"Pile ortalama {amps} basılıyor. Pil bu yükü saklayamaz: gelen güç ısıya döner ({warmth}), pil gaz çıkarır ve akabilir.", PartIt, kv.Key)

@@ -127,7 +127,8 @@ namespace RobotTwin.CoreSim.Design
             int cellMinus = protect ? c.Internal("cell-") : minus;
             var b = c.Add(new Battery(c.RefDes, cellPlus, cellMinus, chem, cells, c.Num("capacity", 2.5))
             {
-                InitialStateOfCharge = c.Num("soc", 1), DischargeRate = Math.Max(0, c.Num("crate", 0))
+                InitialStateOfCharge = c.Num("soc", 1), DischargeRate = Math.Max(0, c.Num("crate", 0)),
+                HeatCapacity = 1000 * Sandbox.BatteryWeights.Kg(c.Parameters)   // [hucre-yangini] as heavy as in a world, and as slow to warm
             });
             double rint = c.Num("rint", 0);
             if (rint > 0) b.InternalResistance = rint;

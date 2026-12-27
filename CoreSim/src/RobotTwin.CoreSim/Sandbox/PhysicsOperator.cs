@@ -376,7 +376,7 @@ namespace RobotTwin.CoreSim.Sandbox
             Cables.Books("kablo çekişi");
             Cloths.Books("kumaş");
             ScriptsAfter.Books("betik");
-            Thermal.Books("parça kaybı", "motor", "hücre direnci", "Peltier", "yatak", "yatak (oda)", "sıcak gaz", "çiy", "buharın duyulur ısısı", "havaya",
+            Thermal.Books("parça kaybı", "motor", "hücre direnci", "hücre yangını", "Peltier", "yatak", "yatak (oda)", "sıcak gaz", "çiy", "buharın duyulur ısısı", "havaya",
                 "buharlaşma ve kaynama", "ısı kaynağı", "yoğuşma", "damla");
         }
     }

@@ -1813,7 +1813,7 @@ namespace RobotTwin.CoreSim.Automation
         /// <summary>[cf-enerji-defteri] The ledger's sites in English (they are booked under Turkish names, as the app shows them).</summary>
         private static readonly Dictionary<string, string> EnergySiteEnglish = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance",
+            ["hücre"] = "cell", ["besleme"] = "supply", ["parça kaybı"] = "part loss", ["motor"] = "motor", ["hücre direnci"] = "cell resistance", ["hücre yangını"] = "cell fire",
             ["Peltier"] = "Peltier", ["fan havası"] = "fan's air", ["pompa"] = "pump", ["mıknatıs"] = "magnet", ["bobin"] = "coil", ["kablo"] = "cable", ["yatak"] = "bearing", ["temas"] = "contact", ["temas (zemin)"] = "contact (floor)",
             ["sıcak gaz"] = "hot gas", ["çiy"] = "dew", ["havaya"] = "to the air", ["buharlaşma ve kaynama"] = "evaporation and boiling", ["yoğuşma"] = "condensation", ["sıvı kaynağı"] = "liquid source", ["ısı kaynağı"] = "heat source",
             ["motor mili"] = "motor shaft", ["servo mili"] = "servo shaft", ["step motor mili"] = "stepper shaft",

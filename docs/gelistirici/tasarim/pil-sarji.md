@@ -36,7 +36,7 @@
 - NiMH pil gerçekte dolmaya yaklaşırken yavaş yavaş daha az yük alır; modelde eksiksiz alır ve dolunca birden keser. Dolunca görülen küçük gerilim düşüşü (−ΔV) de yoktur.
 - Aşırı şarj edilen lityum pilin gerilimi 4,2 V'un üstüne çıkmaz; yalnız ısınır.
 - Şarj edilen birincil pilin gazı ve sızıntısı yalnız bulgunun metnindedir.
-- Termal kaçağa giren hücrenin enerjisi odaya yazılır; hücreyi ve yanındakileri ısıtmaz.
+- Termal kaçağın ısısı ayrı bir konudur: `hucre-yangini.md`.
 
 ## Doğrulama
 

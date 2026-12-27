@@ -306,7 +306,7 @@ namespace RobotTwin.CoreSim.Analog.Devices
             Thermal.Reset(25.0);
             _polarization = 0.0;
             _coldCut = false;
-            ChemicalStep = LostStep = RefusedCharge = GivenCharge = _burnt = _held = _wasCurrent = _wasPower = 0.0;
+            ChemicalStep = LostStep = RefusedCharge = GivenCharge = _burnt = _fire = _gaveOff = _held = _wasCurrent = _wasPower = 0.0;
             _ran = false;
             UpdateModel();
         }
@@ -460,8 +460,45 @@ namespace RobotTwin.CoreSim.Analog.Devices
         /// <summary>Pack temperature (internal I²R heating against its thermal mass).</summary>
         public ThermalState Thermal { get; } = new ThermalState(25.0, 15.0);
 
-        /// <summary>Lithium packs go into thermal runaway above this temperature.</summary>
-        public double RunawayTempC { get; set; } = 130.0;
+        /// <summary>[hucre-yangini] The temperature a pack fails at: a lithium-ion cell's separator melts at 130 °C, lithium iron phosphate holds to 195 °C, the watery ones leak at 95 °C.</summary>
+        public double RunawayTempC { get => _failsAt ?? (Chemistry == BatteryChemistry.LiFePO4 ? 195.0 : IsLithium ? 130.0 : 95.0); set => _failsAt = value; }
+
+        private double? _failsAt;
+
+        /// <summary>[hucre-yangini] Whether it catches fire as it fails: a lithium iron phosphate cell only gives off gas.</summary>
+        internal bool Burns => IsLithium && Chemistry != BatteryChemistry.LiFePO4;
+
+        /// <summary>
+        /// [hucre-yangini] The heat its own body takes as it runs away, against the electrical energy it held, and how fast (s). An
+        /// 18650 gives off 1.28–1.63 times that energy and keeps 20–30 % of it, the rest leaves with the gas and what is thrown out
+        /// (NASA's fractional calorimeter); it is through in under two seconds. A lithium iron phosphate cell warms by some 60 K, slowly.
+        /// </summary>
+        private (double Share, double Time) RunawayHeat => Burns ? (1.45 * 0.25, 0.7) : Chemistry == BatteryChemistry.LiFePO4 ? (0.15, 600.0) : (0.0, 1.0);
+
+        private double _fire, _gaveOff;
+
+        /// <summary>[hucre-yangini] The heat (J) its reactions have put into its body since it was last asked.</summary>
+        internal double TakeFire()
+        {
+            double gave = _gaveOff;
+            _gaveOff = 0.0;
+            return gave;
+        }
+
+        /// <summary>[hucre-yangini] The heat its body holds (J/K); by its chemistry's weight for its capacity while it is not given.</summary>
+        public double HeatCapacity { get; set; }
+
+        /// <summary>[hucre-yangini] J/K for one ampere-hour of one cell: an 18650's 47 g, an AA cell's 23 g and so on, at 1 J/(g·K).</summary>
+        private double HeatCapacityPerAh => Chemistry switch
+        {
+            BatteryChemistry.LithiumIon => 15.7,
+            BatteryChemistry.LithiumCoin => 13.6,
+            BatteryChemistry.LiFePO4 => 25.0,
+            BatteryChemistry.NiMH => 13.5,
+            BatteryChemistry.LeadAcid => 57.0,
+            BatteryChemistry.ZincCarbon => 17.0,
+            _ => 9.2
+        };
 
         public bool IsLithium =>
             Chemistry == BatteryChemistry.LithiumIon || Chemistry == BatteryChemistry.LiFePO4 || Chemistry == BatteryChemistry.LithiumCoin;
@@ -498,20 +535,23 @@ namespace RobotTwin.CoreSim.Analog.Devices
             _held = held;
 
             // The heat of its resistance, its polarisation and what it cannot store; small packs heat fast, big packs slowly.
-            Thermal.ThermalCapacitance = Math.Max(1.5, 27.0 * CapacityAh * Cells);
+            Thermal.ThermalCapacitance = HeatCapacity > 0.0 ? HeatCapacity : Math.Max(1.5, HeatCapacityPerAh * CapacityAh * Cells);
             Thermal.ThermalResistance = Math.Max(4.0, 30.0 / Math.Sqrt(Math.Max(0.05, CapacityAh * Cells)));
-            Thermal.Advance(ctx.Dt > 0.0 ? Math.Max(0.0, LostStep / ctx.Dt) : 0.0, ctx.Dt, ctx.AmbientTempC);
+            double fire = _fire > 0.0 ? _fire * (1.0 - Math.Exp(-ctx.Dt / RunawayHeat.Time)) : 0.0;
+            _fire -= fire;
+            _gaveOff += fire;
+            Thermal.Advance(ctx.Dt > 0.0 ? Math.Max(0.0, (LostStep + fire) / ctx.Dt) : 0.0, ctx.Dt, ctx.AmbientTempC);
             if (ctx.EnableDamage && !IsFailed)
             {
-                double limit = IsLithium ? RunawayTempC : 95.0;
-                if (Thermal.TemperatureC >= limit)
+                if (Thermal.TemperatureC >= RunawayTempC)
                 {
-                    Fail(FailureMode.Open, IsLithium ? EventCodes.BatteryRunaway : EventCodes.BatteryOverheated, IsLithium
+                    Fail(FailureMode.Open, Burns ? EventCodes.BatteryRunaway : EventCodes.BatteryOverheated, Burns
                         ? $"termal kaçak: {Thermal.TemperatureC:F0} °C, hücre alev aldı ({Math.Abs(Current):F1} A)"
-                        : $"aşırı ısındı ve sızdırdı ({Thermal.TemperatureC:F0} °C)", IsLithium
+                        : $"aşırı ısındı ve sızdırdı ({Thermal.TemperatureC:F0} °C)", Burns
                         ? Invariant($"thermal runaway: {Thermal.TemperatureC:F0} °C, the cell caught fire ({Math.Abs(Current):F1} A)")
                         : Invariant($"overheated and leaked ({Thermal.TemperatureC:F0} °C)"), ctx);
                     _burnt = Math.Max(0.0, EnergyLeft - ChemicalStep);
+                    _fire = _burnt * RunawayHeat.Share;
                     StateOfCharge = 0.0;
                 }
             }

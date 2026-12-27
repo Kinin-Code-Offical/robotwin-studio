@@ -100,6 +100,9 @@ namespace RobotTwin.CoreSim.Design
             Devices = devices;
         }
 
+        /// <summary>[hucre-yangini] The part's resolved parameters.</summary>
+        internal IReadOnlyDictionary<string, string> Parameters => _parameters;
+
         public string RefDes { get; }
         public AnalogCircuit Circuit { get; }
         public List<AnalogDevice> Devices { get; }

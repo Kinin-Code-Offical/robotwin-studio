@@ -77,7 +77,7 @@ Son dördü burada depo tutmaz (kendi modelleri tutar). İlk dördünden birinin
 | Yer | Nereden → nereye |
 | --- | --- |
 | hücreler (yük × doluluklarının gerilimi), beslemeler (V·I) | Kimyasal → Elektrik, Oda → Elektrik |
-| yanan hücrede kalan enerji | Kimyasal → Oda |
+| yanan hücrede kalan enerji; tepkimelerinin gövdesinde bıraktığı ısı | Kimyasal → Oda; Oda → Isıl |
 | parçaların kaybı, hücrenin iç direnci ve saklayamadığı yük, motorun bakır, sürtünme ve dişli kaybı, Peltier'in girişi | Elektrik → Isıl |
 | kabloların bakırı ve fiş temasları; fanın kanatlarından havaya | Elektrik → Oda |
 | motorun, servonun ve step motorun mili | Elektrik → Mekanik |

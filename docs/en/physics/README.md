@@ -77,7 +77,7 @@ The last four keep no store here (their own models do). What one of the first fo
 | Site | From → to |
 | --- | --- |
 | cells (charge × their charge's voltage), supplies (V·I) | Chemical → Electrical, Room → Electrical |
-| the energy left in a cell that burnt | Chemical → Room |
+| the energy left in a cell that burnt; the heat its reactions leave in its body | Chemical → Room; Room → Thermal |
 | the parts' losses, a cell's internal resistance and the charge it cannot store, a motor's copper, friction and gear losses, a Peltier's input | Electrical → Thermal |
 | the cables' copper and plug contacts; a fan's blades into the air | Electrical → Room |
 | a motor's, a servo's and a stepper's shaft | Electrical → Mechanical |

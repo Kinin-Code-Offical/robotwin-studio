@@ -913,6 +913,10 @@ namespace RobotTwin.CoreSim.Sandbox
                     if (i < _batteryLossJ.Length) _batteryLossJ[i] = 0;
                     n.Power += q;
                     Energy.Book(EnergyAccount.Electrical, EnergyAccount.Thermal, q * h, "hücre direnci");
+                    double fire = _batteryThermal[i].Battery.TakeFire();   // [hucre-yangini] of what its reactions give off, the share its body keeps
+                    if (fire <= 0) continue;
+                    n.Power += fire / h;
+                    Energy.Book(EnergyAccount.Room, EnergyAccount.Thermal, fire, "hücre yangını");
                 }
             }
 
