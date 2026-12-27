@@ -278,7 +278,7 @@ namespace RobotWin.Studio.Pages
                 if (changed) Mark("  ·  " + Lang.T("diskte değişti"), "B.Warning");
             }
 
-            FileTitle.Inlines.Add(new Run((_unreadable != null ? "  ·  " + Lang.T("salt okunur") : string.Empty) + "     " + _folder.Subtitle));
+            FileTitle.Inlines.Add(new Run((_unreadable != null ? "  ·  " + Lang.T("salt okunur") : string.Empty) + "     " + (_folder is BoardCode ? Lang.T(_folder.Subtitle) : _folder.Subtitle)));
         }
 
         /// <summary>The dot of a file with unsaved text, in the explorer.</summary>

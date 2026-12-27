@@ -79,7 +79,7 @@ namespace RobotWin.Studio.Pages
                     return;
                 }
 
-                OnBuild(this, new RoutedEventArgs());
+                if (_folder != null) App.SnapshotHold = Build(_folder, _folder.Board ?? _target);
                 return;
             }
 

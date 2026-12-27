@@ -100,7 +100,7 @@ Every solver is checked against problems with a known answer: analytic solutions
 | Mechanics | <!--d:mech.terminal-->Terminal velocity of a sphere in air | 8.5568 m/s | 8.5567 m/s | ≈0 % | ±0.5 % |
 | Flexible bodies | <!--d:flex.ruler-sag-->Steel ruler, tip sag under its own weight (q·L⁴/(8·E·I)) | 4.678 mm | 4.652 mm | −0.6 % | ±3 % |
 | Flexible bodies | <!--d:flex.plate-f1-->Cantilever square plate, first frequency (Leissa) | 42.31 Hz | 42.34 Hz | +0.08 % | ±3 % |
-| Flexible bodies | <!--d:flex.bar-held-->Steel bar held at both ends, +50 K: thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.95 MPa | +0.01 % | ±1 % |
+| Flexible bodies | <!--d:flex.bar-held-->Steel bar held at both ends, +50 K: thermal stress (−E(T)·α·ΔT) | −119.97 MPa | −119.84 MPa | +0.11 % | ±1 % |
 | Flexible bodies | <!--d:flex.bimetal-->Bimetal strip's curl, +49.7 K (Timoshenko) | 6.930 mm | 6.933 mm | +0.05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Cantilever tip deflection (Timoshenko) | 0.20156 mm | 0.19993 mm | −0.81 % | −3 / +2 % |
 | FEM | <!--d:fem.adaptive-kt#2-->Plate with a hole, Kt, the mesh refined by its error estimate | 3.133 | 3.151 | +0.6 % | ±3 % |
@@ -158,7 +158,7 @@ dotnet build RobotWinStudio.sln -c Debug
 builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 ```
 
-Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.15.14` → `builds\installer\release\RobotWinStudio-Setup-0.15.14.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
+Installer (needs Visual Studio C++ tools): `powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.15.15` → `builds\installer\release\RobotWinStudio-Setup-0.15.15.exe` and the components it downloads (`*.rwpack`), proven by installing them all into a portable folder. Pushing a `v*` tag runs `.github/workflows/release.yml`, which builds every release file on the system it is for (the installer and its components, the portable zip, the Windows and Linux headless packages, the source archives), checks that the portable app starts on its own .NET and that the headless simulators run, and attaches them with `SHA256SUMS.txt` to the GitHub release. See [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).
 
 ## Tests
 
@@ -363,7 +363,7 @@ Her çözücü sonucu bilinen problemlerle sınanır: analitik çözümler, yay�
 | Mekanik | <!--d:mech.car-torque-->Sabit torkla araba ivmesi | 0,9714 m/s² | 0,9714 m/s² | ≈0 % | ±5 % |
 | Esnek gövde | <!--d:flex.ruler-sag-->Çelik cetvelin kendi ağırlığıyla uç sehimi (q·L⁴/(8·E·I)) | 4,678 mm | 4,652 mm | −0,6 % | ±3 % |
 | Esnek gövde | <!--d:flex.plate-f1-->Konsol kare plakanın ilk frekansı (Leissa) | 42,31 Hz | 42,34 Hz | +0,08 % | ±3 % |
-| Esnek gövde | <!--d:flex.bar-held-->İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,95 MPa | +0,01 % | ±1 % |
+| Esnek gövde | <!--d:flex.bar-held-->İki ucu tutulu çelik çubuk, +50 K: ısıl gerilme (−E(T)·α·ΔT) | −119,97 MPa | −119,84 MPa | +0,11 % | ±1 % |
 | Esnek gövde | <!--d:flex.bimetal-->Bimetal şeridin kıvrılması, +49,7 K (Timoshenko) | 6,930 mm | 6,933 mm | +0,05 % | ±3 % |
 | FEM | <!--d:fem.cantilever-tip-->Konsol uç sehimi (Timoshenko) | 0,20156 mm | 0,19993 mm | −0,81 % | −3 / +2 % |
 | FEM | <!--d:fem.cantilever-root-->Konsol kök gerilmesi | 60,00 MPa | 60,06 MPa | +0,11 % | ±5 % |
@@ -414,13 +414,13 @@ Mekanik, FEM ve ısı teoriyle binde birler düzeyinde uyuşur; en büyük sapma
 
 | Komut | Etki |
 | --- | --- |
-| `RobotWinStudio-Setup-0.15.14.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
+| `RobotWinStudio-Setup-0.15.15.exe /S` | Sessiz kurulum (bu kullanıcı için, tam; var olan bir kurulumu aynı tür ve bileşenlerle günceller) |
 | `... /TYPE=lite`, `/TYPE=full`, `/COMPONENTS=app,arduino,occt` | Kurulum türü ya da tam olarak bu bileşenler |
 | `... /LANG=tr`, `/LANG=en` | Uygulamanın dili |
 | `... /S /ALLUSERS` | Tüm kullanıcılar için (`Program Files`, yönetici izni gerekir) |
 | `... /S /D=C:\Araclar\RobotWin` | Kurulum klasörünü seçer |
 | `... /S /PORTABLE /D=E:\RobotWin` | Taşınabilir: yalnızca dosyaları açar (USB bellek için; kısayol ve kayıt defteri yok) |
-| `... /SOURCE=D:\RobotWin-0.15.14` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
+| `... /SOURCE=D:\RobotWin-0.15.15` | Bileşenleri GitHub yerine bu klasörden (internetsiz) ya da bir adresten al |
 | `... /NODESKTOP`, `/NOTYPES`, `/LAUNCH`, `/PASSIVE` | Masaüstü kısayolu yok, dosya türü ilişkilendirmesi yok, kurulumdan sonra başlat, soru sormadan yalnız ilerlemeyi göster |
 
 **İsteğe bağlı derleyiciler** (yalnızca kendi kodunuzu derlemek için; hazır örnekler derlenmiş olarak gelir):
@@ -588,8 +588,8 @@ builds\RobotWin.Studio\Debug\net10.0-windows\RobotWinStudio.exe
 Çıktılar `builds\<proje adı>\` altına gider (`Directory.Build.props`). Kurulum dosyası üretmek için Visual Studio C++ araçları gerekir:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.15.14
-# -> builds\installer\release\RobotWinStudio-Setup-0.15.14.exe ve indirdiği bileşenler (*.rwpack)
+powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -Version 0.15.15
+# -> builds\installer\release\RobotWinStudio-Setup-0.15.15.exe ve indirdiği bileşenler (*.rwpack)
 ```
 
 Ayrıntılar: [docs/SETUP_WINDOWS.md](docs/SETUP_WINDOWS.md), [docs/BUILD_RELEASE.md](docs/BUILD_RELEASE.md).

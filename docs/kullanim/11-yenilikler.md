@@ -2,6 +2,62 @@
 
 Her sürümde neyin geldiği, neyin değiştiği ve neyin düzeltildiği. Uygulama güncellendikten sonraki ilk açılışta başlangıç sayfası bu sürümün yeniliklerini gösterir; bu sayfaya her zaman **Yardım → 11. Yenilikler** ile ulaşabilirsiniz. Tüm teknik ayrıntılar (İngilizce): [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.15 — 27 Aralık 2026 (Erken erişim)
+
+**Montajda parçalar yüzünden, deliğinden, kenarından ya da köşesinden tutulup bağlanıyor. Arıza tespiti API'den de sorulabiliyor ve devrenin enerjisinin nereye gittiğini, hangi parçanın sınırını aştığını, step motorun kaç adım kaçırdığını söylüyor. Kartların ve modüllerin uçları gerçekteki gibi korunuyor, gerçekteki gibi yanıyor. Su altında duran, bardağa giren ve suya düşen parçalar doğru kalkıyor. Arayüzde kullanırken bulunan yirmiye yakın kusur düzeldi.**
+
+### Yenilikler
+
+- **Bağ paneli:** imlecin altındaki yüz, delik, mil, kenar ya da köşe aydınlanır; Tab aynı yerdeki sıradakine geçer, süzgeç yalnız istenen türü seçtirir. İki seçim listede durur, her biri tek başına değiştirilir. İki yüzün tam ortası ara referans olarak seçilebilir; parça, bağ onaylanmadan yeni yerinde gösterilir.
+- **Cetvel** aynı seçimleri kullanır: yüzler, delik ve mil eksenleri, kenarlar, köşeler.
+- **Kısıtın kaynağı** damlalıkla sahneden seçilir: imlecin altındaki parça çerçevelenir, tık onu kaynak yapar.
+- **Arıza tespiti API'den** (`circuit.diagnose`, `circuit.part`): çizimde ya da çalışan devrede, araçta ve dünyada neyin yanlış olduğunu, neden önemli olduğunu ve ne yapılacağını söyler.
+- **Devrenin enerjisi** (`circuit.energy`) ve **beslemeleri** (`circuit.supplies`) parça parça sorulur: ne verildi, ne ısı oldu, ne işe dönüştü; hangi parça ne kadar gerilim gördü, kaç kez düştü.
+- **Arıza tespiti daha çok şey görür:** kontaktan geçen akım, step motorun kaçırdığı adımlar, sürücüye fazla gelen besleme, ters bağlanan besleme, bağlanmamış toprak, iki ucu birleşmiş parça, 74HC çıkışına bağlanan röle, ters takılan fan ve buzzer.
+- **Uçlar gerçekteki gibi korunur ve yanar:** Arduino'nun ucu fazlasını beslemeye geçirir, ESP32'nin ucu yanar; besleme sınırını aşan on dokuz tür modül, fazla yüklenen potansiyometre ve bobin de yanar. Kendini toparlayan sigorta soğuyunca yeniden iletir.
+- **Pilin deşarj oranı** (C) etiketindeki gibi yazılır; yaşı ve çevrim sayısı ayarlarındadır.
+- **MS5611, MS5837 ve ADXL375** programa yanıt verir; MCP2515, GY-521, GY-271 ve ADXL375'in kesme uçları kartı uyarır. Aynı I²C adresindeki modüllerin hepsi yanıtlar.
+- **Devreden FMU API'den** (`circuit.export_fmu`), oda sıcaklığı ve kendi parçalarınızla.
+- **Dişli, kasnak, rulman, mil, vidalı mil ve kremayer API'den** eklenir ve durdukları yere göre birbirine bağlanır.
+- **`parts.describe`** bir parçanın hangi ayarları aldığını, birimleriyle söyler; **`object.features`** bir parçanın yüzlerini, deliklerini ve kenarlarını listeler.
+- **Gevrek malzemenin Weibull modülü** malzeme düzenleyicisinde yazılır.
+
+### Değişenler
+
+- **Step motor** yarı sürede hesaplanır: hazır Z ekseni saniyede 79 500 yerine 41 000 çözüm ister.
+- **API'nin gerçekçi resmi** yaklaşık iki kat hızlı çizilir; ekran kartı kullanıldıktan sonra program 14 yerine 0,2 saniyede kapanır.
+- **Gerilme hesabı** parçaları yan yana çözer: bir arabanın tamamı 177 yerine 110 saniyede.
+- **Kumaş:** serili duran örtü baştan hesaplanmaz, ayrı duran örtüler yan yana çözülür (dört örtülü dünya 2,5–3 kat hızlı).
+- **Mafsallı parça yığını** iki ile dört kat hızlı hesaplanır.
+- **Isınan küçük parçalar** dünyayı uyanık tutmaz: hazır ışıklar dünyası üçte bir sürede koşar.
+- **Step sürücüsü** RST ve SLP uçları bağlanınca çalışır, masadaki gibi. **Rölenin ortak kontağı** karşıya 1,4 milisaniyede geçer.
+- **Cam, seramik, beton ve akrilik** kendilerini çeken gerilmeyle yorulur, basanla değil.
+- **Bobin** doyunca endüktansını yitirir: 2,1 amperlik 100 µH bobin 12 voltta 60 mikrosaniyede 6 değil 20 ampere çıkar. **Bobinin ve rölenin sargısı** ısındıkça direnci artar; 5 voltluk röle 24 voltta yanar.
+- **Hazır örnekler** İngilizcede ve API'de bütünüyle İngilizce açılır.
+- **Paneller ve raporlar** kendini açıklayan cümleler taşımaz, yalnız değerleri gösterir.
+
+### Düzeltmeler
+
+- **Su altında:** tabana yaslanan ya da kenarıyla duran parça kaldırılır, aşağı bastırılmaz; derindeki ince levha taşırdığı su kadar kalkar; bardağın içi ile dışındaki su birbirine geçmez; suya düşen parçanın altındaki su sıkışık kalmaz.
+- **Dalgada** yüzen parça suyla birlikte gider; tekne kendiliğinden yana yatmaz.
+- **Hava akışında** cismin arkasındaki iz kendiliğinden salınır; sonuç cismin gözeneklerin neresinde durduğuna bağlı değildir.
+- **Kum ve çamurda** teker zıplamadan yuvarlanır, bıraktığı iz hıza ve hesap adımına bağlı değildir.
+- **Kablolar** kenarın üstünden sürtünmeyle durur, masada kendiliğinden kaymaz; ucundaki hafif parçayı titretmez. **Kumaş** durulur ve altından kayanı tutmaz.
+- **Ağır yükün altındaki hafif yığın** durur; titremez, yükü fırlatmaz. **Gevşek bir levhadaki teker** kendi dingilinde yuvarlanır. **Mafsallarda hızla dönen parçalar** kendiliğinden enerji kazanmaz, uzaktaki bir cisim bir makinenin gidişini değiştirmez.
+- **Vidalı parçalar** ısıyı değdikleri yüzden geçirir: soğutucusuna vidalanan transistör olduğundan çok sıcak görünüyordu. **Kontrplak** kendi düzleminde olduğundan beş kat sert sayılıyordu.
+- **Hazır üretim hattında** kablolar kolilerin yolundan alındı; adımı kaçıran step motor bilgisayarın yüküne göre değil, gerçekte kaydığı kadar kayar.
+- **Hazır çizgi izleyen araç** mat bantta çizgisini tutar, kaybettiğini arar; iki tekeri aynı hizadadır ve araç yerinde dönebilir.
+- **0,1 gramdan hafif parçalar** kendi ağırlıklarıyla ısınır ve soğur. **Acil durdurma butonu, emniyet rölesi ve kapı anahtarı** gerçek ağırlığındadır (190, 200 ve 110 gram).
+- **Toprak simgesi olmayan devre** gerilimleri beslemenin eksi ucundan ölçer.
+- **Okunamayan değer** söylenir: dosyada "47 kohmm" yazan direnç sessizce 1 kΩ sayılıyordu. Kendi parçalarınız projeyle, dünyayla ve FMU ile birlikte gider.
+- **Beslemesi ölen op-amp ya da servo,** zayıf beslemedeki motor sürücüsü simülasyonu durdurmaz.
+- **Termometreler** masada ve araçta odanın sıcaklığını okur; BMP280 ölçümünü kendi süresinde yapar.
+- **Uno** 5 V'ta kırmızı boyanmaz; yanmış çip "besleme düşük" değil, "Çip yanmış" der. Toprağı bağlanmamış Uno ve Nano çalışmaz.
+- **Bağlar:** mil ile yüz arasındaki dik ve paralel bağ yüzün kendisine göre ölçülür; 0° ve 180° tam tutar.
+- **Çizimde** çemberin ve dikdörtgenin ikinci tıklaması kaybolmaz. **Bir değer yazdıktan sonra düğmeye ilk tıklama** kaybolmaz.
+- **Kamera takibi** parça bırakılınca sürer, simülasyon durunca parçayla başa döner. **Yeni proje penceresi** şablon seçince kaymaz, küçük ekrana sığar. Patlatılmış görünüm ve boşluk pencereleri parçanın üstüne değil yanına açılır. Şablondan açılan projenin giriş sayfasındaki kartı resmini hemen gösterir.
+- **Sunucu kapanırken bağlanan istemci** (API, Modbus) programı düşürmez.
+
 ## 0.15.14 — 26 Aralık 2026 (Erken erişim)
 
 **Parçalar yapıldıkları gibi kırılıyor: baskı katmanlarının arasından, ahşap ve kontrplak lifi boyunca ayrılıyor, cam ve beton çekilince basılınca taşıdığının küçük bir payında kopuyor, zayıf vuruş yarıda duran bir çatlak bırakıyor. Kart üstündeki parçalar lehiminden sökülüyor, yapıştırıcı kenarından açılıyor. Araç kendi modüllerini okuyor, istenen hızı tutuyor, geri gidiyor, dört tekerle ve kodlayıcılı motorla da yürüyor; kendisi, zemini ve kolları API'den kuruluyor. Büyük parçaların gerilme hesabı üçte bir bellek istiyor.**

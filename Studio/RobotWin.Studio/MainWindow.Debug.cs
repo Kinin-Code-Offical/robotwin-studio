@@ -243,7 +243,7 @@ namespace RobotWin.Studio
         /// The Yazmaçlar and Zaman çizelgesi tabs are checked at the stops too; --fault debug-registers / debug-timeline
         /// leaves that tab in front.
         /// </summary>
-        internal async void RunDebugCheck(string logPath, string front = "e2e")
+        internal async Task RunDebugCheck(string logPath, string front = "e2e")
         {
             var log = new StringBuilder();
             int failures = 0;
@@ -288,7 +288,7 @@ namespace RobotWin.Studio
                 _code.Uploaded += OnUp;
                 _code.Upload();
                 var t0 = DateTime.UtcNow;
-                while (!uploaded && (DateTime.UtcNow - t0).TotalSeconds < 90) await Task.Delay(100);
+                while (!uploaded && (DateTime.UtcNow - t0).TotalSeconds < 300) await Task.Delay(100);
                 _code.Uploaded -= OnUp;
                 Check(uploaded, "kod derlendi ve karta yüklendi (dünya çalışıyor)");
                 bool hasInfo = FirmwareDebugger.ProgramFor(key)?.Info != null;

@@ -147,5 +147,16 @@ namespace RobotTwin.CoreSim.Tests.Analysis
             cancel.CancelAfter(50);
             Assert.ThrowsAny<OperationCanceledException>(() => new StressLanes(100).Run(turns.Skip(3).ToArray(), 4, cancel.Token));
         }
+
+        /// <summary>[iptal-serit] Stopped before the first of them began: that is told, not taken for all of them done.</summary>
+        [Fact]
+        public void StoppedBeforeItBeganIsStoppedNotDone()
+        {
+            using var cancel = new CancellationTokenSource();
+            cancel.Cancel();
+            int begun = 0;
+            Assert.ThrowsAny<OperationCanceledException>(() => new StressLanes(100).Run(new Action<StressLanes.Lane, CancellationToken>[] { (_, _) => begun++, (_, _) => begun++ }, 2, cancel.Token));
+            Assert.Equal(0, begun);
+        }
     }
 }

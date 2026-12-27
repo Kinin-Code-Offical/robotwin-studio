@@ -530,7 +530,7 @@ namespace RobotWin.Studio
                 _palette.Open(PaletteCommands, "tema", _current);
             }
             if (fault != null && fault.StartsWith("learning:", StringComparison.Ordinal) && int.TryParse(fault.Substring(9), out int learnLevel)) StartLearningGuide(learnLevel);   // [learning]
-            if (fault is "debug-e2e" or "debug-registers" or "debug-memory" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
+            if (fault is "debug-e2e" or "debug-registers" or "debug-memory" or "debug-timeline" or "debug-timeline-scope" or "debug-unified" && App.SnapshotPath != null) App.SnapshotHold = RunDebugCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"), fault.Substring("debug-".Length));   // [debug]
             if (fault == "tabs" && App.SnapshotPath != null) RunTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [tabs]
             if (fault == "part-tabs" && App.SnapshotPath != null) RunPartTabsCheck(Path.ChangeExtension(App.SnapshotPath, ".txt"));   // [parca-sekme]
             if (fault == "template-split" && App.SnapshotPath != null) File.WriteAllText(Path.ChangeExtension(App.SnapshotPath, ".txt"), TemplateProject.Check());   // [montaj-ortami]

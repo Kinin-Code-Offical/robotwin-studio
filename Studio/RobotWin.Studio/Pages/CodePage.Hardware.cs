@@ -161,8 +161,18 @@ namespace RobotWin.Studio.Pages
             W.Status = status;
         }
 
+        /// <summary>How the lines of a build log begin that are ours, not a compiler's.</summary>
+        private static readonly string[] OurLines = { "MSVC araçları ", "ESP32 katmanı", "çizim süreci (yalıtım)", "kütüphane: ", "derleme + bağlama: ", "toplam: " };
+
         /// <summary>[gunluk-dili] The build log is a text box, which nothing translates: a sentence of our own in it is translated here, a compiler's output stays as it is.</summary>
-        private static string LogText(string log) => log.Contains('\n') ? log : Shell.Lang.T(log);
+        private static string LogText(string log)
+        {
+            if (!log.Contains('\n')) return Shell.Lang.T(log);
+            var lines = log.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+                if (Array.Exists(OurLines, start => lines[i].StartsWith(start, StringComparison.Ordinal))) lines[i] = Shell.Lang.T(lines[i].TrimEnd('\r'));
+            return string.Join("\n", lines);
+        }
 
         /// <summary>A line of arduino-cli's output into the build log (from any thread).</summary>
         private void Log(string line) => Dispatcher.BeginInvoke(() =>

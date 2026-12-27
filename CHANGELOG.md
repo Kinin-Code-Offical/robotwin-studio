@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.15] - 2026-12-27 (Early access)
+
 ### Added
 
 - A constraint's source is picked in the view: the button beside the source list, then a click on the part; the part under the pointer is outlined, Esc lets go. [kisit-sec]
@@ -74,6 +76,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A stress calculation stopped before its first part had begun is told as stopped, not taken as done.
 - The compiler's log on the Code page speaks the chosen language where the sentence is ours. [gunluk-dili]
 - **The ready line follower's two wheels stand in line.** One stood 45 mm ahead of the other, so it was dragged sideways in every turn, and the car turned at 1.6 rad/s when asked for 2. Tests: LineFollowerTests [es-eksen]
 - Parts put into each other are pushed apart, not thrown, and a jammed part is not thrown by what hangs on it. [kama-kilidi] [sikisik-mentese]

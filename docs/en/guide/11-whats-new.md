@@ -2,6 +2,62 @@
 
 What each release brought, changed and fixed. After an update, the first start shows this release's news on the start page; this page is always under **Help → 11. What's new**. Every technical detail: [CHANGELOG.md](https://github.com/Kinin-Code-Offical/robotwin-studio/blob/main/CHANGELOG.md).
 
+## 0.15.15 — 27 December 2026 (Early access)
+
+**In an assembly, parts are held by a face, a hole, an edge or a corner and mated by it. Fault finding can be asked through the API too, and tells where a circuit's energy goes, which part is past its rating and how many steps a stepper has lost. The pins of boards and modules are protected as the real ones are, and burn out as they do. What stands under water, stands in a cup or falls into water is lifted as it should be. Some twenty faults of the interface, found by using it, are put right.**
+
+### Added
+
+- **A panel for mates:** the face, hole, shaft, edge or corner under the pointer lights up; Tab goes to the next one there, and a filter picks one sort only. The two picks stand in a list and each is changed by itself. The middle between two faces can be picked as a reference, and the part is shown in its new place before the mate is made.
+- **The ruler** picks the same things: faces, hole and shaft axes, edges, corners.
+- **A constraint's source** is picked in the view with a pipette: the part under the pointer is outlined, a click makes it the source.
+- **Fault finding through the API** (`circuit.diagnose`, `circuit.part`): what is wrong in a drawing or in a running circuit, vehicle or world, why it matters and what to do.
+- **A circuit's energy** (`circuit.energy`) and **supplies** (`circuit.supplies`), part by part: what was given, what became heat and what became work; what voltage each part saw and how often it dipped.
+- **Fault finding sees more:** the current through contacts, a stepper's lost steps, too high a supply on a motor driver, a supply wired the wrong way round, a missing ground wire, a part with its ends joined, a relay on a 74HC output, a fan or a buzzer wired backwards.
+- **Pins are protected, and burn, as the real ones do:** an Arduino's pin passes what is too much into its supply, an ESP32's burns out; so do nineteen kinds of module past their supply's limit, and an overloaded potentiometer or inductor. A resettable fuse conducts again once it is cold.
+- **A battery's discharge rate** (C) is typed as on its label; its age and cycle count are among its settings.
+- **The MS5611, MS5837 and ADXL375** answer a program, and the interrupt pins of the MCP2515, GY-521, GY-271 and ADXL375 reach the board. All modules at one I²C address answer.
+- **A circuit's FMU through the API** (`circuit.export_fmu`), with the room's temperature and your own parts.
+- **Gears, pulleys, bearings, shafts, lead screws and racks through the API,** joined to one another by where they stand.
+- **`parts.describe`** tells which settings a part takes, with their units; **`object.features`** lists a part's faces, holes and edges.
+- **A brittle material's Weibull modulus** is typed in the material editor.
+
+### Changed
+
+- **A stepper motor** is worked out in half the time: the ready Z axis takes 41,000 solves a second instead of 79,500.
+- **The API's realistic picture** is drawn about twice as fast, and the program closes in 0.2 seconds instead of 14 after using the graphics card.
+- **Stress** is solved for several parts side by side: a whole car in 110 seconds instead of 177.
+- **Cloth:** a sheet that lies still is not worked out again, and sheets apart from one another are solved side by side (a world of four runs 2.5 to 3 times as fast).
+- **A heap of jointed parts** is worked out two to four times as fast.
+- **Small parts that warm up** let a world rest: the ready lights run in a third of the time.
+- **A stepper driver** runs once its RST and SLP pins are wired, as on the bench. **A relay's common contact** takes 1.4 milliseconds to cross over.
+- **Glass, ceramic, concrete and acrylic** wear by the stress that pulls them, not by the one that presses.
+- **An inductor** loses inductance as it saturates: 100 µH rated 2.1 A reaches 20 A, not 6, after 60 microseconds on 12 V. **The windings of inductors and relays** gain resistance as they warm, and a 5 V relay burns out on 24 V.
+- **The ready examples** open wholly in English, in the app and through the API.
+- **Panels and reports** no longer carry sentences that explain them; they show their values only.
+
+### Fixed
+
+- **Under water:** a part leaning on the floor or standing on its edge is lifted, not pressed down; a thin plate in the deep is lifted by what it displaces; the water in a cup and the water round it stay apart; the water under what falls into it is not left pressed together.
+- **On waves** what floats goes with the water, and a boat does not lie over by itself.
+- **In an air flow** the wake behind a body swings by itself, and the result does not hang on where the body stands in its cells.
+- **In sand and mud** a wheel rolls instead of hopping, and the rut it leaves does not hang on its speed or on the calculation step.
+- **Wires** are held on an edge by friction, do not creep over a table and do not shake a light part at their end. **Cloth** comes to rest and does not hold back what slides under it.
+- **A pile of light things under a heavy load** stands still; it does not shake or throw the load. **A wheel on a loose plate** rolls on its own axle. **What whirls on joints** gains no energy from nothing, and nothing far away changes how a machine goes.
+- **Screwed parts** pass heat through the face they meet on: a transistor on its heatsink was shown far too hot. **Plywood** was taken five times too stiff in its own plane.
+- **On the ready production line** the wires are out of the cartons' way; a stepper that is out of step slips as much as it would, however busy the computer is.
+- **The ready line follower** holds the matte tape and looks for a line it has lost; its two wheels stand in line, and it can turn on the spot.
+- **Parts lighter than 0.1 gram** warm and cool by their own weight. **The emergency stop, the safety relay and the door switch** weigh what the real ones do (190, 200 and 110 grams).
+- **A circuit without a ground symbol** measures from its supply's minus end.
+- **A value that cannot be read** is told of: a resistor written "47 kohmm" in a file was solved as 1 kΩ without a word. Your own parts go along with a project, a world and an FMU.
+- **An op-amp or a servo whose supply dies,** or a motor driver on a weak supply, does not stop a simulation.
+- **Thermometers** on a bench and a vehicle read the room's temperature; a BMP280 takes its own time to measure.
+- **An Uno** at 5 V is not painted red; a burnt chip says "The chip is burnt out", not that its supply is low. An Uno or a Nano without its ground wire is off.
+- **Mates:** perpendicular and parallel between a shaft and a face are measured to the face itself; 0° and 180° hold exactly.
+- **In a sketch** the second click of a circle or a rectangle is not lost. **The first click on a button after typing a value** is not lost.
+- **The following camera** keeps to its part when it is let go of, and returns with it when the run stops. **The new-project window** does not slide as templates are chosen, and fits a small screen. The exploded view and clearance windows open beside the part, not over it. A project made from a template shows its picture on the start page at once.
+- **A client that connects as a server closes** (API, Modbus) no longer takes the program down.
+
 ## 0.15.14 — 26 December 2026 (Early access)
 
 **Parts break by the way they are made: a print comes apart between its layers, wood and plywood along their grain, glass and concrete give when pulled at a small share of what they bear pressed, and a weak blow leaves a crack that stops. Electronic parts tear off their solder, and glue opens from its edge. A vehicle reads its own modules, keeps the speed asked for, drives backwards, and goes on four wheels and on encoder motors too; the vehicle, its ground and its arms are built through the API. A large part's stress takes a third of the memory.**

@@ -110,6 +110,7 @@ namespace RobotTwin.CoreSim.Analysis.Jobs
             Task.WaitAll(others);
             var first = failed.FirstOrDefault(e => e != null && !(e is OperationCanceledException)) ?? failed.FirstOrDefault(e => e != null);
             if (first != null) ExceptionDispatchInfo.Capture(first).Throw();
+            cancel.ThrowIfCancellationRequested();   // [iptal-serit] stopped before a turn could say so: the rest of them never ran
         }
     }
 }

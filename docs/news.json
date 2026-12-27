@@ -2,6 +2,18 @@
   "version": 1,
   "items": [
     {
+      "id": "2026-12-v0-15-15",
+      "date": "2026-12-27",
+      "title": "0.15.15: yüzünden, deliğinden ve kenarından bağlanan parçalar, API'den arıza tespiti",
+      "body": "- **Montaj:** parçalar yüz, delik, kenar ya da köşeden seçilip bağlanıyor; iki yüzün ortası ara referans oluyor, yeni yeri bağ onaylanmadan görünüyor.\n- **Arıza tespiti:** API'den de soruluyor; devrenin enerjisini, parçaların sınırlarını, step motorun kaçırdığı adımları söylüyor.\n- **Uçlar ve modüller** gerçekteki gibi korunuyor, gerçekteki gibi yanıyor; I²C ve kesme uçları yanıt veriyor.\n- **Su:** tabanda, bardakta ve derinde duran parçalar doğru kalkıyor.\n- **Hız:** step motor yarı sürede, API'nin gerçekçi resmi iki kat hızlı, arabanın gerilme hesabı 177 yerine 110 saniye.\n- **Arayüz:** kullanırken bulunan yirmiye yakın kusur düzeldi.",
+      "link": "https://kinin-code-offical.github.io/robotwin-studio/kullanim/11-yenilikler",
+      "en": {
+        "title": "0.15.15: parts mated by their faces, holes and edges, fault finding through the API",
+        "body": "- **Assembly:** parts are picked and mated by a face, a hole, an edge or a corner; the middle of two faces is a reference, and the new place shows before the mate is made.\n- **Fault finding** through the API too: a circuit's energy, its parts' ratings, the steps a stepper loses.\n- **Pins and modules** are protected and burn out as the real ones do; I²C modules and interrupt pins answer.\n- **Water:** parts on the floor, in a cup and in the deep are lifted as they should be.\n- **Speed:** a stepper motor in half the time, the API's realistic picture twice as fast, a car's stress in 110 seconds instead of 177.\n- **Interface:** some twenty faults found by using it are put right.",
+        "link": "https://kinin-code-offical.github.io/robotwin-studio/en/guide/11-whats-new"
+      }
+    },
+    {
       "id": "2026-12-v0-15-14",
       "date": "2026-12-26",
       "title": "0.15.14: yapıldığı gibi kırılan parçalar, kendi modüllerini okuyan araç",

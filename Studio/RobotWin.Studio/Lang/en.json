@@ -13378,6 +13378,12 @@
   "Çıkıntı": "Boss"
  },
  "patterns": {
+  "ESP32 katmanı {…} s'de derlendi": "ESP32 layer compiled in {0} s",
+  "çizim süreci (yalıtım) derlemesi: çıkış kodu {…}": "sketch process (isolation) build: exit code {0}",
+  "kütüphane: {…} ({…}, {…} kaynak)": "library: {0} ({1}, {2} sources)",
+  "derleme + bağlama: {…} s (çıkış kodu {…})": "compile + link: {0} s (exit code {1})",
+  "toplam: {…} s (ESP32 katmanı derlendi: {…} s, derleyici hazırlığı {…} s)": "total: {0} s (ESP32 layer compiled: {1} s, compiler setup {2} s)",
+  "toplam: {…} s (ESP32 katmanı önbellekten: {…} s, derleyici hazırlığı {…} s)": "total: {0} s (ESP32 layer from the cache: {1} s, compiler setup {2} s)",
   "Hattı yeniden çiz: {…}": "Redraw the net: {0}",
   "{…} parça · elektriksel modelleri yok": "{0} parts · without electrical models",
   "{…} çizgi, {…} daire, {…} yay · {…} kısıt": "{0} lines, {1} circles, {2} arcs · {3} constraints",
