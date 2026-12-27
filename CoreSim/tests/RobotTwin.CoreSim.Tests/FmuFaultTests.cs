@@ -230,8 +230,11 @@ namespace RobotTwin.CoreSim.Tests
                     }
                 }
 
-                Assert.Throws<InvalidDataException>(() => FmuArchive.Open(ms.ToArray()));
-                Assert.True(!Directory.Exists(FmuArchive.CacheRoot) || Directory.EnumerateFiles(FmuArchive.CacheRoot, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) < 1 << 20);
+                byte[] fmu = ms.ToArray();
+                Assert.Throws<InvalidDataException>(() => FmuArchive.Open(fmu));
+                // of this FMU: the tests that run beside this one unpack theirs into the same place
+                string mine = string.Concat(System.Security.Cryptography.SHA256.HashData(fmu).Take(10).Select(b => b.ToString("x2")));
+                Assert.True(!Directory.Exists(FmuArchive.CacheRoot) || Directory.GetDirectories(FmuArchive.CacheRoot, mine + "*").Length == 0);
             }
             finally
             {
