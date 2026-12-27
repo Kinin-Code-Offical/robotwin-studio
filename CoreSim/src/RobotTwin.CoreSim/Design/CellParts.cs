@@ -373,10 +373,10 @@ namespace RobotTwin.CoreSim.Design
             {
                 BuildIo(c, Array.Empty<string>(), new[] { "EXT", "RET" });
                 double volts = c.Num("coil_v", 24), watts = Math.Max(0.1, c.Num("coil_w", 1));
-                c.Add(new Resistor(c.Sub("COIL"), c.Pin("SOL"), c.Pin("GND"), volts * volts / watts));
+                c.Add(ValveCoil.Of(c.Sub("COIL"), c.Pin("SOL"), c.Pin("GND"), volts, watts));   // [valf-bobini]
                 // [pneu] the second coil of a double-solenoid valve; on a single-coil valve the pin goes nowhere
                 bool two = c.Text("valve") == ValveDouble;
-                c.Add(new Resistor(c.Sub("COIL2"), c.Pin("SOL2"), c.Pin("GND"), two ? volts * volts / watts : 10e6));
+                c.Add(two ? ValveCoil.Of(c.Sub("COIL2"), c.Pin("SOL2"), c.Pin("GND"), volts, watts) : new Resistor(c.Sub("COIL2"), c.Pin("SOL2"), c.Pin("GND"), 10e6));
             };
             cylinder.Build = cylinderBuild;
             AddPins(cylinder, new[] { "SOL", "SOL2" }, new[] { "EXT", "RET" });
@@ -471,8 +471,8 @@ namespace RobotTwin.CoreSim.Design
             {
                 BuildIo(c, Array.Empty<string>(), new[] { "EXT", "RET" });
                 double volts = c.Num("coil_v", 24), watts = Math.Max(0.1, c.Num("coil_w", 10));
-                c.Add(new Resistor(c.Sub("COILA"), c.Pin("SOLA"), c.Pin("GND"), volts * volts / watts));
-                c.Add(new Resistor(c.Sub("COILB"), c.Pin("SOLB"), c.Pin("GND"), volts * volts / watts));
+                c.Add(ValveCoil.Of(c.Sub("COILA"), c.Pin("SOLA"), c.Pin("GND"), volts, watts));   // [valf-bobini]
+                c.Add(ValveCoil.Of(c.Sub("COILB"), c.Pin("SOLB"), c.Pin("GND"), volts, watts));
             };
             AddPins(hcyl, new[] { "SOLA", "SOLB" }, new[] { "EXT", "RET" });
             Preset(lib, "hydraulic-cylinder-40x200", "Hidrolik Silindir · Ø40/22 × 200 mm", HydraulicCylinderId, "4/3 valf (kapalı orta), 20 L/dk, uç sensörleri");

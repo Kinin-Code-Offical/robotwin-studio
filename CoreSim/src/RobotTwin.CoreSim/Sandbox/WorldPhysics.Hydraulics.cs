@@ -20,9 +20,12 @@ namespace RobotTwin.CoreSim.Sandbox
 
         internal SceneBody Rod = null!;
         internal SceneJoint Slide = null!;
-        internal Resistor? CoilA, CoilB;
+        internal Coil? CoilA, CoilB;
+
+        /// <summary>[valf-bobini] Whether each coil holds its plunger in.</summary>
+        internal bool HoldsA, HoldsB;
         internal DigitalPin? ExtendedPin, RetractedPin;
-        internal double Bore, RodDiameter, Stroke, Kv, CoilVolts, SealFriction, LoadEstimate, LastX = double.NaN;
+        internal double Bore, RodDiameter, Stroke, Kv, CoilAmps, SealFriction, LoadEstimate, LastX = double.NaN;
         internal string UnitName = string.Empty;
         internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
         internal bool FaultSaid;
@@ -245,7 +248,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 Stroke = Math.Max(0.01, CellParts.Num(p, "stroke", 200) / 1000),
                 // the valve's rating: litres a minute through one edge at a 10 bar drop
                 Kv = Math.Max(0.1, CellParts.Num(p, "flow", 20)) / 60000 / Math.Sqrt(10e5),
-                CoilVolts = Math.Max(1, CellParts.Num(p, "coil_v", 24)),
+                CoilAmps = Math.Max(0.1, CellParts.Num(p, "coil_w", 10)) / Math.Max(1, CellParts.Num(p, "coil_v", 24)),
                 OwnSupply = Math.Max(1, CellParts.Num(p, "supply", 100)) * 1e5,
             };
             cy.RodDiameter = Math.Min(cy.Bore * 0.8, Math.Max(0.008, CellParts.Num(p, "rod", 22) / 1000));
@@ -276,7 +279,7 @@ namespace RobotTwin.CoreSim.Sandbox
 
             if (_circuit?.ComponentRef(o.Id) is { } r)
             {
-                var coils = _circuit.Compiled.DevicesOf(r).OfType<Resistor>().ToList();
+                var coils = _circuit.Compiled.DevicesOf(r).OfType<Coil>().ToList();
                 cy.CoilA = coils.FirstOrDefault(d => d.Id.EndsWith(".COILA", StringComparison.OrdinalIgnoreCase));
                 cy.CoilB = coils.FirstOrDefault(d => d.Id.EndsWith(".COILB", StringComparison.OrdinalIgnoreCase));
                 var pins = IoPins(o);
@@ -358,11 +361,10 @@ namespace RobotTwin.CoreSim.Sandbox
             foreach (var cy in _hydraulicCylinders) StepHydraulicCylinder(cy);
         }
 
-        /// <summary>The coils move the spool (above 70 % of their rated voltage; both or neither: the springs centre it).</summary>
+        /// <summary>The coils move the spool (by their current; both or neither: the springs centre it).</summary>
         private void ReadValve(HydraulicCylinder cy, AnalogSimulator? sim, double dt)
         {
-            double Volts(Resistor? r) => r != null && sim != null ? Math.Abs(sim.NodeVoltage(r.A) - sim.NodeVoltage(r.B)) : 0;
-            bool a = Volts(cy.CoilA) >= 0.7 * cy.CoilVolts, b = Volts(cy.CoilB) >= 0.7 * cy.CoilVolts;
+            bool a = cy.HoldsA = sim != null && ValveCoil.Holds(cy.CoilA, cy.CoilAmps, cy.HoldsA), b = cy.HoldsB = sim != null && ValveCoil.Holds(cy.CoilB, cy.CoilAmps, cy.HoldsB);
             string? fault = FaultNow(cy.Object, cy.Fault, ref cy.FaultSaid);
             if (fault != "valve_stuck") cy.Spool = a && !b ? 1 : b && !a ? -1 : 0;   // a jammed spool stays where it was
             cy.Leak = fault == "internal_leak" ? Math.Max(0, cy.Fault!.Value.Value) / 60000 / 1e5 : 0;   // L/(min·bar) → m³/(s·Pa)

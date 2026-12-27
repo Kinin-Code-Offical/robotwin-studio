@@ -1114,9 +1114,9 @@ namespace RobotTwin.CoreSim.Design
                 c =>
                 {
                     double v = Math.Max(0.1, c.Num("voltage", 12)), i = Math.Max(1e-3, c.Num("current", 0.25));
-                    c.Add(new Resistor(c.RefDes, c.Pin("+"), c.Pin("-"), v / i) { PowerRating = 1.5 * v * i, TempCoefficient = 3930e-6, MaxTempC = 180 });
+                    c.Add(ValveCoil.Of(c.RefDes, c.Pin("+"), c.Pin("-"), v, v * i, c.Num("inductance", 0)));   // [valf-bobini]
                 },
-                P("voltage", "Anma gerilimi", "12", "V"), P("current", "Bobin akımı", "0.25", "A"),
+                P("voltage", "Anma gerilimi", "12", "V"), P("current", "Bobin akımı", "0.25", "A"), P("inductance", "Endüktans", "0", "H"),
                 P("normally", "Enerjisizken", "NC", "", "NC", "NO"))
                 .Pin("+", "1", -3, 0).Pin("-", "2", 3, 0).Size(3, 2);
 

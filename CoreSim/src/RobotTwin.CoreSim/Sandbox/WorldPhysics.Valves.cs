@@ -2,25 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using RobotTwin.CoreSim.Analog.Devices;
+using RobotTwin.CoreSim.Design;
 using RobotTwin.CoreSim.Mechanics;
 
 namespace RobotTwin.CoreSim.Sandbox
 {
     /// <summary>
-    /// [cf-aktuator] A direct-acting solenoid valve for liquids: its coil (a copper resistance in the circuit, drawing less as
-    /// it warms) pulls the plunger in above 70 % of its rated voltage and lets it go under 30 % (a solenoid holds at less than
+    /// [cf-aktuator] A direct-acting solenoid valve for liquids: its coil (<see cref="ValveCoil"/>: copper that draws less as
+    /// it warms, and an inductance) pulls the plunger in and lets it go by its current (a solenoid holds at less than
     /// it needs to pull in); normally closed, or open. In the world its body is the seat in the passage it sits in: shut, it
     /// holds the liquid as any wall does; open, the liquid passes through it, as fast as the passage lets it (an orifice's
     /// √(2gh) and its contraction, the particles' own).
     /// </summary>
     public sealed partial class WorldPhysics
     {
-        /// <summary>A solenoid's pull-in and drop-out voltages, as fractions of its rated voltage.</summary>
-        public const double PullIn = 0.7, DropOut = 0.3;
-
         private sealed class ValveUnit
         {
-            public Resistor Coil = null!;
+            public Coil Coil = null!;
             public SceneBody Seat = null!;
             public string ObjectId = string.Empty;
             public bool NormallyOpen, Energised, Open;
@@ -35,12 +33,12 @@ namespace RobotTwin.CoreSim.Sandbox
             {
                 if (!string.Equals(o.PartId, "solenoid-valve", StringComparison.OrdinalIgnoreCase) || !_items.TryGetValue(o.Id, out var it)) continue;
                 if (_circuit?.ComponentRef(o.Id) is not { } r) continue;
-                var coil = _circuit.Compiled.DevicesOf(r).OfType<Resistor>().FirstOrDefault();
+                var coil = _circuit.Compiled.DevicesOf(r).OfType<Coil>().FirstOrDefault();
                 if (coil == null) continue;
                 var p = ParamsOf(o);
                 var v = new ValveUnit
                 {
-                    Coil = coil, Seat = it.Body, ObjectId = o.Id, Rated = Math.Max(0.1, Read(p, "voltage", 12)),
+                    Coil = coil, Seat = it.Body, ObjectId = o.Id, Rated = Math.Max(1e-3, Read(p, "current", 0.25)),
                     NormallyOpen = p.TryGetValue("normally", out var n) && n.Trim().Equals("NO", StringComparison.OrdinalIgnoreCase)
                 };
                 _valves.Add(v);
@@ -53,8 +51,7 @@ namespace RobotTwin.CoreSim.Sandbox
         {
             foreach (var v in _valves)
             {
-                double volts = Math.Abs(v.Coil.Voltage);
-                v.Energised = v.Energised ? volts >= DropOut * v.Rated : volts >= PullIn * v.Rated;
+                v.Energised = ValveCoil.Holds(v.Coil, v.Rated, v.Energised);   // [valf-bobini] by its current: a coil switched off throws its voltage up
                 bool open = v.NormallyOpen ? !v.Energised : v.Energised;
                 if (open != v.Open) Seat(v, open);
             }

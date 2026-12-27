@@ -20,15 +20,18 @@ namespace RobotTwin.CoreSim.Sandbox
 
         internal SceneBody Rod = null!;
         internal SceneJoint Slide = null!;
-        internal Resistor? Coil;
+        internal Coil? Coil;
         internal DigitalPin? ExtendedPin, RetractedPin;
-        internal double Bore, RodDiameter, Stroke, Supply, Conductance, ExhaustShare, DeadVolume, SealFriction, CoilVolts;
+        internal double Bore, RodDiameter, Stroke, Supply, Conductance, ExhaustShare, DeadVolume, SealFriction, CoilAmps;
         internal double MassA, MassB, TempA, TempB, LastX = double.NaN, RatedSupply;
         internal (MachineFaults.Fault Fault, double At, double Value)? Fault;   // [fault]
         internal bool FaultSaid;
 
         /// <summary>[pneu] The second coil of a double-solenoid valve (SOL2: back); null on a single-coil valve.</summary>
-        internal Resistor? Coil2;
+        internal Coil? Coil2;
+
+        /// <summary>[valf-bobini] Whether each coil holds its plunger in.</summary>
+        internal bool Holds, Holds2;
 
         /// <summary>[d9-8] Single-acting: a 3/2 valve fills the cap end, a spring returns it, the rod end breathes the room.</summary>
         public bool SingleActing { get; internal set; }
@@ -135,7 +138,7 @@ namespace RobotTwin.CoreSim.Sandbox
     /// followed through every exchange (ISO 6358 flow through the valve: choked below the critical pressure ratio, elliptic
     /// above; filling heats it, expansion cools it, the wall brings it back to the room). The pressures push the piston
     /// through a slider whose seals rub; the end stops are the slider's limits. The coil is a real load on its circuit and
-    /// switches the valve above 70 % of its rated voltage, as a solenoid pulls in.
+    /// switches the valve as its current comes and goes (Design/ValveCoil.cs).
     /// </summary>
     public sealed partial class WorldPhysics
     {
@@ -243,7 +246,7 @@ namespace RobotTwin.CoreSim.Sandbox
                 // ISO 6358 sonic conductance, given in L/(s·bar) as catalogues do.
                 Conductance = Math.Max(1e-3, CellParts.Num(p, "flow", 0.4)) * 1e-3 / 1e5,
                 ExhaustShare = Math.Max(0.02, Math.Min(1, CellParts.Num(p, "speed", 100) / 100)),
-                CoilVolts = Math.Max(1, CellParts.Num(p, "coil_v", 24))
+                CoilAmps = Math.Max(0.1, CellParts.Num(p, "coil_w", 1)) / Math.Max(1, CellParts.Num(p, "coil_v", 24))
             };
             cy.RatedSupply = cy.Supply;
             cy.SingleActing = o.PartId == CellParts.CylinderId && p.TryGetValue("action", out var action) && action.Trim() == CellParts.ActionSingle;
@@ -327,8 +330,8 @@ namespace RobotTwin.CoreSim.Sandbox
 
             if (_circuit?.ComponentRef(o.Id) is { } r)
             {
-                cy.Coil = _circuit.Compiled.DevicesOf(r).OfType<Resistor>().FirstOrDefault(d => d.Id.EndsWith(".COIL", StringComparison.OrdinalIgnoreCase));
-                if (cy.Bistable) cy.Coil2 = _circuit.Compiled.DevicesOf(r).OfType<Resistor>().FirstOrDefault(d => d.Id.EndsWith(".COIL2", StringComparison.OrdinalIgnoreCase));
+                cy.Coil = _circuit.Compiled.DevicesOf(r).OfType<Coil>().FirstOrDefault(d => d.Id.EndsWith(".COIL", StringComparison.OrdinalIgnoreCase));
+                if (cy.Bistable) cy.Coil2 = _circuit.Compiled.DevicesOf(r).OfType<Coil>().FirstOrDefault(d => d.Id.EndsWith(".COIL2", StringComparison.OrdinalIgnoreCase));
                 var pins = IoPins(o);
                 cy.ExtendedPin = pins.GetValueOrDefault("EXT");
                 cy.RetractedPin = pins.GetValueOrDefault("RET");
@@ -360,21 +363,19 @@ namespace RobotTwin.CoreSim.Sandbox
 
         private void StepCylinder(MachineCylinder cy, AnalogSimulator? sim, double dt)
         {
-            // The coil pulls the spool in above 70 % of its rated voltage (and drops out below 40 %).
+            // The coil pulls the spool in and lets it go by its current.
             string? fault = FaultNow(cy.Object, cy.Fault, ref cy.FaultSaid);
-            double volts = cy.Coil != null && sim != null ? Math.Abs(sim.NodeVoltage(cy.Coil.A) - sim.NodeVoltage(cy.Coil.B)) : 0;
+            cy.Holds = sim != null && ValveCoil.Holds(cy.Coil, cy.CoilAmps, cy.Holds);
+            cy.Holds2 = sim != null && ValveCoil.Holds(cy.Coil2, cy.CoilAmps, cy.Holds2);
             if (fault != "valve_stuck")   // a stuck spool stays where it was, whatever the coil does
             {
                 if (cy.Bistable)
                 {
                     // two coils, no spring: a coil that pulls in sends the spool its way; with both or neither it stays put
-                    double back = cy.Coil2 != null && sim != null ? Math.Abs(sim.NodeVoltage(cy.Coil2.A) - sim.NodeVoltage(cy.Coil2.B)) : 0;
-                    bool out_ = volts >= 0.7 * cy.CoilVolts, in_ = back >= 0.7 * cy.CoilVolts;
-                    if (out_ && !in_) cy.Energised = true;
-                    else if (in_ && !out_) cy.Energised = false;
+                    if (cy.Holds && !cy.Holds2) cy.Energised = true;
+                    else if (cy.Holds2 && !cy.Holds) cy.Energised = false;
                 }
-                else if (volts >= 0.7 * cy.CoilVolts) cy.Energised = true;
-                else if (volts <= 0.4 * cy.CoilVolts) cy.Energised = false;
+                else cy.Energised = cy.Holds;
             }
 
             // [pneu] the supply: the compressor's tank through the cylinder's regulator, or a supply that never runs out

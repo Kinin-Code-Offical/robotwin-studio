@@ -1444,15 +1444,29 @@ namespace RobotTwin.CoreSim.Design
             return result;
         }
 
+        /// <summary>The leads of a part's windings: a motor's, a relay's, a solenoid's, the coils of a machine's valve.</summary>
+        private static IEnumerable<(string A, string B)> Windings(PartDefinition def, IReadOnlyDictionary<string, string> p)
+        {
+            if (def.MotorLeads is { } motor) return new[] { motor };
+            if (def.Symbol == SymbolKind.Relay) return new[] { ("COIL1", "COIL2") };
+            bool two = p.TryGetValue("valve", out var valve) && valve == CellParts.ValveDouble;
+            return def.Id switch
+            {
+                "coil" => new[] { ("1", "2") },
+                "solenoid" or "solenoid-valve" or "electromagnet" => new[] { ("+", "-") },   // [sargi-enduktans]
+                CellParts.CylinderId or CellParts.RotaryId => two ? new[] { ("SOL", "GND"), ("SOL2", "GND") } : new[] { ("SOL", "GND") },   // [valf-bobini]
+                CellParts.HydraulicCylinderId => new[] { ("SOLA", "GND"), ("SOLB", "GND") },
+                _ => Array.Empty<(string, string)>()
+            };
+        }
+
         private static void CheckMotorsAndCoils(Model m, List<Diagnosis> list)
         {
             foreach (var (part, def, p) in m.Parts.Values)
+            foreach (var (pa, pb) in Windings(def, p))
             {
                 bool motor = def.MotorLeads != null;
                 bool relay = def.Symbol == SymbolKind.Relay;
-                bool coil = def.Id is "solenoid" or "solenoid-valve" or "electromagnet" or "coil";   // [sargi-enduktans]
-                if (!motor && !relay && !coil) continue;
-                var (pa, pb) = def.MotorLeads ?? (relay ? ("COIL1", "COIL2") : def.Id == "coil" ? ("1", "2") : ("+", "-"));
                 string? na = m.Net(part.RefDes, pa), nb = m.Net(part.RefDes, pb);
                 if (na == null || nb == null) continue;
 
@@ -1487,7 +1501,7 @@ namespace RobotTwin.CoreSim.Design
                 }
 
                 // Switched by a transistor without a flyback diode across it.
-                bool switched = new[] { na, nb }.Any(n => m.Conns(n).Any(c =>
+                bool switched = new[] { na, nb }.Any(n => !m.IsGround(n) && m.Conns(n).Any(c =>
                 {
                     var d = m.Def(c.RefDes);
                     return d != null && (d.Symbol == SymbolKind.Nmos && c.Pin == "D" || d.Symbol == SymbolKind.Pmos && c.Pin == "D" ||
