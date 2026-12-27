@@ -44,7 +44,7 @@ namespace RobotTwin.CoreSim.Automation
                 }).ToArray());
             });
             Add("parts.describe", "{part} → {id, name, name_en, description, description_en, category, category_en, part, footprint?, pins[{name, pad}], params[{key, name, name_en, unit, default, value, choices?, choices_en?, needs?[{key, value?}]}]} — what a part of parts.list is and the settings circuit.edit and world.edit take for it in params: default is the bare part's, value this ready part's; one with needs matters only while one of those settings has the value (above 0 when none is given)", DescribePart);
-            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|assemble|fit_belt|uncouple|mate|mate_joint|explode|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?, mechanism?{joined[], problems[]}} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
+            Add("world.edit", "{ops:[{op: add_part|add_body|add_light|add_model|move|set|remove|connect|cable|disconnect|layers|join|joint|unjoin|couple|assemble|fit_belt|uncouple|mate|mate_joint|explode|tolerance|environment|flow_box|about|terrain|ground|add_prop|add_urdf|add_robot|refresh_robot|remove_robot|unlink_robot|refresh_board|revert|scatter|friction_pair|material|air|object_air|field|behavior|script|panel|screen|widget|alarm, …}], dry_run?} → {ids[], world, warnings?, mechanism?{joined[], problems[]}} | dry_run: {ids[], would{added[], removed[], changed[], joints, cables}} — all or nothing; the world is built again from its start; world.undo takes it back", Edit);
             Add("edit.undo", "→ {undone: world.edit | circuit.edit | model.edit, left, world?} — the last edit (world, circuit or board, part model) taken back; as many as 50", p => UndoRedo(true));
             Add("edit.redo", "→ {redone, left, world?} — the edit edit.undo took back, again", p => UndoRedo(false));
             Add("world.undo", "→ edit.undo", p => UndoRedo(true));
@@ -739,6 +739,8 @@ namespace RobotTwin.CoreSim.Automation
                     return EditMateJoint(doc, op);
                 case "explode":
                     return EditExplode(doc, op);
+                case "tolerance":
+                    return EditTolerance(doc, op);   // [tolerans-zinciri] Automation/ApiSession.Tolerance.cs
 
                 case "environment":
                 {
@@ -931,6 +933,7 @@ namespace RobotTwin.CoreSim.Automation
             ["mate"] = new[] { "op", "mate", "kind", "a", "b", "c", "d", "value", "value2", "press_fit", "remove" },   // [montaj-api]
             ["mate_joint"] = new[] { "op", "id", "name" },
             ["explode"] = new[] { "op", "steps", "layout", "axis", "gap", "objects", "remove" },
+            ["tolerance"] = new[] { "op", "chain", "remove" }.Concat(ChainSettings.Fields).ToArray(),   // [tolerans-zinciri]
             ["environment"] = Array.Empty<string>(),   // [cevre-api] its fields are the world's own settings (SetEnvironment)
             ["flow_box"] = FlowFields,
             ["about"] = new[] { "op", "title", "description" },

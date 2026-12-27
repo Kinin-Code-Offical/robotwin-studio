@@ -26,6 +26,7 @@ WINDOWS = {
     'part creator': ['--page', 'library', '--fault', 'creator'],
     'library manager': ['--page', 'library', '--fault', 'manager'],
     'materials': WORLD + ['material-editor', '--wait', '3'],
+    'tolerance chain': WORLD + ['tolerance', '--wait', '2'],
     'experiment': ['ROBOTWIN_EXPERIMENT=1'] + WORLD + ['sarkac'],
     'measure graph': ['ROBOTWIN_EXPERIMENT=graph'] + WORLD + ['sarkac'],
     'pid': WORLD + ['car', '--pid', 'TT Redüktörlü Motor 1:48', '--wait', '8'],

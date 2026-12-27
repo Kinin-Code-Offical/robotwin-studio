@@ -243,6 +243,11 @@ namespace RobotWin.Studio
                 Navigate("world");
                 _world.CheckHoleAlignment();
             }) { Context = "world", Keywords = "hole alignment delik hiza eksen kayık cıvata vida montaj misaligned bolt", Ready = () => W.ActiveWorld?.Objects.Count > 1 };
+            yield return new PaletteCommand("Dünya", "Tolerans zinciri", () =>   // [tolerans-zinciri]
+            {
+                Navigate("world");
+                _world.OpenTolerances();
+            }) { Context = "world", Keywords = "tolerance stack-up chain tolerans yığılması ölçü zinciri boşluk aralık en kötü durum rss iso 2768 geçme", Ready = () => W.ActiveWorld?.Objects.Count > 1 };
             yield return new PaletteCommand("Dünya", "Patlatılmış görünüm", () =>   // [explode]
             {
                 Navigate("world");

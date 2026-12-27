@@ -98,7 +98,8 @@ namespace RobotWin.Studio.Pages
             Theme.ToolFlyout.Attach(EvaluateButton, new[]
             {
                 new Theme.ToolChoice("Interference", "Çakışma algılama", "I.Interference"), new Theme.ToolChoice("Clearance", "Boşluk doğrulama", "I.Clearance"),
-                new Theme.ToolChoice("Holes", "Delik hizası", "I.HoleAlign"), new Theme.ToolChoice("Mass", "Kütle ve ağırlık merkezi", "I.CentreOfMass")
+                new Theme.ToolChoice("Holes", "Delik hizası", "I.HoleAlign"), new Theme.ToolChoice("Mass", "Kütle ve ağırlık merkezi", "I.CentreOfMass"),
+                new Theme.ToolChoice("Tolerance", "Tolerans zinciri", "I.Dimension")   // [tolerans-zinciri] Pages/WorldPage.Tolerance.cs
             }, below: true);
             Theme.ToolFlyout.Attach(GizmoAll, new[]
             {
@@ -114,6 +115,7 @@ namespace RobotWin.Studio.Pages
                 case "Holes": OnHoleAlignment(sender, e); break;
                 case "Explode": OnExplode(sender, e); break;
                 case "Mass": ToggleMass(); break;
+                case "Tolerance": OpenTolerances(); break;
                 default: OnInterference(sender, e); break;
             }
         }

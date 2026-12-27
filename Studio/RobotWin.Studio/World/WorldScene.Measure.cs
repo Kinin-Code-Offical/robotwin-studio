@@ -83,6 +83,11 @@ namespace RobotWin.Studio.World
 
         private readonly Grid _measureRows = new Grid();
 
+        /// <summary>[tolerans-zinciri] What may be done with the measurement, under its values.</summary>
+        private readonly Button _measureAct = new Button { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 6, 4, 0), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 4, 8, 4) };
+
+        private Action? _measureDo;
+
         /// <summary>The card's close button, Esc, or a click on empty room: the measurement goes.</summary>
         public event Action? MeasureCleared;
 
@@ -96,6 +101,8 @@ namespace RobotWin.Studio.World
             _measureRows.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _measureRows.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             stack.Children.Add(_measureRows);
+            stack.Children.Add(_measureAct);
+            _measureAct.Click += (_, _) => _measureDo?.Invoke();
             _measureCard.Child = stack;
             _measureCard.SetResourceReference(Border.BackgroundProperty, "B.Overlay");
             _measureCard.SetResourceReference(Border.BorderBrushProperty, "B.BorderStrong");
@@ -115,13 +122,27 @@ namespace RobotWin.Studio.World
         }
 
         /// <summary>A measurement: the line between its ends with its value, and the card's rows (name, value).</summary>
-        public void ShowMeasure(Point3D a, Point3D b, string label, System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows)
+        /// <param name="act">[tolerans-zinciri] A button under the values: its label and what it does.</param>
+        public void ShowMeasure(Point3D a, Point3D b, string label, System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows, (string Label, Action Do)? act = null)
         {
             _measureFirst = _massAt = null;
             _measureA = a;
             _measureB = b;
             _measureMarks.Label = label;
             FillCard(rows);
+            _measureDo = act?.Do;
+            _measureAct.Content = act?.Label;
+            _measureAct.Visibility = act == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>[tolerans-zinciri] A dimension's line alone, without the card.</summary>
+        public void ShowSpan(Point3D a, Point3D b, string label)
+        {
+            _measureFirst = _massAt = null;
+            (_measureA, _measureB) = (a, b);
+            _measureMarks.Label = label;
+            _measureCard.Visibility = Visibility.Collapsed;
+            PlaceMeasure();
         }
 
         /// <summary>[montaj-ortami] The assembly's centre of mass marked in the view and its values in the card.</summary>
@@ -135,6 +156,8 @@ namespace RobotWin.Studio.World
 
         private void FillCard(System.Collections.Generic.IReadOnlyList<(string Name, string Value)> rows)
         {
+            _measureDo = null;
+            _measureAct.Visibility = Visibility.Collapsed;
             _measureRows.Children.Clear();
             _measureRows.RowDefinitions.Clear();
             for (int i = 0; i < rows.Count; i++)

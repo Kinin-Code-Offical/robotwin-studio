@@ -145,6 +145,13 @@ namespace RobotTwin.CoreSim.Mechanics
         /// <summary>The share of assemblies whose gap falls under <paramref name="limit"/> (m), the normal law at the RSS σ.</summary>
         public double ShareBelow(double limit) => Sigma > 0 ? 0.5 * Erfc((Mean - limit) / (Sigma * Math.Sqrt(2))) : Mean < limit ? 1 : 0;
 
+        /// <summary>The share of assemblies whose gap is under the least or over the most it may be (m); a side without a limit takes none.</summary>
+        public double ShareOutside(double? least, double? most) =>
+            Math.Min(1, (least is { } l ? ShareBelow(l) : 0) + (most is { } m ? Sigma > 0 ? 0.5 * Erfc((m - Mean) / (Sigma * Math.Sqrt(2))) : Mean > m ? 1 : 0 : 0));
+
+        /// <summary>What a dimension brings of the gap's spread: its part of σ².</summary>
+        public double ShareOf(StackDimension d) => Sigma > 0 ? d.Sigma * d.Sigma / (Sigma * Sigma) : 0;
+
         /// <summary>Monte Carlo: the gaps of <paramref name="runs"/> assemblies drawn with <paramref name="seed"/>.</summary>
         public double[] Sample(int runs, int seed)
         {

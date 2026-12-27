@@ -20,6 +20,7 @@ namespace RobotWin.Studio.Pages
     {
         private MeasurePick? _measureFirst;
         private string _measureFirstName = string.Empty;
+        private MateFeature? _measureFrom;   // [tolerans-zinciri] what the first pick is of its part
 
         /// <summary>The last measurement (for the snapshot check).</summary>
         private MeasureResult? _measured;
@@ -34,13 +35,14 @@ namespace RobotWin.Studio.Pages
             {
                 _measureFirst = pick;
                 _measureFirstName = o.Name;
+                _measureFrom = spot.Spot.Of(spot.Id);
                 Scene.SetMeasureFirst(new Point3D(pick.Hit.X, pick.Hit.Y, pick.Hit.Z));
                 W.Status = Lang.T("Ölç") + ": " + Lang.Name(o.Name) + " · " + Lang.T(PickName(pick));
                 return;
             }
 
             _measureFirst = null;
-            ShowMeasure(AssemblyMeasure.Between(first, pick), _measureFirstName, o.Name);
+            ShowMeasure(AssemblyMeasure.Between(first, pick), _measureFirstName, o.Name, _measureFrom is { } from ? (from, spot.Spot.Of(spot.Id)) : null);
         }
 
         /// <summary>A pick as the ruler takes it, in the world: a face where it was clicked, an edge or a round side its axis, a point itself.</summary>
@@ -60,7 +62,7 @@ namespace RobotWin.Studio.Pages
 
         private static string MeasureMm(double m) => (m * 1000).ToString("0.##", CultureInfo.CurrentCulture) + " mm";
 
-        private void ShowMeasure(MeasureResult r, string a, string b)
+        private void ShowMeasure(MeasureResult r, string a, string b, (MateFeature From, MateFeature To)? ends = null)
         {
             _measured = r;
             var rows = new List<(string, string)>();
@@ -79,7 +81,7 @@ namespace RobotWin.Studio.Pages
             rows.Add(("ΔX", MeasureMm(r.Delta.X)));
             rows.Add(("ΔY", MeasureMm(r.Delta.Y)));
             rows.Add(("ΔZ", MeasureMm(r.Delta.Z)));
-            Scene.ShowMeasure(new Point3D(r.A.X, r.A.Y, r.A.Z), new Point3D(r.B.X, r.B.Y, r.B.Z), main, rows);
+            Scene.ShowMeasure(new Point3D(r.A.X, r.A.Y, r.A.Z), new Point3D(r.B.X, r.B.Y, r.B.Z), main, rows, ChainAct(r, ends));
             W.Status = Lang.T("Ölç") + ": " + Lang.Name(a) + " ↔ " + Lang.Name(b) + " · " + main;
         }
 

@@ -57,6 +57,7 @@ namespace RobotWin.Studio.Pages
                 h.Add(j.PortB);
             }
 
+            if (world.ToleranceChains is { Count: > 0 }) h.Add(ChainKey(world));   // [tolerans-zinciri]
             if (world.Mates is { Count: > 0 }) h.Add(MateKey(world));   // [bag-secim] the Bağlar folder and the parts' freedoms (a mate put in did not show)
 
             // [ui-agac-ortam] the environment rows: what they say and which is picked; [ui-agac-gorunurluk] show only this
@@ -191,6 +192,7 @@ namespace RobotWin.Studio.Pages
                 }
             }
 
+            ChainRows(world);   // [tolerans-zinciri] Pages/WorldPage.Tolerance.cs
             if (world.Cables.Count > 0 && Section("§cables", "Kablolar", world.Cables.Count))
             {
                 foreach (var c in world.Cables.Take(200))
@@ -299,6 +301,7 @@ namespace RobotWin.Studio.Pages
             if (kind == Kind.Step) return ("I.Step", (Brush)FindResource("B.TextMuted"));   // [adaptif-adim]
             if (kind == Kind.Camera) return ("I.Focus", (Brush)FindResource("B.TextMuted"));
             if (kind == Kind.Joint) return ("I.Joint", (Brush)FindResource("B.Warning"));
+            if (kind == Kind.Tolerance) return ("I.Dimension", (Brush)FindResource("B.TextMuted"));   // [tolerans-zinciri]
             if (kind is Kind.Mate or Kind.Assembly) return ("I.Assembly", Stage(Shell.StageColors.Assembly));   // [montaj-ortami]
             if (o == null) return ("I.Cube", Stage(Shell.StageColors.Code));
             if (o.Kind == WorldObjectKind.Board) return ("I.Pcb", Stage(Shell.StageColors.Pcb));
@@ -337,7 +340,8 @@ namespace RobotWin.Studio.Pages
             Joint,
             Mate,
             Assembly,
-            Rope   // [ip-cizim]
+            Rope,   // [ip-cizim]
+            Tolerance   // [tolerans-zinciri]
         }
 
         /// <summary>[tree-search] Whether an object matches the scene search: its name, part, kind or tag; "t:" only tags, "l:" only layers.</summary>

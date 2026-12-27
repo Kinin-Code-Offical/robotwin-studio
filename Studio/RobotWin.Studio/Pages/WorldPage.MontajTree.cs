@@ -200,6 +200,12 @@ namespace RobotWin.Studio.Pages
                 return true;
             }
 
+            if (link.Kind == "chain" && world.ToleranceChains?.FirstOrDefault(c => c.Id == link.Id) is { } chain)   // [tolerans-zinciri]
+            {
+                RemoveChain(chain);
+                return true;
+            }
+
             if (link.Kind == "joint" && world.Joints.FirstOrDefault(j => j.Id == link.Id) is { } joint)
             {
                 Edit("Bağlantı çözüldü", () => world.Joints.Remove(joint));

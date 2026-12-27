@@ -703,12 +703,16 @@
   }
  },
  "assembly.tolerance": {
-  "help": "{dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
+  "help": "{dims?: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], from?: {…}, to?: {…} (two parallel faces of the assembly as world.edit's mate takes them: the dimensions between them are found through its mates), chain?: string (one kept by world.edit's tolerance, instead), grade: string = m (f, m, c, v of ISO 2768-1, an ISO 286 class or ±0.1), own?: {…} (a dimension's own tolerance by its key), least_mm?: number, most_mm?: number, temperature_c?: number, limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}, outside?, dims?[{key, name, kind: part|distance|limits|play, part?, mate?, nominal_mm, lower_mm, upper_mm, direction, share, tolerance?, from, to}]} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C",
   "params": {
    "additionalProperties": false,
    "properties": {
+    "chain": {
+     "description": "chain?: string (one kept by world.edit's tolerance, instead)",
+     "type": "string"
+    },
     "dims": {
-     "description": "dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
+     "description": "dims?: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}]",
      "items": {
       "additionalProperties": false,
       "properties": {
@@ -770,10 +774,31 @@
      },
      "type": "array"
     },
+    "from": {
+     "description": "from?: {…}",
+     "type": "object"
+    },
+    "grade": {
+     "default": "m",
+     "description": "grade: string = m (f, m, c, v of ISO 2768-1, an ISO 286 class or ±0.1)",
+     "type": "string"
+    },
+    "least_mm": {
+     "description": "least_mm?: number",
+     "type": "number"
+    },
     "limit_mm": {
      "default": 0,
      "description": "limit_mm=0",
      "type": "number"
+    },
+    "most_mm": {
+     "description": "most_mm?: number",
+     "type": "number"
+    },
+    "own": {
+     "description": "own?: {…} (a dimension's own tolerance by its key)",
+     "type": "object"
     },
     "runs": {
      "default": 10000,
@@ -784,11 +809,16 @@
      "default": 1,
      "description": "seed=1",
      "type": "integer"
+    },
+    "temperature_c": {
+     "description": "temperature_c?: number",
+     "type": "number"
+    },
+    "to": {
+     "description": "to?: {…} (two parallel faces of the assembly as world.edit's mate takes them: the dimensions between them are found through its mates)",
+     "type": "object"
     }
    },
-   "required": [
-    "dims"
-   ],
    "type": "object"
   }
  },

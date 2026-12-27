@@ -102,6 +102,13 @@ namespace RobotTwin.CoreSim.Sandbox
                 if (world.Loads.Count == 0) world.Loads = null;
             }
 
+            foreach (var c in world.ToleranceChains ?? new List<ToleranceChain>())   // [tolerans-zinciri]
+            {
+                foreach (var end in new[] { c.From, c.To }) end.Object = Now(end.Object) ?? end.Object;
+                foreach (string key in c.Own.Keys.ToList())
+                    if (key.IndexOf('|') is > 0 and var bar && Now(key.Substring(0, bar)) is { } part && c.Own.TryGetValue(key, out string? own) && c.Own.Remove(key)) c.Own[part + key.Substring(bar)] = own;
+            }
+
             world.Sdk.Behaviors.RemoveAll(b => b.ObjectId != null && Lost(b.ObjectId));
             foreach (var b in world.Sdk.Behaviors)
             {

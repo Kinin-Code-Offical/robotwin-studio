@@ -112,6 +112,18 @@ The **Clearance verification** button (in the command palette, "verify clearance
 
 The **Hole alignment** button (in the command palette, "hole alignment") lists, holes in two parts that run on into each other but whose axes are slightly off: where a bolt would not go through. Holes are found from the parts' own shapes (round walls facing inward; a pin or a shaft facing outward is not a hole). Holes whose axes are further apart than the **Maximum deviation** (mm) count as separate holes, and holes exactly in line are not listed; holes with a washer's gap between them (up to 1 mm) still count as running on into each other. Picking a row draws a line between the two axes where the holes meet. The row also gives both holes' diameters.
 
+## Tolerance chain
+
+Shows how much the gap between two faces varies when the parts are made within their tolerances. With the **Measure** tool click two parallel faces of two parts and press **Tolerance chain** on the measurement's card; or choose **Tolerance chain** in the check button's group and click the two faces. The dimensions between them are found through the [mates](07-world.md#mates-placing-parts-by-a-face-an-edge-or-an-axis): each part's length between its two mates, the mates' distances and a shaft's play in its hole.
+
+- **General tolerance:** ISO 2768-1's fine, medium, coarse and very coarse class; its ± follows the dimension's size.
+- The **Tolerance** column: a dimension's own tolerance, as a class (`f`, `m`, `c`, `v`), an ISO 286 class (`H7`, `g6`) or deviations (`±0.1`, `+0.1/-0.05`); emptied, it has the general one again.
+- **Lower limit** and **Upper limit:** the limits the gap must keep. **Outside** is the share of the assemblies made that fall out of them.
+- **Temperature:** when given, every part grows by its material from 20 °C to it.
+- **Share:** the dimension's part in the gap's spread; tightening the largest helps most.
+
+The bar draws the worst case (every dimension at its limit) and the ±3σ range (99.7 % of the assemblies) to scale; what passes a limit is red. The dimension you point at is shown on the parts. The chain is saved with the assembly, stands in the scene tree under **Tolerance chains**, and is worked out again when a part's size or place changes. The export button writes it as a PDF or a CSV.
+
 ## Exploded view
 
 The **Exploded view** button moves the parts apart step by step (assembly order, servicing, documents); it is display only and the parts stay where they are.

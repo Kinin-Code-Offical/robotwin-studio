@@ -675,6 +675,9 @@ namespace RobotTwin.CoreSim.Sandbox
         /// <summary>[mate] Assembly mates between the objects' faces and axes (Sandbox/WorldMates.cs); null when the world has none.</summary>
         public List<WorldMate>? Mates { get; set; }
 
+        /// <summary>[tolerans-zinciri] The gaps whose spread is followed (Sandbox/ToleranceLoop.cs); null when there are none.</summary>
+        public List<ToleranceChain>? ToleranceChains { get; set; }
+
         /// <summary>[dr-ip-makara] Mechanical ropes round the parts (Sandbox/WorldRope.cs); null when the world has none.</summary>
         public List<WorldRope>? Ropes { get; set; }
 
@@ -1143,6 +1146,7 @@ namespace RobotTwin.CoreSim.Sandbox
             }
 
             WorldMates.Prune(this);
+            ToleranceLoop.Prune(this);
             var designs = new HashSet<string>(objects.Select(o => o.DesignId).OfType<string>());
             if (designs.Count == 0) return;
             foreach (var o in Objects)

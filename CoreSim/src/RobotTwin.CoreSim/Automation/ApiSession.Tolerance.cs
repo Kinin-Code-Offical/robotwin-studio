@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using RobotTwin.CoreSim.Analysis.Fem;
 using RobotTwin.CoreSim.Mechanics;
+using RobotTwin.CoreSim.Sandbox;
 
 namespace RobotTwin.CoreSim.Automation
 {
@@ -89,10 +91,13 @@ namespace RobotTwin.CoreSim.Automation
                     ["resistance_m2k_w"] = J.N(1 / (h.Solid + h.Gas)), ["regime"] = elastic ? "elastic" : "plastic"
                 };
             });
-            Add("assembly.tolerance", "{dims: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
+            Add("assembly.tolerance", "{dims?: [{name?, nominal_mm, lower_mm & upper_mm | class (an ISO 286 class at the nominal: g6, H7), direction: integer = 1 (−1 takes from the gap), distribution: normal|uniform = normal, material?, temperature_c=20}], from?: {…}, to?: {…} (two parallel faces of the assembly as world.edit's mate takes them: the dimensions between them are found through its mates), chain?: string (one kept by world.edit's tolerance, instead), grade: string = m (f, m, c, v of ISO 2768-1, an ISO 286 class or ±0.1), own?: {…} (a dimension's own tolerance by its key), least_mm?: number, most_mm?: number, temperature_c?: number, limit_mm=0, runs=10000, seed=1} → {nominal_mm, mean_mm, worst{min_mm, max_mm}, rss{sigma_mm, min_mm, max_mm, below_limit}, monte_carlo{runs, mean_mm, sigma_mm, min_mm, max_mm, below_limit}, outside?, dims?[{key, name, kind: part|distance|limits|play, part?, mate?, nominal_mm, lower_mm, upper_mm, direction, share, tolerance?, from, to}]} — a dimension chain's gap: worst case, root sum of squares (±3σ) and Monte Carlo, each dimension grown by its thermal expansion from 20 °C", p =>
             {
+                if (J.Has(p, "from") || J.Has(p, "to") || J.Has(p, "chain")) return ToleranceOfChain(p);
                 var stack = new ToleranceStack();
-                if (p["dims"] is not JsonArray dims || dims.Count == 0) throw ApiException.BadParam("dims", "one dimension at least");
+                foreach (string other in ChainSettings.Fields)
+                    if (J.Has(p, other)) throw ApiException.BadParam(other, "it is a chain's: give its two faces by from and to, or a kept one by chain");
+                if (p["dims"] is not JsonArray dims || dims.Count == 0) throw ApiException.BadParam("dims", "one dimension at least, or two faces of the assembly by from and to");
                 foreach (var node in dims)
                 {
                     if (node is not JsonObject d) throw ApiException.BadParam("dims", "each dimension an object");
@@ -127,29 +132,149 @@ namespace RobotTwin.CoreSim.Automation
                     });
                 }
 
-                double limit = J.Num(p, "limit_mm", 0) / 1000;
-                int runs = J.Int(p, "runs") ?? 10000;
-                if (runs < 1 || runs > 1_000_000) throw ApiException.BadParam("runs", "must be within 1 … 1000000");
-                var gaps = stack.Sample(runs, J.Int(p, "seed") ?? 1);
-                double mcMean = gaps.Average(), mcSigma = Math.Sqrt(gaps.Sum(g => (g - mcMean) * (g - mcMean)) / Math.Max(1, runs - 1));
-                var worst = stack.WorstCase;
-                return new JsonObject
-                {
-                    ["nominal_mm"] = J.N(stack.Nominal * 1000),
-                    ["mean_mm"] = J.N(stack.Mean * 1000),
-                    ["worst"] = new JsonObject { ["min_mm"] = J.N(worst.Min * 1000), ["max_mm"] = J.N(worst.Max * 1000) },
-                    ["rss"] = new JsonObject
-                    {
-                        ["sigma_mm"] = J.N(stack.Sigma * 1000), ["min_mm"] = J.N((stack.Mean - 3 * stack.Sigma) * 1000), ["max_mm"] = J.N((stack.Mean + 3 * stack.Sigma) * 1000),
-                        ["below_limit"] = J.N(stack.ShareBelow(limit))
-                    },
-                    ["monte_carlo"] = new JsonObject
-                    {
-                        ["runs"] = runs, ["mean_mm"] = J.N(mcMean * 1000), ["sigma_mm"] = J.N(mcSigma * 1000), ["min_mm"] = J.N(gaps.Min() * 1000), ["max_mm"] = J.N(gaps.Max() * 1000),
-                        ["below_limit"] = J.N(gaps.Count(g => g < limit) / (double)runs)
-                    }
-                };
+                return Reckoned(p, stack);
             });
+        }
+
+        /// <summary>A chain's gap as its three reckonings give it.</summary>
+        private static JsonObject Reckoned(JsonObject p, ToleranceStack stack)
+        {
+            double limit = J.Num(p, "limit_mm", 0) / 1000;
+            int runs = J.Int(p, "runs") ?? 10000;
+            if (runs < 1 || runs > 1_000_000) throw ApiException.BadParam("runs", "must be within 1 … 1000000");
+            var gaps = stack.Sample(runs, J.Int(p, "seed") ?? 1);
+            double mcMean = gaps.Average(), mcSigma = Math.Sqrt(gaps.Sum(g => (g - mcMean) * (g - mcMean)) / Math.Max(1, runs - 1));
+            var worst = stack.WorstCase;
+            return new JsonObject
+            {
+                ["nominal_mm"] = J.N(stack.Nominal * 1000),
+                ["mean_mm"] = J.N(stack.Mean * 1000),
+                ["worst"] = new JsonObject { ["min_mm"] = J.N(worst.Min * 1000), ["max_mm"] = J.N(worst.Max * 1000) },
+                ["rss"] = new JsonObject
+                {
+                    ["sigma_mm"] = J.N(stack.Sigma * 1000), ["min_mm"] = J.N((stack.Mean - 3 * stack.Sigma) * 1000), ["max_mm"] = J.N((stack.Mean + 3 * stack.Sigma) * 1000),
+                    ["below_limit"] = J.N(stack.ShareBelow(limit))
+                },
+                ["monte_carlo"] = new JsonObject
+                {
+                    ["runs"] = runs, ["mean_mm"] = J.N(mcMean * 1000), ["sigma_mm"] = J.N(mcSigma * 1000), ["min_mm"] = J.N(gaps.Min() * 1000), ["max_mm"] = J.N(gaps.Max() * 1000),
+                    ["below_limit"] = J.N(gaps.Count(g => g < limit) / (double)runs)
+                }
+            };
+        }
+
+        // ------------------------------------------------------------------ [tolerans-zinciri] a chain found through the mates
+
+        /// <summary>A chain's fields; a class of its own, so that world.edit's table (another file of this one) finds them made.</summary>
+        private static class ChainSettings
+        {
+            public static readonly string[] Fields = { "name", "from", "to", "grade", "own", "least_mm", "most_mm", "temperature_c" };
+        }
+
+        private JsonObject ToleranceOfChain(JsonObject p)
+        {
+            var doc = Design(WorldOnly("assembly.tolerance"));
+            if (J.Has(p, "dims")) throw ApiException.BadParam("dims", "the dimensions between from and to are the mates'; give one or the other");
+            var had = J.Str(p, "chain") is { } key ? ChainNamed(doc, key) : null;
+            var chain = ChainOf(doc, p, had);
+            var loop = LoopOf(doc, chain, p);
+            var stack = loop.Stack(doc, chain);
+            var said = Reckoned(p, stack);
+            if (chain.Least != null || chain.Most != null) said["outside"] = J.N(stack.ShareOutside(chain.Least, chain.Most));
+            said["dims"] = new JsonArray(loop.Links.Select((link, i) =>
+            {
+                var d = stack.Dimensions[i];
+                var row = new JsonObject
+                {
+                    ["key"] = link.Key, ["name"] = d.Name, ["kind"] = link.Part != null ? "part" : link.Play ? "play" : link.Fixed != null ? "limits" : "distance",
+                    ["nominal_mm"] = J.N(d.Nominal * 1000), ["lower_mm"] = J.N(d.Lower * 1000), ["upper_mm"] = J.N(d.Upper * 1000), ["direction"] = d.Direction,
+                    ["share"] = J.N(stack.ShareOf(d)), ["from"] = J.V(link.From), ["to"] = J.V(link.To)
+                };
+                if (link.Part != null) row["part"] = link.Part;
+                if (link.Mate != null) row["mate"] = link.Mate;
+                if (chain.Own.TryGetValue(link.Key, out string? own)) row["tolerance"] = own;
+                else if (link.Fixed == null) row["tolerance"] = chain.Grade;
+                return (JsonNode)row;
+            }).ToArray());
+            return said;
+        }
+
+        /// <summary>world.edit's "tolerance": a chain kept with the assembly, changed or taken off.</summary>
+        private JsonNode EditTolerance(WorldDocument doc, JsonObject op)
+        {
+            var had = J.Str(op, "chain") is { } key ? ChainNamed(doc, key) : null;
+            if (J.Bool(op, "remove", false))
+            {
+                if (had == null) throw ApiException.BadParam("chain", "the chain to remove, by its id");
+                doc.ToleranceChains!.Remove(had);
+                if (doc.ToleranceChains.Count == 0) doc.ToleranceChains = null;
+                return had.Id;
+            }
+
+            var next = ChainOf(doc, op, had);
+            next.Name = J.Str(op, "name") ?? (next.Name.Length > 0 ? next.Name : next.Id);
+            LoopOf(doc, next, op);
+            var all = doc.ToleranceChains ??= new List<ToleranceChain>();
+            if (had != null) all[all.IndexOf(had)] = next;
+            else all.Add(next);
+            return next.Id;
+        }
+
+        internal static JsonObject DescribeChain(ToleranceChain c)
+        {
+            static JsonObject Face(MateFeature f) => new JsonObject { ["object"] = f.Object, ["kind"] = f.Kind.ToString().ToLowerInvariant(), ["at"] = J.V(f.Origin), ["direction"] = J.V(f.Direction) };
+            var r = new JsonObject { ["id"] = c.Id, ["name"] = c.Name, ["from"] = Face(c.From), ["to"] = Face(c.To), ["grade"] = c.Grade };
+            if (c.Own.Count > 0) r["own"] = new JsonObject(c.Own.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => new KeyValuePair<string, JsonNode?>(x.Key, x.Value)));
+            if (c.Least is { } least) r["least_mm"] = J.N(least * 1000);
+            if (c.Most is { } most) r["most_mm"] = J.N(most * 1000);
+            if (c.TemperatureC is { } t) r["temperature_c"] = J.N(t);
+            return r;
+        }
+
+        private static ToleranceChain ChainNamed(WorldDocument doc, string key) =>
+            doc.ToleranceChains?.FirstOrDefault(c => c.Id == key) ?? doc.ToleranceChains?.FirstOrDefault(c => c.Name == key)
+            ?? throw ApiException.Missing("chain", key, (doc.ToleranceChains ?? new List<ToleranceChain>()).Select(c => c.Id));
+
+        private ToleranceChain ChainOf(WorldDocument doc, JsonObject p, ToleranceChain? had)
+        {
+            var c = had?.Clone() ?? new ToleranceChain { Id = ToleranceChain.NewId(doc) };
+            if (had == null || J.Has(p, "from")) c.From = FeatureOf(doc, p, "from");
+            if (had == null || J.Has(p, "to")) c.To = FeatureOf(doc, p, "to");
+            if (J.Str(p, "grade") is { } grade) c.Grade = grade.Trim();
+            if (J.Has(p, "own"))
+            {
+                if (J.Get(p, "own") is not JsonObject own) throw ApiException.BadParam("own", "an object: {key of a dimension: its tolerance}");
+                foreach (var (key, _) in own)
+                    if (J.Str(own, key) is { } text && text.Trim().Length > 0) c.Own[key] = text.Trim();
+                    else c.Own.Remove(key);   // "" or null: the chain's again
+            }
+
+            if (J.Has(p, "least_mm")) c.Least = J.Num(p, "least_mm", -1e6, 1e6) / 1000;
+            if (J.Has(p, "most_mm")) c.Most = J.Num(p, "most_mm", -1e6, 1e6) / 1000;
+            if (c.Least > c.Most) throw ApiException.BadParam("most_mm", "the most under the least");
+            if (J.Has(p, "temperature_c")) c.TemperatureC = J.Celsius(p, "temperature_c", 20);
+            return c;
+        }
+
+        /// <summary>A chain's dimensions, every tolerance of it readable at its size.</summary>
+        private ToleranceLoop LoopOf(WorldDocument doc, ToleranceChain chain, JsonObject p)
+        {
+            var (loop, why) = ToleranceLoop.Between(doc, chain.From, chain.To, ToleranceLoop.RadiusIn(doc, new ApproximateGeometry(doc, _host.Library), _host.Library));
+            if (loop == null) throw ApiException.BadParam("to", why!.Value.English);
+            if (J.Get(p, "own") is JsonObject own)
+                foreach (var (key, _) in own)
+                    if (loop.Links.All(l => l.Key != key)) throw ApiException.UnknownName("dimension", key, loop.Links.Select(l => l.Key), "own", "invalid_param");
+            foreach (var link in loop.Links)
+                try
+                {
+                    ToleranceLoop.Limits(link, chain);
+                }
+                catch (ArgumentException e)
+                {
+                    throw ApiException.BadParam(chain.Own.ContainsKey(link.Key) ? "own." + link.Key : "grade", e.Message.Split('(')[0].Trim());
+                }
+
+            return loop;
         }
 
         /// <summary>[api-sinir] A part's material by its name, or null when none is given: "stel" was reckoned with as PLA.</summary>

@@ -340,6 +340,29 @@ namespace RobotTwin.CoreSim.Sandbox
             return new SurfaceSpot { Kind = SurfaceSpotKind.Wall, At = origin + direction * ((low + high) / 2), Direction = direction, Length = high - low };
         }
 
+        /// <summary>[tolerans-zinciri] The radius (m) of the round wall about an axis, the one nearest its place where a stepped shaft or hole has several; null for none.</summary>
+        public double? RadiusAbout(Vec3 at, Vec3 direction)
+        {
+            direction = direction.Normalized();
+            double? radius = null;
+            double nearest = double.MaxValue;
+            var walls = new List<SurfaceSpot>();
+            var seen = new HashSet<Wall>();
+            lock (_gate)
+                for (int f = 0; f < _flats.Count; f++)
+                    if (Round(f) is { } round && seen.Add(round)) walls.Add(Spot(round));
+            foreach (var wall in walls)
+            {
+                if (!(wall.Radius > 0) || Math.Abs(wall.Direction.Dot(direction)) < 1 - 1e-5) continue;
+                var off = wall.At - at;
+                double along = Math.Abs(off.Dot(direction));
+                if ((off - direction * off.Dot(direction)).Length > Math.Max(1e-6, 0.01 * wall.Radius) || along >= nearest - 1e-9) continue;
+                (nearest, radius) = (along, wall.Radius);
+            }
+
+            return radius;
+        }
+
         /// <summary>The triangle nearest a place, no further than a pick on a screen is off by; −1 for none.</summary>
         private int Nearest(Vec3 at, Vec3? outward)
         {

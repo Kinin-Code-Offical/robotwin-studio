@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tolerance chain** on the assembly: two parallel faces picked with the ruler give the gap between them with every dimension it is made of, found through the mates (the parts' lengths, the mates' distances, a shaft's play). Each has the general tolerance (ISO 2768-1 f, m, c, v) or its own (`H7`, `±0.1`, `+0.1/-0.05`); the window shows the worst case and ±3σ to scale against the limits, the share that falls outside and what each dimension adds, and draws the one pointed at on the parts. Chains are kept with the assembly and listed in its tree; they go out as PDF or CSV. In the API `assembly.tolerance` takes two faces or a kept chain, and `world.edit` keeps one (`tolerance`). Tests: ToleranceLoopTests, --snapshot --page world --fault tolerance [tolerans-zinciri]
 - **The Mechanical tab of the Add panel can be searched:** a name finds its rows, a section's name all of the section [mekanik-arama]
 - **Hole preview:** the pointer on a face shows the hole's mouth where a click will drill it, the counterbore or countersink round it too. Tests: ThePreviewsCirclesAreTheHolesMouth [delik-onizleme]
 - `assembly.open` takes `firmware`: a project's Montaj runs its boards' own code through the API as it does in the app. Tests: ReadyExampleTests.TheObstacleAvoiderPutTogetherKeepsDriving [kurulu-kod]

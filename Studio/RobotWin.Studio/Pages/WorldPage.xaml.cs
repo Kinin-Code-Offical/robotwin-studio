@@ -358,6 +358,7 @@ namespace RobotWin.Studio.Pages
             ScheduleClashes();   // [montaj-sd-cakisma]
             ShowMateFreedoms();   // [bag-secim] Pages/WorldPage.MontajTree.cs
             MateWorldChanged();   // [bag-secim] Pages/WorldPage.MatePanel.cs
+            _tolerances?.Refresh();   // [tolerans-zinciri]
             LastRefreshProfile = string.Format(System.Globalization.CultureInfo.InvariantCulture, "sahne {0:F0} · çarpışma {1:F0} · palet {2:F0} · denetçi {3:F0} ms", scene, collision, palette, Lap());
         }
 
@@ -890,6 +891,12 @@ namespace RobotWin.Studio.Pages
             if (template == "measure")
             {
                 MeasureSnapshot();   // [montaj-ortami] Pages/WorldPage.Measure.cs
+                return;
+            }
+
+            if (template == "tolerance")
+            {
+                ToleranceSnapshot();   // [tolerans-zinciri] Pages/WorldPage.Tolerance.cs
                 return;
             }
 

@@ -21,14 +21,16 @@ namespace RobotWin.Studio.Theme
         private readonly TextBox _box;
         private readonly Func<string, NumberRead> _read;
         private readonly string _unit;
+        private readonly Func<string, (string Note, bool Ok)>? _say;   // [tolerans-zinciri] a box that takes words besides numbers
         private readonly Popup _popup;
         private readonly TextBlock _text;
         private readonly DispatcherTimer _timer;
         private bool _quiet;
 
-        private NumberCheck(TextBox box, string unit, Func<string, NumberRead> read)
+        private NumberCheck(TextBox box, string unit, Func<string, NumberRead> read, Func<string, (string Note, bool Ok)>? say = null)
         {
             _box = box;
+            _say = say;
             _unit = unit.Trim();
             _read = read;
             _text = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 };
@@ -123,6 +125,20 @@ namespace RobotWin.Studio.Theme
         public static NumberCheck Attach(TextBox box, string unit = "", double min = double.NegativeInfinity, double max = double.PositiveInfinity, bool whole = false) =>
             new NumberCheck(box, unit, t => NumberInput.Read(t, unit, min, max, whole));
 
+        /// <summary>[tolerans-zinciri] A note for a box that takes more than a number (a tolerance: H7, ±0.1): what the text reads as while it is typed, or why it cannot be taken.</summary>
+        public static NumberCheck Attach(TextBox box, Func<string, (string Note, bool Ok)> say) => new NumberCheck(box, string.Empty, _ => new NumberRead(NumberProblem.Empty), say);
+
+        /// <summary>Whether such a box's text can be taken; one that cannot is noted with its reason.</summary>
+        public bool Taken()
+        {
+            string t = _box.Text.Trim();
+            if (_say == null || t.Length == 0 || _say(t) is not { Ok: false } bad) return true;
+            Note(bad.Note, true);
+            _timer.Stop();
+            _timer.Start();
+            return false;
+        }
+
         /// <summary>Reads the box's text; a refused value is noted (see <see cref="Refused"/>).</summary>
         public NumberRead Take()
         {
@@ -174,6 +190,14 @@ namespace RobotWin.Studio.Theme
             if (t.Length == 0)
             {
                 Hide();
+                return;
+            }
+
+            if (_say != null)
+            {
+                var (note, ok) = _say(t);
+                if (note.Length == 0) Hide();
+                else Note(note, !ok);
                 return;
             }
 

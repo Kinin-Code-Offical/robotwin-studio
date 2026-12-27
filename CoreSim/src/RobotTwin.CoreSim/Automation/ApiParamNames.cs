@@ -15,6 +15,7 @@ namespace RobotTwin.CoreSim.Automation
             "A", "dims", "fem", "fixtures", "heat", "hz", "lines", "loads", "orientation", "p", "record", "series", "stress", "supports", "temporary", "thermal",   // [api-imza] read past a helper
             "backlash", "coupling", "efficiency", "joint_a", "joint_b", "reverse", "size_a", "size_b",   // [api-bag] world.edit couple, uncouple
             "belt_stiffness", "between", "gap", "layout", "mate", "part_a", "part_b", "press_fit", "radial", "turn_over", "value2",   // [montaj-api] world.edit couple, mate, explode
+            "chain", "grade", "least_mm", "most_mm",   // [tolerans-zinciri] world.edit tolerance, assembly.tolerance
             "altitude_m", "ambient_ir", "ambient_lux", "exposure_ev100", "finish", "gloss", "latitude", "longitude", "magnetic_declination_deg", "magnetic_dip_deg", "magnetic_ut",   // [cevre-api] a world's environment
             "amount", "cell", "east", "flatten", "hardness", "north", "prop", "repose_deg", "south", "tool", "west",   // [arazi-api] world.edit terrain, add_prop
             "reflectance", "room_light", "sky", "sun_azimuth_deg", "sun_elevation_deg", "sun_lux", "tapes", "wear",
