@@ -90,18 +90,35 @@ namespace RobotTwin.CoreSim.Analog.Devices
 
             if (_run.Length > 0)
             {
-                // What it had wrong then, and the load it did not know of, over what the circuit has run since: on the magnets' spring.
-                double at = RotorTeeth * Angle, spring = RotorTeeth * (TorqueConstant * (_ia * Math.Cos(at) + _ib * Math.Sin(at)) + 4 * DetentTorque * Math.Cos(4 * at));
-                if (Math.Abs(spring) < 1e-6 * TorqueConstant) spring = 1e-6 * TorqueConstant;
-                double rate = Math.Sqrt(Math.Abs(spring) / TotalInertia), turned = Math.Min(rate * _run.Length, 3), rests = -heavier / spring, from = aside - rests;
-                double c = spring > 0 ? Math.Cos(turned) : Math.Cosh(turned), s = spring > 0 ? Math.Sin(turned) : Math.Sinh(turned);
-                To(Angle + rests + from * c + off / rate * s, _w + off * c - Math.Sign(spring) * from * rate * s);
+                // [adim-yan] What it had wrong then, and the load it did not know of, over what the circuit has run since: the same stretch
+                // swung once from where the rotor was thought to be and once from where it was. (On one spring for the whole stretch the
+                // correction of a rotor out of step, which passes a tooth in less than that, was as good as thrown dice.)
+                (_run.Teeth, _run.Constant, _run.Detent) = (RotorTeeth, TorqueConstant, DetentTorque);
+                var thought = SwungOver(_endAngle, _endSpeed, LoadTorque - heavier);
+                var truly = SwungOver(_endAngle + aside, speed, LoadTorque);
+                To(Angle + truly.Angle - thought.Angle, _w + truly.Speed - thought.Speed);
             }
             else To(angle + speed * behind, speed);
 
             Torque = TorqueConstant * (-_ia * _sin + _ib * _cos);
             double left = Torque + DetentAt(Angle) - Drags * _w - LoadTorque;
             _wDot = _w == 0 && Math.Abs(left) <= CoulombFriction ? 0 : (left - Math.Sign(_w == 0 ? left : _w) * CoulombFriction) / TotalInertia;
+        }
+
+        /// <summary>Where the currents of the circuit's last stretch take a rotor that begins it at that angle and speed, against that load.</summary>
+        private (double Angle, double Speed) SwungOver(double angle, double speed, double load)
+        {
+            const int Steps = 64;
+            double h = _run.Length / Steps, inertia = TotalInertia, drag = Drags, dry = CoulombFriction * h / inertia;
+            for (int i = 0; i < Steps; i++)
+            {
+                angle += 0.5 * h * speed;
+                speed = (speed + h * (_run.Pull(angle, i * h, h) - load) / inertia) / (1 + h * drag / inertia);
+                speed = Math.Abs(speed) <= dry ? 0 : speed - Math.Sign(speed) * dry;
+                angle += 0.5 * h * speed;
+            }
+
+            return (angle, speed);
         }
 
         /// <summary>

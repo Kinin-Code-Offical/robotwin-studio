@@ -172,6 +172,27 @@ namespace RobotTwin.CoreSim.Tests
         /// [adim-enerji] How hard the running axis can be pushed against before its motor lets go: the same whether the bodies step 1 ms at a
         /// time or a sixteenth of it (a pull a millisecond late let go at 48 N in place of 78 at 400 steps a second).
         /// </summary>
+        /// <summary>
+        /// [adim-yan] A rotor thrown off its steps slips as much with the circuit beside the bodies as with the two in a row (100–220 steps
+        /// in this second), and the steps told as lost are the ones the shaft is behind. The correction for the stretch the circuit had
+        /// run ahead was carried on one spring: the motor's own rotor slipped 200 to 20 000 steps, and up to 196 were told that were not.
+        /// </summary>
+        [Fact]
+        public void ARotorOutOfStepSlipsAsMuchBesideTheBodies()
+        {
+            for (int k = 0; k < 6; k++)
+            {
+                using var r = new WorldRunner(WorldExamples.ZAxis(RobotTwin.CoreSim.Design.PartLibrary.Default, 150), new RunnerOptions { Firmware = false, SideBySide = true });
+                var motor = r.Compiled!.Circuit.Devices.OfType<Analog.Devices.StepperMotor>().Single();
+                r.Step(1e-6 * k + 1e-9);   // each run cuts its slices elsewhere
+                for (int i = 0; i < 100; i++) r.Step(0.01);
+                double behind = 150 * r.Time - r.Physics!.Shafts().Single(x => x.Device == motor).Shaft.Angle / (Math.PI / 100);
+                _out.WriteLine($"{k}: {behind:F1} behind, {motor.LostSteps} told, {motor.SlippedSteps} slipped");
+                Assert.InRange((double)motor.SlippedSteps, 40, 400);
+                Assert.InRange(motor.LostSteps - behind, -5, 5);
+            }
+        }
+
         [Theory]
         [InlineData(250)]
         [InlineData(400)]
