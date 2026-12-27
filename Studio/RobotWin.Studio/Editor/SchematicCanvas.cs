@@ -827,6 +827,13 @@ namespace RobotWin.Studio.Editor
                 b.Union(new Rect(middle.X - disc.Radius, middle.Y - disc.Radius, 2 * disc.Radius, 2 * disc.Radius));
             }
 
+            var (up, down) = SymbolRenderer.Rise(def, parameters);
+            foreach (double y in new[] { -up, down })
+            {
+                var at = part.Transform(0, y);
+                b.Union(new Point(at.X, at.Y));
+            }
+
             var r = new Rect(ToScreen(b.Left, b.Top), ToScreen(b.Right, b.Bottom));
             double size = Math.Max(9, Math.Min(12, _scale * 0.62));   // [sema-yogunluk] a reference and a value in small type
             var refText = Text(part.RefDes, size, ghost ? MutedText : LabelColor, false);

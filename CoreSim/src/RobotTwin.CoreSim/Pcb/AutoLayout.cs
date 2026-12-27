@@ -21,13 +21,17 @@ namespace RobotTwin.CoreSim.Pcb
         private const double Grid = 1.27;
         private const double Spacing = 1.0;
 
-        public static PlacementResult Place(BoardDocument board, bool allowResize = true, bool keepLocked = true)
+        /// <summary>What is left bare between two legends (mm).</summary>
+        private const double Between = 0.2;
+
+        /// <param name="legend">[yerlesim-baski] Whether the legend (outline and reference) has its room too: none is printed over another's or cut by the board's edge.</param>
+        public static PlacementResult Place(BoardDocument board, bool allowResize = true, bool keepLocked = true, bool legend = true)
         {
             var result = new PlacementResult();
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 result.Unplaced.Clear();
-                if (TryPlace(board, keepLocked, result)) return result;
+                if (TryPlace(board, keepLocked, legend, result)) return result;
                 if (!allowResize) return result;
                 board.Width = Math.Ceiling(board.Width * 1.2);
                 board.Height = Math.Ceiling(board.Height * 1.2);
@@ -42,7 +46,24 @@ namespace RobotTwin.CoreSim.Pcb
             c.FootprintId.StartsWith("TERM", StringComparison.OrdinalIgnoreCase) ||
             c.FootprintId.StartsWith("WIRE", StringComparison.OrdinalIgnoreCase);
 
-        private static bool TryPlace(BoardDocument board, bool keepLocked, PlacementResult result)
+        /// <summary>The room a part takes: its courtyard, and its legend as near to another's as two may be printed beside the space between courtyards.</summary>
+        private static (double MinX, double MinY, double MaxX, double MaxY) Room(BoardDocument board, BoardComponent comp, Footprint fp, bool legend)
+        {
+            var (x0, y0, x1, y1) = comp.Courtyard(fp);
+            if (!legend) return (x0, y0, x1, y1);
+            double within = (Spacing - Between - board.Rules.SilkWidth) / 2;
+            foreach (var s in Silk.FootprintStrokes(comp, fp).Concat(Silk.RefDesStrokes(comp, fp)))
+            {
+                x0 = Math.Min(x0, Math.Min(s.X1, s.X2) + within);
+                y0 = Math.Min(y0, Math.Min(s.Y1, s.Y2) + within);
+                x1 = Math.Max(x1, Math.Max(s.X1, s.X2) - within);
+                y1 = Math.Max(y1, Math.Max(s.Y1, s.Y2) - within);
+            }
+
+            return (x0, y0, x1, y1);
+        }
+
+        private static bool TryPlace(BoardDocument board, bool keepLocked, bool legend, PlacementResult result)
         {
             var placed = new List<(BoardComponent Comp, (double MinX, double MinY, double MaxX, double MaxY) Box)>();
             var todo = new List<BoardComponent>();
@@ -72,7 +93,7 @@ namespace RobotTwin.CoreSim.Pcb
                 if (fp == null) continue;
                 if (keepLocked && comp.Locked)
                 {
-                    placed.Add((comp, comp.Courtyard(fp)));
+                    placed.Add((comp, Room(board, comp, fp, legend)));
                     Join(netPads, comp, fp);
                 }
                 else todo.Add(comp);
@@ -106,7 +127,7 @@ namespace RobotTwin.CoreSim.Pcb
                     comp.Rotation = rot;
                     comp.X = 0;
                     comp.Y = 0;
-                    var box0 = comp.Courtyard(fp);
+                    var box0 = Room(board, comp, fp, legend);
                     double w = box0.MaxX - box0.MinX, h = box0.MaxY - box0.MinY;
                     for (int k = 0; k < at.Length; k++) at[k] = comp.ToBoard(pulls[k].X, pulls[k].Y);
                     var xs = Steps(edge, w, board.Width - edge + 1e-9);
@@ -138,7 +159,7 @@ namespace RobotTwin.CoreSim.Pcb
                             if (place >= limit) continue;
                             if (inside != null && !InOutline((x, y, x + w, y + h))) continue;
 
-                            // Translate so that the courtyard's corner lands on (x, y).
+                            // Translate so that the corner of its room lands on (x, y).
                             double ox = x - box0.MinX, oy = y - box0.MinY;
                             double score = 0;
                             for (int k = 0; k < at.Length && score < limit; k++) score += pulls[k].To.Nearest(ox + at[k].X, oy + at[k].Y);
@@ -166,7 +187,7 @@ namespace RobotTwin.CoreSim.Pcb
                 comp.Rotation = bestRot;
                 comp.X = Math.Round(bestX, 4);
                 comp.Y = Math.Round(bestY, 4);
-                placed.Add((comp, comp.Courtyard(fp)));
+                placed.Add((comp, Room(board, comp, fp, legend)));
                 Join(netPads, comp, fp);
                 result.Placed++;
             }

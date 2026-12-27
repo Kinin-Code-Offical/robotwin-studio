@@ -113,6 +113,19 @@ namespace RobotWin.Studio.Editor
             public double Scale;
         }
 
+        private static readonly Dictionary<string, (double Up, double Down)> Rises = new Dictionary<string, (double Up, double Down)>(StringComparer.Ordinal);
+
+        /// <summary>[sembol-adi] How far a part whose pins are all on one line is drawn to either side of it: a capacitor's plates and an LED's arrows go past its box.</summary>
+        public static (double Up, double Down) Rise(PartDefinition def, IReadOnlyDictionary<string, string> parameters)
+        {
+            if (def.Pins.Count == 0 || def.Pins.Any(p => p.Y != 0)) return default;
+            if (Rises.TryGetValue(def.Id, out var known)) return known;
+            var drawn = new DrawingVisual();
+            using (var dc = drawn.RenderOpen()) Draw(dc, def, parameters, 16, SymbolColor, new PartVisual());
+            var b = drawn.ContentBounds;
+            return Rises[def.Id] = b.IsEmpty ? default : (Math.Max(0, -b.Top), Math.Max(0, b.Bottom));
+        }
+
         /// <summary>Draws the symbol body. The caller has pushed <see cref="PartMatrix"/>.</summary>
         public static void Draw(DrawingContext dc, PartDefinition def, IReadOnlyDictionary<string, string> parameters,
             double scale, Color ink, PartVisual visual)
@@ -263,7 +276,7 @@ namespace RobotWin.Studio.Editor
 
                     break;
                 case SymbolKind.Servo:
-                    Box(c, def, "SERVO");
+                    Box(c, def, string.Empty);   // [isaret-yeri] its horn says what it is, and stood on the word
                     ServoHorn(c, visual);
                     break;
                 case SymbolKind.Buzzer:

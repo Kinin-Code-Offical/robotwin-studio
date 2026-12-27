@@ -57,7 +57,7 @@ namespace RobotTwin.CoreSim.Sandbox
             var board = BoardDocument.Synchronize(s, lib);
             board.Width = 80;
             board.Height = 50;
-            AutoPlacer.Place(board);
+            AutoPlacer.Place(board, legend: false);
             new AutoRouter(board).Route();
             s.Board = board;
             return new ProjectPackage { Schematic = s };

@@ -79,7 +79,7 @@ namespace RobotTwin.CoreSim.Sandbox
             if (board == null || board.Components.Count == 0 && schematic.Parts.Count > 0)   // (a bare one is as its outline was drawn)
             {
                 board = BoardDocument.Synchronize(schematic, library);
-                AutoPlacer.Place(board);
+                AutoPlacer.Place(board, legend: false);
             }
 
             return board;

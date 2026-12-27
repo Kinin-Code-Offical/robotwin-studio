@@ -377,8 +377,8 @@ namespace RobotTwin.CoreSim.Design
             b.Gnd(vp, "-");
             b.Label(vn, "-", "V-");
             var vnPlus = b.Pin(vn, "+");
-            var g = b.Add("gnd", vnPlus.X + 3, vnPlus.Y - 1);
-            b.Path(vnPlus, b.Pin(g, "GND"));
+            var g = b.Add("gnd", vnPlus.X + 4, vnPlus.Y + 1);
+            b.Wire(vnPlus, new GridPoint(vnPlus.X, vnPlus.Y - 1), new GridPoint(vnPlus.X + 4, vnPlus.Y - 1), b.Pin(g, "GND"));
             b.Label(u, "V+", "V+");
             b.Label(u, "V-", "V-");
             b.Wire(sig, "+", u, "IN+", verticalFirst: true);
@@ -402,7 +402,7 @@ namespace RobotTwin.CoreSim.Design
             var ra = b.Add("res-10000", -14, -9, 270);
             var rb = b.Add("res-68000", -14, -2, 270);
             var c = b.Add("ecap-10u", -14, 7, 270);
-            var cv = b.Add("cap-10n", -8, 9, 270);
+            var cv = b.Add("cap-10n", -7, 9, 270);
             var r = b.Add("res-330", 13, 1);
             var led = b.Add("led5-green", 19, 6, 270);
 
