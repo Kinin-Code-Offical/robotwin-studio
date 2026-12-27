@@ -115,13 +115,20 @@ namespace RobotTwin.CoreSim.Tests
 
         /// <summary>
         /// And as worlds go, each island in substeps of its own. [zincir-bellek] What a chain of joints goes by from one substep to the next lay in the list of all chains, and that was made anew at
-        /// each island's turn: 8 forgot it every time.
+        /// each island's turn: 8 forgot it every time. [itip-biten] The others have parts built into each other that were moved apart and in the end pushed with nothing, or parts that only
+        /// stood near: of two such one alone was taken back.
         /// </summary>
         [Theory]
         [InlineData(6)]
         [InlineData(8)]
+        [InlineData(13)]
         [InlineData(48)]
         [InlineData(51)]
+        [InlineData(61)]
+        [InlineData(78)]
+        [InlineData(166)]
+        [InlineData(174)]
+        [InlineData(177)]
         public void AMachineAtRatesOfItsOwnLivesItsStepsTwiceTheSame(int seed) => LivesTwiceAndIsBooked(seed, seed + 1, true);
 
         /// <summary>
@@ -193,6 +200,16 @@ namespace RobotTwin.CoreSim.Tests
         public void ManyRandomMachinesLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35, false);
 
         /// <summary>
+        /// [itip-biten] And with each island in substeps of its own. [itme-defteri] Open: the corners of a face have normals a hair apart, and of what they rub a
+        /// couple is booked that turned nothing: 350 has 9e-8 N·s in no book (4e-7 is the most of 600 machines).
+        /// </summary>
+        [Theory]
+        [Trait("Speed", "Slow")]
+        [InlineData(300)]
+        [InlineData(335)]
+        public void ManyMachinesAtRatesOfTheirOwnLiveTheirStepsTwiceTheSame(int from) => LivesTwiceAndIsBooked(from, from + 35, true, 1e-6);
+
+        /// <summary>
         /// [bekleyen-pay] Whatever the last bit is: 8, each part of it put down a millionth of a nanometre off, forty times over. In one of twelve a pass that did not settle went back to its
         /// nearest round after an axis had come to hold that gave way there, and what that axis had still to take was in no book: 5 µN·s, on one kind of machine and not on another.
         /// </summary>
@@ -218,7 +235,7 @@ namespace RobotTwin.CoreSim.Tests
             Assert.True(worst < 1e-10, $"{worst:G3} N·s in no book");
         }
 
-        private static void LivesTwiceAndIsBooked(int from, int to, bool rates)
+        private static void LivesTwiceAndIsBooked(int from, int to, bool rates, double unbooked = 1e-8)
         {
             for (int seed = from; seed < to; seed++)
             {
@@ -238,10 +255,10 @@ namespace RobotTwin.CoreSim.Tests
                 foreach (MomentumSource source in Enum.GetValues(typeof(MomentumSource)))
                 {
                     left -= once.MomentumFrom(source);
-                    Assert.True((once.MomentumFrom(source) - twice.MomentumFrom(source)).Length < 1e-8, $"machine {seed}: {source}'s book is another when each step is lived twice");
+                    Assert.True((once.MomentumFrom(source) - twice.MomentumFrom(source)).Length < unbooked, $"machine {seed}: {source}'s book is another when each step is lived twice");
                 }
 
-                Assert.True(left.Length < 1e-8, $"machine {seed}: {left.Length:G3} N·s in no book");
+                Assert.True(left.Length < unbooked, $"machine {seed}: {left.Length:G3} N·s in no book");
                 foreach (var (a, b) in once.Joints.Zip(twice.Joints))
                 {
                     double heat = a.TakeFrictionHeat();

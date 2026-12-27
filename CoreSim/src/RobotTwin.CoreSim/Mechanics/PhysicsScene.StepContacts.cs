@@ -40,6 +40,13 @@ namespace RobotTwin.CoreSim.Mechanics
         }
 
         private Dictionary<long, StepContact>? _stepContacts;
+
+        /// <summary>
+        /// [itip-biten] The pairs of bodies that met in a substep and in the end pushed each other with nothing. What is built into another is moved out of it, and leaves with no more speed than it
+        /// had: no load, but they went together, and one of the two was taken back to the step's start without the other. A loose part went 0.52 mm in a step where it went 0.25. And what only stood
+        /// near was solved with the others the first time and on its own the second.
+        /// </summary>
+        private readonly HashSet<long> _stepBeside = new HashSet<long>();
         private double _stepFrom;
 
         /// <summary>[darbe-defteri] What each contact booked as heat in the step's substeps (J).</summary>
@@ -113,6 +120,7 @@ namespace RobotTwin.CoreSim.Mechanics
                 if (ContactHeatShare != null && _halves[i].Heat != 0) _stepHeats.Add((c.A, c.B, _halves[i].Heat));   // [darbe-defteri]
                 var p = c.N * c.Pn + c.T1 * c.Pt1 + c.T2 * c.Pt2;
                 double w = p.Length;
+                if (w == 0 && c.B >= 0) _stepBeside.Add(PairKey(c.A, c.B));   // [itip-biten]
                 if (w == 0 || c.A < 0 || c.A >= Bodies.Count) continue;
                 // (the substep before's impulses: StoreAndReport has just put this one's in their place)
                 bool fresh = !(_warmNext.TryGetValue(c.Key, out var was) && was.Pn > 0);

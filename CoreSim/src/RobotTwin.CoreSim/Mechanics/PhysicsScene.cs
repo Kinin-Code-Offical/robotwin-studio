@@ -1054,6 +1054,7 @@ namespace RobotTwin.CoreSim.Mechanics
             if (_again == null)   // [kirik-zaman] (the others' stay: Mechanics/PhysicsScene.Again.cs)
             {
                 _stepContacts?.Clear();
+                _stepBeside.Clear();
                 _stepHeats.Clear();
                 _stillHeats.Clear();
                 _beganFrom.Clear();

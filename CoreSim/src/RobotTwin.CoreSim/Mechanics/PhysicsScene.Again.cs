@@ -55,6 +55,7 @@ namespace RobotTwin.CoreSim.Mechanics
                     _stepContacts.Remove(key);
                 }
 
+                _stepBeside.RemoveWhere(key => PairKeys.Of(key) is var (a, b) && (Lives(a) || Lives(b)));   // [itip-biten]
                 if (asBegun) TakeBackWarm(Lives);
 
                 // the others' last contacts, and what their next ones start from: [bekleyen-temas] of all of them, at whatever rate they went (the contacts are those of the last pass alone)
@@ -97,6 +98,8 @@ namespace RobotTwin.CoreSim.Mechanics
                 var met = new List<SceneBody>();
                 foreach (var s in _stepContacts.Values)
                     if (s.B >= 0 && Lives(s.A) != Lives(s.B) && Bodies[Lives(s.A) ? s.B : s.A] is { IsStatic: false } other && !(asBegun && SitsOut(other))) met.Add(other);
+                foreach (long key in _stepBeside)   // [itip-biten]
+                    if (PairKeys.Of(key) is var (a, b) && Lives(a) != Lives(b) && Bodies[Lives(a) ? b : a] is { IsStatic: false } other && !(asBegun && SitsOut(other))) met.Add(other);
                 if (met.Count == 0 || more == 8) return;
                 var contacts = new List<ContactSample>();
                 CopyStepContacts(contacts);

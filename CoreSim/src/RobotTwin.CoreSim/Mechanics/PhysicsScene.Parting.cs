@@ -98,6 +98,8 @@ namespace RobotTwin.CoreSim.Mechanics
 
             bool Whole(SceneJoint j) => j.Enabled && (!j.Broken || mended && j.BrokeNow);
             foreach (var c in contacts) Pair(c.A, c.B);
+            foreach (long key in _stepBeside)   // [itip-biten] Mechanics/PhysicsScene.StepContacts.cs
+                if (PairKeys.Of(key) is var (a, b) && a < Bodies.Count && b < Bodies.Count) Pair(Bodies[a], Bodies[b]);
             foreach (var j in Joints)
                 if (Whole(j)) Pair(j.ParentBody, j.ChildBody);
             foreach (var c in Couplings)   // [disli-geri] what turns with it through a gear, though nothing else joins the two
